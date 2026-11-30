@@ -5,7 +5,8 @@ import org.junit.jupiter.api.Test;
 
 /**
  * Tests the waiting dialog's countdown: it opens with the full count, counts one second down only after more than a step time, stops at
- * zero, and a dialog reopened within the resume time continues below its last count.
+ * zero, keeps its count while held with a full step after the hold, and a dialog reopened within the resume time continues below its last
+ * count.
  */
 final class WaitCountdownTest {
     private static final int SECONDS = 5;
@@ -40,6 +41,35 @@ final class WaitCountdownTest {
         Assertions.assertTrue(countdown.close(now));
         Assertions.assertFalse(countdown.close(now));
         Assertions.assertEquals(WaitCountdown.CLOSED, countdown.getCount());
+    }
+
+    @Test
+    void hold_should_keep_the_count_and_give_the_next_second_a_full_step() {
+        WaitCountdown countdown = new WaitCountdown(SECONDS, STEP_MILLIS, RESUME_MILLIS, RESUME_REDUCTION_SECONDS);
+
+        // A closed dialog stays closed.
+        countdown.hold(0L);
+
+        Assertions.assertFalse(countdown.isOpen());
+        Assertions.assertTrue(countdown.advance(0L));
+
+        // Held for three steps: the count stays.
+        long now = 0L;
+
+        for (int step = 0; step < 3; step++) {
+            now += STEP_MILLIS + 1L;
+            countdown.hold(now);
+        }
+
+        Assertions.assertEquals(SECONDS, countdown.getCount());
+
+        // The first advance after the hold waits a full step from the last hold.
+        Assertions.assertFalse(countdown.advance(now + 1L));
+        Assertions.assertEquals(SECONDS, countdown.getCount());
+        Assertions.assertFalse(countdown.advance(now + STEP_MILLIS));
+        Assertions.assertEquals(SECONDS, countdown.getCount());
+        Assertions.assertFalse(countdown.advance(now + STEP_MILLIS + 1L));
+        Assertions.assertEquals(SECONDS - 1, countdown.getCount());
     }
 
     @Test

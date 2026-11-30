@@ -6,6 +6,7 @@ import org.fogofwarlabs.sc4j.engine.client.command.TrainAction;
 import org.fogofwarlabs.sc4j.engine.client.display.DisplayScale;
 import org.fogofwarlabs.sc4j.engine.client.display.UiSurface;
 import org.fogofwarlabs.sc4j.engine.client.game.GameScreen;
+import org.fogofwarlabs.sc4j.engine.client.input.PointerCapture;
 import org.fogofwarlabs.sc4j.engine.client.projection.SquareProjection;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.render.PictureRenderer;
@@ -102,7 +103,8 @@ final class HudSkinTest {
         Assertions.assertThrows(IllegalArgumentException.class, () -> HudSkin.builder().setTooltip(ColorBoxStyle.NONE, -1));
         Assertions.assertThrows(IllegalArgumentException.class, () -> HudSkin.builder().setDialog(ColorBoxStyle.NONE, -1));
 
-        try (GameScreen screen = new GameScreen(skirmish.getSession(), canvas, new EmptyFont(), new SquareProjection(), new TerrainColors(),
+        try (GameScreen screen = new GameScreen(skirmish.getSession(), canvas, new PointerCapture(), new EmptyFont(),
+                                                new SquareProjection(), new TerrainColors(),
                                                 ContentType::getDebugName, "supply", ContentType::getDebugName)) {
             screen.setSkins(table);
             screen.update(0);

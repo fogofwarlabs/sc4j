@@ -411,11 +411,12 @@ public final class DemoLobby implements Closeable {
             return start.createTransport(endpoint, clock, settings.getTimeouts());
         }
 
-        DatagramLink<LinkParticipant> port = linkSession.getOverlay().openPort(LinkOverlay.GAME_PORT);
+        LinkOverlay overlay = linkSession.getOverlay();
+        DatagramLink<LinkParticipant> port = overlay.openPort(LinkOverlay.GAME_PORT);
 
         this.gamePort = port;
 
-        return start.createTransport(port, clock, settings.getTimeouts());
+        return start.createTransport(overlay, port, clock, settings.getTimeouts());
     }
 
     /**

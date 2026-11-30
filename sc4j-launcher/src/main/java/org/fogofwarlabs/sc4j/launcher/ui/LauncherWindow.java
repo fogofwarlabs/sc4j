@@ -65,6 +65,7 @@ import org.fogofwarlabs.sc4j.launcher.ui.run.RunScreen;
 import org.fogofwarlabs.sc4j.launcher.ui.session.*;
 import org.fogofwarlabs.sc4j.launcher.update.LauncherRelease;
 import org.fogofwarlabs.sc4j.launcher.update.LauncherUpdater;
+import org.fogofwarlabs.sc4j.manifest.ModFolder;
 import org.fogofwarlabs.sc4j.manifest.ModManifest;
 import org.fogofwarlabs.sc4j.manifest.install.InstallLayout;
 import org.fogofwarlabs.sc4j.manifest.settings.InstallationRecords;
@@ -969,6 +970,21 @@ public final class LauncherWindow {
             @Override
             public void onOpenWebsite(@NotNull String address) {
                 LauncherWindow.this.showDocument.accept(address);
+            }
+
+            /**
+             * Called when the user opens a folder of the mod's storage that its manifest declares.
+             *
+             * @param entry  the mod
+             * @param folder the folder, an entry of the manifest's folders
+             */
+            @Override
+            public void onOpenFolder(@NotNull ModEntry entry, @NotNull ModFolder folder) {
+                ModManifest manifest = entry.getManifest();
+
+                if (manifest != null) {
+                    LauncherWindow.this.openFolder.accept(LauncherWindow.this.install.getStorageFolder(manifest.getId(), folder));
+                }
             }
         });
 

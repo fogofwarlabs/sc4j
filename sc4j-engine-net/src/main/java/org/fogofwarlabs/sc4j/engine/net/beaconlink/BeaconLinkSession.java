@@ -51,7 +51,8 @@ public interface BeaconLinkSession extends Closeable {
 
     /**
      * Receives the waiting datagrams and carries out the due work: registrations and their refresh, resends and timeouts, room publication,
-     * refresh and withdrawal, room listings, and the work of the channels. Returns without waiting.
+     * refresh and withdrawal, room listings, the work of the channels, and new channels to the overlay's kept participants
+     * ({@link LinkOverlay#keepParticipant}). Returns without waiting.
      *
      * @throws IOException if the socket fails
      */

@@ -4,7 +4,9 @@
  * {@link org.fogofwarlabs.sc4j.engine.client.input.KeyModifier} and {@link org.fogofwarlabs.sc4j.engine.client.input.PointerButton},
  * the {@link org.fogofwarlabs.sc4j.engine.client.input.InputListener} that receives the events, the
  * {@link org.fogofwarlabs.sc4j.engine.client.input.DoublePressDetector} of button presses, and the key binding table of an input mode
- * ({@link org.fogofwarlabs.sc4j.engine.client.input.KeyBindingTable}, {@link org.fogofwarlabs.sc4j.engine.client.input.KeyBinding}).
+ * ({@link org.fogofwarlabs.sc4j.engine.client.input.KeyBindingTable}, {@link org.fogofwarlabs.sc4j.engine.client.input.KeyBinding}), and the
+ * {@link org.fogofwarlabs.sc4j.engine.client.input.PointerCapture} that holds the running
+ * {@link org.fogofwarlabs.sc4j.engine.client.input.PointerDrag} of a client.
  * <p>
  * The GLFW host feeds the events ({@link org.fogofwarlabs.sc4j.engine.client.host.WindowInput}); a scene stack routes them to its top
  * scene ({@link org.fogofwarlabs.sc4j.engine.client.scene.SceneStack#handleInput}). An

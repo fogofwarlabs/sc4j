@@ -18,6 +18,7 @@ import org.fogofwarlabs.sc4j.launcher.i18n.LauncherTexts;
 import org.fogofwarlabs.sc4j.launcher.i18n.UiLanguage;
 import org.fogofwarlabs.sc4j.launcher.ui.LauncherFxScenario;
 import org.fogofwarlabs.sc4j.launcher.ui.ThemeUtils;
+import org.fogofwarlabs.sc4j.manifest.ModFolder;
 import org.fogofwarlabs.sc4j.manifest.ModManifest;
 import org.fogofwarlabs.sc4j.manifest.install.InstallLayout;
 import org.fogofwarlabs.sc4j.manifest.settings.InstallationRecords;
@@ -36,7 +37,9 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
@@ -46,7 +49,7 @@ import java.util.concurrent.TimeoutException;
 /**
  * Tests the layout of the selected mod's banner: the icon area and the banner have the same size for a mod with an icon (of any aspect
  * ratio) and a mod without one, and an icon is scaled to fit inside the icon area. Run is disabled while a run is in progress and enabled
- * after it. The update notice centers its text on its Update button.
+ * after it. The update notice centers its text on its Update button. The folders of the manifest have one button each, in declared order.
  */
 final class ModDetailViewTest {
     private static final @NotNull String MANIFEST = """
@@ -60,6 +63,10 @@ final class ModDetailViewTest {
                                                     }
                                                     """;
     private static final @NotNull String ICON_IMAGES = ",\n  \"images\": {\"icon\": \"meta/icon.png\"}";
+    private static final @NotNull String FOLDERS = """
+                                                   ,
+                                                     "folders": [{"id": "maps", "path": "maps", "label": {"en": "Open maps folder"}},
+                                                                 {"id": "replays", "path": "replays", "label": {"en": "Open replays folder"}}]""";
     private static final @NotNull String ICON_ENTRY = "meta/icon.png";
     private static final @NotNull String WITH_ICON_ID = "with-icon";
     private static final @NotNull String WITHOUT_ICON_ID = "without-icon";
@@ -84,7 +91,7 @@ final class ModDetailViewTest {
     /**
      * Receives no action; the test only lays the view out.
      */
-    private static final class NoActions implements ModDetailView.Actions {
+    private static class NoActions implements ModDetailView.Actions {
         @Override
         public void onRun(@NotNull ModEntry entry, @NotNull SettingsForm form) {
         }
@@ -95,6 +102,10 @@ final class ModDetailViewTest {
 
         @Override
         public void onOpenWebsite(@NotNull String address) {
+        }
+
+        @Override
+        public void onOpenFolder(@NotNull ModEntry entry, @NotNull ModFolder folder) {
         }
 
         @Override
@@ -194,6 +205,50 @@ final class ModDetailViewTest {
 
             return null;
         });
+    }
+
+    @Test
+    void folder_buttons_follow_the_declared_order(@TempDir @NotNull Path directory) throws Exception {
+        LauncherTexts texts = LauncherTexts.of(UiLanguage.ENGLISH);
+        InstallLayout install = InstallLayout.of(directory);
+
+        writeMod(install, WITHOUT_ICON_ID + ".jar", MANIFEST.formatted(WITHOUT_ICON_ID, WITHOUT_ICON_ID, FOLDERS), null);
+
+        ModEntry entry = requireEntry(ModCatalog.scan(install, InstallationRecords.NONE), WITHOUT_ICON_ID + ".jar");
+        ModManifest manifest = entry.getManifest();
+        List<String> opened = new ArrayList<>();
+
+        Assertions.assertNotNull(manifest);
+
+        LauncherFxScenario.run(() -> {
+            ModDetailView view = new ModDetailView(entry, null, SettingsForm.create(manifest.getSettings(), Map.of()), texts, new ModArt(1),
+                                                   new SimpleBooleanProperty(false), NO_CHANGE, new NoActions() {
+                @Override
+                public void onOpenFolder(@NotNull ModEntry folderEntry, @NotNull ModFolder folder) {
+                    opened.add(folder.getId());
+                }
+            });
+            Region root = view.getRoot();
+            Scene scene = new Scene(root, SCENE_WIDTH, SCENE_HEIGHT);
+            Button maps;
+            Button replays;
+
+            ThemeUtils.apply(scene, UiLanguage.ENGLISH);
+            root.applyCss();
+            root.layout();
+
+            maps    = LauncherFxScenario.findButton(root, "Open maps folder");
+            replays = LauncherFxScenario.findButton(root, "Open replays folder");
+
+            Assertions.assertTrue(maps.localToScene(maps.getLayoutBounds()).getMinY() < replays.localToScene(replays.getLayoutBounds()).getMinY());
+
+            replays.fire();
+            maps.fire();
+
+            return null;
+        });
+
+        Assertions.assertEquals(List.of("replays", "maps"), opened);
     }
 
     @Test

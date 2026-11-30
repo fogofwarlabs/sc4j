@@ -17,8 +17,9 @@ import java.util.List;
 /**
  * Tests the UDP lockstep transport on 127.0.0.1: engine peers playing the skirmish game over it reach the same state hash every frame as over
  * the in-memory network, also through a link that loses, duplicates and reorders datagrams; a peer that leaves is reported at the same game
- * loop by every other participant; a silent peer is overdue, then dropped by every other participant at the same game loop; a peer dropped by
- * one participant is dropped by all, learns it, and its turns that one participant missed are relayed; a second drop during the agreement of a
+ * loop by every other participant and reports its leave as its local departure; a silent peer is overdue, then dropped by every other
+ * participant at the same game loop; a peer dropped by one participant is dropped by all, learns it (its local departure), and its turns that
+ * one participant missed are relayed; a second drop during the agreement of a
  * first one leaves the remaining participants with the same turns and departures; a peer whose departure notice reaches only one participant
  * is reported as left by every participant; a drop whose missing turns only a participant that left held is lowered, so the session plays
  * on; a long turn is reassembled from its datagrams; foreign datagrams are ignored.
@@ -59,6 +60,16 @@ final class UdpLockstepTransportTest {
     private static final byte DROP_REPORT_TYPE = 5;
     private static final int PLAYED_ON_STEPS = 4;
     private static final int LEAVE_DELAY_ROUNDS = 20;
+
+    private static void assertLocalDeparture(@NotNull UdpLockstepTransport transport, @NotNull DepartureKind kind, int reason) {
+        PeerDeparture departure = transport.getLocalDeparture();
+
+        Assertions.assertNotNull(departure, "the local participant's departure");
+        Assertions.assertSame(transport.getLocalPeer(), departure.getPeer());
+        Assertions.assertEquals(kind, departure.getKind());
+        Assertions.assertEquals(reason, departure.getReason());
+    }
+
 
     private final @NotNull LockstepGameScenario scenario;
     private final @NotNull ManualNetworkClock clock;
@@ -130,6 +141,8 @@ final class UdpLockstepTransportTest {
         Assertions.assertEquals(List.of(DEPARTURE_FRAME + " Peer 1 LEFT (" + LEAVE_REASON + ")"), machines.get(0).getDepartures());
         Assertions.assertEquals(machines.get(0).getDepartures(), machines.get(2).getDepartures());
         Assertions.assertTrue(transports.get(1).isDepartureComplete());
+        assertLocalDeparture(transports.get(1), DepartureKind.LEFT, LEAVE_REASON);
+        Assertions.assertNull(transports.get(0).getLocalDeparture(), "a remaining peer takes part");
     }
 
     @Test
@@ -185,6 +198,8 @@ final class UdpLockstepTransportTest {
 
         Assertions.assertTrue(machines.get(2).isDropped());
         Assertions.assertTrue(transports.get(2).isLocalDropped());
+        assertLocalDeparture(transports.get(2), DepartureKind.DROPPED, PeerDeparture.NO_REASON);
+        Assertions.assertNull(transports.get(1).getLocalDeparture(), "a remaining peer takes part");
         Assertions.assertTrue(machines.get(2).getDepartures().getFirst().endsWith(" Peer 2 DROPPED (0)"));
         Assertions.assertEquals(FRAME_COUNT, machines.get(1).getFrameHashes().size());
         Assertions.assertEquals(machines.get(0).getFrameHashes(), machines.get(1).getFrameHashes());
@@ -267,6 +282,7 @@ final class UdpLockstepTransportTest {
         Assertions.assertEquals(sharedRecord, records.get(1).subList(0, shared));
         Assertions.assertTrue(sharedRecord.contains("departure Peer 2 LEFT (" + LEAVE_REASON + ")"), sharedRecord.toString());
         Assertions.assertEquals(1, sharedRecord.stream().filter(entry -> entry.startsWith("departure")).count());
+        assertLocalDeparture(transports.get(2), DepartureKind.LEFT, LEAVE_REASON);
     }
 
     @Test

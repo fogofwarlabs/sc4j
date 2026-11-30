@@ -48,7 +48,8 @@ import java.util.*;
  * resends its reports; every machine lowers it to the same turn by the same rule. Until then the barrier awaits the remaining participants
  * without such a report, so a silent one is dropped in turn.
  * <p>
- * The dropped participant gets the reports too: once it learns it was dropped, it receives no more turns and reports its own departure.
+ * The dropped participant gets the reports too: once it learns it was dropped, it receives no more turns and reports its own departure, also
+ * as its local departure ({@link #getLocalDeparture()}), which after its own leave is the leave.
  * <p>
  * Wire format, big-endian. Every datagram starts with the header: {@link #MAGIC} (two bytes), {@link #PROTOCOL_VERSION} (one byte), the
  * message type (one byte), the session id (four bytes) and the sender's peer number (two bytes). A datagram of another session, of an unknown
@@ -381,6 +382,7 @@ public abstract class DatagramLockstepTransport<A> implements LockstepTransport 
     private boolean left;
     private int leaveReason;
     private boolean localDropped;
+    private @Nullable PeerDeparture localDeparture;
 
     /**
      * Creates a {@link DatagramLockstepTransport} instance before the first turn.
@@ -452,6 +454,7 @@ public abstract class DatagramLockstepTransport<A> implements LockstepTransport 
         this.left              = false;
         this.leaveReason       = PeerDeparture.NO_REASON;
         this.localDropped      = false;
+        this.localDeparture    = null;
     }
 
     /**
@@ -482,6 +485,14 @@ public abstract class DatagramLockstepTransport<A> implements LockstepTransport 
      */
     public boolean isLocalDropped() {
         return this.localDropped;
+    }
+
+    /**
+     * @return the local participant's departure once the session ended for it ({@link DepartureKind#LEFT} after its own leave, {@link DepartureKind#DROPPED} once the others dropped it), or {@code null} while it takes part
+     */
+    @Override
+    public @Nullable PeerDeparture getLocalDeparture() {
+        return this.localDeparture;
     }
 
     /**
@@ -551,6 +562,7 @@ public abstract class DatagramLockstepTransport<A> implements LockstepTransport 
             if (!this.local.departureReported) {
                 this.local.departureReported = true;
                 this.departures.add(new PeerDeparture(this.local.peer, DepartureKind.DROPPED, PeerDeparture.NO_REASON));
+                this.onParticipantDeparted(this.local.address);
             }
 
             return null;
@@ -598,6 +610,7 @@ public abstract class DatagramLockstepTransport<A> implements LockstepTransport 
                 if (!participant.departureReported) {
                     participant.departureReported = true;
                     this.departures.add(departure);
+                    this.onParticipantDeparted(participant.address);
                 }
 
                 continue;
@@ -666,6 +679,10 @@ public abstract class DatagramLockstepTransport<A> implements LockstepTransport 
         this.left        = true;
         this.leaveReason = reason;
 
+        if (this.localDeparture == null) {
+            this.localDeparture = new PeerDeparture(this.local.peer, DepartureKind.LEFT, reason);
+        }
+
         try {
             for (Participant<A> participant : this.participants) {
                 if (participant != this.local && !participant.isDeparting()) {
@@ -675,6 +692,15 @@ public abstract class DatagramLockstepTransport<A> implements LockstepTransport 
         } catch (IOException exception) {
             throw Exceptions.newUncheckedIOException(exception);
         }
+    }
+
+    /**
+     * Called at the receive that reports a participant's departure, the local participant's own drop included: the transport no longer waits
+     * for its turns, or after the local drop for any. Does nothing by default.
+     *
+     * @param address the departed participant's address on the link
+     */
+    protected void onParticipantDeparted(@NotNull A address) {
     }
 
     private void requireJoined() {
@@ -1029,6 +1055,10 @@ public abstract class DatagramLockstepTransport<A> implements LockstepTransport 
 
         if (dropped == this.local) {
             this.localDropped = true;
+
+            if (this.localDeparture == null) {
+                this.localDeparture = new PeerDeparture(this.local.peer, DepartureKind.DROPPED, PeerDeparture.NO_REASON);
+            }
 
             return;
         }

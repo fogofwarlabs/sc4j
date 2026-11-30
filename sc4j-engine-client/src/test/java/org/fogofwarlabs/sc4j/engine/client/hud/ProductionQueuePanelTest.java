@@ -10,6 +10,7 @@ import org.fogofwarlabs.sc4j.engine.client.game.GameSession;
 import org.fogofwarlabs.sc4j.engine.client.game.LocalCommandQueue;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.PointerButton;
+import org.fogofwarlabs.sc4j.engine.client.input.PointerCapture;
 import org.fogofwarlabs.sc4j.engine.client.projection.SquareProjection;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas;
@@ -170,7 +171,7 @@ final class ProductionQueuePanelTest {
         production.enqueueUnit(keep, content.getKeeper());
         production.enqueueUnit(keep, content.getKeeper());
 
-        try (GameScreen screen = new GameScreen(session, canvas, new EmptyFont(), new SquareProjection(), new TerrainColors(),
+        try (GameScreen screen = new GameScreen(session, canvas, new PointerCapture(), new EmptyFont(), new SquareProjection(), new TerrainColors(),
                                                 ContentType::getDebugName, "supply", ContentType::getDebugName)) {
             ProductionQueuePanel panel = new ProductionQueuePanel(session.getView(), screen.getSelection(), screen.getTranslator(), new EmptyFont(),
                                                                   ContentType::getDebugName, "supply");
@@ -254,7 +255,7 @@ final class ProductionQueuePanelTest {
 
         Unit building = placeBuilding(production, worker, content);
 
-        try (GameScreen screen = new GameScreen(session, canvas, new EmptyFont(), new SquareProjection(), new TerrainColors(),
+        try (GameScreen screen = new GameScreen(session, canvas, new PointerCapture(), new EmptyFont(), new SquareProjection(), new TerrainColors(),
                                                 ContentType::getDebugName, "supply", ContentType::getDebugName)) {
             ProductionQueuePanel panel = new ProductionQueuePanel(session.getView(), screen.getSelection(), screen.getTranslator(), new EmptyFont(),
                                                                   ContentType::getDebugName, "supply");
@@ -304,7 +305,7 @@ final class ProductionQueuePanelTest {
 
         game.getEconomy().setAmount(player, content.getGold(), GOLD);
 
-        try (GameScreen screen = new GameScreen(session, canvas, new EmptyFont(), new SquareProjection(), new TerrainColors(),
+        try (GameScreen screen = new GameScreen(session, canvas, new PointerCapture(), new EmptyFont(), new SquareProjection(), new TerrainColors(),
                                                 ContentType::getDebugName, "supply", ContentType::getDebugName)) {
             ProductionQueuePanel panel = new ProductionQueuePanel(session.getView(), screen.getSelection(), screen.getTranslator(), new EmptyFont(),
                                                                   ContentType::getDebugName, "supply");

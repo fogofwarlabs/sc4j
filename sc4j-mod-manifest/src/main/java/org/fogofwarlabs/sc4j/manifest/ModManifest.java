@@ -13,8 +13,8 @@ import java.util.List;
 
 /**
  * Describes a mod as its manifest {@code sc4j-mod.json} declares it: identity ({@code id}, {@code version}), the engine
- * API version it is built for, the entry class, the texts, legal notices and images the launcher shows, the pre-run settings schema and the
- * command line tools.
+ * API version it is built for, the entry class, the texts, legal notices and images the launcher shows, the pre-run settings schema, the
+ * command line tools and the storage folders the launcher offers to open.
  * <p>
  * {@link ModManifestReader} creates instances from a mod jar or from manifest bytes; every field is already validated.
  */
@@ -35,6 +35,7 @@ public final class ModManifest {
 
     private final @NotNull SettingsSchema settings;
     private final @NotNull List<@NotNull ModTool> tools;
+    private final @NotNull List<@NotNull ModFolder> folders;
 
     /**
      * Creates a {@link ModManifest} instance from validated fields.
@@ -53,11 +54,12 @@ public final class ModManifest {
      * @param images      the launcher images
      * @param settings    the pre-run settings schema
      * @param tools       the command line tools, in listed order
+     * @param folders     the storage folders the launcher offers to open, in listed order
      */
     ModManifest(int format, @NotNull String id, @NotNull ModVersion version, @NotNull EngineVersion engine, @NotNull String entry,
                 @NotNull LocalizedText name, @Nullable LocalizedText description, @NotNull List<@NotNull String> authors,
                 @Nullable String license, @NotNull List<@NotNull LocalizedText> notices, @Nullable String website, @NotNull ModImages images,
-                @NotNull SettingsSchema settings, @NotNull List<@NotNull ModTool> tools) {
+                @NotNull SettingsSchema settings, @NotNull List<@NotNull ModTool> tools, @NotNull List<@NotNull ModFolder> folders) {
         this.format  = format;
         this.id      = id;
         this.version = version;
@@ -74,6 +76,7 @@ public final class ModManifest {
 
         this.settings = settings;
         this.tools    = List.copyOf(tools);
+        this.folders  = List.copyOf(folders);
     }
 
     /**
@@ -172,6 +175,13 @@ public final class ModManifest {
      */
     public @NotNull List<@NotNull ModTool> getTools() {
         return this.tools;
+    }
+
+    /**
+     * @return the folders of the mod's storage that the launcher offers to open ({@code folders}), in listed order; empty when there are none
+     */
+    public @NotNull List<@NotNull ModFolder> getFolders() {
+        return this.folders;
     }
 
     /**

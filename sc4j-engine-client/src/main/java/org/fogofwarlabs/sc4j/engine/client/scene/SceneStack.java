@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.engine.client.scene;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
+import org.fogofwarlabs.sc4j.engine.client.input.PointerCapture;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -19,6 +20,9 @@ import java.util.List;
  * ({@link #applyPendingScene}), after its transition when it has one. Modal scenes are drawn over the current scene in the
  * order they were opened; the top one is the input target ({@link #getTopScene}) unless an input router chooses another
  * ({@link #setInputRouter}).
+ * <p>
+ * The stack holds the {@link PointerCapture} of its scenes ({@link #getPointerCapture}): a scene that drags with the pointer begins its drag
+ * there, and the stack cancels the running drag when a modal scene opens or another scene becomes current.
  * <p>
  * Each frame the client calls {@link #applyPendingScene}, {@link #update} and {@link #draw}, in that order.
  *
@@ -80,6 +84,7 @@ public final class SceneStack<C, S, T extends Scene<C, S>> {
     private final @NotNull List<T> modalScenes;
 
     private @Nullable InputRouter<T> inputRouter;
+    private final @NotNull PointerCapture pointerCapture;
 
     /**
      * Creates a {@link SceneStack} instance without scenes.
@@ -100,7 +105,8 @@ public final class SceneStack<C, S, T extends Scene<C, S>> {
 
         this.modalScenes = new ArrayList<>();
 
-        this.inputRouter = null;
+        this.inputRouter    = null;
+        this.pointerCapture = new PointerCapture();
     }
 
     /**
@@ -165,6 +171,13 @@ public final class SceneStack<C, S, T extends Scene<C, S>> {
     }
 
     /**
+     * @return the pointer capture of the scenes, cancelled when a modal scene opens or another scene becomes current
+     */
+    public @NotNull PointerCapture getPointerCapture() {
+        return this.pointerCapture;
+    }
+
+    /**
      * Sets the router that chooses the scene taking each input event ({@link #handleInput}).
      *
      * @param inputRouter the router, or {@code null} for the default: the top scene
@@ -193,8 +206,8 @@ public final class SceneStack<C, S, T extends Scene<C, S>> {
     }
 
     /**
-     * Switches to a scene at once: opens it, closes the left scene unless it is retained or the same, and makes it current. A
-     * scene that fails to open leaves the current scene, and the listener hears of the failure.
+     * Switches to a scene at once: opens it, cancels the running pointer drag when the scene is another one, closes the left scene unless it
+     * is retained or the same, and makes it current. A scene that fails to open leaves the current scene, and the listener hears of the failure.
      *
      * @param next the next scene
      * @return {@code true} if the scene became current, {@code false} if it failed to open
@@ -209,6 +222,10 @@ public final class SceneStack<C, S, T extends Scene<C, S>> {
         }
 
         T previous = this.scene;
+
+        if (previous != next) {
+            this.pointerCapture.cancel();
+        }
 
         if (previous != null && previous != this.retainedScene && previous != next) {
             previous.close();
@@ -284,7 +301,7 @@ public final class SceneStack<C, S, T extends Scene<C, S>> {
     }
 
     /**
-     * Opens a modal scene over the others; it becomes the input target.
+     * Opens a modal scene over the others ({@link #addModal}); it becomes the input target.
      *
      * @param modal the modal scene
      * @throws IOException if the scene cannot be opened
@@ -295,12 +312,13 @@ public final class SceneStack<C, S, T extends Scene<C, S>> {
     }
 
     /**
-     * Puts a scene its owner opened already over the others as the top modal scene; from then on the stack updates and draws
-     * it and closes it on {@link #closeModal}, {@link #popModal} or {@link #close}.
+     * Puts a scene its owner opened already over the others as the top modal scene and cancels the running pointer drag of the scenes below;
+     * from then on the stack updates and draws it and closes it on {@link #closeModal}, {@link #popModal} or {@link #close}.
      *
      * @param modal the open modal scene
      */
     public void addModal(@NotNull T modal) {
+        this.pointerCapture.cancel();
         this.modalScenes.add(modal);
     }
 
@@ -393,10 +411,12 @@ public final class SceneStack<C, S, T extends Scene<C, S>> {
     }
 
     /**
-     * Closes every scene: the modal scenes from top to bottom, the current scene, then the retained scene when it is not the
-     * current one. A requested scene was never opened and is dropped.
+     * Closes every scene: cancels the running pointer drag, closes the modal scenes from top to bottom, the current scene, then the retained
+     * scene when it is not the current one. A requested scene was never opened and is dropped.
      */
     public void close() {
+        this.pointerCapture.cancel();
+
         while (!this.modalScenes.isEmpty()) {
             this.modalScenes.removeLast().close();
         }

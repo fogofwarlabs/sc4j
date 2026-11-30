@@ -4,9 +4,7 @@ import org.fogofwarlabs.sc4j.engine.client.command.OrderedSelection;
 import org.fogofwarlabs.sc4j.engine.client.command.SelectionFilter;
 import org.fogofwarlabs.sc4j.engine.client.command.SelectionRules;
 import org.fogofwarlabs.sc4j.engine.client.command.StandardSelectionRules;
-import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
-import org.fogofwarlabs.sc4j.engine.client.input.KeyModifier;
-import org.fogofwarlabs.sc4j.engine.client.input.PointerButton;
+import org.fogofwarlabs.sc4j.engine.client.input.*;
 import org.fogofwarlabs.sc4j.engine.client.projection.WorldProjection;
 import org.fogofwarlabs.sc4j.engine.client.render.QuadrilateralUtils;
 import org.fogofwarlabs.sc4j.engine.client.view.GameView;
@@ -29,9 +27,10 @@ import java.util.List;
  * ({@link SelectionFilter#filterBox}: the units that join a multiple selection, else one other unit alone), Shift held merges them into the
  * selection; a box without such units keeps the selection.</li>
  * </ul>
- * Each unit stands for its main unit. The box is in framebuffer pixels while it is drawn ({@link #isDragging}, {@link #getLeft} and the other
- * edges). A unit overlaps the box when the box of its footprint outline on the screen does, so the box selects what it shows in every
- * projection.
+ * Each unit stands for its main unit. A left press begins the box's drag in the client's {@link PointerCapture}, which hands it the pointer
+ * moves and the release wherever the pointer is; cancelling the capture ({@link #cancel}) drops the box without selecting. The box is in
+ * framebuffer pixels while it is drawn ({@link #isDragging}, {@link #getLeft} and the other edges). A unit overlaps the box when the box of its
+ * footprint outline on the screen does, so the box selects what it shows in every projection.
  */
 public final class SelectionBox {
     /**
@@ -39,16 +38,61 @@ public final class SelectionBox {
      */
     public static final float DRAG_DISTANCE = 4;
 
+    /**
+     * Follows the pointer from the left press and selects on the left release.
+     */
+    private final class BoxDrag implements PointerDrag {
+        /**
+         * Follows a pointer move while the drag runs: moves the box's end to the pointer; from {@link #DRAG_DISTANCE} pixels on, the press is
+         * a box.
+         *
+         * @param x the pointer column
+         * @param y the pointer row
+         */
+        @Override
+        public void move(float x, float y) {
+            SelectionBox.this.moveEnd(x, y);
+        }
+
+        /**
+         * Takes a button release while the drag runs: the left release selects by the box, or by the pressed point if the press never became a
+         * box, and ends the drag.
+         *
+         * @param event the button release
+         * @return {@code true} if the release ended the drag, {@code false} if the drag goes on
+         */
+        @Override
+        public boolean release(@NotNull InputEvent event) {
+            if (event.getButton() != PointerButton.LEFT) {
+                return false;
+            }
+
+            SelectionBox.this.select(event.isModifierDown(KeyModifier.SHIFT));
+
+            return true;
+        }
+
+        /**
+         * Drops the drag without its release action: the box closes without selecting.
+         */
+        @Override
+        public void cancel() {
+            SelectionBox.this.dragging = false;
+        }
+    }
+
+
     private final @NotNull GameView view;
     private final @NotNull WorldPicker picker;
     private final @NotNull OrderedSelection selection;
+    private final @NotNull PointerCapture capture;
     private final @NotNull SelectionRules<Unit> rules;
     private final @NotNull SelectionFilter<Unit> filter;
 
     private final @NotNull List<@NotNull Unit> found;
     private final float @NotNull [] corners;
+    private final @NotNull BoxDrag drag;
 
-    private boolean pressed;
     private boolean dragging;
     private float startX;
     private float startY;
@@ -61,9 +105,10 @@ public final class SelectionBox {
      * @param view      the game view
      * @param picker    the picker of the world view, which converts framebuffer positions to the world
      * @param selection the local player's selection
+     * @param capture   the client's pointer capture, which holds the box's drag
      */
-    public SelectionBox(@NotNull GameView view, @NotNull WorldPicker picker, @NotNull OrderedSelection selection) {
-        this(view, picker, selection, new StandardSelectionRules(view));
+    public SelectionBox(@NotNull GameView view, @NotNull WorldPicker picker, @NotNull OrderedSelection selection, @NotNull PointerCapture capture) {
+        this(view, picker, selection, capture, new StandardSelectionRules(view));
     }
 
     /**
@@ -72,20 +117,22 @@ public final class SelectionBox {
      * @param view      the game view
      * @param picker    the picker of the world view, which converts framebuffer positions to the world
      * @param selection the local player's selection
+     * @param capture   the client's pointer capture, which holds the box's drag
      * @param rules     the selection rules of the game
      */
-    public SelectionBox(@NotNull GameView view, @NotNull WorldPicker picker, @NotNull OrderedSelection selection,
+    public SelectionBox(@NotNull GameView view, @NotNull WorldPicker picker, @NotNull OrderedSelection selection, @NotNull PointerCapture capture,
                         @NotNull SelectionRules<Unit> rules) {
         this.view      = view;
         this.picker    = picker;
         this.selection = selection;
+        this.capture   = capture;
         this.rules     = rules;
         this.filter    = new SelectionFilter<>(selection.getCapacity(), rules);
 
         this.found   = new ArrayList<>();
         this.corners = new float[WorldProjection.OUTLINE_LENGTH];
+        this.drag    = new BoxDrag();
 
-        this.pressed  = false;
         this.dragging = false;
         this.startX   = 0;
         this.startY   = 0;
@@ -94,10 +141,17 @@ public final class SelectionBox {
     }
 
     /**
+     * @return {@code true} if a left press holds the pointer capture, as a box or not yet, {@code false} otherwise
+     */
+    public boolean isPressed() {
+        return this.capture.getDrag() == this.drag;
+    }
+
+    /**
      * @return {@code true} if a box is being dragged, {@code false} otherwise
      */
     public boolean isDragging() {
-        return this.dragging;
+        return this.dragging && this.isPressed();
     }
 
     /**
@@ -130,74 +184,57 @@ public final class SelectionBox {
 
 
     /**
-     * Handles an input event: left presses in the world view, pointer moves while pressed and the left release.
+     * Handles an input event: a left press in the world view begins the box's drag in the pointer capture, which takes the pointer moves and
+     * the release from then on; a double press selects the clicked unit's kind at once.
      *
      * @param event the event
-     * @return {@code true} if the event pressed, dragged or released the selection, {@code false} otherwise
+     * @return {@code true} if the event pressed the selection, {@code false} otherwise
      */
     public boolean handleInput(@NotNull InputEvent event) {
-        switch (event.getType()) {
-            case BUTTON_PRESSED -> {
-                if (event.getButton() != PointerButton.LEFT || !this.picker.contains(event.getX(), event.getY())) {
-                    return false;
-                }
-
-                if (event.isDoublePress()) {
-                    this.selectType(event.getX(), event.getY());
-
-                    return true;
-                }
-
-                this.pressed  = true;
-                this.dragging = false;
-                this.startX   = event.getX();
-                this.startY   = event.getY();
-                this.endX     = event.getX();
-                this.endY     = event.getY();
-
-                return true;
-            }
-            case POINTER_MOVED -> {
-                if (!this.pressed) {
-                    return false;
-                }
-
-                this.endX     = event.getX();
-                this.endY     = event.getY();
-                this.dragging = this.dragging ||
-                                Math.abs(this.endX - this.startX) >= DRAG_DISTANCE || Math.abs(this.endY - this.startY) >= DRAG_DISTANCE;
-
-                return true;
-            }
-            case BUTTON_RELEASED -> {
-                if (event.getButton() != PointerButton.LEFT || !this.pressed) {
-                    return false;
-                }
-
-                boolean adding = event.isModifierDown(KeyModifier.SHIFT);
-
-                if (this.dragging) {
-                    this.selectBox(adding);
-                } else {
-                    this.selectPoint(this.startX, this.startY, adding);
-                }
-
-                this.pressed  = false;
-                this.dragging = false;
-
-                return true;
-            }
-            default -> {
-                return false;
-            }
+        if (event.getType() != InputEvent.Type.BUTTON_PRESSED || event.getButton() != PointerButton.LEFT ||
+            !this.picker.contains(event.getX(), event.getY())) {
+            return false;
         }
+
+        if (event.isDoublePress()) {
+            this.selectType(event.getX(), event.getY());
+
+            return true;
+        }
+
+        this.capture.begin(this.drag);
+
+        this.dragging = false;
+        this.startX   = event.getX();
+        this.startY   = event.getY();
+        this.endX     = event.getX();
+        this.endY     = event.getY();
+
+        return true;
     }
 
     /**
-     * Drops a pressed or dragged box without selecting.
+     * Drops a pressed or dragged box without selecting: cancels the pointer capture while the box's drag holds it.
      */
     public void cancel() {
-        this.pressed  = false;
+        if (this.isPressed()) {
+            this.capture.cancel();
+        }
+    }
+
+    private void moveEnd(float x, float y) {
+        this.endX     = x;
+        this.endY     = y;
+        this.dragging = this.dragging || Math.abs(this.endX - this.startX) >= DRAG_DISTANCE || Math.abs(this.endY - this.startY) >= DRAG_DISTANCE;
+    }
+
+    private void select(boolean adding) {
+        if (this.dragging) {
+            this.selectBox(adding);
+        } else {
+            this.selectPoint(this.startX, this.startY, adding);
+        }
+
         this.dragging = false;
     }
 

@@ -123,6 +123,7 @@ final class LauncherWindowTest {
      */
     private static final int CONVERSATION_LIST = 1;
     private static final @NotNull String MOD_JAR_NAME = "example.jar";
+    private static final @NotNull String MOD_ID = "example";
     private static final @NotNull String UPDATE_REPOSITORY = "owner/sc4j";
     private static final @NotNull String MOD_WEBSITE = "https://example.org/mod";
     private static final @NotNull String MOD_MANIFEST = """
@@ -133,7 +134,9 @@ final class LauncherWindowTest {
                                                           "version": "1.0.0",
                                                           "engine": "0.1",
                                                           "entry": "org.example.ExampleMod",
-                                                          "website": "%s"
+                                                          "website": "%s",
+                                                          "folders": [{"id": "maps", "path": "maps", "label": {"en": "Open maps folder"}},
+                                                                      {"id": "replays", "path": "replays/auto", "label": {"en": "Open replays folder"}}]
                                                         }
                                                         """;
 
@@ -572,6 +575,15 @@ final class LauncherWindowTest {
 
                 Assertions.assertEquals(List.of(MOD_WEBSITE), documents);
                 Assertions.assertEquals(1, folders.size(), "a website does not go to the folder opener");
+
+                LauncherFxScenario.findButton(root, "Open replays folder").fire();
+                LauncherFxScenario.findButton(root, "Open maps folder").fire();
+
+                Path storage = install.getStorageDirectory(MOD_ID);
+
+                Assertions.assertEquals(List.of(install.getModsDirectory(), storage.resolve("replays").resolve("auto"), storage.resolve("maps")),
+                                        folders);
+                Assertions.assertEquals(List.of(MOD_WEBSITE), documents, "a mod folder does not go to the document opener");
 
                 return null;
             });

@@ -1,8 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.client.scene;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
-import org.fogofwarlabs.sc4j.engine.client.input.Key;
+import org.fogofwarlabs.sc4j.engine.client.input.*;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
@@ -14,7 +13,7 @@ import java.util.List;
 
 /**
  * Tests the scene stack: first scene, deferred and immediate switches, open failures, the retained scene, transitions,
- * modal scenes and the close order.
+ * modal scenes, the close order, and the cancel of the running pointer drag when a modal scene opens or another scene becomes current.
  */
 final class SceneStackTest {
     private static final long FIRST_TIME = 100;
@@ -136,6 +135,28 @@ final class SceneStackTest {
         @Override
         public void draw(@NotNull List<String> surface) {
             surface.add("draw transition");
+        }
+    }
+
+    /**
+     * Records what the pointer capture hands to it in the shared event list.
+     */
+    private static final class RecordingDrag implements PointerDrag {
+        @Override
+        public void move(float x, float y) {
+            EVENTS.add("drag move");
+        }
+
+        @Override
+        public boolean release(@NotNull InputEvent event) {
+            EVENTS.add("drag release");
+
+            return true;
+        }
+
+        @Override
+        public void cancel() {
+            EVENTS.add("drag cancel");
         }
     }
 
@@ -300,5 +321,41 @@ final class SceneStackTest {
 
         Assertions.assertEquals(List.of("open menu", "switched - menu", "open options", "input menu POINTER_MOVED", "input options CHARACTER_TYPED",
                                         "input options POINTER_MOVED", "close options", "close menu"), EVENTS);
+    }
+
+    @Test
+    void add_modal_should_cancel_the_running_pointer_drag() throws IOException {
+        SceneStack<List<String>, List<String>, RecordingScene> stack = createStack();
+        PointerCapture capture = stack.getPointerCapture();
+        RecordingScene game = new RecordingScene("game", false);
+        RecordingScene menu = new RecordingScene("menu", false);
+
+        stack.start(game);
+        capture.begin(new RecordingDrag());
+        stack.addModal(menu);
+
+        Assertions.assertFalse(capture.isCaptured());
+        Assertions.assertFalse(capture.handleInput(InputEvent.createButtonReleased(PointerButton.LEFT, 0, 1, 2)), "the release finds no drag");
+        Assertions.assertEquals(List.of("open game", "switched - game", "drag cancel"), EVENTS);
+    }
+
+    @Test
+    void switch_to_should_cancel_the_running_pointer_drag_of_the_left_scene() throws IOException {
+        SceneStack<List<String>, List<String>, RecordingScene> stack = createStack();
+        PointerCapture capture = stack.getPointerCapture();
+        RecordingScene game = new RecordingScene("game", false);
+        RecordingScene outcome = new RecordingScene("outcome", false);
+
+        stack.start(game);
+        capture.begin(new RecordingDrag());
+
+        Assertions.assertFalse(stack.switchTo(new RecordingScene("broken", true)));
+        Assertions.assertTrue(capture.isCaptured(), "a scene that fails to open leaves the drag");
+
+        stack.switchTo(outcome);
+
+        Assertions.assertFalse(capture.isCaptured());
+        Assertions.assertEquals(List.of("open game", "switched - game", "open broken", "failed broken missing broken", "open outcome", "drag cancel",
+                                        "close game", "switched game outcome"), EVENTS);
     }
 }

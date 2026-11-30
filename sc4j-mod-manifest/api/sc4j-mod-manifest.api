@@ -9,6 +9,13 @@ public final class org.fogofwarlabs.sc4j.manifest.ModArchive {
   public org.fogofwarlabs.sc4j.manifest.ModManifest getManifest();
 }
 
+public final class org.fogofwarlabs.sc4j.manifest.ModFolder {
+  public java.lang.String getId();
+  public java.lang.String getPath();
+  public org.fogofwarlabs.sc4j.manifest.ModFolder(java.lang.String, java.lang.String, org.fogofwarlabs.sc4j.manifest.text.LocalizedText);
+  public org.fogofwarlabs.sc4j.manifest.text.LocalizedText getLabel();
+}
+
 public final class org.fogofwarlabs.sc4j.manifest.ModImages {
   public java.lang.String getBanner();
   public java.lang.String getIcon();
@@ -25,6 +32,7 @@ public final class org.fogofwarlabs.sc4j.manifest.ModManifest {
   public java.lang.String getLicense();
   public java.lang.String getWebsite();
   public java.util.List<java.lang.String> getAuthors();
+  public java.util.List<org.fogofwarlabs.sc4j.manifest.ModFolder> getFolders();
   public java.util.List<org.fogofwarlabs.sc4j.manifest.ModTool> getTools();
   public java.util.List<org.fogofwarlabs.sc4j.manifest.text.LocalizedText> getNotices();
   public org.fogofwarlabs.sc4j.manifest.ModImages getImages();
@@ -66,6 +74,7 @@ public final class org.fogofwarlabs.sc4j.manifest.install.InstallLayout {
   public java.nio.file.Path getSettingsFile(java.lang.String);
   public java.nio.file.Path getSharedSettingsFile();
   public java.nio.file.Path getStorageDirectory(java.lang.String);
+  public java.nio.file.Path getStorageFolder(java.lang.String, org.fogofwarlabs.sc4j.manifest.ModFolder);
   public java.nio.file.Path getUserDataDirectory();
   public static final java.lang.String DEVELOPMENT_INSTALL = "build/dev-install";
   public static final java.lang.String INSTALL_PROPERTY = "sc4j.install";

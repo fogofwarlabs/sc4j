@@ -13,6 +13,7 @@ import org.fogofwarlabs.sc4j.engine.client.hud.OrderTexts;
 import org.fogofwarlabs.sc4j.engine.client.hud.ProductionQueuePanel;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
+import org.fogofwarlabs.sc4j.engine.client.input.PointerCapture;
 import org.fogofwarlabs.sc4j.engine.client.projection.WorldProjection;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.text.Font;
@@ -199,6 +200,7 @@ public final class DemoGameScreen implements AutoCloseable {
         GameView view = session.getView();
         DetailSet<TileGraphics> tiles = DemoWorldUtils.loadTileGraphics(demo.getContent(), map);
         WorldProjection projection = DemoWorldUtils.createProjection(map, tiles);
+        PointerCapture capture = demo.getClient().getScenes().getPointerCapture();
 
         this.session = session;
         this.font    = demo.getFont();
@@ -207,7 +209,7 @@ public final class DemoGameScreen implements AutoCloseable {
         this.terrain     = DemoWorldUtils.createTerrainLayer(canvas, view, demo.getContent(), map, tiles);
         this.units       = new UnitSpriteLayer(canvas, view, demo.getSprites()::findSprite);
         this.projectiles = new ProjectileSpriteLayer(canvas, view, demo.getSprites()::findProjectileSprite);
-        this.screen      = new GameScreen(session, canvas, demo.getFont(), projection, new TerrainColors(), this.terrain, viewport -> {
+        this.screen      = new GameScreen(session, canvas, capture, demo.getFont(), projection, new TerrainColors(), this.terrain, viewport -> {
             this.units.draw(viewport);
             this.projectiles.draw(viewport);
         }, DemoClient::getName, SUPPLY_NAME, DemoClient::getName);

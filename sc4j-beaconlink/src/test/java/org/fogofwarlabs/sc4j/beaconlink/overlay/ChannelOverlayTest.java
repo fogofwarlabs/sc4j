@@ -4,9 +4,15 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.beaconlink.client.BeaconLinkClient;
 import org.fogofwarlabs.sc4j.beaconlink.peer.PeerSocket;
 import org.fogofwarlabs.sc4j.beaconlink.test.client.ClientScenario;
+import org.fogofwarlabs.sc4j.beaconlink.test.nat.LoopbackNat;
 import org.fogofwarlabs.sc4j.beaconlink.test.nat.NatType;
+import org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer;
+import org.fogofwarlabs.sc4j.engine.lockstep.PeerDeparture;
+import org.fogofwarlabs.sc4j.engine.lockstep.PeerTurn;
 import org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity;
 import org.fogofwarlabs.sc4j.engine.net.DatagramLink;
+import org.fogofwarlabs.sc4j.engine.net.NetworkClock;
+import org.fogofwarlabs.sc4j.engine.net.TransportTimeouts;
 import org.fogofwarlabs.sc4j.engine.net.beaconlink.*;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.AfterEach;
@@ -21,14 +27,79 @@ import java.util.List;
 
 /**
  * Tests the overlay over participant channels on 127.0.0.1 behind emulated NATs: datagrams go by participant and port, a datagram of a port
- * nobody opened or to a participant not added is dropped, and a removed participant's channel closes. The engine's lobby and lockstep
- * transport over the overlay are tested by {@link OverlayLobbyTest}.
+ * nobody opened or to a participant not added is dropped, and a removed participant's channel closes. A kept participant whose channel was
+ * lost gets a new channel, a removed or released one does not, and a game over the overlay plays on after a lost channel and no longer keeps
+ * a participant once it reported its departure. The engine's lobby and the lockstep transport of its start over the overlay are tested by
+ * {@link OverlayLobbyTest}.
  */
 final class ChannelOverlayTest {
     private static final @NotNull ModIdentity IDENTITY = ClientScenario.createIdentity("1.0.0");
     private static final long CHANNEL_STEP_MILLIS = 100L;
     private static final long CONNECT_MILLIS = 20_000L;
+    private static final long OUTAGE_MILLIS = 30_000L;
+    private static final long RECONNECT_MILLIS = 120_000L;
+    private static final long REOPEN_WAIT_MILLIS = 3 * ChannelOverlay.REOPEN_INTERVAL_MILLIS;
+    private static final double ALL_LOST = 1.0;
+    private static final double NONE_LOST = 0.0;
     private static final int TEST_PORT = 9;
+    private static final int SESSION_ID = 0x2026_1129;
+    private static final int TURNS_IN_TRANSIT = 2;
+    private static final int TURNS_BEFORE_OUTAGE = 10;
+    private static final int TURNS_PLAYED_ON = 10;
+    private static final int LEAVE_REASON = 3;
+    /**
+     * The timing of the game's transport: its drop time lies far beyond the outage, so only the overlay's new channels keep the game going.
+     */
+    private static final @NotNull TransportTimeouts PATIENT_TIMEOUTS = new TransportTimeouts(TransportTimeouts.DEFAULT_RESEND_MILLIS,
+                                                                                             TransportTimeouts.DEFAULT_OVERDUE_MILLIS,
+                                                                                             10 * RECONNECT_MILLIS);
+
+    /**
+     * Holds one machine's transport of a game over the overlay: it sends turns until it leaves, counts the turn steps it received and keeps
+     * the departures it took.
+     */
+    private static final class Machine {
+        private final @NotNull LinkLockstepTransport transport;
+        private final @NotNull List<@NotNull PeerDeparture> departures;
+        private int sent;
+        private int receivedSteps;
+        private boolean left;
+
+        private Machine(@NotNull LinkLockstepTransport transport) {
+            this.transport     = transport;
+            this.departures    = new ArrayList<>();
+            this.sent          = 0;
+            this.receivedSteps = 0;
+            this.left          = false;
+        }
+
+        private void leave() {
+            this.left = true;
+            this.transport.leave(LEAVE_REASON);
+        }
+
+        private void step() {
+            this.transport.poll();
+
+            if (this.left) {
+                return;
+            }
+
+            while (this.transport.getTurnsInTransit() < TURNS_IN_TRANSIT) {
+                this.transport.sendTurn(new byte[]{(byte) this.sent});
+                this.sent++;
+            }
+
+            List<PeerTurn> turns = this.transport.receiveTurns();
+
+            while (turns != null) {
+                this.receivedSteps++;
+                turns = this.transport.receiveTurns();
+            }
+
+            this.departures.addAll(this.transport.takeDepartures());
+        }
+    }
 
     private static @NotNull String receiveText(@NotNull DatagramLink<@NotNull LinkParticipant> port, @NotNull LinkParticipant expectedSender) throws IOException {
         ByteBuffer buffer = ByteBuffer.allocate(LinkOverlay.MAXIMUM_DATAGRAM_LENGTH);
@@ -45,6 +116,20 @@ final class ChannelOverlayTest {
 
     private static void sendText(@NotNull DatagramLink<@NotNull LinkParticipant> port, @NotNull LinkParticipant target, @NotNull String text) throws IOException {
         port.send(ByteBuffer.wrap(text.getBytes(StandardCharsets.UTF_8)), target);
+    }
+
+    private static boolean isOpen(@NotNull BeaconLinkClient client, @NotNull BeaconLinkClient other) {
+        ParticipantChannel channel = client.getOverlay().getChannel(other.getParticipant());
+
+        return channel != null && channel.getState() == ChannelState.OPEN;
+    }
+
+    private static @NotNull ParticipantChannel requireChannel(@NotNull BeaconLinkClient client, @NotNull BeaconLinkClient other) {
+        ParticipantChannel channel = client.getOverlay().getChannel(other.getParticipant());
+
+        Assertions.assertNotNull(channel, "the overlay holds a channel to the participant");
+
+        return channel;
     }
 
 
@@ -64,14 +149,18 @@ final class ChannelOverlayTest {
         List<BeaconLinkClient> clients = new ArrayList<>();
 
         for (NatType type : types) {
-            BeaconLinkClient client = this.scenario.openClient(IDENTITY, List.of(ClientScenario.listed(node)),
-                                                               this.scenario.openNat(type).openEndpoint());
-
-            this.scenario.await(() -> client.getObservedAddress() != null, "the client registers");
-            clients.add(client);
+            clients.add(this.openClient(node, this.scenario.openNat(type)));
         }
 
         return clients;
+    }
+
+    private @NotNull BeaconLinkClient openClient(@NotNull PeerSocket node, @NotNull LoopbackNat nat) throws IOException {
+        BeaconLinkClient client = this.scenario.openClient(IDENTITY, List.of(ClientScenario.listed(node)), nat.openEndpoint());
+
+        this.scenario.await(() -> client.getObservedAddress() != null, "the client registers");
+
+        return client;
     }
 
     /**
@@ -90,6 +179,17 @@ final class ChannelOverlayTest {
 
         this.scenario.advanceUntil(() -> channels.stream().allMatch(channel -> channel.getState() == ChannelState.OPEN), CONNECT_MILLIS,
                                    CHANNEL_STEP_MILLIS, "every channel of the mesh opens");
+    }
+
+    /**
+     * Loses every datagram through a NAT until a channel through it is lost, then lets them pass again.
+     */
+    private void cutUntilLost(@NotNull LoopbackNat nat, @NotNull ParticipantChannel channel) throws IOException {
+        nat.setLossRate(ALL_LOST);
+        this.scenario.advanceUntil(() -> channel.getState() == ChannelState.CLOSED, OUTAGE_MILLIS, CHANNEL_STEP_MILLIS,
+                                   "the channel through the cut NAT is lost");
+        nat.setLossRate(NONE_LOST);
+        Assertions.assertEquals(ChannelFailure.CONNECTION_LOST, channel.getFailure());
     }
 
     @Test
@@ -143,5 +243,98 @@ final class ChannelOverlayTest {
         firstPort.close();
         Assertions.assertThrows(IOException.class, () -> sendText(firstPort, second.getParticipant(), "closed"));
         Assertions.assertDoesNotThrow(() -> first.getOverlay().openPort(TEST_PORT).close(), "a closed port opens again");
+    }
+
+    @Test
+    void a_kept_participant_gets_a_new_channel_after_a_lost_one_and_a_removed_or_released_one_does_not() throws IOException {
+        PeerSocket node = this.scenario.openNode(ClientScenario.createNodeConfiguration());
+        LoopbackNat cutNat = this.scenario.openNat(NatType.FULL_CONE);
+        BeaconLinkClient cut = this.openClient(node, cutNat);
+        BeaconLinkClient other = this.openClient(node, this.scenario.openNat(NatType.PORT_RESTRICTED));
+        ParticipantChannel lost = cut.getOverlay().keepParticipant(other.getParticipant());
+
+        other.getOverlay().keepParticipant(cut.getParticipant());
+        Assertions.assertSame(lost, cut.getOverlay().keepParticipant(other.getParticipant()), "keeping again changes nothing");
+        this.scenario.advanceUntil(() -> isOpen(cut, other) && isOpen(other, cut), CONNECT_MILLIS, CHANNEL_STEP_MILLIS,
+                                   "the kept participants' channels open");
+
+        this.cutUntilLost(cutNat, lost);
+        this.scenario.advanceUntil(() -> isOpen(cut, other) && isOpen(other, cut), RECONNECT_MILLIS, CHANNEL_STEP_MILLIS,
+                                   "the kept participants get new channels");
+        Assertions.assertNotSame(lost, requireChannel(cut, other));
+
+        ParticipantChannel closedByPeer = requireChannel(other, cut);
+
+        cut.getOverlay().removeParticipant(other.getParticipant());
+        this.scenario.advanceUntil(() -> closedByPeer.getState() == ChannelState.CLOSED, CONNECT_MILLIS, CHANNEL_STEP_MILLIS,
+                                   "the removed participant's channel closes");
+        this.scenario.advance(REOPEN_WAIT_MILLIS);
+        Assertions.assertNull(cut.getOverlay().getChannel(other.getParticipant()), "a removed participant gets no new channel");
+        Assertions.assertNotSame(closedByPeer, requireChannel(other, cut), "the side that still keeps the participant opens a new channel");
+
+        ParticipantChannel released = requireChannel(other, cut);
+
+        other.getOverlay().releaseParticipant(cut.getParticipant());
+        this.scenario.advanceUntil(() -> released.getState() == ChannelState.CLOSED, RECONNECT_MILLIS, CHANNEL_STEP_MILLIS,
+                                   "the channel nobody answers fails");
+        this.scenario.advance(REOPEN_WAIT_MILLIS);
+        Assertions.assertSame(released, other.getOverlay().getChannel(cut.getParticipant()), "a released participant gets no new channel");
+    }
+
+    @Test
+    void a_game_over_the_overlay_plays_on_after_a_lost_channel_and_releases_a_departed_participant() throws IOException {
+        PeerSocket node = this.scenario.openNode(ClientScenario.createNodeConfiguration());
+        LoopbackNat cutNat = this.scenario.openNat(NatType.FULL_CONE);
+        BeaconLinkClient cut = this.openClient(node, cutNat);
+        BeaconLinkClient other = this.openClient(node, this.scenario.openNat(NatType.PORT_RESTRICTED));
+        NetworkClock clock = this.scenario.getClock()::getEpochMillis;
+        List<LinkPeer> peers = List.of(new LinkPeer(new LockstepPeer(0), cut.getParticipant()),
+                                       new LinkPeer(new LockstepPeer(1), other.getParticipant()));
+        List<BeaconLinkClient> clients = List.of(cut, other);
+        List<Machine> machines = new ArrayList<>();
+
+        for (int index = 0; index < clients.size(); index++) {
+            LinkOverlay overlay = clients.get(index).getOverlay();
+            DatagramLink<LinkParticipant> port = overlay.openPort(LinkOverlay.GAME_PORT);
+
+            machines.add(new Machine(new LinkLockstepTransport(overlay, port, clock, PATIENT_TIMEOUTS, SESSION_ID, peers, peers.get(index).getPeer())));
+        }
+
+        Machine cutMachine = machines.get(0);
+        Machine otherMachine = machines.get(1);
+
+        for (Machine machine : machines) {
+            this.scenario.addPollAction(machine::step);
+        }
+
+        this.scenario.advanceUntil(() -> machines.stream().allMatch(machine -> machine.receivedSteps >= TURNS_BEFORE_OUTAGE), CONNECT_MILLIS,
+                                   CHANNEL_STEP_MILLIS, "the game runs over the channels the transports keep");
+
+        ParticipantChannel lost = requireChannel(cut, other);
+
+        this.cutUntilLost(cutNat, lost);
+
+        int playedOn = cutMachine.receivedSteps + TURNS_PLAYED_ON;
+
+        this.scenario.advanceUntil(() -> machines.stream().allMatch(machine -> machine.receivedSteps >= playedOn), RECONNECT_MILLIS,
+                                   CHANNEL_STEP_MILLIS, "the game plays on over new channels");
+        Assertions.assertNotSame(lost, requireChannel(cut, other));
+
+        for (Machine machine : machines) {
+            Assertions.assertEquals(List.of(), machine.departures, "nobody departed");
+            Assertions.assertNull(machine.transport.getLocalDeparture(), "every machine takes part");
+        }
+
+        otherMachine.leave();
+        this.scenario.advanceUntil(() -> !cutMachine.departures.isEmpty(), CONNECT_MILLIS, CHANNEL_STEP_MILLIS, "the departure is reported");
+
+        ParticipantChannel departed = requireChannel(cut, other);
+
+        other.getOverlay().removeParticipant(cut.getParticipant());
+        this.scenario.advanceUntil(() -> departed.getState() == ChannelState.CLOSED, CONNECT_MILLIS, CHANNEL_STEP_MILLIS,
+                                   "the departed participant's channel closes");
+        this.scenario.advance(REOPEN_WAIT_MILLIS);
+        Assertions.assertSame(departed, cut.getOverlay().getChannel(other.getParticipant()), "a departed participant gets no new channel");
+        Assertions.assertNotNull(otherMachine.transport.getLocalDeparture(), "the machine that left reports its leave");
     }
 }

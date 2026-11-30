@@ -1,14 +1,17 @@
 package org.fogofwarlabs.sc4j.manifest.install;
 
+import org.fogofwarlabs.sc4j.manifest.ModFolder;
+import org.fogofwarlabs.sc4j.manifest.text.LocalizedText;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Path;
+import java.util.Map;
 
 /**
- * Tests the install folders and finding the install from a program's class location.
+ * Tests the install folders, the declared folders of a mod's storage and finding the install from a program's class location.
  */
 final class InstallLayoutTest {
     @Test
@@ -26,6 +29,19 @@ final class InstallLayoutTest {
         Assertions.assertEquals(userData.resolve("beaconlink"), install.getBeaconLinkDirectory());
         Assertions.assertEquals(userData.resolve("beaconlink").resolve("nodes.json"), install.getNodesFile());
         Assertions.assertEquals(directory.resolve("runtime").resolve("bin").resolve("sc4j-runtime.bat"), install.getRuntimeScript("sc4j-runtime.bat"));
+    }
+
+    @Test
+    void storage_folder_resolves_inside_the_mod_storage_folder(@TempDir @NotNull Path directory) {
+        InstallLayout install = InstallLayout.of(directory);
+        LocalizedText label = LocalizedText.of(Map.of("en", "Open folder"));
+        Path storage = install.getStorageDirectory("my-mod");
+
+        Assertions.assertEquals(storage.resolve("maps"), install.getStorageFolder("my-mod", new ModFolder("maps", "maps", label)));
+        Assertions.assertEquals(storage.resolve("replays").resolve("auto"),
+                                install.getStorageFolder("my-mod", new ModFolder("replays", "replays/auto", label)));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> install.getStorageFolder("my-mod", new ModFolder("up", "../other", label)));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> install.getStorageFolder("my-mod", new ModFolder("self", ".", label)));
     }
 
     @Test

@@ -8,11 +8,13 @@ import org.fogofwarlabs.sc4j.engine.client.game.GameSession;
 import org.fogofwarlabs.sc4j.engine.client.game.GameSessionFactory;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.PointerButton;
+import org.fogofwarlabs.sc4j.engine.client.input.PointerCapture;
 import org.fogofwarlabs.sc4j.engine.client.projection.SquareProjection;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas;
 import org.fogofwarlabs.sc4j.engine.client.text.Font;
 import org.fogofwarlabs.sc4j.engine.client.text.TextStyle;
+import org.fogofwarlabs.sc4j.engine.client.world.Camera;
 import org.fogofwarlabs.sc4j.engine.client.world.TerrainColors;
 import org.fogofwarlabs.sc4j.engine.combat.StandardCombatSystem;
 import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
@@ -32,7 +34,7 @@ import java.util.List;
 /**
  * Tests the network waiting dialog of the engine game screen: a local session has none; a network session shows it at the world's centre
  * only while its barrier has overdue participants, with their names and the countdown, and a press on its drop button requests their drop at
- * the transport and counts as a button press.
+ * the transport and counts as a button press. A minimap drag released over the dialog ends.
  */
 final class WaitingDialogTest {
     private static final int WIDTH = 800;
@@ -119,6 +121,22 @@ final class WaitingDialogTest {
         }
     }
 
+    private static @NotNull GameSession createNetworkSession(@NotNull SkirmishSessionScenario skirmish, @NotNull LockstepTransport transport) {
+        Game game = skirmish.getSession().getGame();
+        GameSessionFactory factory = new GameSessionFactory(skirmish.getMap().getTerrain(), skirmish.getScenario().getBounds(),
+                                                            StandardCombatSystem.FRACTION_BITS, skirmish.getScenario().getResourceKinds(),
+                                                            SkirmishSessionScenario.TEAM_COLORS);
+        CommandRegistry<CommandType<?>> commands = new CommandRegistry<>(1);
+        Player localPlayer = game.getPlayer(SkirmishSessionScenario.LOCAL_SLOT);
+
+        commands.freeze();
+
+        LockstepSession lockstep = new LockstepSession(transport, commands, new LockstepPeer(0), List.of(localPlayer, game.getPlayer(REMOTE_SLOT)),
+                                                       new TurnSchedule(1, 1), null, null);
+
+        return factory.createNetwork(game, localPlayer, lockstep, List.of());
+    }
+
     private static void press(@NotNull GameScreen screen, float x, float y) {
         screen.handleInput(InputEvent.createButtonPressed(PointerButton.LEFT, 0, x, y, false));
         screen.handleInput(InputEvent.createButtonReleased(PointerButton.LEFT, 0, x, y));
@@ -127,27 +145,16 @@ final class WaitingDialogTest {
     @Test
     void waiting_dialog_shows_the_overdue_players_and_drops_them_on_a_press() throws IOException {
         SkirmishSessionScenario skirmish = new SkirmishSessionScenario();
-        Game game = skirmish.getSession().getGame();
-        GameSessionFactory factory = new GameSessionFactory(skirmish.getMap().getTerrain(), skirmish.getScenario().getBounds(),
-                                                            StandardCombatSystem.FRACTION_BITS, skirmish.getScenario().getResourceKinds(),
-                                                            SkirmishSessionScenario.TEAM_COLORS);
-        CommandRegistry<CommandType<?>> commands = new CommandRegistry<>(1);
-        LockstepPeer local = new LockstepPeer(0);
         LockstepPeer remote = new LockstepPeer(1);
-        Player localPlayer = game.getPlayer(SkirmishSessionScenario.LOCAL_SLOT);
         StalledTransport transport = new StalledTransport();
+        GameSession session = createNetworkSession(skirmish, transport);
         ImageCanvas canvas = new ImageCanvas(WIDTH, HEIGHT);
         PressListener listener = new PressListener();
 
-        commands.freeze();
-
-        LockstepSession lockstep = new LockstepSession(transport, commands, local, List.of(localPlayer, game.getPlayer(REMOTE_SLOT)),
-                                                       new TurnSchedule(1, 1), null, null);
-        GameSession session = factory.createNetwork(game, localPlayer, lockstep, List.of());
-
-        try (GameScreen localScreen = new GameScreen(skirmish.getSession(), canvas, new FixedFont(), new SquareProjection(), new TerrainColors(),
+        try (GameScreen localScreen = new GameScreen(skirmish.getSession(), canvas, new PointerCapture(), new FixedFont(),
+                                                     new SquareProjection(), new TerrainColors(),
                                                      ContentType::getDebugName, "supply", ContentType::getDebugName);
-             GameScreen screen = new GameScreen(session, canvas, new FixedFont(), new SquareProjection(), new TerrainColors(),
+             GameScreen screen = new GameScreen(session, canvas, new PointerCapture(), new FixedFont(), new SquareProjection(), new TerrainColors(),
                                                 ContentType::getDebugName, "supply", ContentType::getDebugName)) {
             WaitingDialog dialog = screen.getWaitingDialog();
 
@@ -196,6 +203,57 @@ final class WaitingDialogTest {
             screen.draw(UiSurface.of(WIDTH, HEIGHT, DisplayScale.ONE));
 
             Assertions.assertFalse(dialog.isShown(), "the dialog goes once nobody is awaited");
+        }
+    }
+
+    @Test
+    void minimap_drag_released_over_the_waiting_dialog_ends() throws IOException {
+        SkirmishSessionScenario skirmish = new SkirmishSessionScenario();
+        LockstepPeer remote = new LockstepPeer(1);
+        StalledTransport transport = new StalledTransport();
+        GameSession session = createNetworkSession(skirmish, transport);
+        ImageCanvas canvas = new ImageCanvas(WIDTH, HEIGHT);
+
+        try (GameScreen screen = new GameScreen(session, canvas, new PointerCapture(), new FixedFont(), new SquareProjection(), new TerrainColors(),
+                                                ContentType::getDebugName, "supply", ContentType::getDebugName)) {
+            WaitingDialog dialog = screen.getWaitingDialog();
+            Minimap minimap = screen.getMinimap();
+            Camera camera = screen.getCamera();
+
+            Assertions.assertNotNull(dialog);
+
+            transport.getWaitingPeers().update(List.of(remote), 0);
+            transport.getWaitingPeers().update(List.of(remote), LATER_MILLISECONDS);
+            screen.draw(UiSurface.of(WIDTH, HEIGHT, DisplayScale.ONE));
+
+            Assertions.assertTrue(dialog.isShown());
+
+            float insideX = dialog.getX() + dialog.getSkin().getDialogPadding();
+            float insideY = dialog.getY() + dialog.getSkin().getDialogPadding();
+
+            screen.handleInput(InputEvent.createButtonPressed(PointerButton.LEFT, 0, minimap.getX() + minimap.getWidth() / HALF_DIVISOR,
+                                                              minimap.getY() + minimap.getHeight() / HALF_DIVISOR, false));
+
+            Assertions.assertTrue(minimap.isDragging());
+
+            float centreX = camera.getX();
+
+            screen.handleInput(InputEvent.createPointerMoved(minimap.getX(), minimap.getY()));
+
+            Assertions.assertNotEquals(centreX, camera.getX(), "the drag follows the pointer");
+
+            float cameraX = camera.getX();
+            float cameraY = camera.getY();
+
+            screen.handleInput(InputEvent.createButtonReleased(PointerButton.LEFT, 0, insideX, insideY));
+
+            Assertions.assertFalse(minimap.isDragging(), "the release over the dialog ends the drag");
+
+            screen.handleInput(InputEvent.createPointerMoved(minimap.getX() + minimap.getWidth() / HALF_DIVISOR,
+                                                             minimap.getY() + minimap.getHeight() / HALF_DIVISOR));
+
+            Assertions.assertEquals(cameraX, camera.getX(), "a later move leaves the camera alone");
+            Assertions.assertEquals(cameraY, camera.getY());
         }
     }
 }

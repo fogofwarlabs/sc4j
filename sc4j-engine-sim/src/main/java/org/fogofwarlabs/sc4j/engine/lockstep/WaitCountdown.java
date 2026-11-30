@@ -9,7 +9,9 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
  * The first advance opens the dialog with the full count; when an earlier dialog closed at most the resume time before, the new one continues
  * from that dialog's last count less the resume reduction, at least {@code 0}. Every later advance more than one step time after the previous
  * count counts one second down, down to {@code 0}, at which the dialog allows a person to drop the overdue participants
- * ({@link LockstepTransport#dropWaitingPeers()}). The countdown never drops anybody by itself.
+ * ({@link LockstepTransport#dropWaitingPeers()}). The countdown never drops anybody by itself. A transport that holds the countdown
+ * ({@link #hold(long)}) instead of advancing it keeps the count and restarts its second, so the first advance after the hold counts down only
+ * a full step time after the last hold.
  * <p>
  * Times are milliseconds of the transport's clock. The count may be read on any thread; the transport advances and closes the countdown on
  * the thread that receives.
@@ -107,6 +109,18 @@ public final class WaitCountdown {
         this.lastCount = this.count;
 
         return opened;
+    }
+
+    /**
+     * Holds the dialog at a receive that waits for an overdue participant while something holds the countdown: keeps the count and restarts
+     * the step time, so the next second counts down a full step time after this hold. Does nothing while the dialog is closed.
+     *
+     * @param now the time of the transport's clock
+     */
+    public void hold(long now) {
+        if (this.count != CLOSED) {
+            this.stepTime = now;
+        }
     }
 
     /**

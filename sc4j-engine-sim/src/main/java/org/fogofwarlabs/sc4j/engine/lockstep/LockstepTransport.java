@@ -63,6 +63,13 @@ public interface LockstepTransport {
     }
 
     /**
+     * @return the local participant's departure once the session ended for it ({@link DepartureKind#LEFT} after its own leave, {@link DepartureKind#DROPPED} once the others dropped it), or {@code null} while it takes part
+     */
+    default @Nullable PeerDeparture getLocalDeparture() {
+        return null;
+    }
+
+    /**
      * Leaves the session: the other participants take the local participant's departure ({@link #takeDepartures()}) once they received every
      * turn sent before it. A transport without departures ignores it.
      *

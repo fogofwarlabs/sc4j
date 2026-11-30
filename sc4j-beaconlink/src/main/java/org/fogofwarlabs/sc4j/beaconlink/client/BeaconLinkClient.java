@@ -760,7 +760,7 @@ public final class BeaconLinkClient implements BeaconLinkSession {
 
     /**
      * Receives the waiting datagrams and carries out the due work: registrations and their refresh, resends and timeouts, room publication,
-     * refresh and withdrawal, and room listings. Returns without waiting. A datagram that a handler fails on is dropped and logged; nothing
+     * refresh and withdrawal, room listings, and new channels to the overlay's kept participants. Returns without waiting. A datagram that a handler fails on is dropped and logged; nothing
      * a received datagram causes is thrown into the owner's loop.
      *
      * @throws IOException if the socket fails or the session is closed
@@ -1063,7 +1063,7 @@ public final class BeaconLinkClient implements BeaconLinkSession {
         ChannelOverlay created = this.overlay;
 
         if (created == null) {
-            created      = new ChannelOverlay(this);
+            created      = new ChannelOverlay(this, this.clock);
             this.overlay = created;
         }
 
@@ -1827,6 +1827,10 @@ public final class BeaconLinkClient implements BeaconLinkSession {
 
         this.removeClosedChannels();
         this.waitingOffers.values().removeIf(waiting -> nowMillis >= waiting.expiryMillis);
+
+        if (this.overlay != null) {
+            this.overlay.maintain();
+        }
 
         if (this.community != null && !this.signedOut) {
             this.community.maintain(nowMillis);

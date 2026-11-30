@@ -1,9 +1,12 @@
 package org.fogofwarlabs.sc4j.manifest.install;
 
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.manifest.ModFolder;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.net.URISyntaxException;
+import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.security.CodeSource;
 
@@ -21,7 +24,7 @@ import java.security.CodeSource;
  *   userdata/launcher.json            the launcher's own settings
  *   userdata/shared-settings.json     the pre-run settings the mods share
  *   userdata/settings/<modId>.json    the pre-run settings of each mod
- *   userdata/mods/<modId>/            the storage of each mod
+ *   userdata/mods/<modId>/            the storage of each mod, with the folders its manifest declares
  *   userdata/logs/<modId>/            the runtime logs of each mod
  *   userdata/beaconlink/nodes.json    the user's Beacon.Link node list (with the other Beacon.Link files)
  *}
@@ -244,6 +247,31 @@ public final class InstallLayout {
      */
     public @NotNull Path getStorageDirectory(@NotNull String modId) {
         return this.getUserDataDirectory().resolve(MOD_STORAGE_FOLDER).resolve(modId);
+    }
+
+    /**
+     * Returns a folder of a mod's storage that its manifest declares.
+     *
+     * @param modId  the mod id
+     * @param folder the folder, an entry of the manifest's {@code folders}
+     * @return {@code <install>/userdata/mods/<modId>/<path>}
+     * @throws IllegalArgumentException if the folder's path does not name a folder inside the mod's storage folder
+     */
+    public @NotNull Path getStorageFolder(@NotNull String modId, @NotNull ModFolder folder) {
+        Path storage = this.getStorageDirectory(modId).normalize();
+        Path resolved;
+
+        try {
+            resolved = storage.resolve(folder.getPath()).normalize();
+        } catch (InvalidPathException exception) {
+            throw Exceptions.newIllegalArgumentException(exception, "Invalid folder path of {0}: {1}", modId, folder.getPath());
+        }
+
+        if (!resolved.startsWith(storage) || resolved.equals(storage)) {
+            throw Exceptions.newIllegalArgumentException("Folder path of {0} outside its storage folder: {1}", modId, folder.getPath());
+        }
+
+        return resolved;
     }
 
     /**

@@ -12,13 +12,17 @@ import org.fogofwarlabs.sc4j.engine.client.display.UiSurface;
 import org.fogofwarlabs.sc4j.engine.client.hud.CommandButton;
 import org.fogofwarlabs.sc4j.engine.client.hud.HudBlock;
 import org.fogofwarlabs.sc4j.engine.client.hud.HudListener;
+import org.fogofwarlabs.sc4j.engine.client.hud.Minimap;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.engine.client.input.PointerButton;
+import org.fogofwarlabs.sc4j.engine.client.input.PointerCapture;
 import org.fogofwarlabs.sc4j.engine.client.projection.SquareProjection;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.render.gl.GlCanvas;
 import org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas;
+import org.fogofwarlabs.sc4j.engine.client.scene.Scene;
+import org.fogofwarlabs.sc4j.engine.client.scene.SceneStack;
 import org.fogofwarlabs.sc4j.engine.client.text.BitmapFont;
 import org.fogofwarlabs.sc4j.engine.client.text.TextColorHook;
 import org.fogofwarlabs.sc4j.engine.client.view.GameView;
@@ -40,6 +44,7 @@ import org.fogofwarlabs.sc4j.engine.resource.graphics.PixelLayer;
 import org.fogofwarlabs.sc4j.engine.resource.text.FontFace;
 import org.fogofwarlabs.sc4j.engine.resource.text.FontGlyph;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -55,7 +60,7 @@ import java.util.List;
  * on a hidden window selects with the pointer and issues commands from the command card, the hotkeys, the world view and the minimap through the
  * local command queue. Drawn on its own, the screen lays out in the logical units of the frame's surface, a press on a button and a refused action
  * reach the HUD listener, and its console lays its sections out a gap apart at any size, with a hosted queue panel between the selection panel and
- * the command card.
+ * the command card. A drag of the minimap or the selection box takes its release over any part of the HUD and ends when a modal scene opens.
  */
 final class GameScreenTest {
     private static final int WIDTH = 800;
@@ -93,6 +98,10 @@ final class GameScreenTest {
      */
     private static final int FREE_SITE_X = 560;
     private static final int FREE_SITE_Y = 420;
+    /**
+     * The distance of a selection box's corners from the scout.
+     */
+    private static final float BOX_MARGIN = 30;
     private static final @NotNull TextColorHook NO_COLOR_CODES = new TextColorHook() {
         @Override
         public boolean isColorCode(int codePoint) {
@@ -176,6 +185,46 @@ final class GameScreenTest {
     }
 
     /**
+     * Opens, draws and closes nothing: a modal scene over the game.
+     */
+    private static final class EmptyScene implements Scene<Object, Object> {
+        @Override
+        public void open(@NotNull Object context) {
+            // The scene loads nothing.
+        }
+
+        @Override
+        public void update(long time) {
+            // The scene changes nothing.
+        }
+
+        @Override
+        public void draw(@NotNull Object surface) {
+            // The scene draws nothing.
+        }
+
+        @Override
+        public void close() {
+            // The scene holds nothing.
+        }
+    }
+
+    /**
+     * Ignores the switches of a scene stack.
+     */
+    private static final class IgnoringListener implements SceneStack.Listener<EmptyScene> {
+        @Override
+        public void onSwitched(@Nullable EmptyScene previous, @NotNull EmptyScene next) {
+            // The test keeps no switches.
+        }
+
+        @Override
+        public void onOpenFailed(@NotNull EmptyScene scene, @NotNull Exception exception) {
+            Assertions.fail("A scene failed to open.", exception);
+        }
+    }
+
+    /**
      * Creates a {@link FontFace} instance whose printable ASCII glyphs are all one filled square.
      *
      * @return the created {@link FontFace} instance
@@ -228,7 +277,8 @@ final class GameScreenTest {
         HiddenWindowScenario.run(WIDTH, HEIGHT, () -> {
             try (GlCanvas canvas = new GlCanvas(FIELD_PAGE_SIZE);
                  BitmapFont font = new BitmapFont(canvas, createFace(), NO_COLOR_CODES);
-                 GameScreen screen = new GameScreen(session, canvas, font, new SquareProjection(), new TerrainColors(), ContentType::getDebugName,
+                 GameScreen screen = new GameScreen(session, canvas, new PointerCapture(), font,
+                                                    new SquareProjection(), new TerrainColors(), ContentType::getDebugName,
                                                     "supply", ContentType::getDebugName)) {
                 ConsoleCommandRegistry registry = new ConsoleCommandRegistry(Integer.MAX_VALUE);
 
@@ -306,7 +356,8 @@ final class GameScreenTest {
         skirmish.runFrames(FRAMES);
 
         try (BitmapFont font = new BitmapFont(canvas, createFace(), NO_COLOR_CODES);
-             GameScreen screen = new GameScreen(skirmish.getSession(), canvas, font, new SquareProjection(), new TerrainColors(),
+             GameScreen screen = new GameScreen(skirmish.getSession(), canvas, new PointerCapture(), font,
+                                                new SquareProjection(), new TerrainColors(),
                                                 ContentType::getDebugName, "supply", ContentType::getDebugName)) {
             screen.draw(UiSurface.of(WIDTH * DISPLAY_SCALE, HEIGHT * DISPLAY_SCALE, DisplayScale.of(DISPLAY_SCALE, 1)));
 
@@ -332,7 +383,8 @@ final class GameScreenTest {
         CountingPanel panel = new CountingPanel();
 
         try (BitmapFont font = new BitmapFont(canvas, createFace(), NO_COLOR_CODES);
-             GameScreen screen = new GameScreen(skirmish.getSession(), canvas, font, new SquareProjection(), new TerrainColors(),
+             GameScreen screen = new GameScreen(skirmish.getSession(), canvas, new PointerCapture(), font,
+                                                new SquareProjection(), new TerrainColors(),
                                                 ContentType::getDebugName, "supply", ContentType::getDebugName)) {
             HudBlock[] sections = {screen.getMinimap(), screen.getSelectionPanel(), panel, screen.getCommandCard()};
             float sectionTop = height - GameScreen.getConsoleHeight(height) + GameScreen.SECTION_GAP;
@@ -404,7 +456,8 @@ final class GameScreenTest {
         skirmish.runFrames(FRAMES);
 
         try (BitmapFont font = new BitmapFont(canvas, createFace(), NO_COLOR_CODES);
-             GameScreen screen = new GameScreen(session, canvas, font, new SquareProjection(), new TerrainColors(), ContentType::getDebugName,
+             GameScreen screen = new GameScreen(session, canvas, new PointerCapture(), font,
+                                                new SquareProjection(), new TerrainColors(), ContentType::getDebugName,
                                                 "supply", ContentType::getDebugName)) {
             screen.setListener(listener);
             screen.draw(UiSurface.of(WIDTH, HEIGHT, DisplayScale.ONE));
@@ -449,7 +502,8 @@ final class GameScreenTest {
         Assertions.assertNotNull(keep);
 
         try (BitmapFont font = new BitmapFont(canvas, createFace(), NO_COLOR_CODES);
-             GameScreen screen = new GameScreen(session, canvas, font, new SquareProjection(), new TerrainColors(), ContentType::getDebugName,
+             GameScreen screen = new GameScreen(session, canvas, new PointerCapture(), font,
+                                                new SquareProjection(), new TerrainColors(), ContentType::getDebugName,
                                                 "supply", ContentType::getDebugName)) {
             screen.setListener(listener);
             screen.setCommands(List.of(new CommandButton("Keeper", Key.K, train)), null);
@@ -497,7 +551,8 @@ final class GameScreenTest {
         session.runFrame();
 
         try (BitmapFont font = new BitmapFont(canvas, createFace(), NO_COLOR_CODES);
-             GameScreen screen = new GameScreen(session, canvas, font, new SquareProjection(), new TerrainColors(), ContentType::getDebugName,
+             GameScreen screen = new GameScreen(session, canvas, new PointerCapture(), font,
+                                                new SquareProjection(), new TerrainColors(), ContentType::getDebugName,
                                                 "supply", ContentType::getDebugName)) {
             PlacementLayer placement = screen.getPlacement();
 
@@ -526,6 +581,82 @@ final class GameScreenTest {
 
             Assertions.assertTrue(placement.isBuildable(), "free buildable ground takes the building");
             Assertions.assertEquals(List.of(keepType.getDebugName() + " " + Integer.toHexString(PlacementLayer.GHOST_COLOR)), ghosts);
+        }
+    }
+
+    @Test
+    void minimap_drag_ends_when_a_modal_scene_opens_and_later_moves_leave_the_camera_alone() throws IOException {
+        SkirmishSessionScenario skirmish = new SkirmishSessionScenario();
+        ImageCanvas canvas = new ImageCanvas(WIDTH, HEIGHT);
+        SceneStack<Object, Object, EmptyScene> stack = new SceneStack<>(new Object(), new IgnoringListener());
+
+        stack.start(new EmptyScene());
+
+        try (BitmapFont font = new BitmapFont(canvas, createFace(), NO_COLOR_CODES);
+             GameScreen screen = new GameScreen(skirmish.getSession(), canvas, stack.getPointerCapture(), font,
+                                                new SquareProjection(), new TerrainColors(),
+                                                ContentType::getDebugName, "supply", ContentType::getDebugName)) {
+            Minimap minimap = screen.getMinimap();
+            Camera camera = screen.getCamera();
+
+            draw(screen);
+            screen.handleInput(InputEvent.createButtonPressed(PointerButton.LEFT, 0, minimap.getX() + minimap.getWidth() / 2,
+                                                              minimap.getY() + minimap.getHeight() / 2, false));
+
+            Assertions.assertTrue(minimap.isDragging());
+
+            float centreX = camera.getX();
+
+            screen.handleInput(InputEvent.createPointerMoved(minimap.getX(), minimap.getY()));
+
+            Assertions.assertNotEquals(centreX, camera.getX(), "the drag follows the pointer");
+
+            float cameraX = camera.getX();
+            float cameraY = camera.getY();
+
+            stack.addModal(new EmptyScene());
+
+            Assertions.assertFalse(minimap.isDragging(), "the modal scene ends the drag");
+
+            screen.handleInput(InputEvent.createPointerMoved(minimap.getX() + minimap.getWidth() / 2, minimap.getY() + minimap.getHeight() / 2));
+
+            Assertions.assertEquals(cameraX, camera.getX(), "a later move leaves the camera alone");
+            Assertions.assertEquals(cameraY, camera.getY());
+        }
+
+        stack.close();
+    }
+
+    @Test
+    void selection_box_released_over_the_console_plate_selects() throws IOException {
+        SkirmishSessionScenario skirmish = new SkirmishSessionScenario();
+        GameSession session = skirmish.getSession();
+        ImageCanvas canvas = new ImageCanvas(WIDTH, HEIGHT);
+
+        skirmish.runFrames(FRAMES);
+
+        Unit scout = session.getView().findUnitAt(SCOUT_X, SCOUT_Y);
+
+        Assertions.assertNotNull(scout);
+
+        try (BitmapFont font = new BitmapFont(canvas, createFace(), NO_COLOR_CODES);
+             GameScreen screen = new GameScreen(session, canvas, new PointerCapture(), font,
+                                                new SquareProjection(), new TerrainColors(),
+                                                ContentType::getDebugName, "supply", ContentType::getDebugName)) {
+            draw(screen);
+
+            UnitView scoutView = session.getView().getUnitView(scout);
+            float scoutX = scoutView.getX() - screen.getCamera().getX();
+            float scoutY = scoutView.getY() - screen.getCamera().getY();
+            float plateY = HEIGHT - GameScreen.SECTION_GAP / 2f;
+
+            Assertions.assertTrue(screen.getConsolePlate().contains(scoutX, plateY));
+
+            screen.handleInput(InputEvent.createButtonPressed(PointerButton.LEFT, 0, scoutX - BOX_MARGIN, scoutY - BOX_MARGIN, false));
+            screen.handleInput(InputEvent.createPointerMoved(scoutX + BOX_MARGIN, plateY));
+            screen.handleInput(InputEvent.createButtonReleased(PointerButton.LEFT, 0, scoutX + BOX_MARGIN, plateY));
+
+            Assertions.assertTrue(screen.getSelection().getUnits().contains(scout), "the box selects on its release over the console");
         }
     }
 }

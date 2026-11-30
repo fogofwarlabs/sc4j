@@ -9,6 +9,7 @@ import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.engine.lockstep.PeerTurn;
 import org.fogofwarlabs.sc4j.engine.lockstep.TurnSchedule;
 import org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity;
+import org.fogofwarlabs.sc4j.engine.net.DatagramLink;
 import org.fogofwarlabs.sc4j.engine.net.NetworkClock;
 import org.fogofwarlabs.sc4j.engine.net.TransportTimeouts;
 import org.fogofwarlabs.sc4j.engine.net.beaconlink.*;
@@ -291,8 +292,10 @@ final class OverlayLobbyTest {
             Assertions.assertEquals(hostStart.getSessionId(), start.getSessionId());
             Assertions.assertEquals(participants, start.getLinkPeers().stream().map(LinkPeer::getAddress).toList());
             Assertions.assertEquals(index, start.getLocalPeer().getNumber());
-            machines.add(new Machine(start.createTransport(clients.get(index).getOverlay().openPort(LinkOverlay.GAME_PORT), this.clock,
-                                                           TransportTimeouts.DEFAULTS), index));
+            LinkOverlay overlay = clients.get(index).getOverlay();
+            DatagramLink<LinkParticipant> port = overlay.openPort(LinkOverlay.GAME_PORT);
+
+            machines.add(new Machine(start.createTransport(overlay, port, this.clock, TransportTimeouts.DEFAULTS), index));
         }
 
         for (Machine machine : machines) {

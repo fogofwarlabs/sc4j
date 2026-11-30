@@ -7,6 +7,7 @@ import org.fogofwarlabs.sc4j.engine.client.command.SelectionRules;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.KeyModifier;
 import org.fogofwarlabs.sc4j.engine.client.input.PointerButton;
+import org.fogofwarlabs.sc4j.engine.client.input.PointerCapture;
 import org.fogofwarlabs.sc4j.engine.client.projection.IsometricProjection;
 import org.fogofwarlabs.sc4j.engine.client.projection.SquareProjection;
 import org.fogofwarlabs.sc4j.engine.client.view.GameView;
@@ -71,22 +72,23 @@ final class SelectionBoxTest {
         }
     };
 
-    private static void click(@NotNull SelectionBox box, float x, float y, int modifiers) {
+    private static void click(@NotNull SelectionBox box, @NotNull PointerCapture capture, float x, float y, int modifiers) {
         box.handleInput(InputEvent.createButtonPressed(PointerButton.LEFT, modifiers, x, y, false));
-        box.handleInput(InputEvent.createButtonReleased(PointerButton.LEFT, modifiers, x, y));
+        capture.handleInput(InputEvent.createButtonReleased(PointerButton.LEFT, modifiers, x, y));
     }
 
-    private static void doubleClick(@NotNull SelectionBox box, float x, float y) {
-        click(box, x, y, 0);
+    private static void doubleClick(@NotNull SelectionBox box, @NotNull PointerCapture capture, float x, float y) {
+        click(box, capture, x, y, 0);
         box.handleInput(InputEvent.createButtonPressed(PointerButton.LEFT, 0, x, y, true));
-        box.handleInput(InputEvent.createButtonReleased(PointerButton.LEFT, 0, x, y));
+        capture.handleInput(InputEvent.createButtonReleased(PointerButton.LEFT, 0, x, y));
     }
 
-    private static void drag(@NotNull SelectionBox box, float startX, float startY, float endX, float endY, int modifiers) {
+    private static void drag(@NotNull SelectionBox box, @NotNull PointerCapture capture, float startX, float startY, float endX, float endY,
+                             int modifiers) {
         box.handleInput(InputEvent.createButtonPressed(PointerButton.LEFT, modifiers, startX, startY, false));
-        box.handleInput(InputEvent.createPointerMoved(endX, endY));
+        capture.handleInput(InputEvent.createPointerMoved(endX, endY));
         Assertions.assertTrue(box.isDragging());
-        box.handleInput(InputEvent.createButtonReleased(PointerButton.LEFT, modifiers, endX, endY));
+        capture.handleInput(InputEvent.createButtonReleased(PointerButton.LEFT, modifiers, endX, endY));
         Assertions.assertFalse(box.isDragging());
     }
 
@@ -97,7 +99,8 @@ final class SelectionBoxTest {
         Camera camera = new Camera(new SquareProjection(), view.getMapWidth(), view.getMapHeight());
         WorldPicker picker = new WorldPicker(view, camera);
         OrderedSelection selection = new OrderedSelection(CAPACITY);
-        SelectionBox box = new SelectionBox(view, picker, selection);
+        PointerCapture capture = new PointerCapture();
+        SelectionBox box = new SelectionBox(view, picker, selection, capture);
         int shift = KeyModifier.SHIFT.getMask();
 
         skirmish.runFrames(FRAMES);
@@ -111,48 +114,48 @@ final class SelectionBoxTest {
         Assertions.assertSame(view.getLocalPlayer(), view.getUnitView(scout).getOwner());
         Assertions.assertNotSame(view.getLocalPlayer(), view.getUnitView(keep).getOwner());
 
-        click(box, SCOUT_X, SCOUT_Y, 0);
+        click(box, capture, SCOUT_X, SCOUT_Y, 0);
 
         Assertions.assertEquals(List.of(scout), selection.getUnits());
 
-        click(box, KEEP_X, KEEP_Y, shift);
+        click(box, capture, KEEP_X, KEEP_Y, shift);
 
         Assertions.assertEquals(List.of(scout), selection.getUnits(), "Shift adds no other player's unit to the player's units");
 
-        click(box, SCOUT_X, SCOUT_Y, shift);
+        click(box, capture, SCOUT_X, SCOUT_Y, shift);
 
         Assertions.assertTrue(selection.isEmpty(), "Shift removes a selected unit");
 
-        click(box, KEEP_X, KEEP_Y, 0);
+        click(box, capture, KEEP_X, KEEP_Y, 0);
 
         Assertions.assertEquals(List.of(keep), selection.getUnits(), "a click selects another player's unit alone");
 
-        click(box, SCOUT_X, SCOUT_Y, shift);
+        click(box, capture, SCOUT_X, SCOUT_Y, shift);
 
         Assertions.assertEquals(List.of(keep), selection.getUnits(), "nothing joins another player's unit");
 
-        click(box, GROUND_X, GROUND_Y, 0);
+        click(box, capture, GROUND_X, GROUND_Y, 0);
 
         Assertions.assertTrue(selection.isEmpty());
 
-        drag(box, KEEP_X - KEEP_BOX_HALF_SIZE, KEEP_Y - KEEP_BOX_HALF_SIZE, KEEP_X + KEEP_BOX_HALF_SIZE, KEEP_Y + KEEP_BOX_HALF_SIZE, 0);
+        drag(box, capture, KEEP_X - KEEP_BOX_HALF_SIZE, KEEP_Y - KEEP_BOX_HALF_SIZE, KEEP_X + KEEP_BOX_HALF_SIZE, KEEP_Y + KEEP_BOX_HALF_SIZE, 0);
 
         Assertions.assertEquals(1, selection.getSize(), "a box without the player's units selects one other unit alone");
         Assertions.assertNotSame(view.getLocalPlayer(), view.getUnitView(selection.getUnits().getFirst()).getOwner());
 
-        drag(box, SCOUT_X - SCOUT_BOX_HALF_SIZE, SCOUT_Y - SCOUT_BOX_HALF_SIZE, SCOUT_X + SCOUT_BOX_HALF_SIZE, SCOUT_Y + SCOUT_BOX_HALF_SIZE, 0);
+        drag(box, capture, SCOUT_X - SCOUT_BOX_HALF_SIZE, SCOUT_Y - SCOUT_BOX_HALF_SIZE, SCOUT_X + SCOUT_BOX_HALF_SIZE, SCOUT_Y + SCOUT_BOX_HALF_SIZE, 0);
 
         Assertions.assertEquals(List.of(scout), selection.getUnits(), "the player's units win over other units");
 
-        drag(box, KEEP_X - KEEP_BOX_HALF_SIZE, KEEP_Y - KEEP_BOX_HALF_SIZE, KEEP_X + KEEP_BOX_HALF_SIZE, KEEP_Y + KEEP_BOX_HALF_SIZE, shift);
+        drag(box, capture, KEEP_X - KEEP_BOX_HALF_SIZE, KEEP_Y - KEEP_BOX_HALF_SIZE, KEEP_X + KEEP_BOX_HALF_SIZE, KEEP_Y + KEEP_BOX_HALF_SIZE, shift);
 
         Assertions.assertEquals(List.of(scout), selection.getUnits(), "Shift adds no other player's unit by a box either");
 
-        doubleClick(box, KEEP_X, KEEP_Y);
+        doubleClick(box, capture, KEEP_X, KEEP_Y);
 
         Assertions.assertEquals(List.of(keep), selection.getUnits(), "a double press keeps the clicked unit first");
 
-        doubleClick(box, SCOUT_X, SCOUT_Y);
+        doubleClick(box, capture, SCOUT_X, SCOUT_Y);
 
         Assertions.assertEquals(List.of(scout), selection.getUnits(), "the shown units of the scout's kind");
 
@@ -173,14 +176,15 @@ final class SelectionBoxTest {
         GameView view = skirmish.getSession().getView();
         Camera camera = new Camera(new SquareProjection(), view.getMapWidth(), view.getMapHeight());
         OrderedSelection selection = new OrderedSelection(CAPACITY);
-        SelectionBox box = new SelectionBox(view, new WorldPicker(view, camera), selection, NOTHING_LISTED);
+        PointerCapture capture = new PointerCapture();
+        SelectionBox box = new SelectionBox(view, new WorldPicker(view, camera), selection, capture, NOTHING_LISTED);
 
         skirmish.runFrames(FRAMES);
         camera.setScreenSize(SCREEN_WIDTH, SCREEN_HEIGHT);
 
-        click(box, SCOUT_X, SCOUT_Y, 0);
-        drag(box, SCOUT_X - SCOUT_BOX_HALF_SIZE, SCOUT_Y - SCOUT_BOX_HALF_SIZE, SCOUT_X + SCOUT_BOX_HALF_SIZE, SCOUT_Y + SCOUT_BOX_HALF_SIZE, 0);
-        doubleClick(box, SCOUT_X, SCOUT_Y);
+        click(box, capture, SCOUT_X, SCOUT_Y, 0);
+        drag(box, capture, SCOUT_X - SCOUT_BOX_HALF_SIZE, SCOUT_Y - SCOUT_BOX_HALF_SIZE, SCOUT_X + SCOUT_BOX_HALF_SIZE, SCOUT_Y + SCOUT_BOX_HALF_SIZE, 0);
+        doubleClick(box, capture, SCOUT_X, SCOUT_Y);
 
         Assertions.assertTrue(selection.isEmpty());
     }
@@ -193,7 +197,8 @@ final class SelectionBoxTest {
         Camera camera = new Camera(projection, view.getMapWidth(), view.getMapHeight());
         WorldPicker picker = new WorldPicker(view, camera);
         OrderedSelection selection = new OrderedSelection(CAPACITY);
-        SelectionBox box = new SelectionBox(view, picker, selection);
+        PointerCapture capture = new PointerCapture();
+        SelectionBox box = new SelectionBox(view, picker, selection, capture);
 
         skirmish.runFrames(FRAMES);
         camera.setScreenSize(SCREEN_WIDTH, SCREEN_HEIGHT);
@@ -211,15 +216,15 @@ final class SelectionBoxTest {
         Assertions.assertEquals(view.getUnitView(scout).getY(), picker.toWorldY(scoutX, scoutY), 1);
         Assertions.assertSame(scout, picker.pickUnit(scoutX, scoutY), "the unit shown under the pointer");
 
-        click(box, scoutX, scoutY, 0);
+        click(box, capture, scoutX, scoutY, 0);
 
         Assertions.assertEquals(List.of(scout), selection.getUnits());
 
-        click(box, SCREEN_WIDTH - 1, SCREEN_HEIGHT - 1, 0);
+        click(box, capture, SCREEN_WIDTH - 1, SCREEN_HEIGHT - 1, 0);
 
         Assertions.assertTrue(selection.isEmpty());
 
-        drag(box, scoutX - BOX_HALF_SIZE, scoutY - BOX_HALF_SIZE, scoutX + BOX_HALF_SIZE, scoutY + BOX_HALF_SIZE, 0);
+        drag(box, capture, scoutX - BOX_HALF_SIZE, scoutY - BOX_HALF_SIZE, scoutX + BOX_HALF_SIZE, scoutY + BOX_HALF_SIZE, 0);
 
         Assertions.assertEquals(List.of(scout), selection.getUnits(), "a screen box selects what it shows");
     }

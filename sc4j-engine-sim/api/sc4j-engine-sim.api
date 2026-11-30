@@ -2269,6 +2269,7 @@ public interface org.fogofwarlabs.sc4j.engine.lockstep.LockstepTransport {
   public abstract java.util.List<org.fogofwarlabs.sc4j.engine.lockstep.PeerTurn> receiveTurns();
   public abstract void sendTurn(byte[]);
   public default java.util.List<org.fogofwarlabs.sc4j.engine.lockstep.PeerDeparture> takeDepartures();
+  public default org.fogofwarlabs.sc4j.engine.lockstep.PeerDeparture getLocalDeparture();
   public default org.fogofwarlabs.sc4j.engine.lockstep.TurnRate getTurnRate();
   public default org.fogofwarlabs.sc4j.engine.lockstep.WaitingPeers getWaitingPeers();
   public default void dropWaitingPeers();
@@ -2333,6 +2334,7 @@ public final class org.fogofwarlabs.sc4j.engine.lockstep.WaitCountdown {
   public int getCount();
   public org.fogofwarlabs.sc4j.engine.lockstep.WaitCountdown(int, long, long, int);
   public static final int CLOSED = -1;
+  public void hold(long);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.lockstep.WaitingPeers {

@@ -4,6 +4,8 @@ import org.fogofwarlabs.sc4j.engine.client.command.CommandTarget;
 import org.fogofwarlabs.sc4j.engine.client.command.TargetPicker;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.PointerButton;
+import org.fogofwarlabs.sc4j.engine.client.input.PointerCapture;
+import org.fogofwarlabs.sc4j.engine.client.input.PointerDrag;
 import org.fogofwarlabs.sc4j.engine.client.projection.WorldProjection;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.render.QuadrilateralUtils;
@@ -29,8 +31,9 @@ import java.util.List;
  * framebuffer pixels (uploaded at the first draw and again when the size changes), over it the local player's fog by tile as an image of the same
  * pixels (each pixel takes the fog of the tile under it, so explored ground shows dimmed and seen ground clear up to the tile's edge; uploaded again
  * when a tile's fog changes), the units the player sees as dots in their team colours, and the camera's shown area as an outline: the part of the
- * screen between the HUD's top and bottom rows ({@link #setViewInsets}), cut at the minimap's edges. A left press or drag inside moves the camera's
- * centre to the pointed place; as a {@link TargetPicker} it gives the map position under a framebuffer position, so that a right press on the minimap
+ * screen between the HUD's top and bottom rows ({@link #setViewInsets}), cut at the minimap's edges. A left press inside moves the camera's
+ * centre to the pointed place and begins a drag in the client's {@link PointerCapture} that keeps moving it with the pointer until the left
+ * release; as a {@link TargetPicker} it gives the map position under a framebuffer position, so that a right press on the minimap
  * issues commands there. The skin's minimap background is drawn under the terrain and its border over everything ({@link HudSkin}).
  * <p>
  * Pings ({@link #addPing}) mark world positions for {@link #PING_FRAMES} frames of {@link #PING_FRAME_INTERVAL} milliseconds each
@@ -59,9 +62,48 @@ public final class Minimap extends HudBlock implements TargetPicker, AutoCloseab
     private static final int HALF_DIVISOR = 2;
     private static final int COORDINATES_PER_CORNER = 2;
 
+    /**
+     * Moves the camera's centre to the pointer while the left button is held.
+     */
+    private final class CameraDrag implements PointerDrag {
+        /**
+         * Follows a pointer move while the drag runs: centres the camera on the map position under the pointer, at the map's edge for a
+         * pointer outside the minimap.
+         *
+         * @param x the pointer column
+         * @param y the pointer row
+         */
+        @Override
+        public void move(float x, float y) {
+            Minimap.this.centerCamera(x, y);
+        }
+
+        /**
+         * Takes a button release while the drag runs: the left release ends it.
+         *
+         * @param event the button release
+         * @return {@code true} if the release ended the drag, {@code false} if the drag goes on
+         */
+        @Override
+        public boolean release(@NotNull InputEvent event) {
+            return event.getButton() == PointerButton.LEFT;
+        }
+
+        /**
+         * Drops the drag without its release action: the camera stays where it is.
+         */
+        @Override
+        public void cancel() {
+            // The camera keeps its last position.
+        }
+    }
+
+
     private final @NotNull GameView view;
     private final @NotNull Camera camera;
     private final @NotNull TerrainColors colors;
+    private final @NotNull PointerCapture capture;
+    private final @NotNull CameraDrag drag;
     private @NotNull MinimapStyle style;
 
     private final float @NotNull [] corners;
@@ -77,7 +119,6 @@ public final class Minimap extends HudBlock implements TargetPicker, AutoCloseab
     private int @NotNull [] pixelTiles;
     private int @NotNull [] tileFog;
     private int @NotNull [] nextTileFog;
-    private boolean dragging;
 
     private float areaLeft;
     private float areaTop;
@@ -87,15 +128,18 @@ public final class Minimap extends HudBlock implements TargetPicker, AutoCloseab
     /**
      * Creates a {@link Minimap} instance; it uploads nothing until it draws.
      *
-     * @param view   the game view
-     * @param camera the camera it shows and moves, whose projection it shows the map in
-     * @param colors the terrain colours
+     * @param view    the game view
+     * @param camera  the camera it shows and moves, whose projection it shows the map in
+     * @param colors  the terrain colours
+     * @param capture the client's pointer capture, which holds the minimap's drag
      */
-    public Minimap(@NotNull GameView view, @NotNull Camera camera, @NotNull TerrainColors colors) {
-        this.view   = view;
-        this.camera = camera;
-        this.colors = colors;
-        this.style  = new StandardMinimapStyle();
+    public Minimap(@NotNull GameView view, @NotNull Camera camera, @NotNull TerrainColors colors, @NotNull PointerCapture capture) {
+        this.view    = view;
+        this.camera  = camera;
+        this.colors  = colors;
+        this.capture = capture;
+        this.drag    = new CameraDrag();
+        this.style   = new StandardMinimapStyle();
 
         this.corners     = new float[WorldProjection.OUTLINE_LENGTH];
         this.pings       = new MinimapPings(PING_SLOTS, PING_FRAMES);
@@ -110,7 +154,6 @@ public final class Minimap extends HudBlock implements TargetPicker, AutoCloseab
         this.pixelTiles  = new int[0];
         this.tileFog     = new int[0];
         this.nextTileFog = new int[0];
-        this.dragging    = false;
 
         this.areaLeft   = 0;
         this.areaTop    = 0;
@@ -186,6 +229,13 @@ public final class Minimap extends HudBlock implements TargetPicker, AutoCloseab
      */
     public @NotNull MinimapPings getPings() {
         return this.pings;
+    }
+
+    /**
+     * @return {@code true} if the minimap's drag holds the pointer capture, {@code false} otherwise
+     */
+    public boolean isDragging() {
+        return this.capture.getDrag() == this.drag;
     }
 
 
@@ -477,7 +527,8 @@ public final class Minimap extends HudBlock implements TargetPicker, AutoCloseab
     }
 
     /**
-     * Handles an input event: a left press inside moves the camera there and starts a drag that follows the pointer until the release.
+     * Handles an input event: a left press inside moves the camera there and begins the minimap's drag in the pointer capture, which follows
+     * the pointer until the left release; other presses and releases inside are taken without acting on them.
      *
      * @param event the event
      * @return {@code true} if the minimap took the event, {@code false} otherwise
@@ -486,27 +537,17 @@ public final class Minimap extends HudBlock implements TargetPicker, AutoCloseab
     public boolean handleInput(@NotNull InputEvent event) {
         if (event.getType() == InputEvent.Type.BUTTON_PRESSED && event.getButton() == PointerButton.LEFT &&
             this.contains(event.getX(), event.getY())) {
-            this.dragging = true;
-            this.camera.centerOn(this.toWorldX(event.getX(), event.getY()), this.toWorldY(event.getX(), event.getY()));
+            this.centerCamera(event.getX(), event.getY());
+            this.capture.begin(this.drag);
 
             return true;
         }
 
-        if (this.dragging) {
-            if (event.getType() == InputEvent.Type.POINTER_MOVED) {
-                this.camera.centerOn(this.toWorldX(event.getX(), event.getY()), this.toWorldY(event.getX(), event.getY()));
-
-                return true;
-            }
-
-            if (event.getType() == InputEvent.Type.BUTTON_RELEASED && event.getButton() == PointerButton.LEFT) {
-                this.dragging = false;
-
-                return true;
-            }
-        }
-
         return super.handleInput(event);
+    }
+
+    private void centerCamera(float pointerX, float pointerY) {
+        this.camera.centerOn(this.toWorldX(pointerX, pointerY), this.toWorldY(pointerX, pointerY));
     }
 
     /**

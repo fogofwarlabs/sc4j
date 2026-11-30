@@ -18,6 +18,7 @@ import org.fogofwarlabs.sc4j.launcher.form.SettingsForm;
 import org.fogofwarlabs.sc4j.launcher.i18n.LauncherTexts;
 import org.fogofwarlabs.sc4j.launcher.ui.*;
 import org.fogofwarlabs.sc4j.launcher.ui.form.SettingsFormView;
+import org.fogofwarlabs.sc4j.manifest.ModFolder;
 import org.fogofwarlabs.sc4j.manifest.ModManifest;
 import org.fogofwarlabs.sc4j.manifest.text.LocalizedText;
 import org.jetbrains.annotations.NotNull;
@@ -30,7 +31,8 @@ import java.util.List;
  * Shows the selected mod. A mod that can be started shows its banner, the details of its manifest, its screenshots and
  * the generated settings form with the Run button; a mod with an error shows the reasons and cannot be started. The
  * reasons of a warning are shown above the form. Either view offers Change version and Remove, and a newer release of a mod installed from a
- * release is shown with its Update button.
+ * release is shown with its Update button. A mod that can be started also offers one button for each folder its manifest declares, in
+ * declared order.
  */
 public final class ModDetailView {
     private static final @NotNull BackgroundSize BANNER_COVER = new BackgroundSize(BackgroundSize.AUTO, BackgroundSize.AUTO, true, true, false, true);
@@ -65,6 +67,14 @@ public final class ModDetailView {
          * @param address the website address of the manifest
          */
         void onOpenWebsite(@NotNull String address);
+
+        /**
+         * Called when the user opens a folder of the mod's storage that its manifest declares.
+         *
+         * @param entry  the mod
+         * @param folder the folder, an entry of the manifest's folders
+         */
+        void onOpenFolder(@NotNull ModEntry entry, @NotNull ModFolder folder);
 
         /**
          * Called when the user updates the mod to its newer release.
@@ -243,6 +253,19 @@ public final class ModDetailView {
         }
 
         body.getChildren().add(meta);
+
+        if (!manifest.getFolders().isEmpty()) {
+            VBox folders = ComponentUtils.createColumn(Spacing.S);
+
+            for (ModFolder folder : manifest.getFolders()) {
+                Button open = ComponentUtils.createSmallButton(this.texts.localize(folder.getLabel()), ButtonRole.SECONDARY);
+
+                open.setOnAction(event -> this.actions.onOpenFolder(this.entry, folder));
+                folders.getChildren().add(open);
+            }
+
+            body.getChildren().add(folders);
+        }
 
         if (!manifest.getImages().getScreenshots().isEmpty()) {
             HBox screenshots = ComponentUtils.createRow(Spacing.S);

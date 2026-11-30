@@ -92,6 +92,18 @@ final class ModManifestReaderTest {
         return parseInvalid(createManifestWithTools(tools)).getProblems().stream().map(ValidationProblem::getSubject).toList();
     }
 
+    private static @NotNull String createManifestWithFolders(@NotNull String folders) {
+        return VALID_MANIFEST.replace("\"website\": \"https://example.org\",", "\"website\": \"https://example.org\",\n  \"folders\": " + folders + ",");
+    }
+
+    private static @NotNull List<@NotNull String> listFolderSubjects(@NotNull String folders) {
+        return parseInvalid(createManifestWithFolders(folders)).getProblems().stream().map(ValidationProblem::getSubject).toList();
+    }
+
+    private static @NotNull String createFolder(@NotNull String id, @NotNull String path) {
+        return "{\"id\": \"" + id + "\", \"path\": \"" + path + "\", \"label\": {\"en\": \"Open folder\"}}";
+    }
+
     @Test
     void parse_should_read_every_field_of_a_valid_manifest() throws ManifestException {
         ModManifest manifest = ModManifestReader.parse(VALID_MANIFEST.getBytes(StandardCharsets.UTF_8));
@@ -214,6 +226,48 @@ final class ModManifestReaderTest {
         Assertions.assertEquals(List.of("tools[0].main"), listToolSubjects("[{\"id\": \"script\", \"main\": \"org.example.Script Tool\"}]"));
         Assertions.assertEquals(List.of("tools[1].id"), listToolSubjects("[{\"id\": \"script\", \"main\": \"org.example.First\"}, " +
                                                                          "{\"id\": \"script\", \"main\": \"org.example.Second\"}]"));
+    }
+
+    @Test
+    void parse_should_read_the_folders_in_listed_order() throws ManifestException {
+        String declared = """
+                          [{"id": "maps", "path": "maps", "label": {"en": "Open maps folder", "ko": "맵 폴더 열기"}},
+                           {"id": "autoReplays", "path": "./replays//auto/", "label": {"en": "Open replays folder"}}]
+                          """;
+        ModManifest manifest = ModManifestReader.parse(createManifestWithFolders(declared).getBytes(StandardCharsets.UTF_8));
+        List<ModFolder> folders = manifest.getFolders();
+
+        Assertions.assertEquals(List.of("maps", "autoReplays"), folders.stream().map(ModFolder::getId).toList());
+        Assertions.assertEquals(List.of("maps", "replays/auto"), folders.stream().map(ModFolder::getPath).toList());
+        Assertions.assertEquals("맵 폴더 열기", folders.get(0).getLabel().get("ko"));
+        Assertions.assertEquals("Open replays folder", folders.get(1).getLabel().get("ko"));
+        Assertions.assertEquals(List.of(), ModManifestReader.parse(VALID_MANIFEST.getBytes(StandardCharsets.UTF_8)).getFolders());
+    }
+
+    @Test
+    void parse_should_reject_folder_paths_outside_the_storage_folder() {
+        Assertions.assertEquals(List.of("folders[0].path"), listFolderSubjects("[" + createFolder("maps", "") + "]"));
+        Assertions.assertEquals(List.of("folders[0].path"), listFolderSubjects("[" + createFolder("maps", "./") + "]"));
+        Assertions.assertEquals(List.of("folders[0].path"), listFolderSubjects("[" + createFolder("maps", "/maps") + "]"));
+        Assertions.assertEquals(List.of("folders[0].path"), listFolderSubjects("[" + createFolder("maps", "C:/maps") + "]"));
+        Assertions.assertEquals(List.of("folders[0].path"), listFolderSubjects("[" + createFolder("maps", "C:maps") + "]"));
+        Assertions.assertEquals(List.of("folders[0].path"), listFolderSubjects("[" + createFolder("maps", "\\\\\\\\server\\\\maps") + "]"));
+        Assertions.assertEquals(List.of("folders[0].path"), listFolderSubjects("[" + createFolder("maps", "..") + "]"));
+        Assertions.assertEquals(List.of("folders[0].path"), listFolderSubjects("[" + createFolder("maps", "maps/../../other") + "]"));
+        Assertions.assertEquals(List.of("folders[0].path"), listFolderSubjects("[" + createFolder("maps", " maps") + "]"));
+    }
+
+    @Test
+    void parse_should_reject_invalid_folders() {
+        Assertions.assertEquals(List.of("folders"), listFolderSubjects("{\"id\": \"maps\"}"));
+        Assertions.assertEquals(List.of("folders[0]"), listFolderSubjects("[\"maps\"]"));
+        Assertions.assertEquals(List.of("folders[0].path", "folders[0].label"), listFolderSubjects("[{\"id\": \"maps\"}]"));
+        Assertions.assertEquals(List.of("folders[0].id"), listFolderSubjects("[" + createFolder("1maps", "maps") + "]"));
+        Assertions.assertEquals(List.of("folders[0].id"), listFolderSubjects("[" + createFolder("my maps", "maps") + "]"));
+        Assertions.assertEquals(List.of("folders[1].id"),
+                                listFolderSubjects("[" + createFolder("maps", "maps") + ", " + createFolder("maps", "other") + "]"));
+        Assertions.assertEquals(List.of("folders[0].label.en"),
+                                listFolderSubjects("[{\"id\": \"maps\", \"path\": \"maps\", \"label\": {\"en\": \" \"}}]"));
     }
 
     @Test

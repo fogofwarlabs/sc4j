@@ -13,6 +13,7 @@ import org.fogofwarlabs.sc4j.launcher.i18n.LauncherTexts;
 import org.fogofwarlabs.sc4j.launcher.i18n.UiLanguage;
 import org.fogofwarlabs.sc4j.launcher.ui.LauncherFxScenario;
 import org.fogofwarlabs.sc4j.launcher.ui.ThemeUtils;
+import org.fogofwarlabs.sc4j.manifest.ModFolder;
 import org.fogofwarlabs.sc4j.manifest.install.InstallLayout;
 import org.fogofwarlabs.sc4j.manifest.settings.InstallationRecords;
 import org.fogofwarlabs.sc4j.manifest.test.TestJarUtils;
@@ -82,6 +83,10 @@ final class ModsScreenTest {
 
         @Override
         public void onOpenWebsite(@NotNull String address) {
+        }
+
+        @Override
+        public void onOpenFolder(@NotNull ModEntry entry, @NotNull ModFolder folder) {
         }
 
         @Override

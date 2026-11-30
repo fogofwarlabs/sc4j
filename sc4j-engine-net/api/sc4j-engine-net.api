@@ -15,12 +15,14 @@ public interface org.fogofwarlabs.sc4j.engine.net.DatagramLink<A> extends java.i
 
 public abstract class org.fogofwarlabs.sc4j.engine.net.DatagramLockstepTransport<A> implements org.fogofwarlabs.sc4j.engine.lockstep.LockstepTransport {
   protected org.fogofwarlabs.sc4j.engine.net.DatagramLockstepTransport(org.fogofwarlabs.sc4j.engine.net.DatagramLink<A>, int, org.fogofwarlabs.sc4j.engine.net.NetworkClock, org.fogofwarlabs.sc4j.engine.net.TransportTimeouts, int, java.util.List<? extends org.fogofwarlabs.sc4j.engine.net.PeerRoute<A>>, org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer);
+  protected void onParticipantDeparted(A);
   public boolean isDepartureComplete();
   public boolean isLocalDropped();
   public int getTurnsInTransit();
   public java.util.List<org.fogofwarlabs.sc4j.engine.lockstep.PeerDeparture> takeDepartures();
   public java.util.List<org.fogofwarlabs.sc4j.engine.lockstep.PeerTurn> receiveTurns();
   public org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer getLocalPeer();
+  public org.fogofwarlabs.sc4j.engine.lockstep.PeerDeparture getLocalDeparture();
   public org.fogofwarlabs.sc4j.engine.lockstep.WaitingPeers getWaitingPeers();
   public static final int MAGIC = 21300;
   public static final int PROTOCOL_VERSION = 1;
@@ -215,7 +217,9 @@ public final class org.fogofwarlabs.sc4j.engine.net.beaconlink.LinkFailure exten
 }
 
 public final class org.fogofwarlabs.sc4j.engine.net.beaconlink.LinkLockstepTransport extends org.fogofwarlabs.sc4j.engine.net.DatagramLockstepTransport<org.fogofwarlabs.sc4j.engine.net.beaconlink.LinkParticipant> {
-  public org.fogofwarlabs.sc4j.engine.net.beaconlink.LinkLockstepTransport(org.fogofwarlabs.sc4j.engine.net.DatagramLink<org.fogofwarlabs.sc4j.engine.net.beaconlink.LinkParticipant>, org.fogofwarlabs.sc4j.engine.net.NetworkClock, org.fogofwarlabs.sc4j.engine.net.TransportTimeouts, int, java.util.List<org.fogofwarlabs.sc4j.engine.net.beaconlink.LinkPeer>, org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer);
+  protected void onParticipantDeparted(java.lang.Object);
+  protected void onParticipantDeparted(org.fogofwarlabs.sc4j.engine.net.beaconlink.LinkParticipant);
+  public org.fogofwarlabs.sc4j.engine.net.beaconlink.LinkLockstepTransport(org.fogofwarlabs.sc4j.engine.net.beaconlink.LinkOverlay, org.fogofwarlabs.sc4j.engine.net.DatagramLink<org.fogofwarlabs.sc4j.engine.net.beaconlink.LinkParticipant>, org.fogofwarlabs.sc4j.engine.net.NetworkClock, org.fogofwarlabs.sc4j.engine.net.TransportTimeouts, int, java.util.List<org.fogofwarlabs.sc4j.engine.net.beaconlink.LinkPeer>, org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer);
 }
 
 public interface org.fogofwarlabs.sc4j.engine.net.beaconlink.LinkNode {
@@ -243,7 +247,9 @@ public interface org.fogofwarlabs.sc4j.engine.net.beaconlink.LinkOverlay extends
   public abstract org.fogofwarlabs.sc4j.engine.net.beaconlink.LinkParticipant getParticipant();
   public abstract org.fogofwarlabs.sc4j.engine.net.beaconlink.ParticipantChannel addParticipant(org.fogofwarlabs.sc4j.engine.net.beaconlink.LinkParticipant);
   public abstract org.fogofwarlabs.sc4j.engine.net.beaconlink.ParticipantChannel getChannel(org.fogofwarlabs.sc4j.engine.net.beaconlink.LinkParticipant);
+  public abstract org.fogofwarlabs.sc4j.engine.net.beaconlink.ParticipantChannel keepParticipant(org.fogofwarlabs.sc4j.engine.net.beaconlink.LinkParticipant);
   public abstract void close();
+  public abstract void releaseParticipant(org.fogofwarlabs.sc4j.engine.net.beaconlink.LinkParticipant);
   public abstract void removeParticipant(org.fogofwarlabs.sc4j.engine.net.beaconlink.LinkParticipant);
   public static final int FIRST_MOD_PORT = 16;
   public static final int GAME_PORT = 2;
@@ -747,7 +753,7 @@ public final class org.fogofwarlabs.sc4j.engine.net.lobby.NetworkGameStart {
   public org.fogofwarlabs.sc4j.engine.lockstep.LockstepSession createSession(org.fogofwarlabs.sc4j.engine.game.Game, org.fogofwarlabs.sc4j.engine.lockstep.LockstepTransport, org.fogofwarlabs.sc4j.engine.command.CommandRegistry<? extends org.fogofwarlabs.sc4j.engine.command.CommandType<?>>, org.fogofwarlabs.sc4j.engine.lockstep.DesyncListener, org.fogofwarlabs.sc4j.engine.lockstep.PeerDepartureListener);
   public org.fogofwarlabs.sc4j.engine.lockstep.TurnSchedule getSchedule();
   public org.fogofwarlabs.sc4j.engine.net.UdpLockstepTransport createTransport(org.fogofwarlabs.sc4j.engine.net.DatagramEndpoint, org.fogofwarlabs.sc4j.engine.net.NetworkClock, org.fogofwarlabs.sc4j.engine.net.TransportTimeouts);
-  public org.fogofwarlabs.sc4j.engine.net.beaconlink.LinkLockstepTransport createTransport(org.fogofwarlabs.sc4j.engine.net.DatagramLink<org.fogofwarlabs.sc4j.engine.net.beaconlink.LinkParticipant>, org.fogofwarlabs.sc4j.engine.net.NetworkClock, org.fogofwarlabs.sc4j.engine.net.TransportTimeouts);
+  public org.fogofwarlabs.sc4j.engine.net.beaconlink.LinkLockstepTransport createTransport(org.fogofwarlabs.sc4j.engine.net.beaconlink.LinkOverlay, org.fogofwarlabs.sc4j.engine.net.DatagramLink<org.fogofwarlabs.sc4j.engine.net.beaconlink.LinkParticipant>, org.fogofwarlabs.sc4j.engine.net.NetworkClock, org.fogofwarlabs.sc4j.engine.net.TransportTimeouts);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.net.lobby.NetworkLobby implements org.fogofwarlabs.sc4j.engine.net.lobby.GameLobby,java.io.Closeable {

@@ -199,6 +199,7 @@ jar 루트의 `sc4j-mod.json`([데모](../mods/demo/src/main/resources/sc4j-mod.
 | `images` | 아니요 | `icon`, `banner`, `screenshots`: jar 안의 PNG 경로 |
 | `settings` | 아니요 | 실행 전 설정(아래) |
 | `tools` | 아니요 | 명령줄 도구: `[{"id": "check", "main": "com.example.mymod.CheckTool"}]`. `id`는 모드 id와 같은 형식이고 모드 안에서 겹치지 않으며, `main`은 `main` 메서드가 있는 클래스의 전체 이름입니다(15장) |
+| `folders` | 아니요 | 모드 화면에서 열 수 있는 저장 폴더, 나열 순서대로: `[{"id": "maps", "path": "maps", "label": {"en": "Open maps folder", "ko": "맵 폴더 열기"}}]`. `id`는 설정 키와 같은 형식이고 모드 안에서 겹치지 않으며, `path`는 `userdata/mods/<id>/` 기준의 `/` 상대 경로(절대 경로, 드라이브, `..`, 빈 경로 불가), `label`은 `name`처럼 언어별입니다. 없는 폴더는 열 때 만듭니다 |
 
 모드 플러그인이 jar의 매니페스트에 `version`과 `engine`을 씁니다. 소스 매니페스트에 둘 중 하나가 있거나, 플러그인 엔진이 읽는 `format`이 없으면 빌드가 실패합니다.
 

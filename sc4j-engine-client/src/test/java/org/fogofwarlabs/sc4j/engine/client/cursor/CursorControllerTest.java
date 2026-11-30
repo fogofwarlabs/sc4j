@@ -8,6 +8,7 @@ import org.fogofwarlabs.sc4j.engine.client.display.UiSurface;
 import org.fogofwarlabs.sc4j.engine.client.game.GameScreen;
 import org.fogofwarlabs.sc4j.engine.client.game.GameSession;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
+import org.fogofwarlabs.sc4j.engine.client.input.PointerCapture;
 import org.fogofwarlabs.sc4j.engine.client.projection.SquareProjection;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas;
@@ -179,7 +180,8 @@ final class CursorControllerTest {
         cursors.setOrderCursor(skirmish.getScenario().getMove(), moveCursor);
         controller.setCursors(cursors);
 
-        try (GameScreen screen = new GameScreen(session, new ImageCanvas(WIDTH, HEIGHT), new EmptyFont(), new SquareProjection(), new TerrainColors(),
+        try (GameScreen screen = new GameScreen(session, new ImageCanvas(WIDTH, HEIGHT), new PointerCapture(), new EmptyFont(),
+                                                new SquareProjection(), new TerrainColors(),
                                                 ContentType::getDebugName, "supply", ContentType::getDebugName)) {
             Assertions.assertEquals(CursorContext.NORMAL, screen.findCursorContext(), "no pointer yet");
 

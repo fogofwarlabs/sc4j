@@ -13,6 +13,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.*;
 import java.util.regex.Pattern;
@@ -25,7 +26,8 @@ import java.util.zip.ZipFile;
  * <p>
  * Reading validates the manifest: the required fields {@code format}, {@code id}, {@code name}, {@code version},
  * {@code engine} and {@code entry}, their syntax, the optional fields' types, the settings schema, the tools (each with an id of the mod id's
- * syntax, unique within the mod, and a Java class name as {@code main}) and the presence of every named image. Every problem found is
+ * syntax, unique within the mod, and a Java class name as {@code main}), the folders (each with an id of the setting key syntax, unique
+ * within the mod, a relative path inside the mod's storage folder and a label) and the presence of every named image. Every problem found is
  * reported together in one {@link ManifestException}. Whether the runtime
  * supports the mod's engine version is a separate check ({@link ModManifest#checkEngine}).
  */
@@ -53,7 +55,12 @@ public final class ModManifestReader {
     private static final @NotNull Pattern ID_PATTERN = Pattern.compile("[a-z0-9]+(-[a-z0-9]+)*");
     private static final @NotNull Pattern ENTRY_PATTERN = Pattern.compile("([A-Za-z_$][A-Za-z0-9_$]*\\.)*[A-Za-z_$][A-Za-z0-9_$]*");
     private static final @NotNull Pattern ENTRY_NAME_PATTERN = Pattern.compile("[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)*");
+    private static final @NotNull Pattern FOLDER_ID_PATTERN = Pattern.compile("[A-Za-z][A-Za-z0-9_-]*");
     private static final @NotNull String PARENT_SEGMENT = "..";
+    private static final @NotNull String CURRENT_SEGMENT = ".";
+    private static final @NotNull String PATH_SEPARATOR = "/";
+    private static final @NotNull String WINDOWS_PATH_SEPARATOR = "\\";
+    private static final @NotNull String DRIVE_SEPARATOR = ":";
     private static final byte @NotNull [] PNG_SIGNATURE = {(byte) 0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n'};
 
     private static final @NotNull String FORMAT_FIELD = "format";
@@ -75,6 +82,10 @@ public final class ModManifestReader {
     private static final @NotNull String TOOLS_FIELD = "tools";
     private static final @NotNull String TOOL_ID_FIELD = "id";
     private static final @NotNull String TOOL_MAIN_FIELD = "main";
+    private static final @NotNull String FOLDERS_FIELD = "folders";
+    private static final @NotNull String FOLDER_ID_FIELD = "id";
+    private static final @NotNull String FOLDER_PATH_FIELD = "path";
+    private static final @NotNull String FOLDER_LABEL_FIELD = "label";
 
     /**
      * Reads and validates a mod jar's manifest and images.
@@ -174,6 +185,7 @@ public final class ModManifestReader {
         ModImages images = readImages(root.readOptionalObject(IMAGES_FIELD));
         SettingsSchema settings = SettingsSchema.read(root.readOptionalList(SETTINGS_FIELD), SETTINGS_FIELD, problems);
         List<ModTool> tools = readTools(root);
+        List<ModFolder> folders = readFolders(root);
 
         if (!problems.isValid() || format == null || id == null || version == null || engine == null || entry == null || name == null) {
             throw new ManifestException(problems.build());
@@ -182,7 +194,7 @@ public final class ModManifestReader {
         return new ModManifest(format.intValue(), id, version, engine, entry,
                                name, description, authors == null ? List.of() : authors, license,
                                notices == null ? List.of() : notices, website, images,
-                               settings, tools);
+                               settings, tools, folders);
     }
 
     /**
@@ -230,6 +242,93 @@ public final class ModManifestReader {
         }
 
         return tools;
+    }
+
+    /**
+     * Reads the optional {@code folders}: a list of objects, each with an {@code id} of the setting key syntax, unique within the list, a
+     * relative {@code path} inside the mod's storage folder and a localized {@code label}.
+     */
+    private static @NotNull List<@NotNull ModFolder> readFolders(@NotNull JsonFieldReader root) {
+        List<?> entries = root.readOptionalList(FOLDERS_FIELD);
+
+        if (entries == null) {
+            return List.of();
+        }
+
+        List<ModFolder> folders = new ArrayList<>(entries.size());
+        Set<String> folderIds = new HashSet<>();
+
+        for (int index = 0; index < entries.size(); index++) {
+            JsonFieldReader folder = JsonFieldReader.of(entries.get(index), FOLDERS_FIELD + "[" + index + "]", root.getProblems());
+
+            if (folder == null) {
+                continue;
+            }
+
+            String folderId = folder.readRequiredString(FOLDER_ID_FIELD);
+            String path = folder.readRequiredString(FOLDER_PATH_FIELD);
+            LocalizedText label = folder.readRequiredLocalizedText(FOLDER_LABEL_FIELD);
+
+            if (folderId != null && !FOLDER_ID_PATTERN.matcher(folderId).matches()) {
+                folder.getProblems().add(ProblemCode.FIELD_VALUE, folder.getPath(FOLDER_ID_FIELD),
+                                         "Invalid folder id {0}: expected a letter followed by letters, digits, _ or -.", folderId);
+                folderId = null;
+            } else if (folderId != null && !folderIds.add(folderId)) {
+                folder.getProblems().add(ProblemCode.FIELD_VALUE, folder.getPath(FOLDER_ID_FIELD), "Duplicate folder id {0}.", folderId);
+                folderId = null;
+            }
+
+            String normalizedPath = path == null ? null : normalizeFolderPath(path);
+
+            if (path != null && normalizedPath == null) {
+                folder.getProblems().add(ProblemCode.FIELD_VALUE, folder.getPath(FOLDER_PATH_FIELD),
+                                         "Invalid folder path {0}: expected a relative path inside the mod storage folder such as maps.", path);
+            }
+
+            if (folderId != null && normalizedPath != null && label != null) {
+                folders.add(new ModFolder(folderId, normalizedPath, label));
+            }
+        }
+
+        return folders;
+    }
+
+    /**
+     * Normalizes a folder path of {@code folders}: drops empty and {@code .} segments and joins the others with {@code /}.
+     *
+     * @return the normalized path, or {@code null} when the path is absolute, names a drive, uses {@code \} as separator, has a
+     *         {@code ..} segment or a segment with surrounding white space, cannot be a path of this system or names no folder
+     */
+    private static @Nullable String normalizeFolderPath(@NotNull String path) {
+        if (path.startsWith(PATH_SEPARATOR) || path.contains(WINDOWS_PATH_SEPARATOR) || path.contains(DRIVE_SEPARATOR)) {
+            return null;
+        }
+
+        List<String> segments = new ArrayList<>();
+
+        for (String segment : path.split(PATH_SEPARATOR)) {
+            if (segment.equals(PARENT_SEGMENT) || !segment.strip().equals(segment)) {
+                return null;
+            }
+
+            if (!segment.isEmpty() && !segment.equals(CURRENT_SEGMENT)) {
+                segments.add(segment);
+            }
+        }
+
+        if (segments.isEmpty()) {
+            return null;
+        }
+
+        String normalized = String.join(PATH_SEPARATOR, segments);
+
+        try {
+            Path.of(normalized);
+        } catch (InvalidPathException exception) {
+            return null;
+        }
+
+        return normalized;
     }
 
     private static @Nullable ModVersion parseVersion(@Nullable String text, @NotNull ValidationResult.Builder problems) {

@@ -8,6 +8,7 @@ import org.fogofwarlabs.sc4j.engine.game.GameSetup;
 import org.fogofwarlabs.sc4j.engine.lockstep.*;
 import org.fogofwarlabs.sc4j.engine.net.*;
 import org.fogofwarlabs.sc4j.engine.net.beaconlink.LinkLockstepTransport;
+import org.fogofwarlabs.sc4j.engine.net.beaconlink.LinkOverlay;
 import org.fogofwarlabs.sc4j.engine.net.beaconlink.LinkParticipant;
 import org.fogofwarlabs.sc4j.engine.net.beaconlink.LinkPeer;
 import org.fogofwarlabs.sc4j.engine.player.Player;
@@ -131,21 +132,23 @@ public final class NetworkGameStart {
     }
 
     /**
-     * Creates this machine's transport of a game over Beacon.Link.
+     * Creates this machine's transport of a game over Beacon.Link, which keeps the other participants in the overlay until it reports their
+     * departure ({@link LinkOverlay#keepParticipant}).
      *
-     * @param port     this machine's game port of the overlay ({@link org.fogofwarlabs.sc4j.engine.net.beaconlink.LinkOverlay#GAME_PORT})
+     * @param overlay  the overlay of this machine's Beacon.Link session
+     * @param port     this machine's game port of the overlay ({@link LinkOverlay#GAME_PORT})
      * @param clock    the clock of the resends and timeouts
      * @param timeouts the timing
      * @return the created {@link LinkLockstepTransport} instance
-     * @throws IllegalStateException if the game runs on a local network
+     * @throws IllegalStateException if the game runs on a local network, the overlay is closed or the session holds the most channels it allows
      */
-    public @NotNull LinkLockstepTransport createTransport(@NotNull DatagramLink<@NotNull LinkParticipant> port, @NotNull NetworkClock clock,
-                                                          @NotNull TransportTimeouts timeouts) {
+    public @NotNull LinkLockstepTransport createTransport(@NotNull LinkOverlay overlay, @NotNull DatagramLink<@NotNull LinkParticipant> port,
+                                                          @NotNull NetworkClock clock, @NotNull TransportTimeouts timeouts) {
         if (!this.isOverBeaconLink()) {
             throw Exceptions.newIllegalStateException("The game runs on a local network, not over Beacon.Link.");
         }
 
-        return new LinkLockstepTransport(port, clock, timeouts, this.sessionId, this.linkPeers, this.localPeer);
+        return new LinkLockstepTransport(overlay, port, clock, timeouts, this.sessionId, this.linkPeers, this.localPeer);
     }
 
     /**

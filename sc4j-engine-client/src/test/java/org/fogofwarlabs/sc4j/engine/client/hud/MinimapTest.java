@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.engine.client.SkirmishSessionScenario;
 import org.fogofwarlabs.sc4j.engine.client.command.CommandTarget;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.PointerButton;
+import org.fogofwarlabs.sc4j.engine.client.input.PointerCapture;
 import org.fogofwarlabs.sc4j.engine.client.projection.IsometricProjection;
 import org.fogofwarlabs.sc4j.engine.client.projection.SquareProjection;
 import org.fogofwarlabs.sc4j.engine.client.projection.WorldProjection;
@@ -35,7 +36,7 @@ final class MinimapTest {
     private static final int PING_COLOR = 0x20C020FF;
 
     private static @NotNull Minimap createMinimap(@NotNull GameView view, @NotNull Camera camera) {
-        Minimap minimap = new Minimap(view, camera, new TerrainColors());
+        Minimap minimap = new Minimap(view, camera, new TerrainColors(), new PointerCapture());
 
         camera.setScreenSize(SCREEN_SIZE, SCREEN_SIZE);
         minimap.setBounds(MINIMAP_LEFT, MINIMAP_TOP, MINIMAP_SIZE, MINIMAP_SIZE);

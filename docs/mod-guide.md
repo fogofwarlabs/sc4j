@@ -199,6 +199,7 @@ Players install a released mod from the launcher: the latest GitHub release of t
 | `images` | no | `icon`, `banner`, `screenshots`: PNG paths in the jar |
 | `settings` | no | pre-run settings (below) |
 | `tools` | no | command line tools: `[{"id": "check", "main": "com.example.mymod.CheckTool"}]`; `id` like the mod id and unique in the mod, `main` a fully qualified class with a `main` method (section 15) |
+| `folders` | no | storage folders the mod page offers to open, in listed order: `[{"id": "maps", "path": "maps", "label": {"en": "Open maps folder", "ko": "..."}}]`; `id` like a setting key and unique in the mod, `path` relative to `userdata/mods/<id>/` with `/` (no absolute path, drive, `..` or empty path), `label` per language like `name`; a missing folder is created when it is opened |
 
 The mod plugin writes `version` and `engine` into the manifest of the jar. A source manifest with either field, or without a `format` that the plugin's engine reads, fails the build.
 

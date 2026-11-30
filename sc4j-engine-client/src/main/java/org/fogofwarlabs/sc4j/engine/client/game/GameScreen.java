@@ -11,6 +11,7 @@ import org.fogofwarlabs.sc4j.engine.client.hud.*;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.KeyBindingTable;
 import org.fogofwarlabs.sc4j.engine.client.input.PointerButton;
+import org.fogofwarlabs.sc4j.engine.client.input.PointerCapture;
 import org.fogofwarlabs.sc4j.engine.client.projection.WorldProjection;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.render.WorldLayer;
@@ -59,9 +60,10 @@ import java.util.function.Function;
  * {@link CommandCardSource} creates for the current selection; while a {@link ConstructAction} waits for its site, the building's footprint follows
  * the pointer with the building's ghost ({@link PlacementLayer#setGhost}) and a press on buildable ground points at the snapped site. A replay or an
  * observer without local player shows the resources of the viewed player ({@link #setViewedPlayer}) in the resource bar. Input goes, in this order,
- * to the command translator (hotkeys, and pointer presses while an action waits for its target or the right button), the HUD blocks (the one drawn
- * last first), and the {@link SelectionBox}; the arrow keys and the pointer at a screen edge scroll the camera through its {@link CameraScroll} at a
- * {@link ContinuousScrollRate}. Camera extras are the slash commands of {@link CameraCommandUtils} ({@link #registerCommands}). The HUD blocks draw
+ * to the running drag of the client's {@link PointerCapture} (the minimap's or the selection box's, which takes the release wherever the pointer
+ * is), the command translator (hotkeys, and pointer presses while an action waits for its target or the right button), the HUD blocks (the one
+ * drawn last first), and the {@link SelectionBox}; the arrow keys and the pointer at a screen edge scroll the camera through its
+ * {@link CameraScroll} at a {@link ContinuousScrollRate}. Camera extras are the slash commands of {@link CameraCommandUtils} ({@link #registerCommands}). The HUD blocks draw
  * in one {@link HudSkin} ({@link #setSkin}) or in the skin a {@link HudSkinTable} chooses by the local (or viewed) player's faction
  * ({@link #setSkins}), by default the engine default look. With a {@link CursorController} ({@link #setCursor}) the screen shows the cursor of its
  * {@link CursorContext} at every update ({@link #findCursorContext}). A {@link HudListener} ({@link #setListener}) hears each press that runs a
@@ -153,6 +155,7 @@ public final class GameScreen implements AutoCloseable {
 
     private final @NotNull GameSession session;
     private final @NotNull Canvas canvas;
+    private final @NotNull PointerCapture capture;
     private final @NotNull Function<ResourceKind, String> resourceNames;
     private final @NotNull String supplyName;
     private final @NotNull Function<UnitType, String> typeNames;
@@ -205,6 +208,7 @@ public final class GameScreen implements AutoCloseable {
      *
      * @param session       the session it shows
      * @param canvas        the canvas it draws on
+     * @param capture       the client's pointer capture, which holds the drags of the minimap and the selection box
      * @param font          the font of the HUD texts
      * @param projection    the projection of the world view and the minimap
      * @param colors        the terrain colours of the world view and the minimap
@@ -214,13 +218,15 @@ public final class GameScreen implements AutoCloseable {
      */
     public GameScreen(@NotNull GameSession session,
                       @NotNull Canvas canvas,
+                      @NotNull PointerCapture capture,
                       @NotNull Font font,
                       @NotNull WorldProjection projection,
                       @NotNull TerrainColors colors,
                       @NotNull Function<ResourceKind, String> resourceNames,
                       @NotNull String supplyName,
                       @NotNull Function<UnitType, String> typeNames) {
-        this(session, canvas, font, projection, colors, new TerrainLayer(canvas, session.getView(), colors), new UnitLayer(canvas, session.getView()),
+        this(session, canvas, capture, font, projection, colors,
+             new TerrainLayer(canvas, session.getView(), colors), new UnitLayer(canvas, session.getView()),
              resourceNames, supplyName, typeNames);
     }
 
@@ -230,6 +236,7 @@ public final class GameScreen implements AutoCloseable {
      *
      * @param session       the session it shows
      * @param canvas        the canvas it draws on
+     * @param capture       the client's pointer capture, which holds the drags of the minimap and the selection box
      * @param font          the font of the HUD texts
      * @param projection    the projection of the world view and the minimap
      * @param colors        the terrain colours of the minimap
@@ -241,6 +248,7 @@ public final class GameScreen implements AutoCloseable {
      */
     public GameScreen(@NotNull GameSession session,
                       @NotNull Canvas canvas,
+                      @NotNull PointerCapture capture,
                       @NotNull Font font,
                       @NotNull WorldProjection projection,
                       @NotNull TerrainColors colors,
@@ -256,6 +264,7 @@ public final class GameScreen implements AutoCloseable {
 
         this.session       = session;
         this.canvas        = canvas;
+        this.capture       = capture;
         this.resourceNames = resourceNames;
         this.supplyName    = supplyName;
         this.typeNames     = typeNames;
@@ -266,7 +275,7 @@ public final class GameScreen implements AutoCloseable {
         this.viewport     = new WorldViewport(projection);
         this.selection    = new OrderedSelection(SELECTION_CAPACITY);
         this.picker       = new WorldPicker(view, this.camera);
-        this.selectionBox = new SelectionBox(view, this.picker, this.selection);
+        this.selectionBox = new SelectionBox(view, this.picker, this.selection, capture);
         this.placement    = new PlacementLayer(canvas, view, this.picker);
         this.worldView    = new WorldView(List.of(terrainLayer,
                                                   unitLayer,
@@ -277,7 +286,7 @@ public final class GameScreen implements AutoCloseable {
 
         this.resourceBar    = new ResourceBar(view, font, resourceNames, supplyName);
         this.consolePlate   = new ConsolePlate();
-        this.minimap        = new Minimap(view, this.camera, colors);
+        this.minimap        = new Minimap(view, this.camera, colors, capture);
         this.selectionPanel = new SelectionPanel(view, this.selection, font, typeNames, resourceNames);
         this.translator     = new CommandTranslator(player != null ? player : view.getPlayers().getFirst(),
                                                     sink != null ? sink : new DroppingSink(),
@@ -837,8 +846,9 @@ public final class GameScreen implements AutoCloseable {
     }
 
     /**
-     * Handles an input event: the arrow keys scroll the camera, any other event goes to the translator first, then the HUD blocks from the one
-     * drawn last and the console plate, then the selection box. A left press that the command card or the queue panel takes and that runs no
+     * Handles an input event: the running drag of the pointer capture follows a pointer move and takes a button release first; the arrow keys
+     * scroll the camera, any other event goes to the translator first, then the HUD blocks from the one drawn last and the console plate, then
+     * the selection box. A left press that the command card or the queue panel takes and that runs no
      * refused action tells the listener that a button was pressed; an event that changed the selection, while units are selected, tells it
      * that units were selected.
      *
@@ -858,8 +868,8 @@ public final class GameScreen implements AutoCloseable {
     }
 
     /**
-     * Hands an input event to the first part that takes it: the command translator, the HUD blocks (the one drawn last first), the console
-     * plate, then the selection box.
+     * Hands an input event to the first part that takes it: the running drag of the pointer capture, the command translator, the HUD blocks
+     * (the one drawn last first), the console plate, then the selection box. A translator action cancels a running selection box.
      *
      * @param event the event
      * @return {@code true} if a part of the screen took the event, {@code false} otherwise
@@ -868,6 +878,10 @@ public final class GameScreen implements AutoCloseable {
         if (event.getType() == InputEvent.Type.POINTER_MOVED) {
             this.pointerX = event.getX();
             this.pointerY = event.getY();
+        }
+
+        if (this.capture.handleInput(event)) {
+            return true;
         }
 
         if (event.isKeyEvent() && this.holdScrollKey(event)) {

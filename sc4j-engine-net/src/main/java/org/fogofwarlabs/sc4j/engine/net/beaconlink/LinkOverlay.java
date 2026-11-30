@@ -15,6 +15,9 @@ import java.util.List;
  * nobody opened, or of a participant not added, is dropped. The ports below {@value #FIRST_MOD_PORT} are the engine's; a mod's own protocols
  * use the ports from {@value #FIRST_MOD_PORT} to {@value #MAXIMUM_PORT}.
  * <p>
+ * A participant the overlay keeps ({@link #keepParticipant}) gets a new channel whenever its channel closes, so that a lost connection is
+ * repaired instead of ending; a running game keeps its participants until its transport reports their departure, while a lobby only adds them.
+ * <p>
  * The session's {@link BeaconLinkSession#poll()} carries out the channels' work; a port's receive takes what the channels received. The
  * overlay is used by the session's thread and closes with the session.
  */
@@ -73,7 +76,27 @@ public interface LinkOverlay extends Closeable {
     @NotNull ParticipantChannel addParticipant(@NotNull LinkParticipant participant);
 
     /**
-     * Removes a participant and closes its channel. Removing a participant that was not added does nothing.
+     * Keeps a participant: adds it ({@link #addParticipant}), and from then on the overlay opens a new channel to it whenever its channel
+     * closes, at each {@link BeaconLinkSession#poll()} and at most once per reopen interval, until the participant is released
+     * ({@link #releaseParticipant}) or removed. Keeping a participant again does nothing more.
+     *
+     * @param participant the participant
+     * @return the channel to the participant
+     * @throws IllegalArgumentException if the participant is the session's own
+     * @throws IllegalStateException    if the overlay is closed or the session holds the most channels it allows
+     */
+    @NotNull ParticipantChannel keepParticipant(@NotNull LinkParticipant participant);
+
+    /**
+     * Releases a kept participant: the overlay no longer reopens its channel, which stays until it closes or the participant is removed.
+     * Releasing a participant that is not kept does nothing.
+     *
+     * @param participant the participant
+     */
+    void releaseParticipant(@NotNull LinkParticipant participant);
+
+    /**
+     * Removes a participant and closes its channel; a kept participant is released. Removing a participant that was not added does nothing.
      *
      * @param participant the participant
      */
