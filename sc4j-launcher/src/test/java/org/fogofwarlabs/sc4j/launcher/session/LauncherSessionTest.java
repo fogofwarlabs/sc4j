@@ -1,19 +1,18 @@
 package org.fogofwarlabs.sc4j.launcher.session;
 
+import org.fogofwarlabs.sc4j.beaconlink.api.LinkFailure;
+import org.fogofwarlabs.sc4j.beaconlink.api.LinkNodeState;
+import org.fogofwarlabs.sc4j.beaconlink.api.ParticipantIdentity;
+import org.fogofwarlabs.sc4j.beaconlink.api.community.PlayerStatus;
+import org.fogofwarlabs.sc4j.beaconlink.chat.ChannelChat;
+import org.fogofwarlabs.sc4j.beaconlink.chat.ChatEntryKind;
 import org.fogofwarlabs.sc4j.beaconlink.client.BeaconLinkClient;
 import org.fogofwarlabs.sc4j.beaconlink.client.ClientBeaconLink;
 import org.fogofwarlabs.sc4j.beaconlink.client.ClientSetup;
 import org.fogofwarlabs.sc4j.beaconlink.peer.account.Account;
 import org.fogofwarlabs.sc4j.beaconlink.peer.account.AccountStore;
 import org.fogofwarlabs.sc4j.beaconlink.test.client.ClientScenario;
-import org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.LinkFailure;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.LinkNodeState;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.community.PlayerStatus;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.community.chat.ChannelChat;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.community.chat.ChatEntryKind;
-import org.fogofwarlabs.sc4j.manifest.install.InstallLayout;
-import org.fogofwarlabs.sc4j.manifest.version.EngineVersion;
+import org.fogofwarlabs.sc4j.install.InstallLayout;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
@@ -39,7 +38,9 @@ import java.util.concurrent.CopyOnWriteArrayList;
 final class LauncherSessionTest {
     private static final long TEST_SECONDS = 180L;
     private static final @NotNull String GAME_MOD_ID = "test-game";
-    private static final @NotNull ModIdentity GAME = ClientScenario.createIdentity(EngineVersion.CURRENT, GAME_MOD_ID, "1.0.0");
+    private static final @NotNull ParticipantIdentity GAME = ParticipantIdentity.of(
+            ClientScenario.createIdentity(ClientScenario.ENGINE_VERSION, GAME_MOD_ID, "1.0.0")
+    );
     private static final @NotNull String AWAY_TEXT = "Back at 9";
     private static final @NotNull String ALICE_INSTALL = "alice";
     private static final @NotNull String LADDER = "Ladder";
@@ -49,14 +50,18 @@ final class LauncherSessionTest {
      */
     private static final class Launchers implements AutoCloseable {
         private final @NotNull LauncherSessionScenario scenario;
+
         private final @NotNull Account alice;
+
         private final @NotNull LauncherSession aliceSession;
         private final @NotNull LauncherSession bobSession;
 
         private Launchers(@NotNull Path directory) throws IOException {
             this.scenario = new LauncherSessionScenario(directory.resolve("node"));
-            this.alice    = LauncherSessionScenario.createAccount(directory.resolve(ALICE_INSTALL), "Alice");
+
+            this.alice = LauncherSessionScenario.createAccount(directory.resolve(ALICE_INSTALL), "Alice");
             Account bob = LauncherSessionScenario.createAccount(directory.resolve("bob"), "Bob");
+
             this.aliceSession = this.scenario.startSession(this.alice, Runnable::run);
             this.bobSession   = this.scenario.startSession(bob, Runnable::run);
         }
@@ -287,7 +292,7 @@ final class LauncherSessionTest {
     void log_out_ends_the_connection_frees_the_account_and_shows_the_friend_offline(@TempDir @NotNull Path directory) throws IOException,
                                                                                                                              InterruptedException {
         try (Launchers launchers = new Launchers(directory)) {
-            AccountStore aliceStore = AccountStore.of(InstallLayout.of(directory.resolve(ALICE_INSTALL)).getBeaconLinkDirectory());
+            AccountStore aliceStore = AccountStore.of(InstallLayout.of(directory.resolve(ALICE_INSTALL)).getBeaconLinkFiles().getDirectory());
             FriendCode aliceCode = launchers.getAliceCode();
 
             launchers.befriendAlice();

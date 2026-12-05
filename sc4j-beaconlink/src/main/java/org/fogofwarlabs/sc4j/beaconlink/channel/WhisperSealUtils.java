@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.beaconlink.channel;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.io.DigestUtils;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.identity.IdentityKey;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.message.SealedMessage;
 import org.jetbrains.annotations.NotNull;
@@ -34,7 +35,6 @@ public final class WhisperSealUtils {
     private static final byte @NotNull [] KEY_LABEL = "whisper key".getBytes(StandardCharsets.US_ASCII);
     private static final @NotNull String ALGORITHM = "ChaCha20-Poly1305";
     private static final @NotNull String KEY_ALGORITHM = "ChaCha20";
-    private static final @NotNull String DIGEST = "SHA-256";
     private static final @NotNull String MAC = "HmacSHA256";
     private static final int NONCE_LENGTH = 12;
     private static final int FIRST_BLOCK = 1;
@@ -106,7 +106,7 @@ public final class WhisperSealUtils {
 
     private static @NotNull Cipher createCipher(int mode, byte @NotNull [] secret, @NotNull IdentityKey sender, @NotNull IdentityKey target,
                                                 byte @NotNull [] ephemeralKey, byte @NotNull [] whisperKey) throws GeneralSecurityException {
-        MessageDigest digest = MessageDigest.getInstance(DIGEST);
+        MessageDigest digest = DigestUtils.newSha256();
 
         digest.update(DOMAIN);
         digest.update(sender.getBytes());

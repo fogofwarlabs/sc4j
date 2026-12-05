@@ -1,225 +1,220 @@
 package org.fogofwarlabs.sc4j.engine.content.registry;
 
-import org.fogofwarlabs.sc4j.engine.content.combat.DamageKind;
-import org.fogofwarlabs.sc4j.engine.content.definition.*;
-import org.fogofwarlabs.sc4j.engine.content.economy.ResourceKind;
-import org.fogofwarlabs.sc4j.engine.content.faction.Faction;
-import org.fogofwarlabs.sc4j.engine.content.faction.FactionDefinition;
-import org.fogofwarlabs.sc4j.engine.content.modifier.Stat;
-import org.fogofwarlabs.sc4j.engine.content.modifier.StatModifier;
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.animation.AnimationLibrary;
+import org.fogofwarlabs.sc4j.engine.animation.AnimationProgram;
+import org.fogofwarlabs.sc4j.engine.animation.AnimationSet;
+import org.fogofwarlabs.sc4j.engine.content.definition.TypeDefinition;
+import org.fogofwarlabs.sc4j.engine.content.property.TypeProperty;
 import org.fogofwarlabs.sc4j.engine.content.type.*;
+import org.fogofwarlabs.sc4j.engine.rules.ContentRules;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Holds the frozen content of a mod: every registry in registration order, the extension columns of each type table
- * and the modifiers of each stat. Every game of a session creates its per-game tables from the same content definition;
- * the definition never changes.
+ * Holds the frozen content of a mod: every kind with its properties and per-player properties, its types in registration order and their
+ * definitions, the animation library and the rule set (the modifiers of each stat and the damage layers of each unit type). Every game of a
+ * session creates its per-game tables from the same content definition; the definition never changes.
+ * <p>
+ * The definition owns the indices of its identities: each kind's registry gives an identity the index of its registration position, so the same
+ * identity may have other indices in another definition. It resolves the registry of each kind ({@link TypeResolver}), the kinds, programs and
+ * sets of the animation library included.
  */
-public final class ContentDefinition {
-    private final @NotNull DefinitionRegistry<UnitType, UnitDefinition> unitTypes;
-    private final @NotNull DefinitionRegistry<WeaponType, WeaponDefinition> weaponTypes;
-    private final @NotNull DefinitionRegistry<MotionProfile, MotionProfileDefinition> motionProfiles;
-    private final @NotNull DefinitionRegistry<SpriteType, SpriteDefinition> spriteTypes;
-    private final @NotNull DefinitionRegistry<ImageType, ImageDefinition> imageTypes;
-    private final @NotNull DefinitionRegistry<UpgradeType, UpgradeDefinition> upgradeTypes;
-    private final @NotNull DefinitionRegistry<TechType, TechDefinition> techTypes;
-    private final @NotNull DefinitionRegistry<OrderType, OrderDefinition> orderTypes;
-    private final @NotNull DefinitionRegistry<SoundType, SoundDefinition> soundTypes;
-    private final @NotNull DefinitionRegistry<Faction, FactionDefinition> factions;
-    private final @NotNull TypeRegistry<ResourceKind> resourceKinds;
-    private final @NotNull TypeRegistry<DamageKind> damageKinds;
-    private final @NotNull TypeRegistry<Stat> stats;
-
-    private final @NotNull List<@NotNull List<@NotNull TypeColumn<?>>> columns;
-    private final @NotNull List<@NotNull List<@NotNull TypeColumn<?>>> playerColumns;
-    private final @NotNull StatModifier @NotNull [] @NotNull [] modifiers;
-    private final int playerCount;
-
+public final class ContentDefinition implements ContentSchema {
     /**
-     * Creates a {@link ContentDefinition} instance over frozen registries.
+     * Returns the registry of the animation library for one of its kinds.
      *
-     * @param unitTypes      the unit types
-     * @param weaponTypes    the weapon types
-     * @param motionProfiles the motion profiles
-     * @param spriteTypes    the sprite types
-     * @param imageTypes     the image types
-     * @param upgradeTypes   the upgrade types
-     * @param techTypes      the tech types
-     * @param orderTypes     the order types
-     * @param soundTypes     the sound types
-     * @param factions       the factions
-     * @param resourceKinds  the resource kinds
-     * @param damageKinds    the damage kinds
-     * @param stats          the stats
-     * @param columns        the extension columns of each {@link TableKind}, by its ordinal
-     * @param playerColumns  the per-player extension columns of each {@link TableKind}, by its ordinal
-     * @param modifiers      the modifiers of each stat, by the stat index
-     * @param playerCount    the player count, or {@link ContentRegistry#PLAYER_COUNT_FROM_SETUP}
+     * @param <T>        the identity type
+     * @param animations the animation library
+     * @param kind       the kind
+     * @return the registry, or {@code null} if the kind is not a kind of the animation library
      */
-    ContentDefinition(@NotNull DefinitionRegistry<UnitType, UnitDefinition> unitTypes,
-                      @NotNull DefinitionRegistry<WeaponType, WeaponDefinition> weaponTypes,
-                      @NotNull DefinitionRegistry<MotionProfile, MotionProfileDefinition> motionProfiles,
-                      @NotNull DefinitionRegistry<SpriteType, SpriteDefinition> spriteTypes,
-                      @NotNull DefinitionRegistry<ImageType, ImageDefinition> imageTypes,
-                      @NotNull DefinitionRegistry<UpgradeType, UpgradeDefinition> upgradeTypes,
-                      @NotNull DefinitionRegistry<TechType, TechDefinition> techTypes,
-                      @NotNull DefinitionRegistry<OrderType, OrderDefinition> orderTypes,
-                      @NotNull DefinitionRegistry<SoundType, SoundDefinition> soundTypes,
-                      @NotNull DefinitionRegistry<Faction, FactionDefinition> factions,
-                      @NotNull TypeRegistry<ResourceKind> resourceKinds,
-                      @NotNull TypeRegistry<DamageKind> damageKinds,
-                      @NotNull TypeRegistry<Stat> stats,
-                      @NotNull List<@NotNull List<@NotNull TypeColumn<?>>> columns,
-                      @NotNull List<@NotNull List<@NotNull TypeColumn<?>>> playerColumns,
-                      @NotNull StatModifier @NotNull [] @NotNull [] modifiers,
-                      int playerCount) {
-        this.unitTypes      = unitTypes;
-        this.weaponTypes    = weaponTypes;
-        this.motionProfiles = motionProfiles;
-        this.spriteTypes    = spriteTypes;
-        this.imageTypes     = imageTypes;
-        this.upgradeTypes   = upgradeTypes;
-        this.techTypes      = techTypes;
-        this.orderTypes     = orderTypes;
-        this.soundTypes     = soundTypes;
-        this.factions       = factions;
-        this.resourceKinds  = resourceKinds;
-        this.damageKinds    = damageKinds;
-        this.stats          = stats;
+    @SuppressWarnings("unchecked")
+    static <T extends ContentType> @Nullable TypeRegistry<T> findLibraryTypes(@NotNull AnimationLibrary animations, @NotNull ContentKind<T> kind) {
+        TypeRegistry<?> types = null;
 
-        this.columns       = columns;
-        this.playerColumns = playerColumns;
-        this.modifiers     = modifiers;
-        this.playerCount   = playerCount;
+        if (kind == AnimationKind.KIND) {
+            types = animations.getKinds();
+        } else if (kind == AnimationProgram.KIND) {
+            types = animations.getPrograms();
+        } else if (kind == AnimationSet.KIND) {
+            types = animations.getSets();
+        }
+
+        // The library registry of a kind holds the identities of the kind.
+        return (TypeRegistry<T>) types;
     }
 
     /**
-     * @return the unit types and their definitions
-     */
-    public @NotNull DefinitionRegistry<UnitType, UnitDefinition> getUnitTypes() {
-        return this.unitTypes;
-    }
-
-    /**
-     * @return the weapon types and their definitions
-     */
-    public @NotNull DefinitionRegistry<WeaponType, WeaponDefinition> getWeaponTypes() {
-        return this.weaponTypes;
-    }
-
-    /**
-     * @return the motion profiles and their definitions
-     */
-    public @NotNull DefinitionRegistry<MotionProfile, MotionProfileDefinition> getMotionProfiles() {
-        return this.motionProfiles;
-    }
-
-    /**
-     * @return the sprite types and their definitions
-     */
-    public @NotNull DefinitionRegistry<SpriteType, SpriteDefinition> getSpriteTypes() {
-        return this.spriteTypes;
-    }
-
-    /**
-     * @return the image types and their definitions
-     */
-    public @NotNull DefinitionRegistry<ImageType, ImageDefinition> getImageTypes() {
-        return this.imageTypes;
-    }
-
-    /**
-     * @return the upgrade types and their definitions
-     */
-    public @NotNull DefinitionRegistry<UpgradeType, UpgradeDefinition> getUpgradeTypes() {
-        return this.upgradeTypes;
-    }
-
-    /**
-     * @return the tech types and their definitions
-     */
-    public @NotNull DefinitionRegistry<TechType, TechDefinition> getTechTypes() {
-        return this.techTypes;
-    }
-
-    /**
-     * @return the order types and their definitions
-     */
-    public @NotNull DefinitionRegistry<OrderType, OrderDefinition> getOrderTypes() {
-        return this.orderTypes;
-    }
-
-    /**
-     * @return the sound types and their definitions
-     */
-    public @NotNull DefinitionRegistry<SoundType, SoundDefinition> getSoundTypes() {
-        return this.soundTypes;
-    }
-
-    /**
-     * @return the factions and their definitions, the same in every game
-     */
-    public @NotNull DefinitionRegistry<Faction, FactionDefinition> getFactions() {
-        return this.factions;
-    }
-
-    /**
-     * @return the resource kinds
-     */
-    public @NotNull TypeRegistry<ResourceKind> getResourceKinds() {
-        return this.resourceKinds;
-    }
-
-    /**
-     * @return the damage kinds of the weapon types
-     */
-    public @NotNull TypeRegistry<DamageKind> getDamageKinds() {
-        return this.damageKinds;
-    }
-
-    /**
-     * @return the stats, the engine stats first
-     */
-    public @NotNull TypeRegistry<Stat> getStats() {
-        return this.stats;
-    }
-
-    /**
-     * @return the number of players of the per-player tables, or {@link ContentRegistry#PLAYER_COUNT_FROM_SETUP}
-     */
-    public int getPlayerCount() {
-        return this.playerCount;
-    }
-
-    /**
-     * Returns the extension columns of a type table.
+     * Finds the entry of a kind.
      *
-     * @param table the type table
-     * @return the columns in the order they were added
+     * @param <T>     the identity type
+     * @param entries the entries
+     * @param kind    the kind
+     * @return the entry, or {@code null} if no entry holds the kind
      */
-    public @NotNull List<@NotNull TypeColumn<?>> getColumns(@NotNull TableKind table) {
-        return this.columns.get(table.ordinal());
+    @SuppressWarnings("unchecked")
+    static <T extends ContentType> @Nullable KindEntry<T> findEntry(@NotNull List<@NotNull KindEntry<?>> entries, @NotNull ContentKind<T> kind) {
+        for (KindEntry<?> entry : entries) {
+            if (entry.getKind() == kind) {
+                // The entry of a kind holds identities of the kind.
+                return (KindEntry<T>) entry;
+            }
+        }
+
+        return null;
+    }
+
+
+    private final @NotNull List<@NotNull KindEntry<?>> kinds;
+    private final @NotNull List<@NotNull ContentKind<?>> kindList;
+
+    private final @NotNull ContentRules rules;
+    private final @NotNull AnimationLibrary animations;
+
+    /**
+     * Creates a {@link ContentDefinition} instance over frozen kinds.
+     *
+     * @param kinds      the frozen kinds in registration order
+     * @param rules      the rule set
+     * @param animations the animation library
+     */
+    ContentDefinition(@NotNull List<@NotNull KindEntry<?>> kinds, @NotNull ContentRules rules, @NotNull AnimationLibrary animations) {
+        List<ContentKind<?>> kindList = new ArrayList<>(kinds.size());
+
+        for (KindEntry<?> entry : kinds) {
+            kindList.add(entry.getKind());
+        }
+
+        this.kinds    = kinds;
+        this.kindList = List.copyOf(kindList);
+
+        this.rules      = rules;
+        this.animations = animations;
     }
 
     /**
-     * Returns the per-player extension columns of the player progress table for the types of a table.
-     *
-     * @param table the type table whose types index the columns
-     * @return the columns in the order they were added
+     * @return the registered kinds in registration order, the engine kinds first; the order of the per-game tables
      */
-    public @NotNull List<@NotNull TypeColumn<?>> getPlayerColumns(@NotNull TableKind table) {
-        return this.playerColumns.get(table.ordinal());
+    @Override
+    public @NotNull List<@NotNull ContentKind<?>> getKinds() {
+        return this.kindList;
     }
 
     /**
-     * Returns the modifiers of a stat.
+     * Returns the properties of the types of a kind.
      *
-     * @param statIndex the index of the stat
-     * @return the modifiers in the order they were added, a copy
+     * @param kind the kind
+     * @return the properties in registration order, the engine properties first
+     * @throws IllegalArgumentException if the kind is not registered
      */
-    public @NotNull StatModifier @NotNull [] getModifiers(int statIndex) {
-        return this.modifiers[statIndex].clone();
+    @Override
+    public @NotNull List<@NotNull TypeProperty<?>> getProperties(@NotNull ContentKind<?> kind) {
+        return this.requireEntry(kind).getProperties();
+    }
+
+    /**
+     * Returns the per-player properties of the types of a kind.
+     *
+     * @param kind the kind
+     * @return the properties in registration order, the engine properties first
+     * @throws IllegalArgumentException if the kind is not registered
+     */
+    @Override
+    public @NotNull List<@NotNull TypeProperty<?>> getPlayerProperties(@NotNull ContentKind<?> kind) {
+        return this.requireEntry(kind).getPlayerProperties();
+    }
+
+    /**
+     * Returns the registry of a kind, a kind of the animation library included.
+     *
+     * @param <T>  the identity type
+     * @param kind the kind, such as {@link UnitType#KIND}
+     * @return the registry
+     * @throws IllegalArgumentException if the content has no registry of the kind
+     */
+    @Override
+    public <T extends ContentType> @NotNull TypeRegistry<T> getTypes(@NotNull ContentKind<T> kind) {
+        TypeRegistry<T> library = findLibraryTypes(this.animations, kind);
+
+        return library != null ? library : this.requireEntry(kind).getTypes();
+    }
+
+    /**
+     * Returns the definition of a type.
+     *
+     * @param <T>  the identity type
+     * @param type the type
+     * @return the definition
+     * @throws IllegalArgumentException if the kind of the type or the type is not registered
+     */
+    @SuppressWarnings("unchecked")
+    public <T extends ContentType> @NotNull TypeDefinition<T> getDefinition(@NotNull T type) {
+        // The kind of an identity holds identities of the identity's class.
+        ContentKind<T> kind = (ContentKind<T>) type.getKind();
+        KindEntry<T> entry = this.requireEntry(kind);
+
+        return entry.getDefinitions().get(entry.getTypes().requireIndex(type));
+    }
+
+    /**
+     * Returns the definition of the type at an index.
+     *
+     * @param <T>   the identity type
+     * @param kind  the kind
+     * @param index the registration-order index
+     * @return the definition
+     * @throws IllegalArgumentException  if the kind is not registered
+     * @throws IndexOutOfBoundsException if no type of the kind has the index
+     */
+    public <T extends ContentType> @NotNull TypeDefinition<T> getDefinition(@NotNull ContentKind<T> kind, int index) {
+        KindEntry<T> entry = this.requireEntry(kind);
+
+        // Rejects an index without a registered type.
+        entry.getTypes().get(index);
+
+        return entry.getDefinitions().get(index);
+    }
+
+    /**
+     * Returns the property whose definition values every player starts at for a per-player property.
+     *
+     * @param <V>            the value type
+     * @param kind           the kind
+     * @param playerProperty the per-player property
+     * @return the property of the types, or {@code null} if every player starts at the default of the per-player property
+     * @throws IllegalArgumentException if the kind is not registered
+     */
+    @SuppressWarnings("unchecked")
+    public <V> @Nullable TypeProperty<V> getInitialValues(@NotNull ContentKind<?> kind, @NotNull TypeProperty<V> playerProperty) {
+        // The registry accepts only a property of the per-player property's value type as its initial values.
+        return (TypeProperty<V>) this.requireEntry(kind).getInitialValues(playerProperty);
+    }
+
+    /**
+     * @return the animation library: the sets the visual types name, with their kinds and programs
+     */
+    public @NotNull AnimationLibrary getAnimations() {
+        return this.animations;
+    }
+
+    /**
+     * @return the rule set: the modifiers of each stat and the damage layers of each unit type
+     */
+    public @NotNull ContentRules getRules() {
+        return this.rules;
+    }
+
+    private <T extends ContentType> @NotNull KindEntry<T> requireEntry(@NotNull ContentKind<T> kind) {
+        KindEntry<T> entry = findEntry(this.kinds, kind);
+
+        if (entry == null) {
+            throw Exceptions.newIllegalArgumentException("The content has no kind {0}.", kind);
+        }
+
+        return entry;
     }
 }

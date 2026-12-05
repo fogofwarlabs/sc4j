@@ -1,6 +1,8 @@
 package org.fogofwarlabs.sc4j.beaconlink.client;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.beaconlink.api.LinkParticipant;
+import org.fogofwarlabs.sc4j.beaconlink.api.LinkPlayer;
 import org.fogofwarlabs.sc4j.beaconlink.peer.PeerSocket;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.identity.IdentityKey;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.identity.IdentityKeyPair;
@@ -8,8 +10,6 @@ import org.fogofwarlabs.sc4j.beaconlink.protocol.identity.PlayerStamp;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.message.*;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.room.ModFingerprint;
 import org.fogofwarlabs.sc4j.beaconlink.test.client.ClientScenario;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.LinkParticipant;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.LinkPlayer;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 
@@ -38,10 +38,13 @@ final class RawClientScenario implements AutoCloseable {
     private static final long WAIT_MILLIS = 10_000L;
 
     private final @NotNull ClientScenario scenario;
+
     private final @NotNull IdentityKeyPair keyPair;
     private final @NotNull MessageEncoder encoder;
+
     private final @NotNull DatagramChannel channel;
     private final @NotNull ByteBuffer buffer;
+
     private long nextRequestNumber;
     /**
      * How long before the scenario's clock the raw client signs its messages.
@@ -50,11 +53,13 @@ final class RawClientScenario implements AutoCloseable {
 
     RawClientScenario(@NotNull ClientScenario scenario) throws IOException {
         this.scenario = scenario;
-        this.keyPair  = IdentityKeyPair.generate(new SecureRandom());
-        this.encoder  = new MessageEncoder(this.keyPair, () -> scenario.getClock().getEpochMillis() - this.signalAgeMillis,
-                                           new SplittableRandom(ClientScenario.RANDOM_SEED));
-        this.channel  = DatagramChannel.open(StandardProtocolFamily.INET);
-        this.buffer   = ByteBuffer.allocate(Envelope.MAXIMUM_DATAGRAM_LENGTH + 1);
+
+        this.keyPair = IdentityKeyPair.generate(new SecureRandom());
+        this.encoder = new MessageEncoder(this.keyPair, () -> scenario.getClock().getEpochMillis() - this.signalAgeMillis,
+                                          new SplittableRandom(ClientScenario.RANDOM_SEED));
+
+        this.channel = DatagramChannel.open(StandardProtocolFamily.INET);
+        this.buffer  = ByteBuffer.allocate(Envelope.MAXIMUM_DATAGRAM_LENGTH + 1);
 
         this.nextRequestNumber = 1L;
         this.signalAgeMillis   = 0L;

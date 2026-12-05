@@ -1,6 +1,6 @@
 package org.fogofwarlabs.sc4j.launcher.ui.session;
 
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.community.chat.ChatEntryKind;
+import org.fogofwarlabs.sc4j.beaconlink.chat.ChatEntryKind;
 import org.fogofwarlabs.sc4j.launcher.session.*;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -98,8 +98,10 @@ public final class Conversations {
 
 
     private final @NotNull LauncherSessionView session;
+
     private final @NotNull Map<@NotNull FriendCode, @NotNull WhisperView> lastReadWhispers;
     private final @NotNull Map<@NotNull String, @NotNull ChatEntryView> lastReadLines;
+
     private @Nullable Runnable readListener;
 
     /**
@@ -108,10 +110,12 @@ public final class Conversations {
      * @param session the logged-in account's session
      */
     public Conversations(@NotNull LauncherSessionView session) {
-        this.session          = session;
+        this.session = session;
+
         this.lastReadWhispers = new HashMap<>();
         this.lastReadLines    = new HashMap<>();
-        this.readListener     = null;
+
+        this.readListener = null;
     }
 
     /**

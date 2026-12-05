@@ -24,14 +24,16 @@ public final class TopicFlooder implements SimulatedNetwork.Endpoint {
 
     private final @NotNull MessageEncoder encoder;
     private final @NotNull PeerCard card;
+
     private final @NotNull TopicKey topic;
     private final @NotNull InetSocketAddress victim;
 
     private @Nullable DatagramSink sink;
+    private final @NotNull InetSocketAddress address;
+
     private long nextRequestNumber;
     private boolean grafted;
     private int answerCount;
-    private final @NotNull InetSocketAddress address;
 
     /**
      * Creates a {@link TopicFlooder} instance and adds its host to the network as a public host.
@@ -46,18 +48,20 @@ public final class TopicFlooder implements SimulatedNetwork.Endpoint {
 
         this.encoder = new MessageEncoder(keyPair, network.getClock(), network.getRandom().split());
         this.card    = new PeerCard(PeerId.solveProof(keyPair.getPublicKey(), difficulty), true, CoordinateReport.UNKNOWN);
-        this.topic   = topic;
-        this.victim  = victim;
 
-        this.sink              = null;
-        this.nextRequestNumber = GRAFT_REQUEST + 1L;
-        this.grafted           = false;
-        this.answerCount       = 0;
-        this.address           = network.addHost(network.createAddress(), null, sink -> {
+        this.topic  = topic;
+        this.victim = victim;
+
+        this.sink    = null;
+        this.address = network.addHost(network.createAddress(), null, sink -> {
             this.sink = sink;
 
             return this;
         });
+
+        this.nextRequestNumber = GRAFT_REQUEST + 1L;
+        this.grafted           = false;
+        this.answerCount       = 0;
     }
 
     /**

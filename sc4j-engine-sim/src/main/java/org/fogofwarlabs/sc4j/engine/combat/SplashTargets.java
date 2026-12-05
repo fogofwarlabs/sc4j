@@ -6,7 +6,7 @@ package org.fogofwarlabs.sc4j.engine.combat;
  */
 public enum SplashTargets {
     /**
-     * Only the enemies of the attacker ({@link CombatSystem#isEnemy}); without an attacker, every unit.
+     * Only the enemies of the attacker ({@link org.fogofwarlabs.sc4j.engine.game.PlayerRelations#isEnemy}); without an attacker, every unit.
      */
     ENEMIES,
     /**

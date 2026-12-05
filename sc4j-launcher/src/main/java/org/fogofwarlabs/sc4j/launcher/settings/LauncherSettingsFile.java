@@ -2,9 +2,9 @@ package org.fogofwarlabs.sc4j.launcher.settings;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.io.AtomicFileUtils;
-import org.fogofwarlabs.sc4j.base.json.JsonReader;
+import org.fogofwarlabs.sc4j.base.json.JsonObjectReader;
 import org.fogofwarlabs.sc4j.base.json.JsonWriterUtils;
-import org.fogofwarlabs.sc4j.catalog.ReleaseVersion;
+import org.fogofwarlabs.sc4j.base.version.SemanticVersion;
 import org.fogofwarlabs.sc4j.catalog.github.ReleaseRepository;
 import org.fogofwarlabs.sc4j.launcher.i18n.UiLanguage;
 import org.fogofwarlabs.sc4j.translate.service.model.TranslationDevice;
@@ -64,52 +64,47 @@ public final class LauncherSettingsFile {
     private static final @NotNull String TRANSLATION_DEVICE_FIELD = "translationDevice";
     private static final @NotNull String HIGH_PERFORMANCE_GPU_FIELD = "highPerformanceGpu";
 
-    private static @Nullable UiLanguage readLanguage(@NotNull Path path, @Nullable Object value) throws IOException {
-        if (value == null) {
+    private static @Nullable UiLanguage readLanguage(@NotNull JsonObjectReader file) throws IOException {
+        String code = file.findText(LANGUAGE_FIELD);
+
+        if (code == null) {
             return null;
         }
 
-        UiLanguage language = value instanceof String code ? UiLanguage.fromCode(code) : null;
+        UiLanguage language = UiLanguage.fromCode(code);
 
         if (language == null) {
-            throw Exceptions.newIOException("Invalid launcher settings file {0}: unknown language {1}", path, value);
+            throw Exceptions.newIOException("{0}: unknown language {1}", file.getLocation(LANGUAGE_FIELD), code);
         }
 
         return language;
     }
 
-    private static @NotNull TranslationDevice readTranslationDevice(@NotNull Path path, @Nullable Object value) throws IOException {
-        if (value == null) {
+    private static @NotNull TranslationDevice readTranslationDevice(@NotNull JsonObjectReader file) throws IOException {
+        String name = file.findText(TRANSLATION_DEVICE_FIELD);
+
+        if (name == null) {
             return LauncherSettings.DEFAULT.getTranslationDevice();
         }
 
-        if (value instanceof String name) {
-            for (TranslationDevice device : TranslationDevice.values()) {
-                if (device.name().toLowerCase(Locale.ROOT).equals(name)) {
-                    return device;
-                }
+        for (TranslationDevice device : TranslationDevice.values()) {
+            if (device.name().toLowerCase(Locale.ROOT).equals(name)) {
+                return device;
             }
         }
 
-        throw Exceptions.newIOException("Invalid launcher settings file {0}: unknown translation device {1}", path, value);
+        throw Exceptions.newIOException("{0}: unknown translation device {1}", file.getLocation(TRANSLATION_DEVICE_FIELD), name);
     }
 
-    private static @Nullable WindowState readWindow(@NotNull Path path, @Nullable Object value) throws IOException {
-        if (value == null) {
+    private static @Nullable WindowState readWindow(@NotNull JsonObjectReader file) throws IOException {
+        JsonObjectReader window = file.findObject(WINDOW_FIELD);
+
+        if (window == null) {
             return null;
         }
 
-        if (!(value instanceof Map<?, ?> window) || !(window.get(X_FIELD) instanceof Long x) || !(window.get(Y_FIELD) instanceof Long y) ||
-            !(window.get(WIDTH_FIELD) instanceof Long width) || !(window.get(HEIGHT_FIELD) instanceof Long height) ||
-            !(window.get(MAXIMIZED_FIELD) instanceof Boolean maximized)) {
-            throw Exceptions.newIOException("Invalid launcher settings file {0}: expected window {x, y, width, height, maximized}", path);
-        }
-
-        try {
-            return new WindowState(Math.toIntExact(x), Math.toIntExact(y), Math.toIntExact(width), Math.toIntExact(height), maximized);
-        } catch (ArithmeticException exception) {
-            throw Exceptions.newIOException(exception, "Invalid launcher settings file {0}: window value out of range", path);
-        }
+        return new WindowState(window.getInt(X_FIELD), window.getInt(Y_FIELD), window.getInt(WIDTH_FIELD), window.getInt(HEIGHT_FIELD),
+                               window.getBoolean(MAXIMIZED_FIELD));
     }
 
 
@@ -146,52 +141,27 @@ public final class LauncherSettingsFile {
             return LauncherSettings.DEFAULT;
         }
 
-        if (!(JsonReader.parse(contents) instanceof Map<?, ?> object) || !(object.get(FORMAT_FIELD) instanceof Long format) || format != FORMAT) {
+        JsonObjectReader file = JsonObjectReader.parse(contents, this.path.toString());
+
+        if (file.getLong(FORMAT_FIELD) != FORMAT) {
             throw Exceptions.newIOException("Invalid launcher settings file {0}: expected format {1}", this.path, FORMAT);
         }
 
-        Object lastMod = object.get(LAST_MOD_FIELD);
+        String updateRepository = file.findText(UPDATE_REPOSITORY_FIELD);
 
-        if (lastMod != null && !(lastMod instanceof String)) {
-            throw Exceptions.newIOException("Invalid launcher settings file {0}: lastMod must be a jar file name", this.path);
-        }
-
-        Object updateRepository = object.get(UPDATE_REPOSITORY_FIELD);
-
-        if (updateRepository != null && (!(updateRepository instanceof String text) || ReleaseRepository.parse(text) == null)) {
+        if (updateRepository != null && ReleaseRepository.parse(updateRepository) == null) {
             throw Exceptions.newIOException("Invalid launcher settings file {0}: updateRepository must be owner/name", this.path);
         }
 
-        Object skippedVersion = object.get(SKIPPED_VERSION_FIELD);
+        String skippedVersion = file.findText(SKIPPED_VERSION_FIELD);
 
-        if (skippedVersion != null && (!(skippedVersion instanceof String version) || ReleaseVersion.parse(version) == null)) {
+        if (skippedVersion != null && SemanticVersion.parseTag(skippedVersion) == null) {
             throw Exceptions.newIOException("Invalid launcher settings file {0}: skippedVersion must be a version", this.path);
         }
 
-        Object chatSoundMuted = object.get(CHAT_SOUND_MUTED_FIELD);
-
-        if (chatSoundMuted != null && !(chatSoundMuted instanceof Boolean)) {
-            throw Exceptions.newIOException("Invalid launcher settings file {0}: chatSoundMuted must be true or false", this.path);
-        }
-
-        Object translationPreset = object.get(TRANSLATION_PRESET_FIELD);
-
-        if (translationPreset != null && !(translationPreset instanceof String)) {
-            throw Exceptions.newIOException("Invalid launcher settings file {0}: translationPreset must be a preset id", this.path);
-        }
-
-        TranslationDevice translationDevice = readTranslationDevice(this.path, object.get(TRANSLATION_DEVICE_FIELD));
-
-        Object highPerformanceGpu = object.get(HIGH_PERFORMANCE_GPU_FIELD);
-
-        if (highPerformanceGpu != null && !(highPerformanceGpu instanceof Boolean)) {
-            throw Exceptions.newIOException("Invalid launcher settings file {0}: highPerformanceGpu must be true or false", this.path);
-        }
-
-        return new LauncherSettings(readLanguage(this.path, object.get(LANGUAGE_FIELD)), (String) lastMod,
-                                    readWindow(this.path, object.get(WINDOW_FIELD)), (String) updateRepository, (String) skippedVersion,
-                                    Boolean.TRUE.equals(chatSoundMuted), (String) translationPreset, translationDevice,
-                                    !Boolean.FALSE.equals(highPerformanceGpu));
+        return new LauncherSettings(readLanguage(file), file.findText(LAST_MOD_FIELD), readWindow(file), updateRepository, skippedVersion,
+                                    file.getBoolean(CHAT_SOUND_MUTED_FIELD, false), file.findText(TRANSLATION_PRESET_FIELD),
+                                    readTranslationDevice(file), file.getBoolean(HIGH_PERFORMANCE_GPU_FIELD, true));
     }
 
     /**

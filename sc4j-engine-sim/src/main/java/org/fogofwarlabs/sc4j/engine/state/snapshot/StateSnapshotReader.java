@@ -1,12 +1,12 @@
 package org.fogofwarlabs.sc4j.engine.state.snapshot;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.content.type.ContentKind;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentType;
 import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
-import org.fogofwarlabs.sc4j.engine.entity.Entity;
-import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
-import org.fogofwarlabs.sc4j.engine.game.Game;
+import org.fogofwarlabs.sc4j.engine.content.type.TypeResolver;
 import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -14,35 +14,44 @@ import java.io.ByteArrayInputStream;
 import java.io.DataInputStream;
 import java.io.EOFException;
 import java.io.IOException;
+import java.util.List;
 
 /**
  * Reads the values of a state snapshot back into one game ({@link StateSnapshot#restore}), for its {@link SnapshotContributor}s, in the
- * encoding of {@link StateSnapshotWriter}. References are read back as the objects of the reading game: an entity of a named pool, a content
- * type of a named registry, a player of the game.
+ * encoding of {@link StateSnapshotWriter}. References are read back as the objects of the reading game: an entity of a pool, a content type
+ * of the game's content ({@link #getTypes()}), a player of the game. The reader knows the game only through these three; it hands no game
+ * object to the contributors.
  * <p>
- * Every read checks what it reads: an array must have the length of the part it is read into, a reference must name an object of the game.
- * A snapshot that ends early is reported as an {@link IOException} too.
+ * Every read checks what it reads: an array must have the length of the part it is read into, an array or a list whose size the snapshot decides
+ * must fit in the bytes not read yet ({@link #readCount}), a reference must name an object of the game, and the game and the snapshot must agree
+ * on whether an optional part exists. A snapshot that ends early is reported as an {@link IOException} too.
  */
 public final class StateSnapshotReader {
-    private final @NotNull Game game;
+    private final @NotNull TypeResolver types;
+    private final @NotNull List<@NotNull Player> players;
+
     private final @NotNull DataInputStream input;
 
     /**
      * Creates a {@link StateSnapshotReader} instance over the values of a snapshot.
      *
-     * @param game   the game the snapshot is read into
-     * @param values the values of the snapshot
+     * @param types   the content of the game the snapshot is read into
+     * @param players the players of the game, by slot index
+     * @param values  the array that holds the values of the snapshot from index {@code 0}
+     * @param length  the number of bytes of the values
      */
-    StateSnapshotReader(@NotNull Game game, byte @NotNull [] values) {
-        this.game  = game;
-        this.input = new DataInputStream(new ByteArrayInputStream(values));
+    StateSnapshotReader(@NotNull TypeResolver types, @NotNull List<@NotNull Player> players, byte @NotNull [] values, int length) {
+        this.types   = types;
+        this.players = players;
+
+        this.input = new DataInputStream(new ByteArrayInputStream(values, 0, length));
     }
 
     /**
-     * @return the game the snapshot is read into, whose players and pools the references name
+     * @return the content of the game the snapshot is read into, whose registries the type references name
      */
-    public @NotNull Game getGame() {
-        return this.game;
+    public @NotNull TypeResolver getTypes() {
+        return this.types;
     }
 
     /**
@@ -96,6 +105,30 @@ public final class StateSnapshotReader {
     }
 
     /**
+     * Reads the number of items of an array or a list whose size the snapshot decides, such as the entries of a value, and checks it against the
+     * bytes not read yet before the caller creates anything of that size: every item takes at least the given number of bytes.
+     *
+     * @param minimumItemSize the fewest bytes one item takes in the snapshot, at least {@code 1}
+     * @return the count, {@code 0} or more
+     * @throws IOException              if the snapshot ends or the count is negative or needs more bytes than are left
+     * @throws IllegalArgumentException if the item size is below {@code 1}
+     */
+    public int readCount(int minimumItemSize) throws IOException {
+        if (minimumItemSize < 1) {
+            throw Exceptions.newIllegalArgumentException("The item size of a count must be at least 1: {0}", minimumItemSize);
+        }
+
+        int count = this.readInt();
+        int largestCount = this.input.available() / minimumItemSize;
+
+        if (count < 0 || count > largestCount) {
+            throw Exceptions.newIOException("The state snapshot holds the count {0}, out of 0..{1} for the bytes left.", count, largestCount);
+        }
+
+        return count;
+    }
+
+    /**
      * Reads the length of an array and checks it.
      *
      * @param expectedLength the length of the array the values are read into
@@ -130,15 +163,10 @@ public final class StateSnapshotReader {
      * Reads an {@code int} array written by {@link StateSnapshotWriter#writeInts} whose length the snapshot decides.
      *
      * @return the created array
-     * @throws IOException if the snapshot ends before the values or the length is negative
+     * @throws IOException if the snapshot ends before the values or the length is negative or needs more bytes than are left
      */
     public int @NotNull [] readIntArray() throws IOException {
-        int length = this.readInt();
-
-        if (length < 0 || length > this.input.available() / Integer.BYTES) {
-            throw Exceptions.newIOException("Invalid array length {0} in the state snapshot.", length);
-        }
-
+        int length = this.readCount(Integer.BYTES);
         int[] values = new int[length];
 
         for (int index = 0; index < length; index++) {
@@ -146,6 +174,20 @@ public final class StateSnapshotReader {
         }
 
         return values;
+    }
+
+    /**
+     * Reads a {@code long} array written by {@link StateSnapshotWriter#writeLongs} into an array of the same length.
+     *
+     * @param values receives the values
+     * @throws IOException if the snapshot ends or the written array has another length
+     */
+    public void readLongs(long @NotNull [] values) throws IOException {
+        this.readLength(values.length);
+
+        for (int index = 0; index < values.length; index++) {
+            values[index] = this.readLong();
+        }
     }
 
     /**
@@ -159,6 +201,24 @@ public final class StateSnapshotReader {
 
         for (int index = 0; index < values.length; index++) {
             values[index] = this.readBoolean();
+        }
+    }
+
+    /**
+     * Reads a {@code short} array written by {@link StateSnapshotWriter#writeShorts} into an array of the same length.
+     *
+     * @param values receives the values
+     * @throws IOException if the snapshot ends or the written array has another length
+     */
+    public void readShorts(short @NotNull [] values) throws IOException {
+        this.readLength(values.length);
+
+        try {
+            for (int index = 0; index < values.length; index++) {
+                values[index] = this.input.readShort();
+            }
+        } catch (EOFException exception) {
+            throw Exceptions.newIOException(exception, "The state snapshot ends early.");
         }
     }
 
@@ -179,31 +239,61 @@ public final class StateSnapshotReader {
     }
 
     /**
-     * Reads a reference to an entity of a pool.
+     * Reads a {@code byte} array written by {@link StateSnapshotWriter#writeBytes} whose length the snapshot decides.
      *
-     * @param <E>  the entity class of the pool
-     * @param pool the pool the reference names an entity of
-     * @return the entity, or {@code null} if the reference names none
-     * @throws IOException if the snapshot ends or the slot index is outside the pool
+     * @return the created array
+     * @throws IOException if the snapshot ends before the values or the length is negative or needs more bytes than are left
      */
-    public <E extends Entity> @Nullable E readEntity(@NotNull EntityPool<E> pool) throws IOException {
-        int index = this.readInt();
+    public byte @NotNull [] readByteArray() throws IOException {
+        byte[] values = new byte[this.readCount(Byte.BYTES)];
 
-        if (index == StateSnapshotWriter.NO_ENTITY) {
-            return null;
+        this.input.readFully(values);
+
+        return values;
+    }
+
+    /**
+     * Reads whether an optional part of the state exists, as {@link StateSnapshotWriter#writePresence} wrote it in front of the part's values,
+     * and checks it against the part of the game the snapshot is read into.
+     *
+     * @param part the part of the game, or {@code null} if the game does not have it
+     * @param name the name of the part in the failure message
+     * @return {@code true} if the part exists and the caller reads its values next, {@code false} otherwise
+     * @throws IOException if the snapshot ends or the game and the snapshot differ in whether the part exists
+     */
+    @Contract("null, _ -> false; !null, _ -> true")
+    public boolean readPresence(@Nullable Object part, @NotNull String name) throws IOException {
+        boolean present = part != null;
+        boolean written = this.readBoolean();
+
+        if (written && !present) {
+            throw Exceptions.newIOException("The state snapshot holds the {0}, which the game does not have.", name);
         }
 
-        if (index < 1 || index > pool.getCapacity()) {
-            throw Exceptions.newIOException("The state snapshot names the slot {0} of a pool of {1}.", index, pool.getCapacity());
+        if (present && !written) {
+            throw Exceptions.newIOException("The game has the {0}, which the state snapshot does not hold.", name);
         }
 
-        return pool.get(index);
+        return present;
+    }
+
+    /**
+     * Reads a reference to a content type of the game's content.
+     *
+     * @param <T>  the identity type
+     * @param kind the kind, such as {@code UnitType.KIND}
+     * @return the type, or {@code null} if the reference names none
+     * @throws IOException              if the snapshot ends or the index names no type of the registry
+     * @throws IllegalArgumentException if the content has no registry of the kind
+     */
+    public <T extends ContentType> @Nullable T readType(@NotNull ContentKind<T> kind) throws IOException {
+        return this.readType(this.types.getTypes(kind));
     }
 
     /**
      * Reads a reference to a content type of a registry.
      *
-     * @param <T>   the content kind
+     * @param <T>   the identity type
      * @param types the registry the reference names a type of
      * @return the type, or {@code null} if the reference names none
      * @throws IOException if the snapshot ends or the index names no type of the registry
@@ -211,7 +301,7 @@ public final class StateSnapshotReader {
     public <T extends ContentType> @Nullable T readType(@NotNull TypeRegistry<T> types) throws IOException {
         int index = this.readInt();
 
-        if (index == ContentType.NO_INDEX) {
+        if (index == TypeRegistry.NO_INDEX) {
             return null;
         }
 
@@ -235,11 +325,11 @@ public final class StateSnapshotReader {
             return null;
         }
 
-        if (index < 0 || index >= this.game.getPlayerCount()) {
-            throw Exceptions.newIOException("The state snapshot names the player {0} of {1}.", index, this.game.getPlayerCount());
+        if (index < 0 || index >= this.players.size()) {
+            throw Exceptions.newIOException("The state snapshot names the player {0} of {1}.", index, this.players.size());
         }
 
-        return this.game.getPlayer(index);
+        return this.players.get(index);
     }
 
     /**

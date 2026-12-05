@@ -5,7 +5,6 @@ import javafx.animation.Timeline;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.*;
-import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
 import javafx.util.Duration;
@@ -97,11 +96,14 @@ final class TranslationPanel {
      */
     private final class PresetRow {
         private final @NotNull TranslationPreset preset;
+
         private final @NotNull Label state;
         private final @NotNull ProgressBar progress;
+
         private final @NotNull Button download;
         private final @NotNull Button cancel;
         private final @NotNull Button delete;
+
         private final @NotNull VBox root;
 
         /**
@@ -111,26 +113,29 @@ final class TranslationPanel {
          */
         private PresetRow(@NotNull TranslationPreset preset) {
             LauncherTexts texts = TranslationPanel.this.texts;
-            Label size = ComponentUtils.createLabel(texts.format("translation.size", texts.formatSize(getTotalSize(preset))), "text-caption");
+            Label size = LabelUtils.createLabel(texts.format("translation.size", texts.formatSize(getTotalSize(preset))), "text-caption");
             HBox buttons;
 
-            this.preset   = preset;
-            this.state    = ComponentUtils.createLabel("", "text-caption");
+            this.preset = preset;
+
+            this.state    = LabelUtils.createLabel("", "text-caption");
             this.progress = new ProgressBar(0);
-            this.download = ComponentUtils.createSmallButton(texts.get("translation.download"), ButtonRole.SECONDARY);
-            this.cancel   = ComponentUtils.createSmallButton(texts.get("translation.cancel"), ButtonRole.SECONDARY);
-            this.delete   = ComponentUtils.createSmallButton(texts.get("translation.delete"), ButtonRole.DANGER);
+
+            this.download = ButtonUtils.createSmallButton(texts.get("translation.download"), ButtonRole.SECONDARY);
+            this.cancel   = ButtonUtils.createSmallButton(texts.get("translation.cancel"), ButtonRole.SECONDARY);
+            this.delete   = ButtonUtils.createSmallButton(texts.get("translation.delete"), ButtonRole.DANGER);
 
             this.progress.setMaxWidth(Double.MAX_VALUE);
             this.download.setOnAction(event -> TranslationPanel.this.openDownload(preset));
             this.cancel.setOnAction(event -> TranslationPanel.this.cancelDownload(preset));
             this.delete.setOnAction(event -> TranslationPanel.this.openDelete(preset));
 
-            buttons = ComponentUtils.createRow(Spacing.S, this.download, this.cancel, this.delete);
+            buttons = LayoutUtils.createRow(Spacing.S, this.download, this.cancel, this.delete);
             buttons.setAlignment(Pos.CENTER_LEFT);
 
-            this.root = ComponentUtils.createColumn(Spacing.XS, ComponentUtils.createLabel(preset.getDisplayName(), "list-title"), size,
-                                                    TranslationPanel.this.createLicenseRow(preset), this.state, this.progress, buttons);
+            this.root = LayoutUtils.createColumn(Spacing.XS, LabelUtils.createLabel(preset.getDisplayName(), "list-title"), size,
+                                                 TranslationPanel.this.createLicenseRow(preset), this.state, this.progress, buttons);
+
             this.refresh();
         }
 
@@ -189,10 +194,14 @@ final class TranslationPanel {
     private final @NotNull PresetOption off;
     private final @NotNull ComboBox<PresetOption> choice;
     private final @NotNull ComboBox<DeviceOption> deviceChoice;
+
     private final @NotNull List<@NotNull PresetRow> rows;
+
     private @NotNull List<@NotNull TranslationPreset> listedPresets;
     private boolean listing;
+
     private final @NotNull VBox root;
+
     private final @NotNull Timeline refresh;
 
     /**
@@ -212,10 +221,12 @@ final class TranslationPanel {
         this.translation = translation;
         this.actions     = actions;
 
-        this.off           = new PresetOption(null, texts.get("translation.none"));
-        this.choice        = ComponentUtils.createComboBox(ControlWidth.M);
-        this.deviceChoice  = ComponentUtils.createComboBox(ControlWidth.M);
-        this.rows          = new ArrayList<>();
+        this.off          = new PresetOption(null, texts.get("translation.none"));
+        this.choice       = new FittedComboBox<>(ControlWidth.M);
+        this.deviceChoice = new FittedComboBox<>(ControlWidth.M);
+
+        this.rows = new ArrayList<>();
+
         this.listedPresets = List.of();
         this.listing       = false;
 
@@ -237,16 +248,16 @@ final class TranslationPanel {
             }
         });
 
-        body = ComponentUtils.createPanelBody(ComponentUtils.createParagraph(texts.get("translation.help"), "text-caption"),
-                                              ComponentUtils.createForm(ComponentUtils.createField(texts.get("translation.model"), this.choice),
-                                                                        ComponentUtils.createField(texts.get("translation.device"),
-                                                                                                   this.deviceChoice)));
+        body = PanelUtils.createPanelBody(LabelUtils.createParagraph(texts.get("translation.help"), "text-caption"),
+                                          LayoutUtils.createForm(LayoutUtils.createField(texts.get("translation.model"), this.choice),
+                                                                 LayoutUtils.createField(texts.get("translation.device"), this.deviceChoice)));
 
         for (PresetRow row : this.rows) {
             body.getChildren().addAll(new Separator(), row.root);
         }
 
-        this.root    = ComponentUtils.createPanel(texts.get("settings.translation"), body);
+        this.root = PanelUtils.createPanel(texts.get("settings.translation"), body);
+
         this.refresh = new Timeline(new KeyFrame(REFRESH_INTERVAL, event -> this.refreshRows()));
 
         this.refresh.setCycleCount(Timeline.INDEFINITE);
@@ -269,7 +280,7 @@ final class TranslationPanel {
 
     private @NotNull HBox createLicenseRow(@NotNull TranslationPreset preset) {
         Hyperlink license = new Hyperlink(preset.getLicenseName());
-        HBox row = ComponentUtils.createRow(Spacing.S, ComponentUtils.createLabel(this.texts.get("translation.license"), "text-caption"), license);
+        HBox row = LayoutUtils.createRow(Spacing.S, LabelUtils.createLabel(this.texts.get("translation.license"), "text-caption"), license);
 
         license.setOnAction(event -> this.actions.onOpenWebsite(preset.getLicenseAddress().toString()));
         row.setAlignment(Pos.CENTER_LEFT);
@@ -345,14 +356,15 @@ final class TranslationPanel {
      */
     private void openDownload(@NotNull TranslationPreset preset) {
         ModalDialog dialog = new ModalDialog(this.texts.get("translation.download.title"));
-        GridPane facts = ComponentUtils.createMetaGrid();
-        Button cancel = ComponentUtils.createButton(this.texts.get("translation.cancel"), ButtonRole.SECONDARY);
-        Button start = ComponentUtils.createButton(this.texts.get("translation.download"), ButtonRole.PRIMARY);
+        MetaGrid facts = new MetaGrid();
+        Button cancel = ButtonUtils.createButton(this.texts.get("translation.cancel"), ButtonRole.SECONDARY);
+        Button start = ButtonUtils.createButton(this.texts.get("translation.download"), ButtonRole.PRIMARY);
 
-        ComponentUtils.addMetaRow(facts, this.texts.get("translation.model"), preset.getDisplayName());
-        ComponentUtils.addMetaRow(facts, this.texts.get("translation.license"), this.createLicenseRow(preset));
-        ComponentUtils.addMetaRow(facts, this.texts.get("update.size"), this.texts.formatSize(getTotalSize(preset)));
-        dialog.addContent(facts, ComponentUtils.createParagraph(this.texts.get("translation.download.text"), "text-caption"));
+        facts.addEntry(this.texts.get("translation.model"), preset.getDisplayName());
+        facts.addEntry(this.texts.get("translation.license"), this.createLicenseRow(preset));
+        facts.addEntry(this.texts.get("update.size"), this.texts.formatSize(getTotalSize(preset)));
+
+        dialog.addContent(facts, LabelUtils.createParagraph(this.texts.get("translation.download.text"), "text-caption"));
         dialog.setButtons(cancel, start);
         cancel.setOnAction(event -> this.shell.closeDialog(dialog));
         start.setOnAction(event -> {
@@ -381,11 +393,11 @@ final class TranslationPanel {
      */
     private void openDelete(@NotNull TranslationPreset preset) {
         ModalDialog dialog = new ModalDialog(this.texts.get("translation.delete.title"));
-        Button cancel = ComponentUtils.createButton(this.texts.get("translation.cancel"), ButtonRole.SECONDARY);
-        Button delete = ComponentUtils.createButton(this.texts.get("translation.delete"), ButtonRole.DANGER);
+        Button cancel = ButtonUtils.createButton(this.texts.get("translation.cancel"), ButtonRole.SECONDARY);
+        Button delete = ButtonUtils.createButton(this.texts.get("translation.delete"), ButtonRole.DANGER);
         AtomicBoolean cancelled = new AtomicBoolean(false);
 
-        dialog.addContent(ComponentUtils.createParagraph(this.texts.format("translation.delete.text", preset.getDisplayName())));
+        dialog.addContent(LabelUtils.createParagraph(this.texts.format("translation.delete.text", preset.getDisplayName())));
         dialog.setButtons(cancel, delete);
         cancel.setOnAction(event -> {
             cancelled.set(true);

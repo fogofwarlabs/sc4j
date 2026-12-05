@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.launcher.update;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.manifest.install.InstallLayout;
+import org.fogofwarlabs.sc4j.install.InstallLayout;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -30,11 +30,6 @@ import java.util.List;
  * item that cannot be restored keeps the new one. A failed move is tried again a few times.
  */
 public final class PackageSwap {
-    /**
-     * The Java runtime folder of the user package.
-     */
-    public static final @NotNull String JAVA_FOLDER = "java";
-
     /**
      * The start program of the launcher on Windows.
      */
@@ -68,10 +63,12 @@ public final class PackageSwap {
     /**
      * The items of the install an update replaces, in the order they are replaced.
      */
-    public static final @NotNull List<@NotNull String> ITEMS = List.of(JAVA_FOLDER, InstallLayout.LAUNCHER_FOLDER, InstallLayout.RUNTIME_FOLDER,
-                                                                       WINDOWS_PROGRAM, WINDOWS_CONSOLE_PROGRAM, WINDOWS_PROGRAM_FOLDER,
-                                                                       WINDOWS_START_FILE, UNIX_START_FILE, MACOS_START_FILE, "LICENSE", "NOTICE",
-                                                                       "licenses");
+    public static final @NotNull List<@NotNull String> ITEMS = List.of(
+            InstallLayout.JAVA_FOLDER, InstallLayout.LAUNCHER_FOLDER, InstallLayout.RUNTIME_FOLDER,
+            WINDOWS_PROGRAM, WINDOWS_CONSOLE_PROGRAM, WINDOWS_PROGRAM_FOLDER,
+            WINDOWS_START_FILE, UNIX_START_FILE, MACOS_START_FILE,
+            "LICENSE", "NOTICE", "licenses"
+    );
 
     /**
      * The items of {@link #ITEMS} that only the packages of some platforms have: the Windows programs and the macOS start file.
@@ -159,6 +156,7 @@ public final class PackageSwap {
     private final @NotNull Path installRoot;
     private final @NotNull Path packageRoot;
     private final @NotNull Path backupRoot;
+
     private final int moveAttempts;
     private final long retryDelayMillis;
 
@@ -172,9 +170,10 @@ public final class PackageSwap {
      * @param retryDelayMillis the wait before a move is tried again, in milliseconds
      */
     public PackageSwap(@NotNull Path installRoot, @NotNull Path packageRoot, @NotNull Path backupRoot, int moveAttempts, long retryDelayMillis) {
-        this.installRoot      = installRoot;
-        this.packageRoot      = packageRoot;
-        this.backupRoot       = backupRoot;
+        this.installRoot = installRoot;
+        this.packageRoot = packageRoot;
+        this.backupRoot  = backupRoot;
+
         this.moveAttempts     = Math.max(1, moveAttempts);
         this.retryDelayMillis = retryDelayMillis;
     }

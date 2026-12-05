@@ -1,13 +1,11 @@
 package org.fogofwarlabs.sc4j.engine.client.host;
 
-import org.jetbrains.annotations.NotNull;
-
 /**
  * Reads and sets the speed of the system pointer for the running session, for a client whose options scale the mouse sensitivity. A speed set
  * this way is not saved to the user's settings; a client gives the original speed back when it loses the focus or ends.
  * <p>
- * The engine default ({@link #getDefault}) uses the operating system's pointer speed on Windows and {@link FixedSystemPointerSpeed} (no speed
- * to read or set) elsewhere.
+ * An operating system extra of the client platform ({@link org.fogofwarlabs.sc4j.engine.client.platform.PlatformExtras#findPointerSpeed}):
+ * not every platform lets a program set the pointer speed.
  */
 public interface SystemPointerSpeed {
     /**
@@ -22,18 +20,6 @@ public interface SystemPointerSpeed {
      * The speed a system starts with, the middle of the range.
      */
     int DEFAULT_SPEED = 10;
-
-    /**
-     * Creates a {@link SystemPointerSpeed} instance of the platform the client runs on: the Windows pointer speed on Windows when its system
-     * function can be bound, a {@link FixedSystemPointerSpeed} otherwise.
-     *
-     * @return the created {@link SystemPointerSpeed} instance
-     */
-    static @NotNull SystemPointerSpeed getDefault() {
-        SystemPointerSpeed windows = WindowsSystemPointerSpeed.create();
-
-        return windows != null ? windows : new FixedSystemPointerSpeed();
-    }
 
     /**
      * Reads the current system pointer speed.

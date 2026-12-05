@@ -1,35 +1,16 @@
 package org.fogofwarlabs.sc4j.engine.client.video;
 
-import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.io.IOException;
-
 /**
  * Decodes an in-memory video clip to RGBA frames: {@code width * height * 4} bytes per frame, rows top to bottom, with the clip's alpha plane
- * where it has one. {@link #readNextLoopedFrame()} loops; {@link #readNextFrame()} stops at the end. Timed playback uses
- * {@link #readFrameAt(long)} and the optional signed {@code 16}-bit audio from {@link #readAudio(long)}.
+ * where it has one. {@link #readNextLoopedFrame()} loops; {@link #readNextFrame()} stops at the end. Timed playback uses {@link #readFrameAt(long)}
+ * and the optional signed {@code 16}-bit audio from {@link #readAudio(long)}.
  * <p>
- * The engine default ({@link #open}) decodes WebM clips (VP8 or VP9 with an alpha plane, any audio codec FFmpeg reads) with FFmpeg.
+ * A {@link VideoDecoder} of the client platform opens it ({@link VideoDecoder#open}).
  */
 public interface VideoStream extends AutoCloseable {
-    /**
-     * Opens a clip with the engine default decoder.
-     *
-     * @param clip      the clip bytes
-     * @param withAudio whether the audio track is decoded ({@link #readAudio})
-     * @return the open stream, positioned before its first frame
-     * @throws IOException if the FFmpeg libraries cannot be loaded, or the clip cannot be opened or has no decodable video stream
-     */
-    static @NotNull VideoStream open(byte @NotNull [] clip, boolean withAudio) throws IOException {
-        try {
-            return new FfmpegVideoStream(clip, withAudio);
-        } catch (LinkageError error) {
-            throw Exceptions.newIOException(error, "The FFmpeg libraries cannot be loaded: {0}", error);
-        }
-    }
-
     /**
      * @return the frame width in pixels
      */

@@ -50,6 +50,7 @@ public final class SoundChannels implements AudioBus.Member {
     private final float @NotNull [] gains;
     private final long @NotNull [] startSequences;
     private final @Nullable PlayingSound @NotNull [] sounds;
+
     private long nextSequence;
 
     private boolean closed;
@@ -75,7 +76,8 @@ public final class SoundChannels implements AudioBus.Member {
         this.gains          = new float[count];
         this.startSequences = new long[count];
         this.sounds         = new PlayingSound[count];
-        this.nextSequence   = 1L;
+
+        this.nextSequence = 1L;
 
         this.closed = false;
     }

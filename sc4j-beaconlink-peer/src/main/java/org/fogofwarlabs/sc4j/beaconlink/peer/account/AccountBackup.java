@@ -344,15 +344,19 @@ public final class AccountBackup {
 
     private final @NotNull PlayerStamp stamp;
     private final int stampDifficulty;
+
     private final @NotNull IdentityKeyPair keyPair;
+
     private final @NotNull Map<@NotNull String, byte @NotNull []> files;
 
     private AccountBackup(@NotNull PlayerStamp stamp, int stampDifficulty, @NotNull IdentityKeyPair keyPair,
                           @NotNull Map<@NotNull String, byte @NotNull []> files) {
         this.stamp           = stamp;
         this.stampDifficulty = stampDifficulty;
-        this.keyPair         = keyPair;
-        this.files           = files;
+
+        this.keyPair = keyPair;
+
+        this.files = files;
     }
 
     /**

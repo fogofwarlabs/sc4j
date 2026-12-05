@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.beaconlink.channel;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.io.DigestUtils;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.identity.IdentityKey;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.wire.WireWriter;
 import org.jetbrains.annotations.NotNull;
@@ -33,7 +34,6 @@ public final class ChannelKeys {
     private static final byte @NotNull [] DOMAIN = "SC4J Beacon.Link channel 1".getBytes(StandardCharsets.US_ASCII);
     private static final byte @NotNull [] INITIATOR_LABEL = "initiator to responder".getBytes(StandardCharsets.US_ASCII);
     private static final byte @NotNull [] RESPONDER_LABEL = "responder to initiator".getBytes(StandardCharsets.US_ASCII);
-    private static final @NotNull String DIGEST = "SHA-256";
     private static final @NotNull String MAC = "HmacSHA256";
     private static final int FIRST_BLOCK = 1;
     private static final int TRANSCRIPT_LENGTH = 2 * IdentityKey.LENGTH + 2 * Long.BYTES + 2 * EphemeralKeyPair.KEY_LENGTH + 2 * Long.BYTES;
@@ -76,7 +76,7 @@ public final class ChannelKeys {
         transcript.writeInt64(responderReceiveNumber);
 
         try {
-            MessageDigest digest = MessageDigest.getInstance(DIGEST);
+            MessageDigest digest = DigestUtils.newSha256();
 
             digest.update(DOMAIN);
             digest.update(transcript.toByteArray());
@@ -91,7 +91,8 @@ public final class ChannelKeys {
             return initiator ? new ChannelKeys(initiatorToResponder, responderToInitiator)
                              : new ChannelKeys(responderToInitiator, initiatorToResponder);
         } catch (GeneralSecurityException exception) {
-            throw Exceptions.newIllegalStateException(exception, "The JDK cannot derive the channel keys with {0} and {1}.", DIGEST, MAC);
+            throw Exceptions.newIllegalStateException(exception, "The JDK cannot derive the channel keys with {0} and {1}.",
+                                                      DigestUtils.SHA_256, MAC);
         }
     }
 

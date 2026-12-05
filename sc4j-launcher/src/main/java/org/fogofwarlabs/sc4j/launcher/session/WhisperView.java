@@ -12,8 +12,10 @@ import java.util.Objects;
 public final class WhisperView {
     private final @NotNull FriendCode otherCode;
     private final @NotNull String otherTaggedName;
+
     private final @NotNull String text;
     private final long timestampMillis;
+
     private final @NotNull WhisperState state;
 
     /**
@@ -29,9 +31,11 @@ public final class WhisperView {
                        @NotNull WhisperState state) {
         this.otherCode       = otherCode;
         this.otherTaggedName = otherTaggedName;
+
         this.text            = text;
         this.timestampMillis = timestampMillis;
-        this.state           = state;
+
+        this.state = state;
     }
 
     /**

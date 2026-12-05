@@ -8,6 +8,7 @@ import javafx.scene.control.Label;
 import javafx.scene.control.TextField;
 import javafx.scene.layout.GridPane;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.file.ConfiguredNode;
+import org.fogofwarlabs.sc4j.install.InstallLayout;
 import org.fogofwarlabs.sc4j.launcher.i18n.LauncherTexts;
 import org.fogofwarlabs.sc4j.launcher.i18n.UiLanguage;
 import org.fogofwarlabs.sc4j.launcher.nodes.NodePingResult;
@@ -17,9 +18,7 @@ import org.fogofwarlabs.sc4j.launcher.ui.LauncherFxScenario;
 import org.fogofwarlabs.sc4j.launcher.ui.LauncherShell;
 import org.fogofwarlabs.sc4j.launcher.ui.ThemeUtils;
 import org.fogofwarlabs.sc4j.launcher.ui.Tone;
-import org.fogofwarlabs.sc4j.manifest.install.InstallLayout;
 import org.fogofwarlabs.sc4j.translate.service.TranslationPresetUtils;
-import org.fogofwarlabs.sc4j.translate.service.TranslationStorage;
 import org.fogofwarlabs.sc4j.translate.service.model.TranslationDevice;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -123,8 +122,7 @@ final class UpdateViewTest {
         }, () -> {
         }, () -> {
         });
-        LauncherTranslation translation = new LauncherTranslation(TranslationStorage.of(install.getUserDataDirectory()),
-                                                                  TranslationPresetUtils.getPresets());
+        LauncherTranslation translation = new LauncherTranslation(install.getTranslationFiles(), TranslationPresetUtils.getPresets());
 
         return new OptionsScreen(shell, texts, null, false, true, false, view, List.of(), null, new LauncherNodeRunner(install), translation,
                                  new NoActions()).getRoot();

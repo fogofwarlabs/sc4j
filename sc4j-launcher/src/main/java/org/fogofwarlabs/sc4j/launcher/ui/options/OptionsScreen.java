@@ -151,15 +151,20 @@ public final class OptionsScreen {
 
     private final @NotNull LauncherTexts texts;
     private final @NotNull Actions actions;
+
     private final @NotNull NodeListEditor editor;
+
     private final @NotNull ListView<ConfiguredNode> nodeList;
+
     private final @NotNull TextField host;
     private final @NotNull TextField port;
     private final @NotNull Label message;
+
     private final @NotNull Label nodeCount;
     private final @NotNull Button ping;
     private final @NotNull Button moveUp;
     private final @NotNull Button moveDown;
+
     private final @NotNull GridPane root;
 
     private final @NotNull Map<@NotNull ConfiguredNode, @NotNull NodePingResult> pingResults;
@@ -189,21 +194,25 @@ public final class OptionsScreen {
         VBox launcherColumn;
         VBox beaconLinkColumn;
 
-        this.texts     = texts;
-        this.actions   = actions;
-        this.editor    = new NodeListEditor(nodes);
-        this.nodeList  = ComponentUtils.createListView(ListItemSize.REGULAR);
-        this.host      = new TextField();
-        this.port      = new TextField();
-        this.message   = ComponentUtils.createLabel("", "field-message");
-        this.nodeCount = ComponentUtils.createLabel(texts.formatCount("nodes.count", nodes.size()), "text-caption");
-        this.ping      = ComponentUtils.createSmallButton(texts.get("nodes.ping"), ButtonRole.SECONDARY);
-        this.moveUp    = ComponentUtils.createSmallButton(texts.get("nodes.move.up"), ButtonRole.SECONDARY);
-        this.moveDown  = ComponentUtils.createSmallButton(texts.get("nodes.move.down"), ButtonRole.SECONDARY);
+        this.texts   = texts;
+        this.actions = actions;
+
+        this.editor = new NodeListEditor(nodes);
+
+        this.nodeList = ListViewUtils.createListView(ListItemSize.REGULAR);
+
+        this.host    = new TextField();
+        this.port    = new TextField();
+        this.message = LabelUtils.createLabel("", "field-message");
+
+        this.nodeCount = LabelUtils.createLabel(texts.formatCount("nodes.count", nodes.size()), "text-caption");
+        this.ping      = ButtonUtils.createSmallButton(texts.get("nodes.ping"), ButtonRole.SECONDARY);
+        this.moveUp    = ButtonUtils.createSmallButton(texts.get("nodes.move.up"), ButtonRole.SECONDARY);
+        this.moveDown  = ButtonUtils.createSmallButton(texts.get("nodes.move.down"), ButtonRole.SECONDARY);
 
         this.nodeList.getItems().setAll(nodes);
         this.nodeList.setCellFactory(view -> new ListItemCell<>(this::createNodeItem));
-        this.nodeList.setPlaceholder(ComponentUtils.createParagraph(texts.get("nodes.empty"), "text-caption"));
+        this.nodeList.setPlaceholder(LabelUtils.createParagraph(texts.get("nodes.empty"), "text-caption"));
         this.nodeList.getSelectionModel().selectedItemProperty().addListener((observable, previous, current) -> {
             if (current != null) {
                 this.host.setText(current.getHost());
@@ -215,11 +224,12 @@ public final class OptionsScreen {
         nodesPanel = this.createNodesPanel(nodesLoadProblem);
         VBox.setVgrow(nodesPanel, Priority.ALWAYS);
 
-        launcherColumn   = ComponentUtils.createColumn(Spacing.L, this.createLauncherPanel(language, chatSoundMuted, highPerformanceGpu,
-                                                                                           highPerformanceGpuShown, updateView),
-                                                       new TranslationPanel(shell, texts, translation, actions).getRoot());
-        beaconLinkColumn = ComponentUtils.createColumn(Spacing.L, new BeaconLinkPanel(texts, nodeRunner, nodesPanel).getRoot(), nodesPanel);
-        this.root        = ComponentUtils.createEqualColumns(Spacing.L, launcherColumn, beaconLinkColumn);
+        launcherColumn   = LayoutUtils.createColumn(Spacing.L,
+                                                    this.createLauncherPanel(language, chatSoundMuted, highPerformanceGpu,
+                                                                             highPerformanceGpuShown, updateView),
+                                                    new TranslationPanel(shell, texts, translation, actions).getRoot());
+        beaconLinkColumn = LayoutUtils.createColumn(Spacing.L, new BeaconLinkPanel(texts, nodeRunner, nodesPanel).getRoot(), nodesPanel);
+        this.root        = LayoutUtils.createEqualColumns(Spacing.L, launcherColumn, beaconLinkColumn);
 
         this.pingResults = new HashMap<>();
         this.pinging     = false;
@@ -250,7 +260,7 @@ public final class OptionsScreen {
 
     private @NotNull VBox createLauncherPanel(@Nullable UiLanguage language, boolean chatSoundMuted, boolean highPerformanceGpu,
                                               boolean highPerformanceGpuShown, @NotNull UpdateView updateView) {
-        ComboBox<LanguageOption> choice = ComponentUtils.createComboBox(ControlWidth.M);
+        ComboBox<LanguageOption> choice = new FittedComboBox<>(ControlWidth.M);
         CheckBox mute = new CheckBox(this.texts.get("settings.chat.sound.mute"));
         CheckBox gpu = new CheckBox(this.texts.get("settings.gpu.high.performance"));
         UiLanguage system = UiLanguage.select(null, Locale.getDefault());
@@ -281,16 +291,17 @@ public final class OptionsScreen {
         gpu.setSelected(highPerformanceGpu);
         gpu.selectedProperty().addListener((observable, previous, current) -> this.actions.onHighPerformanceGpuChanged(current));
 
-        form = ComponentUtils.createForm(updateView.getVersionField(), ComponentUtils.createField(this.texts.get("settings.language"), choice),
-                                         ComponentUtils.createField(this.texts.get("settings.sound"), mute));
+        form = LayoutUtils.createForm(updateView.getVersionField(),
+                                      LayoutUtils.createField(this.texts.get("settings.language"), choice),
+                                      LayoutUtils.createField(this.texts.get("settings.sound"), mute));
 
         if (highPerformanceGpuShown) {
-            form.getChildren().add(ComponentUtils.createField(this.texts.get("settings.graphics"), gpu));
+            form.getChildren().add(LayoutUtils.createField(this.texts.get("settings.graphics"), gpu));
         }
 
         form.getChildren().add(updateView.getSourceField());
 
-        return ComponentUtils.createPanel(this.texts.get("settings.launcher"), ComponentUtils.createPanelBody(form), updateView.getCheckButton());
+        return PanelUtils.createPanel(this.texts.get("settings.launcher"), PanelUtils.createPanelBody(form), updateView.getCheckButton());
     }
 
     private @NotNull String getLanguageName(@NotNull UiLanguage language) {
@@ -298,35 +309,36 @@ public final class OptionsScreen {
     }
 
     private @NotNull VBox createNodesPanel(@Nullable NodeListProblem nodesLoadProblem) {
-        VBox body = ComponentUtils.createFlushPanelBody(this.nodeList);
+        VBox body = PanelUtils.createFlushPanelBody(this.nodeList);
         VBox panel;
 
         if (nodesLoadProblem != null) {
             String problem = this.texts.describeNodeListProblem(nodesLoadProblem);
 
-            body.getChildren().addFirst(ComponentUtils.createNotice(Tone.DANGER, this.texts.format("nodes.load.failed", problem)));
+            body.getChildren().addFirst(new Notice(Tone.DANGER, this.texts.format("nodes.load.failed", problem)));
         }
 
         this.ping.setDisable(this.editor.getNodes().isEmpty());
         this.ping.setOnAction(event -> this.pingNodes());
-        panel = ComponentUtils.createPanelWithFooter(this.texts.get("nodes.title"), body, ComponentUtils.createPanelFooter(this.createEditor()),
-                                                     this.nodeCount, this.moveUp, this.moveDown, this.ping);
-        ComponentUtils.fillHeight(panel);
+
+        panel = PanelUtils.createPanelWithFooter(this.texts.get("nodes.title"), body, PanelUtils.createPanelFooter(this.createEditor()),
+                                                 this.nodeCount, this.moveUp, this.moveDown, this.ping);
+        LayoutUtils.fillHeight(panel);
 
         return panel;
     }
 
     private @NotNull VBox createEditor() {
-        VBox hostField = ComponentUtils.createField(this.texts.get("nodes.host"), this.host);
-        VBox portField = ComponentUtils.createField(this.texts.get("nodes.port"), this.port);
-        Button add = ComponentUtils.createButton(this.texts.get("nodes.add"), ButtonRole.PRIMARY);
-        Button update = ComponentUtils.createButton(this.texts.get("nodes.update"), ButtonRole.SECONDARY);
-        Button remove = ComponentUtils.createButton(this.texts.get("nodes.remove"), ButtonRole.DANGER);
-        HBox fields = ComponentUtils.createRow(Spacing.S, hostField, portField);
-        HBox buttons = ComponentUtils.createRow(Spacing.S, add, update, remove);
-        VBox editorView = ComponentUtils.createColumn(Spacing.S, fields, buttons, this.message);
+        VBox hostField = LayoutUtils.createField(this.texts.get("nodes.host"), this.host);
+        VBox portField = LayoutUtils.createField(this.texts.get("nodes.port"), this.port);
+        Button add = ButtonUtils.createButton(this.texts.get("nodes.add"), ButtonRole.PRIMARY);
+        Button update = ButtonUtils.createButton(this.texts.get("nodes.update"), ButtonRole.SECONDARY);
+        Button remove = ButtonUtils.createButton(this.texts.get("nodes.remove"), ButtonRole.DANGER);
+        HBox fields = LayoutUtils.createRow(Spacing.S, hostField, portField);
+        HBox buttons = LayoutUtils.createRow(Spacing.S, add, update, remove);
+        VBox editorView = LayoutUtils.createColumn(Spacing.S, fields, buttons, this.message);
 
-        ComponentUtils.setControlWidth(this.port, ControlWidth.S);
+        ControlWidth.S.applyTo(this.port);
         this.message.setWrapText(true);
         this.message.setVisible(false);
         this.message.setManaged(false);

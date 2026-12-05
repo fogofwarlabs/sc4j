@@ -1,26 +1,65 @@
 package org.fogofwarlabs.sc4j.engine.lockstep;
 
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
+import org.fogofwarlabs.sc4j.engine.command.CommandType;
+import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.engine.session.DepartureCommandType;
+import org.fogofwarlabs.sc4j.engine.simulation.TickRecorder;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.function.LongSupplier;
 
 /**
  * Tests the engine lockstep session over the in-memory transport: two engine peers playing the skirmish game run the same commands at the same
- * game loop and reach the same state hash every frame, a peer waits at the all-turns barrier, a peer whose game differs is reported as a
- * desync by every participant, and a peer that leaves is reported at the same game loop by every other participant.
+ * tick and reach the same state hash every tick, a peer waits at the all-turns barrier, a peer whose game differs is reported as a
+ * desync by every participant, and a peer that leaves is reported at the same tick by every other participant, whose recorder keeps the
+ * departure as a session command.
  */
 final class LockstepSessionTest {
     private static final int FRAME_COUNT = 1500;
-    private static final int PATROL_FRAME = 40;
-    private static final int MOVE_FRAME = 600;
-    private static final int THIRD_ORDER_FRAME = 900;
-    private static final int LEAVE_FRAME = 700;
+
+    private static final int PATROL_TICK = 40;
+    private static final int MOVE_TICK = 600;
+    private static final int THIRD_ORDER_TICK = 900;
+
+    private static final int LEAVE_TICK = 700;
     private static final int LEAVE_REASON = 7;
-    // The departure comes with the leaver's last turns in transit; frames count from 1.
-    private static final int DEPARTURE_FRAME = LEAVE_FRAME + LockstepGameScenario.LATENCY_TURNS * LockstepGameScenario.FRAMES_PER_TURN + 1;
+    // The departure comes with the leaver's last turns in transit, at the turn step that runs after them.
+    private static final int DEPARTURE_TICK = LEAVE_TICK + LockstepGameScenario.LATENCY_TURNS * LockstepGameScenario.TICKS_PER_TURN;
+
+    /**
+     * Keeps the session commands a simulation records, each as its tick, its player and the command.
+     */
+    private static final class SessionCommandLog implements TickRecorder {
+        private final @NotNull List<@NotNull String> lines;
+
+        private SessionCommandLog() {
+            this.lines = new ArrayList<>();
+        }
+
+        @Override
+        public void recordTick(int tick, @NotNull LongSupplier tickHash) {
+        }
+
+        @Override
+        public <C> void submit(@NotNull Player player, @NotNull CommandType<C> type, @NotNull C command) {
+        }
+
+        @Override
+        public <C> void recordSessionCommand(int tick, @Nullable Player player, @NotNull CommandType<C> type, @NotNull C command) {
+            Assertions.assertSame(DepartureCommandType.INSTANCE, type);
+
+            this.lines.add(tick + " " + player + " " + command);
+        }
+    }
 
     private final @NotNull LockstepGameScenario scenario;
 
@@ -29,30 +68,50 @@ final class LockstepSessionTest {
     }
 
     @Test
-    void two_peers_run_the_same_commands_and_reach_the_same_state_hash_every_frame() throws IOException {
+    void two_peers_run_the_same_commands_and_reach_the_same_state_hash_every_tick() throws IOException {
         List<LockstepGameScenario.Machine> machines = this.createMachines(LockstepGameScenario.SEED, LockstepGameScenario.SEED);
 
         LockstepGameScenario.run(machines, FRAME_COUNT, () -> {
         });
 
-        Assertions.assertEquals(FRAME_COUNT, machines.get(0).getFrameHashes().size());
-        Assertions.assertEquals(machines.get(0).getFrameHashes(), machines.get(1).getFrameHashes());
+        Assertions.assertEquals(FRAME_COUNT, machines.get(0).getTickHashes().size());
+        Assertions.assertEquals(machines.get(0).getTickHashes(), machines.get(1).getTickHashes());
         Assertions.assertEquals(2, machines.get(0).getExecuted());
         Assertions.assertEquals(2, machines.get(1).getExecuted());
-        Assertions.assertEquals(0, machines.get(0).getSession().getDesyncMonitor().getMismatchCount());
-        Assertions.assertEquals(0, machines.get(1).getSession().getDesyncMonitor().getMismatchCount());
+        Assertions.assertEquals(0, machines.get(0).getSession().getHashExchange().getDesyncMonitor().getMismatchCount());
+        Assertions.assertEquals(0, machines.get(1).getSession().getHashExchange().getDesyncMonitor().getMismatchCount());
     }
 
     @Test
-    void prepare_frame_should_wait_until_every_peer_sent_its_turn() throws IOException {
+    void prepare_tick_should_wait_until_every_peer_sent_its_turn() throws IOException {
         List<LockstepGameScenario.Machine> machines = this.createMachines(LockstepGameScenario.SEED, LockstepGameScenario.SEED);
 
         Assertions.assertFalse(machines.get(0).step());
         Assertions.assertFalse(machines.get(0).step());
         Assertions.assertTrue(machines.get(1).step());
         Assertions.assertTrue(machines.get(0).step());
-        Assertions.assertEquals(1, machines.get(0).getGame().getClock().getFrame());
-        Assertions.assertEquals(machines.get(0).getFrameHashes(), machines.get(1).getFrameHashes());
+        Assertions.assertEquals(1, machines.get(0).getGame().getClock().getGameTime());
+        Assertions.assertEquals(machines.get(0).getTickHashes(), machines.get(1).getTickHashes());
+    }
+
+    @Test
+    void a_malformed_turn_of_a_peer_is_refused_before_any_tick_runs() throws IOException {
+        LockstepPeer first = new LockstepPeer(0);
+        LockstepPeer second = new LockstepPeer(1);
+        InMemoryLockstepNetwork network = new InMemoryLockstepNetwork(List.of(first, second));
+        LockstepGameScenario.Machine machine = this.scenario.createMachine(first, network.getTransport(first),
+                                                                           LockstepGameScenario.SEED, PATROL_TICK);
+        int typeId = this.findFirstCommandId();
+        // One command of a known type whose payload is empty: flags, command count 1, type id and payload length 0, little-endian.
+        byte[] malformed = {0, 1, 0, (byte) typeId, (byte) (typeId >>> Byte.SIZE), 0, 0};
+
+        network.getTransport(second).sendTurn(malformed);
+
+        UncheckedIOException refused = Assertions.assertThrows(UncheckedIOException.class, machine::step);
+
+        Assertions.assertTrue(refused.getMessage().contains(second.toString()), "the refusal names the sender");
+        Assertions.assertEquals(0, machine.getGame().getClock().getTick(), "no tick ran");
+        Assertions.assertEquals(0, machine.getExecuted());
     }
 
     @Test
@@ -62,32 +121,50 @@ final class LockstepSessionTest {
         LockstepGameScenario.run(machines, FRAME_COUNT, () -> {
         });
 
-        Assertions.assertTrue(machines.get(0).getSession().getDesyncMonitor().getMismatchCount() > 0);
-        Assertions.assertTrue(machines.get(1).getSession().getDesyncMonitor().getMismatchCount() > 0);
+        Assertions.assertTrue(machines.get(0).getSession().getHashExchange().getDesyncMonitor().getMismatchCount() > 0);
+        Assertions.assertTrue(machines.get(1).getSession().getHashExchange().getDesyncMonitor().getMismatchCount() > 0);
     }
 
     @Test
-    void a_peer_that_leaves_is_reported_at_the_same_game_loop_by_every_other_participant() throws IOException {
+    void a_peer_that_leaves_is_reported_at_the_same_game_tick_by_every_other_participant() throws IOException {
         LockstepPeer first = new LockstepPeer(0);
         LockstepPeer second = new LockstepPeer(1);
         LockstepPeer third = new LockstepPeer(2);
         InMemoryLockstepNetwork network = new InMemoryLockstepNetwork(List.of(first, second, third));
         List<LockstepGameScenario.Machine> machines = List.of(
-                this.scenario.createMachine(first, network.getTransport(first), 3, LockstepGameScenario.SEED, PATROL_FRAME),
-                this.scenario.createMachine(second, network.getTransport(second), 3, LockstepGameScenario.SEED, MOVE_FRAME),
-                this.scenario.createMachine(third, network.getTransport(third), 3, LockstepGameScenario.SEED, THIRD_ORDER_FRAME)
+                this.scenario.createMachine(first, network.getTransport(first), LockstepGameScenario.SEED, PATROL_TICK),
+                this.scenario.createMachine(second, network.getTransport(second), LockstepGameScenario.SEED, MOVE_TICK),
+                this.scenario.createMachine(third, network.getTransport(third), LockstepGameScenario.SEED, THIRD_ORDER_TICK)
         );
 
-        machines.get(1).setLeave(LEAVE_FRAME, LEAVE_REASON);
+        SessionCommandLog recorded = new SessionCommandLog();
+        Player leaver = this.scenario.getScoutPlayer(machines.get(0).getGame());
+
+        machines.get(0).setRecorder(recorded);
+        machines.get(1).setLeave(LEAVE_TICK, LEAVE_REASON);
         LockstepGameScenario.run(machines, FRAME_COUNT, () -> {
         });
 
-        Assertions.assertEquals(machines.get(0).getFrameHashes(), machines.get(2).getFrameHashes());
-        Assertions.assertEquals(LEAVE_FRAME, machines.get(1).getFrameHashes().size());
-        Assertions.assertEquals(List.of(DEPARTURE_FRAME + " Peer 1 LEFT (" + LEAVE_REASON + ")"), machines.get(0).getDepartures());
+        Assertions.assertEquals(machines.get(0).getTickHashes(), machines.get(2).getTickHashes());
+        Assertions.assertEquals(LEAVE_TICK, machines.get(1).getTickHashes().size());
+        Assertions.assertEquals(List.of(DEPARTURE_TICK + " Peer 1 LEFT (" + LEAVE_REASON + ")"), machines.get(0).getDepartures());
         Assertions.assertEquals(machines.get(0).getDepartures(), machines.get(2).getDepartures());
         Assertions.assertEquals(List.of(), machines.get(1).getDepartures());
         Assertions.assertEquals(3, machines.get(0).getExecuted());
+        Assertions.assertEquals(List.of(DEPARTURE_TICK + " " + leaver + " LEFT (" + LEAVE_REASON + ")"), recorded.lines,
+                                "the recorder keeps the departure as a session command with the leaver's player");
+    }
+
+    private int findFirstCommandId() {
+        CommandRegistry<CommandType<?>> commands = this.scenario.getCommands();
+
+        for (int id = 0; id < commands.getIdCount(); id++) {
+            if (commands.find(id) != null) {
+                return id;
+            }
+        }
+
+        throw Exceptions.newIllegalStateException("The scenario registers no command type.");
     }
 
     private @NotNull List<LockstepGameScenario.@NotNull Machine> createMachines(long firstSeed, long secondSeed) throws IOException {
@@ -96,7 +173,7 @@ final class LockstepSessionTest {
         InMemoryLockstepNetwork network = new InMemoryLockstepNetwork(List.of(first, second));
 
         // Both peers play the scout's player, each machine's session with its own game's player object.
-        return List.of(this.scenario.createMachine(first, network.getTransport(first), 2, firstSeed, PATROL_FRAME),
-                       this.scenario.createMachine(second, network.getTransport(second), 2, secondSeed, MOVE_FRAME));
+        return List.of(this.scenario.createMachine(first, network.getTransport(first), firstSeed, PATROL_TICK),
+                       this.scenario.createMachine(second, network.getTransport(second), secondSeed, MOVE_TICK));
     }
 }

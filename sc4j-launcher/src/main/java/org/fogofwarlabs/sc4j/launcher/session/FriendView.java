@@ -13,10 +13,12 @@ import java.util.Objects;
 public final class FriendView {
     private final @NotNull FriendCode code;
     private final @NotNull String taggedName;
+
     private final @NotNull FriendState state;
     private final @Nullable String modId;
     private final @NotNull String awayText;
     private final int deviceCount;
+
     private final boolean ignored;
 
     /**
@@ -32,13 +34,15 @@ public final class FriendView {
      */
     public FriendView(@NotNull FriendCode code, @NotNull String taggedName, @NotNull FriendState state, @Nullable String modId,
                       @NotNull String awayText, int deviceCount, boolean ignored) {
-        this.code        = code;
-        this.taggedName  = taggedName;
+        this.code       = code;
+        this.taggedName = taggedName;
+
         this.state       = state;
         this.modId       = modId;
         this.awayText    = awayText;
         this.deviceCount = deviceCount;
-        this.ignored     = ignored;
+
+        this.ignored = ignored;
     }
 
     /**

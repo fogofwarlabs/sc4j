@@ -24,7 +24,9 @@ final class ObservingNodeScenario implements AutoCloseable {
     private static final int LIFETIME_SECONDS = 120;
 
     private final @NotNull InetSocketAddress observedAddress;
+
     private final @NotNull MessageEncoder encoder;
+
     private final @NotNull DatagramChannel channel;
     private final @NotNull ByteBuffer buffer;
 
@@ -37,10 +39,12 @@ final class ObservingNodeScenario implements AutoCloseable {
      */
     ObservingNodeScenario(@NotNull ClientScenario scenario, @NotNull InetSocketAddress observedAddress) throws IOException {
         this.observedAddress = observedAddress;
-        this.encoder         = new MessageEncoder(IdentityKeyPair.generate(new SecureRandom()), scenario.getClock(),
-                                                  new SplittableRandom(ClientScenario.RANDOM_SEED));
-        this.channel         = DatagramChannel.open(StandardProtocolFamily.INET);
-        this.buffer          = ByteBuffer.allocate(Envelope.MAXIMUM_DATAGRAM_LENGTH + 1);
+
+        this.encoder = new MessageEncoder(IdentityKeyPair.generate(new SecureRandom()), scenario.getClock(),
+                                          new SplittableRandom(ClientScenario.RANDOM_SEED));
+
+        this.channel = DatagramChannel.open(StandardProtocolFamily.INET);
+        this.buffer  = ByteBuffer.allocate(Envelope.MAXIMUM_DATAGRAM_LENGTH + 1);
 
         this.channel.configureBlocking(false);
         this.channel.bind(new InetSocketAddress(ClientScenario.LOOPBACK, 0));

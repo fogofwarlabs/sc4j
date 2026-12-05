@@ -2,83 +2,89 @@ package org.fogofwarlabs.sc4j.engine.animation.system;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.animation.*;
-import org.fogofwarlabs.sc4j.engine.entity.Image;
+import org.fogofwarlabs.sc4j.engine.content.type.AnimationKind;
+import org.fogofwarlabs.sc4j.engine.content.type.VisualType;
+import org.fogofwarlabs.sc4j.engine.entity.Entity;
+import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.random.DeterministicRandom;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.Arrays;
-
 /**
- * Runs the animation programs of an {@link AnimationState}: starts animations and updates images one at a time, with
- * reused {@link AnimationContext}s, so running allocates nothing. The state is addressed by the image index
- * ({@link Image#getIndex()}); the context of an update holds the image object, so no instruction looks it up.
+ * Runs the animation programs of the content's animation library on the visual components of a game ({@link VisualState}), the engine default
+ * {@link AnimationInterpreter}: starts animations and updates entities one at a time, with reused {@link AnimationContext}s
+ * ({@link ContextStack}), so running allocates nothing. The context of an update holds the entity and its state, so no instruction looks them up.
  * <p>
- * An update of an object that runs its program does exactly one of these:
+ * An update of an entity that runs its program does exactly one of these:
  * <ul>
- *     <li>with a wait timer above {@code 0}, counts it down by one and runs no instruction;</li>
+ *     <li>with a wait timer above {@code 0}, counts it down by one and runs no instruction ({@link VisualState#countDown});</li>
  *     <li>otherwise runs instructions from the stored position, each going on at the program's next position
- *     ({@link AnimationProgram#getNextPosition}) unless it jumps, until one returns {@link AnimationStep#WAIT} (the timer
- *     becomes the instruction's ticks minus one and the position the next one) or {@link AnimationStep#END} (the object
- *     stops running, the position is the one after the instruction).</li>
+ *     ({@link AnimationProgram#getNextPosition}) unless it jumps, until one returns {@link AnimationStep#WAIT} (the timer becomes the
+ *     instruction's ticks minus one and the position the next one) or {@link AnimationStep#END} (the entity stops running, the position is the
+ *     one after the instruction).</li>
  * </ul>
  * So a {@code Wait} of {@code n} ticks lets the program go on in the {@code n}-th update after the one that ran it.
  * <p>
- * An instruction may start a nested update of another object, or of the same one, on the same runner, for example when it
- * creates an image that runs its first animation at once: each nesting level has its own context, and the outer update
- * goes on from its own position when the nested one returns.
+ * An instruction may start a nested update of another entity, or of the same one, on the same runner, for example when it launches a projectile
+ * whose first animation runs at once: each nesting level has its own context, and the outer update goes on from its own position when the
+ * nested one returns.
  * <p>
- * A bounded update ({@link #update(Image, InstructionBudget)}) takes one instruction from its budget before each
- * instruction and stores the position of each instruction before running it, so that nested updates see where the object
- * is and a failure leaves the position at the failing instruction; a used-up budget fails with an
- * {@link InstructionBudgetExhaustedException} before the instruction runs.
+ * The run budget stays inside the runner: an outer update takes each instruction from the runner's budget of {@link #getInstructionLimit()}
+ * instructions, and a nested update shares the budget of the update that started it, so the whole update stays within one limit. A caller with
+ * a budget of its own passes it ({@link #update(VisualState, Entity, InstructionBudget)}). The position of each instruction is stored before it
+ * runs, so that nested updates see where the entity is and a failure leaves the position at the failing instruction; a used-up budget fails
+ * with an {@link InstructionBudgetExhaustedException} before the instruction runs.
  * <p>
- * Determinism contract: instructions run in program order, each draws from the game generator with the runner's one
- * random source, and the runner itself draws nothing. An update that runs more instructions than the instruction limit
- * without pausing, or runs past the end of its program, fails with an {@link IllegalStateException}; the stored wait
- * timer is then the one before the update and, for an update without a budget, the stored position too, while call stack
- * changes and what the instructions did to the game remain.
+ * Determinism contract: instructions run in program order and draw only from the game generator; the runner itself draws nothing. An update
+ * that runs past the end of its program fails with an {@link IllegalStateException}; the stored wait timer is then the one before the update,
+ * while call stack changes and what the instructions did to the game remain.
  */
-public final class AnimationRunner {
+public final class AnimationRunner implements AnimationInterpreter {
     /**
-     * The default number of instructions one update may run before it fails.
+     * The default number of instructions one update may run, the nested updates its instructions start included.
      */
     public static final int DEFAULT_INSTRUCTION_LIMIT = 65_536;
+    /**
+     * The factory of the engine runner, the default interpreter of the {@link StandardAnimationSystem}: it creates an {@link AnimationRunner}
+     * instance for the animation system of one game, drawing from the game generator.
+     */
+    public static final @NotNull AnimationInterpreter.Factory FACTORY = AnimationRunner::create;
 
     /**
-     * The number of contexts a runner creates at first, one per nesting level of updates.
+     * The context of one nesting level of a runner: the running animation of the entity being updated at that level. It is the
+     * {@link Animated} entity and the {@link CallStack} of its update too.
      */
-    private static final int INITIAL_CONTEXT_COUNT = 4;
-
-    /**
-     * The context of one nesting level of a runner: the running animation of the object being updated at that level.
-     */
-    private static final class RunnerContext implements AnimationContext {
+    private static final class RunnerContext implements AnimationContext, Animated, CallStack {
         private final @NotNull AnimationRunner runner;
 
-        private @Nullable Image image;
+        private @Nullable VisualState state;
+        private @Nullable Entity entity;
         private int index;
         private @Nullable AnimationProgram program;
+        private @Nullable InstructionBudget budget;
+
         private int position;
         private int nextPosition;
         private int waitTicks;
-        private @Nullable InstructionBudget budget;
 
         private RunnerContext(@NotNull AnimationRunner runner) {
             this.runner = runner;
 
-            this.image        = null;
-            this.index        = 0;
-            this.program      = null;
+            this.state   = null;
+            this.entity  = null;
+            this.index   = 0;
+            this.program = null;
+            this.budget  = null;
+
             this.position     = 0;
             this.nextPosition = 0;
             this.waitTicks    = 1;
-            this.budget       = null;
         }
 
-        private void enter(@NotNull Image image, @NotNull AnimationProgram program, @Nullable InstructionBudget budget) {
-            this.image   = image;
-            this.index   = image.getIndex();
+        private void enter(@NotNull VisualState state, @NotNull Entity entity, @NotNull AnimationProgram program, @NotNull InstructionBudget budget) {
+            this.state   = state;
+            this.entity  = entity;
+            this.index   = entity.getIndex();
             this.program = program;
             this.budget  = budget;
         }
@@ -89,18 +95,22 @@ public final class AnimationRunner {
             this.waitTicks    = 1;
         }
 
-        /**
-         * @return the animated image; the context holds it for the whole update, so an instruction reads no pool
-         */
-        @Override
-        public @NotNull Image getImage() {
-            Image running = this.image;
+        private @NotNull VisualState requireState() {
+            VisualState running = this.state;
 
             if (running == null) {
                 throw Exceptions.newIllegalStateException("No animation program runs.");
             }
 
             return running;
+        }
+
+        /**
+         * @return the animated entity; the context holds it for the whole update, so an instruction reads no pool
+         */
+        @Override
+        public @NotNull Animated getAnimated() {
+            return this;
         }
 
         /**
@@ -126,6 +136,102 @@ public final class AnimationRunner {
         }
 
         /**
+         * @return the call stack of the animated entity
+         */
+        @Override
+        public @NotNull CallStack getCallStack() {
+            return this;
+        }
+
+        /**
+         * @return the budget of the update, shared with the nested updates the instruction starts; an instruction that hands a limit to another part of the game reads the remaining count
+         */
+        @Override
+        public @NotNull InstructionBudget getInstructionBudget() {
+            InstructionBudget running = this.budget;
+
+            if (running == null) {
+                throw Exceptions.newIllegalStateException("No animation program runs.");
+            }
+
+            return running;
+        }
+
+        /**
+         * @return the random generator of the game, the stream every instruction draws from
+         */
+        @Override
+        public @NotNull DeterministicRandom getRandom() {
+            return this.runner.random;
+        }
+
+        /**
+         * @return the animated entity; an effect checks its class, such as {@code Unit}, to reach the rest of its state
+         */
+        @Override
+        public @NotNull Entity getEntity() {
+            Entity running = this.entity;
+
+            if (running == null) {
+                throw Exceptions.newIllegalStateException("No animation program runs.");
+            }
+
+            return running;
+        }
+
+        /**
+         * @return the visual type the entity shows, or {@code null} for none
+         */
+        @Override
+        public @Nullable VisualType getVisualType() {
+            return this.requireState().getVisualType(this.index);
+        }
+
+        /**
+         * @return the frame the entity's visual shows
+         */
+        @Override
+        public int getFrame() {
+            return this.requireState().getFrame(this.index);
+        }
+
+        /**
+         * @return the number of return positions the stack holds at most
+         */
+        @Override
+        public int getCapacity() {
+            return this.requireState().getCallStackCapacity();
+        }
+
+        /**
+         * @return the number of return positions on the stack
+         */
+        @Override
+        public int getDepth() {
+            return this.requireState().getCallDepth(this.index);
+        }
+
+        /**
+         * Returns one return position on the stack.
+         *
+         * @param level the level, {@code 0} (the oldest) up to {@link #getDepth()} minus one
+         * @return the return position
+         * @throws IndexOutOfBoundsException if the stack holds no position at the level
+         */
+        @Override
+        public int get(int level) {
+            VisualState running = this.requireState();
+            int depth = running.getCallDepth(this.index);
+
+            if (level < 0 || level >= depth) {
+                throw Exceptions.newIndexOutOfBoundsException("The call stack of entity {0} holds {1} positions: {2}", this.index, depth, level);
+            }
+
+            return running.getCallEntry(this.index, level);
+        }
+
+
+        /**
          * Sets the position the program continues at after this instruction, instead of the next position.
          *
          * @param position the position, {@code 0} up to the program length minus one
@@ -143,8 +249,8 @@ public final class AnimationRunner {
         }
 
         /**
-         * Sets how long a {@link AnimationStep#WAIT} pauses the program: it goes on in the update {@code ticks} updates after
-         * this one, and the updates in between only count the wait timer down.
+         * Sets how long a {@link AnimationStep#WAIT} pauses the program: it goes on in the update {@code ticks} updates after this one, and the
+         * updates in between only count the wait timer down.
          *
          * @param ticks the number of updates, at least {@code 1}
          * @throws IllegalArgumentException if the ticks are below {@code 1}
@@ -159,299 +265,222 @@ public final class AnimationRunner {
         }
 
         /**
-         * Pushes a return position on the call stack.
+         * Finds an effect service of the game.
          *
-         * @param returnPosition the position a later {@link #popCall} returns
-         * @throws IllegalStateException if the call stack is full
+         * @param <S>  the service interface
+         * @param type the service interface
+         * @return the service, or {@code null} if the game has none of the interface
          */
         @Override
-        public void pushCall(int returnPosition) {
-            AnimationState state = this.runner.state;
-            int depth = state.getCallDepth(this.index);
-
-            if (depth == state.getCallStackCapacity()) {
-                throw Exceptions.newIllegalStateException("The call stack of object {0} is full at position {1} of {2}.",
-                                                          this.index, this.position, this.program);
-            }
-
-            state.setCallEntry(this.index, depth, returnPosition);
-            state.setCallDepth(this.index, depth + 1);
+        public <S extends AnimationService> @Nullable S find(@NotNull Class<S> type) {
+            return this.runner.services.find(type);
         }
 
         /**
-         * Pops the newest return position from the call stack.
+         * Returns an effect service of the game.
+         *
+         * @param <S>  the service interface
+         * @param type the service interface
+         * @return the service
+         * @throws IllegalStateException if the game has no service of the interface
+         */
+        @Override
+        public <S extends AnimationService> @NotNull S require(@NotNull Class<S> type) {
+            return this.runner.services.require(type);
+        }
+
+        /**
+         * Shows a frame on the entity's visual.
+         *
+         * @param frame the frame number of the visual; how it maps to a picture (facing, mirroring) is up to the client that draws it
+         */
+        @Override
+        public void showFrame(int frame) {
+            this.requireState().setFrame(this.index, frame);
+        }
+
+        /**
+         * Pushes a return position.
+         *
+         * @param returnPosition the position a later {@link #pop} returns
+         * @throws IllegalStateException if the stack is full
+         */
+        @Override
+        public void push(int returnPosition) {
+            VisualState running = this.requireState();
+            int depth = running.getCallDepth(this.index);
+
+            if (depth == running.getCallStackCapacity()) {
+                throw Exceptions.newIllegalStateException("The call stack of entity {0} is full at position {1} of {2}.",
+                                                          this.index, this.position, this.program);
+            }
+
+            running.setCallEntry(this.index, depth, returnPosition);
+            running.setCallDepth(this.index, depth + 1);
+        }
+
+        /**
+         * Pops the newest return position.
          *
          * @return the return position
-         * @throws IllegalStateException if the call stack is empty
+         * @throws IllegalStateException if the stack is empty
          */
         @Override
-        public int popCall() {
-            AnimationState state = this.runner.state;
-            int depth = state.getCallDepth(this.index);
+        public int pop() {
+            VisualState running = this.requireState();
+            int depth = running.getCallDepth(this.index);
 
             if (depth == 0) {
-                throw Exceptions.newIllegalStateException("The call stack of object {0} is empty at position {1} of {2}.",
+                throw Exceptions.newIllegalStateException("The call stack of entity {0} is empty at position {1} of {2}.",
                                                           this.index, this.position, this.program);
             }
 
-            state.setCallDepth(this.index, depth - 1);
+            running.setCallDepth(this.index, depth - 1);
 
-            return state.getCallEntry(this.index, depth - 1);
+            return running.getCallEntry(this.index, depth - 1);
         }
 
         /**
-         * @return the number of return positions the call stack holds at most
+         * Removes every return position.
          */
         @Override
-        public int getCallStackCapacity() {
-            return this.runner.state.getCallStackCapacity();
-        }
-
-        /**
-         * @return the number of return positions on the call stack
-         */
-        @Override
-        public int getCallDepth() {
-            return this.runner.state.getCallDepth(this.index);
-        }
-
-        /**
-         * Sets the number of return positions on the call stack; the entries keep their values.
-         *
-         * @param depth the depth, {@code 0} up to {@link #getCallStackCapacity()}
-         * @throws IndexOutOfBoundsException if the depth is out of range
-         */
-        @Override
-        public void setCallDepth(int depth) {
-            this.runner.state.setCallDepth(this.index, depth);
-        }
-
-        /**
-         * Returns one entry of the call stack, in use or not.
-         *
-         * @param level the entry, {@code 0} (the oldest) up to {@link #getCallStackCapacity()} minus one
-         * @return the return position of the entry
-         * @throws IndexOutOfBoundsException if the level is out of range
-         */
-        @Override
-        public int getCallEntry(int level) {
-            return this.runner.state.getCallEntry(this.index, level);
-        }
-
-        /**
-         * Sets one entry of the call stack, in use or not.
-         *
-         * @param level    the entry, {@code 0} (the oldest) up to {@link #getCallStackCapacity()} minus one
-         * @param position the return position
-         * @throws IndexOutOfBoundsException if the level is out of range
-         */
-        @Override
-        public void setCallEntry(int level, int position) {
-            this.runner.state.setCallEntry(this.index, level, position);
-        }
-
-        /**
-         * @return the budget of a bounded update, shared with the nested runs the instruction starts, or {@code null} for an update without a budget
-         */
-        @Override
-        public @Nullable InstructionBudget getInstructionBudget() {
-            return this.budget;
-        }
-
-        /**
-         * @return the random generator of the game
-         */
-        @Override
-        public @NotNull DeterministicRandom getRandom() {
-            return this.runner.random;
-        }
-
-        /**
-         * @return the call source every animation draw uses
-         */
-        @Override
-        public int getRandomSource() {
-            return this.runner.randomSource;
-        }
-
-        /**
-         * @return the owner of the animated objects
-         */
-        @Override
-        public @NotNull AnimationTarget getTarget() {
-            return this.runner.target;
-        }
-
-        /**
-         * @return the effects of the game
-         */
-        @Override
-        public @NotNull AnimationEffects getEffects() {
-            return this.runner.effects;
+        public void clear() {
+            this.requireState().setCallDepth(this.index, 0);
         }
     }
 
-    private final @NotNull AnimationState state;
-    private final @NotNull AnimationTarget target;
-    private final @NotNull AnimationEffects effects;
+    private static @NotNull AnimationRunner create(@NotNull Game game, @NotNull AnimationServices services, int instructionLimit) {
+        return new AnimationRunner(services, game.getRandom(), instructionLimit);
+    }
 
+    private final @NotNull AnimationServices services;
     private final @NotNull DeterministicRandom random;
-    private final int randomSource;
-    private final int instructionLimit;
 
-    private @Nullable RunnerContext @NotNull [] contexts;
-    private int depth;
+    private final int instructionLimit;
+    private final @NotNull InstructionBudget budget;
+
+    private final @NotNull ContextStack<RunnerContext> contexts;
 
     /**
      * Creates an {@link AnimationRunner} instance.
      *
-     * @param state            the state the runner runs
-     * @param target           the owner of the animated objects
-     * @param effects          the effects of the game
+     * @param services         the effect services of the game
      * @param random           the random generator of the game
-     * @param randomSource     the call source of every animation draw
-     * @param instructionLimit the number of instructions one update may run, at least {@code 1}
-     * @throws IllegalArgumentException if the instruction limit is below {@code 1} or the random source is out of the generator's range
+     * @param instructionLimit the number of instructions one update may run, the nested updates its instructions start included, at least {@code 1}
+     * @throws IllegalArgumentException if the instruction limit is below {@code 1}
      */
-    public AnimationRunner(@NotNull AnimationState state, @NotNull AnimationTarget target, @NotNull AnimationEffects effects,
-                           @NotNull DeterministicRandom random, int randomSource, int instructionLimit) {
+    public AnimationRunner(@NotNull AnimationServices services, @NotNull DeterministicRandom random, int instructionLimit) {
         if (instructionLimit < 1) {
             throw Exceptions.newIllegalArgumentException("The instruction limit must be positive: {0}", instructionLimit);
         }
 
-        if (randomSource < 0 || randomSource >= random.getSourceCount()) {
-            throw Exceptions.newIllegalArgumentException("The random source {0} is outside the generator's 0..{1}.",
-                                                         randomSource, random.getSourceCount() - 1);
-        }
+        this.services = services;
+        this.random   = random;
 
-        this.state   = state;
-        this.target  = target;
-        this.effects = effects;
-
-        this.random           = random;
-        this.randomSource     = randomSource;
         this.instructionLimit = instructionLimit;
+        this.budget           = new InstructionBudget(instructionLimit);
 
-        this.contexts = new RunnerContext[INITIAL_CONTEXT_COUNT];
-        this.depth    = 0;
+        this.contexts = new ContextStack<>(() -> new RunnerContext(this));
     }
 
     /**
-     * @return the state the runner runs
+     * @return the number of instructions one update of an entity may run, the nested updates its instructions start included
      */
-    public @NotNull AnimationState getState() {
-        return this.state;
+    @Override
+    public int getInstructionLimit() {
+        return this.instructionLimit;
+    }
+
+    /**
+     * @return the effect services of the game
+     */
+    public @NotNull AnimationServices getServices() {
+        return this.services;
     }
 
 
     /**
-     * Starts an animation of a set on an image ({@link AnimationState#start}); no instruction runs until the next update.
+     * Starts an animation of a set on an entity ({@link VisualState#start}); no instruction runs until the next update.
      *
-     * @param image the image
-     * @param set   the animation set of the image
-     * @param kind  the kind
-     * @return {@code true} if the set has the animation and it was started, {@code false} if the set has none and the state is unchanged
+     * @param state  the visual state of the entity's pool
+     * @param entity the entity
+     * @param set    the animation set of the entity's visual
+     * @param kind   the kind
+     * @return {@code true} if the animation was started, {@code false} if the set has none of the kind and the state is unchanged
      */
-    public boolean start(@NotNull Image image, @NotNull AnimationSet set, @NotNull AnimationKind kind) {
+    @Override
+    public boolean start(@NotNull VisualState state, @NotNull Entity entity, @NotNull AnimationSet set, @NotNull AnimationKind kind) {
         AnimationProgram program = set.getProgram(kind);
 
         if (program == null) {
             return false;
         }
 
-        this.state.start(image.getIndex(), set, kind.getIndex(), program, set.getStartPosition(kind));
+        state.start(entity, set, kind, program, set.getStartPosition(kind));
 
         return true;
     }
 
     /**
-     * Counts the wait timer of an image down if it runs its program and waits: the part of an update that runs no
-     * instruction. A caller that prepares something for the instructions of an update (the state they act on) calls this
-     * first and skips the preparation for a waiting image.
+     * Updates one entity as the class description says, within the runner's budget or, for a nested update, the budget of the update that
+     * started it; an entity that does not run its program is left as it is.
      *
-     * @param image the image
-     * @return {@code true} if the image waited and its timer was counted down, {@code false} if an update would run instructions or the image does not run its program
-     */
-    public boolean countDown(@NotNull Image image) {
-        AnimationState animations = this.state;
-        int index = image.getIndex();
-        int wait = animations.getWait(index);
-
-        if (wait == 0 || !animations.isRunning(index)) {
-            return false;
-        }
-
-        animations.setWait(index, wait - 1);
-
-        return true;
-    }
-
-    /**
-     * Updates one image as the class description says, without a budget; an image that does not run its program is left
-     * as it is.
-     *
-     * @param image the image
-     * @return {@code false} if an instruction of this update ended the program, {@code true} otherwise
-     * @throws IllegalStateException if the update reaches the instruction limit or the end of the program, or an instruction fails
-     */
-    public boolean update(@NotNull Image image) {
-        return this.run(image, null);
-    }
-
-    /**
-     * Updates one image as the class description says, taking each instruction from a budget; an image that does not
-     * run its program is left as it is and takes nothing from the budget.
-     *
-     * @param image  the image
-     * @param budget the budget of this update and of the nested runs its instructions start
+     * @param state  the visual state of the entity's pool
+     * @param entity the entity
      * @return {@code false} if an instruction of this update ended the program, {@code true} otherwise
      * @throws InstructionBudgetExhaustedException if the budget is used up before an instruction
-     * @throws IllegalStateException               if the update reaches the instruction limit or the end of the program, or an instruction fails
+     * @throws IllegalStateException               if the update runs past the end of the program, or an instruction fails
      */
-    public boolean update(@NotNull Image image, @NotNull InstructionBudget budget) {
-        return this.run(image, budget);
+    @Override
+    public boolean update(@NotNull VisualState state, @NotNull Entity entity) {
+        return this.run(state, entity, null);
     }
 
-    private boolean run(@NotNull Image image, @Nullable InstructionBudget budget) {
-        AnimationState animations = this.state;
-        int index = image.getIndex();
+    /**
+     * Updates one entity as the class description says, taking each instruction from the caller's budget; an entity that does not run its
+     * program is left as it is and takes nothing from the budget.
+     *
+     * @param state  the visual state of the entity's pool
+     * @param entity the entity
+     * @param budget the budget of this update and of the nested updates its instructions start
+     * @return {@code false} if an instruction of this update ended the program, {@code true} otherwise
+     * @throws InstructionBudgetExhaustedException if the budget is used up before an instruction
+     * @throws IllegalStateException               if the update runs past the end of the program, or an instruction fails
+     */
+    public boolean update(@NotNull VisualState state, @NotNull Entity entity, @NotNull InstructionBudget budget) {
+        return this.run(state, entity, budget);
+    }
 
-        if (!animations.isRunning(index)) {
+    private boolean run(@NotNull VisualState state, @NotNull Entity entity, @Nullable InstructionBudget budget) {
+        int index = entity.getIndex();
+
+        if (!state.isRunning(index) || state.countDown(index)) {
             return true;
         }
 
-        int wait = animations.getWait(index);
-
-        if (wait > 0) {
-            animations.setWait(index, wait - 1);
-
-            return true;
-        }
-
-        AnimationProgram program = animations.getProgram(index);
+        AnimationProgram program = state.getProgram(index);
 
         if (program == null) {
-            throw Exceptions.newIllegalStateException("The running object {0} has no animation program.", index);
+            throw Exceptions.newIllegalStateException("The running entity {0} has no animation program.", index);
         }
 
-        RunnerContext running = this.enterContext();
+        InstructionBudget updateBudget = budget != null ? budget : this.takeBudget();
+        RunnerContext running = this.contexts.enter();
 
-        running.enter(image, program, budget);
+        running.enter(state, entity, program, updateBudget);
 
         try {
-            int position = animations.getPosition(index);
+            int position = state.getPosition(index);
 
-            for (int count = 0; count < this.instructionLimit; count++) {
+            while (true) {
                 if (position >= program.getLength()) {
-                    throw Exceptions.newIllegalStateException("The object {0} ran past the end of the program {1}.", index, program);
+                    throw Exceptions.newIllegalStateException("The entity {0} ran past the end of the program {1}.", index, program);
                 }
 
-                if (budget != null) {
-                    animations.storePosition(index, position);
+                state.storePosition(index, position);
 
-                    if (!budget.consume()) {
-                        throw InstructionBudgetExhaustedException.create(index, position);
-                    }
+                if (!updateBudget.consume()) {
+                    throw InstructionBudgetExhaustedException.create(index, position);
                 }
 
                 running.begin(program, position);
@@ -461,49 +490,38 @@ public final class AnimationRunner {
                 position = running.nextPosition;
 
                 if (step == AnimationStep.WAIT) {
-                    animations.storePosition(index, position);
-                    animations.setWait(index, running.waitTicks - 1);
+                    state.storePosition(index, position);
+                    state.setWait(index, running.waitTicks - 1);
 
                     return true;
                 }
 
                 if (step == AnimationStep.END) {
-                    animations.storeEnd(index, position);
+                    state.storeEnd(index, position);
 
                     return false;
                 }
             }
-
-            throw Exceptions.newIllegalStateException("The object {0} ran {1} instructions without a pause in the program {2}.",
-                                                      index, this.instructionLimit, program);
         } finally {
-            this.depth--;
+            this.contexts.exit();
         }
     }
 
     /**
-     * Takes the context of the next nesting level, creating it the first time the level is reached.
+     * Takes the budget of an update without a budget of its own: the budget of the enclosing update for a nested update, else the runner's
+     * budget, refilled to the instruction limit.
      *
-     * @return the context
+     * @return the budget
      */
-    private @NotNull RunnerContext enterContext() {
-        int level = this.depth;
-        RunnerContext[] stack = this.contexts;
+    private @NotNull InstructionBudget takeBudget() {
+        RunnerContext enclosing = this.contexts.findCurrent();
 
-        if (level == stack.length) {
-            stack         = Arrays.copyOf(stack, level * 2);
-            this.contexts = stack;
+        if (enclosing != null) {
+            return enclosing.getInstructionBudget();
         }
 
-        RunnerContext context = stack[level];
+        this.budget.reset(this.instructionLimit);
 
-        if (context == null) {
-            context      = new RunnerContext(this);
-            stack[level] = context;
-        }
-
-        this.depth = level + 1;
-
-        return context;
+        return this.budget;
     }
 }

@@ -1,6 +1,6 @@
 package org.fogofwarlabs.sc4j.launcher.update;
 
-import org.fogofwarlabs.sc4j.manifest.install.InstallLayout;
+import org.fogofwarlabs.sc4j.install.InstallLayout;
 import org.jetbrains.annotations.NotNull;
 
 import java.nio.file.Path;
@@ -20,8 +20,6 @@ import java.nio.file.Path;
  * Nothing in it is needed once an update or a mod install has ended; the launcher removes the folder at its start.
  */
 public final class UpdateFolder {
-    private static final @NotNull String CACHE_FOLDER = ".cache";
-    private static final @NotNull String UPDATE_FOLDER = "update";
     private static final @NotNull String PACKAGE_FOLDER = "package";
     private static final @NotNull String BACKUP_FOLDER = "backup";
     private static final @NotNull String MODS_FOLDER = "mods";
@@ -36,7 +34,7 @@ public final class UpdateFolder {
      * @return the created {@link UpdateFolder} instance
      */
     public static @NotNull UpdateFolder of(@NotNull InstallLayout install) {
-        return new UpdateFolder(install.getRoot().resolve(CACHE_FOLDER).resolve(UPDATE_FOLDER));
+        return new UpdateFolder(install.getLauncherFiles().getUpdateDirectory());
     }
 
 

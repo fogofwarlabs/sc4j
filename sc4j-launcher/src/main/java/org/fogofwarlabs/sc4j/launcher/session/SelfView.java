@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.launcher.session;
 
-import org.fogofwarlabs.sc4j.beaconlink.client.firewall.FirewallState;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.LinkConnectivity;
+import org.fogofwarlabs.sc4j.beaconlink.api.LinkConnectivity;
+import org.fogofwarlabs.sc4j.net.nat.firewall.FirewallState;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -14,9 +14,11 @@ import java.util.Objects;
  */
 public final class SelfView {
     private final @NotNull SessionState state;
+
     private final @NotNull SelfStatus status;
     private final @NotNull String awayText;
     private final int deviceCount;
+
     private final @Nullable SessionFailure failure;
     private final @NotNull LinkConnectivity connectivity;
     private final @NotNull FirewallState firewall;
@@ -34,10 +36,12 @@ public final class SelfView {
      */
     public SelfView(@NotNull SessionState state, @NotNull SelfStatus status, @NotNull String awayText, int deviceCount,
                     @Nullable SessionFailure failure, @NotNull LinkConnectivity connectivity, @NotNull FirewallState firewall) {
-        this.state        = state;
-        this.status       = status;
-        this.awayText     = awayText;
-        this.deviceCount  = deviceCount;
+        this.state = state;
+
+        this.status      = status;
+        this.awayText    = awayText;
+        this.deviceCount = deviceCount;
+
         this.failure      = failure;
         this.connectivity = connectivity;
         this.firewall     = firewall;

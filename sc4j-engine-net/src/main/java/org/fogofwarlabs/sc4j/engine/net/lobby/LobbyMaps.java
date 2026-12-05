@@ -1,16 +1,16 @@
 package org.fogofwarlabs.sc4j.engine.net.lobby;
 
 import org.fogofwarlabs.sc4j.engine.game.MapReference;
+import org.fogofwarlabs.sc4j.engine.map.MapCatalog;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 
 /**
- * Gives a {@link NetworkLobby} the maps of this machine by {@link MapReference} (name and digest): whether this machine has a map, the
- * contents the host sends to a member that misses it, and where a joiner keeps a received map. The engine's default is {@link FolderLobbyMaps}
- * over the map folders of the mod's storage; a mod with maps of its own, for example an engine
- * {@link org.fogofwarlabs.sc4j.engine.map.MapCatalog} of built-in maps, adds them around it.
+ * Gives a lobby the maps of this machine by {@link MapReference} (name and digest): whether this machine has a map, the contents the host sends
+ * to a member that misses it, and where a joiner keeps a received map. The engine's default is {@link FolderLobbyMaps} over the map folders of
+ * the mod's storage; a mod with maps of its own, for example an engine {@link MapCatalog} of built-in maps, adds them around it.
  * <p>
  * The lobby calls it on the thread that polls the lobby.
  */
@@ -24,7 +24,7 @@ public interface LobbyMaps {
     boolean hasMap(@NotNull MapReference map);
 
     /**
-     * Reads the file contents of a map for a member that misses it.
+     * Reads the file contents of a map for a member that misses it ({@link MapExchange}).
      *
      * @param map the map reference
      * @return the contents of the map of the reference's name and digest, or {@code null} if this machine cannot send it

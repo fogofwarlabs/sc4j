@@ -8,10 +8,10 @@
     {"id": 11, "kind": "combo-box", "x": 200, "y": 288, "width": 260, "height": 32},
     {"id": 13, "kind": "label", "x": 20, "y": 344, "width": 600, "height": 24, "text": ""},
     {"id": 20, "kind": "button", "x": 20, "y": 456, "width": 180, "height": 44, "text": "Ready", "align": "center",
-     "attributes": {"hotkey": "y"}},
+     "properties": {"hotkey": "y"}},
     {"id": 21, "kind": "button", "x": 230, "y": 456, "width": 180, "height": 44, "text": "Start", "align": "center",
-     "attributes": {"hotkey": "s", "default": "true"}},
+     "properties": {"hotkey": "s", "default": true}},
     {"id": 22, "kind": "button", "x": 440, "y": 456, "width": 180, "height": 44, "text": "Leave", "align": "center",
-     "attributes": {"cancel": "true"}}
+     "properties": {"cancel": true}}
   ]}
 ]}

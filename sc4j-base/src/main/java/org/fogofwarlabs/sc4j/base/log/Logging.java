@@ -1,39 +1,29 @@
 package org.fogofwarlabs.sc4j.base.log;
 
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
-import java.io.PrintStream;
-import java.nio.file.Path;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.Iterator;
+import java.util.List;
 
 /**
- * Holds the process-wide logging configuration and writes formatted lines to the console and the optional rolling file.
+ * Holds the process-wide logging configuration: the level threshold and the registry of {@link LogSink}s that receive every formatted line.
  * <p>
- * A line is {@code yyyy-MM-dd HH:mm:ss.SSS LEVEL [thread] Logger - message}. Errors and warnings go to the standard
- * error stream, other levels to the standard output. The default threshold is {@link LogLevel#INFO} without a file.
+ * A line is {@code yyyy-MM-dd HH:mm:ss.SSS LEVEL [thread] Logger - message}. The default threshold is {@link LogLevel#INFO} and the
+ * registry starts with {@link ConsoleLogSink#INSTANCE}; a program adds its {@link RollingLogFile}, and an embedder or a test may remove the
+ * console or add its own sink.
  */
 public final class Logging {
-    /**
-     * The file name of the current log; rolled files insert their index, as {@code sc4j.1.log}.
-     */
-    public static final @NotNull String FILE_NAME = "sc4j.log";
-    /**
-     * The number of log files kept, including the current one.
-     */
-    public static final int FILE_COUNT = 5;
-    /**
-     * The size in bytes at which the current log rolls over.
-     */
-    public static final long FILE_SIZE_LIMIT = 10L * 1024 * 1024;
-
     private static final @NotNull DateTimeFormatter TIME_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss.SSS");
+    private static final @NotNull String LEVEL_FORMAT = "%-5s";
+
     private static final @NotNull Object LOCK = new Object();
+    private static final @NotNull List<@NotNull LogSink> SINKS = new ArrayList<>(List.of(ConsoleLogSink.INSTANCE));
 
     private static volatile @NotNull LogLevel threshold = LogLevel.INFO;
-    private static @Nullable RollingLogFile file;
 
     /**
      * @return the current threshold
@@ -60,65 +50,65 @@ public final class Logging {
     }
 
     /**
-     * @return {@code true} if lines are also written to a log file, {@code false} otherwise
+     * @param sink the sink
+     * @return {@code true} if the sink receives the lines, {@code false} otherwise
      */
-    public static boolean isFileEnabled() {
+    public static boolean hasSink(@NotNull LogSink sink) {
         synchronized (LOCK) {
-            return file != null;
+            return SINKS.contains(sink);
         }
     }
 
 
     /**
-     * Starts writing every line also to {@value #FILE_NAME} in a directory, rolling it at {@link #FILE_SIZE_LIMIT} bytes and
-     * keeping {@link #FILE_COUNT} files. A previous file is closed first.
+     * Attaches a sink: it receives every line written from now on. A sink that is already attached stays attached once.
      *
-     * @param directory the log directory, created if absent
-     * @throws IOException if the directory or the file cannot be opened
+     * @param sink the sink
      */
-    public static void enableFile(@NotNull Path directory) throws IOException {
-        RollingLogFile opened = new RollingLogFile(directory, FILE_NAME, FILE_COUNT, FILE_SIZE_LIMIT);
-
+    public static void addSink(@NotNull LogSink sink) {
         synchronized (LOCK) {
-            if (file != null) {
-                file.close();
-            }
-
-            file = opened;
-        }
-    }
-
-    /**
-     * Stops writing to the log file, if any.
-     */
-    public static void disableFile() {
-        synchronized (LOCK) {
-            if (file != null) {
-                file.close();
-                file = null;
+            if (!SINKS.contains(sink)) {
+                SINKS.add(sink);
             }
         }
     }
 
     /**
-     * Writes one formatted line to the console and, if enabled, to the log file; a file write failure disables the file.
+     * Detaches a sink; the caller that attached it closes it.
+     *
+     * @param sink the sink
+     * @return {@code true} if the sink was attached, {@code false} otherwise
+     */
+    public static boolean removeSink(@NotNull LogSink sink) {
+        synchronized (LOCK) {
+            return SINKS.remove(sink);
+        }
+    }
+
+    /**
+     * Writes one formatted line to every attached sink; a sink whose write fails is detached and the failure is reported on the standard
+     * error stream.
      *
      * @param level      the message level
      * @param loggerName the name of the writing logger
      * @param message    the formatted message
      */
     static void write(@NotNull LogLevel level, @NotNull String loggerName, @NotNull String message) {
-        String line = TIME_FORMAT.format(LocalDateTime.now()) + ' ' + String.format("%-5s", level.getTitle()) + " [" +
+        String line = TIME_FORMAT.format(LocalDateTime.now()) + ' ' + String.format(LEVEL_FORMAT, level.getTitle()) + " [" +
                       Thread.currentThread().getName() + "] " + loggerName + " - " + message;
-        PrintStream console = level.getPriority() >= LogLevel.WARNING.getPriority() ? System.err : System.out;
 
         synchronized (LOCK) {
-            console.println(line);
+            Iterator<LogSink> sinks = SINKS.iterator();
 
-            if (file != null && !file.write(line)) {
-                file.close();
-                file = null;
-                System.err.println("Log file disabled after a write failure.");
+            while (sinks.hasNext()) {
+                LogSink sink = sinks.next();
+
+                try {
+                    sink.write(level, line);
+                } catch (IOException exception) {
+                    sinks.remove();
+                    System.err.println("Log sink " + sink + " detached after a write failure: " + exception.getMessage());
+                }
             }
         }
     }

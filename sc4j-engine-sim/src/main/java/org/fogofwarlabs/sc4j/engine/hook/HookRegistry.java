@@ -1,7 +1,9 @@
 package org.fogofwarlabs.sc4j.engine.hook;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
 import org.fogofwarlabs.sc4j.engine.game.system.SystemContext;
+import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
@@ -16,7 +18,7 @@ public final class HookRegistry {
     private final @NotNull List<@NotNull HookFactory<?>> factories;
 
     /**
-     * Creates an empty {@link HookRegistry} instance.
+     * Creates a {@link HookRegistry} instance without registrations.
      */
     public HookRegistry() {
         this.points    = new ArrayList<>();
@@ -74,6 +76,27 @@ public final class HookRegistry {
 
         this.points.add(point);
         this.factories.add(factory);
+    }
+
+    /**
+     * Registers a system of the game as one hook: appends the system of a key, which must implement the point's interface, after the hooks
+     * already registered at any point. The system is looked up and checked when a game is created.
+     *
+     * @param <H>   the hook interface
+     * @param point the point
+     * @param key   the key of the system that is the hook
+     * @throws IllegalStateException if the point allows at most one hook and has one
+     */
+    public <H> void addSystem(@NotNull HookPoint<H> point, @NotNull SystemKey<?> key) {
+        this.add(point, context -> {
+            GameSystem system = context.require(key);
+
+            if (!point.getType().isInstance(system)) {
+                throw Exceptions.newIllegalStateException("The system {0} is no hook of {1}.", key, point);
+            }
+
+            return point.getType().cast(system);
+        });
     }
 
     /**

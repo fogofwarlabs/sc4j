@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.beaconlink.test.nat;
 
-import org.fogofwarlabs.sc4j.engine.net.DatagramEndpoint;
+import org.fogofwarlabs.sc4j.net.udp.DatagramEndpoint;
+import org.fogofwarlabs.sc4j.net.udp.UdpDatagramEndpoint;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -63,6 +64,14 @@ public final class NatEndpoint implements DatagramEndpoint {
     @Override
     public @NotNull InetSocketAddress getLocalAddress() {
         return this.insideAddress;
+    }
+
+    /**
+     * @return the longest datagram the link carries, in bytes: a UDP endpoint's default
+     */
+    @Override
+    public int getMaximumDatagramLength() {
+        return UdpDatagramEndpoint.DEFAULT_MAXIMUM_DATAGRAM_LENGTH;
     }
 
     /**

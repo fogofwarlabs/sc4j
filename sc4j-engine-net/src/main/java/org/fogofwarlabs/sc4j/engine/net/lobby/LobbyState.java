@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.net.lobby;
 
 /**
- * Names the state of a {@link NetworkLobby} at this machine.
+ * Names the state of a {@link GameLobby} at this machine.
  */
 public enum LobbyState {
     /**
@@ -13,15 +13,15 @@ public enum LobbyState {
      */
     OPEN,
     /**
-     * The host started the game ({@link NetworkLobby#getStart()}).
+     * The host started the game ({@link GameLobby#getStart()}).
      */
     STARTED,
     /**
-     * The host refused the joiner ({@link NetworkLobby#getRefusal()}).
+     * The host refused the joiner ({@link GameLobby#getFailure()}).
      */
     REFUSED,
     /**
-     * The connection to the host ended before the game started.
+     * The connection to the host ended before the game started, or the lobby was closed.
      */
     CLOSED
 }

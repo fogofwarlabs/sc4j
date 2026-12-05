@@ -1,14 +1,13 @@
 package org.fogofwarlabs.sc4j.launcher.catalog;
 
-import org.fogofwarlabs.sc4j.manifest.ManifestException;
-import org.fogofwarlabs.sc4j.manifest.ModArchive;
-import org.fogofwarlabs.sc4j.manifest.ModManifest;
-import org.fogofwarlabs.sc4j.manifest.ModManifestReader;
-import org.fogofwarlabs.sc4j.manifest.install.InstallLayout;
-import org.fogofwarlabs.sc4j.manifest.settings.InstallationRecords;
+import org.fogofwarlabs.sc4j.install.InstallLayout;
+import org.fogofwarlabs.sc4j.install.ModFiles;
+import org.fogofwarlabs.sc4j.install.records.InstallationRecords;
+import org.fogofwarlabs.sc4j.manifest.*;
 import org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValueStore;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
+import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesFile;
 import org.fogofwarlabs.sc4j.manifest.validation.ProblemCode;
 import org.fogofwarlabs.sc4j.manifest.validation.ValidationProblem;
 import org.fogofwarlabs.sc4j.manifest.validation.ValidationResult;
@@ -25,12 +24,14 @@ import java.util.*;
 /**
  * Lists the mod jars of an install ({@code <install>/mods/*.jar}) with their status, the way the launcher shows them.
  * <p>
- * Each jar is read with {@link ModManifestReader} only: its manifest and the images the manifest names. No class of a mod
- * is loaded and no mod code runs, so a broken jar cannot harm the launcher. A jar whose manifest is broken or invalid,
- * whose images are missing, whose engine version this release does not support, or whose id another jar also declares is
- * an {@link ModStatus#ERROR}. A readable mod whose saved settings ({@code userdata/settings/<modId>.json} and the shared
- * {@code userdata/shared-settings.json}) are missing, unreadable or fail the schema is a {@link ModStatus#WARNING}. Every other mod is
- * {@link ModStatus#READY}.
+ * Each jar is read with {@link ModManifestReader} only: its manifest and the images the manifest names. No class of a mod is loaded and no mod code
+ * runs, so a broken jar cannot harm the launcher. A jar whose manifest is broken or invalid, whose images are missing, whose engine version this
+ * release does not support, whose id another jar also declares, or that requires a mod ({@link ModManifest#getRequirements()}) that is not installed,
+ * installed in more than one jar or installed in a version that does not satisfy the requirement ({@link RequirementIssue}) is an
+ * {@link ModStatus#ERROR}. A readable mod whose saved settings ({@code userdata/mods/<modId>/settings.json} and the shared
+ * {@code userdata/shared-settings.json}) are unreadable, or whose settings the launcher's form shows ({@link ModManifest#getLauncherSettings()}) are
+ * missing or fail their checks, is a {@link ModStatus#WARNING}; the settings are checked for the launcher's display language, as the form shows them
+ * ({@link SettingsSchema#withLocale}). Every other mod is {@link ModStatus#READY}.
  * <p>
  * An empty directory setting that declares {@code detect} is filled from the computer's records, and the directory found is saved
  * ({@link SettingValueStore#resolve}).
@@ -72,10 +73,11 @@ public final class ModCatalog {
      *
      * @param install the install
      * @param records the computer's installation records, which fill an empty directory setting that declares {@code detect}
+     * @param locale  the launcher's display language, for which a locale choice setting takes its default ({@link SettingsSchema#withLocale})
      * @return the created {@link ModCatalog} instance, empty when {@code mods/} does not exist
      * @throws IOException if the folder {@code mods/} exists but cannot be listed
      */
-    public static @NotNull ModCatalog scan(@NotNull InstallLayout install, @NotNull InstallationRecords records) throws IOException {
+    public static @NotNull ModCatalog scan(@NotNull InstallLayout install, @NotNull InstallationRecords records, @NotNull Locale locale) throws IOException {
         Path modsDirectory = install.getModsDirectory();
 
         if (!Files.isDirectory(modsDirectory)) {
@@ -89,18 +91,34 @@ public final class ModCatalog {
         }
 
         addIdConflicts(scans);
+        addRequirementIssues(scans);
 
         List<ModEntry> entries = new ArrayList<>(scans.size());
 
         for (JarScan scan : scans) {
             if (scan.archive != null && scan.issues.isEmpty()) {
-                addSettingsIssues(install, records, scan.archive.getManifest(), scan.issues);
+                addSettingsIssues(install, records, locale, scan.archive.getManifest(), scan.issues);
             }
 
             entries.add(new ModEntry(scan.jar, scan.archive, scan.issues));
         }
 
         return new ModCatalog(modsDirectory, entries);
+    }
+
+    /**
+     * Creates the store of a mod's settings values in an install: the mod's settings value file ({@link ModFiles#getSettingsFile()}) and the
+     * install's shared settings value file ({@link InstallLayout#getSharedSettingsFile()}).
+     *
+     * @param install  the install
+     * @param manifest the mod's manifest
+     * @return the created {@link SettingValueStore} instance
+     */
+    public static @NotNull SettingValueStore createSettingValueStore(@NotNull InstallLayout install, @NotNull ModManifest manifest) {
+        ModFiles files = install.getModFiles(manifest.getId());
+
+        return new SettingValueStore(manifest.getRunSettings(), new SettingValuesFile(files.getSettingsFile()),
+                                     new SettingValuesFile(install.getSharedSettingsFile()));
     }
 
     /**
@@ -179,10 +197,40 @@ public final class ModCatalog {
         }
     }
 
-    private static void addSettingsIssues(@NotNull InstallLayout install, @NotNull InstallationRecords records, @NotNull ModManifest manifest,
-                                          @NotNull List<@NotNull ModIssue> issues) {
-        SettingValueStore store = SettingValueStore.of(install, manifest);
-        SettingsSchema schema = manifest.getSettings();
+    private static void addRequirementIssues(@NotNull List<@NotNull JarScan> scans) {
+        Map<String, List<ModManifest>> manifestsById = new HashMap<>();
+
+        for (JarScan scan : scans) {
+            if (scan.archive != null) {
+                ModManifest manifest = scan.archive.getManifest();
+
+                manifestsById.computeIfAbsent(manifest.getId(), id -> new ArrayList<>()).add(manifest);
+            }
+        }
+
+        for (JarScan scan : scans) {
+            if (scan.archive == null) {
+                continue;
+            }
+
+            for (ModRequirement requirement : scan.archive.getManifest().getRequirements()) {
+                List<ModManifest> installed = manifestsById.getOrDefault(requirement.getId(), List.of());
+
+                if (installed.isEmpty()) {
+                    scan.issues.add(new RequirementIssue(requirement, RequirementIssue.Reason.MISSING, null));
+                } else if (installed.size() > 1) {
+                    scan.issues.add(new RequirementIssue(requirement, RequirementIssue.Reason.DUPLICATE, null));
+                } else if (!requirement.isSatisfiedBy(installed.getFirst().getVersion())) {
+                    scan.issues.add(new RequirementIssue(requirement, RequirementIssue.Reason.VERSION, installed.getFirst().getVersion()));
+                }
+            }
+        }
+    }
+
+    private static void addSettingsIssues(@NotNull InstallLayout install, @NotNull InstallationRecords records, @NotNull Locale locale,
+                                          @NotNull ModManifest manifest, @NotNull List<@NotNull ModIssue> issues) {
+        SettingValueStore store = createSettingValueStore(install, manifest);
+        SettingsSchema schema = manifest.getLauncherSettings().withLocale(locale);
         Map<String, Object> savedValues;
 
         try {

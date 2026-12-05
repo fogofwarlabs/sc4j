@@ -8,8 +8,7 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 
 /**
- * Tests the defaults of the lockstep transport model: a transport names no turn rate, and the drop button requests the drop of the overdue
- * participants of its waiting state only.
+ * Tests the defaults of the lockstep transport model: a drop request drops the overdue participants of its waiting state only.
  */
 final class LockstepTransportTest {
     private static final long OVERDUE_MILLIS = 100L;
@@ -68,8 +67,6 @@ final class LockstepTransportTest {
 
         Assertions.assertEquals(List.of(overdue), waiting.takeDueDrops());
         Assertions.assertEquals(List.of(awaited), waiting.getAwaitedPeers());
-        Assertions.assertSame(TurnRate.UNSPECIFIED, transport.getTurnRate());
-        Assertions.assertEquals(0, transport.getTurnRate().getTurnsPerSecond());
 
         // A transport without waiting state ignores the button.
         createTransport(null).dropWaitingPeers();

@@ -1,7 +1,10 @@
 package org.fogofwarlabs.sc4j.launcher.ui;
 
+import javafx.scene.layout.Region;
+import org.jetbrains.annotations.NotNull;
+
 /**
- * Lists the widths of the fixed side columns of a screen beside its growing content ({@link ComponentUtils#setColumnWidth}).
+ * Lists the widths of the fixed side columns of a screen beside its growing content ({@link #applyTo}).
  */
 public enum ColumnWidth {
     /**
@@ -29,5 +32,17 @@ public enum ColumnWidth {
      */
     public double getWidth() {
         return this.width;
+    }
+
+
+    /**
+     * Gives a side column of a screen this fixed width and the full height ({@link LayoutUtils#fillHeight}).
+     *
+     * @param column the column, such as a panel
+     */
+    public void applyTo(@NotNull Region column) {
+        column.setMinWidth(this.width);
+        column.setPrefWidth(this.width);
+        LayoutUtils.fillHeight(column);
     }
 }

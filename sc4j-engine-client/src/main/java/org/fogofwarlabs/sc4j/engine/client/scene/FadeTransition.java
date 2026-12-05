@@ -5,7 +5,7 @@ import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Fades the outgoing scene to a colour over a duration, then lets the stack switch: the engine default
+ * Fades the outgoing scene to a colour over a duration, then lets the switcher switch: the engine default
  * {@link SceneTransition} of scenes that draw on a {@link Canvas}.
  */
 public final class FadeTransition implements SceneTransition<Canvas> {
@@ -44,7 +44,7 @@ public final class FadeTransition implements SceneTransition<Canvas> {
     }
 
     /**
-     * Starts the transition at the supplied time; called once, on the first frame the stack applies it.
+     * Starts the transition at the supplied time; called once, on the first frame the switcher applies it.
      *
      * @param time the client time in milliseconds
      */
@@ -58,7 +58,7 @@ public final class FadeTransition implements SceneTransition<Canvas> {
      * Advances the transition.
      *
      * @param time the client time in milliseconds
-     * @return {@code true} if the transition is complete and the stack switches scenes, {@code false} otherwise
+     * @return {@code true} if the transition is complete and the switcher switches scenes, {@code false} otherwise
      */
     @Override
     public boolean update(long time) {

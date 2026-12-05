@@ -1,10 +1,16 @@
 /**
- * Defines the engine's network lobby: joining a hosted room over TCP on a local network or over the Beacon.Link overlay (a published room,
- * reliable lobby messages on the overlay's lobby port, a mesh of channels among the members), with the mod identity check and its refusal
- * reasons, the members with their player slots, factions and ready flags, the room's map checked by name and digest and sent to a member that
- * misses it ({@link org.fogofwarlabs.sc4j.engine.net.lobby.LobbyMaps}; by default {@link org.fogofwarlabs.sc4j.engine.net.lobby.FolderLobbyMaps}
- * over the {@link org.fogofwarlabs.sc4j.engine.net.lobby.MapFolders} of a mod), and the start that hands every machine the same setup, seed,
- * turn timing and participant addresses ({@link org.fogofwarlabs.sc4j.engine.net.lobby.NetworkLobby},
- * {@link org.fogofwarlabs.sc4j.engine.net.lobby.NetworkGameStart}).
+ * Defines the engine's room and lobby on a {@link org.fogofwarlabs.sc4j.net.GameNetwork}, the same on every network: the room as the
+ * draft of the game setup ({@link org.fogofwarlabs.sc4j.engine.net.lobby.RoomState}: map, player slots, members, options, session rules),
+ * changes of it ({@link org.fogofwarlabs.sc4j.engine.net.lobby.RoomChange}) that the host's rules check
+ * ({@link org.fogofwarlabs.sc4j.engine.net.lobby.RoomRules}, by default {@link org.fogofwarlabs.sc4j.engine.net.lobby.StandardRoomRules}),
+ * the host and guest lobbies over reliable messages on the network's lobby port ({@link org.fogofwarlabs.sc4j.engine.net.lobby.LobbyHost},
+ * {@link org.fogofwarlabs.sc4j.engine.net.lobby.LobbyGuest}) with the join check and its refusals as values
+ * ({@link org.fogofwarlabs.sc4j.engine.net.lobby.JoinCheck}, {@link org.fogofwarlabs.sc4j.engine.net.lobby.LobbyFailure}), chat and kick,
+ * the room's map sent over the transfer port to a member that misses it
+ * ({@link org.fogofwarlabs.sc4j.engine.net.lobby.MapExchange}; by default {@link org.fogofwarlabs.sc4j.engine.net.lobby.FolderLobbyMaps} over
+ * the {@link org.fogofwarlabs.sc4j.engine.map.storage.MapFolders} of a mod), the check that every member reaches every other
+ * ({@link org.fogofwarlabs.sc4j.engine.net.lobby.MeshCheck}), and the start that hands every machine the same setup, seed, session rules,
+ * participant addresses and, on a network that does not authenticate its datagrams itself, the room key of the game datagrams
+ * ({@link org.fogofwarlabs.sc4j.engine.net.lobby.NetworkGameStart}).
  */
 package org.fogofwarlabs.sc4j.engine.net.lobby;

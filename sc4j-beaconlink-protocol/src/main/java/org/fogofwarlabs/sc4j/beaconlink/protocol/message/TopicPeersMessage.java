@@ -68,7 +68,9 @@ public final class TopicPeersMessage extends Message {
 
 
     private final @NotNull TopicKey topic;
+
     private final byte @NotNull [] token;
+
     private final boolean member;
     private final @NotNull List<@NotNull TopicMember> members;
 
@@ -87,8 +89,10 @@ public final class TopicPeersMessage extends Message {
                                                          token.length, members.size());
         }
 
-        this.topic   = topic;
-        this.token   = token.clone();
+        this.topic = topic;
+
+        this.token = token.clone();
+
         this.member  = member;
         this.members = List.copyOf(members);
     }

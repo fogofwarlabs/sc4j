@@ -38,25 +38,35 @@ public final class DesyncMonitor {
     /**
      * Checks one received turn and reports a mismatch.
      *
-     * @param turn  the received turn
-     * @param frame the frame about to run
+     * @param turn the received turn
+     * @param tick the tick about to run, with the game in its state before it
      * @return {@code true} if the turn matches or carries no sync value, {@code false} otherwise
      */
-    public boolean check(@NotNull PeerTurn turn, int frame) {
-        String failure = this.check.check(turn);
+    public boolean check(@NotNull PeerTurn turn, int tick) {
+        SyncMismatch mismatch = this.check.check(turn);
 
-        if (failure == null) {
+        if (mismatch == null) {
             return true;
         }
 
+        this.report(mismatch, tick);
+
+        return false;
+    }
+
+    /**
+     * Counts a mismatch that a session found itself, for example in a turn it decoded already, and reports it.
+     *
+     * @param mismatch    what was checked and did not match
+     * @param currentTick the tick about to run, with the game in its state before it
+     */
+    public void report(@NotNull SyncMismatch mismatch, int currentTick) {
         this.mismatchCount++;
 
         DesyncListener desyncListener = this.listener;
 
         if (desyncListener != null) {
-            desyncListener.onDesync(turn, frame, failure, this.mismatchCount);
+            desyncListener.onDesync(mismatch, currentTick, this.mismatchCount);
         }
-
-        return false;
     }
 }

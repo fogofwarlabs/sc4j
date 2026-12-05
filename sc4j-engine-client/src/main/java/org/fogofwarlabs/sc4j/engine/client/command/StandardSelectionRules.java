@@ -7,9 +7,10 @@ import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Selects by the rules of the engine default client: the default {@link SelectionRules}. Every unit stands for itself; a placed unit with an
- * owner that the local player sees may be selected; the local player's own units join a multiple selection (any unit for an observer without
- * local player); units are of one kind when they have the same owner and type. Every key is {@code 0}, so a full selection keeps its units.
+ * Selects by the rules of the engine default client: the default {@link SelectionRules}. Every unit stands for itself; a placed unit in the
+ * game (not dying, {@link Unit#isInGame()}) with an owner that the local player sees may be selected; the local player's own units join a
+ * multiple selection (any unit for an observer without local player); units are of one kind when they have the same owner and type. Every key
+ * is {@code 0}, so a full selection keeps its units.
  */
 public final class StandardSelectionRules implements SelectionRules<Unit> {
     private final @NotNull GameView view;
@@ -35,7 +36,7 @@ public final class StandardSelectionRules implements SelectionRules<Unit> {
     }
 
     /**
-     * Tells whether the local player may select a unit at all: the unit is placed, has an owner and the local player sees it.
+     * Tells whether the local player may select a unit at all: the unit is in the game and placed, has an owner and the local player sees it.
      *
      * @param unit the unit
      * @return {@code true} if the unit may be selected, {@code false} otherwise
@@ -45,7 +46,7 @@ public final class StandardSelectionRules implements SelectionRules<Unit> {
         UnitView unitView = this.view.getUnitView(unit);
         Player player = this.view.getLocalPlayer();
 
-        return unitView.isPlaced() && unitView.getOwner() != null && (player == null || this.view.isUnitVisible(player, unit));
+        return unit.isInGame() && unitView.isPlaced() && unitView.getOwner() != null && (player == null || this.view.isUnitVisible(player, unit));
     }
 
     /**

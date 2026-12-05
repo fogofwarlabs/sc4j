@@ -2,86 +2,50 @@ package org.fogofwarlabs.sc4j.beaconlink.client;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.log.Logger;
-import org.fogofwarlabs.sc4j.beaconlink.channel.EphemeralKeyPair;
-import org.fogofwarlabs.sc4j.beaconlink.channel.WhisperSealUtils;
+import org.fogofwarlabs.sc4j.beaconlink.api.LinkPlayer;
+import org.fogofwarlabs.sc4j.beaconlink.api.community.*;
 import org.fogofwarlabs.sc4j.beaconlink.peer.limit.RateLimiter;
-import org.fogofwarlabs.sc4j.beaconlink.protocol.community.*;
-import org.fogofwarlabs.sc4j.beaconlink.protocol.coordinate.NetworkCoordinate;
+import org.fogofwarlabs.sc4j.beaconlink.protocol.community.ChatLineRecord;
+import org.fogofwarlabs.sc4j.beaconlink.protocol.community.PresenceContent;
+import org.fogofwarlabs.sc4j.beaconlink.protocol.community.PresenceRecord;
+import org.fogofwarlabs.sc4j.beaconlink.protocol.community.SignOutRecord;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.identity.IdentityKey;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.identity.PlayerStamp;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.message.*;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.topic.*;
-import org.fogofwarlabs.sc4j.beaconlink.protocol.wire.WireReader;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.wire.WireWriter;
-import org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.BeaconLink;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.LatencyEstimate;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.LinkPlayer;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.community.*;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.net.InetSocketAddress;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.util.*;
 
 /**
  * Runs the community part of a client ({@link CommunitySession}): the signed presence of the client's connection in the topic of the run's
- * mod, in every joined channel and in its player's own topic, the subscriptions to those topics and to the friends' player topics at the
- * client's home nodes (the first registered nodes, at most three), the chat lines it sends and gets, whispers, the account's ignore list and
- * the sign-out of the account's other connections.
+ * mod, in every joined channel and in its player's own topic ({@link OwnPresence}), the subscriptions to those topics and to the friends'
+ * player topics at the client's home nodes (the first registered nodes, at most three; {@link TopicRequests}), the chat lines it sends and
+ * gets, whispers ({@link ClientWhispers}), the account's friends and ignore list ({@link ClientContacts}) and the sign-out of the account's
+ * other connections ({@link PlayerSignOuts}).
  * <p>
  * The home nodes take part in the topics for the client: they publish its records ({@code PUBLISH_RECORD}), push it every new record of a
  * subscribed topic ({@code GOSSIP}) and the IDs of the last records every round ({@code IHAVE}), which the client asks for when it missed
  * them ({@code IWANT}). So a client behind a NAT needs no link to another player's client: the mesh of a topic runs between reachable peers.
  * Every record the client takes is checked first: its topic, its kind, its expiry, its author's signature and stamp; a record seen before is
- * dropped by its ID.
- * <p>
- * A presence is signed again before it expires, at once when its content changes (status, channel, home nodes), and sent to every home node
- * that does not hold it. A chat line goes to every home node; lines over the chat rate wait in a short queue. A whisper goes as one copy to
- * every live connection of the target, each sealed for that connection's whisper key and sent to that connection's home peers from its
- * presence (it never passes the client's own nodes). A left channel and a closing session get a presence that expires at once, so that the
- * others see the connection leave.
+ * dropped by its ID. A chat line goes to every home node; lines over the chat rate wait in a short queue.
  * <p>
  * A player is shown merged over its connections ({@link #getPresence}): online while any connection's presence is live, in the state of
  * the connection that ranks highest ({@link ShownState}). The player's own other connections are followed in its own topic like any player's,
  * and so is a sign-out ({@link SignOutRecord}): one of another connection of the player that names another connection and is dated after
- * this connection started ends this session ({@link BeaconLinkClient#signOut}). A sign-out the session takes in a player topic (its own or a
- * friend's, its own sign-out included) drops at once the presences of the connections it ends ({@link PlayerSignOut}) from every topic and
- * keeps dropping them while it lives, so that neither the friends nor the account's kept connection wait for those presences to expire. The
- * ignore list is the account's shared list (a guest's in memory), read again every ten seconds, so that every process of the account follows
- * the others' changes.
+ * this connection started ends this session ({@link BeaconLinkClient#signOut}). A sign-out the session takes in a player topic drops at once
+ * the presences of the connections it ends from every topic and keeps dropping them while it lives.
  */
-final class ClientCommunity implements CommunitySession, RequestOwner {
+final class ClientCommunity implements CommunitySession {
     private static final @NotNull Logger LOGGER = Logger.of(ClientCommunity.class);
     private static final int MAXIMUM_QUEUED_LINES = 8;
     private static final int SEEN_CAPACITY = 4096;
-    private static final int MAXIMUM_WHISPERS = 16;
-    private static final int WHISPER_SEEN_CAPACITY = 256;
-    private static final long LEAVING_PRESENCE_MILLIS = 5_000L;
-    /**
-     * The lifetime of a sign-out: shorter than the longest a node takes (300 s), longer than half a registration (a connection that missed
-     * the sign-out is refused at its next registration refresh).
-     */
-    private static final long SIGN_OUT_LIFETIME_MILLIS = 240_000L;
-    private static final long RENEW_DIVISOR = 3L;
-    private static final long MILLIS_PER_SECOND = 1000L;
-    private static final long MAXIMUM_SEQUENCE = PresenceRecord.MAXIMUM_SEQUENCE;
-    private static final @NotNull String DIGEST = "SHA-256";
     private static final @NotNull Comparator<@NotNull PlayerPresence> MEMBER_ORDER = Comparator.comparing(PlayerPresence::getTaggedName,
                                                                                                           String.CASE_INSENSITIVE_ORDER);
-
-    /**
-     * Lists what a request of the community part does.
-     */
-    private enum Purpose {
-        SUBSCRIPTION,
-        PRESENCE,
-        LINE,
-        SIGN_OUT
-    }
 
     /**
      * Lists the states a player's merged presence shows, lowest first: of the player's connections, the one whose state ranks highest gives
@@ -97,72 +61,10 @@ final class ClientCommunity implements CommunitySession, RequestOwner {
         private static @NotNull ShownState of(@NotNull PlayerPresence presence) {
             return switch (presence.getStatus()) {
                 case AWAY -> AWAY;
-                case AVAILABLE -> BeaconLink.LAUNCHER_MOD_ID.equals(presence.getModId()) ? IN_LAUNCHER : IN_MOD;
+                case AVAILABLE -> presence.isInLauncher() ? IN_LAUNCHER : IN_MOD;
                 case IN_ROOM -> IN_ROOM;
                 case IN_GAME -> IN_GAME;
             };
-        }
-    }
-
-    /**
-     * Holds a request of the community part: what it does, for which topic, with which presence sequence or chat line, and the node's
-     * registration count of the client when it was sent.
-     */
-    private static final class CommunityRequest {
-        private final @NotNull Purpose purpose;
-        private final @Nullable CommunityTopic topic;
-        private final long sequence;
-        private final @Nullable ChatLineRecord line;
-        private final int registrationCount;
-
-        private CommunityRequest(@NotNull Purpose purpose, @Nullable CommunityTopic topic, long sequence, @Nullable ChatLineRecord line,
-                                 int registrationCount) {
-            this.purpose           = purpose;
-            this.topic             = topic;
-            this.sequence          = sequence;
-            this.line              = line;
-            this.registrationCount = registrationCount;
-        }
-    }
-
-    /**
-     * Holds the newest sign-out of a player the session took and the connections of the player it ended: every connection but the kept one
-     * whose presence is not newer than the sign-out (its sequence, a second, at most the second of the sign-out's timestamp). A presence of
-     * an ended connection stays dropped while the sign-out lives, a newer one too, such as the presence the ended connection sends when it
-     * leaves.
-     */
-    private static final class PlayerSignOut {
-        private final @NotNull SignOutRecord record;
-        private final @NotNull Set<@NotNull Long> endedConnections;
-
-        private PlayerSignOut(@NotNull SignOutRecord record, @Nullable PlayerSignOut previous) {
-            this.record           = record;
-            this.endedConnections = new HashSet<>();
-
-            if (previous != null) {
-                this.endedConnections.addAll(previous.endedConnections);
-                this.endedConnections.remove(record.getKeptConnection());
-            }
-        }
-
-        /**
-         * Checks whether the sign-out ends the connection of a presence of its player; a presence not newer than the sign-out marks its
-         * connection ended.
-         */
-        private boolean ends(@NotNull PresenceRecord presence) {
-            long connection = presence.getConnection();
-
-            if (connection == this.record.getKeptConnection()) {
-                return false;
-            }
-
-            if (presence.getSequence() <= this.record.getTimestampMillis() / MILLIS_PER_SECOND) {
-                this.endedConnections.add(connection);
-
-                return true;
-            }
-
-            return this.endedConnections.contains(connection);
         }
     }
 
@@ -181,38 +83,10 @@ final class ClientCommunity implements CommunitySession, RequestOwner {
         }
     }
 
-    private static byte @NotNull [] createIdentityDigest(@NotNull BeaconLinkClient client) {
-        try {
-            byte[] digest = MessageDigest.getInstance(DIGEST).digest(client.getFingerprint().getBytes());
-
-            return Arrays.copyOf(digest, PresenceContent.IDENTITY_DIGEST_LENGTH);
-        } catch (NoSuchAlgorithmException exception) {
-            throw Exceptions.newIllegalStateException(exception, "The JDK has no {0} digest.", DIGEST);
-        }
-    }
-
     private static @NotNull ChatLine toChatLine(@NotNull ChatLineRecord line) {
         ChatLineKind kind = line.isEmote() ? ChatLineKind.EMOTE : ChatLineKind.SAY;
 
         return new ChatLine(LinkPlayer.of(line.getAuthor().getBytes()), line.getDisplayName(), kind, line.getText(), line.getTimestampMillis());
-    }
-
-    private static @NotNull PlayerStatus toPlayerStatus(@NotNull PresenceStatus status) {
-        return switch (status) {
-            case AVAILABLE -> PlayerStatus.AVAILABLE;
-            case AWAY -> PlayerStatus.AWAY;
-            case IN_ROOM -> PlayerStatus.IN_ROOM;
-            case IN_GAME -> PlayerStatus.IN_GAME;
-        };
-    }
-
-    private static @NotNull PresenceStatus toPresenceStatus(@NotNull PlayerStatus status) {
-        return switch (status) {
-            case AVAILABLE -> PresenceStatus.AVAILABLE;
-            case AWAY -> PresenceStatus.AWAY;
-            case IN_ROOM -> PresenceStatus.IN_ROOM;
-            case IN_GAME -> PresenceStatus.IN_GAME;
-        };
     }
 
     private static void checkText(@NotNull String text) {
@@ -225,31 +99,23 @@ final class ClientCommunity implements CommunitySession, RequestOwner {
 
     private final @NotNull BeaconLinkClient client;
     private final @NotNull PlayerStamp stamp;
-    private final @NotNull EphemeralKeyPair whisperKeys;
-    private final @NotNull SecureRandom keyRandom;
-    private final byte @NotNull [] identityDigest;
+
+    private final @NotNull OwnPresence presence;
+    private final @NotNull ClientContacts contacts;
+    private final @NotNull ClientWhispers whispers;
+    private final @NotNull PlayerSignOuts signOuts;
+    private final @NotNull TopicRequests topicRequests;
 
     private final @NotNull LinkedHashMap<@NotNull TopicKey, @NotNull CommunityTopic> topics;
     private final @NotNull List<@NotNull ClientChatChannel> channels;
-    private final @NotNull List<@NotNull IdentityKey> friends;
-    private final @NotNull Set<@NotNull IdentityKey> ignored;
+
     private final @NotNull List<@NotNull CommunityListener> listeners;
-    private final @NotNull Map<@NotNull Long, @NotNull CommunityRequest> requests;
+
     private final @NotNull LinkedHashMap<@NotNull RecordId, @NotNull Long> seen;
+
     private final @NotNull RateLimiter<@NotNull IdentityKey> chatLimits;
     private final @NotNull Deque<@NotNull QueuedLine> queuedLines;
-    private final @NotNull List<@NotNull ClientWhisper> whispers;
-    private final @NotNull LinkedHashMap<@NotNull String, @NotNull Long> seenWhispers;
-    private final @NotNull Map<@NotNull IdentityKey, @NotNull PlayerSignOut> playerSignOuts;
-
-    private @NotNull PresenceStatus status;
-    private @NotNull String awayText;
-    private boolean appearOffline;
-    private @Nullable PresenceContent content;
-    private long presenceSequence;
-    private long presenceRefreshMillis;
     private long lineSequence;
-    private @Nullable SignOutRecord signOut;
 
     /**
      * Creates a {@link ClientCommunity} instance: the client takes part in its mod's topic and its own player topic, and follows the friends
@@ -263,45 +129,32 @@ final class ClientCommunity implements CommunitySession, RequestOwner {
      */
     ClientCommunity(@NotNull BeaconLinkClient client, @NotNull PlayerStamp stamp, @NotNull SecureRandom keyRandom,
                     @NotNull List<@NotNull IdentityKey> friends, @NotNull List<@NotNull IdentityKey> ignored) {
-        this.client         = client;
-        this.stamp          = stamp;
-        this.whisperKeys    = EphemeralKeyPair.generate(keyRandom);
-        this.keyRandom      = keyRandom;
-        this.identityDigest = createIdentityDigest(client);
+        this.client = client;
+        this.stamp  = stamp;
 
-        this.topics         = new LinkedHashMap<>();
-        this.channels       = new ArrayList<>();
-        this.friends        = new ArrayList<>();
-        this.ignored        = new LinkedHashSet<>(ignored);
-        this.listeners      = new ArrayList<>();
-        this.requests       = new HashMap<>();
-        this.seen           = new LinkedHashMap<>();
-        this.chatLimits     = new RateLimiter<>(1, client.getConfiguration().getChatBurst(), client.getConfiguration().getChatRate());
-        this.queuedLines    = new ArrayDeque<>();
-        this.whispers       = new ArrayList<>();
-        this.seenWhispers   = new LinkedHashMap<>();
-        this.playerSignOuts = new HashMap<>();
+        this.presence      = new OwnPresence(client, stamp);
+        this.contacts      = new ClientContacts(client, this, ignored);
+        this.whispers      = new ClientWhispers(client, this, keyRandom);
+        this.signOuts      = new PlayerSignOuts(client);
+        this.topicRequests = new TopicRequests(client, this);
 
-        this.status                = PresenceStatus.AVAILABLE;
-        this.awayText              = "";
-        this.appearOffline         = false;
-        this.content               = null;
-        this.presenceSequence      = 0L;
-        this.presenceRefreshMillis = Long.MIN_VALUE;
-        this.lineSequence          = 0L;
-        this.signOut               = null;
+        this.topics   = new LinkedHashMap<>();
+        this.channels = new ArrayList<>();
+
+        this.listeners = new ArrayList<>();
+
+        this.seen = new LinkedHashMap<>();
+
+        this.chatLimits   = new RateLimiter<>(1, client.getConfiguration().getChatBurst(), client.getConfiguration().getChatRate());
+        this.queuedLines  = new ArrayDeque<>();
+        this.lineSequence = 0L;
 
         this.addTopic(new CommunityTopic(client.getTopic(), CommunityTopic.Role.MOD, null));
         this.addTopic(new CommunityTopic(TopicKey.ofPlayer(client.getKey()), CommunityTopic.Role.OWN_PLAYER, null));
 
         for (IdentityKey friend : friends) {
-            this.followFriend(friend);
+            this.contacts.follow(friend);
         }
-    }
-
-    private void addTopic(@NotNull CommunityTopic topic) {
-        this.topics.put(topic.getTopic(), topic);
-        this.presenceRefreshMillis = Long.MIN_VALUE;
     }
 
     /**
@@ -314,8 +167,8 @@ final class ClientCommunity implements CommunitySession, RequestOwner {
     public @NotNull PlayerPresence getSelf() {
         int devices = 1;
 
-        for (PresenceRecord presence : this.collectPresences(this.client.getKey(), this.client.getEpochMillis())) {
-            if (presence.getConnection() != this.client.getConnection()) {
+        for (PresenceRecord record : this.collectPresences(this.client.getKey(), this.client.getEpochMillis())) {
+            if (record.getConnection() != this.client.getConnection()) {
                 devices++;
             }
         }
@@ -324,12 +177,7 @@ final class ClientCommunity implements CommunitySession, RequestOwner {
     }
 
     private @NotNull PlayerPresence createOwnPresence(int deviceCount) {
-        ModIdentity identity = this.client.getIdentity();
-        String channel = this.channels.isEmpty() ? null : this.channels.getFirst().getName();
-
-        return new PlayerPresence(this.client.getParticipant().getPlayer(), this.client.getDisplayName(), identity.getModId(),
-                                  identity.getModVersion().toString(), true, toPlayerStatus(this.status), this.awayText, channel,
-                                  LatencyEstimate.UNKNOWN, deviceCount);
+        return this.presence.createPlayerPresence(this.channels.isEmpty() ? null : this.channels.getFirst().getName(), deviceCount);
     }
 
     /**
@@ -360,14 +208,14 @@ final class ClientCommunity implements CommunitySession, RequestOwner {
         }
 
         for (CommunityTopic topic : this.topics.values()) {
-            for (PresenceRecord presence : topic.getPresences(nowMillis)) {
-                String channel = presence.getContent().getChannel();
+            for (PresenceRecord record : topic.getPresences(nowMillis)) {
+                String channel = record.getContent().getChannel();
 
                 if (!channel.isEmpty()) {
                     String key = channel.toLowerCase(Locale.ROOT);
 
                     names.putIfAbsent(key, channel);
-                    members.computeIfAbsent(key, ignored -> new HashSet<>()).add(presence.getAuthor());
+                    members.computeIfAbsent(key, ignored -> new HashSet<>()).add(record.getAuthor());
                 }
             }
         }
@@ -406,9 +254,9 @@ final class ClientCommunity implements CommunitySession, RequestOwner {
             devices.add(this.createOwnPresence(1));
         }
 
-        for (PresenceRecord presence : this.collectPresences(player, nowMillis)) {
-            if (!own || presence.getConnection() != this.client.getConnection()) {
-                devices.add(this.toPlayerPresence(presence));
+        for (PresenceRecord record : this.collectPresences(player, nowMillis)) {
+            if (!own || record.getConnection() != this.client.getConnection()) {
+                devices.add(this.toPlayerPresence(record));
             }
         }
 
@@ -428,17 +276,29 @@ final class ClientCommunity implements CommunitySession, RequestOwner {
                                   shown.getStatus(), shown.getAwayText(), shown.getChannel(), shown.getLatencyEstimate(), devices.size());
     }
 
+    private @NotNull PlayerPresence toPlayerPresence(@NotNull PresenceRecord record) {
+        PresenceContent content = record.getContent();
+        String channel = content.getChannel();
+        boolean playTogether = Arrays.equals(content.getIdentityDigest(), this.presence.getIdentityDigest());
+
+        return new PlayerPresence(LinkPlayer.of(record.getAuthor().getBytes()), content.getDisplayName(), content.getModId(), content.getModVersion(),
+                                  playTogether, OwnPresence.toPlayerStatus(content.getStatus()), content.getAwayText(),
+                                  channel.isEmpty() ? null : channel, this.client.estimateLatency(content.getCoordinate()), 1);
+    }
+
     /**
      * Collects the newest unexpired presence of every connection of a player over the session's topics.
      *
+     * @param player    the player
+     * @param nowMillis the protocol clock time
      * @return the presences, the highest sequence first
      */
-    private @NotNull List<@NotNull PresenceRecord> collectPresences(@NotNull IdentityKey player, long nowMillis) {
+    @NotNull List<@NotNull PresenceRecord> collectPresences(@NotNull IdentityKey player, long nowMillis) {
         Map<Long, PresenceRecord> newest = new HashMap<>();
 
         for (CommunityTopic topic : this.topics.values()) {
-            for (PresenceRecord presence : topic.findPresences(player, nowMillis)) {
-                newest.merge(presence.getConnection(), presence, (first, second) -> first.getSequence() >= second.getSequence() ? first : second);
+            for (PresenceRecord record : topic.findPresences(player, nowMillis)) {
+                newest.merge(record.getConnection(), record, (first, second) -> first.getSequence() >= second.getSequence() ? first : second);
             }
         }
 
@@ -454,13 +314,7 @@ final class ClientCommunity implements CommunitySession, RequestOwner {
      */
     @Override
     public @NotNull List<@NotNull LinkPlayer> getFriends() {
-        List<LinkPlayer> players = new ArrayList<>(this.friends.size());
-
-        for (IdentityKey friend : this.friends) {
-            players.add(LinkPlayer.of(friend.getBytes()));
-        }
-
-        return players;
+        return this.contacts.getFriends();
     }
 
     /**
@@ -469,7 +323,7 @@ final class ClientCommunity implements CommunitySession, RequestOwner {
      */
     @Override
     public boolean isIgnored(@NotNull LinkPlayer player) {
-        return this.ignored.contains(IdentityKey.of(player.getKey()));
+        return this.contacts.isIgnored(IdentityKey.of(player.getKey()));
     }
 
     /**
@@ -477,13 +331,24 @@ final class ClientCommunity implements CommunitySession, RequestOwner {
      */
     @Override
     public @NotNull List<@NotNull LinkPlayer> getIgnored() {
-        List<LinkPlayer> players = new ArrayList<>(this.ignored.size());
+        return this.contacts.getIgnored();
+    }
 
-        for (IdentityKey player : this.ignored) {
-            players.add(LinkPlayer.of(player.getBytes()));
-        }
+    /**
+     * @return the friends and the ignore list of the account
+     */
+    @NotNull ClientContacts getContacts() {
+        return this.contacts;
+    }
 
-        return players;
+    /**
+     * Checks whether a topic is one the session takes part in now, not one it left.
+     *
+     * @param topic the topic
+     * @return {@code true} if the session takes part in the topic, {@code false} otherwise
+     */
+    boolean isCurrent(@NotNull CommunityTopic topic) {
+        return this.topics.get(topic.getTopic()) == topic;
     }
 
     /**
@@ -499,11 +364,11 @@ final class ClientCommunity implements CommunitySession, RequestOwner {
         List<PlayerPresence> members = new ArrayList<>();
         boolean self = false;
 
-        for (PresenceRecord presence : topic.getPresences(nowMillis)) {
-            if (presence.getAuthor().equals(this.client.getKey())) {
+        for (PresenceRecord record : topic.getPresences(nowMillis)) {
+            if (record.getAuthor().equals(this.client.getKey())) {
                 self = true;
             } else {
-                players.add(presence.getAuthor());
+                players.add(record.getAuthor());
             }
         }
 
@@ -534,7 +399,7 @@ final class ClientCommunity implements CommunitySession, RequestOwner {
         List<ChatLine> lines = new ArrayList<>();
 
         for (ChatLineRecord line : topic.getLines()) {
-            if (!this.ignored.contains(line.getAuthor())) {
+            if (!this.contacts.isIgnored(line.getAuthor())) {
                 lines.add(toChatLine(line));
             }
         }
@@ -542,16 +407,25 @@ final class ClientCommunity implements CommunitySession, RequestOwner {
         return lines;
     }
 
-    private @NotNull PlayerPresence toPlayerPresence(@NotNull PresenceRecord presence) {
-        PresenceContent presenceContent = presence.getContent();
-        String channel = presenceContent.getChannel();
 
-        return new PlayerPresence(LinkPlayer.of(presence.getAuthor().getBytes()), presenceContent.getDisplayName(), presenceContent.getModId(),
-                                  presenceContent.getModVersion(), Arrays.equals(presenceContent.getIdentityDigest(), this.identityDigest),
-                                  toPlayerStatus(presenceContent.getStatus()), presenceContent.getAwayText(), channel.isEmpty() ? null : channel,
-                                  this.client.estimateLatency(presenceContent.getCoordinate()), 1);
+    /**
+     * Takes part in a topic: the presence is signed into it with the next update.
+     *
+     * @param topic the topic
+     */
+    void addTopic(@NotNull CommunityTopic topic) {
+        this.topics.put(topic.getTopic(), topic);
+        this.presence.markChanged();
     }
 
+    /**
+     * Stops taking part in a topic, without a leaving presence.
+     *
+     * @param key the topic's key
+     */
+    void removeTopic(@NotNull TopicKey key) {
+        this.topics.remove(key);
+    }
 
     /**
      * Joins a channel, or returns the channel the session already takes part in under that name (names that differ in case or white space
@@ -597,26 +471,10 @@ final class ClientCommunity implements CommunitySession, RequestOwner {
 
         this.channels.remove(channel);
         this.queuedLines.removeIf(queued -> queued.channel == channel);
-        this.leaveTopic(topic);
+        this.presence.leave(topic);
         this.topics.remove(topic.getTopic());
-        this.presenceRefreshMillis = Long.MIN_VALUE;
+        this.presence.markChanged();
         LOGGER.info("BEACON.LINK: left the channel {0}", channel.getName());
-    }
-
-    private void leaveTopic(@NotNull CommunityTopic topic) {
-        PresenceContent current = this.content;
-
-        if (current == null || topic.getOwnPresence() == null) {
-            return;
-        }
-
-        long nowMillis = this.client.getEpochMillis();
-        PresenceRecord leaving = PresenceRecord.sign(this.client.getKeyPair(), this.stamp, topic.getTopic(), this.client.getConnection(),
-                                                     this.nextPresenceSequence(nowMillis), nowMillis + LEAVING_PRESENCE_MILLIS, current);
-
-        for (NodeSession node : this.client.getHomeNodes()) {
-            this.client.sendOnce(node, new PublishRecordMessage(leaving), false);
-        }
     }
 
     /**
@@ -626,7 +484,7 @@ final class ClientCommunity implements CommunitySession, RequestOwner {
      */
     @Override
     public void setStatus(@NotNull PlayerStatus status) {
-        this.status = toPresenceStatus(status);
+        this.presence.setStatus(status);
     }
 
     /**
@@ -637,13 +495,7 @@ final class ClientCommunity implements CommunitySession, RequestOwner {
      */
     @Override
     public void setAwayText(@NotNull String text) {
-        String limited = text;
-
-        while (WireWriter.getTextLength(limited) > MAXIMUM_AWAY_TEXT_LENGTH) {
-            limited = limited.substring(0, limited.offsetByCodePoints(limited.length(), -1));
-        }
-
-        this.awayText = limited;
+        this.presence.setAwayText(text);
     }
 
     /**
@@ -654,15 +506,7 @@ final class ClientCommunity implements CommunitySession, RequestOwner {
      */
     @Override
     public void setAppearOffline(boolean offline) {
-        if (offline && !this.appearOffline) {
-            for (CommunityTopic topic : this.topics.values()) {
-                this.leaveTopic(topic);
-                topic.setOwnPresence(null);
-            }
-        }
-
-        this.appearOffline         = offline;
-        this.presenceRefreshMillis = Long.MIN_VALUE;
+        this.presence.setAppearOffline(offline, this.topics.values());
     }
 
     /**
@@ -676,40 +520,9 @@ final class ClientCommunity implements CommunitySession, RequestOwner {
      */
     @Override
     public @NotNull Whisper whisper(@NotNull LinkPlayer player, @NotNull String text) {
-        IdentityKey target = IdentityKey.of(player.getKey());
-        long nowMillis = this.client.getEpochMillis();
-
         checkText(text);
 
-        if (target.equals(this.client.getKey())) {
-            throw Exceptions.newIllegalArgumentException("The session cannot whisper to itself.");
-        }
-
-        List<PresenceRecord> connections = this.collectPresences(target, nowMillis);
-        String name = connections.isEmpty() ? "" : connections.getFirst().getContent().getDisplayName();
-        Whisper whisper = new Whisper(player, name, false, text, nowMillis);
-        WireWriter plaintext = new WireWriter(Long.BYTES + 1 + ChatLineRecord.MAXIMUM_TEXT_LENGTH);
-        List<ClientWhisper.Copy> copies = new ArrayList<>(connections.size());
-
-        plaintext.writeInt64(nowMillis);
-        plaintext.writeText(text, ChatLineRecord.MAXIMUM_TEXT_LENGTH);
-
-        for (PresenceRecord presence : connections) {
-            SealedMessage sealed = WhisperSealUtils.seal(this.keyRandom, this.client.getKey(), target, presence.getConnection(),
-                                                         presence.getContent().getWhisperKey(), plaintext.toByteArray());
-
-            if (sealed != null) {
-                copies.add(new ClientWhisper.Copy(sealed, presence.getContent().getHomePeers()));
-            }
-        }
-
-        if (this.whispers.size() >= MAXIMUM_WHISPERS) {
-            this.whispers.removeFirst();
-        }
-
-        this.whispers.add(new ClientWhisper(whisper, copies, this.client.getConfiguration().getRequestAttempts(), nowMillis));
-
-        return whisper;
+        return this.whispers.send(player, text);
     }
 
     /**
@@ -721,14 +534,7 @@ final class ClientCommunity implements CommunitySession, RequestOwner {
      */
     @Override
     public void ignore(@NotNull LinkPlayer player) {
-        IdentityKey ignoredPlayer = IdentityKey.of(player.getKey());
-        ClientSetup setup = this.client.getSetup();
-
-        this.ignored.add(ignoredPlayer);
-
-        if (setup != null) {
-            setup.addIgnored(ignoredPlayer, this.client.getClock().getEpochMillis());
-        }
+        this.contacts.ignore(player);
     }
 
     /**
@@ -738,26 +544,7 @@ final class ClientCommunity implements CommunitySession, RequestOwner {
      */
     @Override
     public void unignore(@NotNull LinkPlayer player) {
-        IdentityKey ignoredPlayer = IdentityKey.of(player.getKey());
-        ClientSetup setup = this.client.getSetup();
-
-        this.ignored.remove(ignoredPlayer);
-
-        if (setup != null) {
-            setup.removeIgnored(ignoredPlayer, this.client.getClock().getEpochMillis());
-        }
-    }
-
-    /**
-     * Follows the players the account's other processes ignored or stopped ignoring in the shared ignore list since it was last read.
-     */
-    private void followStoredIgnored(long nowMillis) {
-        ClientSetup setup = this.client.getSetup();
-
-        if (setup != null && setup.reloadIgnoredWhenDue(nowMillis)) {
-            this.ignored.clear();
-            this.ignored.addAll(setup.readIgnored());
-        }
+        this.contacts.unignore(player);
     }
 
     /**
@@ -766,13 +553,8 @@ final class ClientCommunity implements CommunitySession, RequestOwner {
      */
     void signOutOtherDevices() {
         long nowMillis = this.client.getEpochMillis();
-        SignOutRecord previous = this.signOut;
-        long sequence = Math.min(SignOutRecord.MAXIMUM_SEQUENCE, Math.max(previous == null ? 0L : previous.getSequence() + 1L,
-                                                                          nowMillis / MILLIS_PER_SECOND));
 
-        this.signOut = SignOutRecord.sign(this.client.getKeyPair(), this.client.getConnection(), sequence, nowMillis,
-                                          nowMillis + SIGN_OUT_LIFETIME_MILLIS);
-        this.takeSignOut(this.signOut, nowMillis);
+        this.takeSignOut(this.signOuts.signOwn(nowMillis), nowMillis);
         LOGGER.info("BEACON.LINK: signing out the other devices of {0}", this.client.getParticipant());
     }
 
@@ -785,22 +567,7 @@ final class ClientCommunity implements CommunitySession, RequestOwner {
      */
     @Override
     public void addFriend(@NotNull LinkPlayer player) {
-        IdentityKey friend = IdentityKey.of(player.getKey());
-
-        if (friend.equals(this.client.getKey())) {
-            throw Exceptions.newIllegalArgumentException("The session cannot be its own friend.");
-        }
-
-        if (this.friends.contains(friend)) {
-            return;
-        }
-
-        if (this.friends.size() >= MAXIMUM_FRIENDS) {
-            throw Exceptions.newIllegalStateException("The session has {0} friends, the most it may.", MAXIMUM_FRIENDS);
-        }
-
-        this.followFriend(friend);
-        this.storeFriend(friend, true);
+        this.contacts.addFriend(player);
     }
 
     /**
@@ -810,58 +577,7 @@ final class ClientCommunity implements CommunitySession, RequestOwner {
      */
     @Override
     public void removeFriend(@NotNull LinkPlayer player) {
-        IdentityKey friend = IdentityKey.of(player.getKey());
-
-        if (this.friends.remove(friend)) {
-            this.topics.remove(TopicKey.ofPlayer(friend));
-            this.storeFriend(friend, false);
-        }
-    }
-
-    private void followFriend(@NotNull IdentityKey friend) {
-        if (this.friends.size() < MAXIMUM_FRIENDS && !friend.equals(this.client.getKey()) && !this.friends.contains(friend)) {
-            this.friends.add(friend);
-            this.addTopic(new CommunityTopic(TopicKey.ofPlayer(friend), CommunityTopic.Role.FRIEND, null));
-        }
-    }
-
-    private void storeFriend(@NotNull IdentityKey friend, boolean added) {
-        ClientSetup setup = this.client.getSetup();
-        long nowMillis = this.client.getClock().getEpochMillis();
-
-        if (setup == null) {
-            return;
-        }
-
-        if (added) {
-            setup.addFriend(friend, nowMillis);
-        } else {
-            setup.removeFriend(friend, nowMillis);
-        }
-    }
-
-    /**
-     * Follows the friends the account's other processes added or removed in the shared friend list since it was last read.
-     */
-    private void followStoredFriends(long nowMillis) {
-        ClientSetup setup = this.client.getSetup();
-
-        if (setup == null || !setup.reloadFriendsWhenDue(nowMillis)) {
-            return;
-        }
-
-        List<IdentityKey> stored = setup.readFriends();
-
-        for (IdentityKey friend : List.copyOf(this.friends)) {
-            if (!stored.contains(friend)) {
-                this.friends.remove(friend);
-                this.topics.remove(TopicKey.ofPlayer(friend));
-            }
-        }
-
-        for (IdentityKey friend : stored) {
-            this.followFriend(friend);
-        }
+        this.contacts.removeFriend(player);
     }
 
     /**
@@ -929,15 +645,9 @@ final class ClientCommunity implements CommunitySession, RequestOwner {
             this.fireLine(channel, line);
         }
 
-        for (NodeSession node : this.client.getHomeNodes()) {
-            this.sendLine(topic, node, line);
+        for (NodeSession node : this.client.getNodeSessions().getHomeNodes()) {
+            this.topicRequests.sendLine(topic, node, line);
         }
-    }
-
-    private void sendLine(@NotNull CommunityTopic topic, @NotNull NodeSession node, @NotNull ChatLineRecord line) {
-        long request = this.client.sendRequest(node, new PublishRecordMessage(line), false, this);
-
-        this.requests.put(request, new CommunityRequest(Purpose.LINE, topic, line.getSequence(), line, node.getRegistrationCount()));
     }
 
     /**
@@ -947,8 +657,7 @@ final class ClientCommunity implements CommunitySession, RequestOwner {
      * @param nowMillis the protocol clock time
      */
     void maintain(long nowMillis) {
-        this.followStoredFriends(nowMillis);
-        this.followStoredIgnored(nowMillis);
+        this.contacts.followStored(nowMillis);
 
         while (!this.queuedLines.isEmpty() && this.chatLimits.tryAcquire(this.client.getKey(), nowMillis)) {
             QueuedLine queued = this.queuedLines.removeFirst();
@@ -956,13 +665,15 @@ final class ClientCommunity implements CommunitySession, RequestOwner {
             this.publishLine(queued.channel, queued.text, queued.emote, nowMillis);
         }
 
-        List<NodeSession> homeNodes = this.client.getHomeNodes();
+        List<NodeSession> homeNodes = this.client.getNodeSessions().getHomeNodes();
+        String channel = this.channels.isEmpty() ? "" : this.channels.getFirst().getName();
+        SignOutRecord ownSignOut = this.signOuts.getOwn();
 
-        this.updatePresence(homeNodes, nowMillis);
+        this.presence.update(homeNodes, this.topics.values(), channel, this.whispers.getPublicKey(), nowMillis);
 
         for (CommunityTopic topic : List.copyOf(this.topics.values())) {
             for (NodeSession node : homeNodes) {
-                this.maintainAtNode(topic, node, nowMillis);
+                this.topicRequests.maintain(topic, node, ownSignOut, nowMillis);
             }
 
             if (topic.removeExpired(nowMillis) && topic.getRole() == CommunityTopic.Role.CHANNEL) {
@@ -970,189 +681,10 @@ final class ClientCommunity implements CommunitySession, RequestOwner {
             }
         }
 
-        for (ClientWhisper whisper : List.copyOf(this.whispers)) {
-            whisper.maintain(this.client, nowMillis);
-
-            WhisperResult result = whisper.takeResult();
-
-            if (result != null) {
-                for (CommunityListener listener : List.copyOf(this.listeners)) {
-                    listener.onWhisperResult(whisper.getWhisper(), result);
-                }
-            }
-        }
-
-        this.whispers.removeIf(ClientWhisper::isFinished);
+        this.whispers.maintain(this.listeners, nowMillis);
 
         this.seen.values().removeIf(expiryMillis -> expiryMillis <= nowMillis);
-        this.playerSignOuts.values().removeIf(known -> known.record.getExpiryMillis() <= nowMillis);
-    }
-
-    private void updatePresence(@NotNull List<@NotNull NodeSession> homeNodes, long nowMillis) {
-        if (this.appearOffline || homeNodes.isEmpty()) {
-            return;
-        }
-
-        List<NodeEndpoint> endpoints = new ArrayList<>(homeNodes.size());
-
-        for (NodeSession node : homeNodes) {
-            NodeEndpoint endpoint = node.getEndpoint();
-
-            if (endpoint != null) {
-                endpoints.add(endpoint);
-            }
-        }
-
-        ModIdentity identity = this.client.getIdentity();
-        String channel = this.channels.isEmpty() ? "" : this.channels.getFirst().getName();
-        PresenceContent previous = this.content;
-        // The coordinate moves with every sample; it is renewed with the presence's refresh only, so that it causes no extra records.
-        NetworkCoordinate coordinate = previous == null || nowMillis >= this.presenceRefreshMillis
-                                       ? this.client.getCoordinates().getSettledCoordinate()
-                                       : previous.getCoordinate();
-        PresenceContent current = new PresenceContent(this.client.getDisplayName(), identity.getModId(), identity.getModVersion().toString(),
-                                                      this.identityDigest, this.status, this.status == PresenceStatus.AWAY ? this.awayText : "",
-                                                      channel, this.whisperKeys.getPublicKey(), endpoints,
-                                                      coordinate);
-
-        if (current.equals(previous) && nowMillis < this.presenceRefreshMillis) {
-            return;
-        }
-
-        long sequence = this.nextPresenceSequence(nowMillis);
-        long expiryMillis = nowMillis + this.client.getConfiguration().getPresenceLifetimeMillis();
-
-        this.content               = current;
-        this.presenceRefreshMillis = nowMillis + this.client.getConfiguration().getPresenceRefreshMillis();
-
-        for (CommunityTopic topic : this.topics.values()) {
-            if (topic.isPublishingPresence()) {
-                topic.setOwnPresence(PresenceRecord.sign(this.client.getKeyPair(), this.stamp, topic.getTopic(), this.client.getConnection(),
-                                                         sequence, expiryMillis, current));
-            }
-        }
-    }
-
-    private long nextPresenceSequence(long nowMillis) {
-        this.presenceSequence = Math.min(MAXIMUM_SEQUENCE, Math.max(this.presenceSequence + 1L, nowMillis / MILLIS_PER_SECOND));
-
-        return this.presenceSequence;
-    }
-
-    private void maintainAtNode(@NotNull CommunityTopic topic, @NotNull NodeSession node, long nowMillis) {
-        CommunityTopic.NodeState state = topic.getNodeState(node);
-        int registrationCount = node.getRegistrationCount();
-
-        if (state.isSubscriptionDue(registrationCount, nowMillis)) {
-            long request = this.client.sendRequest(node, new RecentMessage(topic.getTopic(), state.needsBacklog(registrationCount)), false, this);
-
-            state.startSubscription(request);
-            this.requests.put(request, new CommunityRequest(Purpose.SUBSCRIPTION, topic, 0L, null, registrationCount));
-        }
-
-        PresenceRecord own = topic.getOwnPresence();
-
-        if (own != null && state.isPresenceDue(own.getSequence(), registrationCount)) {
-            long request = this.client.sendRequest(node, new PublishRecordMessage(own), false, this);
-
-            state.startPresence(request);
-            this.requests.put(request, new CommunityRequest(Purpose.PRESENCE, topic, own.getSequence(), null, registrationCount));
-        }
-
-        for (ChatLineRecord line : state.takeHeldLines(registrationCount)) {
-            if (line.getExpiryMillis() > nowMillis) {
-                this.sendLine(topic, node, line);
-            }
-        }
-
-        SignOutRecord ownSignOut = this.signOut;
-
-        if (ownSignOut != null && topic.getRole() == CommunityTopic.Role.OWN_PLAYER && ownSignOut.getExpiryMillis() > nowMillis &&
-            state.isSignOutDue(ownSignOut.getSequence())) {
-            long request = this.client.sendRequest(node, new PublishRecordMessage(ownSignOut), false, this);
-
-            state.startSignOut(request);
-            this.requests.put(request, new CommunityRequest(Purpose.SIGN_OUT, topic, ownSignOut.getSequence(), null, registrationCount));
-        }
-    }
-
-    /**
-     * Called when a node answered a request: the reply came from the node's address, with the node's key, inside the replay window and with
-     * a valid signature.
-     *
-     * @param node      the node
-     * @param reply     the reply; its request number is the request's
-     * @param nowMillis the protocol clock time
-     */
-    @Override
-    public void onReply(@NotNull NodeSession node, @NotNull Envelope reply, long nowMillis) {
-        CommunityRequest request = this.requests.remove(reply.getRequestNumber());
-
-        if (request == null || !(reply.getBody() instanceof ResultMessage result)) {
-            return;
-        }
-
-        if (result.getStatus() == ResultStatus.NOT_REGISTERED) {
-            node.markRegistrationLost(nowMillis);
-        }
-
-        CommunityTopic topic = request.topic;
-
-        if (topic == null || this.topics.get(topic.getTopic()) != topic) {
-            return;
-        }
-
-        CommunityTopic.NodeState state = topic.getNodeState(node);
-        boolean accepted = result.getStatus() == ResultStatus.ACCEPTED || result.getStatus() == ResultStatus.STALE;
-
-        switch (request.purpose) {
-            case SUBSCRIPTION -> {
-                long lifetimeMillis = result.getValue() * MILLIS_PER_SECOND;
-
-                state.finishSubscription(accepted ? node.getRegistrationCount() : -1,
-                                         nowMillis + (accepted && lifetimeMillis > 0L ? lifetimeMillis / RENEW_DIVISOR
-                                                                                      : this.client.getConfiguration().getRetryMillis()));
-            }
-            case PRESENCE -> state.finishPresence(accepted ? request.sequence : CommunityTopic.NOT_PUBLISHED, node.getRegistrationCount());
-            case SIGN_OUT -> state.finishSignOut(accepted ? request.sequence : CommunityTopic.NOT_PUBLISHED);
-            case LINE -> {
-                ChatLineRecord line = request.line;
-
-                // A node that lost the registration takes the line again once it registered the client anew, so that no line is lost.
-                if (result.getStatus() == ResultStatus.NOT_REGISTERED && line != null) {
-                    state.holdLine(line, request.registrationCount);
-                } else if (!accepted) {
-                    LOGGER.debug("BEACON.LINK: node {0} refused a chat line: {1}", node, result.getStatus());
-                }
-            }
-        }
-    }
-
-    /**
-     * Called when a node did not answer a request after every attempt, or answered with another key than the expected one.
-     *
-     * @param node          the node
-     * @param requestNumber the request number
-     * @param nowMillis     the protocol clock time
-     */
-    @Override
-    public void onNoAnswer(@NotNull NodeSession node, long requestNumber, long nowMillis) {
-        CommunityRequest request = this.requests.remove(requestNumber);
-        CommunityTopic topic = request == null ? null : request.topic;
-
-        if (topic == null || this.topics.get(topic.getTopic()) != topic) {
-            return;
-        }
-
-        CommunityTopic.NodeState state = topic.getNodeState(node);
-
-        if (request.purpose == Purpose.SUBSCRIPTION && state.getSubscribeRequest() == requestNumber) {
-            state.finishSubscription(-1, nowMillis);
-        } else if (request.purpose == Purpose.PRESENCE && state.getPresenceRequest() == requestNumber) {
-            state.finishPresence(CommunityTopic.NOT_PUBLISHED, -1);
-        } else if (request.purpose == Purpose.SIGN_OUT && state.getSignOutRequest() == requestNumber) {
-            state.finishSignOut(CommunityTopic.NOT_PUBLISHED);
-        }
+        this.signOuts.removeExpired(nowMillis);
     }
 
     /**
@@ -1187,8 +719,9 @@ final class ClientCommunity implements CommunitySession, RequestOwner {
             this.markSeen(record);
 
             switch (record) {
-                case PresenceRecord presence -> {
-                    if (!this.isEnded(presence, nowMillis) && topic.offerPresence(presence) && topic.getRole() == CommunityTopic.Role.CHANNEL) {
+                case PresenceRecord presenceRecord -> {
+                    if (!this.signOuts.isEnded(presenceRecord, nowMillis) && topic.offerPresence(presenceRecord) &&
+                        topic.getRole() == CommunityTopic.Role.CHANNEL) {
                         this.fireMembersChanged(topic);
                     }
                 }
@@ -1223,32 +756,16 @@ final class ClientCommunity implements CommunitySession, RequestOwner {
      * ends from every topic.
      */
     private void takeSignOut(@NotNull SignOutRecord record, long nowMillis) {
-        PlayerSignOut known = this.playerSignOuts.get(record.getAuthor());
-
-        if (known != null && known.record.getSequence() >= record.getSequence()) {
+        if (!this.signOuts.take(record)) {
             return;
         }
 
-        this.playerSignOuts.put(record.getAuthor(), new PlayerSignOut(record, known));
-
         for (CommunityTopic topic : this.topics.values()) {
-            if (topic.removePresences(record.getAuthor(), presence -> this.isEnded(presence, nowMillis)) &&
+            if (topic.removePresences(record.getAuthor(), presenceRecord -> this.signOuts.isEnded(presenceRecord, nowMillis)) &&
                 topic.getRole() == CommunityTopic.Role.CHANNEL) {
                 this.fireMembersChanged(topic);
             }
         }
-    }
-
-    /**
-     * Checks whether a live sign-out the session took ends the connection of a presence; this session's own connection is never ended here
-     * (a sign-out that ends it ends the session).
-     */
-    private boolean isEnded(@NotNull PresenceRecord presence, long nowMillis) {
-        PlayerSignOut known = this.playerSignOuts.get(presence.getAuthor());
-
-        return known != null && known.record.getExpiryMillis() > nowMillis &&
-               !(presence.getConnection() == this.client.getConnection() && presence.getAuthor().equals(this.client.getKey())) &&
-               known.ends(presence);
     }
 
     private boolean isValid(@NotNull CommunityTopic topic, @NotNull TopicRecord record, long nowMillis) {
@@ -1261,8 +778,8 @@ final class ClientCommunity implements CommunitySession, RequestOwner {
         }
 
         return switch (record) {
-            case PresenceRecord presence -> presence.getStamp().isValid(this.client.getConfiguration().getStampDifficulty()) &&
-                                            record.isSignatureValid();
+            case PresenceRecord presenceRecord -> presenceRecord.getStamp().isValid(this.client.getConfiguration().getStampDifficulty()) &&
+                                                  record.isSignatureValid();
             case ChatLineRecord line -> topic.getTopic().getKind() == TopicKind.CHANNEL &&
                                         line.getTimestampMillis() - nowMillis <= BeaconLinkClient.REPLAY_WINDOW_MILLIS &&
                                         line.getStamp().isValid(this.client.getConfiguration().getStampDifficulty()) && record.isSignatureValid();
@@ -1302,7 +819,7 @@ final class ClientCommunity implements CommunitySession, RequestOwner {
         }
 
         if (!missing.isEmpty()) {
-            this.client.sendOnce(node, new IWantMessage(have.getTopic(), missing), false);
+            this.client.getRequests().sendOnce(node, new IWantMessage(have.getTopic(), missing), false);
         }
     }
 
@@ -1315,47 +832,7 @@ final class ClientCommunity implements CommunitySession, RequestOwner {
      * @return {@code true} if the whisper was opened, {@code false} otherwise (it could not be)
      */
     boolean handleSealed(@NotNull IdentityKey sender, @NotNull SealedMessage sealed) {
-        byte[] plaintext = sealed.getTargetConnection() == this.client.getConnection()
-                           ? WhisperSealUtils.open(this.whisperKeys, sender, this.client.getKey(), sealed)
-                           : null;
-
-        if (plaintext == null) {
-            return false;
-        }
-
-        WireReader reader = new WireReader(plaintext, 0, plaintext.length);
-        long timestampMillis = reader.readInt64();
-        String text = reader.readText(ChatLineRecord.MAXIMUM_TEXT_LENGTH);
-
-        if (!reader.isComplete() || text.isEmpty()) {
-            return false;
-        }
-
-        String seenKey = sender + "/" + HexFormat.of().formatHex(sealed.getEphemeralKey());
-
-        if (this.seenWhispers.containsKey(seenKey)) {
-            return true;
-        }
-
-        if (this.seenWhispers.size() >= WHISPER_SEEN_CAPACITY) {
-            this.seenWhispers.remove(this.seenWhispers.keySet().iterator().next());
-        }
-
-        this.seenWhispers.put(seenKey, timestampMillis);
-
-        if (this.ignored.contains(sender)) {
-            return true;
-        }
-
-        List<PresenceRecord> connections = this.collectPresences(sender, this.client.getEpochMillis());
-        String name = connections.isEmpty() ? "" : connections.getFirst().getContent().getDisplayName();
-        Whisper whisper = new Whisper(LinkPlayer.of(sender.getBytes()), name, true, text, timestampMillis);
-
-        for (CommunityListener listener : List.copyOf(this.listeners)) {
-            listener.onWhisper(whisper);
-        }
-
-        return true;
+        return this.whispers.handleSealed(sender, sealed, this.listeners);
     }
 
     /**
@@ -1366,18 +843,7 @@ final class ClientCommunity implements CommunitySession, RequestOwner {
      * @return {@code true} if the reply answers a whisper's request from that home peer with that peer's key, {@code false} otherwise
      */
     boolean handleWhisperReply(@NotNull Envelope reply, @NotNull InetSocketAddress source) {
-        for (ClientWhisper whisper : this.whispers) {
-            NodeEndpoint homePeer = whisper.findRequest(reply.getRequestNumber());
-
-            if (homePeer != null && homePeer.getAddress().equals(source) && homePeer.getKey().equals(reply.getSender()) &&
-                reply.getBody() instanceof ResultMessage result && reply.isSignatureValid()) {
-                whisper.handleAnswer(reply.getRequestNumber(), result.getStatus() == ResultStatus.DELIVERED);
-
-                return true;
-            }
-        }
-
-        return false;
+        return this.whispers.handleWhisperReply(reply, source);
     }
 
     /**
@@ -1388,15 +854,7 @@ final class ClientCommunity implements CommunitySession, RequestOwner {
      * @return {@code true} if a whisper sent a request with the reply's number to the source address, {@code false} otherwise
      */
     boolean isWhisperReply(@NotNull Envelope reply, @NotNull InetSocketAddress source) {
-        for (ClientWhisper whisper : this.whispers) {
-            NodeEndpoint homePeer = whisper.findRequest(reply.getRequestNumber());
-
-            if (homePeer != null && homePeer.getAddress().equals(source)) {
-                return true;
-            }
-        }
-
-        return false;
+        return this.whispers.isWhisperReply(reply, source);
     }
 
     private @Nullable ClientChatChannel findChannel(@NotNull CommunityTopic topic) {
@@ -1410,7 +868,7 @@ final class ClientCommunity implements CommunitySession, RequestOwner {
     }
 
     private void fireLine(@NotNull ClientChatChannel channel, @NotNull ChatLineRecord line) {
-        if (this.ignored.contains(line.getAuthor())) {
+        if (this.contacts.isIgnored(line.getAuthor())) {
             return;
         }
 
@@ -1436,7 +894,7 @@ final class ClientCommunity implements CommunitySession, RequestOwner {
      */
     void close() {
         for (CommunityTopic topic : this.topics.values()) {
-            this.leaveTopic(topic);
+            this.presence.leave(topic);
         }
 
         this.topics.clear();

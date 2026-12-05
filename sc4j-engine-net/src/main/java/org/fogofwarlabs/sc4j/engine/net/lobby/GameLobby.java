@@ -1,22 +1,39 @@
 package org.fogofwarlabs.sc4j.engine.net.lobby;
 
+import org.fogofwarlabs.sc4j.net.GameNetwork;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.io.Closeable;
+import java.io.IOException;
 import java.util.List;
 
 /**
- * Reads the room of a network game at this machine before the game starts: whether this machine hosts it, the room's state and its members.
- * The engine's room is the {@link NetworkLobby}; a mod with its own lobby protocol implements this interface for the views that show a room,
- * and keeps the rest of its protocol (its commands, map transfer, chat and start) to itself.
+ * Holds this machine's part of a room before its game starts, on a {@link GameNetwork}: the host's ({@link LobbyHost}) or a guest's
+ * ({@link LobbyGuest}), the same on every network. It gives the room as the host announced it ({@link RoomState}), this machine's member, the
+ * room's chat, why the lobby ended for a guest and the start; it asks for changes of the room ({@link RoomChange}), which the host applies if
+ * its rules allow them, and sends chat lines. After the start the lobby keeps answering while it is polled, so that the start reaches every
+ * member, and leaves the connections to the peers to the game.
  * <p>
- * A lobby is read on the thread that drives it.
+ * A lobby is not thread-safe and never blocks: its owner polls it ({@link #poll()}) on the thread that polls the network, and closes it.
+ *
+ * @param <A> the type of the network's addresses
  */
-public interface GameLobby {
+public interface GameLobby<A> extends Closeable {
+    /**
+     * The most chat lines a lobby keeps.
+     */
+    int MAXIMUM_CHAT_LINES = 100;
+
     /**
      * @return {@code true} if this machine hosts the room, {@code false} otherwise (it joined)
      */
     boolean isHost();
+
+    /**
+     * @return the network of the lobby
+     */
+    @NotNull GameNetwork<A> getNetwork();
 
     /**
      * @return the room's state at this machine
@@ -24,12 +41,61 @@ public interface GameLobby {
     @NotNull LobbyState getLobbyState();
 
     /**
-     * @return the room's members in the room's order, each with its slot index or {@link NetworkLobby#OBSERVER_SLOT}
+     * @return the room as the host announced it last, or {@code null} while a guest has not heard it
      */
-    @NotNull List<@NotNull LobbyMember> getMembers();
+    @Nullable RoomState getRoom();
 
     /**
      * @return this machine's member, or {@code null} while this machine holds no place in the room
      */
-    @Nullable LobbyMember getLocalMember();
+    @Nullable RoomMember getLocalMember();
+
+    /**
+     * @return the room's chat lines this machine received, the oldest first, at most {@value #MAXIMUM_CHAT_LINES}
+     */
+    @NotNull List<@NotNull LobbyChatLine> getChat();
+
+    /**
+     * @return why the lobby ended for this guest before the start, or {@code null} while it did not
+     */
+    @Nullable LobbyFailure getFailure();
+
+    /**
+     * @return the started game, or {@code null} before the start
+     */
+    @Nullable NetworkGameStart<A> getStart();
+
+
+    /**
+     * Asks for a change of the room: the host applies it at once if its rules allow it, a guest sends it to the host, whose rules decide.
+     *
+     * @param change the change
+     * @return {@code true} if the host applied the change or the guest sent it, {@code false} if the host's rules refused it
+     * @throws IOException           if a message cannot be written
+     * @throws IllegalStateException if this machine is not in an open room
+     */
+    boolean request(@NotNull RoomChange change) throws IOException;
+
+    /**
+     * Sends a chat line to every member of the room; the host relays a guest's line.
+     *
+     * @param text the text, at most {@value LobbyChatLine#MAXIMUM_TEXT_LENGTH} characters (longer text is cut)
+     * @throws IOException           if a message cannot be written
+     * @throws IllegalStateException if this machine is not in an open room
+     */
+    void sendChat(@NotNull String text) throws IOException;
+
+    /**
+     * Handles the waiting messages, transfers and reachability of the room's members.
+     *
+     * @throws IOException if the network fails
+     */
+    void poll() throws IOException;
+
+    /**
+     * Closes the lobby: its connections (the other ends are told), its transfers and its ports; before the start the peers it connected are
+     * disconnected, so a guest leaves the room. A port that cannot be closed is logged and ignored; calling it again does nothing.
+     */
+    @Override
+    void close();
 }

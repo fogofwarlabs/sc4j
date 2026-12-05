@@ -5,12 +5,11 @@ import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.concurrent.locks.LockSupport;
-
 /**
- * Plays the tracks of a client on one {@link MusicChannel} and sets the gain of its music {@link AudioBus}: the volume from the settings,
- * ducking (a lower level while something else should be heard) and fades. A fade-in raises the level by a step each period, advanced by
- * {@link #update(long)} on the interface clock; a fade-out lowers it by a step each period and blocks the calling thread until it is silent.
+ * Plays the tracks of a client on one {@link MusicChannel} and sets the gain of its music {@link AudioBus}: the volume (set with
+ * {@link #setVolume}, or the gain of a {@link VolumeSource} the player follows, {@link #setVolumeSource}), ducking (a lower level while something
+ * else should be heard) and fades. A fade-in raises the level by a step each period, advanced by {@link #update(long)} on the interface clock; a
+ * fade-out lowers it by a step each period the same way and stops the music once it is silent, without blocking the caller.
  * The bus gain is {@code volume * (ducked ? duckedLevel : 1) * fadeLevel}, at most {@code 1}.
  * <p>
  * A player without a channel (no sound output) keeps its state and plays nothing. The mod keeps its track lists and chooses the next track:
@@ -36,7 +35,6 @@ public final class MusicPlayer implements AutoCloseable {
 
     private static final @NotNull Logger LOGGER = Logger.of(MusicPlayer.class);
     private static final float FULL_LEVEL = 1.0f;
-    private static final long NANOSECONDS_PER_MILLISECOND = 1_000_000L;
 
     private final @Nullable MusicChannel channel;
     private final @Nullable AudioBus bus;
@@ -46,11 +44,16 @@ public final class MusicPlayer implements AutoCloseable {
     private final float fadeOutStep;
     private final long fadePeriodMilliseconds;
 
+    private final VolumeSource.@NotNull Listener volumeListener;
+    private @Nullable VolumeSource volumeSource;
+
     /**
      * Whether a track was started and not stopped, including while silent.
      */
     private boolean active;
+
     private boolean ducked;
+
     /**
      * The music gain from the settings.
      */
@@ -64,9 +67,10 @@ public final class MusicPlayer implements AutoCloseable {
      * The fade level, {@code 1} when no fade is active.
      */
     private float fadeLevel;
-    private boolean fading;
+    private boolean fadingIn;
+    private boolean fadingOut;
     /**
-     * The interface time of the last fade-in step, {@link Long#MIN_VALUE} until the first {@link #update} of a fade-in.
+     * The interface time of the last fade step, {@link Long#MIN_VALUE} until the first {@link #update} of a fade.
      */
     private long fadeTime;
 
@@ -100,13 +104,19 @@ public final class MusicPlayer implements AutoCloseable {
         this.fadeOutStep            = fadeOutStep;
         this.fadePeriodMilliseconds = fadePeriodMilliseconds;
 
-        this.active  = false;
-        this.ducked  = false;
+        this.volumeListener = this::followVolume;
+        this.volumeSource   = null;
+
+        this.active = false;
+
+        this.ducked = false;
+
         this.volume  = FULL_LEVEL;
         this.audible = true;
 
         this.fadeLevel = FULL_LEVEL;
-        this.fading    = false;
+        this.fadingIn  = false;
+        this.fadingOut = false;
         this.fadeTime  = Long.MIN_VALUE;
     }
 
@@ -145,7 +155,50 @@ public final class MusicPlayer implements AutoCloseable {
     }
 
     /**
-     * Sets the volume and audibility, ends a fade and applies the gain.
+     * @return {@code true} if a fade-out runs: the music stops once it is silent, {@code false} otherwise
+     */
+    public boolean isFadingOut() {
+        return this.fadingOut;
+    }
+
+    /**
+     * @return the volume the player follows, or {@code null} while its volume is the one set with {@link #setVolume}
+     */
+    public @Nullable VolumeSource getVolumeSource() {
+        return this.volumeSource;
+    }
+
+    /**
+     * Sets the volume the player follows, for example a volume setting with an on/off switch: from then on the volume is the source's gain, at
+     * once and at every change, audible while the gain is above {@code 0}, and the ducking and the fades multiply it as they multiply a volume
+     * set with {@link #setVolume}. Each change ends a fade-in as {@link #setVolume} does, and a silent gain stops the track; the mod starts a
+     * track again when the gain rises, which it hears as a listener of the source added after the player. The player stops following the source
+     * it followed before; without a source it keeps its last volume. A volume set with {@link #setVolume} meanwhile holds until the source's next
+     * change.
+     *
+     * @param volumeSource the volume to follow, or {@code null} to follow none
+     */
+    public void setVolumeSource(@Nullable VolumeSource volumeSource) {
+        VolumeSource previous = this.volumeSource;
+
+        if (previous == volumeSource) {
+            return;
+        }
+
+        if (previous != null) {
+            previous.removeListener(this.volumeListener);
+        }
+
+        this.volumeSource = volumeSource;
+
+        if (volumeSource != null) {
+            volumeSource.addListener(this.volumeListener);
+            this.followVolume(volumeSource);
+        }
+    }
+
+    /**
+     * Sets the volume and audibility, ends a fade-in and applies the gain; a running fade-out continues from its level.
      *
      * @param volume  the music gain from the settings, clamped to {@code 0} to {@code 1}
      * @param audible whether music is audible
@@ -154,8 +207,11 @@ public final class MusicPlayer implements AutoCloseable {
         this.volume  = Math.clamp(volume, 0.0f, FULL_LEVEL);
         this.audible = audible;
 
-        this.fading    = false;
-        this.fadeLevel = FULL_LEVEL;
+        if (!this.fadingOut) {
+            this.fadingIn  = false;
+            this.fadeLevel = FULL_LEVEL;
+        }
+
         this.applyGain();
     }
 
@@ -175,18 +231,20 @@ public final class MusicPlayer implements AutoCloseable {
 
 
     /**
-     * Starts a fade-in: the level drops to {@code 0} and rises from the next {@link #update} on, while the music is audible.
+     * Starts a fade-in: the level drops to {@code 0} and rises from the next {@link #update} on, while the music is audible. A running
+     * fade-out ends and the track keeps playing.
      */
     public void startFadeIn() {
+        this.fadingOut = false;
         this.fadeLevel = 0.0f;
         this.applyGain();
 
-        this.fading   = this.audible;
+        this.fadingIn = this.audible;
         this.fadeTime = Long.MIN_VALUE;
     }
 
     /**
-     * Plays a track on the channel without ducking.
+     * Plays a track on the channel without ducking. A running fade-out ends at full level, as if it had stopped the previous track.
      *
      * @param track the decoded track
      * @param loop  whether the track repeats
@@ -197,6 +255,12 @@ public final class MusicPlayer implements AutoCloseable {
 
         if (output == null) {
             return;
+        }
+
+        if (this.fadingOut) {
+            this.fadingOut = false;
+            this.fadeLevel = FULL_LEVEL;
+            this.applyGain();
         }
 
         output.play(track, loop);
@@ -212,7 +276,7 @@ public final class MusicPlayer implements AutoCloseable {
     }
 
     /**
-     * Stops the channel; a failure is logged.
+     * Stops the channel and ends a running fade-out at full level; a failure is logged.
      */
     public void stop() {
         MusicChannel output = this.channel;
@@ -226,46 +290,42 @@ public final class MusicPlayer implements AutoCloseable {
         }
 
         this.active = false;
+
+        if (this.fadingOut) {
+            this.fadingOut = false;
+            this.fadeLevel = FULL_LEVEL;
+            this.applyGain();
+        }
     }
 
     /**
-     * Ends a fade-in and lowers active music by the fade-out step each period, blocking the calling thread, then stops and restores the gain.
+     * Ends a fade-in and starts a fade-out of active music: from the next {@link #update} on the level drops from {@code 1} by the fade-out
+     * step each period, and once it is silent the music stops and the gain is restored. Music that is not active stops at once.
      */
     public void fadeOut() {
-        this.fading = false;
+        this.fadingIn = false;
 
-        if (this.active && this.channel != null) {
-            long nextFadeTimeNanoseconds = System.nanoTime();
-
-            for (float level = FULL_LEVEL; level > 0.0f; level -= this.fadeOutStep) {
-                this.fadeLevel = level;
-                this.applyGain();
-
-                nextFadeTimeNanoseconds += this.fadePeriodMilliseconds * NANOSECONDS_PER_MILLISECOND;
-
-                long waitNanoseconds = nextFadeTimeNanoseconds - System.nanoTime();
-
-                if (waitNanoseconds > 0) {
-                    LockSupport.parkNanos(waitNanoseconds);
-                }
-            }
-
-            this.fadeLevel = 0.0f;
+        if (!this.active || this.channel == null) {
+            this.fadeLevel = FULL_LEVEL;
+            this.stop();
             this.applyGain();
+
+            return;
         }
 
+        this.fadingOut = true;
         this.fadeLevel = FULL_LEVEL;
-        this.stop();
+        this.fadeTime  = Long.MIN_VALUE;
         this.applyGain();
     }
 
     /**
-     * Advances the fade-in steps that are due; the first call after {@link #startFadeIn()} starts its clock.
+     * Advances the fade steps that are due; the first call after {@link #startFadeIn()} or {@link #fadeOut()} starts its clock.
      *
      * @param nowMilliseconds the interface clock in milliseconds
      */
     public void update(long nowMilliseconds) {
-        if (!this.fading) {
+        if (!this.fadingIn && !this.fadingOut) {
             return;
         }
 
@@ -273,17 +333,46 @@ public final class MusicPlayer implements AutoCloseable {
             this.fadeTime = nowMilliseconds;
         }
 
-        while (this.fading && nowMilliseconds - this.fadeTime >= this.fadePeriodMilliseconds) {
+        while (this.fadingIn && nowMilliseconds - this.fadeTime >= this.fadePeriodMilliseconds) {
             this.fadeTime += this.fadePeriodMilliseconds;
             this.fadeLevel += this.fadeInStep;
 
             if (this.fadeLevel >= FULL_LEVEL) {
                 this.fadeLevel = FULL_LEVEL;
-                this.fading    = false;
+                this.fadingIn  = false;
+            }
+        }
+
+        while (this.fadingOut && nowMilliseconds - this.fadeTime >= this.fadePeriodMilliseconds) {
+            this.fadeTime += this.fadePeriodMilliseconds;
+            this.fadeLevel -= this.fadeOutStep;
+
+            if (this.fadeLevel <= 0.0f) {
+                this.fadeLevel = 0.0f;
+                this.applyGain();
+                this.stop();
+
+                return;
             }
         }
 
         this.applyGain();
+    }
+
+    /**
+     * Takes the gain of the followed volume as the volume, audible while above {@code 0}, and stops the track at a silent gain.
+     *
+     * @param source the followed volume
+     */
+    private void followVolume(@NotNull VolumeSource source) {
+        float gain = source.getGain();
+        boolean audible = gain > 0;
+
+        this.setVolume(gain, audible);
+
+        if (!audible) {
+            this.stop();
+        }
     }
 
     private void applyGain() {
@@ -300,13 +389,14 @@ public final class MusicPlayer implements AutoCloseable {
 
 
     /**
-     * Disposes resources: stops the music and closes the music channel; the bus and the mixer stay open.
+     * Disposes resources: stops following the volume source, stops the music and closes the music channel; the bus and the mixer stay open.
      */
     @Override
     public void close() {
         MusicChannel output = this.channel;
 
         IgnoreException.execute(
+                () -> this.setVolumeSource(null),
                 this::stop,
                 () -> {
                     if (output != null) {

@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.launcher.session;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.beaconlink.api.ParticipantIdentity;
 import org.fogofwarlabs.sc4j.beaconlink.client.BeaconLinkClient;
 import org.fogofwarlabs.sc4j.beaconlink.client.ClientBeaconLink;
 import org.fogofwarlabs.sc4j.beaconlink.client.ClientConfiguration;
@@ -15,11 +16,10 @@ import org.fogofwarlabs.sc4j.beaconlink.protocol.identity.IdentityKeyPair;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.identity.PlayerStamp;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.message.NodeEndpoint;
 import org.fogofwarlabs.sc4j.beaconlink.test.client.ClientScenario;
-import org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity;
+import org.fogofwarlabs.sc4j.install.InstallLayout;
 import org.fogofwarlabs.sc4j.launcher.peer.LauncherNode;
 import org.fogofwarlabs.sc4j.launcher.peer.NodeRole;
 import org.fogofwarlabs.sc4j.launcher.peer.NodeSettings;
-import org.fogofwarlabs.sc4j.manifest.install.InstallLayout;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 
@@ -97,7 +97,7 @@ public final class LauncherSessionScenario implements AutoCloseable {
         IdentityKeyPair keyPair = IdentityKeyPair.generate(new SecureRandom());
         int difficulty = ClientScenario.STAMP_DIFFICULTY;
 
-        return AccountStore.of(InstallLayout.of(directory).getBeaconLinkDirectory())
+        return AccountStore.of(InstallLayout.of(directory).getBeaconLinkFiles().getDirectory())
                            .create(keyPair, PlayerStamp.solve(keyPair.getPublicKey(), name, difficulty), difficulty, 0L);
     }
 
@@ -139,7 +139,7 @@ public final class LauncherSessionScenario implements AutoCloseable {
      * @throws IOException if the node list cannot be written
      */
     public void writeNodeList(@NotNull InstallLayout install) throws IOException {
-        new NodeListFile(install.getNodesFile()).write(this.seeds);
+        new NodeListFile(install.getBeaconLinkFiles().getNodesFile()).write(this.seeds);
     }
 
     /**
@@ -160,10 +160,10 @@ public final class LauncherSessionScenario implements AutoCloseable {
      * Creates the Beacon.Link of a game of an account: its sessions are connections of the account of their own, with a leaf embedded peer.
      *
      * @param account  the account
-     * @param identity the game's mod identity
+     * @param identity the game's participant identity
      * @return the created {@link ClientBeaconLink} instance
      */
-    public @NotNull ClientBeaconLink createGame(@NotNull Account account, @NotNull ModIdentity identity) {
+    public @NotNull ClientBeaconLink createGame(@NotNull Account account, @NotNull ParticipantIdentity identity) {
         return new ClientBeaconLink(this.createSetup(account), identity, createClientConfiguration(),
                                     ClientScenario.createNodeBuilder().setLeafOnly(true).build(), new InetSocketAddress(LOOPBACK, 0),
                                     ProtocolClock.SYSTEM);

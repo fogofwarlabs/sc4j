@@ -182,7 +182,7 @@ Every failure is counted and penalized.
 
 **Description**: mod fingerprint (length byte, 1 to 192 bytes: the mod identity's wire form, naming mod id, version and engine version), room name and map name (text, at most 48 bytes each, room name not empty), players and capacity (1 each; players at most capacity, capacity at least 1), room flags (1: bit 0 private, bit 1 started, other bits zero), join key (32, private rooms only), mod data (length byte, at most 64 bytes, and the bytes).
 
-**Mod data** (`RoomSettings.getModData`): defined and documented by the mod, carried unread by peers and clients. The demo publishes one byte, the turn rate (`DemoLobby`).
+**Mod data** (`RoomDescription.getModData`, engine package `discovery`): defined and documented by the mod, carried unread by peers and clients. The demo publishes one byte, the turn rate (`DemoRoomRules.describe`).
 
 **Room key** (`RoomKey`): host key + host connection + room number. A higher sequence replaces a lower one; a withdrawal stays until its expiry. Hosts refresh every 40 s with a 120 s expiry. Peers check topic, signature, expiry and host rate and list a topic's rooms. A client lists the rooms of its own fingerprint apart from the mod's other versions (with the refusal their hosts would give) and shows each room's mod id and version. A room is joinable with the client's mod identity, players below capacity and the game not started; others are closed.
 
@@ -190,7 +190,7 @@ Every failure is counted and penalized.
 
 ## Community (`PresenceRecord`, `ChatLineRecord`, `SignOutRecord`, `SealedMessage`)
 
-**Presence** (record kind 2): flags (1, zero), topic key (33), player key (32), connection number (8), stamp nonce (8), sequence (4), expiry (8), display name (text, at most 32; bound by the stamp), mod id (text, at most 48; the launcher's is `sc4j-launcher`, `BeaconLink.LAUNCHER_MOD_ID`), mod version (text, at most 24), first 8 bytes of SHA-256 of the mod fingerprint (equal for players who can play together), status (1: `1` available, `2` away, `3` in a room, `4` in a game), away text (text, at most 32, empty unless away), channel name (text, at most 32, empty for none), X25519 whisper key (32, per session), home peers (as in a room), settled network coordinate (as in a room; renewed only with the 50 s refresh), signature over `Beacon.Link presence 1\0` and every byte before it.
+**Presence** (record kind 2): flags (1, zero), topic key (33), player key (32), connection number (8), stamp nonce (8), sequence (4), expiry (8), display name (text, at most 32; bound by the stamp), mod id (text, at most 48; the launcher's is `sc4j-launcher`, `ParticipantIdentity.ofLauncher`), mod version (text, at most 24), first 8 bytes of SHA-256 of the mod fingerprint (equal for players who can play together), status (1: `1` available, `2` away, `3` in a room, `4` in a game), away text (text, at most 32, empty unless away), channel name (text, at most 32, empty for none), X25519 whisper key (32, per session), home peers (as in a room), settled network coordinate (as in a room; renewed only with the 50 s refresh), signature over `Beacon.Link presence 1\0` and every byte before it.
 
 - Every connection publishes its own presence into its mod topic, every joined channel and the player's own topic; it refreshes every 50 s with a 120 s lifetime, signs again at once on change, and sends a presence expiring in 5 s when it leaves a channel or closes. An appear-offline connection publishes none (there is no account-wide setting).
 - Stores and clients keep the newest presence per connection (key and connection number).
@@ -266,7 +266,7 @@ An all-zero secret is refused; secrets are zeroed after use.
 
 ### Overlay (`LinkOverlay`, `ChannelOverlay`)
 
-An overlay datagram is a port byte and at most 1023 bytes, addressed by participant. Ports 1 to 15 are the engine's: `1` engine lobby (its participant lists name each member's participant in wire form), `2` engine lockstep transport. Ports 16 to 255 (`LinkOverlay.FIRST_MOD_PORT`) are for a mod's own protocols, documented by the mod.
+An overlay datagram is a port byte and at most 1023 bytes, addressed by participant (`DatagramPorts` over the channels). Ports 1 to 15 are the engine's (`GameNetwork`): `1` engine lobby (reliable stream segments; its participant lists name each member's participant in wire form), `2` engine lockstep transport, `3` engine transfer of payloads. Ports 16 to 255 (`GameNetwork.FIRST_MOD_PORT`) are for a mod's own protocols, documented by the mod.
 
 ## Files
 

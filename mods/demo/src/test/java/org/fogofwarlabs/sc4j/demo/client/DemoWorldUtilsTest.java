@@ -7,8 +7,7 @@ import org.fogofwarlabs.sc4j.engine.client.projection.IsometricProjection;
 import org.fogofwarlabs.sc4j.engine.client.projection.WorldProjection;
 import org.fogofwarlabs.sc4j.engine.client.view.GameView;
 import org.fogofwarlabs.sc4j.engine.client.view.StandardGameView;
-import org.fogofwarlabs.sc4j.engine.client.world.UnitSprite;
-import org.fogofwarlabs.sc4j.engine.combat.StandardCombatSystem;
+import org.fogofwarlabs.sc4j.engine.client.world.sprite.VisualSprite;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.Game;
@@ -16,7 +15,6 @@ import org.fogofwarlabs.sc4j.engine.game.GameSetup;
 import org.fogofwarlabs.sc4j.engine.map.MapModel;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.TileGraphics;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.TileShape;
-import org.fogofwarlabs.sc4j.engine.spatial.TableUnitBounds;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -31,8 +29,10 @@ import java.util.List;
 final class DemoWorldUtilsTest {
     private static final int TILE_WIDTH = 64;
     private static final int TILE_HEIGHT = 32;
+
     private static final long SEED = 7;
-    private static final int @NotNull [] TEAM_COLORS = {0x3C78D8, 0xD8503C, 0xC8C8C8};
+    private static final @NotNull List<@NotNull Integer> TEAM_COLORS = List.of(0x3C78D8, 0xD8503C, 0xC8C8C8);
+
     private static final @NotNull List<@NotNull String> TOWN_HALLS = List.of("hearthstead", "ember-lodge");
 
     private static @NotNull Unit findTownHall(@NotNull Game game) {
@@ -69,14 +69,15 @@ final class DemoWorldUtilsTest {
             Game game = scenario.getGames().createGame(setup);
             MapModel map = scenario.getMaps().require(setup);
             DetailSet<TileGraphics> tiles = DemoWorldUtils.loadTileGraphics(scenario.getContent(), map);
-            GameView view = new StandardGameView(game, null, map.getTerrain(), game.getModSystem(TableUnitBounds.KEY),
-                                                 StandardCombatSystem.FRACTION_BITS, scenario.getContent().getResourceKinds(), TEAM_COLORS);
-            DemoSprites sprites = DemoSprites.load(scenario.getContent(), game.getDefinition().getContent());
+            GameView view = new StandardGameView.Builder(game).setResourceKinds(scenario.getContent().getResourceKinds())
+                                                              .setTeamColors(TEAM_COLORS)
+                                                              .build();
+            DemoSprites sprites = DemoSprites.load(scenario.getContent(), game.getDefinition().getContentDefinition());
             UnitType townHallType = view.getUnitView(findTownHall(game)).getType();
 
             Assertions.assertNotNull(townHallType);
 
-            UnitSprite townHallSprite = sprites.findSprite(townHallType);
+            VisualSprite townHallSprite = sprites.getVisuals().findUnitSprite(townHallType);
 
             Assertions.assertNotNull(townHallSprite);
             Assertions.assertEquals(1, tiles.getDetailCount());

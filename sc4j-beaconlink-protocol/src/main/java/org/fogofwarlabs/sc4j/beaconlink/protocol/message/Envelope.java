@@ -162,8 +162,10 @@ public final class Envelope {
 
     private final boolean reply;
     private final long requestNumber;
+
     private final long timestampMillis;
     private final long nonce;
+
     private final @NotNull IdentityKey sender;
     private final @NotNull Message body;
 
@@ -172,12 +174,14 @@ public final class Envelope {
 
     private Envelope(boolean reply, long requestNumber, long timestampMillis, long nonce, @NotNull IdentityKey sender, @NotNull Message body,
                      byte @NotNull [] datagram, int signatureOffset) {
-        this.reply           = reply;
-        this.requestNumber   = requestNumber;
+        this.reply         = reply;
+        this.requestNumber = requestNumber;
+
         this.timestampMillis = timestampMillis;
         this.nonce           = nonce;
-        this.sender          = sender;
-        this.body            = body;
+
+        this.sender = sender;
+        this.body   = body;
 
         this.datagram        = datagram;
         this.signatureOffset = signatureOffset;

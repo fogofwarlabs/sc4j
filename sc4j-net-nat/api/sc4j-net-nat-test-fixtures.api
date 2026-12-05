@@ -1,0 +1,31 @@
+public final class org.fogofwarlabs.sc4j.net.nat.test.GatewayScenario implements java.io.Closeable {
+  public int getDatagramCount();
+  public java.net.InetSocketAddress getAddress();
+  public java.util.List<java.lang.Integer> getRequestedLifetimes(org.fogofwarlabs.sc4j.net.nat.mapping.MappingProtocol);
+  public org.fogofwarlabs.sc4j.net.nat.mapping.PortMappingConfiguration$Builder createConfiguration();
+  public static org.fogofwarlabs.sc4j.net.nat.test.GatewayScenario open(java.net.InetAddress) throws java.io.IOException;
+  public void close();
+  public void setExternalAddress(java.net.InetAddress);
+  public void setMaximumLifetimeSeconds(int);
+  public void setNatPmpAnswer(org.fogofwarlabs.sc4j.net.nat.test.GatewayScenario$NatPmpAnswer);
+  public void setPcpAnswer(org.fogofwarlabs.sc4j.net.nat.test.GatewayScenario$PcpAnswer);
+  public void setPortOffset(int);
+  public void setResultCode(int);
+}
+
+public final class org.fogofwarlabs.sc4j.net.nat.test.GatewayScenario$NatPmpAnswer extends java.lang.Enum<org.fogofwarlabs.sc4j.net.nat.test.GatewayScenario$NatPmpAnswer> {
+  public static final org.fogofwarlabs.sc4j.net.nat.test.GatewayScenario$NatPmpAnswer MAPPING;
+  public static final org.fogofwarlabs.sc4j.net.nat.test.GatewayScenario$NatPmpAnswer PCP_ONLY;
+  public static final org.fogofwarlabs.sc4j.net.nat.test.GatewayScenario$NatPmpAnswer SILENT;
+  public static org.fogofwarlabs.sc4j.net.nat.test.GatewayScenario$NatPmpAnswer valueOf(java.lang.String);
+  public static org.fogofwarlabs.sc4j.net.nat.test.GatewayScenario$NatPmpAnswer[] values();
+}
+
+public final class org.fogofwarlabs.sc4j.net.nat.test.GatewayScenario$PcpAnswer extends java.lang.Enum<org.fogofwarlabs.sc4j.net.nat.test.GatewayScenario$PcpAnswer> {
+  public static final org.fogofwarlabs.sc4j.net.nat.test.GatewayScenario$PcpAnswer MAPPING;
+  public static final org.fogofwarlabs.sc4j.net.nat.test.GatewayScenario$PcpAnswer NAT_PMP_ONLY;
+  public static final org.fogofwarlabs.sc4j.net.nat.test.GatewayScenario$PcpAnswer OLD_VERSION;
+  public static final org.fogofwarlabs.sc4j.net.nat.test.GatewayScenario$PcpAnswer SILENT;
+  public static org.fogofwarlabs.sc4j.net.nat.test.GatewayScenario$PcpAnswer valueOf(java.lang.String);
+  public static org.fogofwarlabs.sc4j.net.nat.test.GatewayScenario$PcpAnswer[] values();
+}

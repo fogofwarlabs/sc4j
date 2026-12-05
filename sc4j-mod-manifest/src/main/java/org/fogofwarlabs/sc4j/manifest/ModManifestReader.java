@@ -1,13 +1,15 @@
 package org.fogofwarlabs.sc4j.manifest;
 
 import org.fogofwarlabs.sc4j.base.json.JsonReader;
+import org.fogofwarlabs.sc4j.base.version.SemanticVersion;
+import org.fogofwarlabs.sc4j.manifest.settings.EngineSettings;
+import org.fogofwarlabs.sc4j.manifest.settings.SettingDefinition;
 import org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema;
 import org.fogofwarlabs.sc4j.manifest.text.LocalizedText;
 import org.fogofwarlabs.sc4j.manifest.validation.JsonFieldReader;
 import org.fogofwarlabs.sc4j.manifest.validation.ProblemCode;
 import org.fogofwarlabs.sc4j.manifest.validation.ValidationResult;
 import org.fogofwarlabs.sc4j.manifest.version.EngineVersion;
-import org.fogofwarlabs.sc4j.manifest.version.ModVersion;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -25,11 +27,13 @@ import java.util.zip.ZipFile;
  * It never loads or runs a class of the mod, so a broken mod cannot harm the launcher or the runtime that reads it.
  * <p>
  * Reading validates the manifest: the required fields {@code format}, {@code id}, {@code name}, {@code version},
- * {@code engine} and {@code entry}, their syntax, the optional fields' types, the settings schema, the tools (each with an id of the mod id's
- * syntax, unique within the mod, and a Java class name as {@code main}), the folders (each with an id of the setting key syntax, unique
- * within the mod, a relative path inside the mod's storage folder and a label) and the presence of every named image. Every problem found is
- * reported together in one {@link ManifestException}. Whether the runtime
- * supports the mod's engine version is a separate check ({@link ModManifest#checkEngine}).
+ * {@code engine} and {@code entry}, their syntax, the optional fields' types, the required mods (each with an id of the mod id's syntax, unique
+ * within the mod and not the mod's own, and a version), the settings schema, the defaults of engine settings ({@code engineDefaults}: engine
+ * setting keys with values that pass the settings' checks), the engine settings the launcher's form shows ({@code engineSettings}: engine
+ * setting keys, each listed once), the tools (each with an id of the mod id's syntax, unique within the mod, and an optional description), the
+ * folders (each with an id of the setting key syntax, unique within the mod, a relative path inside the mod's storage folder and a label) and
+ * the presence of every named image. Every problem found is reported together in one {@link ManifestException}. Whether the runtime supports
+ * the mod's engine version is a separate check ({@link ModManifest#checkEngine}).
  */
 public final class ModManifestReader {
     /**
@@ -79,9 +83,14 @@ public final class ModManifestReader {
     private static final @NotNull String BANNER_FIELD = "banner";
     private static final @NotNull String SCREENSHOTS_FIELD = "screenshots";
     private static final @NotNull String SETTINGS_FIELD = "settings";
+    private static final @NotNull String ENGINE_DEFAULTS_FIELD = "engineDefaults";
+    private static final @NotNull String ENGINE_SETTINGS_FIELD = "engineSettings";
     private static final @NotNull String TOOLS_FIELD = "tools";
     private static final @NotNull String TOOL_ID_FIELD = "id";
-    private static final @NotNull String TOOL_MAIN_FIELD = "main";
+    private static final @NotNull String TOOL_DESCRIPTION_FIELD = "description";
+    private static final @NotNull String REQUIRES_FIELD = "requires";
+    private static final @NotNull String REQUIREMENT_ID_FIELD = "id";
+    private static final @NotNull String REQUIREMENT_VERSION_FIELD = "version";
     private static final @NotNull String FOLDERS_FIELD = "folders";
     private static final @NotNull String FOLDER_ID_FIELD = "id";
     private static final @NotNull String FOLDER_PATH_FIELD = "path";
@@ -167,8 +176,9 @@ public final class ModManifestReader {
             problems.add(ProblemCode.ID_SYNTAX, ID_FIELD, "Invalid id {0}: expected lower case letters and digits, separated by single hyphens.", id);
         }
 
-        ModVersion version = parseVersion(root.readRequiredString(VERSION_FIELD), problems);
+        SemanticVersion version = parseVersion(root.readRequiredString(VERSION_FIELD), problems);
         EngineVersion engine = parseEngine(root.readRequiredString(ENGINE_FIELD), problems);
+        List<ModRequirement> requirements = readRequirements(root, id);
         String entry = root.readRequiredString(ENTRY_FIELD);
 
         if (entry != null && !ENTRY_PATTERN.matcher(entry).matches()) {
@@ -183,32 +193,126 @@ public final class ModManifestReader {
         List<LocalizedText> notices = root.readOptionalLocalizedTextList(NOTICES_FIELD);
         String website = root.readOptionalString(WEBSITE_FIELD);
         ModImages images = readImages(root.readOptionalObject(IMAGES_FIELD));
+
         SettingsSchema settings = SettingsSchema.read(root.readOptionalList(SETTINGS_FIELD), SETTINGS_FIELD, problems);
-        List<ModTool> tools = readTools(root);
+        SettingsSchema engineSettings = EngineSettings.SCHEMA.readDefaults(root.readOptionalObject(ENGINE_DEFAULTS_FIELD));
+        SettingsSchema shownEngineSettings = readShownEngineSettings(root, engineSettings);
+        List<ModToolEntry> tools = readTools(root);
         List<ModFolder> folders = readFolders(root);
 
         if (!problems.isValid() || format == null || id == null || version == null || engine == null || entry == null || name == null) {
             throw new ManifestException(problems.build());
         }
 
-        return new ModManifest(format.intValue(), id, version, engine, entry,
+        return new ModManifest(format.intValue(), id, version, engine, requirements, entry,
                                name, description, authors == null ? List.of() : authors, license,
                                notices == null ? List.of() : notices, website, images,
-                               settings, tools, folders);
+                               settings, engineSettings, shownEngineSettings, tools, folders);
     }
 
     /**
-     * Reads the optional {@code tools}: a list of objects, each with an {@code id} of the mod id's syntax, unique within the list, and a Java
-     * class name as {@code main}.
+     * Reads the optional {@code requires}: a list of objects, each with an {@code id} of the mod id's syntax, unique within the list and not the
+     * mod's own id, and a {@code version}.
      */
-    private static @NotNull List<@NotNull ModTool> readTools(@NotNull JsonFieldReader root) {
+    private static @NotNull List<@NotNull ModRequirement> readRequirements(@NotNull JsonFieldReader root, @Nullable String ownId) {
+        List<?> entries = root.readOptionalList(REQUIRES_FIELD);
+
+        if (entries == null) {
+            return List.of();
+        }
+
+        List<ModRequirement> requirements = new ArrayList<>(entries.size());
+        Set<String> requiredIds = new HashSet<>();
+
+        for (int index = 0; index < entries.size(); index++) {
+            JsonFieldReader requirement = JsonFieldReader.of(entries.get(index), REQUIRES_FIELD + "[" + index + "]", root.getProblems());
+
+            if (requirement == null) {
+                continue;
+            }
+
+            String requiredId = requirement.readRequiredString(REQUIREMENT_ID_FIELD);
+            String versionText = requirement.readRequiredString(REQUIREMENT_VERSION_FIELD);
+            SemanticVersion requiredVersion = null;
+
+            if (requiredId != null && !ID_PATTERN.matcher(requiredId).matches()) {
+                requirement.getProblems().add(ProblemCode.FIELD_VALUE, requirement.getPath(REQUIREMENT_ID_FIELD),
+                                              "Invalid required mod id {0}: expected lower case letters and digits, separated by single hyphens.",
+                                              requiredId);
+                requiredId = null;
+            } else if (requiredId != null && requiredId.equals(ownId)) {
+                requirement.getProblems().add(ProblemCode.FIELD_VALUE, requirement.getPath(REQUIREMENT_ID_FIELD), "A mod cannot require itself.");
+                requiredId = null;
+            } else if (requiredId != null && !requiredIds.add(requiredId)) {
+                requirement.getProblems().add(ProblemCode.FIELD_VALUE, requirement.getPath(REQUIREMENT_ID_FIELD),
+                                              "Duplicate required mod {0}.", requiredId);
+                requiredId = null;
+            }
+
+            if (versionText != null) {
+                try {
+                    requiredVersion = SemanticVersion.parse(versionText);
+                } catch (IllegalArgumentException exception) {
+                    requirement.getProblems().add(ProblemCode.VERSION_SYNTAX, requirement.getPath(REQUIREMENT_VERSION_FIELD),
+                                                  "Invalid required version {0}: expected major.minor.patch such as 1.0.0.", versionText);
+                }
+            }
+
+            if (requiredId != null && requiredVersion != null) {
+                requirements.add(new ModRequirement(requiredId, requiredVersion));
+            }
+        }
+
+        return requirements;
+    }
+
+    /**
+     * Reads the optional {@code engineSettings}: a list of the keys of the engine settings the launcher's form shows, each the key of an engine
+     * setting and listed once.
+     *
+     * @param root           the manifest's root object
+     * @param engineSettings the engine settings with the mod's defaults
+     * @return the listed engine settings with the mod's defaults, in listed order; empty when the manifest lists none
+     */
+    private static @NotNull SettingsSchema readShownEngineSettings(@NotNull JsonFieldReader root, @NotNull SettingsSchema engineSettings) {
+        List<String> names = root.readOptionalStringList(ENGINE_SETTINGS_FIELD);
+
+        if (names == null) {
+            return SettingsSchema.EMPTY;
+        }
+
+        List<SettingDefinition<?>> shown = new ArrayList<>(names.size());
+        Set<String> shownNames = new HashSet<>();
+
+        for (int index = 0; index < names.size(); index++) {
+            String name = names.get(index);
+            String path = ENGINE_SETTINGS_FIELD + "[" + index + "]";
+            SettingDefinition<?> definition = engineSettings.findDefinition(name);
+
+            if (definition == null) {
+                root.getProblems().add(ProblemCode.SETTING_INVALID, path, "There is no engine setting {0}.", name);
+            } else if (!shownNames.add(name)) {
+                root.getProblems().add(ProblemCode.SETTING_DUPLICATE, path, "The engine setting {0} is listed twice.", name);
+            } else {
+                shown.add(definition);
+            }
+        }
+
+        return SettingsSchema.of(shown);
+    }
+
+    /**
+     * Reads the optional {@code tools}: a list of objects, each with an {@code id} of the mod id's syntax, unique within the list, and an
+     * optional localized {@code description}.
+     */
+    private static @NotNull List<@NotNull ModToolEntry> readTools(@NotNull JsonFieldReader root) {
         List<?> entries = root.readOptionalList(TOOLS_FIELD);
 
         if (entries == null) {
             return List.of();
         }
 
-        List<ModTool> tools = new ArrayList<>(entries.size());
+        List<ModToolEntry> tools = new ArrayList<>(entries.size());
         Set<String> toolIds = new HashSet<>();
 
         for (int index = 0; index < entries.size(); index++) {
@@ -219,7 +323,7 @@ public final class ModManifestReader {
             }
 
             String toolId = tool.readRequiredString(TOOL_ID_FIELD);
-            String main = tool.readRequiredString(TOOL_MAIN_FIELD);
+            LocalizedText description = tool.readOptionalLocalizedText(TOOL_DESCRIPTION_FIELD);
 
             if (toolId != null && !ID_PATTERN.matcher(toolId).matches()) {
                 tool.getProblems().add(ProblemCode.FIELD_VALUE, tool.getPath(TOOL_ID_FIELD),
@@ -230,14 +334,8 @@ public final class ModManifestReader {
                 toolId = null;
             }
 
-            if (main != null && !ENTRY_PATTERN.matcher(main).matches()) {
-                tool.getProblems().add(ProblemCode.FIELD_VALUE, tool.getPath(TOOL_MAIN_FIELD),
-                                       "Invalid main class {0}: expected a Java class name such as org.example.ExampleTool.", main);
-                main = null;
-            }
-
-            if (toolId != null && main != null) {
-                tools.add(new ModTool(toolId, main));
+            if (toolId != null) {
+                tools.add(new ModToolEntry(toolId, description));
             }
         }
 
@@ -331,13 +429,13 @@ public final class ModManifestReader {
         return normalized;
     }
 
-    private static @Nullable ModVersion parseVersion(@Nullable String text, @NotNull ValidationResult.Builder problems) {
+    private static @Nullable SemanticVersion parseVersion(@Nullable String text, @NotNull ValidationResult.Builder problems) {
         if (text == null) {
             return null;
         }
 
         try {
-            return ModVersion.parse(text);
+            return SemanticVersion.parse(text);
         } catch (IllegalArgumentException exception) {
             problems.add(ProblemCode.VERSION_SYNTAX, VERSION_FIELD, "Invalid version {0}: expected major.minor.patch such as 1.0.0.", text);
 

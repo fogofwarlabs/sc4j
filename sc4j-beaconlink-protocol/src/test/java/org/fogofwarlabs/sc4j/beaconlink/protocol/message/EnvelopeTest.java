@@ -8,9 +8,9 @@ import org.fogofwarlabs.sc4j.beaconlink.protocol.identity.IdentityKey;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.identity.IdentityKeyPair;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.identity.PeerId;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.identity.PlayerStamp;
+import org.fogofwarlabs.sc4j.beaconlink.protocol.room.AdvertisedRoomBody;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.room.ModFingerprint;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.room.RoomAdvertisement;
-import org.fogofwarlabs.sc4j.beaconlink.protocol.room.RoomDescription;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.test.ManualProtocolClock;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.topic.RecordId;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.topic.TopicKey;
@@ -104,7 +104,7 @@ final class EnvelopeTest {
     }
 
     private @NotNull RoomAdvertisement createRoom(boolean withdrawn) {
-        RoomDescription description = new RoomDescription(ModFingerprint.of(new byte[]{4, 2}), "Room", "Map", 1, CAPACITY);
+        AdvertisedRoomBody description = new AdvertisedRoomBody(ModFingerprint.of(new byte[]{4, 2}), "Room", "Map", 1, CAPACITY);
         long expiry = this.clock.getEpochMillis() + LIFETIME_MILLIS;
 
         return withdrawn ? RoomAdvertisement.signWithdrawal(this.sender, CONNECTION, TOPIC, 1L, 2L, expiry, description, List.of())

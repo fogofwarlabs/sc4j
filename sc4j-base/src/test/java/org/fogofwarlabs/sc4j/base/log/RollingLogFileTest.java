@@ -20,20 +20,38 @@ final class RollingLogFileTest {
     private static final int ROLLING_FILE_COUNT = 3;
     private static final int ROLLING_SIZE_LIMIT = 100;
 
+    private static final int LINE_COUNT = 20;
+
+    /**
+     * The character counts of a line of one-byte characters and of a line of three-byte characters; the UTF-8 bytes of both lines, unlike
+     * their characters, take the file over the size limit.
+     */
+    private static final int ONE_BYTE_LINE_LENGTH = 50;
+    private static final int THREE_BYTE_LINE_LENGTH = 30;
+
     @Test
     void write_should_roll_files_by_size_and_keep_configured_count(@TempDir @NotNull Path directory) throws IOException {
-        RollingLogFile file = new RollingLogFile(directory, ROLLING_FILE_NAME, ROLLING_FILE_COUNT, ROLLING_SIZE_LIMIT);
-
-        for (int line = 0; line < 20; line++) {
-            Assertions.assertTrue(file.write("line " + line + " " + "x".repeat(40)));
+        try (RollingLogFile file = new RollingLogFile(directory, ROLLING_FILE_NAME, ROLLING_FILE_COUNT, ROLLING_SIZE_LIMIT)) {
+            for (int line = 0; line < LINE_COUNT; line++) {
+                file.write(LogLevel.INFO, "line " + line + " " + "x".repeat(40));
+            }
         }
-
-        file.close();
 
         Assertions.assertTrue(Files.exists(directory.resolve(ROLLING_FILE_NAME)));
         Assertions.assertTrue(Files.exists(directory.resolve("test.1.log")));
         Assertions.assertTrue(Files.exists(directory.resolve("test.2.log")));
         Assertions.assertFalse(Files.exists(directory.resolve("test.3.log")));
+        Assertions.assertTrue(Files.size(directory.resolve(ROLLING_FILE_NAME)) <= ROLLING_SIZE_LIMIT);
+    }
+
+    @Test
+    void write_should_roll_files_by_the_utf_8_bytes_of_a_line(@TempDir @NotNull Path directory) throws IOException {
+        try (RollingLogFile file = new RollingLogFile(directory, ROLLING_FILE_NAME, ROLLING_FILE_COUNT, ROLLING_SIZE_LIMIT)) {
+            file.write(LogLevel.INFO, "x".repeat(ONE_BYTE_LINE_LENGTH));
+            file.write(LogLevel.INFO, "가".repeat(THREE_BYTE_LINE_LENGTH));
+        }
+
+        Assertions.assertTrue(Files.exists(directory.resolve("test.1.log")));
         Assertions.assertTrue(Files.size(directory.resolve(ROLLING_FILE_NAME)) <= ROLLING_SIZE_LIMIT);
     }
 }

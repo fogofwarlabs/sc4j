@@ -71,9 +71,11 @@ final class ChatLog {
         private final @NotNull String prefix;
         private final @Nullable FriendCode player;
         private final @NotNull String playerName;
+
         private final @NotNull String text;
         private final @NotNull String textStyle;
         private final @Nullable String caption;
+
         private final @Nullable String mark;
         private final @Nullable Runnable toggle;
 
@@ -114,11 +116,13 @@ final class ChatLog {
             this.prefix     = prefix;
             this.player     = player;
             this.playerName = playerName;
-            this.text       = text;
-            this.textStyle  = textStyle;
-            this.caption    = caption;
-            this.mark       = mark;
-            this.toggle     = toggle;
+
+            this.text      = text;
+            this.textStyle = textStyle;
+            this.caption   = caption;
+
+            this.mark   = mark;
+            this.toggle = toggle;
 
             this.links              = TextLink.findLinks(text);
             this.copiedText         = prefix.isEmpty() ? text : prefix + NAME_SEPARATOR + text;
@@ -152,9 +156,12 @@ final class ChatLog {
      */
     private final class LineFlow extends TextFlow {
         private final @NotNull LineCell cell;
+
         private final int offset;
         private final int length;
+
         private final @NotNull Path highlight;
+
         private final @NotNull List<@NotNull TextLink> links;
         private final @NotNull List<@NotNull Text> linkRuns;
 
@@ -171,12 +178,15 @@ final class ChatLog {
                          @NotNull String @NotNull ... styleClasses) {
             int position = 0;
 
-            this.cell      = cell;
-            this.offset    = offset;
-            this.length    = text.length();
+            this.cell = cell;
+
+            this.offset = offset;
+            this.length = text.length();
+
             this.highlight = new Path();
-            this.links     = links;
-            this.linkRuns  = new ArrayList<>(links.size());
+
+            this.links    = links;
+            this.linkRuns = new ArrayList<>(links.size());
 
             this.highlight.getStyleClass().add(SELECTION_STYLE_CLASS);
             this.highlight.setManaged(false);
@@ -280,7 +290,7 @@ final class ChatLog {
             this.nameFlow = null;
             this.textFlow = null;
 
-            ComponentUtils.markFirstRow(this);
+            ListViewUtils.markFirstRow(this);
             this.addEventFilter(MouseEvent.MOUSE_PRESSED, event -> ChatLog.this.press(this, event));
             this.addEventFilter(MouseEvent.MOUSE_DRAGGED, ChatLog.this::drag);
             this.addEventFilter(MouseEvent.MOUSE_RELEASED, ChatLog.this::release);
@@ -315,28 +325,29 @@ final class ChatLog {
 
             if (!line.prefix.isEmpty()) {
                 this.nameFlow = new LineFlow(this, 0, line.prefix, List.of(), "text-heading", "text-accent-strong");
-                row           = ComponentUtils.createTextRow(Spacing.S, this.nameFlow, text);
+                row           = LayoutUtils.createTextRow(Spacing.S, this.nameFlow, text);
             }
 
             if (line.mark != null) {
-                Label mark = ComponentUtils.createLabel(line.mark, "text-caption");
-                HBox markedRow = ComponentUtils.createRow(Spacing.S, row, mark);
+                Label mark = LabelUtils.createLabel(line.mark, "text-caption");
+                HBox markedRow = LayoutUtils.createRow(Spacing.S, row, mark);
 
                 mark.setMinWidth(Region.USE_PREF_SIZE);
                 row.setMinWidth(0);
                 HBox.setHgrow(row, Priority.ALWAYS);
                 markedRow.setAlignment(Pos.TOP_LEFT);
+
                 row = markedRow;
             }
 
-            VBox graphic = ComponentUtils.createColumn(Spacing.XS, row);
+            VBox graphic = LayoutUtils.createColumn(Spacing.XS, row);
 
             if (line.caption != null) {
-                graphic.getChildren().add(ComponentUtils.createLabel(line.caption, "text-caption"));
+                graphic.getChildren().add(LabelUtils.createLabel(line.caption, "text-caption"));
             }
 
             graphic.setMouseTransparent(true);
-            ComponentUtils.setCellGraphic(this, graphic);
+            ListViewUtils.setCellGraphic(this, graphic);
         }
 
         /**
@@ -438,6 +449,7 @@ final class ChatLog {
      * The cells the list made, which it may drop.
      */
     private final @NotNull Set<@NotNull LineCell> cells;
+
     /**
      * The link under the press that a release without a move opens, or {@code null} for none.
      */
@@ -461,9 +473,10 @@ final class ChatLog {
         this.actions    = actions;
         this.playerMenu = playerMenu;
 
-        this.view          = ComponentUtils.createLogListView();
-        this.selection     = new LogSelectionModel();
-        this.cells         = Collections.newSetFromMap(new WeakHashMap<>());
+        this.view      = ListViewUtils.createLogListView();
+        this.selection = new LogSelectionModel();
+        this.cells     = Collections.newSetFromMap(new WeakHashMap<>());
+
         this.pressedLink   = null;
         this.pressedToggle = null;
 
@@ -511,7 +524,7 @@ final class ChatLog {
         this.view.getItems().setAll(lines);
 
         if (!this.selection.isDragging()) {
-            ComponentUtils.scrollToLast(this.view);
+            ListViewUtils.scrollToLast(this.view);
         }
     }
 
@@ -676,8 +689,8 @@ final class ChatLog {
             return;
         }
 
-        Button copy = ComponentUtils.createMenuButton(this.texts.get("chat.log.copy"));
-        Button selectAll = ComponentUtils.createMenuButton(this.texts.get("chat.log.select.all"));
+        Button copy = ButtonUtils.createMenuButton(this.texts.get("chat.log.copy"));
+        Button selectAll = ButtonUtils.createMenuButton(this.texts.get("chat.log.select.all"));
 
         copy.setDisable(!this.selection.hasSelection());
         copy.setOnAction(action -> {
@@ -690,6 +703,6 @@ final class ChatLog {
             this.selectAll();
         });
 
-        this.shell.openMenu(ComponentUtils.createMenuPanel(null, copy, selectAll), event.getSceneX(), event.getSceneY());
+        this.shell.openMenu(PanelUtils.createMenuPanel(null, copy, selectAll), event.getSceneX(), event.getSceneY());
     }
 }

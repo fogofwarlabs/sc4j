@@ -1,47 +1,122 @@
 package org.fogofwarlabs.sc4j.engine.mod;
 
 import org.fogofwarlabs.sc4j.base.log.Logger;
+import org.fogofwarlabs.sc4j.engine.map.storage.MapFolders;
+import org.fogofwarlabs.sc4j.install.ModFiles;
 import org.fogofwarlabs.sc4j.manifest.ModManifest;
+import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
 import org.fogofwarlabs.sc4j.translate.Translator;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 
-import java.nio.file.Path;
 import java.util.List;
+import java.util.Locale;
 
 /**
- * Gives a mod what the runtime prepared for its run: the validated manifest and settings, its own storage folder, the install folder, the
- * mod-specific command line arguments, a logger and a translator for texts shown to the player.
+ * Holds what a mod host prepared for a mod's run: the validated manifest and pre-run settings, the mod's own files, the player's locale, the
+ * mod's own arguments, a logger and a translator for texts shown to the player. The mod receives it in {@link Mod#load}, and every part of the
+ * run reaches it through {@link ModRun#getContext()}.
  */
-public interface ModContext {
+public final class ModContext {
+    private final @NotNull ModManifest manifest;
+    private final @NotNull SettingValues settings;
+    private final @NotNull ModFiles files;
+
+    private final @NotNull Locale locale;
+    private final @NotNull List<@NotNull String> arguments;
+
+    private final @NotNull Logger logger;
+    private final @NotNull Translator translator;
+
+    /**
+     * Creates a {@link ModContext} instance; only the mod host creates it ({@link org.fogofwarlabs.sc4j.engine.mod.host.ModHost}).
+     *
+     * @param manifest   the validated manifest
+     * @param settings   the validated pre-run settings
+     * @param files      the mod's files
+     * @param locale     the player's locale
+     * @param arguments  the mod's own arguments, copied
+     * @param logger     the logger of the mod
+     * @param translator the translator of the run
+     */
+    @ApiStatus.Internal
+    public ModContext(@NotNull ModManifest manifest, @NotNull SettingValues settings, @NotNull ModFiles files,
+                      @NotNull Locale locale, @NotNull List<@NotNull String> arguments,
+                      @NotNull Logger logger, @NotNull Translator translator) {
+        this.manifest = manifest;
+        this.settings = settings;
+        this.files    = files;
+
+        this.locale    = locale;
+        this.arguments = List.copyOf(arguments);
+
+        this.logger     = logger;
+        this.translator = translator;
+    }
+
     /**
      * @return the validated manifest of the mod
      */
-    @NotNull ModManifest getManifest();
+    public @NotNull ModManifest getManifest() {
+        return this.manifest;
+    }
 
     /**
-     * @return the validated values of the pre-run settings the launcher saved
+     * Returns the run's settings: the validated values of the mod's pre-run settings and of the engine's settings
+     * ({@link org.fogofwarlabs.sc4j.manifest.settings.EngineSettings}) the launcher saved, with the defaults of the settings that have none. They
+     * are read by typed key and may change while the run lasts, for example on the mod's options screen; the engine saves the changes
+     * ({@link ModRun#saveChangedSettings}).
+     *
+     * @return the run's settings
      */
-    @NotNull ModSettings getSettings();
+    public @NotNull SettingValues getSettings() {
+        return this.settings;
+    }
 
     /**
-     * @return the mod's own storage, {@code <install>/userdata/mods/<modId>/} unless the command line names another folder
+     * Returns the mod's own files: its storage folder (in-game options, maps, replays, saved games, caches), its settings file and its log
+     * folder. Every mod has its own, so mods never share files; the storage folder exists when the mod loads.
+     *
+     * @return the mod's files
      */
-    @NotNull ModStorage getStorage();
+    public @NotNull ModFiles getFiles() {
+        return this.files;
+    }
 
     /**
-     * @return the SC4J install folder
+     * Creates the map folders of the mod, the folders of the engine's default lobby maps
+     * ({@link org.fogofwarlabs.sc4j.engine.net.lobby.FolderLobbyMaps}): the mod's map folder ({@link ModFiles#getMapsDirectory()}), searched
+     * with its subfolders, and its subfolder {@value MapFolders#DOWNLOAD_FOLDER} that received maps are saved to.
+     *
+     * @return the created {@link MapFolders} instance
      */
-    @NotNull Path getInstallDirectory();
+    public @NotNull MapFolders createMapFolders() {
+        return MapFolders.of(List.of(this.files.getMapsDirectory()), MapFolders.DOWNLOAD_FOLDER);
+    }
 
     /**
-     * @return the command line arguments after {@code --}, which only the mod interprets
+     * Returns the player's locale: the language the launcher shows, or the operating system's when the run was started without the launcher.
+     * The mod shows its texts in it where it has them.
+     *
+     * @return the player's locale
      */
-    @NotNull List<@NotNull String> getArguments();
+    public @NotNull Locale getLocale() {
+        return this.locale;
+    }
 
     /**
-     * @return the logger of the mod, writing to the runtime's log
+     * @return the mod's own arguments (the runtime's command line arguments after {@code --}), which only the mod interprets
      */
-    @NotNull Logger getLogger();
+    public @NotNull List<@NotNull String> getArguments() {
+        return this.arguments;
+    }
+
+    /**
+     * @return the logger of the mod, writing to the run's log
+     */
+    public @NotNull Logger getLogger() {
+        return this.logger;
+    }
 
     /**
      * Returns the translator of the run: the launcher's translation model when the launcher started the run, else the model the command line
@@ -50,5 +125,7 @@ public interface ModContext {
      *
      * @return the translator of the run
      */
-    @NotNull Translator getTranslator();
+    public @NotNull Translator getTranslator() {
+        return this.translator;
+    }
 }

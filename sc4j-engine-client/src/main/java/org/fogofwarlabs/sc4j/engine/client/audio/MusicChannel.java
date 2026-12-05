@@ -17,6 +17,7 @@ public final class MusicChannel implements AudioBus.Member {
 
     private @Nullable AudioVoice voice;
     private @Nullable AudioBuffer buffer;
+
     private float gain;
 
     private boolean closed;
@@ -33,7 +34,8 @@ public final class MusicChannel implements AudioBus.Member {
 
         this.voice  = null;
         this.buffer = null;
-        this.gain   = FULL;
+
+        this.gain = FULL;
 
         this.closed = false;
     }

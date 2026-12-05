@@ -1,26 +1,25 @@
 package org.fogofwarlabs.sc4j.demo.client;
 
+import org.fogofwarlabs.sc4j.base.identity.SessionIdentity;
 import org.fogofwarlabs.sc4j.base.log.Logger;
+import org.fogofwarlabs.sc4j.beaconlink.api.*;
+import org.fogofwarlabs.sc4j.beaconlink.api.community.ChannelSummary;
+import org.fogofwarlabs.sc4j.beaconlink.api.community.ChatChannel;
+import org.fogofwarlabs.sc4j.beaconlink.api.community.PlayerPresence;
+import org.fogofwarlabs.sc4j.beaconlink.chat.ChannelChat;
+import org.fogofwarlabs.sc4j.beaconlink.chat.ChatEntry;
+import org.fogofwarlabs.sc4j.beaconlink.chat.CommunityText;
 import org.fogofwarlabs.sc4j.demo.net.DemoLobby;
 import org.fogofwarlabs.sc4j.demo.net.DemoNetworkSettings;
-import org.fogofwarlabs.sc4j.engine.client.community.ChatLogBox;
-import org.fogofwarlabs.sc4j.engine.client.community.RoomFilter;
-import org.fogofwarlabs.sc4j.engine.client.community.TableBox;
-import org.fogofwarlabs.sc4j.engine.client.community.TableRow;
-import org.fogofwarlabs.sc4j.engine.client.dialog.Button;
-import org.fogofwarlabs.sc4j.engine.client.dialog.ComboBox;
-import org.fogofwarlabs.sc4j.engine.client.dialog.Control;
-import org.fogofwarlabs.sc4j.engine.client.dialog.Dialog;
-import org.fogofwarlabs.sc4j.engine.client.lobby.RecentMaps;
+import org.fogofwarlabs.sc4j.demo.net.DemoRoomRules;
+import org.fogofwarlabs.sc4j.engine.app.lobby.RoomFilter;
+import org.fogofwarlabs.sc4j.engine.client.ui.*;
 import org.fogofwarlabs.sc4j.engine.game.MapReference;
-import org.fogofwarlabs.sc4j.engine.net.NetworkClock;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.*;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.community.ChannelSummary;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.community.ChatChannel;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.community.PlayerPresence;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.community.chat.ChannelChat;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.community.chat.ChatEntry;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.community.chat.CommunityText;
+import org.fogofwarlabs.sc4j.engine.map.storage.RecentMaps;
+import org.fogofwarlabs.sc4j.net.LatencyClass;
+import org.fogofwarlabs.sc4j.net.NetworkClock;
+import org.fogofwarlabs.sc4j.net.discovery.FoundRoom;
+import org.fogofwarlabs.sc4j.net.discovery.RoomDescription;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -207,7 +206,6 @@ public final class BeaconLinkScene extends DemoMenuScene {
     /**
      * The demo's texts are English.
      */
-    private static final @NotNull Locale TEXT_LOCALE = Locale.ENGLISH;
     private static final @NotNull String MOD_SEPARATOR = " ";
     private static final @NotNull String COUNT_FORMAT = "%s (%d)";
     /**
@@ -257,15 +255,18 @@ public final class BeaconLinkScene extends DemoMenuScene {
 
     private final @NotNull MainMenuScene menu;
     private final @NotNull DemoNetworkSettings settings;
+
     private final @NotNull String reason;
 
     private @Nullable BeaconLinkSession session;
-    private @Nullable RoomSearch search;
-    private @NotNull List<@NotNull FoundRoom> shownRooms;
+
+    private @Nullable LinkRoomSearch search;
+    private @NotNull List<@NotNull FoundRoom<LinkParticipant>> shownRooms;
     private final @NotNull RoomFilter filter;
 
     private @Nullable ChannelChat chat;
     private int shownPresence;
+
     private @NotNull SidePanel sidePanel;
     /**
      * The players or channel names of the side table's rows, in its order.
@@ -288,18 +289,21 @@ public final class BeaconLinkScene extends DemoMenuScene {
 
         this.menu     = menu;
         this.settings = settings;
-        this.reason   = reason;
 
-        this.session    = null;
+        this.reason = reason;
+
+        this.session = null;
+
         this.search     = null;
         this.shownRooms = List.of();
         this.filter     = new RoomFilter();
 
         this.chat          = null;
         this.shownPresence = ONLINE_CHOICE;
-        this.sidePanel     = SidePanel.USERS;
-        this.sidePlayers   = List.of();
-        this.sideChannels  = List.of();
+
+        this.sidePanel    = SidePanel.USERS;
+        this.sidePlayers  = List.of();
+        this.sideChannels = List.of();
 
         this.popup = null;
     }
@@ -307,7 +311,7 @@ public final class BeaconLinkScene extends DemoMenuScene {
     /**
      * @return the rooms the room table shows, in its order
      */
-    public @NotNull List<@NotNull FoundRoom> getShownRooms() {
+    public @NotNull List<@NotNull FoundRoom<LinkParticipant>> getShownRooms() {
         return this.shownRooms;
     }
 
@@ -343,29 +347,30 @@ public final class BeaconLinkScene extends DemoMenuScene {
 
 
     /**
-     * Called when the scene opened and its dialog is built: fills the dialog's controls. The default fills nothing.
+     * Called when the scene opened and its dialog is built: fills the dialog's controls and binds their handlers in its controller
+     * ({@link #getController}). The default does nothing.
      * <p>
-     * Puts the room table, the side table and the chat log in place, fills the name and the filter choices and opens the Beacon.Link
-     * session; the rooms are searched and the chat entered once a node registered.
+     * Puts the room table, the side table and the chat log in place, binds the buttons, fills the name and the filter choices and opens the
+     * Beacon.Link session; the rooms are searched and the chat entered once a node registered.
      */
     @Override
     protected void onOpened() {
-        BeaconLink beaconLink = this.getDemo().getClient().getLaunch().getBeaconLink();
-        Dialog dialog = this.requireDialog();
+        BeaconLink beaconLink = this.getDemo().getClient().getRun().getServices().findBeaconLink();
+        LayerController controller = this.getController();
+        UiLayer dialog = this.requireLayer();
         int rowHeight = this.getDemo().getFont().getLineHeight();
 
-        dialog.replaceControl(this.requireControl(ROOMS_ID),
-                              new TableBox(this.requireControl(ROOMS_ID).getDefinition(), rowHeight, ROOM_COLUMNS, ROOM_HEADERS, true));
-        dialog.replaceControl(this.requireControl(CHAT_LOG_ID),
-                              new ChatLogBox(this.requireControl(CHAT_LOG_ID).getDefinition(), ChannelChat.HISTORY));
+        dialog.replaceWidget(controller.get(ROOMS_ID, ListBox.class), new TableBox(rowHeight, ROOM_COLUMNS, ROOM_HEADERS, true));
+        dialog.replaceWidget(controller.get(CHAT_LOG_ID, ListBox.class), new ChatLogBox(ChannelChat.HISTORY));
         this.showSidePanel(SidePanel.USERS);
+        this.bindButtons(controller);
 
-        this.requireControl(NAME_ID).setText(this.getDemo().getTaggedPlayerName());
+        controller.get(NAME_ID, Label.class).setText(this.getDemo().getTaggedPlayerName());
         this.showStatus(this.reason);
         this.fillChoices();
 
         if (beaconLink == null || beaconLink.getAccount() == null) {
-            this.showUnavailable(CommunityText.NEEDS_ACCOUNT.get(TEXT_LOCALE));
+            this.showUnavailable(CommunityText.NEEDS_ACCOUNT.get(this.getDemo().getLocale()));
 
             return;
         }
@@ -373,16 +378,39 @@ public final class BeaconLinkScene extends DemoMenuScene {
         try {
             this.session = beaconLink.open();
         } catch (IOException | IllegalArgumentException exception) {
-            this.showUnavailable(exception.getMessage() == null ? CommunityText.UNKNOWN.get(TEXT_LOCALE) : exception.getMessage());
+            this.showUnavailable(exception.getMessage() == null ? CommunityText.UNKNOWN.get(this.getDemo().getLocale()) : exception.getMessage());
         }
     }
 
+    /**
+     * Binds the buttons: Host publishes a room, Join joins the selected room, Refresh searches again, the side tabs switch the side table, the
+     * actions whisper, add or remove a friend or join a channel, Send runs the typed line, the other tab shows the games on this computer, Back
+     * returns to the main menu.
+     */
+    private void bindButtons(@NotNull LayerController controller) {
+        DemoClient demo = this.getDemo();
+
+        controller.bind(HOST_ID).onActivated(button -> this.openCreatePopup());
+        controller.bind(JOIN_ID).onActivated(button -> this.join());
+        controller.bind(REFRESH_ID).onActivated(button -> this.refresh());
+        controller.bind(USERS_TAB_ID).onActivated(button -> this.showSidePanel(SidePanel.USERS));
+        controller.bind(CHANNELS_TAB_ID).onActivated(button -> this.showSidePanel(SidePanel.CHANNELS));
+        controller.bind(FRIENDS_TAB_ID).onActivated(button -> this.showSidePanel(SidePanel.FRIENDS));
+        controller.bind(FIRST_ACTION_ID).onActivated(button -> this.runFirstAction());
+        controller.bind(SECOND_ACTION_ID).onActivated(button -> this.runSecondAction());
+        controller.bind(SEND_ID).onActivated(button -> this.send());
+        controller.bind(NetworkScene.LOCAL_TAB_ID)
+                  .onActivated(button -> demo.getClient().getScenes().replace(new NetworkScene(demo, this.menu, this.settings)));
+        controller.bind(BACK_ID).onActivated(button -> this.menu.show());
+    }
+
     private void fillChoices() {
-        List<String> latencies = List.of(CommunityText.ANY.get(TEXT_LOCALE), CommunityText.LATENCY_GOOD.get(TEXT_LOCALE),
-                                         CommunityText.LATENCY_FAIR.get(TEXT_LOCALE));
+        Locale locale = this.getDemo().getLocale();
+        List<String> latencies = List.of(CommunityText.ANY.get(locale),
+                                         CommunityText.LATENCY_GOOD.get(locale), CommunityText.LATENCY_FAIR.get(locale));
         List<String> players = new ArrayList<>();
 
-        players.add(CommunityText.ANY.get(TEXT_LOCALE));
+        players.add(CommunityText.ANY.get(locale));
 
         for (int count : PLAYER_COUNTS) {
             players.add(Integer.toString(count));
@@ -390,17 +418,15 @@ public final class BeaconLinkScene extends DemoMenuScene {
 
         this.fillChoice(LATENCY_ID, latencies);
         this.fillChoice(PLAYERS_ID, players);
-        this.fillChoice(VERSIONS_ID, List.of(CommunityText.SHOW.get(TEXT_LOCALE), CommunityText.HIDE.get(TEXT_LOCALE)));
-        this.fillChoice(PRESENCE_ID, List.of(CommunityText.STATUS_AVAILABLE.get(TEXT_LOCALE), CommunityText.STATUS_AWAY.get(TEXT_LOCALE)));
+        this.fillChoice(VERSIONS_ID, List.of(CommunityText.SHOW.get(locale), CommunityText.HIDE.get(locale)));
+        this.fillChoice(PRESENCE_ID, List.of(CommunityText.STATUS_AVAILABLE.get(locale), CommunityText.STATUS_AWAY.get(locale)));
     }
 
     private void fillChoice(int id, @NotNull List<String> entries) {
-        fillChoice(this.requireControl(id), entries, 0);
+        fillChoice(this.getController().get(id, ComboBox.class), entries, 0);
     }
 
-    private static void fillChoice(@NotNull Control control, @NotNull List<String> entries, int selection) {
-        ComboBox choice = (ComboBox) control;
-
+    private static void fillChoice(@NotNull ComboBox choice, @NotNull List<String> entries, int selection) {
         choice.setEntries(entries);
         choice.setSelection(selection);
     }
@@ -419,10 +445,11 @@ public final class BeaconLinkScene extends DemoMenuScene {
         DemoPopup shownPopup = this.getPopup();
 
         if (shownPopup != null && shownPopup.getDialogId().equals(CREATE_DIALOG)) {
-            boolean privateRoom = ((ComboBox) shownPopup.requireControl(CREATE_PRIVACY_ID)).getSelection() == PRIVATE_CHOICE;
+            LayerController controls = shownPopup.getController();
+            boolean privateRoom = controls.get(CREATE_PRIVACY_ID, ComboBox.class).getSelection() == PRIVATE_CHOICE;
 
-            shownPopup.requireControl(CREATE_PASSWORD_ID).setVisible(privateRoom);
-            shownPopup.requireControl(CREATE_PASSWORD_LABEL_ID).setVisible(privateRoom);
+            controls.get(CREATE_PASSWORD_ID, TextInput.class).setVisible(privateRoom);
+            controls.get(CREATE_PASSWORD_LABEL_ID, Label.class).setVisible(privateRoom);
         }
 
         if (current == null) {
@@ -449,7 +476,7 @@ public final class BeaconLinkScene extends DemoMenuScene {
 
         this.showPresence();
 
-        RoomSearch running = this.search;
+        LinkRoomSearch running = this.search;
 
         if (running == null) {
             this.search = current.searchRooms();
@@ -460,38 +487,10 @@ public final class BeaconLinkScene extends DemoMenuScene {
         this.showSide();
     }
 
-    /**
-     * Called when a control of the dialog is activated.
-     * <p>
-     * Host publishes a room, Join joins the selected room, Refresh searches again, the side tabs switch the side table, the actions whisper,
-     * add or remove a friend or join a channel, Send runs the typed line, the other tab shows the games on this computer, Back returns to
-     * the main menu.
-     *
-     * @param id the id of the activated control
-     */
-    @Override
-    protected void onActivated(int id) {
-        switch (id) {
-            case HOST_ID -> this.openCreatePopup();
-            case JOIN_ID -> this.join();
-            case REFRESH_ID -> this.refresh();
-            case USERS_TAB_ID -> this.showSidePanel(SidePanel.USERS);
-            case CHANNELS_TAB_ID -> this.showSidePanel(SidePanel.CHANNELS);
-            case FRIENDS_TAB_ID -> this.showSidePanel(SidePanel.FRIENDS);
-            case FIRST_ACTION_ID -> this.runFirstAction();
-            case SECOND_ACTION_ID -> this.runSecondAction();
-            case SEND_ID -> this.send();
-            case NetworkScene.LOCAL_TAB_ID -> this.getDemo().getClient().getScenes().replace(new NetworkScene(this.getDemo(), this.menu, this.settings));
-            case BACK_ID -> this.menu.show();
-            default -> {
-                // Labels, inputs, choices and tables do nothing when activated.
-            }
-        }
-    }
-
     private void enterChat(@NotNull BeaconLinkSession current) {
-        ChannelChat opened = new ChannelChat(current.getCommunity(), TEXT_LOCALE, this.getDemo().getClient().getLaunch().getIdentity().getModId());
-        ChatLogBox log = (ChatLogBox) this.requireControl(CHAT_LOG_ID);
+        ChannelChat opened = new ChannelChat(current.getCommunity(), this.getDemo().getLocale(),
+                                             this.getDemo().getClient().getRun().getIdentity().getModId());
+        ChatLogBox log = this.getController().get(CHAT_LOG_ID, ChatLogBox.class);
 
         this.chat = opened;
         opened.addLog(entry -> log.addLine(entry.getPrefix() + entry.getText(), getEntryColor(entry)), true);
@@ -538,13 +537,17 @@ public final class BeaconLinkScene extends DemoMenuScene {
         }
 
         try {
-            DemoPopup created = DemoPopup.open(demo, CREATE_DIALOG, this::onCreateActivated);
+            DemoPopup created = DemoPopup.open(demo, CREATE_DIALOG);
+            LayerController controls = created.getController();
 
-            created.requireControl(CREATE_NAME_ID).setText(DemoLobby.createRoomName(demo.getPlayerName()));
-            fillChoice(created.requireControl(CREATE_MAP_ID), this.listCreateMaps().stream().map(MapReference::getName).toList(), 0);
-            fillChoice(created.requireControl(CREATE_TURN_RATE_ID), turnRates,
+            controls.get(CREATE_NAME_ID, TextInput.class).setText(DemoLobby.createRoomName(demo.getPlayerName()));
+            fillChoice(controls.get(CREATE_MAP_ID, ComboBox.class), this.listCreateMaps().stream().map(MapReference::getName).toList(), 0);
+            fillChoice(controls.get(CREATE_TURN_RATE_ID, ComboBox.class), turnRates,
                        DemoNetworkSettings.TURN_RATES.indexOf(DemoNetworkSettings.DEFAULT_TURN_RATE));
-            fillChoice(created.requireControl(CREATE_PRIVACY_ID), PRIVACY_CHOICES, 0);
+            fillChoice(controls.get(CREATE_PRIVACY_ID, ComboBox.class), PRIVACY_CHOICES, 0);
+
+            controls.bind(CREATE_ID).onActivated(button -> this.create(created));
+            controls.bind(CREATE_CANCEL_ID).onActivated(button -> created.close());
             this.popup = created;
         } catch (IOException exception) {
             this.showStatus("Cannot host: " + exception.getMessage());
@@ -577,37 +580,28 @@ public final class BeaconLinkScene extends DemoMenuScene {
     }
 
     private @NotNull Path getRecentMapsFile() {
-        return this.getDemo().getClient().getStorage().resolve(RECENT_MAPS_FILE);
+        return this.getDemo().getClient().getRun().getContext().getFiles().resolve(RECENT_MAPS_FILE);
     }
 
     /**
-     * Creates the room of the create popup: a name and, for a private room, a password are needed; Cancel closes the popup.
+     * Creates the room of the create popup: a name and, for a private room, a password are needed.
      */
-    private void onCreateActivated(@NotNull DemoPopup created, int id) {
-        if (id == CREATE_CANCEL_ID) {
-            created.close();
-
-            return;
-        }
-
-        if (id != CREATE_ID) {
-            return;
-        }
-
-        String roomName = created.requireControl(CREATE_NAME_ID).getText().strip();
-        boolean privateRoom = ((ComboBox) created.requireControl(CREATE_PRIVACY_ID)).getSelection() == PRIVATE_CHOICE;
-        String password = privateRoom ? created.requireControl(CREATE_PASSWORD_ID).getText() : "";
-        int mapIndex = Math.max(((ComboBox) created.requireControl(CREATE_MAP_ID)).getSelection(), 0);
-        int turnRateIndex = Math.max(((ComboBox) created.requireControl(CREATE_TURN_RATE_ID)).getSelection(), 0);
+    private void create(@NotNull DemoPopup created) {
+        LayerController controls = created.getController();
+        String roomName = controls.get(CREATE_NAME_ID, TextInput.class).getText().strip();
+        boolean privateRoom = controls.get(CREATE_PRIVACY_ID, ComboBox.class).getSelection() == PRIVATE_CHOICE;
+        String password = privateRoom ? controls.get(CREATE_PASSWORD_ID, TextInput.class).getText() : "";
+        int mapIndex = Math.max(controls.get(CREATE_MAP_ID, ComboBox.class).getSelection(), 0);
+        int turnRateIndex = Math.max(controls.get(CREATE_TURN_RATE_ID, ComboBox.class).getSelection(), 0);
 
         if (roomName.isEmpty()) {
-            created.requireControl(CREATE_STATUS_ID).setText(ENTER_NAME);
+            controls.get(CREATE_STATUS_ID, Label.class).setText(ENTER_NAME);
 
             return;
         }
 
         if (privateRoom && password.isEmpty()) {
-            created.requireControl(CREATE_STATUS_ID).setText(ENTER_PASSWORD);
+            controls.get(CREATE_STATUS_ID, Label.class).setText(ENTER_PASSWORD);
 
             return;
         }
@@ -625,15 +619,15 @@ public final class BeaconLinkScene extends DemoMenuScene {
         }
 
         try {
-            DemoLobby lobby = DemoLobby.host(current, demo.getClient().getLaunch().getIdentity(), demo.getContent().createSetupCodec(),
-                                             demo.getMaps(), demo.getTaggedPlayerName(), roomName, map,
-                                             DemoNetworkSettings.ROOM_CAPACITY, turnRate, password, NetworkClock.SYSTEM);
+            DemoLobby<LinkParticipant> lobby = DemoLobby.host(current, demo.getClient().getRun().getIdentity(), demo.getGames(),
+                                                              demo.getTaggedPlayerName(), roomName, map, DemoNetworkSettings.ROOM_CAPACITY, turnRate,
+                                                              password, demo.getReplayFormat(), NetworkClock.SYSTEM);
 
             RecentMaps.read(this.getRecentMapsFile()).add(map.getName());
             this.leaveChat();
             this.session = null;
             demo.getClient().getScenes().replace(new NetworkRoomScene(demo, this.menu, this.settings, lobby));
-        } catch (IllegalArgumentException | IllegalStateException exception) {
+        } catch (IOException | IllegalArgumentException | IllegalStateException exception) {
             this.showStatus("Cannot host: " + exception.getMessage());
         }
     }
@@ -643,14 +637,14 @@ public final class BeaconLinkScene extends DemoMenuScene {
      */
     private void join() {
         BeaconLinkSession current = this.session;
-        int selection = ((TableBox) this.requireControl(ROOMS_ID)).getSelection();
+        int selection = this.getController().get(ROOMS_ID, TableBox.class).getSelection();
 
         if (current == null || this.getPopup() != null || selection < 0 || selection >= this.shownRooms.size() ||
             !this.shownRooms.get(selection).isJoinable()) {
             return;
         }
 
-        FoundRoom room = this.shownRooms.get(selection);
+        FoundRoom<LinkParticipant> room = this.shownRooms.get(selection);
 
         if (!room.isPrivate()) {
             this.join(room, "");
@@ -659,19 +653,21 @@ public final class BeaconLinkScene extends DemoMenuScene {
         }
 
         try {
-            this.popup = DemoPopup.openPrompt(this.getDemo(), PASSWORD_TEXT, room.getSettings().getRoomName(), true, (prompt, id) -> {
-                prompt.close();
+            DemoPopup prompt = DemoPopup.openPrompt(this.getDemo(), PASSWORD_TEXT, room.getDescription().getRoomName(), true);
+            LayerController controls = prompt.getController();
 
-                if (id == DemoPopup.OK_ID) {
-                    this.join(room, prompt.requireControl(DemoPopup.INPUT_ID).getText());
-                }
+            controls.bind(DemoPopup.OK_ID).onActivated(button -> {
+                prompt.close();
+                this.join(room, controls.get(DemoPopup.INPUT_ID, TextInput.class).getText());
             });
+            controls.bind(DemoPopup.CANCEL_ID).onActivated(button -> prompt.close());
+            this.popup = prompt;
         } catch (IOException exception) {
-            this.showStatus("Cannot join " + room.getSettings().getRoomName() + ": " + exception.getMessage());
+            this.showStatus("Cannot join " + room.getDescription().getRoomName() + ": " + exception.getMessage());
         }
     }
 
-    private void join(@NotNull FoundRoom room, @NotNull String password) {
+    private void join(@NotNull FoundRoom<LinkParticipant> room, @NotNull String password) {
         DemoClient demo = this.getDemo();
         BeaconLinkSession current = this.session;
 
@@ -680,14 +676,14 @@ public final class BeaconLinkScene extends DemoMenuScene {
         }
 
         try {
-            DemoLobby lobby = DemoLobby.join(current, room, demo.getClient().getLaunch().getIdentity(), demo.getContent().createSetupCodec(),
-                                             demo.getMaps(), demo.getTaggedPlayerName(), password, NetworkClock.SYSTEM);
+            DemoLobby<LinkParticipant> lobby = DemoLobby.join(current, room, demo.getClient().getRun().getIdentity(), demo.getGames(),
+                                                              demo.getTaggedPlayerName(), password, demo.getReplayFormat(), NetworkClock.SYSTEM);
 
             this.leaveChat();
             this.session = null;
             demo.getClient().getScenes().replace(new NetworkRoomScene(demo, this.menu, this.settings, lobby));
         } catch (IllegalArgumentException | IllegalStateException exception) {
-            this.showStatus("Cannot join " + room.getSettings().getRoomName() + ": " + exception.getMessage());
+            this.showStatus("Cannot join " + room.getDescription().getRoomName() + ": " + exception.getMessage());
         }
     }
 
@@ -697,7 +693,7 @@ public final class BeaconLinkScene extends DemoMenuScene {
      */
     private void showPresence() {
         ChannelChat current = this.chat;
-        ComboBox choice = (ComboBox) this.requireControl(PRESENCE_ID);
+        ComboBox choice = this.getController().get(PRESENCE_ID, ComboBox.class);
         int selection = choice.getSelection();
 
         if (current == null || this.getPopup() != null) {
@@ -726,20 +722,27 @@ public final class BeaconLinkScene extends DemoMenuScene {
 
     private void askAwayText(@NotNull ChannelChat current, @NotNull ComboBox choice) {
         try {
-            this.popup = DemoPopup.openPrompt(this.getDemo(), AWAY_TEXT, AWAY_QUESTION, true, (prompt, id) -> {
-                String text = prompt.requireControl(DemoPopup.INPUT_ID).getText().strip();
+            DemoPopup prompt = DemoPopup.openPrompt(this.getDemo(), AWAY_TEXT, AWAY_QUESTION, true);
+            LayerController controls = prompt.getController();
+
+            controls.bind(DemoPopup.OK_ID).onActivated(button -> {
+                String text = controls.get(DemoPopup.INPUT_ID, TextInput.class).getText().strip();
 
                 prompt.close();
 
-                if (id != DemoPopup.OK_ID) {
-                    choice.setSelection(ONLINE_CHOICE);
-                    this.shownPresence = ONLINE_CHOICE;
-                } else if (text.isEmpty()) {
+                if (text.isEmpty()) {
                     current.setAway(true);
                 } else {
                     current.submit(AWAY_COMMAND + text);
                 }
             });
+            controls.bind(DemoPopup.CANCEL_ID).onActivated(button -> {
+                prompt.close();
+                choice.setSelection(ONLINE_CHOICE);
+
+                this.shownPresence = ONLINE_CHOICE;
+            });
+            this.popup = prompt;
         } catch (IOException exception) {
             LOGGER.warning("BEACON.LINK: {0}", exception.getMessage());
         }
@@ -750,7 +753,7 @@ public final class BeaconLinkScene extends DemoMenuScene {
      */
     private void refresh() {
         BeaconLinkSession current = this.session;
-        RoomSearch running = this.search;
+        LinkRoomSearch running = this.search;
 
         if (current != null && current.getObservedAddress() != null && (running == null || running.isComplete())) {
             this.search = current.searchRooms();
@@ -759,7 +762,7 @@ public final class BeaconLinkScene extends DemoMenuScene {
 
     private void send() {
         ChannelChat current = this.chat;
-        Control input = this.requireControl(CHAT_INPUT_ID);
+        TextInput input = this.getController().get(CHAT_INPUT_ID, TextInput.class);
 
         if (current == null) {
             return;
@@ -773,18 +776,19 @@ public final class BeaconLinkScene extends DemoMenuScene {
      * Shows a side panel: its table, its header and its actions.
      */
     private void showSidePanel(@NotNull SidePanel panel) {
-        Dialog dialog = this.requireDialog();
-        Control side = this.requireControl(SIDE_ID);
+        LayerController controller = this.getController();
+        UiLayer dialog = this.requireLayer();
+        Widget side = controller.get(SIDE_ID, Widget.class);
         int rowHeight = this.getDemo().getFont().getLineHeight();
         TableBox table = switch (panel) {
-            case USERS -> new TableBox(side.getDefinition(), rowHeight, USER_COLUMNS, USER_HEADERS, true);
-            case CHANNELS -> new TableBox(side.getDefinition(), rowHeight, CHANNEL_COLUMNS, CHANNEL_HEADERS, false);
-            case FRIENDS -> new TableBox(side.getDefinition(), rowHeight, USER_COLUMNS, FRIEND_HEADERS, false);
+            case USERS -> new TableBox(rowHeight, USER_COLUMNS, USER_HEADERS, true);
+            case CHANNELS -> new TableBox(rowHeight, CHANNEL_COLUMNS, CHANNEL_HEADERS, false);
+            case FRIENDS -> new TableBox(rowHeight, USER_COLUMNS, FRIEND_HEADERS, false);
         };
-        Control first = this.requireControl(FIRST_ACTION_ID);
-        Control second = this.requireControl(SECOND_ACTION_ID);
+        Button first = controller.get(FIRST_ACTION_ID, Button.class);
+        Button second = controller.get(SECOND_ACTION_ID, Button.class);
 
-        dialog.replaceControl(side, table);
+        dialog.replaceWidget(side, table);
 
         this.sidePanel    = panel;
         this.sidePlayers  = List.of();
@@ -795,7 +799,7 @@ public final class BeaconLinkScene extends DemoMenuScene {
         second.setVisible(panel != SidePanel.CHANNELS);
 
         for (int tab : new int[]{USERS_TAB_ID, CHANNELS_TAB_ID, FRIENDS_TAB_ID}) {
-            ((Button) this.requireControl(tab)).setSelected(tab == USERS_TAB_ID + panel.ordinal());
+            controller.get(tab, Button.class).setSelected(tab == USERS_TAB_ID + panel.ordinal());
         }
 
         if (this.chat != null) {
@@ -805,7 +809,7 @@ public final class BeaconLinkScene extends DemoMenuScene {
 
     private void showSide() {
         ChannelChat current = this.chat;
-        TableBox table = (TableBox) this.requireControl(SIDE_ID);
+        TableBox table = this.getController().get(SIDE_ID, TableBox.class);
         List<TableRow> rows = new ArrayList<>();
 
         if (current == null) {
@@ -813,11 +817,12 @@ public final class BeaconLinkScene extends DemoMenuScene {
         }
 
         ChatChannel channel = current.getChannel();
-        String heading = channel == null ? CommunityText.NO_CHANNEL.get(TEXT_LOCALE)
+        String heading = channel == null ? CommunityText.NO_CHANNEL.get(this.getDemo().getLocale())
                                          : String.format(Locale.ROOT, COUNT_FORMAT, channel.getName(), channel.getMembers().size());
+        Label channelLabel = this.getController().get(CHANNEL_ID, Label.class);
 
-        if (!heading.equals(this.requireControl(CHANNEL_ID).getText())) {
-            this.requireControl(CHANNEL_ID).setText(heading);
+        if (!heading.equals(channelLabel.getText())) {
+            channelLabel.setText(heading);
         }
 
         switch (this.sidePanel) {
@@ -855,7 +860,7 @@ public final class BeaconLinkScene extends DemoMenuScene {
 
                 for (LinkPlayer friend : current.getFriends()) {
                     PlayerPresence presence = current.findPresence(friend);
-                    String mod = presence == null ? CommunityText.UNKNOWN.get(TEXT_LOCALE)
+                    String mod = presence == null ? CommunityText.UNKNOWN.get(this.getDemo().getLocale())
                                                   : presence.getModId() + MOD_SEPARATOR + presence.getModVersion();
 
                     players.add(friend);
@@ -877,7 +882,7 @@ public final class BeaconLinkScene extends DemoMenuScene {
      */
     private void runFirstAction() {
         ChannelChat current = this.chat;
-        int selection = ((TableBox) this.requireControl(SIDE_ID)).getSelection();
+        int selection = this.getController().get(SIDE_ID, TableBox.class).getSelection();
 
         if (current == null || selection < 0) {
             return;
@@ -892,8 +897,10 @@ public final class BeaconLinkScene extends DemoMenuScene {
         }
 
         if (selection < this.sidePlayers.size()) {
-            this.requireControl(CHAT_INPUT_ID).setText(current.createWhisperStart(this.sidePlayers.get(selection)));
-            this.requireDialog().setFocused(this.requireControl(CHAT_INPUT_ID));
+            TextInput input = this.getController().get(CHAT_INPUT_ID, TextInput.class);
+
+            input.setText(current.createWhisperStart(this.sidePlayers.get(selection)));
+            this.requireLayer().setFocused(input);
         }
     }
 
@@ -902,7 +909,7 @@ public final class BeaconLinkScene extends DemoMenuScene {
      */
     private void runSecondAction() {
         ChannelChat current = this.chat;
-        int selection = ((TableBox) this.requireControl(SIDE_ID)).getSelection();
+        int selection = this.getController().get(SIDE_ID, TableBox.class).getSelection();
 
         if (current == null || selection < 0 || selection >= this.sidePlayers.size()) {
             return;
@@ -925,21 +932,21 @@ public final class BeaconLinkScene extends DemoMenuScene {
         String text;
 
         if (failure != null) {
-            text = failure.getDescription();
+            text = failure.get(this.getDemo().getLocale());
         } else if (observed == null) {
             text = "Connecting";
         } else {
             text = registered + "/" + nodes.size();
         }
 
-        if (!text.equals(this.requireControl(NODES_ID).getText())) {
-            this.requireControl(NODES_ID).setText(text);
+        if (!text.equals(this.getController().get(NODES_ID, Label.class).getText())) {
+            this.getController().get(NODES_ID, Label.class).setText(text);
         }
     }
 
-    private void showRooms(@NotNull RoomSearch running, @NotNull BeaconLinkSession current) {
-        List<FoundRoom> found = new ArrayList<>(running.getRooms());
-        TableBox table = (TableBox) this.requireControl(ROOMS_ID);
+    private void showRooms(@NotNull LinkRoomSearch running, @NotNull BeaconLinkSession current) {
+        List<FoundRoom<LinkParticipant>> found = new ArrayList<>(running.getRooms());
+        TableBox table = this.getController().get(ROOMS_ID, TableBox.class);
         PlayerPresence self = current.getCommunity().getSelf();
         String ownMod = self.getModId() + MOD_SEPARATOR + self.getModVersion();
         List<TableRow> rows = new ArrayList<>();
@@ -947,17 +954,18 @@ public final class BeaconLinkScene extends DemoMenuScene {
         found.addAll(running.getOtherRooms());
         this.applyFilter();
 
-        List<FoundRoom> rooms = this.filter.select(found);
+        List<FoundRoom<LinkParticipant>> rooms = this.filter.select(found);
 
-        for (FoundRoom room : rooms) {
-            RoomSettings roomSettings = room.getSettings();
+        for (FoundRoom<LinkParticipant> room : rooms) {
+            RoomDescription description = room.getDescription();
+            SessionIdentity identity = room.getIdentity();
             boolean ownVersion = room.getJoinRefusal() == null;
-            String mod = room.getModId().isEmpty() ? ownVersion ? ownMod : CommunityText.OTHER_VERSION.get(TEXT_LOCALE)
-                                                   : room.getModId() + MOD_SEPARATOR + room.getModVersion();
+            String mod = identity == null ? ownVersion ? ownMod : CommunityText.OTHER_VERSION.get(this.getDemo().getLocale())
+                                          : identity.getModId() + MOD_SEPARATOR + identity.getModVersion();
 
-            rows.add(new TableRow(List.of(roomSettings.getRoomName(), roomSettings.getMapName(),
-                                          roomSettings.getPlayers() + "/" + roomSettings.getCapacity(),
-                                          Integer.toString(DemoLobby.readTurnRate(roomSettings)), mod, describeState(room)),
+            rows.add(new TableRow(List.of(description.getRoomName(), description.getMapName(),
+                                          description.getMemberCount() + "/" + description.getCapacity(),
+                                          Integer.toString(DemoRoomRules.readTurnRate(description)), mod, describeState(room)),
                                   room.isJoinable() ? PLAIN_COLOR : GREY_COLOR, room.getLatencyEstimate().getLatencyClass()));
         }
 
@@ -971,18 +979,18 @@ public final class BeaconLinkScene extends DemoMenuScene {
     /**
      * Describes a room's state: closed for another version of the mod, started, full, private or open.
      */
-    private static @NotNull String describeState(@NotNull FoundRoom room) {
-        RoomSettings roomSettings = room.getSettings();
+    private static @NotNull String describeState(@NotNull FoundRoom<?> room) {
+        RoomDescription description = room.getDescription();
 
         if (room.getJoinRefusal() != null) {
             return CLOSED_STATE;
         }
 
-        if (roomSettings.isStarted()) {
+        if (description.isStarted()) {
             return STARTED_STATE;
         }
 
-        if (roomSettings.getPlayers() >= roomSettings.getCapacity()) {
+        if (description.getMemberCount() >= description.getCapacity()) {
             return FULL_STATE;
         }
 
@@ -993,29 +1001,34 @@ public final class BeaconLinkScene extends DemoMenuScene {
      * Takes the filter's search text and choices from the dialog.
      */
     private void applyFilter() {
-        int latency = ((ComboBox) this.requireControl(LATENCY_ID)).getSelection();
-        int players = ((ComboBox) this.requireControl(PLAYERS_ID)).getSelection();
+        int latency = this.getController().get(LATENCY_ID, ComboBox.class).getSelection();
+        int players = this.getController().get(PLAYERS_ID, ComboBox.class).getSelection();
 
-        this.filter.setQuery(this.requireControl(SEARCH_ID).getText());
+        this.filter.setQuery(this.getController().get(SEARCH_ID, TextInput.class).getText());
         this.filter.setWorstLatency(latency == GOOD_LATENCY_CHOICE ? LatencyClass.GOOD : latency == FAIR_LATENCY_CHOICE ? LatencyClass.FAIR : null);
         this.filter.setMaximumCapacity(players <= 0 ? RoomFilter.ANY_CAPACITY : PLAYER_COUNTS[players - 1]);
-        this.filter.setClosedRoomsShown(((ComboBox) this.requireControl(VERSIONS_ID)).getSelection() <= 0);
+        this.filter.setClosedRoomsShown(this.getController().get(VERSIONS_ID, ComboBox.class).getSelection() <= 0);
     }
 
     private void showUnavailable(@NotNull String text) {
-        this.requireControl(NODES_ID).setText(text);
+        this.getController().get(NODES_ID, Label.class).setText(text);
 
         for (int id : new int[]{HOST_ID, JOIN_ID, REFRESH_ID, SEND_ID, PRESENCE_ID}) {
-            this.requireControl(id).setEnabled(false);
+            this.getController().get(id, Widget.class).setEnabled(false);
         }
     }
 
     private void showStatus(@NotNull String status) {
-        this.requireControl(STATUS_ID).setText(status);
+        this.getController().get(STATUS_ID, Label.class).setText(status);
     }
 
     /**
-     * Closes the scene: releases what it holds, its popup, the chat's listener and the Beacon.Link session unless a room took it.
+     * Closes the scene: releases what it holds. A switcher closes a scene it opened when the scene is left or the switcher closes, and the
+     * retained scene ({@link org.fogofwarlabs.sc4j.engine.client.scene.SceneSwitcher#setRetainedScene}) only when the switcher closes,
+     * also if it never opened it. It closes no other scene it never opened, such as a requested scene it never switched to or a scene that
+     * failed to open.
+     * <p>
+     * Releases its popup, the chat's listener and the Beacon.Link session unless a room took it.
      */
     @Override
     public void close() {

@@ -1,17 +1,17 @@
 package org.fogofwarlabs.sc4j.demo.client;
 
-import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.base.log.Logger;
+import org.fogofwarlabs.sc4j.beaconlink.chat.CommunityText;
 import org.fogofwarlabs.sc4j.demo.net.DemoLobby;
 import org.fogofwarlabs.sc4j.demo.net.DemoNetworkSettings;
-import org.fogofwarlabs.sc4j.engine.client.dialog.ListBox;
+import org.fogofwarlabs.sc4j.engine.client.ui.*;
 import org.fogofwarlabs.sc4j.engine.game.MapReference;
-import org.fogofwarlabs.sc4j.engine.net.DatagramEndpoint;
-import org.fogofwarlabs.sc4j.engine.net.NetworkClock;
-import org.fogofwarlabs.sc4j.engine.net.UdpDatagramEndpoint;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.community.chat.CommunityText;
-import org.fogofwarlabs.sc4j.engine.net.discovery.DiscoveredRoom;
-import org.fogofwarlabs.sc4j.engine.net.discovery.LanRoomDiscovery;
+import org.fogofwarlabs.sc4j.engine.mod.JoinTarget;
+import org.fogofwarlabs.sc4j.net.NetworkClock;
+import org.fogofwarlabs.sc4j.net.discovery.FoundRoom;
+import org.fogofwarlabs.sc4j.net.discovery.LanRoomDirectory;
+import org.fogofwarlabs.sc4j.net.discovery.RoomSearch;
+import org.fogofwarlabs.sc4j.net.udp.LanNetwork;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -19,13 +19,13 @@ import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 
 /**
  * Shows the demo's network screen on its tab of games on this computer: network games of two people on this computer, every socket on the
  * loopback address. Host opens a room with the first map, Join joins the room selected in the list of rooms or at the typed address, Refresh
- * asks the room discovery for the rooms again (the list fills from the answers), the Beacon.Link tab shows the games of the Beacon.Link
- * nodes ({@link BeaconLinkScene}), and Back returns to the main menu. A room shows on the room screen ({@link NetworkRoomScene}).
+ * searches the rooms again (the list shows the rooms of the last complete search, and a new search starts when one completes), the
+ * Beacon.Link tab shows the games of the Beacon.Link nodes ({@link BeaconLinkScene}), and Back returns to the main menu. A room shows on
+ * the room screen ({@link NetworkRoomScene}).
  */
 public final class NetworkScene extends DemoMenuScene {
     /**
@@ -74,17 +74,15 @@ public final class NetworkScene extends DemoMenuScene {
     public static final int BEACON_LINK_TAB_ID = 31;
 
     private static final @NotNull Logger LOGGER = Logger.of(NetworkScene.class);
-    /**
-     * The demo's texts are English.
-     */
-    private static final @NotNull Locale TEXT_LOCALE = Locale.ENGLISH;
 
     private final @NotNull MainMenuScene menu;
     private final @NotNull DemoNetworkSettings settings;
 
-    private @Nullable DatagramEndpoint discoveryEndpoint;
-    private @Nullable LanRoomDiscovery discovery;
-    private @NotNull List<@NotNull DiscoveredRoom> shownRooms;
+    private @Nullable LanNetwork discoveryNetwork;
+    private @Nullable LanRoomDirectory directory;
+
+    private @Nullable RoomSearch<InetSocketAddress> search;
+    private @NotNull List<@NotNull FoundRoom<InetSocketAddress>> shownRooms;
 
     /**
      * Creates a {@link NetworkScene} instance.
@@ -99,38 +97,53 @@ public final class NetworkScene extends DemoMenuScene {
         this.menu     = menu;
         this.settings = settings;
 
-        this.discoveryEndpoint = null;
-        this.discovery         = null;
-        this.shownRooms        = List.of();
+        this.discoveryNetwork = null;
+        this.directory        = null;
+
+        this.search     = null;
+        this.shownRooms = List.of();
     }
 
     /**
      * @return the rooms the list shows, in its order
      */
-    public @NotNull List<@NotNull DiscoveredRoom> getShownRooms() {
+    public @NotNull List<@NotNull FoundRoom<InetSocketAddress>> getShownRooms() {
         return this.shownRooms;
     }
 
     /**
-     * Called when the scene opened and its dialog is built: fills the dialog's controls. The default fills nothing.
+     * Called when the scene opened and its dialog is built: fills the dialog's controls and binds their handlers in its controller
+     * ({@link #getController}). The default does nothing.
      * <p>
-     * Fills the player's name and the address of the default lobby, opens the room discovery and asks for the rooms. A run without an
-     * account has no Beacon.Link tab.
+     * Fills the player's name and the address of the default lobby, opens the room directory and searches the rooms. A run without an
+     * account has no Beacon.Link tab. Host opens a room, Join joins the selected or typed room, Refresh asks for the rooms, the Beacon.Link tab
+     * shows the Beacon.Link games, Back returns to the main menu.
      */
     @Override
     protected void onOpened() {
-        boolean guest = this.getDemo().getAccount() == null;
+        DemoClient demo = this.getDemo();
+        LayerController controller = this.getController();
+        boolean guest = demo.getAccount() == null;
 
-        this.requireControl(NAME_ID).setText(this.getDemo().getTaggedPlayerName());
-        this.requireControl(ADDRESS_ID).setText(DemoNetworkSettings.LOOPBACK + ':' + this.settings.getLobbyAddress().getPort());
-        this.requireControl(STATUS_ID).setText(guest ? CommunityText.NEEDS_ACCOUNT.get(TEXT_LOCALE) : "Host a game, or join one of this computer.");
-        this.requireControl(BEACON_LINK_TAB_ID).setEnabled(!guest);
+        controller.get(NAME_ID, Label.class).setText(demo.getTaggedPlayerName());
+        controller.get(ADDRESS_ID, TextInput.class).setText(DemoNetworkSettings.LOOPBACK + ':' + this.settings.getHostAddress().getPort());
+        controller.get(STATUS_ID, Label.class).setText(guest ? CommunityText.NEEDS_ACCOUNT.get(demo.getLocale())
+                                                             : "Host a game, or join one of this computer.");
+        controller.get(BEACON_LINK_TAB_ID, Button.class).setEnabled(!guest);
+
+        controller.bind(HOST_ID).onActivated(button -> this.host());
+        controller.bind(JOIN_ID).onActivated(button -> this.join());
+        controller.bind(REFRESH_ID).onActivated(button -> this.refresh());
+        controller.bind(BEACON_LINK_TAB_ID)
+                  .onActivated(button -> demo.getClient().getScenes().replace(new BeaconLinkScene(demo, this.menu, this.settings, "")));
+        controller.bind(BACK_ID).onActivated(button -> this.menu.show());
 
         try {
-            DatagramEndpoint endpoint = UdpDatagramEndpoint.open(new InetSocketAddress(DemoNetworkSettings.LOOPBACK, DemoNetworkSettings.ANY_PORT));
+            LanNetwork network = LanNetwork.open(this.settings.getJoinAddress());
 
-            this.discoveryEndpoint = endpoint;
-            this.discovery         = new LanRoomDiscovery(endpoint, NetworkClock.SYSTEM, this.getDemo().getClient().getLaunch().getIdentity());
+            this.discoveryNetwork = network;
+            this.directory        = new LanRoomDirectory(network, NetworkClock.SYSTEM, this.getDemo().getClient().getRun().getIdentity(),
+                                                         List.of(this.settings.getHostAddress()));
             this.refresh();
         } catch (IOException exception) {
             this.showStatus("The room list is not available: " + exception.getMessage());
@@ -140,15 +153,16 @@ public final class NetworkScene extends DemoMenuScene {
     /**
      * Updates the scene at the supplied time.
      * <p>
-     * Takes the room discovery's answers and shows the rooms.
+     * Carries out the room search, shows the rooms of a complete search and starts the next search.
      *
      * @param time the client time in milliseconds
      */
     @Override
     public void update(long time) {
-        LanRoomDiscovery current = this.discovery;
+        LanRoomDirectory current = this.directory;
+        RoomSearch<InetSocketAddress> running = this.search;
 
-        if (current == null) {
+        if (current == null || running == null) {
             return;
         }
 
@@ -160,16 +174,23 @@ public final class NetworkScene extends DemoMenuScene {
             return;
         }
 
-        List<DiscoveredRoom> rooms = current.getRooms();
+        if (!running.isComplete()) {
+            return;
+        }
+
+        List<FoundRoom<InetSocketAddress>> rooms = new ArrayList<>(running.getRooms());
+
+        rooms.addAll(running.getOtherRooms());
+        this.search = current.search();
 
         if (!rooms.equals(this.shownRooms)) {
             List<String> entries = new ArrayList<>(rooms.size());
-            ListBox list = (ListBox) this.requireControl(ROOMS_ID);
+            ListBox list = this.getController().get(ROOMS_ID, ListBox.class);
             int selection = list.getSelection();
 
-            for (DiscoveredRoom room : rooms) {
-                entries.add(room.getRoom().getName() + "  " + room.getRoom().getMemberCount() + '/' + room.getRoom().getCapacity() +
-                            (room.isJoinable() ? "" : "  (closed)"));
+            for (FoundRoom<InetSocketAddress> room : rooms) {
+                entries.add(room.getDescription().getRoomName() + "  " + room.getDescription().getMemberCount() + '/' +
+                            room.getDescription().getCapacity() + (room.isJoinable() ? "" : "  (closed)"));
             }
 
             this.shownRooms = rooms;
@@ -178,36 +199,14 @@ public final class NetworkScene extends DemoMenuScene {
         }
     }
 
-    /**
-     * Called when a control of the dialog is activated.
-     * <p>
-     * Host opens a room, Join joins the selected or typed room, Refresh asks for the rooms, the Beacon.Link tab shows the Beacon.Link games,
-     * Back returns to the main menu.
-     *
-     * @param id the id of the activated control
-     */
-    @Override
-    protected void onActivated(int id) {
-        switch (id) {
-            case HOST_ID -> this.host();
-            case JOIN_ID -> this.join();
-            case REFRESH_ID -> this.refresh();
-            case BEACON_LINK_TAB_ID -> this.getDemo().getClient().getScenes().replace(new BeaconLinkScene(this.getDemo(), this.menu, this.settings, ""));
-            case BACK_ID -> this.menu.show();
-            default -> {
-                // Labels, inputs and the list do nothing when activated.
-            }
-        }
-    }
-
     private void host() {
         DemoClient demo = this.getDemo();
         MapReference map = demo.getMaps().getReferences().getFirst();
 
         try {
-            DemoLobby lobby = DemoLobby.host(this.settings, demo.getClient().getLaunch().getIdentity(), demo.getContent().createSetupCodec(),
-                                             demo.getMaps(), demo.getTaggedPlayerName(), DemoLobby.createRoomName(demo.getPlayerName()), map,
-                                             NetworkClock.SYSTEM);
+            DemoLobby<InetSocketAddress> lobby = DemoLobby.host(this.settings, demo.getClient().getRun().getIdentity(), demo.getGames(),
+                                                                demo.getTaggedPlayerName(), DemoLobby.createRoomName(demo.getPlayerName()), map,
+                                                                demo.getReplayFormat(), NetworkClock.SYSTEM);
 
             demo.getClient().getScenes().replace(new NetworkRoomScene(demo, this.menu, this.settings, lobby));
         } catch (IOException | IllegalArgumentException exception) {
@@ -217,21 +216,28 @@ public final class NetworkScene extends DemoMenuScene {
 
     private void join() {
         DemoClient demo = this.getDemo();
-        int selection = ((ListBox) this.requireControl(ROOMS_ID)).getSelection();
+        int selection = this.getController().get(ROOMS_ID, ListBox.class).getSelection();
+        String typedAddress = this.getController().get(ADDRESS_ID, TextInput.class).getText();
         InetSocketAddress address;
 
         try {
-            address = selection >= 0 && selection < this.shownRooms.size() ? this.shownRooms.get(selection).getLobbyAddress()
-                                                                           : DemoLobby.parseAddress(this.requireControl(ADDRESS_ID).getText());
+            address = selection >= 0 && selection < this.shownRooms.size() ? this.shownRooms.get(selection).getHost()
+                                                                           : JoinTarget.parse(typedAddress).findAddress();
         } catch (IllegalArgumentException exception) {
             this.showStatus(exception.getMessage());
 
             return;
         }
 
+        if (address == null) {
+            this.showStatus("Join Beacon.Link rooms on the Beacon.Link tab.");
+
+            return;
+        }
+
         try {
-            DemoLobby lobby = DemoLobby.join(this.settings, demo.getClient().getLaunch().getIdentity(), demo.getContent().createSetupCodec(),
-                                             demo.getMaps(), demo.getTaggedPlayerName(), address);
+            DemoLobby<InetSocketAddress> lobby = DemoLobby.join(this.settings, demo.getClient().getRun().getIdentity(), demo.getGames(),
+                                                                demo.getTaggedPlayerName(), address, demo.getReplayFormat(), NetworkClock.SYSTEM);
 
             demo.getClient().getScenes().replace(new NetworkRoomScene(demo, this.menu, this.settings, lobby));
         } catch (IOException exception) {
@@ -240,37 +246,40 @@ public final class NetworkScene extends DemoMenuScene {
     }
 
     private void refresh() {
-        LanRoomDiscovery current = this.discovery;
+        LanRoomDirectory current = this.directory;
 
-        if (current == null) {
-            return;
-        }
-
-        try {
-            current.query(this.settings.getDiscoveryAddress());
-        } catch (IOException exception) {
-            this.showStatus("The room list is not available: " + exception.getMessage());
+        if (current != null) {
+            this.search = current.search();
         }
     }
 
     private void showStatus(@NotNull String status) {
-        this.requireControl(STATUS_ID).setText(status);
+        this.getController().get(STATUS_ID, Label.class).setText(status);
     }
 
     /**
-     * Closes the scene: releases what it holds, the room discovery's socket.
+     * Closes the scene: releases what it holds. A switcher closes a scene it opened when the scene is left or the switcher closes, and the
+     * retained scene ({@link org.fogofwarlabs.sc4j.engine.client.scene.SceneSwitcher#setRetainedScene}) only when the switcher closes,
+     * also if it never opened it. It closes no other scene it never opened, such as a requested scene it never switched to or a scene that
+     * failed to open.
+     * <p>
+     * Releases the room directory and its socket.
      */
     @Override
     public void close() {
-        DatagramEndpoint endpoint = this.discoveryEndpoint;
+        LanRoomDirectory current = this.directory;
+        LanNetwork network = this.discoveryNetwork;
 
-        this.discoveryEndpoint = null;
-        this.discovery         = null;
+        this.discoveryNetwork = null;
+        this.directory        = null;
+        this.search           = null;
 
-        if (endpoint != null) {
-            IgnoreException.execute(
-                    endpoint::close
-            );
+        if (current != null) {
+            current.close();
+        }
+
+        if (network != null) {
+            network.close();
         }
 
         super.close();

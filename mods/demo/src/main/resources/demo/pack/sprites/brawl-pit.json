@@ -8,7 +8,7 @@
   "rows": 1,
   "anchor": {"x": 71, "y": 55},
   "animations": {
-    "construct": [{"frame": 0}, {"wait": 40}, {"frame": 1}, {"wait": 40}, {"frame": 2}, {"label": "rising"}, {"wait": 40}, {"jump": "rising"}],
+    "construct": [{"frame": 0}, {"wait": 120}, {"frame": 1}, {"wait": 120}, {"frame": 2}, {"label": "rising"}, {"wait": 60}, {"jump": "rising"}],
     "idle": [{"frame": 3}, {"wait": 60}, {"jump": "idle"}],
     "death": [{"frame": 4}, {"wait": 240}, {"end": true}]
   }

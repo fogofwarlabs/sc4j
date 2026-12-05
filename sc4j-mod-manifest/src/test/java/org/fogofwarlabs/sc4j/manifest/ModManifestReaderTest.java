@@ -1,8 +1,9 @@
 package org.fogofwarlabs.sc4j.manifest;
 
-import org.fogofwarlabs.sc4j.manifest.settings.ChoiceSetting;
-import org.fogofwarlabs.sc4j.manifest.settings.DirectorySetting;
-import org.fogofwarlabs.sc4j.manifest.settings.SettingDefinition;
+import org.fogofwarlabs.sc4j.base.version.SemanticVersion;
+import org.fogofwarlabs.sc4j.manifest.settings.*;
+import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
+import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
 import org.fogofwarlabs.sc4j.manifest.test.TestJarUtils;
 import org.fogofwarlabs.sc4j.manifest.text.LocalizedText;
 import org.fogofwarlabs.sc4j.manifest.validation.ProblemCode;
@@ -92,12 +93,36 @@ final class ModManifestReaderTest {
         return parseInvalid(createManifestWithTools(tools)).getProblems().stream().map(ValidationProblem::getSubject).toList();
     }
 
+    private static @NotNull String createManifestWithRequirements(@NotNull String requirements) {
+        return VALID_MANIFEST.replace("\"website\": \"https://example.org\",",
+                                      "\"website\": \"https://example.org\",\n  \"requires\": " + requirements + ",");
+    }
+
+    private static @NotNull List<@NotNull String> listRequirementSubjects(@NotNull String requirements) {
+        return parseInvalid(createManifestWithRequirements(requirements)).getProblems().stream().map(ValidationProblem::getSubject).toList();
+    }
+
     private static @NotNull String createManifestWithFolders(@NotNull String folders) {
-        return VALID_MANIFEST.replace("\"website\": \"https://example.org\",", "\"website\": \"https://example.org\",\n  \"folders\": " + folders + ",");
+        return VALID_MANIFEST.replace("\"website\": \"https://example.org\",",
+                                      "\"website\": \"https://example.org\",\n  \"folders\": " + folders + ",");
     }
 
     private static @NotNull List<@NotNull String> listFolderSubjects(@NotNull String folders) {
         return parseInvalid(createManifestWithFolders(folders)).getProblems().stream().map(ValidationProblem::getSubject).toList();
+    }
+
+    private static @NotNull String createManifestWithEngineDefaults(@NotNull String defaults) {
+        return VALID_MANIFEST.replace("\"website\": \"https://example.org\",",
+                                      "\"website\": \"https://example.org\",\n  \"engineDefaults\": " + defaults + ",");
+    }
+
+    private static @NotNull String createManifestWithEngineSettings(@NotNull String engineSettings) {
+        return VALID_MANIFEST.replace("\"website\": \"https://example.org\",",
+                                      "\"website\": \"https://example.org\",\n  \"engineSettings\": " + engineSettings + ",");
+    }
+
+    private static @NotNull List<@NotNull String> listNames(@NotNull SettingsSchema schema) {
+        return schema.getDefinitions().stream().map(SettingDefinition::getName).toList();
     }
 
     private static @NotNull String createFolder(@NotNull String id, @NotNull String path) {
@@ -120,14 +145,14 @@ final class ModManifestReaderTest {
         Assertions.assertEquals("https://example.org", manifest.getWebsite());
         Assertions.assertEquals(List.of(ICON_ENTRY, SCREENSHOT_ENTRY), manifest.getImages().getEntries());
 
-        List<SettingDefinition> settings = manifest.getSettings().getDefinitions();
+        List<SettingDefinition<?>> settings = manifest.getSettings().getDefinitions();
 
         Assertions.assertEquals(3, settings.size());
 
         DirectorySetting folder = (DirectorySetting) settings.get(0);
         DirectorySetting data = (DirectorySetting) settings.get(1);
 
-        Assertions.assertEquals("gameFolder", folder.getKey());
+        Assertions.assertEquals("gameFolder", folder.getName());
         Assertions.assertTrue(folder.isRequired());
         Assertions.assertEquals(List.of("game.info", "bin/game.exe"), folder.getContainedPaths());
         Assertions.assertEquals("게임 폴더를 선택하세요.", folder.getMessage() == null ? null : folder.getMessage().get("ko"));
@@ -143,7 +168,7 @@ final class ModManifestReaderTest {
         Assertions.assertNull(locale.getSharedName());
         Assertions.assertEquals("ko-KR", locale.getDefaultValue());
         Assertions.assertEquals(List.of("en-US", "ko-KR"), locale.getOptions());
-        Assertions.assertTrue(manifest.checkEngine(EngineVersion.CURRENT).isValid());
+        Assertions.assertTrue(manifest.checkEngine(EngineVersion.parse("0.1")).isValid());
     }
 
     @Test
@@ -205,14 +230,18 @@ final class ModManifestReaderTest {
     @Test
     void parse_should_read_the_tools_in_listed_order() throws ManifestException {
         ModManifest manifest = ModManifestReader.parse(createManifestWithTools("""
-                                                                               [{"id": "script", "main": "org.example.tool.ScriptTool"},
-                                                                                {"id": "map-check", "main": "org.example.tool.MapCheck"}]
+                                                                               [{"id": "script", "description": {"en": "Runs a script."}},
+                                                                                {"id": "map-check"}]
                                                                                """).getBytes(StandardCharsets.UTF_8));
-        ModTool script = manifest.findTool("script");
+        ModToolEntry script = manifest.findTool("script");
+        ModToolEntry mapCheck = manifest.findTool("map-check");
 
-        Assertions.assertEquals(List.of("script", "map-check"), manifest.getTools().stream().map(ModTool::getId).toList());
+        Assertions.assertEquals(List.of("script", "map-check"), manifest.getTools().stream().map(ModToolEntry::getId).toList());
         Assertions.assertNotNull(script);
-        Assertions.assertEquals("org.example.tool.ScriptTool", script.getMain());
+        Assertions.assertNotNull(script.getDescription());
+        Assertions.assertEquals("Runs a script.", script.getDescription().get("en"));
+        Assertions.assertNotNull(mapCheck);
+        Assertions.assertNull(mapCheck.getDescription());
         Assertions.assertNull(manifest.findTool("missing"));
         Assertions.assertEquals(List.of(), ModManifestReader.parse(VALID_MANIFEST.getBytes(StandardCharsets.UTF_8)).getTools());
     }
@@ -221,11 +250,46 @@ final class ModManifestReaderTest {
     void parse_should_reject_invalid_tools() {
         Assertions.assertEquals(List.of("tools"), listToolSubjects("{\"id\": \"script\"}"));
         Assertions.assertEquals(List.of("tools[0]"), listToolSubjects("[\"script\"]"));
-        Assertions.assertEquals(List.of("tools[0].main"), listToolSubjects("[{\"id\": \"script\"}]"));
-        Assertions.assertEquals(List.of("tools[0].id"), listToolSubjects("[{\"id\": \"Script Tool\", \"main\": \"org.example.ScriptTool\"}]"));
-        Assertions.assertEquals(List.of("tools[0].main"), listToolSubjects("[{\"id\": \"script\", \"main\": \"org.example.Script Tool\"}]"));
-        Assertions.assertEquals(List.of("tools[1].id"), listToolSubjects("[{\"id\": \"script\", \"main\": \"org.example.First\"}, " +
-                                                                         "{\"id\": \"script\", \"main\": \"org.example.Second\"}]"));
+        Assertions.assertEquals(List.of("tools[0].id"), listToolSubjects("[{\"description\": {\"en\": \"Runs a script.\"}}]"));
+        Assertions.assertEquals(List.of("tools[0].id"), listToolSubjects("[{\"id\": \"Script Tool\"}]"));
+        Assertions.assertEquals(List.of("tools[1].id"), listToolSubjects("[{\"id\": \"script\"}, {\"id\": \"script\"}]"));
+    }
+
+    @Test
+    void parse_should_read_the_required_mods_in_listed_order() throws ManifestException {
+        ModManifest manifest = ModManifestReader.parse(createManifestWithRequirements("""
+                                                                                      [{"id": "base-game", "version": "0.3.1"},
+                                                                                       {"id": "maps", "version": "1.0.0"}]
+                                                                                      """).getBytes(StandardCharsets.UTF_8));
+        List<ModRequirement> requirements = manifest.getRequirements();
+
+        Assertions.assertEquals(List.of("base-game 0.3.1", "maps 1.0.0"), requirements.stream().map(ModRequirement::toString).toList());
+        Assertions.assertEquals(List.of(), ModManifestReader.parse(VALID_MANIFEST.getBytes(StandardCharsets.UTF_8)).getRequirements());
+    }
+
+    @Test
+    void parse_should_reject_invalid_required_mods() {
+        Assertions.assertEquals(List.of("requires"), listRequirementSubjects("{\"id\": \"base\"}"));
+        Assertions.assertEquals(List.of("requires[0].version"), listRequirementSubjects("[{\"id\": \"base\"}]"));
+        Assertions.assertEquals(List.of("requires[0].version"), listRequirementSubjects("[{\"id\": \"base\", \"version\": \"1.0\"}]"));
+        Assertions.assertEquals(List.of("requires[0].id"), listRequirementSubjects("[{\"id\": \"Base Game\", \"version\": \"1.0.0\"}]"));
+        Assertions.assertEquals(List.of("requires[0].id"), listRequirementSubjects("[{\"id\": \"example-mod\", \"version\": \"1.0.0\"}]"));
+        Assertions.assertEquals(List.of("requires[1].id"), listRequirementSubjects("[{\"id\": \"base\", \"version\": \"1.0.0\"}, " +
+                                                                                   "{\"id\": \"base\", \"version\": \"1.1.0\"}]"));
+    }
+
+    @Test
+    void is_satisfied_by_should_follow_the_engine_version_rule() {
+        ModRequirement unstable = new ModRequirement("base", SemanticVersion.parse("0.3.1"));
+        ModRequirement stable = new ModRequirement("base", SemanticVersion.parse("1.2.0"));
+
+        Assertions.assertTrue(unstable.isSatisfiedBy(SemanticVersion.parse("0.3.1")));
+        Assertions.assertTrue(unstable.isSatisfiedBy(SemanticVersion.parse("0.3.4")));
+        Assertions.assertFalse(unstable.isSatisfiedBy(SemanticVersion.parse("0.3.0")));
+        Assertions.assertFalse(unstable.isSatisfiedBy(SemanticVersion.parse("0.4.0")));
+        Assertions.assertTrue(stable.isSatisfiedBy(SemanticVersion.parse("1.5.0")));
+        Assertions.assertFalse(stable.isSatisfiedBy(SemanticVersion.parse("1.1.9")));
+        Assertions.assertFalse(stable.isSatisfiedBy(SemanticVersion.parse("2.0.0")));
     }
 
     @Test
@@ -271,14 +335,77 @@ final class ModManifestReaderTest {
     }
 
     @Test
-    void check_engine_should_reject_another_major_and_a_higher_minor_version() throws ManifestException {
+    void parse_should_give_the_engine_settings_the_defaults_of_the_manifest_without_saving_them() throws ManifestException, SettingValuesException {
+        String defaults = "{\"gameFrameLimit\": 300, \"menuFrameLimit\": 100, \"vsync\": \"off\"}";
+        ModManifest manifest = ModManifestReader.parse(createManifestWithEngineDefaults(defaults).getBytes(StandardCharsets.UTF_8));
+        SettingValues values = SettingValues.ofDefaults(manifest.getEngineSettings());
+        SettingDefinition<Integer> runLimit = manifest.getRunSettings().findDefinition(EngineSettings.GAME_FRAME_LIMIT);
+
+        Assertions.assertEquals(300, values.get(EngineSettings.GAME_FRAME_LIMIT));
+        Assertions.assertEquals(100, values.get(EngineSettings.MENU_FRAME_LIMIT));
+        Assertions.assertEquals("off", values.get(EngineSettings.VSYNC));
+        Assertions.assertEquals(EngineSettings.SCHEMA.getDefinitions().stream().map(SettingDefinition::getName).toList(),
+                                manifest.getEngineSettings().getDefinitions().stream().map(SettingDefinition::getName).toList());
+        Assertions.assertNotNull(runLimit);
+        Assertions.assertEquals(300, runLimit.getDefaultValue(), "the launcher's form and the runtime read the mod's default");
+        Assertions.assertEquals(Map.of(), values.toSavedValues(), "a value equal to its default is not saved");
+
+        values.set(EngineSettings.GAME_FRAME_LIMIT, 0);
+
+        Assertions.assertEquals(Map.of("gameFrameLimit", 0L), values.toSavedValues());
+        Assertions.assertEquals(EngineSettings.SCHEMA, ModManifestReader.parse(VALID_MANIFEST.getBytes(StandardCharsets.UTF_8)).getEngineSettings());
+    }
+
+    @Test
+    void parse_should_reject_engine_defaults_of_unknown_settings_and_values_that_fail_their_checks() {
+        String defaults = "{\"frameRate\": 60, \"gameFrameLimit\": 5000, \"vsync\": \"sometimes\", \"uiScale\": \"big\"}";
+        List<String> subjects = parseInvalid(createManifestWithEngineDefaults(defaults)).getProblems().stream()
+                                                                                        .map(ValidationProblem::getSubject).toList();
+
+        Assertions.assertEquals(List.of("engineDefaults.frameRate", "engineDefaults.gameFrameLimit",
+                                        "engineDefaults.vsync", "engineDefaults.uiScale"),
+                                subjects);
+        Assertions.assertTrue(parseInvalid(createManifestWithEngineDefaults("[]")).hasProblem(ProblemCode.FIELD_TYPE));
+    }
+
+    @Test
+    void parse_should_read_the_engine_settings_the_launcher_shows_in_listed_order() throws ManifestException {
+        String shownWithDefaults = "[\"musicVolume\", \"uiScale\"],\n  \"engineDefaults\": {\"musicVolume\": 70}";
+        ModManifest manifest = ModManifestReader.parse(createManifestWithEngineSettings(shownWithDefaults).getBytes(StandardCharsets.UTF_8));
+        ModManifest plain = ModManifestReader.parse(VALID_MANIFEST.getBytes(StandardCharsets.UTF_8));
+        SettingDefinition<Integer> music = manifest.getLauncherSettings().findDefinition(EngineSettings.MUSIC_VOLUME);
+
+        Assertions.assertEquals(List.of("musicVolume", "uiScale"), listNames(manifest.getShownEngineSettings()));
+        Assertions.assertEquals(List.of("gameFolder", "dataDirectory", "locale", "musicVolume", "uiScale"),
+                                listNames(manifest.getLauncherSettings()));
+        Assertions.assertNotNull(music);
+        Assertions.assertEquals(70, music.getDefaultValue(), "a shown engine setting has the mod's default");
+        Assertions.assertEquals(listNames(manifest.getSettings().merge(EngineSettings.SCHEMA)), listNames(manifest.getRunSettings()),
+                                "the runtime still has every engine setting");
+        Assertions.assertEquals(List.of(), listNames(plain.getShownEngineSettings()), "a manifest shows no engine setting by default");
+        Assertions.assertEquals(listNames(plain.getSettings()), listNames(plain.getLauncherSettings()));
+    }
+
+    @Test
+    void parse_should_reject_unknown_and_repeated_engine_settings() {
+        List<ValidationProblem> problems = parseInvalid(createManifestWithEngineSettings("[\"frameRate\", \"vsync\", \"vsync\"]")).getProblems();
+
+        Assertions.assertEquals(List.of("engineSettings[0]", "engineSettings[2]"), problems.stream().map(ValidationProblem::getSubject).toList());
+        Assertions.assertEquals(List.of(ProblemCode.SETTING_INVALID, ProblemCode.SETTING_DUPLICATE),
+                                problems.stream().map(ValidationProblem::getCode).toList());
+        Assertions.assertTrue(parseInvalid(createManifestWithEngineSettings("\"vsync\"")).hasProblem(ProblemCode.FIELD_TYPE));
+    }
+
+    @Test
+    void check_engine_should_reject_another_major_and_another_minor_version_at_major_zero() throws ManifestException {
         ModManifest higherMinor = ModManifestReader.parse(VALID_MANIFEST.replace("\"engine\": \"0.1\"", "\"engine\": \"0.2\"")
                                                                         .getBytes(StandardCharsets.UTF_8));
         ModManifest otherMajor = ModManifestReader.parse(VALID_MANIFEST.replace("\"engine\": \"0.1\"", "\"engine\": \"1.0\"")
                                                                        .getBytes(StandardCharsets.UTF_8));
 
         Assertions.assertTrue(higherMinor.checkEngine(EngineVersion.parse("0.1")).hasProblem(ProblemCode.ENGINE_UNSUPPORTED));
-        Assertions.assertTrue(higherMinor.checkEngine(EngineVersion.parse("0.3")).isValid());
+        Assertions.assertTrue(higherMinor.checkEngine(EngineVersion.parse("0.3")).hasProblem(ProblemCode.ENGINE_UNSUPPORTED));
+        Assertions.assertTrue(higherMinor.checkEngine(EngineVersion.parse("0.2")).isValid());
         Assertions.assertTrue(otherMajor.checkEngine(EngineVersion.parse("0.9")).hasProblem(ProblemCode.ENGINE_UNSUPPORTED));
     }
 

@@ -1,6 +1,6 @@
 package org.fogofwarlabs.sc4j.beaconlink.protocol.topic;
 
-import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.io.DigestUtils;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.wire.WireReader;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.wire.WireWriter;
 import org.jetbrains.annotations.NotNull;
@@ -8,7 +8,6 @@ import org.jetbrains.annotations.Nullable;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.util.Arrays;
 import java.util.HexFormat;
 
@@ -23,7 +22,6 @@ public final class RecordId {
      */
     public static final int LENGTH = 16;
 
-    private static final @NotNull String DIGEST_ALGORITHM = "SHA-256";
     private static final byte @NotNull [] DOMAIN = "BLNK record 1\0".getBytes(StandardCharsets.US_ASCII);
 
     /**
@@ -33,13 +31,7 @@ public final class RecordId {
      * @return the created {@link RecordId} instance
      */
     public static @NotNull RecordId of(byte @NotNull [] encoded) {
-        MessageDigest digest;
-
-        try {
-            digest = MessageDigest.getInstance(DIGEST_ALGORITHM);
-        } catch (NoSuchAlgorithmException exception) {
-            throw Exceptions.newIllegalStateException(exception, "The JDK has no {0} digest.", DIGEST_ALGORITHM);
-        }
+        MessageDigest digest = DigestUtils.newSha256();
 
         digest.update(DOMAIN);
 

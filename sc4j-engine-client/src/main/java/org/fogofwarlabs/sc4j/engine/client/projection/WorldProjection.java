@@ -1,5 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.client.projection;
 
+import org.fogofwarlabs.sc4j.engine.movement.Direction;
+import org.fogofwarlabs.sc4j.engine.movement.DirectionResolution;
 import org.jetbrains.annotations.NotNull;
 
 /**
@@ -15,26 +17,9 @@ import org.jetbrains.annotations.NotNull;
  */
 public interface WorldProjection {
     /**
-     * The number of directions of a full turn of the client's world facings: direction {@code 0} faces up (world y decreasing), directions grow
-     * clockwise. A view converts the facings of a simulation with another number of directions ({@link #toWorldDirection}).
-     */
-    int DIRECTION_COUNT = 256;
-
-    /**
      * The number of values {@link #outlineFootprint} writes: x and y of four corners.
      */
     int OUTLINE_LENGTH = 8;
-
-    /**
-     * Converts a direction of a simulation with its own number of direction steps to the nearest world direction.
-     *
-     * @param direction      the direction, {@code 0} facing up, clockwise
-     * @param directionCount the number of direction steps of a full turn of the simulation, at least {@code 1}
-     * @return the world direction, {@code 0} up to {@value #DIRECTION_COUNT} excluded
-     */
-    static int toWorldDirection(int direction, int directionCount) {
-        return Math.floorMod(Math.floorDiv((long) direction * DIRECTION_COUNT * 2 + directionCount, 2L * directionCount), DIRECTION_COUNT);
-    }
 
     /**
      * Converts a world position to an x of the projected plane.
@@ -104,12 +89,13 @@ public interface WorldProjection {
     }
 
     /**
-     * Converts a world facing to the direction it shows on the screen, for example to pick the facing row of a sprite sheet.
+     * Converts a world facing to the direction it shows on the screen, for example to pick the facing row of a sprite sheet: the nearest
+     * direction of the facing's own resolution, so the screen shows as many facings as the simulation's motion model has.
      *
-     * @param worldDirection the world direction, {@code 0} up to {@value #DIRECTION_COUNT} excluded, {@code 0} facing up, clockwise
-     * @return the screen direction in the same units, {@code 0} facing up the screen, clockwise
+     * @param worldDirection the world direction, step {@code 0} facing up (world y decreasing), clockwise
+     * @return the screen direction of the same {@link DirectionResolution}, step {@code 0} facing up the screen, clockwise
      */
-    int toScreenDirection(int worldDirection);
+    @NotNull Direction toScreenDirection(@NotNull Direction worldDirection);
 
     /**
      * Reads the left edge of a map's bounds on the projected plane, the smallest projected x of its corners.

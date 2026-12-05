@@ -1,33 +1,19 @@
 plugins {
     id 'java-library'
-    // Test jars for the tests of the manifest, engine and runtime modules (org.fogofwarlabs.sc4j.manifest.test).
+    // Test jars for the tests of the manifest, engine and runtime modules (org.fogofwarlabs.sc4j.manifest.test.TestJarUtils).
     id 'java-test-fixtures'
     id 'org.fogofwarlabs.sc4j.java'
 }
 
 // The mod manifest (sc4j-mod.json), its settings schema and the settings value files. The launcher and the runtime share
-// it; it reads a mod jar as a zip and never loads mod classes, so it depends on the generic base only (no engine, no LWJGL).
+// it; it reads a mod jar as a zip and never loads mod classes, so it depends on the generic base and the installation records that directory
+// settings are detected in only (no engine, no LWJGL).
 dependencies {
     api project(':sc4j-base')
-}
+    api project(':sc4j-install')
 
-// The SC4J version (gradle.properties) as the resource that gives EngineVersion.CURRENT its major and minor version.
-def sc4jVersionText = 'version=' + version + '\n'
-def sc4jVersionResources = layout.buildDirectory.dir('generated/sc4j-version')
-def writeSc4jVersion = tasks.register('writeSc4jVersion') {
-    description = 'Writes the SC4J version into the resources of the mod manifest module.'
-    inputs.property('sc4jVersionText', sc4jVersionText)
-    outputs.dir(sc4jVersionResources)
-    doLast {
-        def folder = sc4jVersionResources.get().dir('org/fogofwarlabs/sc4j/manifest/version').asFile
-        folder.mkdirs()
-        new File(folder, 'sc4j-version.properties').setText(sc4jVersionText, 'UTF-8')
-    }
-}
-sourceSets.main.resources.srcDir(writeSc4jVersion)
-
-tasks.withType(Test).configureEach {
-    systemProperty 'sc4j.version', version.toString()
+    // The stand-in for the computer's installation records (org.fogofwarlabs.sc4j.install.test.FakeInstallationRecords).
+    testImplementation testFixtures(project(':sc4j-install'))
 }
 
 // The mod plugin (build-logic) takes the engine API version and the manifest format of this module; its tests run with this check.

@@ -1,7 +1,8 @@
 package org.fogofwarlabs.sc4j.launcher;
 
-import org.fogofwarlabs.sc4j.manifest.install.InstallLayout;
+import org.fogofwarlabs.sc4j.install.InstallLayout;
 import org.fogofwarlabs.sc4j.manifest.test.TestJarUtils;
+import org.fogofwarlabs.sc4j.manifest.version.EngineVersion;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -20,8 +21,8 @@ import java.util.Map;
  */
 final class LauncherMainTest {
     private static final @NotNull String MANIFEST = """
-                                                    {"format": 1, "id": "example", "name": {"en": "Example"}, "version": "1.0.0", "engine": "0.1", "entry": "org.example.ExampleMod"}
-                                                    """;
+                                                    {"format": 1, "id": "example", "name": {"en": "Example"}, "version": "1.0.0", "engine": "%s", "entry": "org.example.ExampleMod"}
+                                                    """.formatted(EngineVersion.CURRENT);
 
     @Test
     void print_catalog_should_list_each_jar_with_its_status_and_reasons(@TempDir @NotNull Path directory) throws IOException {

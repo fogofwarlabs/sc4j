@@ -1,10 +1,10 @@
 package org.fogofwarlabs.sc4j.launcher.launch;
 
 import org.fogofwarlabs.sc4j.base.log.Logger;
-import org.fogofwarlabs.sc4j.launcher.link.LauncherLinkAddress;
-import org.fogofwarlabs.sc4j.launcher.link.LauncherLinkServer;
-import org.fogofwarlabs.sc4j.launcher.link.LinkRequestHandler;
-import org.fogofwarlabs.sc4j.manifest.install.InstallLayout;
+import org.fogofwarlabs.sc4j.install.InstallLayout;
+import org.fogofwarlabs.sc4j.runtime.link.LauncherLinkAddress;
+import org.fogofwarlabs.sc4j.runtime.link.LauncherLinkServer;
+import org.fogofwarlabs.sc4j.runtime.link.LinkRequestHandler;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -23,7 +23,6 @@ import java.util.Optional;
  */
 public final class LauncherLinkHost implements Closeable {
     private static final @NotNull Logger LOGGER = Logger.of(LauncherLinkHost.class);
-    private static final @NotNull String RUN_FOLDER = "run";
     private static final @NotNull String SOCKET_PREFIX = "launcher-";
     private static final @NotNull String SOCKET_EXTENSION = ".sock";
 
@@ -35,7 +34,7 @@ public final class LauncherLinkHost implements Closeable {
      * @return the created {@link LauncherLinkHost} instance, with or without a link
      */
     public static @NotNull LauncherLinkHost open(@NotNull InstallLayout install, @NotNull String version) {
-        Path runDirectory = getRunDirectory(install);
+        Path runDirectory = install.getLauncherFiles().getRunDirectory();
         Path socket = getSocket(install, ProcessHandle.current().pid());
 
         removeStaleSockets(runDirectory);
@@ -61,16 +60,6 @@ public final class LauncherLinkHost implements Closeable {
     }
 
     /**
-     * Gives the folder of the launchers' sockets of an install.
-     *
-     * @param install the install
-     * @return the folder {@code <install>/userdata/run}
-     */
-    static @NotNull Path getRunDirectory(@NotNull InstallLayout install) {
-        return install.getUserDataDirectory().resolve(RUN_FOLDER);
-    }
-
-    /**
      * Gives the socket of a launcher process of an install.
      *
      * @param install the install
@@ -78,7 +67,7 @@ public final class LauncherLinkHost implements Closeable {
      * @return the socket {@code <install>/userdata/run/launcher-<pid>.sock}
      */
     static @NotNull Path getSocket(@NotNull InstallLayout install, long pid) {
-        return getRunDirectory(install).resolve(SOCKET_PREFIX + pid + SOCKET_EXTENSION);
+        return install.getLauncherFiles().getRunDirectory().resolve(SOCKET_PREFIX + pid + SOCKET_EXTENSION);
     }
 
     /**

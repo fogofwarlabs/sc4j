@@ -83,8 +83,16 @@ public final class LauncherTexts {
         return (host.indexOf(PORT_SEPARATOR) >= 0 ? IPV6_OPEN + host + IPV6_CLOSE : host) + PORT_SEPARATOR + address.getPort();
     }
 
-    private static @NotNull String describeRange(@Nullable Integer minimum, @Nullable Integer maximum) {
+    private static @NotNull String describeRange(@Nullable Object minimum, @Nullable Object maximum) {
         return (minimum == null ? "" : minimum.toString()) + RANGE_SEPARATOR + (maximum == null ? "" : maximum.toString());
+    }
+
+    private static @Nullable String formatBound(@NotNull PairSetting pair, @Nullable IntegerPair bound) {
+        return bound == null ? null : pair.format(bound);
+    }
+
+    private static @Nullable String formatBound(@NotNull DecimalPairSetting pair, @Nullable DecimalPair bound) {
+        return bound == null ? null : pair.format(bound);
     }
 
     private static @NotNull String describePattern(@Nullable Pattern pattern) {
@@ -178,7 +186,7 @@ public final class LauncherTexts {
      * @param definition the setting the value belongs to
      * @return the localized message
      */
-    public @NotNull String describeSettingProblem(@NotNull ValidationProblem problem, @NotNull SettingDefinition definition) {
+    public @NotNull String describeSettingProblem(@NotNull ValidationProblem problem, @NotNull SettingDefinition<?> definition) {
         LocalizedText message = problem.getMessage();
 
         if (message != null) {
@@ -193,7 +201,13 @@ public final class LauncherTexts {
             case ChoiceSetting choice -> String.join(LIST_SEPARATOR, choice.getOptions());
             case IntegerSetting integer -> describeRange(integer.getMinimum(), integer.getMaximum());
             case StringSetting string -> describePattern(string.getPattern());
+            case EnumSetting<?> enumeration -> String.join(LIST_SEPARATOR, enumeration.getOptionNames());
+            case KeyBindingSetting keyBindings -> String.join(LIST_SEPARATOR, keyBindings.getActions());
             case BooleanSetting ignored -> "";
+            case DecimalSetting decimal -> describeRange(decimal.getMinimum(), decimal.getMaximum());
+            case PairSetting pair -> describeRange(formatBound(pair, pair.getMinimum()), formatBound(pair, pair.getMaximum()));
+            case DecimalPairSetting pair -> describeRange(formatBound(pair, pair.getMinimum()), formatBound(pair, pair.getMaximum()));
+            case ListSetting<?> ignored -> "";
         };
 
         return this.format(PROBLEM_KEY_PREFIX + problem.getCode().getCode(), this.localize(definition.getLabel()), expectation);

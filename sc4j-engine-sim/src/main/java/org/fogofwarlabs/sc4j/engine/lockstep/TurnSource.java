@@ -10,7 +10,7 @@ public interface TurnSource {
     /**
      * Takes the next outgoing turn: the queued commands, which the source no longer holds afterwards.
      *
-     * @return the turn bytes
+     * @return the turn bytes, which the source may reuse at its next call
      */
     byte @NotNull [] takeTurn();
 }

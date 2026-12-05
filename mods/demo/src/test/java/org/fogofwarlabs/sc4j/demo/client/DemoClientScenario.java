@@ -1,5 +1,7 @@
 package org.fogofwarlabs.sc4j.demo.client;
 
+import org.fogofwarlabs.sc4j.beaconlink.api.BeaconLink;
+import org.fogofwarlabs.sc4j.beaconlink.api.ParticipantIdentity;
 import org.fogofwarlabs.sc4j.beaconlink.client.ClientBeaconLink;
 import org.fogofwarlabs.sc4j.beaconlink.client.ClientConfiguration;
 import org.fogofwarlabs.sc4j.beaconlink.client.ClientSetup;
@@ -11,48 +13,46 @@ import org.fogofwarlabs.sc4j.beaconlink.protocol.file.ConfiguredNode;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.identity.IdentityKeyPair;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.identity.PlayerStamp;
 import org.fogofwarlabs.sc4j.beaconlink.test.client.ClientScenario;
-import org.fogofwarlabs.sc4j.demo.content.DemoContent;
-import org.fogofwarlabs.sc4j.demo.map.DemoMaps;
+import org.fogofwarlabs.sc4j.demo.DemoMod;
 import org.fogofwarlabs.sc4j.demo.net.DemoNetworkSettings;
-import org.fogofwarlabs.sc4j.demo.rules.DemoRules;
-import org.fogofwarlabs.sc4j.engine.client.app.ClientScene;
-import org.fogofwarlabs.sc4j.engine.client.app.SceneClient;
+import org.fogofwarlabs.sc4j.engine.app.ClientFactory;
+import org.fogofwarlabs.sc4j.engine.app.ClientScene;
+import org.fogofwarlabs.sc4j.engine.app.SceneClient;
 import org.fogofwarlabs.sc4j.engine.client.audio.AudioMixer;
 import org.fogofwarlabs.sc4j.engine.client.audio.SilentAudioDevice;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.engine.client.input.PointerButton;
 import org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas;
-import org.fogofwarlabs.sc4j.engine.game.GameDefinition;
-import org.fogofwarlabs.sc4j.engine.game.GameSetupCodec;
+import org.fogofwarlabs.sc4j.engine.mod.LaunchRequest;
 import org.fogofwarlabs.sc4j.engine.mod.ModException;
-import org.fogofwarlabs.sc4j.engine.mod.ModLaunch;
+import org.fogofwarlabs.sc4j.engine.mod.host.InstanceModSource;
+import org.fogofwarlabs.sc4j.engine.mod.host.ModHost;
+import org.fogofwarlabs.sc4j.engine.mod.host.ModHostOptions;
 import org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.BeaconLink;
-import org.fogofwarlabs.sc4j.engine.replay.EngineReplayFormat;
-import org.fogofwarlabs.sc4j.engine.save.EngineSaveFormat;
+import org.fogofwarlabs.sc4j.engine.mod.test.TestModHost;
+import org.fogofwarlabs.sc4j.engine.session.ReplayPlayer;
+import org.fogofwarlabs.sc4j.install.InstallLayout;
 import org.fogofwarlabs.sc4j.manifest.ManifestException;
 import org.fogofwarlabs.sc4j.manifest.ModManifest;
-import org.fogofwarlabs.sc4j.manifest.ModManifestReader;
-import org.fogofwarlabs.sc4j.manifest.version.EngineVersion;
-import org.fogofwarlabs.sc4j.runtime.session.DirectoryModStorage;
+import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
 
 import java.io.Closeable;
 import java.io.IOException;
-import java.io.InputStream;
 import java.net.InetSocketAddress;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.SecureRandom;
+import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Runs the demo's client offscreen like the runtime runs it on a window: the demo's content, maps and game definition from the test class
- * loader, a launch request with the engine replay and save formats, a mod storage folder, an image canvas (by default {@value #WIDTH} by
- * {@value #HEIGHT}) and silent audio, the first scene of the demo, and the person's input as engine input events.
+ * Runs the demo's client offscreen like the runtime runs it on a window: the demo booted in the test's process by the engine's mod host
+ * ({@link TestModHost}) with its storage in a given folder, an image canvas (by default {@value #WIDTH} by {@value #HEIGHT}) and silent audio,
+ * the first scene the demo registered, and the person's input as engine input events.
  */
 public final class DemoClientScenario implements Closeable {
     /**
@@ -63,20 +63,22 @@ public final class DemoClientScenario implements Closeable {
      * The height of the offscreen frames.
      */
     public static final int HEIGHT = 720;
+
     /**
      * The folder of a client's Beacon.Link key and node list in its storage folder.
      */
     public static final @NotNull String BEACON_LINK_FOLDER = "beaconlink";
 
-    private static final @NotNull String MANIFEST = "sc4j-mod.json";
-    private static final int DIGEST_LENGTH = 32;
+    private static final @NotNull String MOD_ID = "demo";
+
     private static final long FRAME_MILLISECONDS = 16;
 
-    private final @NotNull DemoContent content;
-    private final @NotNull DemoMaps maps;
-    private final @Nullable ClientBeaconLink beaconLink;
+    private final @NotNull List<@NotNull ClientBeaconLink> beaconLinks;
+    private final @NotNull ModHost host;
+
     private final int width;
     private final int height;
+
     private final @NotNull SceneClient client;
     private final @NotNull MainMenuScene menu;
 
@@ -146,58 +148,62 @@ public final class DemoClientScenario implements Closeable {
     }
 
     private DemoClientScenario(@NotNull Path storage, @Nullable String node, @Nullable String accountName, @Nullable BeaconLink givenLink,
-                               int width, int height) throws IOException,
-                                                             ManifestException,
-                                                             ModException {
-        ClassLoader loader = DemoClientScenario.class.getClassLoader();
-        GameDefinition.Builder builder = new GameDefinition.Builder();
-        byte[] manifestBytes;
+                               int width, int height) throws IOException, ManifestException, ModException {
+        ModManifest manifest = TestModHost.readManifest(DemoMod.class);
+        ModHostOptions.Builder options = TestModHost.createOptions(storage)
+                                                    .setFiles(InstallLayout.of(storage).getModFiles(MOD_ID).withStorageDirectory(storage));
+        Account account = node == null || accountName == null ? null : createAccount(storage, accountName);
 
-        try (InputStream input = loader.getResourceAsStream(MANIFEST)) {
-            Assertions.assertNotNull(input, "the demo manifest is on the test class path");
-            manifestBytes = input.readAllBytes();
-        }
-
-        DirectoryModStorage modStorage = new DirectoryModStorage(Files.createDirectories(storage));
-
-        this.content = DemoContent.open(loader);
-        this.maps    = DemoMaps.load(loader, this.content, modStorage.getMapFolders());
-
-        new DemoRules(this.content, this.maps).define(builder);
-
-        ModManifest manifest = ModManifestReader.parse(manifestBytes);
-        ModIdentity identity = ModIdentity.create(EngineVersion.CURRENT, manifest, new byte[DIGEST_LENGTH], List.of());
-        GameSetupCodec setupCodec = new GameSetupCodec(this.content.getFactions(), List.of());
-        EngineReplayFormat replayFormat = new EngineReplayFormat(identity, this.content.getOrders().getCommands(), setupCodec);
-        ClientBeaconLink link = null;
+        this.beaconLinks = new ArrayList<>();
 
         if (node != null) {
-            Path folder = Files.createDirectories(storage.resolve(BEACON_LINK_FOLDER));
-            IdentityKeyPair keyPair = IdentityKeyPair.generate(new SecureRandom());
-            Account account = accountName == null ? null
-                                                  : AccountStore.of(folder).create(keyPair, PlayerStamp.solve(keyPair.getPublicKey(), accountName,
-                                                                                                              ClientScenario.STAMP_DIFFICULTY),
-                                                                                   ClientScenario.STAMP_DIFFICULTY, 0L);
+            ClientSetup setup = ClientSetup.of(account, List.of(ConfiguredNode.parse(node, null)),
+                                               storage.resolve(BEACON_LINK_FOLDER).resolve(PeerStore.FILE_NAME));
 
-            ClientSetup setup = ClientSetup.of(account, List.of(ConfiguredNode.parse(node, null)), folder.resolve(PeerStore.FILE_NAME));
-
-            link = new ClientBeaconLink(setup, identity, ClientConfiguration.createDefault(),
-                                        new InetSocketAddress(DemoNetworkSettings.LOOPBACK, DemoNetworkSettings.ANY_PORT), ProtocolClock.SYSTEM);
+            options.setBeaconLinkFactory(identity -> this.openBeaconLink(setup, identity));
+        } else if (givenLink != null) {
+            options.setBeaconLinkFactory(identity -> givenLink);
         }
 
-        this.beaconLink = link;
+        try {
+            this.host = ModHost.open(InstanceModSource.of(manifest, new DemoMod()), options.build());
+        } catch (SettingValuesException exception) {
+            throw ModException.create(exception, "The demo has no settings to read: {0}", exception.getMessage());
+        }
 
-        ModLaunch launch = new ModLaunch(false, null, null, null, identity, builder.build(), this.content.getPack(), List.of(replayFormat),
-                                         List.of(new EngineSaveFormat(identity, setupCodec)), link != null ? link : givenLink);
+        ClientFactory factory = this.host.findClient();
         ClientScene[] first = new ClientScene[1];
+
+        Assertions.assertNotNull(factory, "the demo registers its client");
 
         this.width  = width;
         this.height = height;
-        this.client = new SceneClient(launch, modStorage, new ImageCanvas(width, height), new AudioMixer(new SilentAudioDevice(() -> this.time)));
-        this.time   = 0;
 
-        this.client.start(started -> first[0] = MainMenuScene.createFirstScene(started, this.content, this.maps));
+        this.client = new SceneClient(this.host.getRun(), LaunchRequest.CLIENT, new ImageCanvas(width, height),
+                                      new AudioMixer(new SilentAudioDevice(() -> this.time)));
+
+        this.client.start(started -> first[0] = factory.createFirstScene(started));
         this.menu = (MainMenuScene) first[0];
+
+        this.time = 0;
+    }
+
+    private static @NotNull Account createAccount(@NotNull Path storage, @NotNull String accountName) throws IOException {
+        Path folder = Files.createDirectories(storage.resolve(BEACON_LINK_FOLDER));
+        IdentityKeyPair keyPair = IdentityKeyPair.generate(new SecureRandom());
+
+        return AccountStore.of(folder).create(keyPair, PlayerStamp.solve(keyPair.getPublicKey(), accountName, ClientScenario.STAMP_DIFFICULTY),
+                                              ClientScenario.STAMP_DIFFICULTY, 0L);
+    }
+
+    private @NotNull BeaconLink openBeaconLink(@NotNull ClientSetup setup, @NotNull ModIdentity identity) {
+        ClientBeaconLink link = new ClientBeaconLink(setup, ParticipantIdentity.of(identity), ClientConfiguration.createDefault(),
+                                                     new InetSocketAddress(DemoNetworkSettings.LOOPBACK, DemoNetworkSettings.ANY_PORT),
+                                                     ProtocolClock.SYSTEM);
+
+        this.beaconLinks.add(link);
+
+        return link;
     }
 
     /**
@@ -243,6 +249,18 @@ public final class DemoClientScenario implements Closeable {
     }
 
     /**
+     * Runs client updates of one frame's time without drawing until a seek the player runs over its updates ends
+     * ({@link ReplayPlayer#requestSeek}).
+     *
+     * @param player the replay player of the current scene
+     */
+    public void runSeek(@NotNull ReplayPlayer player) {
+        while (player.isSeeking()) {
+            this.runUpdate(FRAME_MILLISECONDS);
+        }
+    }
+
+    /**
      * Presses and releases a key.
      *
      * @param key the key
@@ -275,18 +293,15 @@ public final class DemoClientScenario implements Closeable {
     }
 
     /**
-     * Closes the client, its scenes and the demo's pack.
-     *
-     * @throws IOException if the pack cannot be closed
+     * Closes the client and its scenes, the demo with its pack, and the run's Beacon.Link.
      */
     @Override
-    public void close() throws IOException {
+    public void close() {
         this.client.close();
+        this.host.close();
 
-        if (this.beaconLink != null) {
-            this.beaconLink.close();
+        for (ClientBeaconLink link : this.beaconLinks) {
+            link.close();
         }
-
-        this.content.close();
     }
 }

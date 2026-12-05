@@ -12,7 +12,7 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 
 /**
- * Tests the cursor set: its pictures with their fallbacks, the order pictures of a waiting action, and the scroll contexts.
+ * Tests the cursor set: its pictures with their fallbacks, the order pictures of a waiting action, the scroll contexts, and a game's own context.
  */
 final class CursorSetTest {
     private static @NotNull DetailSet<Picture> createCursor(int hotSpot) {
@@ -41,5 +41,24 @@ final class CursorSetTest {
         Assertions.assertNull(new CursorSet().findCursor(CursorContext.NORMAL, null), "the platform arrow");
         Assertions.assertEquals(CursorContext.SCROLL_DOWN_RIGHT, CursorContext.ofScroll(1, 1));
         Assertions.assertNull(CursorContext.ofScroll(0, 0));
+    }
+
+    @Test
+    void find_cursor_should_take_a_game_context_and_fall_back_to_its_fallback() {
+        DetailSet<Picture> hover = createCursor(0);
+        DetailSet<Picture> gather = createCursor(1);
+        CursorContext gatherContext = CursorContext.of("gather", CursorContext.HOVER_NEUTRAL);
+        CursorContext twin = CursorContext.of("gather", CursorContext.HOVER_NEUTRAL);
+        CursorSet cursors = new CursorSet();
+
+        cursors.setCursor(CursorContext.HOVER_NEUTRAL, hover);
+
+        Assertions.assertSame(hover, cursors.findCursor(gatherContext, null), "a game context without picture shows its fallback's");
+
+        cursors.setCursor(gatherContext, gather);
+
+        Assertions.assertSame(gather, cursors.findCursor(gatherContext, null));
+        Assertions.assertSame(hover, cursors.findCursor(twin, null), "contexts compare by identity, not by name");
+        Assertions.assertEquals("gather", gatherContext.getName());
     }
 }

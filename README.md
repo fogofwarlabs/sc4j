@@ -21,7 +21,7 @@ This repository holds the engine, the runtime, the launcher, Beacon.Link and the
 
 ## Features
 
-- Deterministic lockstep simulation with a state hash per game loop; default systems for path finding, movement, collision, visibility, economy, harvest, combat, projectiles, production, orders, triggers and computer players, each replaceable by a mod.
+- Deterministic lockstep simulation with a state hash per tick; default systems for path finding, movement, collision, visibility, economy, harvest, combat, projectiles, production, orders, triggers and computer players, each replaceable by a mod.
 - Standard data pack (JSON, PNG, WAV) and one-file JSON maps.
 - Client: scenes, input, OpenGL renderer, square and isometric projections, a default in-game screen with HUD, audio and video.
 - Replays and saved games, bound to the mod identity that wrote them.
@@ -34,20 +34,28 @@ This repository holds the engine, the runtime, the launcher, Beacon.Link and the
 
 | Path | Contents |
 |---|---|
-| `sc4j-base` | exceptions, logging, binary, file, JSON and text helpers |
-| `sc4j-mod-manifest` | mod manifest `sc4j-mod.json`, settings, versions, install layout |
-| `sc4j-engine-core` | fixed-point math, map grid, terrain, players, state hash, content types, mod identity |
-| `sc4j-engine-sim` | game, units, default systems, orders, commands, data pack, maps, replays, saves |
-| `sc4j-engine-net` | datagram links, lockstep transport, LAN discovery, network lobby, Beacon.Link and community interfaces, channel chat |
-| `sc4j-engine-client` | host, scenes, input, renderer, projections, HUD, console, audio, video |
+| `sc4j-base` | exceptions, logging, binary, file, JSON and text helpers, session identity |
+| `sc4j-install` | install layout, files of each owner (mod, launcher, Beacon.Link, translation), installation records |
+| `sc4j-mod-manifest` | mod manifest `sc4j-mod.json`, settings, versions |
+| `sc4j-engine-core` | fixed-point math, players |
+| `sc4j-engine-asset` | resource models, typed resource provider, standard data pack resources |
+| `sc4j-engine-sim` | game, units, state hash, terrain, map grid, content, default systems, orders, commands, pack content, maps, replays, saves |
+| `sc4j-net` | network layer without the simulation: datagram links and ports, local network, room key tag, reliable stream, payload transfer, room directory |
+| `sc4j-net-nat` | port mapping (PCP, NAT-PMP, UPnP) and the read-only firewall check |
+| `sc4j-engine-net` | network game layer: lockstep transport, room and lobby, headless network game |
+| `sc4j-engine-client` | platform contracts, headless platform, host, scenes, input, render API, projections, UI toolkit, HUD, console, camera, world view, audio, video |
+| `sc4j-engine-client-lwjgl` | desktop platform: GLFW, OpenGL, OpenAL, Ogg Vorbis |
+| `sc4j-engine-client-ffmpeg` | FFmpeg video decoder |
 | `sc4j-engine` | the mod API and client application that mods compile against |
 | `sc4j-runtime` | runs one mod jar, in a window or headless |
 | `sc4j-launcher` | the launcher (JavaFX) |
-| `sc4j-launcher-link` | the local channel between the launcher and the runtimes it starts: token, frames, named services |
+| `sc4j-runtime-link` | the runtime process contract (`RuntimeArguments`, `RuntimeExitCode`) and the local channel between the launcher and the runtimes it starts: token, frames, named services |
 | `sc4j-translate` | the translation contract that mods see: translator, request with its context (text kind, description, glossary), translation, status |
-| `sc4j-translate-service` | chat translation: model presets and their download, the Index-Translate-2B preset (llama.cpp through llama-java, GPU or CPU), the NLLB presets (SentencePiece, CTranslate2), the fastText language identifier, the service and its cache, the service on the launcher link |
+| `sc4j-translate-service` | chat translation: model presets and their download, the Index-Translate-2B preset (llama.cpp through llama-java, GPU or CPU), the NLLB presets (SentencePiece, CTranslate2), the fastText language identifier, the service and its cache |
+| `sc4j-translate-link` | the translation service on the launcher link: the launcher's service for its runtimes, the runtime's translator that sends to it |
 | `sc4j-catalog` | what is published: GitHub releases, the check for a newer release, the mod catalog; used by the launcher, shipped by the runtime for mods |
 | `sc4j-beaconlink-protocol`, `-peer`, `-node`, `sc4j-beaconlink` | Beacon.Link wire protocol, peer library, headless node, client |
+| `sc4j-beaconlink-api`, `sc4j-beaconlink-chat` | Beacon.Link and community interfaces; channel chat and community texts (no simulation) |
 | [`mods/`](mods/) | the demo mod |
 | [`tools/`](tools/) | `api-check` (API listings), `windows-manifest` (UTF-8 code page of the Windows programs) |
 | [`docs/`](docs/README.md) | guides; [`docs/branding/`](docs/branding/README.md): logos and the demo's launcher art |

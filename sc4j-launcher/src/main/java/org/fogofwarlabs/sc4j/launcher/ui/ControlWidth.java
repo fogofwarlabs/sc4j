@@ -1,7 +1,10 @@
 package org.fogofwarlabs.sc4j.launcher.ui;
 
+import javafx.scene.layout.Region;
+import org.jetbrains.annotations.NotNull;
+
 /**
- * Lists the widths of input controls in forms and dialogs ({@link ComponentUtils#setControlWidth}, {@link ComponentUtils#createComboBox}).
+ * Lists the widths of input controls in forms and dialogs ({@link #applyTo}, {@link FittedComboBox}).
  */
 public enum ControlWidth {
     /**
@@ -33,5 +36,16 @@ public enum ControlWidth {
      */
     public double getWidth() {
         return this.width;
+    }
+
+
+    /**
+     * Gives an input control this width.
+     *
+     * @param control the control, such as a text field or a spinner
+     */
+    public void applyTo(@NotNull Region control) {
+        control.setPrefWidth(this.width);
+        control.setMaxWidth(this.width);
     }
 }

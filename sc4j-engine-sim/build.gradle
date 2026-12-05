@@ -6,10 +6,12 @@ plugins {
     id 'org.fogofwarlabs.sc4j.java'
 }
 
-// The engine simulation: the game with its units and default systems, content, orders and commands, computer players, triggers, the standard
-// data pack and the resource provider, maps, lockstep, replays and saves. No client, network or mod API.
+// The engine simulation: the game with its units and default systems, the state hash and snapshots, terrain, the map grid, content, orders
+// and commands, computer players, triggers, the content and animation readers of the standard data pack, maps, lockstep, replays and saves.
+// It reads only the content files of a pack (the pack files come from sc4j-engine-asset); no client, network or mod API.
 dependencies {
     api project(':sc4j-engine-core')
+    api project(':sc4j-engine-asset')
 
     testFixturesApi platform("org.junit:junit-bom:5.11.4")
     testFixturesApi "org.junit.jupiter:junit-jupiter-api"

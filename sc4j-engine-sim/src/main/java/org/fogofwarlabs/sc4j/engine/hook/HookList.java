@@ -18,7 +18,7 @@ import java.lang.reflect.Array;
  */
 public final class HookList<H> {
     /**
-     * Creates an empty {@link HookList} instance: the list of a point without hooks.
+     * Creates a {@link HookList} instance without hooks: the list of a point that has none.
      *
      * @param <H>   the hook interface
      * @param point the point

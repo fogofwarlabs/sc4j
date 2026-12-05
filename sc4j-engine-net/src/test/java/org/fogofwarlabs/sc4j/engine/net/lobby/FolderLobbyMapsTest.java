@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.net.lobby;
 
 import org.fogofwarlabs.sc4j.engine.game.MapReference;
+import org.fogofwarlabs.sc4j.engine.map.storage.MapFolders;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;

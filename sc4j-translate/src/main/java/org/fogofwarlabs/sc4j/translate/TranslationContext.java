@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.translate;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.io.DigestUtils;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -8,8 +9,6 @@ import java.io.ByteArrayOutputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.util.*;
 
 /**
@@ -21,7 +20,6 @@ import java.util.*;
  * occurs in the text.
  */
 public final class TranslationContext {
-    private static final @NotNull String DIGEST_ALGORITHM = "SHA-256";
 
     /**
      * Builds {@link TranslationContext} instances.
@@ -143,11 +141,7 @@ public final class TranslationContext {
             throw Exceptions.newUncheckedIOException(exception);
         }
 
-        try {
-            return HexFormat.of().formatHex(MessageDigest.getInstance(DIGEST_ALGORITHM).digest(bytes.toByteArray()));
-        } catch (NoSuchAlgorithmException exception) {
-            throw Exceptions.newIllegalStateException(exception, "The Java runtime has no {0}.", DIGEST_ALGORITHM);
-        }
+        return DigestUtils.sha256Hex(bytes.toByteArray());
     }
 
     private static void writeText(@NotNull DataOutputStream output, @NotNull String text) throws IOException {
@@ -161,13 +155,15 @@ public final class TranslationContext {
     private final @NotNull String textKind;
     private final @NotNull String description;
     private final @NotNull List<@NotNull GlossaryEntry> glossary;
+
     private final @NotNull String id;
 
     private TranslationContext(@NotNull String textKind, @NotNull String description, @NotNull List<@NotNull GlossaryEntry> glossary) {
         this.textKind    = textKind;
         this.description = description;
         this.glossary    = glossary;
-        this.id          = computeId(textKind, description, glossary);
+
+        this.id = computeId(textKind, description, glossary);
     }
 
     /**

@@ -1,0 +1,160 @@
+package org.fogofwarlabs.sc4j.engine.client.platform;
+
+import org.fogofwarlabs.sc4j.engine.client.audio.AudioDevice;
+import org.fogofwarlabs.sc4j.engine.client.audio.SilentAudioDevice;
+import org.fogofwarlabs.sc4j.engine.client.audio.SoundDecoder;
+import org.fogofwarlabs.sc4j.engine.client.host.FrameResult;
+import org.fogofwarlabs.sc4j.engine.client.host.HostApplication;
+import org.fogofwarlabs.sc4j.engine.client.host.VsyncMode;
+import org.fogofwarlabs.sc4j.engine.client.host.WindowSettings;
+import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
+import org.fogofwarlabs.sc4j.engine.client.input.Key;
+import org.fogofwarlabs.sc4j.engine.client.render.*;
+import org.fogofwarlabs.sc4j.engine.client.video.VideoDecoder;
+import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+
+import java.io.IOException;
+import java.nio.ByteBuffer;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Tests the headless platform: a window that runs frames without a screen, takes posted input and draws through its software device, silent
+ * audio on the given clock, the decoders and no extras.
+ */
+final class HeadlessPlatformTest {
+    private static final @NotNull String TITLE = "headless test";
+    private static final int WIDTH = 8;
+    private static final int HEIGHT = 6;
+    private static final int FRAMES = 3;
+    private static final int RGBA_BYTES = 4;
+    private static final int POINTER_X = 2;
+    private static final int POINTER_Y = 3;
+    private static final long AUDIO_TIME = 42L;
+    private static final int OPAQUE_WHITE = -1;
+
+    /**
+     * Presents a number of frames, then ends.
+     */
+    private static final class CountingApplication implements HostApplication {
+        private final @NotNull HeadlessHostWindow window;
+
+        private int frames;
+
+        private CountingApplication(@NotNull HeadlessHostWindow window) {
+            this.window = window;
+
+            this.frames = 0;
+        }
+
+        /**
+         * Runs one frame: input, simulation, drawing and presenting.
+         *
+         * @return what the frame did
+         */
+        @Override
+        public @NotNull FrameResult runFrame() {
+            this.frames++;
+            this.window.present();
+
+            return this.frames >= FRAMES ? FrameResult.LAST : FrameResult.PRESENTED;
+        }
+
+        /**
+         * Returns the frame rate limit of the frame just run. It is read after {@link #runFrame} returned a presented frame.
+         *
+         * @return the frames per second the host paces to, or {@code 0} to present without waiting (for example while vertical sync paces the frames)
+         */
+        @Override
+        public int getFrameRateLimit() {
+            return 0;
+        }
+    }
+
+    @Test
+    void host_runs_frames_on_a_window_without_a_screen() throws IOException {
+        HeadlessPlatform platform = new HeadlessPlatform();
+
+        try (HeadlessClientHost host = platform.createHost()) {
+            HeadlessHostWindow window = host.createWindow(WindowSettings.builder(TITLE, WIDTH, HEIGHT).build());
+            CountingApplication application = new CountingApplication(window);
+
+            window.setVsync(VsyncMode.ON);
+            host.run(window, application);
+
+            Assertions.assertEquals(FRAMES, window.getPresentedFrameCount());
+            Assertions.assertEquals(VsyncMode.ON, window.getVsync());
+            Assertions.assertEquals(WIDTH, window.getFramebufferWidth());
+            Assertions.assertTrue(window.isFocused());
+            Assertions.assertTrue(host.getTime() >= 0);
+        }
+    }
+
+    @Test
+    void window_delivers_posted_input_and_moves_its_pointer() {
+        try (HeadlessClientHost host = new HeadlessPlatform().createHost()) {
+            HeadlessHostWindow window = host.createWindow(WindowSettings.builder(TITLE, WIDTH, HEIGHT).build());
+            List<InputEvent> events = new ArrayList<>();
+
+            window.createInput(events::add);
+            window.post(InputEvent.createKey(InputEvent.Type.KEY_PRESSED, Key.A, 0));
+            window.post(InputEvent.createPointerMoved(POINTER_X, POINTER_Y));
+
+            Assertions.assertEquals(2, events.size());
+            Assertions.assertEquals(POINTER_X, window.getPointerX());
+            Assertions.assertTrue(window.isPointerInside());
+            Assertions.assertFalse(window.getTextInputMethod().isEnabled());
+        }
+    }
+
+    @Test
+    void window_device_draws_into_the_window_picture_and_targets() {
+        try (HeadlessClientHost host = new HeadlessPlatform().createHost()) {
+            HeadlessHostWindow window = host.createWindow(WindowSettings.builder(TITLE, WIDTH, HEIGHT).build());
+            GraphicsDevice device = window.getGraphicsDevice();
+            ByteBuffer pixels = ByteBuffer.allocate(WIDTH * HEIGHT * RGBA_BYTES);
+
+            try (DeviceCanvas canvas = device.createCanvas();
+                 Texture texture = device.createTexture(WIDTH, HEIGHT, TextureFormat.RGBA8, TextureSampling.NEAREST);
+                 RenderTarget target = device.createRenderTarget()) {
+                target.setColorTarget(0, texture);
+                canvas.begin(target, WIDTH, HEIGHT);
+                canvas.end();
+                canvas.begin(WIDTH, HEIGHT);
+                canvas.drawTexture(texture, 0, 0, WIDTH, HEIGHT, OPAQUE_WHITE);
+                canvas.end();
+
+                RenderPass pass = device.beginPass(target);
+
+                Assertions.assertThrows(IllegalStateException.class, () -> device.beginPass(target), "one pass runs at a time");
+
+                pass.clear(0, 0, 0, 0, 1);
+                pass.end();
+                device.getWindowTarget().readPixels(0, 0, 0, WIDTH, HEIGHT, pixels);
+
+                Assertions.assertEquals(WIDTH, target.getWidth());
+                Assertions.assertTrue(device.getWindowTarget().isWindow());
+                Assertions.assertNull(device.createSharedContext());
+                Assertions.assertFalse(device.getCapabilities().isSupported(TextureFormat.BC1));
+            }
+        }
+    }
+
+    @Test
+    void platform_has_silent_audio_wave_sounds_no_video_and_no_extras() {
+        HeadlessPlatform platform = new HeadlessPlatform(() -> AUDIO_TIME);
+
+        try (AudioDevice audio = platform.openAudio()) {
+            Assertions.assertInstanceOf(SilentAudioDevice.class, audio);
+            Assertions.assertEquals(AUDIO_TIME, audio.getTime());
+        }
+
+        Assertions.assertSame(SoundDecoder.WAVE, platform.getSoundDecoder());
+        Assertions.assertSame(VideoDecoder.NONE, platform.getVideoDecoder());
+        Assertions.assertSame(PlatformExtras.NONE, platform.getExtras());
+        Assertions.assertNull(platform.getExtras().findPointerSpeed());
+        Assertions.assertNull(platform.getExtras().findTickClock());
+    }
+}

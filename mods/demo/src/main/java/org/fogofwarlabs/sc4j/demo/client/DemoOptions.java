@@ -1,31 +1,26 @@
 package org.fogofwarlabs.sc4j.demo.client;
 
-import org.fogofwarlabs.sc4j.base.log.Logger;
-import org.fogofwarlabs.sc4j.engine.client.app.SceneClient;
-import org.fogofwarlabs.sc4j.engine.client.settings.SettingsGroup;
-import org.fogofwarlabs.sc4j.engine.client.settings.SettingsStore;
-import org.fogofwarlabs.sc4j.engine.client.world.ContinuousScrollRate;
+import org.fogofwarlabs.sc4j.engine.client.camera.ContinuousScrollRate;
+import org.fogofwarlabs.sc4j.engine.mod.ModRun;
+import org.fogofwarlabs.sc4j.manifest.settings.EngineSettings;
+import org.fogofwarlabs.sc4j.manifest.settings.IntegerSetting;
+import org.fogofwarlabs.sc4j.manifest.settings.SettingKey;
+import org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema;
+import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
+import org.fogofwarlabs.sc4j.manifest.text.LocalizedText;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
 /**
- * Holds the demo's options, which the options screen changes: the sound volume, the music volume, the game speed a local game starts at, the camera's
- * scroll speed and the interface size. They live in the group {@value #GROUP} of the demo's own settings file in its storage folder
- * ({@link org.fogofwarlabs.sc4j.engine.mod.ModStorage#getSettingsFile}), never shared with another mod; a missing file or a value outside its choices
- * reads as the default. Applying them sets the client's master volume, music volume and interface size ({@link #apply}); the game scenes read the
- * game and scroll speed when a game starts.
+ * Holds the options the demo's options screen changes: the sound volume, the music volume and the interface size, which are engine settings
+ * of the run that the client applies itself ({@link EngineSettings}), and the demo's own in-game options ({@link #SCHEMA}): the game speed a
+ * local game starts at and the camera's scroll speed. Every value is typed; {@link #save} keeps them in the demo's own settings and options
+ * files, never shared with another mod. The game scenes read the game and scroll speed when a game starts.
  */
 public final class DemoOptions {
-    /**
-     * The settings group of the options.
-     */
-    public static final @NotNull String GROUP = "options";
     /**
      * The sound volumes in percent the options offer.
      */
@@ -43,127 +38,88 @@ public final class DemoOptions {
      */
     public static final @NotNull List<@NotNull Integer> INTERFACE_SIZES = List.of(100, 125, 150, 175, 200);
 
-    private static final @NotNull Logger LOGGER = Logger.of(DemoOptions.class);
-    private static final @NotNull String SOUND_VOLUME_KEY = "soundVolume";
-    private static final @NotNull String MUSIC_VOLUME_KEY = "musicVolume";
-    private static final @NotNull String GAME_SPEED_KEY = "gameSpeed";
-    private static final @NotNull String SCROLL_SPEED_KEY = "scrollSpeed";
-    private static final @NotNull String INTERFACE_SIZE_KEY = "interfaceSize";
-    private static final int DEFAULT_SOUND_VOLUME = 100;
-    private static final int DEFAULT_MUSIC_VOLUME = 50;
     private static final int DEFAULT_GAME_SPEED = 1;
+    private static final int SLOWEST_GAME_SPEED = 1;
+    private static final int FASTEST_GAME_SPEED = 8;
+
     private static final int DEFAULT_SCROLL_SPEED = 100;
-    private static final int DEFAULT_INTERFACE_SIZE = 100;
+    private static final int SLOWEST_SCROLL_SPEED = 50;
+    private static final int FASTEST_SCROLL_SPEED = 200;
     private static final float PERCENT = 100;
 
+    private static final @NotNull IntegerSetting GAME_SPEED_SETTING = new IntegerSetting("gameSpeed", texts("Game speed", "게임 속도"),
+                                                                                         null, false, DEFAULT_GAME_SPEED, null,
+                                                                                         SLOWEST_GAME_SPEED, FASTEST_GAME_SPEED);
+    private static final @NotNull IntegerSetting SCROLL_SPEED_SETTING = new IntegerSetting("scrollSpeed", texts("Scroll speed (%)", "스크롤 속도(%)"),
+                                                                                           null, false, DEFAULT_SCROLL_SPEED, null,
+                                                                                           SLOWEST_SCROLL_SPEED, FASTEST_SCROLL_SPEED);
+
     /**
-     * Reads the options from a settings file; a missing file, group or key and a value outside its choices read as the default.
+     * The key of the game speed a local game starts at, one of {@link DemoGameScene#SPEEDS}.
+     */
+    public static final @NotNull SettingKey<Integer> GAME_SPEED = GAME_SPEED_SETTING.getKey();
+    /**
+     * The key of the camera's scroll speed in percent of the engine's default, one of {@link #SCROLL_SPEEDS}.
+     */
+    public static final @NotNull SettingKey<Integer> SCROLL_SPEED = SCROLL_SPEED_SETTING.getKey();
+    /**
+     * The demo's in-game options, which it registers with the engine.
+     */
+    public static final @NotNull SettingsSchema SCHEMA = SettingsSchema.of(List.of(GAME_SPEED_SETTING, SCROLL_SPEED_SETTING));
+
+    private static @NotNull LocalizedText texts(@NotNull String english, @NotNull String korean) {
+        return LocalizedText.of(Map.of(LocalizedText.FALLBACK_LANGUAGE, english, "ko", korean));
+    }
+
+
+    private final @NotNull ModRun run;
+
+    /**
+     * Creates a {@link DemoOptions} instance over the settings and options of a run.
      *
-     * @param file the settings file
-     * @return the created {@link DemoOptions} instance
+     * @param run the demo's run
      */
-    public static @NotNull DemoOptions read(@NotNull Path file) {
-        DemoOptions options = new DemoOptions();
-
-        if (!Files.isRegularFile(file)) {
-            return options;
-        }
-
-        SettingsGroup group;
-
-        try {
-            group = SettingsStore.read(file).getGroup(GROUP);
-        } catch (IOException exception) {
-            LOGGER.warning("OPTIONS NOT READ: {0} ({1})", file, exception.getMessage());
-
-            return options;
-        }
-
-        if (group == null) {
-            return options;
-        }
-
-        options.setSoundVolume(readChoice(group, SOUND_VOLUME_KEY, SOUND_VOLUMES, DEFAULT_SOUND_VOLUME));
-        options.setMusicVolume(readChoice(group, MUSIC_VOLUME_KEY, MUSIC_VOLUMES, DEFAULT_MUSIC_VOLUME));
-        options.setGameSpeed(readChoice(group, GAME_SPEED_KEY, DemoGameScene.SPEEDS, DEFAULT_GAME_SPEED));
-        options.setScrollSpeed(readChoice(group, SCROLL_SPEED_KEY, SCROLL_SPEEDS, DEFAULT_SCROLL_SPEED));
-        options.setInterfaceSize(readChoice(group, INTERFACE_SIZE_KEY, INTERFACE_SIZES, DEFAULT_INTERFACE_SIZE));
-
-        return options;
-    }
-
-    private static int readChoice(@NotNull SettingsGroup group, @NotNull String key, @NotNull List<@NotNull Integer> choices, int defaultValue) {
-        if (!group.hasValue(key)) {
-            return defaultValue;
-        }
-
-        try {
-            int value = group.getInteger(key, Integer.MIN_VALUE, Integer.MAX_VALUE);
-
-            return choices.contains(value) ? value : defaultValue;
-        } catch (IllegalArgumentException exception) {
-            LOGGER.warning("OPTION IGNORED: {0}", exception.getMessage());
-
-            return defaultValue;
-        }
-    }
-
-
-    private int soundVolume;
-    private int musicVolume;
-    private int gameSpeed;
-    private int scrollSpeed;
-    private int interfaceSize;
-
-    /**
-     * Creates a {@link DemoOptions} instance of the defaults: full sound volume, half music volume, normal game and scroll speed, the operating
-     * system's interface size.
-     */
-    public DemoOptions() {
-        this.soundVolume   = DEFAULT_SOUND_VOLUME;
-        this.musicVolume   = DEFAULT_MUSIC_VOLUME;
-        this.gameSpeed     = DEFAULT_GAME_SPEED;
-        this.scrollSpeed   = DEFAULT_SCROLL_SPEED;
-        this.interfaceSize = DEFAULT_INTERFACE_SIZE;
+    public DemoOptions(@NotNull ModRun run) {
+        this.run = run;
     }
 
     /**
-     * @return the sound volume in percent, one of {@link #SOUND_VOLUMES}
+     * @return the sound volume in percent
      */
     public int getSoundVolume() {
-        return this.soundVolume;
+        return this.getSettings().get(EngineSettings.SOUND_VOLUME);
     }
 
     /**
-     * Sets the sound volume.
+     * Sets the sound volume; the client applies it at once.
      *
-     * @param soundVolume the sound volume in percent, one of {@link #SOUND_VOLUMES}
+     * @param soundVolume the sound volume in percent
      */
     public void setSoundVolume(int soundVolume) {
-        this.soundVolume = soundVolume;
+        this.getSettings().set(EngineSettings.SOUND_VOLUME, soundVolume);
     }
 
     /**
-     * @return the music volume in percent, one of {@link #MUSIC_VOLUMES}
+     * @return the music volume in percent
      */
     public int getMusicVolume() {
-        return this.musicVolume;
+        return this.getSettings().get(EngineSettings.MUSIC_VOLUME);
     }
 
     /**
-     * Sets the music volume.
+     * Sets the music volume; the client applies it at once.
      *
-     * @param musicVolume the music volume in percent, one of {@link #MUSIC_VOLUMES}
+     * @param musicVolume the music volume in percent
      */
     public void setMusicVolume(int musicVolume) {
-        this.musicVolume = musicVolume;
+        this.getSettings().set(EngineSettings.MUSIC_VOLUME, musicVolume);
     }
 
     /**
      * @return the game speed a local game starts at, one of {@link DemoGameScene#SPEEDS}
      */
     public int getGameSpeed() {
-        return this.gameSpeed;
+        return this.run.getOptions().get(GAME_SPEED);
     }
 
     /**
@@ -172,14 +128,14 @@ public final class DemoOptions {
      * @param gameSpeed the game speed, one of {@link DemoGameScene#SPEEDS}
      */
     public void setGameSpeed(int gameSpeed) {
-        this.gameSpeed = gameSpeed;
+        this.run.getOptions().set(GAME_SPEED, gameSpeed);
     }
 
     /**
-     * @return the camera's scroll speed in percent of the engine's default, one of {@link #SCROLL_SPEEDS}
+     * @return the camera's scroll speed in percent of the engine's default
      */
     public int getScrollSpeed() {
-        return this.scrollSpeed;
+        return this.run.getOptions().get(SCROLL_SPEED);
     }
 
     /**
@@ -188,53 +144,47 @@ public final class DemoOptions {
      * @param scrollSpeed the scroll speed in percent of the engine's default, one of {@link #SCROLL_SPEEDS}
      */
     public void setScrollSpeed(int scrollSpeed) {
-        this.scrollSpeed = scrollSpeed;
+        this.run.getOptions().set(SCROLL_SPEED, scrollSpeed);
     }
 
     /**
-     * @return the interface size in percent of the operating system's scale, one of {@link #INTERFACE_SIZES}
+     * @return the interface size in percent of the operating system's scale
      */
     public int getInterfaceSize() {
-        return this.interfaceSize;
+        return this.getSettings().get(EngineSettings.UI_SCALE);
     }
 
     /**
-     * Sets the interface size.
+     * Sets the interface size; the client applies it from the next frame.
      *
-     * @param interfaceSize the interface size in percent of the operating system's scale, one of {@link #INTERFACE_SIZES}
+     * @param interfaceSize the interface size in percent of the operating system's scale
      */
     public void setInterfaceSize(int interfaceSize) {
-        this.interfaceSize = interfaceSize;
+        this.getSettings().set(EngineSettings.UI_SCALE, interfaceSize);
+    }
+
+    /**
+     * @return the run's engine settings, which hold the sound volume, the music volume and the interface size
+     */
+    public @NotNull SettingValues getSettings() {
+        return this.run.getContext().getSettings();
+    }
+
+    /**
+     * @return the demo's own in-game options of the run ({@link #SCHEMA}), which hold the game speed and the scroll speed
+     */
+    public @NotNull SettingValues getGameOptions() {
+        return this.run.getOptions();
     }
 
 
     /**
-     * Writes the options into the group {@value #GROUP} of a settings file; the file's other groups and keys stay.
+     * Saves the options with the run's settings in the demo's own files.
      *
-     * @param file the settings file
-     * @throws IOException if the file cannot be read or written
+     * @throws IOException if a file cannot be written
      */
-    public void write(@NotNull Path file) throws IOException {
-        Map<String, Object> values = new LinkedHashMap<>();
-
-        values.put(SOUND_VOLUME_KEY, this.soundVolume);
-        values.put(MUSIC_VOLUME_KEY, this.musicVolume);
-        values.put(GAME_SPEED_KEY, this.gameSpeed);
-        values.put(SCROLL_SPEED_KEY, this.scrollSpeed);
-        values.put(INTERFACE_SIZE_KEY, this.interfaceSize);
-        SettingsStore.write(file, GROUP, values);
-    }
-
-    /**
-     * Applies the options that belong to the whole client: the master volume of its audio, the volume of its music under it and its
-     * interface size.
-     *
-     * @param client the client
-     */
-    public void apply(@NotNull SceneClient client) {
-        client.getAudio().getMasterBus().setGain(this.soundVolume / PERCENT);
-        client.getMusic().setVolume(this.musicVolume / PERCENT);
-        client.setUserScale(this.interfaceSize / PERCENT);
+    public void save() throws IOException {
+        this.run.saveSettings();
     }
 
     /**
@@ -243,7 +193,7 @@ public final class DemoOptions {
      * @param rate the scroll rate
      */
     public void applyTo(@NotNull ContinuousScrollRate rate) {
-        rate.setKeySpeed(ContinuousScrollRate.DEFAULT_KEY_SPEED * this.scrollSpeed / PERCENT);
-        rate.setEdgeSpeed(ContinuousScrollRate.DEFAULT_EDGE_SPEED * this.scrollSpeed / PERCENT);
+        rate.setKeySpeed(ContinuousScrollRate.DEFAULT_KEY_SPEED * this.getScrollSpeed() / PERCENT);
+        rate.setEdgeSpeed(ContinuousScrollRate.DEFAULT_EDGE_SPEED * this.getScrollSpeed() / PERCENT);
     }
 }

@@ -1,107 +1,96 @@
 package org.fogofwarlabs.sc4j.engine.spatial;
 
-import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.content.table.UnitTypeTable;
+import org.fogofwarlabs.sc4j.engine.column.IntColumn;
+import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
+import org.fogofwarlabs.sc4j.engine.content.property.CollisionShapeProperty;
+import org.fogofwarlabs.sc4j.engine.content.table.GameContent;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
-import org.fogofwarlabs.sc4j.engine.game.Game;
-import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
-import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 
 /**
- * Reads the bounds of a unit from the collision extents of its type in the game's unit type table: the engine default {@link UnitBounds}. The
- * rectangle reaches {@link UnitTypeTable#getCollisionLeft} pixels left of the position, {@link UnitTypeTable#getCollisionUp} up,
- * {@link UnitTypeTable#getCollisionRight} right and {@link UnitTypeTable#getCollisionDown} down, edges inclusive; a unit without type is the
- * single pixel of its position. A unit is placed while it has a type. A mod registers the bounds as a system before the systems that read them,
- * so that they are bound to the game's table when the game is created, and passes the game's instance to those systems.
- * {@snippet :
- * builder.useSystem(TableUnitBounds.KEY, context -> new TableUnitBounds())
- *        .useSystem(SpatialIndex.KEY, context -> new StandardSpatialIndex(context.require(TableUnitBounds.KEY), largestWidth, largestHeight));
- *}
+ * Reads the bounds of a unit from the collision shape of its type in the game's unit type table ({@link UnitProperties#COLLISION}): the engine
+ * default {@link UnitBounds}, which every game creates over its content tables unless its definition sets other bounds. The rectangle reaches
+ * the shape's left extent in world units left of the position, its up extent up, its right extent right and its down extent down, edges
+ * inclusive; a unit without type is the single point of its position. A unit is placed while it has a type.
  * <p>
  * Determinism contract: the bounds read the unit and the table only, change nothing and allocate nothing.
  */
-public final class TableUnitBounds implements UnitBounds<Unit>, GameSystem {
-    /**
-     * The key of the table bounds.
-     */
-    public static final @NotNull SystemKey<TableUnitBounds> KEY = SystemKey.of("unit-bounds", TableUnitBounds.class);
-
-    private @Nullable UnitTypeTable unitTypes;
+public final class TableUnitBounds implements UnitBounds {
+    private final @NotNull IntColumn shapes;
 
     /**
-     * Creates a {@link TableUnitBounds} instance; it reads no table until it is attached.
-     */
-    public TableUnitBounds() {
-        this.unitTypes = null;
-    }
-
-    /**
-     * Resolves what this system uses from the game. Called once, after every system exists.
-     * <p>
-     * Binds the unit type table of the game.
+     * Creates a {@link TableUnitBounds} instance over the unit type table of a game.
      *
-     * @param game the game
+     * @param content the content tables of the game
      */
-    @Override
-    public void attach(@NotNull Game game) {
-        this.unitTypes = game.getContent().getUnitTypes();
+    public TableUnitBounds(@NotNull GameContent content) {
+        this.shapes = content.getTable(UnitType.KIND).getColumn(UnitProperties.COLLISION);
     }
 
     /**
      * @param unit the unit
      * @return the left edge of the unit
-     * @throws IllegalStateException if the bounds are not attached
      */
     @Override
     public int getLeft(@NotNull Unit unit) {
         UnitType type = unit.getType();
 
-        return type != null ? unit.getPositionX() - this.getUnitTypes().getCollisionLeft(type) : unit.getPositionX();
+        if (type == null) {
+            return unit.getPositionX();
+        }
+
+        return unit.getPositionX() - this.getExtent(unit.getTypeIndex(), CollisionShapeProperty.LEFT_OFFSET);
     }
 
     /**
      * @param unit the unit
      * @return the top edge of the unit
-     * @throws IllegalStateException if the bounds are not attached
      */
     @Override
     public int getTop(@NotNull Unit unit) {
         UnitType type = unit.getType();
 
-        return type != null ? unit.getPositionY() - this.getUnitTypes().getCollisionUp(type) : unit.getPositionY();
+        if (type == null) {
+            return unit.getPositionY();
+        }
+
+        return unit.getPositionY() - this.getExtent(unit.getTypeIndex(), CollisionShapeProperty.UP_OFFSET);
     }
 
     /**
      * @param unit the unit
      * @return the right edge of the unit, inclusive
-     * @throws IllegalStateException if the bounds are not attached
      */
     @Override
     public int getRight(@NotNull Unit unit) {
         UnitType type = unit.getType();
 
-        return type != null ? unit.getPositionX() + this.getUnitTypes().getCollisionRight(type) : unit.getPositionX();
+        if (type == null) {
+            return unit.getPositionX();
+        }
+
+        return unit.getPositionX() + this.getExtent(unit.getTypeIndex(), CollisionShapeProperty.RIGHT_OFFSET);
     }
 
     /**
      * @param unit the unit
      * @return the bottom edge of the unit, inclusive
-     * @throws IllegalStateException if the bounds are not attached
      */
     @Override
     public int getBottom(@NotNull Unit unit) {
         UnitType type = unit.getType();
 
-        return type != null ? unit.getPositionY() + this.getUnitTypes().getCollisionDown(type) : unit.getPositionY();
+        if (type == null) {
+            return unit.getPositionY();
+        }
+
+        return unit.getPositionY() + this.getExtent(unit.getTypeIndex(), CollisionShapeProperty.DOWN_OFFSET);
     }
 
     /**
      * @param unit the unit
-     * @return the width of the unit's bounds in pixels
-     * @throws IllegalStateException if the bounds are not attached
+     * @return the width of the unit's bounds in world units
      */
     @Override
     public int getWidth(@NotNull Unit unit) {
@@ -110,8 +99,7 @@ public final class TableUnitBounds implements UnitBounds<Unit>, GameSystem {
 
     /**
      * @param unit the unit
-     * @return the height of the unit's bounds in pixels
-     * @throws IllegalStateException if the bounds are not attached
+     * @return the height of the unit's bounds in world units
      */
     @Override
     public int getHeight(@NotNull Unit unit) {
@@ -147,13 +135,7 @@ public final class TableUnitBounds implements UnitBounds<Unit>, GameSystem {
         return unit.getType() != null;
     }
 
-    private @NotNull UnitTypeTable getUnitTypes() {
-        UnitTypeTable table = this.unitTypes;
-
-        if (table == null) {
-            throw Exceptions.newIllegalStateException("The table unit bounds are not attached.");
-        }
-
-        return table;
+    private int getExtent(int typeIndex, int offset) {
+        return this.shapes.get(typeIndex * CollisionShapeProperty.VALUE_COUNT + offset);
     }
 }

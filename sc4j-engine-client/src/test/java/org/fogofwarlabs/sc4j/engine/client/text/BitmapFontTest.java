@@ -1,11 +1,9 @@
 package org.fogofwarlabs.sc4j.engine.client.text;
 
-import org.fogofwarlabs.sc4j.engine.client.HiddenWindowScenario;
 import org.fogofwarlabs.sc4j.engine.client.display.DisplayScale;
 import org.fogofwarlabs.sc4j.engine.client.display.UiSurface;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.render.Texture;
-import org.fogofwarlabs.sc4j.engine.client.render.gl.GlCanvas;
 import org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.PixelLayer;
 import org.fogofwarlabs.sc4j.engine.resource.text.FontFace;
@@ -25,7 +23,6 @@ import java.util.List;
  * and pixel snapping, and the detail face picked for a scaled canvas.
  */
 final class BitmapFontTest {
-    private static final int FIELD_PAGE_SIZE = 64;
     private static final int LINE_HEIGHT = 8;
     private static final int IMAGE_WIDTH = 8;
     private static final int IMAGE_HEIGHT = 4;
@@ -50,11 +47,24 @@ final class BitmapFontTest {
     private static final int CANVAS_UNITS = 32;
 
     private static final @NotNull TextColorHook GREEN_CODE_HOOK = new TextColorHook() {
+        /**
+         * @param codePoint the character
+         * @return {@code true} if the character is a colour code that changes the pen colour and is not drawn, {@code false} otherwise
+         */
         @Override
         public boolean isColorCode(int codePoint) {
             return codePoint == GREEN_CODE;
         }
 
+        /**
+         * Finds the pen colour after a colour code.
+         *
+         * @param codePoint     the colour code, one {@link #isColorCode} accepts
+         * @param lineColor     the packed {@code 0xRRGGBBAA} colour the line started in, for codes that restore it
+         * @param currentColor  the packed colour of the pen before the code
+         * @param previousColor the packed colour of the pen before the code that set the current colour (the line's colour before the first code), for codes that switch back
+         * @return the packed colour of the following characters
+         */
         @Override
         public int getColor(int codePoint, int lineColor, int currentColor, int previousColor) {
             return GREEN;
@@ -156,14 +166,12 @@ final class BitmapFontTest {
 
     @Test
     void measure_should_add_advances_and_skip_color_codes_and_missing_glyphs() {
-        HiddenWindowScenario.run(() -> {
-            try (GlCanvas canvas = new GlCanvas(FIELD_PAGE_SIZE);
-                 BitmapFont font = new BitmapFont(canvas, createFace(), GREEN_CODE_HOOK)) {
-                Assertions.assertEquals(LINE_HEIGHT, font.getLineHeight());
-                Assertions.assertEquals(ADVANCE + SPACE_ADVANCE + ADVANCE, font.measure("A \u0001B"));
-                Assertions.assertEquals(ADVANCE, font.measure("A?"));
-            }
-        });
+        try (ImageCanvas canvas = new ImageCanvas(CANVAS_UNITS, CANVAS_UNITS);
+             BitmapFont font = new BitmapFont(canvas, createFace(), GREEN_CODE_HOOK)) {
+            Assertions.assertEquals(LINE_HEIGHT, font.getLineHeight());
+            Assertions.assertEquals(ADVANCE + SPACE_ADVANCE + ADVANCE, font.measure("A \u0001B"));
+            Assertions.assertEquals(ADVANCE, font.measure("A?"));
+        }
     }
 
     @Test

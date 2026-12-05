@@ -7,11 +7,11 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Shows the cursor picture of the current {@link CursorContext} on a {@link CursorSurface}: a screen tells it the context every frame, and it
- * passes the picture of its {@link CursorSet} to the surface only when the picture changes. Without cursor set, or where the set has no
- * picture, the platform's own arrow is shown.
+ * Shows the cursor picture of the current {@link CursorContext} on a {@link CursorSurface}, the engine default {@link CursorPresenter}: a screen
+ * tells it the context every frame, and it passes the picture of its {@link CursorSet} to the surface only when the picture changes. Without
+ * cursor set, or where the set has no picture, the platform's own arrow is shown.
  */
-public final class CursorController {
+public final class CursorController implements CursorPresenter {
     private final @NotNull CursorSurface surface;
 
     private @Nullable CursorSet cursors;
@@ -43,7 +43,7 @@ public final class CursorController {
     }
 
     /**
-     * Sets the cursor set; the next {@link #update} shows its picture.
+     * Sets the cursor set; the next {@link #show} shows its picture.
      *
      * @param cursors the cursor set, or {@code null} for the platform's own arrow everywhere
      */
@@ -52,7 +52,7 @@ public final class CursorController {
     }
 
     /**
-     * @return the context of the last update
+     * @return the context of the last {@link #show}, {@link CursorContext#NORMAL} before the first
      */
     public @NotNull CursorContext getContext() {
         return this.context;
@@ -67,12 +67,13 @@ public final class CursorController {
 
 
     /**
-     * Shows the picture of a context, when it differs from the shown one.
+     * Shows the cursor of a context: passes the picture its cursor set finds to the surface, when it differs from the shown one.
      *
-     * @param context   the context
+     * @param context   the cursor context of the pointer
      * @param orderType the order type of the waiting targeted action, or {@code null} for none
      */
-    public void update(@NotNull CursorContext context, @Nullable OrderType orderType) {
+    @Override
+    public void show(@NotNull CursorContext context, @Nullable OrderType orderType) {
         CursorSet set = this.cursors;
         DetailSet<Picture> pictures = set != null ? set.findCursor(context, orderType) : null;
 

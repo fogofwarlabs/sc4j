@@ -1,18 +1,25 @@
 package org.fogofwarlabs.sc4j.demo.net;
 
+import org.fogofwarlabs.sc4j.beaconlink.api.LinkParticipant;
+import org.fogofwarlabs.sc4j.beaconlink.api.LinkRoomSearch;
+import org.fogofwarlabs.sc4j.beaconlink.api.ParticipantIdentity;
 import org.fogofwarlabs.sc4j.beaconlink.client.BeaconLinkClient;
 import org.fogofwarlabs.sc4j.beaconlink.peer.PeerSocket;
 import org.fogofwarlabs.sc4j.beaconlink.test.client.ClientScenario;
 import org.fogofwarlabs.sc4j.beaconlink.test.nat.NatType;
-import org.fogofwarlabs.sc4j.demo.client.DemoClient;
 import org.fogofwarlabs.sc4j.demo.content.DemoContent;
 import org.fogofwarlabs.sc4j.demo.game.DemoGameScenario;
 import org.fogofwarlabs.sc4j.demo.game.DemoGames;
 import org.fogofwarlabs.sc4j.demo.map.DemoMaps;
 import org.fogofwarlabs.sc4j.demo.order.DemoOrders;
-import org.fogofwarlabs.sc4j.engine.client.game.GameSession;
+import org.fogofwarlabs.sc4j.demo.rules.DemoRules;
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
+import org.fogofwarlabs.sc4j.engine.content.definition.PlayerProperties;
+import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
+import org.fogofwarlabs.sc4j.engine.economy.EconomySystem;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
+import org.fogofwarlabs.sc4j.engine.file.GameRecording;
+import org.fogofwarlabs.sc4j.engine.file.RecordingStart;
 import org.fogofwarlabs.sc4j.engine.game.ControllerKind;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
@@ -22,25 +29,27 @@ import org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepSession;
 import org.fogofwarlabs.sc4j.engine.lockstep.TurnSchedule;
 import org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity;
-import org.fogofwarlabs.sc4j.engine.net.NetworkClock;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.FoundRoom;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.RoomSearch;
-import org.fogofwarlabs.sc4j.engine.net.lobby.LobbyMapState;
-import org.fogofwarlabs.sc4j.engine.net.lobby.LobbyMember;
-import org.fogofwarlabs.sc4j.engine.net.lobby.LobbyState;
-import org.fogofwarlabs.sc4j.engine.net.lobby.NetworkGameStart;
+import org.fogofwarlabs.sc4j.engine.net.lobby.*;
 import org.fogofwarlabs.sc4j.engine.order.IssueOrderCommand;
+import org.fogofwarlabs.sc4j.engine.order.OrderSystem;
 import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
 import org.fogofwarlabs.sc4j.engine.replay.EngineReplay;
 import org.fogofwarlabs.sc4j.engine.replay.EngineReplayFormat;
-import org.fogofwarlabs.sc4j.engine.replay.ReplayRecorder;
+import org.fogofwarlabs.sc4j.engine.session.GameSession;
+import org.fogofwarlabs.sc4j.engine.session.NetworkSession;
+import org.fogofwarlabs.sc4j.engine.session.SessionFactory;
+import org.fogofwarlabs.sc4j.engine.session.SessionRoster;
 import org.fogofwarlabs.sc4j.manifest.ManifestException;
+import org.fogofwarlabs.sc4j.net.NetworkClock;
+import org.fogofwarlabs.sc4j.net.discovery.FoundRoom;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
+import java.net.InetSocketAddress;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -51,78 +60,99 @@ import java.util.function.BooleanSupplier;
  * Tests the demo's two-player lockstep games: two machines over the engine's in-memory network, two machines over the UDP transport on
  * 127.0.0.1, and machines over Beacon.Link on 127.0.0.1 behind emulated NATs (two players with a direct channel; two players and an observer
  * where the symmetric pair goes through the host), started from the demo's lobby with the joiner's faction choice, play the same game to its end
- * (the same state hash after every game loop, the same outcome, no desync); the person at each machine sends a worker to scout through the
- * turns, each order runs on every machine at the same game loop and changes the game (the state hashes leave those of the same game without
- * the orders at that loop), and every machine records the same replay bytes, which play back with every checkpoint. Two people who train a
+ * (the same state hash after every tick, the same outcome, no desync); the person at each machine sends a worker to scout through the
+ * turns, each order runs on every machine at the same tick and changes the game (the state hashes leave those of the same game without
+ * the orders at that tick), and every machine records the same replay bytes, which play back with every checkpoint. Two people who train a
  * worker and cancel it run both on both machines alike: the same state hashes and replay, the gold back and no worker made.
  */
 final class DemoLockstepTest {
     private static final long SEED = 20261108L;
     private static final int CHECKPOINT_INTERVAL = 100;
-    private static final int ORDER_LOOP = 240;
+
+    private static final int ORDER_TICK = 240;
     private static final int PERSON_COUNT = 2;
     private static final long NOT_RUN = -1L;
+
     private static final long WAIT_SECONDS = 120L;
     private static final long LINK_MILLIS = 60_000L;
     private static final long LINK_STEP_MILLIS = 100L;
-    private static final int QUEUE_TRAIN_LOOP = 120;
-    private static final int QUEUE_CANCEL_LOOP = 140;
-    private static final int QUEUE_GAME_LOOPS = 400;
+
+    private static final int QUEUE_TRAIN_TICK = 120;
+    private static final int QUEUE_CANCEL_TICK = 140;
+    private static final int QUEUE_GAME_TICKS = 400;
     private static final int START_WORKERS = 4;
     /**
      * The commands each person submits in the queue game: one training and one cancel.
      */
     private static final int QUEUE_COMMANDS_PER_PERSON = 2;
+
     private static final @NotNull String @NotNull [] TOWN_HALLS = {"hearthstead", "ember-lodge"};
     private static final @NotNull String @NotNull [] WORKERS = {"tiller", "grubber"};
 
     /**
-     * Holds one machine of a game in this JVM: its game session, the recorder, the state hash after every loop it ran and, for the person of
-     * each slot, the scout order and the game loop at which this machine ran it.
+     * Holds one machine of a game in this JVM: its game session, the recording, the state hash after every tick it ran and, for the person of
+     * each slot, the scout order and the tick at which this machine ran it.
      */
     private static final class Machine {
         private final @NotNull Game game;
         private final @NotNull GameSession session;
-        private final @NotNull ReplayRecorder recorder;
+        private final @NotNull GameRecording recording;
 
-        private final @NotNull List<@NotNull Long> frameHashes;
+        private final @NotNull List<@NotNull Long> tickHashes;
+
         private final @Nullable IssueOrderCommand @NotNull [] scoutOrders;
-        private final long @NotNull [] scoutLoops;
+        private final long @NotNull [] scoutTicks;
 
         private boolean ordered;
         private boolean trained;
         private boolean cancelled;
 
-        private Machine(@NotNull Game game, @NotNull GameSession session, @NotNull ReplayRecorder recorder) {
-            this.game     = game;
-            this.session  = session;
-            this.recorder = recorder;
+        private Machine(@NotNull Game game, @NotNull GameSession session, @NotNull GameRecording recording) {
+            this.game      = game;
+            this.session   = session;
+            this.recording = recording;
 
-            this.frameHashes = new ArrayList<>();
+            this.tickHashes = new ArrayList<>();
+
             this.scoutOrders = new IssueOrderCommand[PERSON_COUNT];
-            this.scoutLoops  = new long[PERSON_COUNT];
+            this.scoutTicks  = new long[PERSON_COUNT];
 
             this.ordered   = false;
             this.trained   = false;
             this.cancelled = false;
 
-            Arrays.fill(this.scoutLoops, NOT_RUN);
+            Arrays.fill(this.scoutTicks, NOT_RUN);
         }
 
         /**
-         * Runs the next loop if its turns arrived; the person sends a worker to scout once at the order loop.
+         * Creates the machine of a room's started network game.
          */
-        private void step(@NotNull DemoGames games, @NotNull DemoOrders orders, @NotNull DemoNetworkGame network) {
+        private static @NotNull Machine of(@NotNull DemoLobby<?> room) {
+            Game game = room.getNetworkGame().getGame();
+            GameSession session = room.getNetworkGame().getSession();
+            GameRecording recording = room.getRecording();
+
+            Assertions.assertNotNull(game, "the room's game started");
+            Assertions.assertNotNull(session, "the room's game started");
+            Assertions.assertNotNull(recording, "the room's game started");
+
+            return new Machine(game, session, recording);
+        }
+
+        /**
+         * Runs the next tick if its turns arrived; the person sends a worker to scout once at the order tick.
+         */
+        private void step(@NotNull DemoGames games, @NotNull DemoOrders orders, @NotNull DemoLobby<?> room) {
             if (this.isDone()) {
-                network.poll();
+                pollRoom(room);
 
                 return;
             }
 
             this.order(games, orders);
 
-            if (network.runFrame()) {
-                this.recordFrame(orders);
+            if (room.getNetworkGame().runTick()) {
+                this.recordTick(orders);
             }
         }
 
@@ -133,19 +163,19 @@ final class DemoLockstepTest {
 
             this.order(games, orders);
 
-            if (this.session.runFrame()) {
-                this.recordFrame(orders);
+            if (this.session.runTick()) {
+                this.recordTick(orders);
             }
         }
 
         /**
-         * Creates the scout order of the person of each slot at the order loop, the same on every machine, and submits the local person's.
+         * Creates the scout order of the person of each slot at the order tick, the same on every machine, and submits the local person's.
          */
         private void order(@NotNull DemoGames games, @NotNull DemoOrders orders) {
             Player person = this.session.getLocalPlayer();
             CommandSink sink = this.session.getCommandSink();
 
-            if (this.ordered || person == null || sink == null || this.game.getClock().getFrame() != ORDER_LOOP) {
+            if (this.ordered || person == null || sink == null || this.game.getClock().getGameTime() != ORDER_TICK) {
                 return;
             }
 
@@ -161,36 +191,38 @@ final class DemoLockstepTest {
         }
 
         /**
-         * Records the state hash of the loop that ran and the loop at which each scout first runs its move order to the scout target.
+         * Records the state hash of the tick that ran and the tick at which each scout first runs its move order to the scout target.
          */
-        private void recordFrame(@NotNull DemoOrders orders) {
-            this.frameHashes.add(this.game.computeStateHash());
+        private void recordTick(@NotNull DemoOrders orders) {
+            this.tickHashes.add(this.game.computeStateHash());
 
             for (int slot = 0; slot < PERSON_COUNT; slot++) {
                 IssueOrderCommand command = this.scoutOrders[slot];
-                Unit scout = command == null ? null : this.game.getUnits().resolveHandle(command.getUnitHandle());
+                Unit scout = command == null ? null : this.game.getPool(Unit.KIND).resolve(command.getUnit());
 
-                if (this.scoutLoops[slot] == NOT_RUN && scout != null && scout.getOrderType() == orders.getMove() &&
-                    scout.getOrderTargetX() == command.getTargetX() && scout.getOrderTargetY() == command.getTargetY()) {
-                    this.scoutLoops[slot] = this.game.getClock().getFrame();
+                if (this.scoutTicks[slot] == NOT_RUN && scout != null &&
+                    this.game.getSystem(OrderSystem.KEY).getOrderType(scout) == orders.getMove() &&
+                    this.game.getSystem(OrderSystem.KEY).getOrderTargetX(scout) == command.getTargetX() &&
+                    this.game.getSystem(OrderSystem.KEY).getOrderTargetY(scout) == command.getTargetY()) {
+                    this.scoutTicks[slot] = this.game.getClock().getGameTime();
                 }
             }
         }
 
         private boolean isDone() {
-            return DemoGames.isOver(this.game) || this.game.getClock().getFrame() >= DemoGameScenario.LOOP_LIMIT;
+            return this.game.getOutcome().isGameOver() || this.game.getClock().getGameTime() >= DemoGameScenario.TICK_LIMIT;
         }
 
         /**
-         * Runs the next loop up to the queue game's last loop if its turns arrived; the person trains a worker at the town hall at the train
-         * loop and cancels the front queue entry at the cancel loop.
+         * Runs the next tick up to the queue game's last tick if its turns arrived; the person trains a worker at the town hall at the train
+         * tick and cancels the front queue entry at the cancel tick.
          */
         private void stepQueue(@NotNull DemoContent content) {
             Player person = this.session.getLocalPlayer();
             CommandSink sink = this.session.getCommandSink();
-            int loop = this.game.getClock().getFrame();
+            int tick = this.game.getClock().getGameTime();
 
-            if (loop >= QUEUE_GAME_LOOPS || person == null || sink == null) {
+            if (tick >= QUEUE_GAME_TICKS || person == null || sink == null) {
                 return;
             }
 
@@ -199,19 +231,19 @@ final class DemoLockstepTest {
 
             Assertions.assertNotNull(hall, "the person has a town hall");
 
-            if (!this.trained && loop == QUEUE_TRAIN_LOOP) {
+            if (!this.trained && tick == QUEUE_TRAIN_TICK) {
                 sink.submit(person, orders.getTrainCommand(),
                             orders.getTrainCommand().create(this.game, hall, content.requireUnitType(WORKERS[person.getIndex()])));
                 this.trained = true;
             }
 
-            if (!this.cancelled && loop == QUEUE_CANCEL_LOOP) {
+            if (!this.cancelled && tick == QUEUE_CANCEL_TICK) {
                 sink.submit(person, orders.getCancelCommand(), orders.getCancelCommand().create(this.game, hall, 0));
                 this.cancelled = true;
             }
 
-            if (this.session.runFrame()) {
-                this.frameHashes.add(this.game.computeStateHash());
+            if (this.session.runTick()) {
+                this.tickHashes.add(this.game.computeStateHash());
             }
         }
     }
@@ -228,49 +260,50 @@ final class DemoLockstepTest {
 
     private static void assertSameGame(@NotNull DemoGameScenario scenario, @NotNull EngineReplayFormat format, @NotNull GameSetup setup,
                                        @NotNull Machine first, @NotNull Machine second) throws IOException {
-        byte[] firstReplay = format.write(first.recorder.createReplay());
-        byte[] secondReplay = format.write(second.recorder.createReplay());
+        byte[] firstReplay = first.recording.write();
+        byte[] secondReplay = second.recording.write();
 
-        Assertions.assertTrue(DemoGames.isOver(first.game), "the game is decided");
-        Assertions.assertEquals(first.frameHashes, second.frameHashes, "the same state hash after every game loop");
-        Assertions.assertEquals(DemoGames.getOutcome(first.game, first.game.getPlayer(DemoGames.FIRST_SLOT)),
-                                DemoGames.getOutcome(second.game, second.game.getPlayer(DemoGames.FIRST_SLOT)));
+        Assertions.assertTrue(first.game.getOutcome().isGameOver(), "the game is decided");
+        Assertions.assertEquals(first.tickHashes, second.tickHashes, "the same state hash after every tick");
+        Assertions.assertEquals(first.game.getOutcome().getOutcome(first.game.getPlayer(DemoGames.FIRST_SLOT)),
+                                second.game.getOutcome().getOutcome(second.game.getPlayer(DemoGames.FIRST_SLOT)));
         Assertions.assertArrayEquals(firstReplay, secondReplay, "both machines record the same replay");
 
         EngineReplay replay = format.read(firstReplay);
-        DemoGameScenario.Outcome playedBack = scenario.playBack(replay.getSetup(), replay.createController(null));
+        DemoGameScenario.Outcome playedBack = scenario.playBack(format.readPlayback(firstReplay));
 
         Assertions.assertEquals(PERSON_COUNT, replay.getCommandCount(), "the scout orders of both people");
-        Assertions.assertEquals(first.frameHashes, playedBack.getFrameHashes(), "the replay plays the game back");
+        Assertions.assertEquals(first.tickHashes, playedBack.getTickHashes(), "the replay plays the game back");
         assertOrdersChangeTheGame(scenario, setup, first, second);
     }
 
     /**
-     * Asserts that each person's scout order ran on both machines at the same game loop within the turn latency after it was submitted, and
-     * that the game leaves the same game without the orders exactly at the first of those loops.
+     * Asserts that each person's scout order ran on both machines at the same tick within the turn latency after it was submitted, and
+     * that the game leaves the same game without the orders exactly at the first of those ticks.
      */
-    private static void assertOrdersChangeTheGame(@NotNull DemoGameScenario scenario, @NotNull GameSetup setup, @NotNull Machine first,
-                                                  @NotNull Machine second) {
+    private static void assertOrdersChangeTheGame(@NotNull DemoGameScenario scenario, @NotNull GameSetup setup,
+                                                  @NotNull Machine first, @NotNull Machine second) {
         TurnSchedule schedule = DemoNetworkSettings.ANY_PORTS.getSchedule();
-        long latestLoop = ORDER_LOOP + (long) schedule.getFramesPerTurn() * (schedule.getLatencyTurns() + 1);
-        List<Long> withoutOrders = scenario.play(setup, List.of(), null).getFrameHashes();
-        long firstOrderLoop = Long.MAX_VALUE;
+        long latestTick = ORDER_TICK + (long) schedule.getTicksPerTurn() * (schedule.getLatencyTurns() + 1);
+        List<Long> withoutOrders = scenario.play(setup, List.of(), null).getTickHashes();
+        long firstOrderTick = Long.MAX_VALUE;
 
-        Assertions.assertArrayEquals(first.scoutLoops, second.scoutLoops, "each scout order runs at the same game loop on both machines");
+        Assertions.assertArrayEquals(first.scoutTicks, second.scoutTicks, "each scout order runs at the same tick on both machines");
 
-        for (long loop : first.scoutLoops) {
-            Assertions.assertTrue(loop > ORDER_LOOP && loop <= latestLoop, "a scout order ran at game loop " + loop);
-            firstOrderLoop = Math.min(firstOrderLoop, loop);
+        for (long tick : first.scoutTicks) {
+            Assertions.assertTrue(tick > ORDER_TICK && tick <= latestTick, "a scout order ran at tick " + tick);
+
+            firstOrderTick = Math.min(firstOrderTick, tick);
         }
 
         int firstDifference = 0;
 
-        while (firstDifference < first.frameHashes.size() && firstDifference < withoutOrders.size() &&
-               first.frameHashes.get(firstDifference).equals(withoutOrders.get(firstDifference))) {
+        while (firstDifference < first.tickHashes.size() && firstDifference < withoutOrders.size() &&
+               first.tickHashes.get(firstDifference).equals(withoutOrders.get(firstDifference))) {
             firstDifference++;
         }
 
-        Assertions.assertEquals(firstOrderLoop, firstDifference + 1L, "the game without the orders differs from the loop of the first order on");
+        Assertions.assertEquals(firstOrderTick, firstDifference + 1L, "the game without the orders differs from the tick of the first order on");
     }
 
     @Test
@@ -282,23 +315,25 @@ final class DemoLockstepTest {
                                                                scenario.getContent().createSetupCodec());
             DemoOrders orders = scenario.getContent().getOrders();
             List<LockstepPeer> peers = List.of(new LockstepPeer(0), new LockstepPeer(1));
-            List<LobbyMember> members = List.of(new LobbyMember(peers.get(0), "first", DemoGames.FIRST_SLOT),
-                                                new LobbyMember(peers.get(1), "second", DemoGames.SECOND_SLOT));
-            GameSetup setup = games.createNetworkSetup(map, members, ControllerKind.COMPUTER, SEED);
+            RoomState room = DemoLobby.createRoom(map, PERSON_COUNT, DemoNetworkSettings.DEFAULT_TURN_RATE)
+                                      .withJoined(new RoomMember(peers.get(0), "first"))
+                                      .withJoined(new RoomMember(peers.get(1), "second"));
+            GameSetup setup = games.createNetworkSetup(room, ControllerKind.COMPUTER, SEED);
             InMemoryLockstepNetwork network = new InMemoryLockstepNetwork(peers);
             List<Machine> machines = new ArrayList<>();
 
             for (LockstepPeer peer : peers) {
                 Game game = games.createGame(setup);
                 List<Player> peerPlayers = List.of(game.getPlayer(DemoGames.FIRST_SLOT), game.getPlayer(DemoGames.SECOND_SLOT));
-                LockstepSession lockstep = new LockstepSession(network.getTransport(peer), scenario.getContent().getOrders().getCommands(), peer,
-                                                               peerPlayers, DemoNetworkSettings.ANY_PORTS.getSchedule(), null, null);
-                GameSession session = DemoClient.createSessionFactory(scenario.getContent(), game, scenario.getMaps().require(setup))
-                                                .createNetwork(game, peerPlayers.get(peer.getNumber()), lockstep, List.of());
-                ReplayRecorder recorder = format.createRecorder(setup, CHECKPOINT_INTERVAL);
+                LockstepSession lockstep = new LockstepSession(game, network.getTransport(peer), scenario.getContent().getOrders().getCommands(),
+                                                               SessionRoster.of(peers, peerPlayers, peer), DemoNetworkSettings.ANY_PORTS.getSchedule(),
+                                                               null, null);
+                GameSession session = SessionFactory.createNetwork(lockstep, scenario.getContent().getOrders().getCommands(),
+                                                                   peerPlayers.get(peer.getNumber()));
+                GameRecording recording = format.createRecording(RecordingStart.of(game), CHECKPOINT_INTERVAL);
 
-                session.getCommandSource().setRecorder(recorder);
-                machines.add(new Machine(game, session, recorder));
+                session.getSimulation().setRecorder(recording);
+                machines.add(new Machine(game, session, recording));
             }
 
             waitUntil(() -> machines.get(0).isDone() && machines.get(1).isDone(), () -> {
@@ -319,51 +354,54 @@ final class DemoLockstepTest {
             EngineReplayFormat format = new EngineReplayFormat(DemoGameScenario.createIdentity(), content.getOrders().getCommands(),
                                                                content.createSetupCodec());
             List<LockstepPeer> peers = List.of(new LockstepPeer(0), new LockstepPeer(1));
-            List<LobbyMember> members = List.of(new LobbyMember(peers.get(0), "first", DemoGames.FIRST_SLOT),
-                                                new LobbyMember(peers.get(1), "second", DemoGames.SECOND_SLOT));
-            GameSetup setup = games.createNetworkSetup(map, members, ControllerKind.HUMAN, SEED);
+            RoomState room = DemoLobby.createRoom(map, PERSON_COUNT, DemoNetworkSettings.DEFAULT_TURN_RATE)
+                                      .withJoined(new RoomMember(peers.get(0), "first"))
+                                      .withJoined(new RoomMember(peers.get(1), "second"));
+            GameSetup setup = games.createNetworkSetup(room, ControllerKind.HUMAN, SEED);
             InMemoryLockstepNetwork network = new InMemoryLockstepNetwork(peers);
             List<Machine> machines = new ArrayList<>();
 
             for (LockstepPeer peer : peers) {
                 Game game = games.createGame(setup);
                 List<Player> peerPlayers = List.of(game.getPlayer(DemoGames.FIRST_SLOT), game.getPlayer(DemoGames.SECOND_SLOT));
-                LockstepSession lockstep = new LockstepSession(network.getTransport(peer), content.getOrders().getCommands(), peer, peerPlayers,
-                                                               DemoNetworkSettings.ANY_PORTS.getSchedule(), null, null);
-                GameSession session = DemoClient.createSessionFactory(content, game, scenario.getMaps().require(setup))
-                                                .createNetwork(game, peerPlayers.get(peer.getNumber()), lockstep, List.of());
-                ReplayRecorder recorder = format.createRecorder(setup, CHECKPOINT_INTERVAL);
+                LockstepSession lockstep = new LockstepSession(game, network.getTransport(peer), content.getOrders().getCommands(),
+                                                               SessionRoster.of(peers, peerPlayers, peer), DemoNetworkSettings.ANY_PORTS.getSchedule(),
+                                                               null, null);
+                GameSession session = SessionFactory.createNetwork(lockstep, content.getOrders().getCommands(), peerPlayers.get(peer.getNumber()));
+                GameRecording recording = format.createRecording(RecordingStart.of(game), CHECKPOINT_INTERVAL);
 
-                session.getCommandSource().setRecorder(recorder);
-                machines.add(new Machine(game, session, recorder));
+                session.getSimulation().setRecorder(recording);
+                machines.add(new Machine(game, session, recording));
             }
 
-            waitUntil(() -> machines.stream().allMatch(machine -> machine.game.getClock().getFrame() >= QUEUE_GAME_LOOPS), () -> {
+            waitUntil(() -> machines.stream().allMatch(machine -> machine.game.getClock().getGameTime() >= QUEUE_GAME_TICKS), () -> {
                 machines.get(0).stepQueue(content);
                 machines.get(1).stepQueue(content);
             });
 
             Machine first = machines.get(0);
             Machine second = machines.get(1);
-            byte[] firstReplay = format.write(first.recorder.createReplay());
+            byte[] firstReplay = first.recording.write();
             EngineReplay replay = format.read(firstReplay);
 
-            Assertions.assertEquals(first.frameHashes, second.frameHashes, "the same state hash after every game loop");
-            Assertions.assertArrayEquals(firstReplay, format.write(second.recorder.createReplay()), "both machines record the same replay");
+            Assertions.assertEquals(first.tickHashes, second.tickHashes, "the same state hash after every tick");
+            Assertions.assertArrayEquals(firstReplay, second.recording.write(), "both machines record the same replay");
             Assertions.assertEquals(QUEUE_COMMANDS_PER_PERSON * PERSON_COUNT, replay.getCommandCount(),
                                     "the training and cancel commands of both people");
-            Assertions.assertEquals(first.frameHashes, scenario.playBack(replay.getSetup(), replay.createController(null)).getFrameHashes(),
+            Assertions.assertEquals(first.tickHashes, scenario.playBack(format.readPlayback(firstReplay)).getTickHashes(),
                                     "the replay plays the game back");
 
             for (Machine machine : machines) {
                 for (int slot = 0; slot < PERSON_COUNT; slot++) {
                     Player player = machine.game.getPlayer(slot);
                     Unit hall = DemoGameScenario.findUnit(machine.game, player, TOWN_HALLS[slot]);
-                    int workers = machine.game.getContent().getProgress().getUnitCount(player, content.requireUnitType(WORKERS[slot]));
+                    int workers = machine.game.getContent().getPlayerTable(UnitType.KIND).get(PlayerProperties.UNIT_COUNT, player,
+                                                                                              content.requireUnitType(WORKERS[slot]));
 
                     Assertions.assertNotNull(hall);
-                    Assertions.assertEquals(0, machine.game.getProduction().getQueueLength(hall), "the queue is empty");
-                    Assertions.assertEquals(DemoGames.START_GOLD, machine.game.getEconomy().getAmount(player, content.getGold()), "the gold is back");
+                    Assertions.assertEquals(0, machine.game.getSystem(ProductionSystem.KEY).getQueueLength(hall), "the queue is empty");
+                    Assertions.assertEquals(DemoRules.START_GOLD, machine.game.getSystem(EconomySystem.KEY).getAmount(player, content.getGold()),
+                                            "the gold is back");
                     Assertions.assertEquals(START_WORKERS, workers, "no worker is made");
                 }
             }
@@ -381,10 +419,10 @@ final class DemoLockstepTest {
             EngineReplayFormat format = new EngineReplayFormat(identity, scenario.getContent().getOrders().getCommands(),
                                                                scenario.getContent().createSetupCodec());
 
-            try (DemoLobby host = DemoLobby.host(settings, identity, scenario.getContent().createSetupCodec(), scenario.getMaps(), "host",
-                                                 DemoLobby.createRoomName("host"), map, NetworkClock.SYSTEM);
-                 DemoLobby joiner = DemoLobby.join(settings, identity, scenario.getContent().createSetupCodec(), scenario.getMaps(), "joiner",
-                                                   host.getLobby().getLocalAddress())) {
+            try (DemoLobby<InetSocketAddress> host = DemoLobby.host(settings, identity, games, "host", DemoLobby.createRoomName("host"), map,
+                                                                    format, NetworkClock.SYSTEM);
+                 DemoLobby<InetSocketAddress> joiner = DemoLobby.join(settings, identity, games, "joiner",
+                                                                      host.getNetwork().getLocalAddress(), format, NetworkClock.SYSTEM)) {
                 Runnable poll = () -> {
                     try {
                         host.poll();
@@ -395,49 +433,45 @@ final class DemoLockstepTest {
                 };
 
                 waitUntil(() -> {
-                    LobbyMember local = joiner.getLobby().getLocalMember();
+                    RoomMember local = joiner.getLobby().getLocalMember();
 
                     return local != null && local.getMapState() == LobbyMapState.PRESENT;
                 }, poll);
-                joiner.getLobby().setFaction(scenario.getContent().getCindermaw());
-                joiner.getLobby().setReady(true);
-                host.getLobby().setFaction(scenario.getContent().getDawnhold());
-                host.getLobby().setReady(true);
-                waitUntil(host.getLobby()::isReadyToStart, poll);
 
-                NetworkGameStart hostStart = host.start(games, ControllerKind.COMPUTER, SEED);
+                joiner.getLobby().request(RoomChange.faction(requireSlot(joiner, DemoGames.SECOND_SLOT), scenario.getContent().getCindermaw()));
+                joiner.getLobby().request(RoomChange.ready(true));
+                host.getLobby().request(RoomChange.faction(requireSlot(host, DemoGames.FIRST_SLOT), scenario.getContent().getDawnhold()));
+                host.getLobby().request(RoomChange.ready(true));
+                waitUntil(host::isReadyToStart, poll);
+
+                NetworkGameStart<InetSocketAddress> hostStart = host.start(ControllerKind.COMPUTER, SEED);
 
                 waitUntil(() -> joiner.getLobby().getLobbyState() == LobbyState.STARTED, poll);
 
-                NetworkGameStart joinerStart = joiner.getLobby().getStart();
+                NetworkGameStart<InetSocketAddress> joinerStart = joiner.getLobby().getStart();
 
                 Assertions.assertNotNull(joinerStart);
                 Assertions.assertSame(scenario.getContent().getCindermaw(),
                                       joinerStart.getSetup().getPlayers().get(DemoGames.SECOND_SLOT).getFaction(), "the joiner's faction choice");
 
-                try (DemoNetworkGame hostGame = new DemoNetworkGame(hostStart, host, NetworkClock.SYSTEM, settings,
-                                                                    scenario.getContent(), scenario.getMaps(), games, format, CHECKPOINT_INTERVAL);
-                     DemoNetworkGame joinerGame = new DemoNetworkGame(joinerStart, joiner, NetworkClock.SYSTEM, settings,
-                                                                      scenario.getContent(), scenario.getMaps(), games, format, CHECKPOINT_INTERVAL)) {
-                    Machine first = new Machine(hostGame.getGame(), hostGame.getSession(), hostGame.getRecorder());
-                    Machine second = new Machine(joinerGame.getGame(), joinerGame.getSession(), joinerGame.getRecorder());
+                Machine first = Machine.of(host);
+                Machine second = Machine.of(joiner);
 
-                    waitUntil(() -> first.isDone() && second.isDone(), () -> {
-                        first.step(games, orders, hostGame);
-                        second.step(games, orders, joinerGame);
-                    });
+                waitUntil(() -> first.isDone() && second.isDone(), () -> {
+                    first.step(games, orders, host);
+                    second.step(games, orders, joiner);
+                });
 
-                    hostGame.leave();
-                    joinerGame.leave();
-                    waitUntil(() -> hostGame.isDepartureComplete() && joinerGame.isDepartureComplete(), () -> {
-                        hostGame.poll();
-                        joinerGame.poll();
-                    });
+                host.getNetworkGame().leave();
+                joiner.getNetworkGame().leave();
+                waitUntil(() -> host.getNetworkGame().isDepartureComplete() && joiner.getNetworkGame().isDepartureComplete(), () -> {
+                    pollRoom(host);
+                    pollRoom(joiner);
+                });
 
-                    Assertions.assertEquals(0, hostGame.getLockstep().getDesyncMonitor().getMismatchCount());
-                    Assertions.assertEquals(0, joinerGame.getLockstep().getDesyncMonitor().getMismatchCount());
-                    assertSameGame(scenario, format, hostStart.getSetup(), first, second);
-                }
+                Assertions.assertEquals(0, getMismatchCount(host));
+                Assertions.assertEquals(0, getMismatchCount(joiner));
+                assertSameGame(scenario, format, hostStart.getSetup(), first, second);
             }
         }
     }
@@ -447,7 +481,8 @@ final class DemoLockstepTest {
      */
     private static @NotNull BeaconLinkClient openLinkClient(@NotNull ClientScenario link, @NotNull PeerSocket node, @NotNull NatType type,
                                                             @NotNull ModIdentity identity) throws IOException {
-        BeaconLinkClient client = link.openClient(identity, List.of(ClientScenario.listed(node)), link.openNat(type).openEndpoint());
+        BeaconLinkClient client = link.openClient(ParticipantIdentity.of(identity), List.of(ClientScenario.listed(node)),
+                                                  link.openNat(type).openEndpoint());
 
         link.await(() -> client.getObservedAddress() != null, "the client registers");
 
@@ -457,21 +492,21 @@ final class DemoLockstepTest {
     /**
      * Searches the rooms of the demo with a client until a search finds one.
      */
-    private static @NotNull FoundRoom findLinkRoom(@NotNull ClientScenario link, @NotNull BeaconLinkClient client) throws IOException {
-        FoundRoom[] found = new FoundRoom[1];
-        RoomSearch[] search = {client.searchRooms()};
+    private static @NotNull FoundRoom<LinkParticipant> findLinkRoom(@NotNull ClientScenario link, @NotNull BeaconLinkClient client) throws IOException {
+        List<FoundRoom<LinkParticipant>> found = new ArrayList<>();
+        LinkRoomSearch[] search = {client.searchRooms()};
 
         link.advanceUntil(() -> {
             if (search[0].isComplete() && !search[0].getRooms().isEmpty()) {
-                found[0] = search[0].getRooms().getFirst();
+                found.add(search[0].getRooms().getFirst());
             } else if (search[0].isComplete()) {
                 search[0] = client.searchRooms();
             }
 
-            return found[0] != null;
+            return !found.isEmpty();
         }, LINK_MILLIS, LINK_STEP_MILLIS, "a search finds the room");
 
-        return found[0];
+        return found.getFirst();
     }
 
     /**
@@ -484,7 +519,6 @@ final class DemoLockstepTest {
         try (DemoGameScenario scenario = new DemoGameScenario();
              ClientScenario link = new ClientScenario()) {
             DemoGames games = scenario.getGames();
-            DemoNetworkSettings settings = DemoNetworkSettings.ANY_PORTS;
             DemoOrders orders = scenario.getContent().getOrders();
             ModIdentity identity = DemoGameScenario.createIdentity();
             MapReference map = scenario.getMaps().requireReference(DemoMaps.ASHEN_FORD);
@@ -492,70 +526,65 @@ final class DemoLockstepTest {
             NetworkClock lobbyClock = link.getClock()::getEpochMillis;
             PeerSocket node = link.openNode(ClientScenario.createNodeConfiguration());
             BeaconLinkClient hostClient = openLinkClient(link, node, hostType, identity);
-            List<DemoLobby> rooms = new ArrayList<>();
-
-            rooms.add(DemoLobby.host(hostClient, identity, scenario.getContent().createSetupCodec(),
-                                     scenario.getMaps(), "host", DemoLobby.createRoomName("host"), map,
-                                     joinerTypes.length + 1, DemoNetworkSettings.DEFAULT_TURN_RATE, "", lobbyClock));
-
-            ClientScenario.PollAction pollRooms = () -> {
-                for (DemoLobby room : rooms) {
-                    room.poll();
-                }
-            };
-
-            link.addPollAction(pollRooms);
-
-            for (NatType joinerType : joinerTypes) {
-                BeaconLinkClient joinerClient = openLinkClient(link, node, joinerType, identity);
-                DemoLobby joiner = DemoLobby.join(joinerClient, findLinkRoom(link, joinerClient), identity, scenario.getContent().createSetupCodec(),
-                                                  scenario.getMaps(), "joiner " + rooms.size(), "", lobbyClock);
-
-                rooms.add(joiner);
-                link.advanceUntil(() -> {
-                    LobbyMember local = joiner.getLobby().getLocalMember();
-
-                    return local != null && local.getMapState() == LobbyMapState.PRESENT;
-                }, LINK_MILLIS, LINK_STEP_MILLIS, "the joiner has the map");
-            }
-
-            DemoLobby host = rooms.getFirst();
-
-            rooms.get(1).getLobby().setFaction(scenario.getContent().getCindermaw());
-            host.getLobby().setFaction(scenario.getContent().getDawnhold());
-
-            for (DemoLobby room : rooms) {
-                room.getLobby().setReady(true);
-            }
-
-            link.advanceUntil(host.getLobby()::isReadyToStart, LINK_MILLIS, LINK_STEP_MILLIS, "every member is ready and connected");
-
-            List<NetworkGameStart> starts = new ArrayList<>(List.of(host.start(games, ControllerKind.COMPUTER, SEED)));
-
-            link.advanceUntil(() -> rooms.stream().allMatch(room -> room.getLobby().getLobbyState() == LobbyState.STARTED), LINK_MILLIS,
-                              LINK_STEP_MILLIS, "the start reaches every member");
-            link.removePollAction(pollRooms);
-
-            for (DemoLobby joiner : rooms.subList(1, rooms.size())) {
-                NetworkGameStart start = joiner.getLobby().getStart();
-
-                Assertions.assertNotNull(start);
-                Assertions.assertTrue(start.isOverBeaconLink());
-                starts.add(start);
-            }
-
-            List<DemoNetworkGame> networks = new ArrayList<>();
+            List<DemoLobby<LinkParticipant>> rooms = new ArrayList<>();
 
             try {
-                for (int index = 0; index < rooms.size(); index++) {
-                    networks.add(new DemoNetworkGame(starts.get(index), rooms.get(index), NetworkClock.SYSTEM, settings, scenario.getContent(),
-                                                     scenario.getMaps(), games, format, CHECKPOINT_INTERVAL));
+                rooms.add(DemoLobby.host(hostClient, identity, games, "host", DemoLobby.createRoomName("host"), map,
+                                         joinerTypes.length + 1, DemoNetworkSettings.DEFAULT_TURN_RATE, "", format, lobbyClock));
+
+                ClientScenario.PollAction pollRooms = () -> {
+                    for (DemoLobby<LinkParticipant> room : rooms) {
+                        room.poll();
+                    }
+                };
+
+                link.addPollAction(pollRooms);
+
+                for (NatType joinerType : joinerTypes) {
+                    BeaconLinkClient joinerClient = openLinkClient(link, node, joinerType, identity);
+                    DemoLobby<LinkParticipant> joiner = DemoLobby.join(joinerClient, findLinkRoom(link, joinerClient), identity, games,
+                                                                       "joiner " + rooms.size(), "", format, lobbyClock);
+
+                    rooms.add(joiner);
+
+                    link.advanceUntil(() -> {
+                        RoomMember local = joiner.getLobby().getLocalMember();
+
+                        return local != null && local.getMapState() == LobbyMapState.PRESENT;
+                    }, LINK_MILLIS, LINK_STEP_MILLIS, "the joiner has the map");
+                }
+
+                DemoLobby<LinkParticipant> host = rooms.getFirst();
+                DemoLobby<LinkParticipant> firstJoiner = rooms.get(1);
+
+                firstJoiner.getLobby().request(RoomChange.faction(requireSlot(firstJoiner, DemoGames.SECOND_SLOT), scenario.getContent().getCindermaw()));
+                host.getLobby().request(RoomChange.faction(requireSlot(host, DemoGames.FIRST_SLOT), scenario.getContent().getDawnhold()));
+
+                for (DemoLobby<LinkParticipant> room : rooms) {
+                    room.getLobby().request(RoomChange.ready(true));
+                }
+
+                link.advanceUntil(host::isReadyToStart, LINK_MILLIS, LINK_STEP_MILLIS, "every member is ready and connected");
+
+                List<NetworkGameStart<LinkParticipant>> starts = new ArrayList<>(List.of(host.start(ControllerKind.COMPUTER, SEED)));
+
+                link.advanceUntil(() -> rooms.stream().allMatch(room -> room.getLobby().getLobbyState() == LobbyState.STARTED),
+                                  LINK_MILLIS, LINK_STEP_MILLIS, "the start reaches every member");
+
+                link.removePollAction(pollRooms);
+
+                for (DemoLobby<LinkParticipant> joiner : rooms.subList(1, rooms.size())) {
+                    NetworkGameStart<LinkParticipant> start = joiner.getLobby().getStart();
+
+                    Assertions.assertNotNull(start);
+                    Assertions.assertEquals(rooms.size(), start.getRoutes().size());
+                    starts.add(start);
                 }
 
                 List<Machine> machines = new ArrayList<>();
 
-                for (DemoNetworkGame network : networks) {
-                    machines.add(new Machine(network.getGame(), network.getSession(), network.getRecorder()));
+                for (DemoLobby<LinkParticipant> room : rooms) {
+                    machines.add(Machine.of(room));
                 }
 
                 long gameStart = System.nanoTime();
@@ -563,7 +592,7 @@ final class DemoLockstepTest {
 
                 waitUntil(() -> machines.stream().allMatch(Machine::isDone), () -> {
                     for (int index = 0; index < machines.size(); index++) {
-                        machines.get(index).step(games, orders, networks.get(index));
+                        machines.get(index).step(games, orders, rooms.get(index));
                     }
 
                     // The protocol clock follows real time while the game runs, so that the relay's budget refills as it would.
@@ -573,42 +602,70 @@ final class DemoLockstepTest {
                     pollLink(link);
                 });
 
-                for (DemoNetworkGame network : networks) {
-                    network.leave();
+                for (DemoLobby<LinkParticipant> room : rooms) {
+                    room.getNetworkGame().leave();
                 }
 
-                waitUntil(() -> networks.stream().allMatch(DemoNetworkGame::isDepartureComplete), () -> {
-                    for (DemoNetworkGame network : networks) {
-                        network.poll();
+                waitUntil(() -> rooms.stream().allMatch(room -> room.getNetworkGame().isDepartureComplete()), () -> {
+                    long elapsed = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - gameStart);
+
+                    link.getClock().advance(Math.max(0L, protocolStart + elapsed - link.getClock().getEpochMillis()));
+
+                    for (DemoLobby<LinkParticipant> room : rooms) {
+                        pollRoom(room);
                     }
 
                     pollLink(link);
                 });
 
-                for (DemoNetworkGame network : networks) {
-                    Assertions.assertEquals(0, network.getLockstep().getDesyncMonitor().getMismatchCount());
+                for (DemoLobby<LinkParticipant> room : rooms) {
+                    Assertions.assertEquals(0, getMismatchCount(room));
                 }
 
                 assertSameGame(scenario, format, starts.getFirst().getSetup(), machines.get(0), machines.get(1));
 
                 for (Machine observer : machines.subList(PERSON_COUNT, machines.size())) {
                     Assertions.assertNull(observer.session.getLocalPlayer(), "a later joiner observes");
-                    Assertions.assertEquals(machines.getFirst().frameHashes, observer.frameHashes, "the observer runs the same game");
-                    Assertions.assertArrayEquals(format.write(machines.getFirst().recorder.createReplay()),
-                                                 format.write(observer.recorder.createReplay()), "the observer records the same replay");
+                    Assertions.assertEquals(machines.getFirst().tickHashes, observer.tickHashes, "the observer runs the same game");
+                    Assertions.assertArrayEquals(machines.getFirst().recording.write(), observer.recording.write(),
+                                                 "the observer records the same replay");
                 }
 
                 Assertions.assertEquals(relayExpected, hostClient.getRelayedCount() > 0, "the host relays for a pair without a direct path");
             } finally {
-                for (DemoNetworkGame network : networks) {
-                    network.close();
-                }
-
-                for (DemoLobby room : rooms.subList(networks.size(), rooms.size())) {
+                for (DemoLobby<LinkParticipant> room : rooms) {
                     room.close();
                 }
             }
         }
+    }
+
+    /**
+     * Answers the other machines of a room's network game between ticks, for example after leaving.
+     */
+    private static void pollRoom(@NotNull DemoLobby<?> room) {
+        try {
+            room.getNetworkGame().poll();
+        } catch (IOException exception) {
+            Assertions.fail(exception);
+        }
+    }
+
+    private static @NotNull RoomSlot requireSlot(@NotNull DemoLobby<?> room, int index) {
+        RoomState state = room.getLobby().getRoom();
+        RoomSlot slot = state == null ? null : state.findSlot(index);
+
+        Assertions.assertNotNull(slot, "the room has the slot");
+
+        return slot;
+    }
+
+    private static int getMismatchCount(@NotNull DemoLobby<?> room) {
+        NetworkSession session = room.getNetworkGame().getNetworkSession();
+
+        Assertions.assertNotNull(session, "the room's game started");
+
+        return session.getHashExchange().getDesyncMonitor().getMismatchCount();
     }
 
     private static void pollLink(@NotNull ClientScenario link) {

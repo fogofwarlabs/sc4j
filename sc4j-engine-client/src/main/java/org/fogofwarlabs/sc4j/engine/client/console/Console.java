@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.client.console;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.client.host.TextComposition;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.text.Font;
@@ -13,10 +14,10 @@ import java.util.List;
 import java.util.function.Consumer;
 
 /**
- * Shows the engine default console of a client: a line the player types into and the latest message lines. While the console is open it takes
- * typed characters, Backspace, Enter (submits the line and closes) and Escape (drops the line and closes); a submitted command line
- * ({@link ConsoleCommandRegistry#isCommand}) runs in the registry and its paged reply joins the message lines, any other line goes to the chat
- * handler.
+ * Shows the engine default console of a client: a line the player types into and the latest message lines. While the console is open it takes typed
+ * characters, the composed text of the input method (its composition shows after the line until it is committed), Backspace, Enter (submits the line
+ * and closes) and Escape (drops the line and closes); a submitted command line ({@link ConsoleCommandRegistry#isCommand}) runs in the registry and
+ * its paged reply joins the message lines, any other line goes to the chat handler.
  * <p>
  * With line times set ({@link #setLineTimes}) a message line shows fully for its shown time after it was added, then fades out over its fade
  * time and is no longer drawn (it stays in {@link #getLines}); the time passes with {@link #update}. While the console is open every kept line
@@ -39,12 +40,15 @@ public final class Console {
     private static final long MAXIMUM_LINE_AGE = Long.MAX_VALUE / 2;
 
     private final @NotNull ConsoleCommandRegistry registry;
-    private final @NotNull Consumer<String> chat;
+    private final @NotNull Consumer<@NotNull String> chat;
+
     private final int maximumLines;
 
-    private final @NotNull Deque<String> lines;
+    private final @NotNull Deque<@NotNull String> lines;
     private final long @NotNull [] ages;
+
     private final @NotNull StringBuilder input;
+    private @NotNull String composition;
     private boolean open;
 
     private long shownMilliseconds;
@@ -63,14 +67,17 @@ public final class Console {
             throw Exceptions.newIllegalArgumentException("Invalid console line count: {0}", maximumLines);
         }
 
-        this.registry     = registry;
-        this.chat         = chat;
+        this.registry = registry;
+        this.chat     = chat;
+
         this.maximumLines = maximumLines;
 
         this.lines = new ArrayDeque<>(maximumLines);
         this.ages  = new long[maximumLines];
-        this.input = new StringBuilder();
-        this.open  = false;
+
+        this.input       = new StringBuilder();
+        this.composition = "";
+        this.open        = false;
 
         this.shownMilliseconds = 0;
         this.fadeMilliseconds  = 0;
@@ -95,6 +102,13 @@ public final class Console {
      */
     public @NotNull String getInput() {
         return this.input.toString();
+    }
+
+    /**
+     * @return the composition of the input method shown after the typed line, not part of it; empty without one
+     */
+    public @NotNull String getComposition() {
+        return this.composition;
     }
 
     /**
@@ -127,7 +141,9 @@ public final class Console {
      */
     public void open() {
         this.input.setLength(0);
-        this.open = true;
+
+        this.composition = "";
+        this.open        = true;
     }
 
     /**
@@ -135,7 +151,9 @@ public final class Console {
      */
     public void close() {
         this.input.setLength(0);
-        this.open = false;
+
+        this.composition = "";
+        this.open        = false;
     }
 
     /**
@@ -183,8 +201,8 @@ public final class Console {
     }
 
     /**
-     * Handles an input event while the console is open: a typed character joins the line, Backspace removes the last character, Enter submits a
-     * line that is not blank and closes, Escape closes.
+     * Handles an input event while the console is open: a typed character or committed composed text joins the line, a changed composition shows
+     * after it, Backspace removes the last character, Enter submits a line that is not blank and closes, Escape closes.
      *
      * @param event the event
      * @return {@code true} if the console is open and used the event, {@code false} otherwise
@@ -194,10 +212,32 @@ public final class Console {
             return false;
         }
 
-        if (event.getType() == InputEvent.Type.CHARACTER_TYPED) {
-            this.input.appendCodePoint(event.getCodePoint());
+        switch (event.getType()) {
+            case CHARACTER_TYPED -> {
+                this.input.appendCodePoint(event.getCodePoint());
 
-            return true;
+                return true;
+            }
+            case COMPOSITION_CHANGED -> {
+                TextComposition changed = event.getComposition();
+
+                this.composition = changed != null ? changed.getText() : "";
+
+                return true;
+            }
+            case COMPOSITION_COMMITTED -> {
+                this.composition = "";
+                this.input.append(event.getText());
+
+                return true;
+            }
+            case COMPOSITION_CANCELED -> {
+                this.composition = "";
+
+                return true;
+            }
+            default -> {
+            }
         }
 
         if (!event.isKeyDown()) {
@@ -253,7 +293,7 @@ public final class Console {
         }
 
         if (this.open) {
-            String typed = PROMPT + this.input;
+            String typed = PROMPT + this.input + this.composition;
 
             drawBacking(canvas, font, typed, left, y, BACKING_ALPHA);
             font.draw(canvas, typed, left, y, color);

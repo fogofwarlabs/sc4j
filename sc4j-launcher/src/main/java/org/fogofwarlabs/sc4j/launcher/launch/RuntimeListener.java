@@ -17,7 +17,7 @@ public interface RuntimeListener {
     /**
      * Called once when the runtime process has ended, after its last output line.
      *
-     * @param status the process exit status ({@link RuntimeExitStatus#fromStatus(int)})
+     * @param status the process exit status ({@link org.fogofwarlabs.sc4j.runtime.link.RuntimeExitCode#fromStatus(int)})
      */
     void onExit(int status);
 }

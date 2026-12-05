@@ -1,0 +1,11 @@
+plugins {
+    id 'java-library'
+    id 'org.fogofwarlabs.sc4j.java'
+}
+
+// The engine assets: the resource models of pictures, sounds and text, the typed resource provider (resource types, keys and loaders) and the
+// engine standard data pack with its loaders (folder, zip archive or class loader resources). The client and the tools read resources through
+// it; the simulation reads only the content files of a pack. No simulation, client, network or mod API.
+dependencies {
+    api project(':sc4j-base')
+}

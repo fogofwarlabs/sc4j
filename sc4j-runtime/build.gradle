@@ -9,23 +9,31 @@ plugins {
 // It never depends on a mod module; a mod reaches it only as a jar named on the command line.
 dependencies {
     implementation project(':sc4j-engine')
+    // The desktop platform the runtime gives a windowed launch (ModHostOptions.setClientPlatform): GLFW, OpenGL, OpenAL and stb_vorbis on
+    // LWJGL, and the FFmpeg video decoder. Mods compile against the platform contracts of sc4j-engine-client only.
+    implementation project(':sc4j-engine-client-lwjgl')
+    implementation project(':sc4j-engine-client-ffmpeg')
     // The Beacon.Link client behind the engine's Beacon.Link interface of the launch request; it opens nothing until a mod asks.
     implementation project(':sc4j-beaconlink')
     // The link to the launcher that started the run; a run without it goes on alone.
-    implementation project(':sc4j-launcher-link')
+    implementation project(':sc4j-runtime-link')
     // The mod's translator: the launcher's translation service over the link, else a local one of the preset the command line names.
     implementation project(':sc4j-translate-service')
-    // The catalog reader (releases and the mod catalog) that a mod may use; the runtime ships it once on the class path the mod class
-    // loaders see, so mod jars do not hold it.
-    runtimeOnly project(':sc4j-catalog')
+    implementation project(':sc4j-translate-link')
+    // The catalog reader (releases and the mod catalog): the run's release status (ModHostOptions.setReleaseStatus), and what a mod may use;
+    // the runtime ships it once on the class path the mod class loaders see, so mod jars do not hold it.
+    implementation project(':sc4j-catalog')
 
-    // The native libraries of the engine client (LWJGL, FFmpeg through JavaCPP) and of the translation service (CTranslate2) for lib/natives
-    // of the distribution.
-    nativeLibraries project(path: ':sc4j-engine-client', configuration: 'nativeLibraries')
+    // The native libraries of the engine client platform (LWJGL), its video decoder (FFmpeg through JavaCPP) and of the translation service
+    // (CTranslate2) for lib/natives of the distribution.
+    nativeLibraries project(path: ':sc4j-engine-client-lwjgl', configuration: 'nativeLibraries')
+    nativeLibraries project(path: ':sc4j-engine-client-ffmpeg', configuration: 'nativeLibraries')
     nativeLibraries project(path: ':sc4j-translate-service', configuration: 'nativeLibraries')
 
     // Test mod jars (org.fogofwarlabs.sc4j.manifest.test.TestJarUtils).
     testImplementation testFixtures(project(':sc4j-mod-manifest'))
+    // Short socket folders for the launcher link of the tests (org.fogofwarlabs.sc4j.runtime.link.SocketTempDirFactory).
+    testImplementation testFixtures(project(':sc4j-runtime-link'))
 }
 
 application {

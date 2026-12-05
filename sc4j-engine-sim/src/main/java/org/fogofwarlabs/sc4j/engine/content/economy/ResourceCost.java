@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.content.economy;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.content.type.ResourceKind;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.Arrays;

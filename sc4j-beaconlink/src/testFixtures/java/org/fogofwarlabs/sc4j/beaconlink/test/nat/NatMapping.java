@@ -16,11 +16,13 @@ import java.util.Set;
 final class NatMapping {
     private final @NotNull DatagramChannel channel;
     private final @NotNull InetSocketAddress publicAddress;
+
     private final @NotNull NatEndpoint inside;
     private final @Nullable InetSocketAddress destination;
 
     private final @NotNull Set<@NotNull String> contactedHosts;
     private final @NotNull Set<@NotNull InetSocketAddress> contactedAddresses;
+
     private long lastSentMillis;
 
     /**
@@ -36,12 +38,14 @@ final class NatMapping {
                @Nullable InetSocketAddress destination, long lastSentMillis) {
         this.channel       = channel;
         this.publicAddress = publicAddress;
-        this.inside        = inside;
-        this.destination   = destination;
+
+        this.inside      = inside;
+        this.destination = destination;
 
         this.contactedHosts     = new HashSet<>();
         this.contactedAddresses = new HashSet<>();
-        this.lastSentMillis     = lastSentMillis;
+
+        this.lastSentMillis = lastSentMillis;
     }
 
     /**

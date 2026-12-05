@@ -1,12 +1,13 @@
 package org.fogofwarlabs.sc4j.engine.entity.pool;
 
-import org.fogofwarlabs.sc4j.engine.entity.Unit;
-import org.fogofwarlabs.sc4j.engine.entity.column.ColumnKey;
-import org.fogofwarlabs.sc4j.engine.entity.column.ColumnReset;
-import org.fogofwarlabs.sc4j.engine.entity.column.IntColumn;
-import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.engine.column.ColumnKey;
+import org.fogofwarlabs.sc4j.engine.column.ColumnReset;
+import org.fogofwarlabs.sc4j.engine.column.ColumnTable;
+import org.fogofwarlabs.sc4j.engine.column.IntColumn;
+import org.fogofwarlabs.sc4j.engine.entity.*;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
@@ -15,11 +16,19 @@ import java.util.List;
 
 /**
  * Tests the entity pool lifecycle: slot order of both standard policies and of a mod policy, two-step allocation, both
- * generation rules, used-slot order, handles, clearing for a restore and the reset of extension columns.
+ * generation rules, used-slot order, handles, clearing for a restore, the reset of columns, growth, zero-based indices, the link contract
+ * of the free list, whose links of allocated and retired slots belong to the policy, both rules for an allocated first free slot, the refusal
+ * of a retired one, and the scratch slot of a pool of a kind whose state is its columns.
  */
 final class EntityPoolTest {
     private static final @NotNull ColumnKey<IntColumn> RESET_COLUMN = ColumnKey.ofInt("energy", 50, ColumnReset.ON_ALLOCATE);
     private static final @NotNull ColumnKey<IntColumn> KEPT_COLUMN = ColumnKey.ofInt("history", -1, ColumnReset.KEEP);
+    private static final @NotNull ColumnKey<IntColumn> LOCAL_COLUMN = ColumnKey.ofInt("mark", 0, ColumnReset.KEEP).toLocal();
+    private static final @NotNull List<@NotNull ColumnKey<?>> MARKER_COLUMNS = List.of(RESET_COLUMN, KEPT_COLUMN, LOCAL_COLUMN);
+
+    private static final int WRITTEN_ENERGY = 7;
+    private static final int WRITTEN_HISTORY = 9;
+    private static final int WRITTEN_MARK = 3;
 
     /**
      * A policy that starts with the slots in descending order, unlinks a committed slot by moving the head past it,
@@ -37,7 +46,7 @@ final class EntityPoolTest {
         }
 
         /**
-         * Returns the generation that follows a generation; the pool keeps the low {@code 16} bits of the result.
+         * Returns the generation that follows a generation; the pool keeps all {@code 32} bits of the result.
          *
          * @param generation the current generation
          * @return the next generation, two more
@@ -93,6 +102,174 @@ final class EntityPoolTest {
         }
     }
 
+    /**
+     * A policy that keeps a free list without its last index and, in the free-list links of the allocated slots, an active list of its own, newest
+     * first: a commit moves the head to the next free slot and puts the slot in front of the active list, a free takes the slot out of the active
+     * list and puts it right after the head, and a growth replaces the free list with the added slots, which leaves the earlier free slots
+     * unlinked.
+     */
+    private static final class ActiveListPolicy implements SlotPolicy {
+        private @Nullable ColumnTable columns;
+        private @Nullable SlotList freeSlots;
+
+        private int activeFirst;
+
+        private ActiveListPolicy() {
+            this.columns   = null;
+            this.freeSlots = null;
+
+            this.activeFirst = SlotList.NONE;
+        }
+
+        @Override
+        public void onColumnsCreated(@NotNull ColumnTable columns) {
+            this.columns = columns;
+        }
+
+        @Override
+        public void initialize(@NotNull SlotList freeSlots, int capacity) {
+            this.freeSlots = freeSlots;
+
+            for (int index = 1; index <= capacity; index++) {
+                freeSlots.addLast(index);
+            }
+        }
+
+        @Override
+        public void unlink(@NotNull SlotList freeSlots, int index) {
+            int next = freeSlots.getNext(index);
+
+            freeSlots.setFirst(next);
+
+            if (next != SlotList.NONE) {
+                freeSlots.setPrevious(next, SlotList.NONE);
+            }
+
+            freeSlots.setNext(index, this.activeFirst);
+            freeSlots.setPrevious(index, SlotList.NONE);
+
+            if (this.activeFirst != SlotList.NONE) {
+                freeSlots.setPrevious(this.activeFirst, index);
+            }
+
+            this.activeFirst = index;
+        }
+
+        @Override
+        public void release(@NotNull SlotList freeSlots, int index) {
+            int previous = freeSlots.getPrevious(index);
+            int next = freeSlots.getNext(index);
+            int head = freeSlots.getFirst();
+
+            if (previous == SlotList.NONE) {
+                this.activeFirst = next;
+            } else {
+                freeSlots.setNext(previous, next);
+            }
+
+            if (next != SlotList.NONE) {
+                freeSlots.setPrevious(next, previous);
+            }
+
+            if (head == SlotList.NONE) {
+                freeSlots.setFirst(index);
+                freeSlots.setNext(index, SlotList.NONE);
+                freeSlots.setPrevious(index, SlotList.NONE);
+
+                return;
+            }
+
+            int following = freeSlots.getNext(head);
+
+            freeSlots.setNext(index, following);
+            freeSlots.setPrevious(index, head);
+            freeSlots.setNext(head, index);
+
+            if (following != SlotList.NONE) {
+                freeSlots.setPrevious(following, index);
+            }
+        }
+
+        @Override
+        public void append(@NotNull SlotList freeSlots, int firstIndex, int lastIndex) {
+            freeSlots.setFirst(firstIndex);
+
+            for (int index = firstIndex; index <= lastIndex; index++) {
+                freeSlots.setNext(index, index < lastIndex ? index + 1 : SlotList.NONE);
+                freeSlots.setPrevious(index, index > firstIndex ? index - 1 : SlotList.NONE);
+            }
+        }
+
+        private @NotNull SlotList requireFreeSlots() {
+            SlotList links = this.freeSlots;
+
+            Assertions.assertNotNull(links);
+
+            return links;
+        }
+
+        private @NotNull List<Integer> readActive() {
+            SlotList links = this.requireFreeSlots();
+            List<Integer> indices = new ArrayList<>();
+
+            for (int index = this.activeFirst; index != SlotList.NONE; index = links.getNext(index)) {
+                indices.add(index);
+            }
+
+            return indices;
+        }
+    }
+
+    /**
+     * A policy whose free list a test writes as a game's memory write does: it links the slots ascending, reuses the most recently freed slot
+     * first and has the generation timing and the rule for an allocated first free slot it is created with.
+     */
+    private static final class WrittenFreeListPolicy implements SlotPolicy {
+        private final @NotNull GenerationTiming generationTiming;
+        private final @NotNull AllocatedSlotRule allocatedSlotRule;
+
+        private @Nullable SlotList freeSlots;
+
+        private WrittenFreeListPolicy(@NotNull GenerationTiming generationTiming, @NotNull AllocatedSlotRule allocatedSlotRule) {
+            this.generationTiming  = generationTiming;
+            this.allocatedSlotRule = allocatedSlotRule;
+
+            this.freeSlots = null;
+        }
+
+        @Override
+        public @NotNull GenerationTiming getGenerationTiming() {
+            return this.generationTiming;
+        }
+
+        @Override
+        public @NotNull AllocatedSlotRule getAllocatedSlotRule() {
+            return this.allocatedSlotRule;
+        }
+
+        @Override
+        public void initialize(@NotNull SlotList freeSlots, int capacity) {
+            this.freeSlots = freeSlots;
+
+            for (int index = 1; index <= capacity; index++) {
+                freeSlots.addLast(index);
+            }
+        }
+
+        @Override
+        public void release(@NotNull SlotList freeSlots, int index) {
+            freeSlots.addFirst(index);
+        }
+
+        private @NotNull SlotList requireFreeSlots() {
+            SlotList links = this.freeSlots;
+
+            Assertions.assertNotNull(links);
+
+            return links;
+        }
+    }
+
     @Test
     void allocate_should_follow_the_reuse_recent_policy() {
         EntityPool<Unit> pool = createPool(4, StandardSlotPolicy.REUSE_RECENT);
@@ -129,24 +306,31 @@ final class EntityPoolTest {
     }
 
     @Test
-    void free_should_advance_the_generation_and_invalidate_handles() {
+    void free_should_advance_the_generation_and_invalidate_references() {
         EntityPool<Unit> pool = createPool(2, StandardSlotPolicy.REUSE_RECENT);
         Unit unit = pool.allocate();
 
         Assertions.assertNotNull(unit);
 
-        int handle = pool.createHandle(unit);
+        EntityRef<Unit> reference = pool.createRef(unit);
+        long encoded = pool.encodeRef(unit);
 
-        Assertions.assertSame(unit, pool.resolveHandle(handle));
+        Assertions.assertSame(unit, pool.resolve(reference));
+        Assertions.assertSame(unit, pool.resolveEncoded(encoded));
+        Assertions.assertEquals(reference, EntityRef.decode(encoded));
+        Assertions.assertEquals(encoded, reference.encode());
 
         pool.free(unit);
 
         Assertions.assertEquals(1, pool.getGeneration(unit.getIndex()));
-        Assertions.assertNull(pool.resolveHandle(handle));
+        Assertions.assertNull(pool.resolve(reference));
+        Assertions.assertNull(pool.resolveEncoded(encoded));
         Assertions.assertThrows(IllegalStateException.class, () -> pool.free(unit));
         Assertions.assertSame(unit, pool.allocate());
-        Assertions.assertNull(pool.resolveHandle(handle));
-        Assertions.assertSame(unit, pool.resolveHandle(pool.createHandle(unit)));
+        Assertions.assertNull(pool.resolve(reference));
+        Assertions.assertSame(unit, pool.resolve(pool.createRef(unit)));
+        Assertions.assertNull(pool.resolveEncoded(EntityRef.NONE));
+        Assertions.assertNull(EntityRef.decode(EntityRef.NONE));
         Assertions.assertThrows(IllegalArgumentException.class, () -> pool.free(new Unit(1)));
     }
 
@@ -163,16 +347,15 @@ final class EntityPoolTest {
 
         energy.set(unit.getIndex(), 7);
         history.set(unit.getIndex(), 9);
+        unit.setPosition(30, 40);
 
-        Player owner = new Player(2);
-
-        unit.setOwner(owner);
         pool.free(unit);
 
         Assertions.assertSame(unit, pool.allocate());
         Assertions.assertEquals(50, energy.get(unit.getIndex()));
         Assertions.assertEquals(9, history.get(unit.getIndex()));
-        Assertions.assertSame(owner, unit.getOwner());
+        Assertions.assertEquals(30, unit.getPositionX());
+        Assertions.assertEquals(40, unit.getPositionY());
     }
 
     @Test
@@ -216,7 +399,7 @@ final class EntityPoolTest {
         pool.commit(first);
 
         Assertions.assertTrue(pool.isAllocated(first.getIndex()));
-        Assertions.assertEquals(SlotList.NONE, pool.getFreeSlots().getNext(first.getIndex()));
+        Assertions.assertNull(pool.getNextFree(first));
         Assertions.assertThrows(IllegalStateException.class, () -> pool.commit(first));
 
         pool.free(first);
@@ -251,15 +434,316 @@ final class EntityPoolTest {
         Assertions.assertEquals(0, pool.getAllocatedCount());
         Assertions.assertEquals(0, pool.getGeneration(1));
         Assertions.assertNull(pool.getFirstFree());
-        Assertions.assertTrue(pool.getUsedSlots().isEmpty());
+        Assertions.assertNull(pool.getFirstUsed());
 
         pool.restoreAllocated(3);
         pool.restoreAllocated(1);
-        pool.getFreeSlots().addLast(2);
+        pool.restoreFree(2);
 
         Assertions.assertThrows(IllegalStateException.class, () -> pool.restoreAllocated(3));
         Assertions.assertEquals(List.of(3, 1), readUsed(pool));
         Assertions.assertEquals(List.of(2), readIndices(pool, 1));
+    }
+
+    @Test
+    void allocate_should_grow_a_growable_pool_by_its_step_up_to_its_largest_capacity() {
+        EntityPool<Unit> pool = new EntityPool<>(2, 1, false,
+                                                 Unit::new, StandardSlotPolicy.REUSE_RECENT, PoolGrowth.ofStep(2, 5),
+                                                 List.of(RESET_COLUMN, KEPT_COLUMN));
+
+        Assertions.assertEquals(List.of(1, 2, 3), readIndices(pool, 3));
+        Assertions.assertEquals(4, pool.getCapacity());
+        Assertions.assertSame(pool.get(4), pool.getFirstFree());
+        Assertions.assertEquals(-1, pool.getColumn(KEPT_COLUMN).get(4));
+        Assertions.assertEquals(List.of(4, 5), readIndices(pool, 2));
+        Assertions.assertEquals(5, pool.getCapacity());
+        Assertions.assertNull(pool.allocate());
+        Assertions.assertFalse(pool.grow());
+        Assertions.assertEquals(List.of(1, 2, 3, 4, 5), readUsed(pool));
+    }
+
+    @Test
+    void a_zero_based_pool_names_its_first_entity_zero() {
+        EntityPool<Unit> pool = new EntityPool<>(2, 0, false,
+                                                 Unit::new, StandardSlotPolicy.REUSE_RECENT, PoolGrowth.FIXED,
+                                                 List.of(RESET_COLUMN, KEPT_COLUMN));
+        Unit first = pool.allocate();
+
+        Assertions.assertNotNull(first);
+        Assertions.assertEquals(0, first.getIndex());
+        Assertions.assertSame(first, pool.get(0));
+        Assertions.assertTrue(pool.isAllocated(0));
+        Assertions.assertEquals(50, pool.getColumn(RESET_COLUMN).get(0));
+
+        EntityRef<Unit> reference = pool.createRef(first);
+
+        Assertions.assertNotEquals(EntityRef.NONE, pool.encodeRef(first));
+        Assertions.assertSame(first, pool.resolve(reference));
+
+        pool.free(first);
+
+        Assertions.assertNull(pool.resolve(reference));
+        Assertions.assertEquals(List.of(0, 1), readIndices(pool, 2));
+        Assertions.assertThrows(IndexOutOfBoundsException.class, () -> pool.get(2));
+        Assertions.assertFalse(pool.contains(new Unit(0)));
+    }
+
+    @Test
+    void the_free_list_links_of_allocated_and_retired_slots_belong_to_the_policy() {
+        ActiveListPolicy policy = new ActiveListPolicy();
+        EntityPool<Unit> pool = new EntityPool<>(4, 1, false, Unit::new, policy, PoolGrowth.ON_REQUEST, List.of(RESET_COLUMN, KEPT_COLUMN));
+        SlotList freeSlots = policy.requireFreeSlots();
+
+        Assertions.assertSame(pool.getColumns(), policy.columns, "a pool outside a game hands its declared columns to the policy");
+        Assertions.assertEquals(List.of(1, 2, 3), readIndices(pool, 3));
+        Assertions.assertEquals(List.of(3, 2, 1), policy.readActive(), "the commit leaves the links of the allocated slot to the policy");
+
+        pool.free(pool.get(2));
+        pool.retire(pool.get(3));
+
+        Assertions.assertEquals(List.of(3, 1), policy.readActive(), "the retire leaves the links of the retired slot to the policy");
+        Assertions.assertEquals(List.of(4, 2), readFree(pool));
+
+        pool.release(pool.get(3));
+
+        Assertions.assertEquals(List.of(1), policy.readActive());
+        Assertions.assertEquals(List.of(4, 3, 2), readFree(pool));
+
+        pool.grow(6);
+
+        Assertions.assertEquals(List.of(5, 6), readFree(pool), "a growth that replaces the free list leaves the earlier free slots unlinked");
+        Assertions.assertEquals(List.of(5, 6), readIndices(pool, 2));
+        Assertions.assertNull(pool.allocate(), "a free slot the policy does not link is not allocated");
+        Assertions.assertFalse(pool.isAllocated(4));
+        Assertions.assertEquals(List.of(6, 5, 1), policy.readActive());
+
+        long hash = computeHash(pool);
+
+        freeSlots.setNext(1, 4);
+
+        Assertions.assertNotEquals(hash, computeHash(pool), "the state hash takes the links of an allocated slot as they are");
+
+        freeSlots.setNext(1, SlotList.NONE);
+
+        Assertions.assertEquals(hash, computeHash(pool));
+
+        pool.clear();
+
+        Assertions.assertEquals(SlotList.NONE, freeSlots.getNext(6), "a clear unlinks the allocated slots too");
+    }
+
+    @Test
+    void allocate_should_refuse_an_allocated_first_free_slot_by_default() {
+        WrittenFreeListPolicy policy = new WrittenFreeListPolicy(GenerationTiming.ON_FREE, AllocatedSlotRule.REFUSE);
+        EntityPool<Unit> pool = createPool(2, policy);
+        Unit unit = pool.allocate();
+
+        Assertions.assertNotNull(unit);
+
+        policy.requireFreeSlots().addFirst(unit.getIndex());
+
+        Assertions.assertSame(unit, pool.getFirstFree());
+        Assertions.assertThrows(IllegalStateException.class, pool::allocate);
+        Assertions.assertThrows(IllegalStateException.class, () -> pool.commit(unit));
+        Assertions.assertEquals(1, pool.getAllocatedCount());
+        Assertions.assertEquals(0, pool.getGeneration(unit.getIndex()));
+        Assertions.assertEquals(AllocatedSlotRule.REFUSE, StandardSlotPolicy.REUSE_RECENT.getAllocatedSlotRule());
+    }
+
+    @Test
+    void allocate_should_hand_an_allocated_first_free_slot_out_again_in_its_place_when_the_policy_reuses_it() {
+        WrittenFreeListPolicy policy = new WrittenFreeListPolicy(GenerationTiming.ON_FREE, AllocatedSlotRule.REUSE);
+        EntityPool<Unit> pool = createPool(3, policy);
+        IntColumn energy = pool.getColumn(RESET_COLUMN);
+        IntColumn history = pool.getColumn(KEPT_COLUMN);
+        Unit first = pool.allocate();
+
+        Assertions.assertNotNull(first);
+        Assertions.assertNotNull(pool.allocate());
+
+        EntityRef<Unit> reference = pool.createRef(first);
+
+        energy.set(first.getIndex(), 7);
+        history.set(first.getIndex(), 9);
+
+        policy.requireFreeSlots().addFirst(first.getIndex());
+
+        Assertions.assertSame(first, pool.allocate());
+        Assertions.assertEquals(2, pool.getAllocatedCount());
+        Assertions.assertEquals(List.of(1, 2), readUsed(pool), "the slot stays in its place among the used slots");
+        Assertions.assertEquals(List.of(3), readFree(pool));
+        Assertions.assertEquals(1, pool.getGeneration(first.getIndex()), "the commit advances the generation, since the slot was not freed");
+        Assertions.assertNull(pool.resolve(reference));
+        Assertions.assertEquals(50, energy.get(first.getIndex()));
+        Assertions.assertEquals(9, history.get(first.getIndex()));
+    }
+
+    @Test
+    void a_reused_slot_advances_its_generation_once_with_the_initialize_timing() {
+        WrittenFreeListPolicy policy = new WrittenFreeListPolicy(GenerationTiming.ON_INITIALIZE, AllocatedSlotRule.REUSE);
+        EntityPool<Unit> pool = createPool(2, policy);
+        Unit unit = pool.allocate();
+
+        Assertions.assertNotNull(unit);
+        Assertions.assertEquals(1, pool.getGeneration(unit.getIndex()));
+
+        policy.requireFreeSlots().addFirst(unit.getIndex());
+        pool.advanceGeneration(unit);
+        pool.commit(unit);
+
+        Assertions.assertEquals(2, pool.getGeneration(unit.getIndex()));
+        Assertions.assertTrue(pool.isAllocated(unit.getIndex()));
+        Assertions.assertEquals(List.of(1), readUsed(pool));
+        Assertions.assertEquals(List.of(2), readFree(pool));
+    }
+
+    @Test
+    void allocate_should_refuse_a_retired_first_free_slot() {
+        for (AllocatedSlotRule rule : AllocatedSlotRule.values()) {
+            WrittenFreeListPolicy policy = new WrittenFreeListPolicy(GenerationTiming.ON_FREE, rule);
+            EntityPool<Unit> pool = createPool(2, policy);
+            Unit unit = pool.allocate();
+
+            Assertions.assertNotNull(unit);
+
+            pool.retire(unit);
+            policy.requireFreeSlots().addFirst(unit.getIndex());
+
+            Assertions.assertSame(unit, pool.getFirstFree());
+            Assertions.assertThrows(IllegalStateException.class, pool::allocate, rule.name());
+            Assertions.assertThrows(IllegalStateException.class, () -> pool.commit(unit), rule.name());
+            Assertions.assertTrue(pool.isRetired(unit.getIndex()));
+            Assertions.assertFalse(pool.isAllocated(unit.getIndex()));
+            Assertions.assertEquals(List.of(), readUsed(pool));
+        }
+    }
+
+    @Test
+    void acquire_scratch_should_hand_out_a_slot_the_pool_never_allocates_lists_references_or_counts() {
+        EntityPool<ColumnMarker> pool = createScratchPool(2, StandardSlotPolicy.REUSE_RECENT);
+        ColumnMarker scratch = pool.acquireScratch();
+
+        Assertions.assertTrue(pool.hasScratchSlot());
+        Assertions.assertTrue(pool.isScratchHeld());
+        Assertions.assertEquals(0, scratch.getIndex());
+        Assertions.assertFalse(pool.contains(scratch));
+        Assertions.assertEquals(2, pool.getCapacity());
+        Assertions.assertEquals(0, pool.getAllocatedCount());
+        Assertions.assertThrows(IllegalStateException.class, pool::acquireScratch, "the scratch slot is held once at a time");
+        Assertions.assertThrows(IllegalArgumentException.class, () -> pool.createRef(scratch));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> pool.encodeRef(scratch));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> pool.commit(scratch));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> pool.free(scratch));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> pool.retire(scratch));
+        Assertions.assertEquals(List.of(1, 2), readIndices(pool, 2));
+        Assertions.assertNull(pool.allocate());
+        Assertions.assertEquals(List.of(1, 2), readUsed(pool));
+        Assertions.assertEquals(2, pool.getAllocatedCount());
+
+        pool.releaseScratch(scratch);
+
+        Assertions.assertFalse(pool.isScratchHeld());
+        Assertions.assertSame(scratch, pool.acquireScratch(), "the scratch entity is the same object for the pool's lifetime");
+    }
+
+    @Test
+    void release_scratch_should_reset_every_column_entry_of_the_scratch_slot() {
+        EntityPool<ColumnMarker> pool = createScratchPool(1, StandardSlotPolicy.REUSE_RECENT);
+        IntColumn energy = pool.getColumn(RESET_COLUMN);
+        IntColumn history = pool.getColumn(KEPT_COLUMN);
+        IntColumn mark = pool.getColumn(LOCAL_COLUMN);
+        ColumnMarker slot = pool.allocate();
+        ColumnMarker scratch = pool.acquireScratch();
+
+        Assertions.assertNotNull(slot);
+        Assertions.assertEquals(50, energy.get(scratch.getIndex()));
+        Assertions.assertEquals(-1, history.get(scratch.getIndex()));
+
+        energy.set(scratch.getIndex(), WRITTEN_ENERGY);
+        history.set(scratch.getIndex(), WRITTEN_HISTORY);
+        mark.set(scratch.getIndex(), WRITTEN_MARK);
+        history.set(slot.getIndex(), WRITTEN_HISTORY);
+
+        pool.releaseScratch(scratch);
+
+        Assertions.assertEquals(50, energy.get(scratch.getIndex()));
+        Assertions.assertEquals(-1, history.get(scratch.getIndex()), "a kept column is reset too");
+        Assertions.assertEquals(0, mark.get(scratch.getIndex()), "a local column is reset too");
+        Assertions.assertEquals(WRITTEN_HISTORY, history.get(slot.getIndex()), "the slots keep their values");
+        Assertions.assertThrows(IllegalStateException.class, () -> pool.releaseScratch(scratch));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> pool.releaseScratch(slot));
+    }
+
+    @Test
+    void the_scratch_slot_leaves_the_state_hash_and_the_slot_order_as_they_are() {
+        EntityPool<ColumnMarker> used = createScratchPool(3, InitializeTimedPolicy.INSTANCE);
+        EntityPool<ColumnMarker> unused = createScratchPool(3, InitializeTimedPolicy.INSTANCE);
+        EntityPool<ColumnMarker> plain = new EntityPool<>(3, ColumnMarker::new, InitializeTimedPolicy.INSTANCE, MARKER_COLUMNS);
+        ColumnMarker scratch = used.acquireScratch();
+
+        used.getColumn(RESET_COLUMN).set(scratch.getIndex(), WRITTEN_ENERGY);
+        used.getColumn(KEPT_COLUMN).set(scratch.getIndex(), WRITTEN_HISTORY);
+
+        Assertions.assertEquals(computeHash(unused), computeHash(used), "the state hash leaves the held scratch slot out");
+        Assertions.assertEquals(computeHash(plain), computeHash(used), "a pool with a scratch slot hashes as one without");
+        Assertions.assertEquals(readFree(plain), readFree(used));
+        Assertions.assertEquals(readIndices(plain, 2), readIndices(used, 2), "the scratch slot leaves the slot order as the policy steers it");
+
+        used.releaseScratch(scratch);
+        readIndices(unused, 2);
+
+        Assertions.assertEquals(computeHash(unused), computeHash(used));
+        Assertions.assertEquals(readFree(unused), readFree(used));
+    }
+
+    @Test
+    void clear_should_release_the_scratch_slot_with_every_column_entry_at_its_default() {
+        EntityPool<ColumnMarker> pool = createScratchPool(2, StandardSlotPolicy.REUSE_RECENT);
+        ColumnMarker scratch = pool.acquireScratch();
+
+        pool.getColumn(KEPT_COLUMN).set(scratch.getIndex(), WRITTEN_HISTORY);
+
+        pool.clear();
+
+        Assertions.assertFalse(pool.isScratchHeld());
+        Assertions.assertEquals(-1, pool.getColumn(KEPT_COLUMN).get(scratch.getIndex()));
+        Assertions.assertSame(scratch, pool.acquireScratch());
+    }
+
+    @Test
+    void the_factory_creates_the_scratch_entity_first_and_a_growth_leaves_it_in_place() {
+        List<Integer> created = new ArrayList<>();
+        EntityFactory<ColumnMarker> factory = index -> {
+            created.add(index);
+
+            return new ColumnMarker(index);
+        };
+        EntityPool<ColumnMarker> pool = new EntityPool<>(2, 1, true,
+                                                         factory, StandardSlotPolicy.REUSE_RECENT, PoolGrowth.ofStep(2, 4),
+                                                         MARKER_COLUMNS);
+        ColumnMarker scratch = pool.acquireScratch();
+
+        Assertions.assertEquals(List.of(0, 1, 2), created);
+
+        pool.getColumn(KEPT_COLUMN).set(scratch.getIndex(), WRITTEN_HISTORY);
+
+        Assertions.assertEquals(List.of(1, 2, 3), readIndices(pool, 3));
+        Assertions.assertEquals(4, pool.getCapacity());
+        Assertions.assertEquals(List.of(0, 1, 2, 3, 4), created);
+        Assertions.assertEquals(WRITTEN_HISTORY, pool.getColumn(KEPT_COLUMN).get(scratch.getIndex()), "a growth keeps the held scratch slot");
+        Assertions.assertEquals(-1, pool.getColumn(KEPT_COLUMN).get(4), "the added slots get the column defaults");
+    }
+
+    @Test
+    void acquire_scratch_should_need_a_one_based_pool_with_a_scratch_slot() {
+        EntityPool<ColumnMarker> plain = new EntityPool<>(1, ColumnMarker::new, StandardSlotPolicy.REUSE_RECENT, MARKER_COLUMNS);
+
+        Assertions.assertFalse(plain.hasScratchSlot());
+        Assertions.assertThrows(IllegalStateException.class, plain::acquireScratch);
+        Assertions.assertThrows(IllegalArgumentException.class,
+                                () -> new EntityPool<>(1, 0, true,
+                                                       ColumnMarker::new, StandardSlotPolicy.REUSE_RECENT, PoolGrowth.FIXED,
+                                                       MARKER_COLUMNS));
     }
 
     @Test
@@ -274,31 +758,45 @@ final class EntityPoolTest {
         return new EntityPool<>(capacity, Unit::new, policy, List.of(RESET_COLUMN, KEPT_COLUMN));
     }
 
-    private static @NotNull List<Integer> readIndices(@NotNull EntityPool<Unit> pool, int count) {
+    private static @NotNull EntityPool<ColumnMarker> createScratchPool(int capacity, @NotNull SlotPolicy policy) {
+        return new EntityPool<>(capacity, 1, true, ColumnMarker::new, policy, PoolGrowth.FIXED, MARKER_COLUMNS);
+    }
+
+    private static <E extends Entity> @NotNull List<Integer> readIndices(@NotNull EntityPool<E> pool, int count) {
         List<Integer> indices = new ArrayList<>();
 
         for (int allocation = 0; allocation < count; allocation++) {
-            Unit unit = pool.allocate();
+            E entity = pool.allocate();
 
-            Assertions.assertNotNull(unit);
-            indices.add(unit.getIndex());
+            Assertions.assertNotNull(entity);
+
+            indices.add(entity.getIndex());
         }
 
         return indices;
     }
 
-    private static @NotNull List<Integer> readUsed(@NotNull EntityPool<Unit> pool) {
+    private static <E extends Entity> @NotNull List<Integer> readFree(@NotNull EntityPool<E> pool) {
         List<Integer> indices = new ArrayList<>();
-        SlotList used = pool.getUsedSlots();
 
-        for (int index = used.getFirst(); index != SlotList.NONE; index = used.getNext(index)) {
-            indices.add(index);
+        for (E entity = pool.getFirstFree(); entity != null; entity = pool.getNextFree(entity)) {
+            indices.add(entity.getIndex());
         }
 
         return indices;
     }
 
-    private static long computeHash(@NotNull EntityPool<Unit> pool) {
+    private static <E extends Entity> @NotNull List<Integer> readUsed(@NotNull EntityPool<E> pool) {
+        List<Integer> indices = new ArrayList<>();
+
+        for (E entity = pool.getFirstUsed(); entity != null; entity = pool.getNextUsed(entity)) {
+            indices.add(entity.getIndex());
+        }
+
+        return indices;
+    }
+
+    private static <E extends Entity> long computeHash(@NotNull EntityPool<E> pool) {
         StateHash hash = new StateHash();
 
         pool.contributeStateHash(hash);

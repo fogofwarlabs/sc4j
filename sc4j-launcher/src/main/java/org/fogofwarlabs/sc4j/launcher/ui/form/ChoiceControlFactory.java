@@ -2,11 +2,11 @@ package org.fogofwarlabs.sc4j.launcher.ui.form;
 
 import javafx.scene.Node;
 import javafx.scene.control.ComboBox;
-import org.fogofwarlabs.sc4j.launcher.form.FormField;
 import org.fogofwarlabs.sc4j.launcher.i18n.LauncherTexts;
-import org.fogofwarlabs.sc4j.launcher.ui.ComponentUtils;
 import org.fogofwarlabs.sc4j.launcher.ui.ControlWidth;
+import org.fogofwarlabs.sc4j.launcher.ui.FittedComboBox;
 import org.fogofwarlabs.sc4j.manifest.settings.ChoiceSetting;
+import org.fogofwarlabs.sc4j.manifest.settings.form.FormField;
 import org.jetbrains.annotations.NotNull;
 
 /**
@@ -35,7 +35,7 @@ public final class ChoiceControlFactory implements FieldControlFactory {
          */
         private ChoiceControl(@NotNull FormField field, @NotNull LauncherTexts texts, @NotNull Runnable onChange) {
             this.field    = field;
-            this.comboBox = ComponentUtils.createComboBox(ControlWidth.M);
+            this.comboBox = new FittedComboBox<>(ControlWidth.M);
 
             if (field.getDefinition() instanceof ChoiceSetting choice) {
                 this.comboBox.getItems().setAll(choice.getOptions());

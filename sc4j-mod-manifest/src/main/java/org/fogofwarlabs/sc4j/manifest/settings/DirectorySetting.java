@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.manifest.settings;
 
+import org.fogofwarlabs.sc4j.install.records.InstallationRecords;
 import org.fogofwarlabs.sc4j.manifest.text.LocalizedText;
 import org.fogofwarlabs.sc4j.manifest.validation.ProblemCode;
 import org.fogofwarlabs.sc4j.manifest.validation.ValidationResult;
@@ -21,7 +22,7 @@ import java.util.List;
  * filled with the first recorded directory that passes the checks ({@link #detect}). With {@code shared} the value is stored once under
  * that name for every mod that declares the same name, instead of once per mod.
  */
-public final class DirectorySetting extends SettingDefinition {
+public final class DirectorySetting extends SettingDefinition<Path> {
     private static final @NotNull String PATH_LIST_SEPARATOR = ", ";
 
     private final @NotNull List<@NotNull String> containedPaths;
@@ -36,11 +37,11 @@ public final class DirectorySetting extends SettingDefinition {
      * Creates a {@link DirectorySetting} instance.
      *
      * @param key               the key of the value in the settings value file
-     * @param label             the label of the launcher's form field
+     * @param label             the label of the form field
      * @param description       the longer description, or {@code null}
      * @param required          whether a value (or a default) must exist before the mod runs
      * @param defaultValue      the directory used when none is saved, or {@code null}
-     * @param message           the localized message the launcher shows when a check fails, or {@code null} for the generic one
+     * @param message           the localized message a form shows when a check fails, or {@code null} for the generic one
      * @param containedPaths    the relative paths, with {@code /} separators, that must exist in the directory
      * @param anyContainedPaths the relative paths, with {@code /} separators, of which one must exist in the directory; empty for no check
      * @param uninstallEntries  the names of the uninstall entries whose install location is a directory of this kind
@@ -52,7 +53,7 @@ public final class DirectorySetting extends SettingDefinition {
                             @NotNull List<@NotNull String> containedPaths, @NotNull List<@NotNull String> anyContainedPaths,
                             @NotNull List<@NotNull String> uninstallEntries, @NotNull List<@NotNull String> programFolders,
                             @Nullable String sharedName) {
-        super(key, label, description, required, defaultValue, message);
+        super(SettingKey.of(key, Path.class), label, description, required, defaultValue, message);
 
         this.containedPaths    = List.copyOf(containedPaths);
         this.anyContainedPaths = List.copyOf(anyContainedPaths);
@@ -143,24 +144,56 @@ public final class DirectorySetting extends SettingDefinition {
     }
 
     /**
-     * Runs the type's declarative checks on a value.
+     * Creates the same setting with another default value; the schema reader converts the manifest's {@code default} with the setting first.
      *
-     * @param value    the value, of the type's Java type
-     * @param problems receives a problem for each failed check, with this setting's {@link #getMessage() message}
+     * @param defaultValue the value used when none is saved, or {@code null}
+     * @return the created setting
      */
     @Override
-    void check(@NotNull Object value, @NotNull ValidationResult.Builder problems) {
-        Path directory = (Path) value;
+    @NotNull DirectorySetting withDefaultValue(@Nullable Path defaultValue) {
+        return new DirectorySetting(this.getName(), this.getLabel(), this.getDescription(), this.isRequired(), defaultValue, this.getMessage(),
+                                    this.containedPaths, this.anyContainedPaths, this.uninstallEntries, this.programFolders, this.sharedName);
+    }
 
+    /**
+     * Converts a parsed JSON value to the Java value of this setting's type. A value of the wrong JSON type is not valid.
+     *
+     * @param json the parsed JSON value
+     * @return the path, or {@code null} if the JSON value is not a valid path string
+     */
+    @Override
+    public @Nullable Path convert(@NotNull Object json) {
+        return convertPath(json);
+    }
+
+    /**
+     * Converts a value to its JSON value.
+     *
+     * @param value the value
+     * @return the JSON value: the path as a string
+     */
+    @Override
+    public @NotNull Object toJson(@NotNull Path value) {
+        return value.toString();
+    }
+
+    /**
+     * Runs the type's declarative checks on a value.
+     *
+     * @param directory the value
+     * @param problems  receives a problem for each failed check, with this setting's {@link #getMessage() message}
+     */
+    @Override
+    public void check(@NotNull Path directory, @NotNull ValidationResult.Builder problems) {
         if (!Files.isDirectory(directory)) {
-            problems.addCheckFailure(ProblemCode.VALUE_DIRECTORY, this.getKey(), this.getMessage(), "Not a directory: {0}", directory);
+            problems.addCheckFailure(ProblemCode.VALUE_DIRECTORY, this.getName(), this.getMessage(), "Not a directory: {0}", directory);
 
             return;
         }
 
         for (String containedPath : this.containedPaths) {
             if (!Files.exists(directory.resolve(containedPath))) {
-                problems.addCheckFailure(ProblemCode.VALUE_CONTAINS, this.getKey(), this.getMessage(),
+                problems.addCheckFailure(ProblemCode.VALUE_CONTAINS, this.getName(), this.getMessage(),
                                          "The directory {0} does not contain {1}.", directory, containedPath);
             }
         }
@@ -175,7 +208,7 @@ public final class DirectorySetting extends SettingDefinition {
             }
         }
 
-        problems.addCheckFailure(ProblemCode.VALUE_CONTAINS_ANY, this.getKey(), this.getMessage(), "The directory {0} contains none of {1}.",
+        problems.addCheckFailure(ProblemCode.VALUE_CONTAINS_ANY, this.getName(), this.getMessage(), "The directory {0} contains none of {1}.",
                                  directory, String.join(PATH_LIST_SEPARATOR, this.anyContainedPaths));
     }
 }

@@ -40,6 +40,7 @@ public final class PeerNetworkScenario implements AutoCloseable {
         private final @NotNull LoopbackNat nat;
         private final @NotNull NatEndpoint endpoint;
         private final @NotNull MeshPeer peer;
+
         private final @NotNull ByteBuffer buffer;
 
         private boolean stopped;
@@ -48,7 +49,8 @@ public final class PeerNetworkScenario implements AutoCloseable {
             this.nat      = nat;
             this.endpoint = endpoint;
             this.peer     = peer;
-            this.buffer   = ByteBuffer.allocate(Envelope.MAXIMUM_DATAGRAM_LENGTH + 1);
+
+            this.buffer = ByteBuffer.allocate(Envelope.MAXIMUM_DATAGRAM_LENGTH + 1);
 
             this.stopped = false;
         }

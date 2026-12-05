@@ -51,6 +51,7 @@ public final class SealedMessage extends Message {
 
     private final @NotNull IdentityKey target;
     private final long targetConnection;
+
     private final byte @NotNull [] ephemeralKey;
     private final byte @NotNull [] sealed;
 
@@ -71,8 +72,9 @@ public final class SealedMessage extends Message {
 
         this.target           = target;
         this.targetConnection = targetConnection;
-        this.ephemeralKey     = ephemeralKey.clone();
-        this.sealed           = sealed.clone();
+
+        this.ephemeralKey = ephemeralKey.clone();
+        this.sealed       = sealed.clone();
     }
 
     /**

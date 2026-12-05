@@ -1,8 +1,8 @@
 package org.fogofwarlabs.sc4j.engine.save;
 
+import org.fogofwarlabs.sc4j.base.identity.SessionIdentity;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
-import org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshot;
 import org.jetbrains.annotations.NotNull;
 
@@ -17,7 +17,7 @@ import java.io.IOException;
  * A saved game is immutable.
  */
 public final class EngineSave {
-    private final @NotNull ModIdentity identity;
+    private final @NotNull SessionIdentity identity;
     private final @NotNull GameSetup setup;
     private final @NotNull StateSnapshot snapshot;
 
@@ -28,7 +28,7 @@ public final class EngineSave {
      * @param setup    the setup of the game
      * @param snapshot the state of the game when it was saved
      */
-    EngineSave(@NotNull ModIdentity identity, @NotNull GameSetup setup, @NotNull StateSnapshot snapshot) {
+    EngineSave(@NotNull SessionIdentity identity, @NotNull GameSetup setup, @NotNull StateSnapshot snapshot) {
         this.identity = identity;
         this.setup    = setup;
         this.snapshot = snapshot;
@@ -37,7 +37,7 @@ public final class EngineSave {
     /**
      * @return the identity of the mod that saved the game
      */
-    public @NotNull ModIdentity getIdentity() {
+    public @NotNull SessionIdentity getIdentity() {
         return this.identity;
     }
 
@@ -58,7 +58,7 @@ public final class EngineSave {
 
     /**
      * Restores the saved state into a game created from {@link #getSetup()} ({@link StateSnapshot#restore}); the game then runs on from the
-     * saved frame.
+     * saved tick.
      *
      * @param game the game
      * @throws IOException if the saved state does not fit the game or does not reach the saved state hash

@@ -1,6 +1,8 @@
 package org.fogofwarlabs.sc4j.translate.service;
 
 import com.sun.net.httpserver.HttpServer;
+import org.fogofwarlabs.sc4j.base.io.DigestUtils;
+import org.fogofwarlabs.sc4j.install.TranslationFiles;
 import org.fogofwarlabs.sc4j.translate.service.model.PresetFile;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.AfterEach;
@@ -17,10 +19,7 @@ import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
-import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CancellationException;
@@ -111,7 +110,7 @@ final class PresetInstallationTest {
     @Test
     void install_should_fail_when_a_file_is_missing_on_the_server() {
         byte[] contents = "contents".getBytes(StandardCharsets.UTF_8);
-        PresetFile missing = new PresetFile("missing.bin", this.address("missing.bin"), contents.length, sha256(contents));
+        PresetFile missing = new PresetFile("missing.bin", this.address("missing.bin"), contents.length, DigestUtils.sha256Hex(contents));
         PresetInstallation installation = this.createInstallation(List.of(missing));
 
         Assertions.assertThrows(IOException.class, () -> installation.install((installed, total) -> {
@@ -203,21 +202,13 @@ final class PresetInstallationTest {
         Assertions.assertFalse(Files.exists(installation.getFolder()));
     }
 
-    private static @NotNull String sha256(byte @NotNull [] contents) {
-        try {
-            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(contents));
-        } catch (NoSuchAlgorithmException exception) {
-            throw new IllegalStateException(exception);
-        }
-    }
-
     /**
      * Serves contents under a name and describes the file with the size and checksum of the expected contents.
      */
     private @NotNull PresetFile serve(@NotNull String name, byte @NotNull [] expected, byte @NotNull [] contents) {
         this.served.put("/" + name, contents);
 
-        return new PresetFile(name, this.address(name), expected.length, sha256(expected));
+        return new PresetFile(name, this.address(name), expected.length, DigestUtils.sha256Hex(expected));
     }
 
     private @NotNull URI address(@NotNull String name) {
@@ -227,6 +218,6 @@ final class PresetInstallationTest {
     private @NotNull PresetInstallation createInstallation(@NotNull List<@NotNull PresetFile> files) {
         FakeTranslationPreset preset = new FakeTranslationPreset(files, LARGE_INPUT_LIMIT);
 
-        return new PresetInstallation(preset, TranslationStorage.of(this.folder).getPresetFolder(preset));
+        return new PresetInstallation(preset, TranslationFiles.of(this.folder).getPresetDirectory(preset.getId()));
     }
 }

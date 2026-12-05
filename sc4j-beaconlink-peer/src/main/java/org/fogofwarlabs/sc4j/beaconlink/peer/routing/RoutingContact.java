@@ -21,6 +21,7 @@ final class RoutingContact {
     private final @NotNull PeerContact contact;
 
     private boolean full;
+
     private long heardMillis;
     private long helloRequest;
     private long helloMillis;
@@ -36,7 +37,8 @@ final class RoutingContact {
     RoutingContact(@NotNull PeerContact contact, boolean full, long heardMillis) {
         this.contact = contact;
 
-        this.full         = full;
+        this.full = full;
+
         this.heardMillis  = heardMillis;
         this.helloRequest = NO_REQUEST;
         this.helloMillis  = heardMillis;

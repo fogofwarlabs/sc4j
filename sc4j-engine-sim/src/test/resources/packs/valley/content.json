@@ -1,28 +1,51 @@
 {
   "format": 1,
-  "resourceKinds": ["gold", "wood"],
+  "resourceKinds": {
+    "gold": {"gatherAmount": 8, "gatherTime": 24},
+    "wood": {}
+  },
+  "capacityKinds": {
+    "supply": {"perFaction": true}
+  },
+  "unitTags": ["mounted"],
+  "movementLayers": {
+    "water": {"collision": false}
+  },
+  "orders": {
+    "idle": {},
+    "guard": {"interruptible": true, "queueable": true}
+  },
   "motionProfiles": {
     "walker": {"topSpeed": 320, "acceleration": 64, "stoppingDistance": 1024, "turnRate": 40},
     "stone": {"topSpeed": 1280, "acceleration": 1280, "turnRate": 127, "acceleratingTurn": true}
   },
   "weapons": {
-    "fork": {"damage": 6, "cooldown": 20, "maximumRange": 16, "targets": ["ground", "building"]},
-    "sling": {"damage": 4, "damageFactor": 2, "cooldown": 30, "minimumRange": 8, "maximumRange": 96, "targets": ["ground"], "projectile": "stone",
-              "homing": false, "splashInnerRadius": 4, "splashMiddleRadius": 8, "splashOuterRadius": 12}
+    "fork": {"damage": 6, "cooldown": 20, "maximumRange": 16, "targets": {"layers": ["ground"], "excludedTags": ["mounted"]}},
+    "sling": {"damage": 4, "damageFactor": 2, "cooldown": 30, "minimumRange": 8, "maximumRange": 96, "targets": {"layers": ["ground"]}, "projectile": "stone",
+              "homing": false, "splash": [{"radius": 4, "percent": 100}, {"radius": 8, "percent": 50}, {"radius": 12, "percent": 25}]}
   },
+  "upgrades": {
+    "sharpening": {"faction": "valley", "cost": {"gold": {"first": 100, "increment": 50}}, "time": {"first": 600, "increment": 120}, "maximumLevel": 3}
+  },
+  "techs": {
+    "stilts": {"faction": "valley", "cost": {"wood": 75}, "researchTime": 400}
+  },
+  "sounds": ["horn"],
   "factions": {
-    "valley": {"worker": "farmer", "townHall": "hall", "supplyProvider": "barn", "resourceKinds": ["gold"], "startUnits": ["farmer", "farmer"]}
+    "valley": {"worker": "farmer", "townHall": "hall", "capacityProvider": "barn", "resourceKinds": ["gold"], "startUnits": ["farmer", "farmer"]}
   },
   "units": {
-    "mine": {"hitPoints": 1000, "collision": {"left": 31, "up": 30, "right": 32, "down": 29}, "placementWidth": 64, "placementHeight": 64,
-             "traits": ["resource-container"]},
-    "farmer": {"faction": "valley", "motionProfile": "walker", "hitPoints": 40, "sightRange": 7, "groundWeapon": "fork", "cost": {"gold": 50},
-               "buildTime": 60, "supplyRequired": 1, "collision": 6, "traits": ["worker"], "idleOrders": {"human": "idle", "computer": "idle"}},
-    "hall": {"faction": "valley", "hitPoints": 600, "armor": 1, "cost": {"gold": 400, "wood": 50}, "supplyProvided": 10, "collision": 47,
-             "traits": ["building", "resource-depot"]},
-    "barn": {"faction": "valley", "hitPoints": 200, "supplyProvided": 8, "collision": 31, "traits": ["building"]},
-    "slinger": {"faction": "valley", "motionProfile": "walker", "hitPoints": 45, "groundWeapon": "sling", "targetAcquisitionRange": 160,
-                "idleOrders": {"computer": "guard"}}
+    "mine": {"hitPoints": 1000, "collision": {"left": 31, "up": 30, "right": 32, "down": 29}, "footprint": {"width": 2, "height": 2},
+             "tags": ["structure", "resource-container"]},
+    "farmer": {"faction": "valley", "motionProfile": "walker", "hitPoints": 40, "sightRange": 7, "weapons": ["fork"], "cost": {"gold": 50},
+               "buildTime": 60, "capacityUsed": {"supply": 1}, "collision": {"left": 6, "up": 6, "right": 6, "down": 6}, "tags": ["worker"],
+               "idleOrder": "idle"},
+    "hall": {"faction": "valley", "hitPoints": 600, "armor": 1, "cost": {"gold": 400, "wood": 50}, "capacityProvided": {"supply": 10},
+             "collision": {"left": 47, "up": 47, "right": 47, "down": 47}, "tags": ["structure", "resource-depot"]},
+    "barn": {"faction": "valley", "hitPoints": 200, "capacityProvided": {"supply": 8}, "collision": {"left": 31, "up": 31, "right": 31, "down": 31},
+             "tags": ["structure"]},
+    "slinger": {"faction": "valley", "motionProfile": "walker", "hitPoints": 45, "weapons": ["sling", {"weapon": "fork", "targets": {"layers": ["water"]}}],
+                "targetAcquisitionRange": 160, "tags": ["mounted"], "idleOrder": "guard"}
   },
   "requirements": {
     "farmer": [{"actor": "hall"}],

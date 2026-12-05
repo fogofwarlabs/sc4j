@@ -90,6 +90,7 @@ public final class ModRelease {
 
     private final @NotNull ReleaseRepository repository;
     private final @NotNull String tag;
+
     private final @NotNull ReleaseAsset jarFile;
     private final @NotNull ReleaseAsset checksumFile;
 
@@ -103,8 +104,9 @@ public final class ModRelease {
      */
     private ModRelease(@NotNull ReleaseRepository repository, @NotNull String tag,
                        @NotNull ReleaseAsset jarFile, @NotNull ReleaseAsset checksumFile) {
-        this.repository   = repository;
-        this.tag          = tag;
+        this.repository = repository;
+        this.tag        = tag;
+
         this.jarFile      = jarFile;
         this.checksumFile = checksumFile;
     }

@@ -79,15 +79,19 @@ public final class ReachabilityCheck {
 
     private final @NotNull PeerConfiguration configuration;
     private final @NotNull MessageEncoder encoder;
+
     private final long proofNonce;
     private final @NotNull CoordinateEstimator coordinates;
+
     private final @NotNull DatagramSink sink;
     private final @NotNull RandomGenerator random;
 
     private final @NotNull LinkedHashMap<@NotNull InetSocketAddress, @NotNull Long> contacted;
-    private final @NotNull LinkedHashMap<@NotNull Long, @NotNull PendingDialBack> pending;
-    private final @NotNull RateLimiter<@NotNull InetAddress> probeLimits;
     private long contactOverflowUntilMillis;
+
+    private final @NotNull RateLimiter<@NotNull InetAddress> probeLimits;
+
+    private final @NotNull LinkedHashMap<@NotNull Long, @NotNull PendingDialBack> pending;
     private long nextTestMillis;
     private boolean tested;
     private long nextRequestNumber;
@@ -109,18 +113,22 @@ public final class ReachabilityCheck {
                              @NotNull CoordinateEstimator coordinates, @NotNull DatagramSink sink, @NotNull RandomGenerator random) {
         this.configuration = configuration;
         this.encoder       = encoder;
-        this.proofNonce    = proofNonce;
-        this.coordinates   = coordinates;
-        this.sink          = sink;
-        this.random        = random;
+
+        this.proofNonce  = proofNonce;
+        this.coordinates = coordinates;
+
+        this.sink   = sink;
+        this.random = random;
 
         this.contacted                  = new LinkedHashMap<>();
-        this.pending                    = new LinkedHashMap<>();
-        this.probeLimits                = new RateLimiter<>(configuration.getRateLimiterCapacity(), PROBE_BURST, PROBES_PER_SECOND);
         this.contactOverflowUntilMillis = Long.MIN_VALUE;
-        this.nextTestMillis             = Long.MIN_VALUE;
-        this.tested                     = false;
-        this.nextRequestNumber          = random.nextLong() & REQUEST_NUMBER_MASK;
+
+        this.probeLimits = new RateLimiter<>(configuration.getRateLimiterCapacity(), PROBE_BURST, PROBES_PER_SECOND);
+
+        this.pending           = new LinkedHashMap<>();
+        this.nextTestMillis    = Long.MIN_VALUE;
+        this.tested            = false;
+        this.nextRequestNumber = random.nextLong() & REQUEST_NUMBER_MASK;
 
         this.reachability    = configuration.isLeafOnly() ? Reachability.NOT_REACHABLE : Reachability.NOT_VERIFIED;
         this.observedAddress = null;

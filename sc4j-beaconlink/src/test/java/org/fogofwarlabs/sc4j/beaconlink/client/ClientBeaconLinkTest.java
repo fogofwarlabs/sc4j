@@ -2,6 +2,8 @@ package org.fogofwarlabs.sc4j.beaconlink.client;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.log.Logger;
+import org.fogofwarlabs.sc4j.beaconlink.api.*;
+import org.fogofwarlabs.sc4j.beaconlink.api.community.*;
 import org.fogofwarlabs.sc4j.beaconlink.peer.MeshPeer;
 import org.fogofwarlabs.sc4j.beaconlink.peer.PeerSocket;
 import org.fogofwarlabs.sc4j.beaconlink.peer.account.Account;
@@ -17,8 +19,8 @@ import org.fogofwarlabs.sc4j.beaconlink.protocol.identity.IdentityKeyPair;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.identity.PlayerStamp;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.message.NodeEndpoint;
 import org.fogofwarlabs.sc4j.beaconlink.test.client.ClientScenario;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.*;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.community.*;
+import org.fogofwarlabs.sc4j.net.discovery.FoundRoom;
+import org.fogofwarlabs.sc4j.net.discovery.RoomDescription;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
@@ -75,7 +77,7 @@ final class ClientBeaconLinkTest {
     private static final long LIST_RELOAD_MILLIS = 30_000L;
     private static final long QUIET_MILLIS = 5_000L;
     private static final @NotNull String CHANNEL = "General";
-    private static final @NotNull RoomSettings SETTINGS = new RoomSettings("Evening game", "Ashen Ford", 1, 4);
+    private static final @NotNull RoomDescription SETTINGS = new RoomDescription("Evening game", "Ashen Ford", 1, 4);
 
     /**
      * Records the lines a session's listener gets and when, in nanoseconds of the test's clock.
@@ -147,7 +149,7 @@ final class ClientBeaconLinkTest {
     }
 
     private @NotNull ClientBeaconLink createLink(@NotNull Path folder, @Nullable Account account, @NotNull List<@NotNull ConfiguredNode> seeds) {
-        return new ClientBeaconLink(createSetup(folder, account, seeds), ClientScenario.createIdentity("1.0.0"), this.scenario.getConfiguration(),
+        return new ClientBeaconLink(createSetup(folder, account, seeds), ClientScenario.createParticipant("1.0.0"), this.scenario.getConfiguration(),
                                     ClientScenario.createNodeConfiguration(), new InetSocketAddress(ClientScenario.LOOPBACK, 0),
                                     this.scenario.getClock());
     }
@@ -156,7 +158,7 @@ final class ClientBeaconLinkTest {
      * Creates the Beacon.Link of a run with the default leaf embedded peer.
      */
     private @NotNull ClientBeaconLink createLeafLink(@NotNull Path folder, @NotNull List<@NotNull ConfiguredNode> seeds) {
-        return new ClientBeaconLink(createSetup(folder, null, seeds), ClientScenario.createIdentity("1.0.0"), this.scenario.getConfiguration(),
+        return new ClientBeaconLink(createSetup(folder, null, seeds), ClientScenario.createParticipant("1.0.0"), this.scenario.getConfiguration(),
                                     new InetSocketAddress(ClientScenario.LOOPBACK, 0), this.scenario.getClock());
     }
 
@@ -195,7 +197,7 @@ final class ClientBeaconLinkTest {
         Path folder = directory.resolve("userdata").resolve("beaconlink");
         Account account = createAccount(folder, "Alice", IdentityKeyPair.generate(new SecureRandom()));
         ClientBeaconLink link = new ClientBeaconLink(createSetup(folder, account, List.of(ClientScenario.listed(listed))),
-                                                     ClientScenario.createIdentity("1.0.0"), this.scenario.getConfiguration(),
+                                                     ClientScenario.createParticipant("1.0.0"), this.scenario.getConfiguration(),
                                                      new InetSocketAddress(ClientScenario.LOOPBACK, 0), this.scenario.getClock());
 
         try (Stream<Path> files = Files.list(folder)) {
@@ -319,7 +321,7 @@ final class ClientBeaconLinkTest {
         ClientBeaconLink link = this.createLeafLink(folder, List.of(ClientScenario.listed(listed)));
 
         try (BeaconLinkClient session = link.open()) {
-            NodeSession node = session.getNodeSessions().getFirst();
+            NodeSession node = session.getNodeSessions().getAll().getFirst();
 
             this.awaitPolled(session, () -> node.getNodeListCount() == 1, "the session registers at its one node and gets its node list");
 
@@ -394,11 +396,11 @@ final class ClientBeaconLinkTest {
 
             this.scenario.await(() -> room.getState() == HostedRoomState.PUBLISHED, "the first run's room is published");
 
-            RoomSearch search = second.searchRooms();
+            LinkRoomSearch search = second.searchRooms();
 
             this.scenario.await(search::isComplete, "the second run's search completes");
 
-            List<LinkParticipant> hosts = search.getRooms().stream().map(FoundRoom::getHost).toList();
+            List<LinkParticipant> hosts = search.getRooms().stream().map(FoundRoom<LinkParticipant>::getHost).toList();
 
             Assertions.assertFalse(hosts.contains(second.getParticipant()), "the second run hosts no room");
             Assertions.assertEquals(List.of(first.getParticipant()), hosts, "the second run lists the first run's room");

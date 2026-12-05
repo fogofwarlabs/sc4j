@@ -20,7 +20,7 @@ import org.jetbrains.annotations.NotNull;
  * <p>
  * Determinism contract: the behavior draws no random value and allocates nothing; the hooks run in registration order until one answers.
  */
-public final class FollowBehavior implements OrderBehavior<OrderContext, Unit> {
+public final class FollowBehavior implements OrderBehavior<OrderContext> {
     private final @NotNull HookList<FollowTargetHook> hooks;
     private final int followRange;
 
@@ -28,7 +28,7 @@ public final class FollowBehavior implements OrderBehavior<OrderContext, Unit> {
      * Creates a {@link FollowBehavior} instance.
      *
      * @param hooks       the hooks of {@link OrderSystem#FOLLOW_TARGET} of the game
-     * @param followRange the distance in pixels within which the unit stops after its target, at least {@code 0}
+     * @param followRange the distance in world units within which the unit stops after its target, at least {@code 0}
      */
     public FollowBehavior(@NotNull HookList<FollowTargetHook> hooks, int followRange) {
         this.hooks       = hooks;
@@ -36,7 +36,7 @@ public final class FollowBehavior implements OrderBehavior<OrderContext, Unit> {
     }
 
     /**
-     * Runs the order of one unit for one frame.
+     * Runs the order of one unit for one tick.
      *
      * @param context the context of the dispatch
      * @param unit    the unit whose order runs
@@ -44,16 +44,16 @@ public final class FollowBehavior implements OrderBehavior<OrderContext, Unit> {
     @Override
     public void update(@NotNull OrderContext context, @NotNull Unit unit) {
         Game game = context.getGame();
-        Unit target = unit.getOrderTargetUnit();
+        Unit target = context.getOrders().getOrderTargetUnit(unit);
 
         if (target == null) {
-            game.getOrders().finishOrder(unit, context.getInstructionLimit());
+            context.getOrders().finishOrder(unit);
 
             return;
         }
 
         for (int index = 0; index < this.hooks.size(); index++) {
-            if (this.hooks.get(index).useTarget(unit, target, context.getInstructionLimit())) {
+            if (this.hooks.get(index).useTarget(unit, target)) {
                 return;
             }
         }
@@ -61,7 +61,7 @@ public final class FollowBehavior implements OrderBehavior<OrderContext, Unit> {
         long distanceX = target.getPositionX() - unit.getPositionX();
         long distanceY = target.getPositionY() - unit.getPositionY();
         long range = this.followRange;
-        MovementSystem movement = game.getMovement();
+        MovementSystem movement = game.getSystem(MovementSystem.KEY);
 
         if (distanceX * distanceX + distanceY * distanceY <= range * range) {
             movement.stop(unit);

@@ -6,9 +6,10 @@ import org.jetbrains.annotations.NotNull;
 import java.util.Arrays;
 
 /**
- * Pairs presses of the left, right and middle buttons at the same pixel within a fixed interval into double presses. The position is shared by
- * the three buttons, the press times are tracked per button; a double press moves that button's time back by one interval, so the next presses
- * form new pairs. The other buttons never double-press and do not change the state.
+ * Pairs presses of the left, right and middle buttons at the same pixel within an interval into double presses. The position is shared by the
+ * three buttons, the press times are tracked per button; a double press moves that button's time back by one interval, so the next presses form
+ * new pairs. The other buttons never double-press and do not change the state. The interval may change while the detector runs, for example
+ * when the user changes it in the settings ({@link #setTimeLimit}).
  */
 public final class DoublePressDetector {
     /**
@@ -25,7 +26,14 @@ public final class DoublePressDetector {
      */
     private static final long NO_PRESS_TIME = Long.MIN_VALUE / 2;
 
-    private final long timeLimit;
+    private static void checkTimeLimit(long timeLimit) {
+        if (timeLimit <= 0) {
+            throw Exceptions.newIllegalArgumentException("Invalid double-press interval: {0}", timeLimit);
+        }
+    }
+
+
+    private long timeLimit;
 
     private final long @NotNull [] lastTimes;
     private int lastX;
@@ -45,16 +53,12 @@ public final class DoublePressDetector {
      * @throws IllegalArgumentException if the interval is not positive
      */
     public DoublePressDetector(long timeLimit) {
-        if (timeLimit <= 0) {
-            throw Exceptions.newIllegalArgumentException("Invalid double-press interval: {0}", timeLimit);
-        }
+        checkTimeLimit(timeLimit);
 
         this.timeLimit = timeLimit;
 
         this.lastTimes = new long[TRACKED_BUTTON_COUNT];
-
         Arrays.fill(this.lastTimes, NO_PRESS_TIME);
-
         this.lastX = Integer.MIN_VALUE;
         this.lastY = Integer.MIN_VALUE;
     }
@@ -64,6 +68,18 @@ public final class DoublePressDetector {
      */
     public long getTimeLimit() {
         return this.timeLimit;
+    }
+
+    /**
+     * Sets the double-press interval; the next press compares with it.
+     *
+     * @param timeLimit the double-press interval in milliseconds; a second press must come sooner
+     * @throws IllegalArgumentException if the interval is not positive
+     */
+    public void setTimeLimit(long timeLimit) {
+        checkTimeLimit(timeLimit);
+
+        this.timeLimit = timeLimit;
     }
 
 

@@ -1,6 +1,8 @@
 package org.fogofwarlabs.sc4j.catalog;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.version.Sc4jVersion;
+import org.fogofwarlabs.sc4j.base.version.SemanticVersion;
 import org.fogofwarlabs.sc4j.catalog.github.*;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -20,13 +22,13 @@ public final class ReleaseCheck {
      *
      * @param client     reads the releases
      * @param repository the repository
-     * @param running    the running program's version, such as {@link ReleaseVersion#CURRENT}, or {@code null} when it is not a semantic version
+     * @param running    the running program's version, such as {@link Sc4jVersion#CURRENT}, or {@code null} when it is not a semantic version
      * @return the created {@link ReleaseCheck} instance
      * @throws ReleaseException if the release cannot be read or its tag is not a version
      */
-    public static @NotNull ReleaseCheck read(@NotNull ReleaseClient client, @NotNull ReleaseRepository repository, @Nullable ReleaseVersion running) throws ReleaseException {
+    public static @NotNull ReleaseCheck read(@NotNull ReleaseClient client, @NotNull ReleaseRepository repository, @Nullable SemanticVersion running) throws ReleaseException {
         Release release = client.findLatestRelease(repository);
-        ReleaseVersion latest = ReleaseVersion.parse(release.getTag());
+        SemanticVersion latest = SemanticVersion.parseTag(release.getTag());
 
         if (latest == null) {
             throw new ReleaseException(ReleaseProblem.INVALID_RESPONSE, Exceptions.format("The release tag {0} is not a version", release.getTag()));
@@ -37,7 +39,7 @@ public final class ReleaseCheck {
 
 
     private final @NotNull Release release;
-    private final @NotNull ReleaseVersion latestVersion;
+    private final @NotNull SemanticVersion latestVersion;
     private final boolean newer;
 
     /**
@@ -47,7 +49,7 @@ public final class ReleaseCheck {
      * @param latestVersion the version of its tag
      * @param newer         whether it is newer than the running version
      */
-    private ReleaseCheck(@NotNull Release release, @NotNull ReleaseVersion latestVersion, boolean newer) {
+    private ReleaseCheck(@NotNull Release release, @NotNull SemanticVersion latestVersion, boolean newer) {
         this.release       = release;
         this.latestVersion = latestVersion;
         this.newer         = newer;
@@ -63,7 +65,7 @@ public final class ReleaseCheck {
     /**
      * @return the version of the latest release's tag
      */
-    public @NotNull ReleaseVersion getLatestVersion() {
+    public @NotNull SemanticVersion getLatestVersion() {
         return this.latestVersion;
     }
 

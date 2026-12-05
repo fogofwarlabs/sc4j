@@ -14,16 +14,20 @@ import java.util.Locale;
  */
 public final class RecordingLauncherSession implements LauncherSessionView {
     private final @NotNull FriendCode friendCode;
+
     private final @NotNull List<@NotNull String> commands;
+    private boolean closed;
 
     private @NotNull SelfView self;
+
     private @NotNull List<@NotNull FriendView> friends;
     private @NotNull List<@NotNull WhisperView> whispers;
+
     private @NotNull List<@NotNull ChannelView> channels;
     private @NotNull List<@NotNull ChannelView> knownChannels;
     private @NotNull List<@NotNull ChatEntryView> chatEntries;
+
     private @Nullable Runnable listener;
-    private boolean closed;
 
     /**
      * Creates a {@link RecordingLauncherSession} instance without friends, whispers or channels.
@@ -33,16 +37,20 @@ public final class RecordingLauncherSession implements LauncherSessionView {
      */
     public RecordingLauncherSession(@NotNull FriendCode friendCode, @NotNull SelfView self) {
         this.friendCode = friendCode;
-        this.commands   = new ArrayList<>();
 
-        this.self          = self;
-        this.friends       = List.of();
-        this.whispers      = List.of();
+        this.commands = new ArrayList<>();
+        this.closed   = false;
+
+        this.self = self;
+
+        this.friends  = List.of();
+        this.whispers = List.of();
+
         this.channels      = List.of();
         this.knownChannels = List.of();
         this.chatEntries   = List.of();
-        this.listener      = null;
-        this.closed        = false;
+
+        this.listener = null;
     }
 
     /**

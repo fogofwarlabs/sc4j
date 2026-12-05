@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceKey;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceNotFoundException;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceProvider;
+import org.fogofwarlabs.sc4j.engine.resource.ResourceTypes;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.Picture;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteFrame;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet;
@@ -108,7 +109,7 @@ public final class DetailUtils {
      * @throws IllegalArgumentException  if a detail does not place its size, anchor or borders at its multiple of the picture's, or differs in its team colour mask
      */
     public static @NotNull DetailSet<Picture> loadPictures(@NotNull ResourceProvider resources, @NotNull ResourceKey key) throws IOException {
-        return load(key, resources::loadPicture, DetailUtils::findPictureMismatch);
+        return load(key, pictureKey -> resources.load(ResourceTypes.PICTURE, pictureKey), DetailUtils::findPictureMismatch);
     }
 
     /**
@@ -122,7 +123,7 @@ public final class DetailUtils {
      * @throws IllegalArgumentException  if a detail does not place its frame box, anchor or frames at its multiple of the sheet's, or differs in its frame count or layers
      */
     public static @NotNull DetailSet<SpriteSheet> loadSpriteSheets(@NotNull ResourceProvider resources, @NotNull ResourceKey key) throws IOException {
-        return load(key, resources::loadSpriteSheet, DetailUtils::findSpriteSheetMismatch);
+        return load(key, sheetKey -> resources.load(ResourceTypes.SPRITE_SHEET, sheetKey), DetailUtils::findSpriteSheetMismatch);
     }
 
     /**
@@ -136,7 +137,7 @@ public final class DetailUtils {
      * @throws IllegalArgumentException  if a detail's tile size is not its multiple of the tileset's, or it differs in its tile count, shape or pixel format
      */
     public static @NotNull DetailSet<TileGraphics> loadTileGraphics(@NotNull ResourceProvider resources, @NotNull ResourceKey key) throws IOException {
-        return load(key, resources::loadTileGraphics, DetailUtils::findTileGraphicsMismatch);
+        return load(key, tilesetKey -> resources.load(ResourceTypes.TILE_GRAPHICS, tilesetKey), DetailUtils::findTileGraphicsMismatch);
     }
 
     private static <T> @NotNull DetailSet<T> load(@NotNull ResourceKey key, @NotNull Loader<T> loader, @NotNull Check<T> check) throws IOException {

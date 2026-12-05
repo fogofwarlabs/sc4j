@@ -4,8 +4,8 @@ import org.fogofwarlabs.sc4j.engine.resource.audio.SoundClip;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Plays sound that arrives while it plays, such as the audio track of a video: queued clips play one after the other on one voice of a bus,
- * and the clips that finished are released when the next one is queued.
+ * Plays sound that arrives while it plays, such as the audio track of a video: queued clips play one after the other on one
+ * {@link StreamVoice} of a bus.
  * <p>
  * Created by {@link AudioMixer#createStream}.
  */
@@ -14,7 +14,7 @@ public final class AudioStream implements AudioBus.Member {
 
     private final @NotNull AudioMixer mixer;
     private final @NotNull AudioBus bus;
-    private final @NotNull AudioVoice voice;
+    private final @NotNull StreamVoice voice;
 
     private float gain;
     private boolean closed;
@@ -29,7 +29,7 @@ public final class AudioStream implements AudioBus.Member {
     AudioStream(@NotNull AudioMixer mixer, @NotNull AudioBus bus) {
         this.mixer = mixer;
         this.bus   = bus;
-        this.voice = mixer.getDevice().createVoice();
+        this.voice = mixer.getDevice().createStreamVoice();
 
         this.gain   = FULL;
         this.closed = false;
@@ -40,12 +40,12 @@ public final class AudioStream implements AudioBus.Member {
      * @throws IllegalStateException if the device fails
      */
     public int getPendingClipCount() {
-        return this.closed ? 0 : this.voice.getQueuedBufferCount() - this.voice.getProcessedBufferCount();
+        return this.closed ? 0 : this.voice.getPendingClipCount();
     }
 
 
     /**
-     * Releases the finished clips, queues a clip at a gain and starts the stream if it does not play; a closed stream ignores the clip.
+     * Queues a clip at a gain and starts the stream if it does not play; a closed stream ignores the clip.
      *
      * @param clip the samples, of the same format as the clips queued before
      * @param gain the stream's own gain from now on
@@ -56,20 +56,8 @@ public final class AudioStream implements AudioBus.Member {
             return;
         }
 
-        this.releaseProcessed();
-
-        AudioBuffer buffer = this.mixer.getDevice().createBuffer(clip);
-
         this.gain = gain;
-
-        try {
-            this.voice.queueBuffer(buffer);
-        } catch (RuntimeException exception) {
-            buffer.release();
-
-            throw exception;
-        }
-
+        this.voice.queue(clip);
         this.voice.setGain(this.bus.mix(this.gain));
 
         if (!this.voice.isPlaying()) {
@@ -84,14 +72,6 @@ public final class AudioStream implements AudioBus.Member {
     public void refreshGain() {
         if (!this.closed) {
             this.voice.setGain(this.bus.mix(this.gain));
-        }
-    }
-
-    private void releaseProcessed() {
-        int processed = this.voice.getProcessedBufferCount();
-
-        for (int index = 0; index < processed; index++) {
-            this.voice.unqueueBuffer().release();
         }
     }
 
@@ -110,7 +90,6 @@ public final class AudioStream implements AudioBus.Member {
 
         try {
             this.voice.stop();
-            this.releaseProcessed();
         } catch (RuntimeException exception) {
             // The voice is released below; a failing device frees its buffers when it closes.
         }

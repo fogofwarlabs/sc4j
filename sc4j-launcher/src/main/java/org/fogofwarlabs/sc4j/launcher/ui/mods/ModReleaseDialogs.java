@@ -47,10 +47,13 @@ public final class ModReleaseDialogs {
 
     private final @NotNull LauncherShell shell;
     private final @NotNull LauncherTexts texts;
+
     private final @NotNull ModInstaller installer;
     private final @NotNull ModIndex index;
+
     private final @NotNull Supplier<@NotNull ModCatalog> catalog;
     private final @NotNull Consumer<@NotNull String> changed;
+
     private final @NotNull Map<@NotNull String, @NotNull ModIndexEntry> indexEntries;
 
     /**
@@ -65,12 +68,15 @@ public final class ModReleaseDialogs {
      */
     public ModReleaseDialogs(@NotNull LauncherShell shell, @NotNull LauncherTexts texts, @NotNull ModInstaller installer, @NotNull ModIndex index,
                              @NotNull Supplier<@NotNull ModCatalog> catalog, @NotNull Consumer<@NotNull String> changed) {
-        this.shell        = shell;
-        this.texts        = texts;
-        this.installer    = installer;
-        this.index        = index;
-        this.catalog      = catalog;
-        this.changed      = changed;
+        this.shell = shell;
+        this.texts = texts;
+
+        this.installer = installer;
+        this.index     = index;
+
+        this.catalog = catalog;
+        this.changed = changed;
+
         this.indexEntries = new HashMap<>();
     }
 
@@ -79,9 +85,9 @@ public final class ModReleaseDialogs {
      */
     public void openInstall() {
         ModalDialog shown = new ModalDialog(this.texts.get("mods.install.title"));
-        ComboBox<String> repository = ComponentUtils.createComboBox(ControlWidth.L);
-        Button cancel = ComponentUtils.createButton(this.texts.get("mods.cancel"), ButtonRole.SECONDARY);
-        Button next = ComponentUtils.createButton(this.texts.get("mods.install.next"), ButtonRole.PRIMARY);
+        ComboBox<String> repository = new FittedComboBox<>(ControlWidth.L);
+        Button cancel = ButtonUtils.createButton(this.texts.get("mods.cancel"), ButtonRole.SECONDARY);
+        Button next = ButtonUtils.createButton(this.texts.get("mods.install.next"), ButtonRole.PRIMARY);
         AtomicBoolean cancelled = new AtomicBoolean(false);
 
         repository.setEditable(true);
@@ -90,7 +96,7 @@ public final class ModReleaseDialogs {
         repository.setCellFactory(view -> new ListItemCell<>(this::createRepositoryItem));
         this.readIndex(repository);
 
-        shown.addContent(ComponentUtils.createField(this.texts.get("mods.install.repository"), repository));
+        shown.addContent(LayoutUtils.createField(this.texts.get("mods.install.repository"), repository));
         shown.setButtons(cancel, next);
         cancel.setOnAction(event -> {
             cancelled.set(true);
@@ -134,7 +140,7 @@ public final class ModReleaseDialogs {
      */
     public void openVersions(@NotNull ModEntry entry, @NotNull ModSource source) {
         ModalDialog shown = new ModalDialog(this.texts.get("mods.version.title"));
-        Button cancel = ComponentUtils.createButton(this.texts.get("mods.cancel"), ButtonRole.SECONDARY);
+        Button cancel = ButtonUtils.createButton(this.texts.get("mods.cancel"), ButtonRole.SECONDARY);
         AtomicBoolean cancelled = new AtomicBoolean(false);
         ReleaseClient client = this.installer.getClient();
         String name = ModArt.getName(entry, this.texts);
@@ -178,10 +184,10 @@ public final class ModReleaseDialogs {
      */
     public void openRemove(@NotNull ModEntry entry) {
         ModalDialog shown = new ModalDialog(this.texts.get("mods.remove.title"));
-        Button cancel = ComponentUtils.createButton(this.texts.get("mods.cancel"), ButtonRole.SECONDARY);
-        Button remove = ComponentUtils.createButton(this.texts.get("mods.remove"), ButtonRole.DANGER);
+        Button cancel = ButtonUtils.createButton(this.texts.get("mods.cancel"), ButtonRole.SECONDARY);
+        Button remove = ButtonUtils.createButton(this.texts.get("mods.remove"), ButtonRole.DANGER);
 
-        shown.addContent(ComponentUtils.createParagraph(this.texts.format("mods.remove.text", ModArt.getName(entry, this.texts)), "text-body"));
+        shown.addContent(LabelUtils.createParagraph(this.texts.format("mods.remove.text", ModArt.getName(entry, this.texts)), "text-body"));
         shown.setButtons(cancel, remove);
         cancel.setOnAction(event -> this.shell.closeDialog(shown));
         remove.setOnAction(event -> {
@@ -205,21 +211,24 @@ public final class ModReleaseDialogs {
      * Opens the confirmation of an install, a version change or an update, whose action downloads the jar of the chosen release and installs
      * it. With more than one release a choice offers them in the given order, the first chosen; the text follows the choice.
      *
-     * @param releases     the releases, newest first
-     * @param installedTag the tag of the installed release, marked in the choice, or {@code null}
-     * @param replaced     the installed mod the jar replaces, or {@code null} for the installed jar of the same id, if there is one
+     * @param title           the dialog title
+     * @param describeRelease gives the text of a release
+     * @param actionText      the text of the action button
+     * @param releases        the releases, newest first
+     * @param installedTag    the tag of the installed release, marked in the choice, or {@code null}
+     * @param replaced        the installed mod the jar replaces, or {@code null} for the installed jar of the same id, if there is one
      */
     private void openConfirmation(@NotNull String title, @NotNull Function<@NotNull ModRelease, @NotNull String> describeRelease,
                                   @NotNull String actionText, @NotNull List<@NotNull ModRelease> releases, @Nullable String installedTag,
                                   @Nullable ModEntry replaced) {
         ModalDialog shown = new ModalDialog(title);
-        Button cancel = ComponentUtils.createButton(this.texts.get("mods.cancel"), ButtonRole.SECONDARY);
-        Button action = ComponentUtils.createButton(actionText, ButtonRole.PRIMARY);
+        Button cancel = ButtonUtils.createButton(this.texts.get("mods.cancel"), ButtonRole.SECONDARY);
+        Button action = ButtonUtils.createButton(actionText, ButtonRole.PRIMARY);
         AtomicBoolean cancelled = new AtomicBoolean(false);
-        ComboBox<String> version = ComponentUtils.createComboBox(ControlWidth.M);
+        ComboBox<String> version = new FittedComboBox<>(ControlWidth.M);
         Map<String, ModRelease> releasesByTag = new LinkedHashMap<>();
         ModRelease latest = releases.getFirst();
-        Label text = ComponentUtils.createParagraph(describeRelease.apply(latest), "text-body");
+        Label text = LabelUtils.createParagraph(describeRelease.apply(latest), "text-body");
 
         for (ModRelease release : releases) {
             releasesByTag.putIfAbsent(release.getTag(), release);
@@ -239,10 +248,10 @@ public final class ModReleaseDialogs {
         shown.addContent(text);
 
         if (releasesByTag.size() > 1) {
-            shown.addContent(ComponentUtils.createField(this.texts.get("mods.version.release"), version));
+            shown.addContent(LayoutUtils.createField(this.texts.get("mods.version.release"), version));
         }
 
-        shown.addContent(ComponentUtils.createNotice(Tone.WARNING, this.texts.get("mods.install.code")));
+        shown.addContent(new Notice(Tone.WARNING, this.texts.get("mods.install.code")));
         shown.setButtons(cancel, action);
         cancel.setOnAction(event -> {
             cancelled.set(true);

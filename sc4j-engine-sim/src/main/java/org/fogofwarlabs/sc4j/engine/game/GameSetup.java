@@ -1,51 +1,55 @@
 package org.fogofwarlabs.sc4j.engine.game;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.random.DeterministicRandom;
-import org.fogofwarlabs.sc4j.engine.random.RandomFactory;
-import org.fogofwarlabs.sc4j.engine.random.RandomState;
+import org.fogofwarlabs.sc4j.engine.pool.PoolCapacities;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Holds the inputs a game is created from: the map, the player slots, the seed or a saved random state, the options and
- * the pool sizes when they differ from the definition. Two machines that create a game from the same definition and
- * the same setup get the same game.
+ * Holds the inputs a game is created from: the map, the player slots and the player count, the seed of the random generator, the options and
+ * the pool sizes when they differ from the definition. The player count, the size of every per-player table of the game, comes only from
+ * the setup: the highest slot index plus one, or a fixed count a mod's rules use for every game ({@link Builder#setPlayerCount}). Two
+ * machines that create a game from the same definition and the same setup get the same game. A setup is an immutable value; what a game
+ * draws or builds before its first tick belongs to the definition's initializers ({@link GameInitializer}), and a resumed game restores a
+ * state snapshot.
  */
 public final class GameSetup {
     /**
      * Builds {@link GameSetup} instances.
      */
     public static final class Builder {
+        /**
+         * The player count of a builder that takes it from the highest slot index.
+         */
+        private static final int PLAYER_COUNT_FROM_SLOTS = 0;
+
         private final @NotNull MapReference map;
+
         private final @NotNull List<@NotNull PlayerSlot> players;
+        private int playerCount;
 
         private long seed;
-        private @Nullable RandomState initialRandomState;
-        private @Nullable DeterministicRandom random;
 
         private @NotNull GameOptions options;
-        private @Nullable EngineLimits limits;
+        private @NotNull PoolCapacities poolCapacities;
 
         /**
-         * Creates a {@link Builder} instance without players, with seed {@code 0}, the default options and the limits of
-         * the definition.
+         * Creates a {@link Builder} instance without players, with seed {@code 0}, the default options and the pool capacities of the definition.
          *
          * @param map the map
          */
         public Builder(@NotNull MapReference map) {
-            this.map     = map;
-            this.players = new ArrayList<>();
+            this.map = map;
 
-            this.seed               = 0L;
-            this.initialRandomState = null;
-            this.random             = null;
+            this.players     = new ArrayList<>();
+            this.playerCount = PLAYER_COUNT_FROM_SLOTS;
 
-            this.options = GameOptions.DEFAULTS;
-            this.limits  = null;
+            this.seed = 0L;
+
+            this.options        = GameOptions.DEFAULTS;
+            this.poolCapacities = PoolCapacities.EMPTY;
         }
 
         /**
@@ -67,6 +71,24 @@ public final class GameSetup {
         }
 
         /**
+         * Sets a fixed player count, for a mod whose rules use the same number of player slots in every game; every slot index must be below
+         * it. Without it the player count is the highest slot index plus one.
+         *
+         * @param playerCount the player count, at least {@code 1}
+         * @return this instance for chaining
+         * @throws IllegalArgumentException if the count is below {@code 1}
+         */
+        public @NotNull Builder setPlayerCount(int playerCount) {
+            if (playerCount < 1) {
+                throw Exceptions.newIllegalArgumentException("Invalid player count: {0}", playerCount);
+            }
+
+            this.playerCount = playerCount;
+
+            return this;
+        }
+
+        /**
          * Sets the seed the random generator is created with.
          *
          * @param seed the seed
@@ -74,34 +96,6 @@ public final class GameSetup {
          */
         public @NotNull Builder setSeed(long seed) {
             this.seed = seed;
-
-            return this;
-        }
-
-        /**
-         * Sets a saved random state that replaces the seeded state when the game is created, for example from a saved
-         * game.
-         *
-         * @param initialRandomState the saved state, or {@code null} to start from the seed
-         * @return this instance for chaining
-         */
-        public @NotNull Builder setInitialRandomState(@Nullable RandomState initialRandomState) {
-            this.initialRandomState = initialRandomState;
-
-            return this;
-        }
-
-        /**
-         * Sets an existing generator that the game adopts as it is, instead of creating one from the seed: for a session
-         * that draws from the game's generator before the game exists, such as a map initialization that the mod runs
-         * before game creation. The generator must come from the definition's {@link RandomFactory} (or be of its
-         * implementation), and a setup that carries one creates one game only.
-         *
-         * @param random the generator, or {@code null} to create one from the seed
-         * @return this instance for chaining
-         */
-        public @NotNull Builder setRandom(@Nullable DeterministicRandom random) {
-            this.random = random;
 
             return this;
         }
@@ -119,13 +113,14 @@ public final class GameSetup {
         }
 
         /**
-         * Sets pool sizes that replace the limits of the definition, for example a map that needs larger pools.
+         * Sets pool capacities that replace those of the definition, for example for a map that needs larger pools; a pool capacity these
+         * do not set keeps the definition's value.
          *
-         * @param limits the limits, or {@code null} for the limits of the definition
+         * @param poolCapacities the pool capacities, {@link PoolCapacities#EMPTY} for those of the definition
          * @return this instance for chaining
          */
-        public @NotNull Builder setLimits(@Nullable EngineLimits limits) {
-            this.limits = limits;
+        public @NotNull Builder setPoolCapacities(@NotNull PoolCapacities poolCapacities) {
+            this.poolCapacities = poolCapacities;
 
             return this;
         }
@@ -135,34 +130,43 @@ public final class GameSetup {
          * Builds a {@link GameSetup} instance.
          *
          * @return the built {@link GameSetup} instance
+         * @throws IllegalArgumentException if a slot index is not below the fixed player count
          */
         public @NotNull GameSetup build() {
-            return new GameSetup(this.map, List.copyOf(this.players), this.seed, this.initialRandomState, this.random, this.options, this.limits);
+            int slotCount = this.players.isEmpty() ? 0 : this.players.getLast().getSlotIndex() + 1;
+
+            if (this.playerCount != PLAYER_COUNT_FROM_SLOTS && slotCount > this.playerCount) {
+                throw Exceptions.newIllegalArgumentException("The player slot {0} is not below the player count {1}.",
+                                                             slotCount - 1, this.playerCount);
+            }
+
+            int resolvedPlayerCount = this.playerCount != PLAYER_COUNT_FROM_SLOTS ? this.playerCount : slotCount;
+
+            return new GameSetup(this.map, List.copyOf(this.players), resolvedPlayerCount, this.seed, this.options, this.poolCapacities);
         }
     }
 
     private final @NotNull MapReference map;
+
     private final @NotNull List<@NotNull PlayerSlot> players;
+    private final int playerCount;
 
     private final long seed;
-    private final @Nullable RandomState initialRandomState;
-    private final @Nullable DeterministicRandom random;
 
     private final @NotNull GameOptions options;
-    private final @Nullable EngineLimits limits;
+    private final @NotNull PoolCapacities poolCapacities;
 
-    private GameSetup(@NotNull MapReference map, @NotNull List<@NotNull PlayerSlot> players,
-                      long seed, @Nullable RandomState initialRandomState, @Nullable DeterministicRandom random,
-                      @NotNull GameOptions options, @Nullable EngineLimits limits) {
-        this.map     = map;
-        this.players = players;
+    private GameSetup(@NotNull MapReference map, @NotNull List<@NotNull PlayerSlot> players, int playerCount, long seed,
+                      @NotNull GameOptions options, @NotNull PoolCapacities poolCapacities) {
+        this.map = map;
 
-        this.seed               = seed;
-        this.initialRandomState = initialRandomState;
-        this.random             = random;
+        this.players     = players;
+        this.playerCount = playerCount;
 
-        this.options = options;
-        this.limits  = limits;
+        this.seed = seed;
+
+        this.options        = options;
+        this.poolCapacities = poolCapacities;
     }
 
     /**
@@ -180,24 +184,17 @@ public final class GameSetup {
     }
 
     /**
+     * @return the player count: the size of the per-player tables, above every slot index
+     */
+    public int getPlayerCount() {
+        return this.playerCount;
+    }
+
+    /**
      * @return the seed the random generator is created with
      */
     public long getSeed() {
         return this.seed;
-    }
-
-    /**
-     * @return the saved random state that replaces the seeded state, or {@code null} to start from the seed
-     */
-    public @Nullable RandomState getInitialRandomState() {
-        return this.initialRandomState;
-    }
-
-    /**
-     * @return the existing generator the game adopts, or {@code null} to create one from the seed
-     */
-    public @Nullable DeterministicRandom getRandom() {
-        return this.random;
     }
 
     /**
@@ -208,9 +205,9 @@ public final class GameSetup {
     }
 
     /**
-     * @return the pool sizes that replace the limits of the definition, or {@code null} for the limits of the definition
+     * @return the pool capacities that replace those of the definition, {@link PoolCapacities#EMPTY} for none
      */
-    public @Nullable EngineLimits getLimits() {
-        return this.limits;
+    public @NotNull PoolCapacities getPoolCapacities() {
+        return this.poolCapacities;
     }
 }

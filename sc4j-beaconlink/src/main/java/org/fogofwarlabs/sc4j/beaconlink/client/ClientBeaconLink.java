@@ -1,8 +1,7 @@
 package org.fogofwarlabs.sc4j.beaconlink.client;
 
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
-import org.fogofwarlabs.sc4j.beaconlink.client.firewall.InboundFirewall;
-import org.fogofwarlabs.sc4j.beaconlink.client.mapping.PortMappingConfiguration;
+import org.fogofwarlabs.sc4j.beaconlink.api.*;
 import org.fogofwarlabs.sc4j.beaconlink.peer.account.Account;
 import org.fogofwarlabs.sc4j.beaconlink.peer.bootstrap.KnownNodes;
 import org.fogofwarlabs.sc4j.beaconlink.peer.bootstrap.LearnedPeer;
@@ -11,12 +10,9 @@ import org.fogofwarlabs.sc4j.beaconlink.protocol.ProtocolClock;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.file.ConfiguredNode;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.identity.IdentityKeyPair;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.identity.PlayerStamp;
-import org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity;
-import org.fogofwarlabs.sc4j.engine.net.UdpDatagramEndpoint;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.BeaconLink;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.BeaconLinkSession;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.LinkAccount;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.LinkPlayer;
+import org.fogofwarlabs.sc4j.net.nat.firewall.InboundFirewall;
+import org.fogofwarlabs.sc4j.net.nat.mapping.PortMappingConfiguration;
+import org.fogofwarlabs.sc4j.net.udp.UdpDatagramEndpoint;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -29,7 +25,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Opens the Beacon.Link sessions of one run from its setup ({@link ClientSetup}): the runtime creates it with the run's mod identity and what
+ * Opens the Beacon.Link sessions of one run from its setup ({@link ClientSetup}): the runtime creates it with the run's participant identity and what
  * the run's command line names (the account, or none for a guest; the seeds; the shared peers file) and gives it to the mod. Creating it reads
  * and opens nothing; each {@link #open} reads the account's key and opens one UDP socket. A session whose every node is on the loopback address
  * (a node on this computer) binds its socket to the loopback address, so that nothing of it reaches the network. {@link #close()} closes the
@@ -54,11 +50,11 @@ public final class ClientBeaconLink implements BeaconLink, Closeable {
      * operating system's firewall for the process's executable ({@link InboundFirewall#createDefault()}).
      *
      * @param setup       the run's account, seeds and shared peers file
-     * @param identity    the run's mod identity
+     * @param identity    the run's participant identity
      * @param portMapping whether the sessions' sockets are mapped on the router
      * @return the created {@link ClientBeaconLink} instance
      */
-    public static @NotNull ClientBeaconLink create(@NotNull ClientSetup setup, @NotNull ModIdentity identity, boolean portMapping) {
+    public static @NotNull ClientBeaconLink create(@NotNull ClientSetup setup, @NotNull ParticipantIdentity identity, boolean portMapping) {
         PortMappingConfiguration mapping = portMapping ? PortMappingConfiguration.createDefault() : null;
         ClientConfiguration configuration = new ClientConfiguration.Builder().setPortMapping(mapping)
                                                                              .setFirewall(InboundFirewall.createDefault())
@@ -73,10 +69,10 @@ public final class ClientBeaconLink implements BeaconLink, Closeable {
      * firewall for the process's executable ({@link InboundFirewall#createDefault()}).
      *
      * @param setup    the account, seeds and shared peers file
-     * @param identity the mod identity the sessions show
+     * @param identity the participant identity the sessions show
      * @return the created {@link ClientBeaconLink} instance
      */
-    public static @NotNull ClientBeaconLink createWithoutPeer(@NotNull ClientSetup setup, @NotNull ModIdentity identity) {
+    public static @NotNull ClientBeaconLink createWithoutPeer(@NotNull ClientSetup setup, @NotNull ParticipantIdentity identity) {
         ClientConfiguration configuration = new ClientConfiguration.Builder().setFirewall(InboundFirewall.createDefault()).build();
 
         return new ClientBeaconLink(setup, identity, configuration, null, new InetSocketAddress(0), ProtocolClock.SYSTEM);
@@ -84,9 +80,11 @@ public final class ClientBeaconLink implements BeaconLink, Closeable {
 
 
     private final @NotNull ClientSetup setup;
-    private final @NotNull ModIdentity identity;
+    private final @NotNull ParticipantIdentity identity;
+
     private final @NotNull ClientConfiguration configuration;
     private final @Nullable PeerConfiguration peerConfiguration;
+
     private final @NotNull InetSocketAddress bindAddress;
     private final @NotNull ProtocolClock clock;
 
@@ -97,12 +95,12 @@ public final class ClientBeaconLink implements BeaconLink, Closeable {
      * Creates a {@link ClientBeaconLink} instance whose embedded peers are leaves with the default limits and timings.
      *
      * @param setup         the run's account, seeds and shared peers file
-     * @param identity      the run's mod identity
+     * @param identity      the run's participant identity
      * @param configuration the timings of the sessions
      * @param bindAddress   the local address of each session's socket
      * @param clock         the protocol clock
      */
-    public ClientBeaconLink(@NotNull ClientSetup setup, @NotNull ModIdentity identity, @NotNull ClientConfiguration configuration,
+    public ClientBeaconLink(@NotNull ClientSetup setup, @NotNull ParticipantIdentity identity, @NotNull ClientConfiguration configuration,
                             @NotNull InetSocketAddress bindAddress, @NotNull ProtocolClock clock) {
         this(setup, identity, configuration, new PeerConfiguration.Builder().setLeafOnly(true).build(), bindAddress, clock);
     }
@@ -111,20 +109,22 @@ public final class ClientBeaconLink implements BeaconLink, Closeable {
      * Creates a {@link ClientBeaconLink} instance.
      *
      * @param setup             the run's account, seeds and shared peers file
-     * @param identity          the run's mod identity
+     * @param identity          the run's participant identity
      * @param configuration     the timings of the sessions
      * @param peerConfiguration the limits and timings of the embedded peer, or {@code null} for sessions without an embedded peer
      * @param bindAddress       the local address of each session's socket
      * @param clock             the protocol clock
      */
-    public ClientBeaconLink(@NotNull ClientSetup setup, @NotNull ModIdentity identity, @NotNull ClientConfiguration configuration,
+    public ClientBeaconLink(@NotNull ClientSetup setup, @NotNull ParticipantIdentity identity, @NotNull ClientConfiguration configuration,
                             @Nullable PeerConfiguration peerConfiguration, @NotNull InetSocketAddress bindAddress, @NotNull ProtocolClock clock) {
-        this.setup             = setup;
-        this.identity          = identity;
+        this.setup    = setup;
+        this.identity = identity;
+
         this.configuration     = configuration;
         this.peerConfiguration = peerConfiguration;
-        this.bindAddress       = bindAddress;
-        this.clock             = clock;
+
+        this.bindAddress = bindAddress;
+        this.clock       = clock;
 
         this.sessions    = new ArrayList<>();
         this.peerKeyPair = null;
@@ -150,7 +150,7 @@ public final class ClientBeaconLink implements BeaconLink, Closeable {
      *
      * @return the opened session
      * @throws IOException              if the key cannot be read or the socket cannot be opened
-     * @throws IllegalArgumentException if the mod identity does not fit a room fingerprint
+     * @throws IllegalArgumentException if the participant identity does not fit a room fingerprint
      */
     @Override
     public @NotNull BeaconLinkClient open() throws IOException {

@@ -1,11 +1,11 @@
 package org.fogofwarlabs.sc4j.engine.client.display;
 
-import org.fogofwarlabs.sc4j.engine.pack.StandardPack;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceKey;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceNotFoundException;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.Picture;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.TileGraphics;
+import org.fogofwarlabs.sc4j.engine.resource.pack.PackAssets;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -17,7 +17,6 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.List;
 
 /**
  * Tests loading the detail versions of pictures, sprite sheets and tilesets from a standard pack: found under {@code <id>-<n>x}, checked to
@@ -36,8 +35,8 @@ final class DetailUtilsTest {
     private static final @NotNull String MANIFEST = """
                                                     {
                                                       "format": 1,
-                                                      "spriteSheets": {"walker": "walker.json", "plain": "walker.json", "skewed": "walker.json"},
-                                                      "spriteSheetDetails": {"walker-2x": "walker-2x.json", "skewed-2x": "skewed-2x.json"},
+                                                      "spriteSheets": {"walker": "walker.json", "plain": "walker.json", "skewed": "walker.json",
+                                                                       "walker-2x": "walker-2x.json", "skewed-2x": "skewed-2x.json"},
                                                       "tilesets": {"meadow": "meadow.json", "meadow-2x": "meadow-2x.json"},
                                                       "pictures": {"cursor": "cursor.json", "cursor-2x": "cursor-2x.json", "moved": "cursor.json", "moved-2x": "moved-2x.json"}
                                                     }
@@ -59,10 +58,12 @@ final class DetailUtilsTest {
         writeImage(folder, name + ".png", FRAME_WIDTH * multiple * COLUMNS, FRAME_HEIGHT * multiple);
         Files.writeString(folder.resolve(name + ".json"), """
                                                           {"image": "%s.png", "frameWidth": %d, "frameHeight": %d, "columns": %d, "rows": 1, "anchor": {"x": %d, "y": %d}}
-                                                          """.formatted(name, FRAME_WIDTH * multiple, FRAME_HEIGHT * multiple, COLUMNS, anchorX, multiple), StandardCharsets.UTF_8);
+                                                          """.formatted(name, FRAME_WIDTH * multiple, FRAME_HEIGHT * multiple, COLUMNS,
+                                                                        anchorX, multiple),
+                          StandardCharsets.UTF_8);
     }
 
-    private static @NotNull StandardPack openPack(@NotNull Path folder) throws IOException {
+    private static @NotNull PackAssets openPack(@NotNull Path folder) throws IOException {
         writeSheet(folder, "walker", 1, 1);
         writeSheet(folder, "walker-2x", MULTIPLE, MULTIPLE);
         writeSheet(folder, "skewed-2x", MULTIPLE, 1);
@@ -81,17 +82,16 @@ final class DetailUtilsTest {
         Files.writeString(folder.resolve("moved-2x.json"), "{\"image\": \"cursor-2x.png\", \"anchor\": {\"x\": 1, \"y\": 2}}", StandardCharsets.UTF_8);
         Files.writeString(folder.resolve("pack.json"), MANIFEST, StandardCharsets.UTF_8);
 
-        return StandardPack.open(folder);
+        return PackAssets.open(folder);
     }
 
     @Test
-    void load_sprite_sheets_should_find_the_detail_sheets_outside_the_animation_sets(@TempDir @NotNull Path folder) throws IOException {
-        try (StandardPack pack = openPack(folder)) {
+    void load_sprite_sheets_should_find_the_detail_sheets_of_a_sheet(@TempDir @NotNull Path folder) throws IOException {
+        try (PackAssets pack = openPack(folder)) {
             DetailSet<SpriteSheet> walker = DetailUtils.loadSpriteSheets(pack, ResourceKey.of("walker"));
             DetailSet<SpriteSheet> plain = DetailUtils.loadSpriteSheets(pack, ResourceKey.of("plain"));
             SpriteSheet detail = walker.getDetail(0);
 
-            Assertions.assertEquals(List.of("walker", "plain", "skewed"), pack.getSpriteSheetIds(), "a detail sheet has no animation set");
             Assertions.assertEquals(1, walker.getDetailCount());
             Assertions.assertEquals(MULTIPLE, walker.getMultiple(0));
             Assertions.assertEquals(FRAME_WIDTH * MULTIPLE, detail.getFrame(1).getWidth());
@@ -106,7 +106,7 @@ final class DetailUtilsTest {
 
     @Test
     void load_tile_graphics_and_load_pictures_should_find_the_detail_versions(@TempDir @NotNull Path folder) throws IOException {
-        try (StandardPack pack = openPack(folder)) {
+        try (PackAssets pack = openPack(folder)) {
             DetailSet<TileGraphics> meadow = DetailUtils.loadTileGraphics(pack, ResourceKey.of("meadow"));
             DetailSet<Picture> cursor = DetailUtils.loadPictures(pack, ResourceKey.of("cursor"));
 

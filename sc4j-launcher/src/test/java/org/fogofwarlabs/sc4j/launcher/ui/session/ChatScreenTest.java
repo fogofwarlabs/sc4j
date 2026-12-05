@@ -10,16 +10,16 @@ import javafx.scene.input.ContextMenuEvent;
 import javafx.scene.text.Text;
 import javafx.scene.text.TextFlow;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.beaconlink.client.firewall.FirewallState;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.LinkConnectivity;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.community.chat.ChatEntryKind;
+import org.fogofwarlabs.sc4j.beaconlink.api.LinkConnectivity;
+import org.fogofwarlabs.sc4j.beaconlink.chat.ChatEntryKind;
+import org.fogofwarlabs.sc4j.install.InstallLayout;
 import org.fogofwarlabs.sc4j.launcher.i18n.LauncherTexts;
 import org.fogofwarlabs.sc4j.launcher.i18n.UiLanguage;
 import org.fogofwarlabs.sc4j.launcher.session.*;
 import org.fogofwarlabs.sc4j.launcher.ui.LauncherFxScenario;
 import org.fogofwarlabs.sc4j.launcher.ui.LauncherShell;
 import org.fogofwarlabs.sc4j.launcher.ui.ThemeUtils;
-import org.fogofwarlabs.sc4j.manifest.install.InstallLayout;
+import org.fogofwarlabs.sc4j.net.nat.firewall.FirewallState;
 import org.fogofwarlabs.sc4j.translate.ProtectedSpan;
 import org.fogofwarlabs.sc4j.translate.Translation;
 import org.fogofwarlabs.sc4j.translate.TranslationStatus;
@@ -298,8 +298,8 @@ final class ChatScreenTest {
                 Assertions.fail("no link is opened");
             }
         };
-        ChatScreen screen = new ChatScreen(shell, texts, RAYNOR.getTaggedName(), session, new Conversations(session), translations, modId -> modId,
-                                           actions);
+        ChatScreen screen = new ChatScreen(shell, texts, modId -> modId,
+                                           RAYNOR.getTaggedName(), session, new Conversations(session), translations, actions);
 
         created.set(screen);
 

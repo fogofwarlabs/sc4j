@@ -1,11 +1,13 @@
 package org.fogofwarlabs.sc4j.beaconlink.overlay;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.base.log.LogLevel;
 import org.fogofwarlabs.sc4j.base.log.Logger;
+import org.fogofwarlabs.sc4j.beaconlink.api.*;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.ProtocolClock;
-import org.fogofwarlabs.sc4j.engine.net.DatagramLink;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.*;
+import org.fogofwarlabs.sc4j.net.DatagramLink;
+import org.fogofwarlabs.sc4j.net.DatagramPorts;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -15,17 +17,13 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Carries datagrams by participant over the channels of a Beacon.Link session ({@link LinkOverlay}). Every channel datagram of the overlay
- * is its port number (one byte) and the port's datagram. A port's receive first takes every datagram the participants' channels hold and
- * queues each at its port ({@value #MAXIMUM_QUEUED_DATAGRAMS} at most per port; more are lost), then returns the port's oldest one. The
- * session's poll maintains the overlay ({@link #maintain()}): a kept participant whose channel closed gets a new one, at most once per
+ * Carries datagrams by participant over the channels of a Beacon.Link session ({@link LinkOverlay}). The participants' channels form one link
+ * by participant, shared by port ({@link DatagramPorts}): every channel datagram of the overlay is its port number (one byte) and the port's
+ * datagram, and a port's receive takes the channels' datagrams in turn and queues those of other ports at their ports. The session's poll
+ * maintains the overlay ({@link #maintain()}): a kept participant whose channel closed gets a new one, at most once per
  * {@value #REOPEN_INTERVAL_MILLIS} ms.
  */
 public final class ChannelOverlay implements LinkOverlay {
-    /**
-     * The most datagrams queued at one port; more are lost like any datagram.
-     */
-    static final int MAXIMUM_QUEUED_DATAGRAMS = 1024;
     /**
      * The shortest time between two opens of a kept participant's channel.
      */
@@ -33,16 +31,84 @@ public final class ChannelOverlay implements LinkOverlay {
 
     private static final @NotNull Logger LOGGER = Logger.of(ChannelOverlay.class);
 
-    private static final int PORT_LENGTH = 1;
-    private static final int PORT_MASK = 0xFF;
+    /**
+     * The participants' channels as one link by participant: a send goes on the target's open channel, a receive takes the next datagram of
+     * the channels in turn.
+     */
+    private final class ChannelLink implements DatagramLink<LinkParticipant> {
+        private int nextChannel;
+
+        private ChannelLink() {
+            this.nextChannel = 0;
+        }
+
+        /**
+         * @return the longest datagram the link carries, in bytes: a channel's payload
+         */
+        @Override
+        public int getMaximumDatagramLength() {
+            return ParticipantChannel.MAXIMUM_PAYLOAD_LENGTH;
+        }
+
+
+        /**
+         * Sends a datagram on the channel to a participant. A datagram to a participant that was not added, whose channel is not open or
+         * whose channel does not take it is dropped, as a datagram link may drop any datagram.
+         *
+         * @param datagram the datagram, read from its position to its limit
+         * @param target   the receiver
+         */
+        @Override
+        public void send(@NotNull ByteBuffer datagram, @NotNull LinkParticipant target) {
+            ParticipantChannel channel = ChannelOverlay.this.channels.get(target);
+
+            if (channel != null && channel.getState() == ChannelState.OPEN) {
+                channel.send(datagram);
+            }
+        }
+
+        /**
+         * Receives the next datagram of the participants' channels, taking the channels in turn.
+         *
+         * @param buffer the buffer that receives the datagram
+         * @return the sender, or {@code null} if no channel holds a datagram
+         */
+        @Override
+        public @Nullable LinkParticipant receive(@NotNull ByteBuffer buffer) {
+            ParticipantChannel[] snapshot = ChannelOverlay.this.channelSnapshot;
+
+            for (int checked = 0; checked < snapshot.length; checked++) {
+                ParticipantChannel channel = snapshot[(this.nextChannel + checked) % snapshot.length];
+
+                if (channel.receive(buffer) != ParticipantChannel.NO_DATAGRAM) {
+                    this.nextChannel = (this.nextChannel + checked + 1) % snapshot.length;
+
+                    return channel.getPeer();
+                }
+            }
+
+            return null;
+        }
+
+        /**
+         * Closes the link: the overlay closes the channels itself.
+         */
+        @Override
+        public void close() {
+        }
+    }
+
 
     private final @NotNull BeaconLinkSession session;
     private final @NotNull ProtocolClock clock;
 
     private final @NotNull Map<@NotNull LinkParticipant, @NotNull ParticipantChannel> channels;
+    private @NotNull ParticipantChannel @NotNull [] channelSnapshot;
+
     private final @NotNull Map<@NotNull LinkParticipant, @NotNull Long> keptOpenMillis;
-    private final @Nullable OverlayPort @NotNull [] ports;
-    private final @NotNull ByteBuffer receiveBuffer;
+
+    private final @NotNull DatagramPorts<LinkParticipant> ports;
+
     private boolean closed;
 
     /**
@@ -55,11 +121,14 @@ public final class ChannelOverlay implements LinkOverlay {
         this.session = session;
         this.clock   = clock;
 
-        this.channels       = new LinkedHashMap<>();
+        this.channels        = new LinkedHashMap<>();
+        this.channelSnapshot = new ParticipantChannel[0];
+
         this.keptOpenMillis = new LinkedHashMap<>();
-        this.ports          = new OverlayPort[MAXIMUM_PORT + 1];
-        this.receiveBuffer  = ByteBuffer.allocate(ParticipantChannel.MAXIMUM_PAYLOAD_LENGTH);
-        this.closed         = false;
+
+        this.ports = new DatagramPorts<>(new ChannelLink());
+
+        this.closed = false;
     }
 
     /**
@@ -112,6 +181,7 @@ public final class ChannelOverlay implements LinkOverlay {
         ParticipantChannel channel = this.session.openChannel(participant);
 
         this.channels.put(participant, channel);
+        this.updateSnapshot();
 
         return channel;
     }
@@ -162,34 +232,27 @@ public final class ChannelOverlay implements LinkOverlay {
 
         if (channel != null) {
             channel.close();
+            this.updateSnapshot();
         }
     }
 
     /**
      * Opens a port: the link sends datagrams of the port to the added participants and receives theirs. A datagram to a participant whose
-     * channel is not open is lost; a datagram is at most {@value #MAXIMUM_DATAGRAM_LENGTH} bytes. Closing the link closes the port.
+     * channel is not open is lost; a datagram is at most the link's maximum length, a channel's payload less the port number. Closing the
+     * link closes the port.
      *
-     * @param port the port number, {@code 0} to {@value #MAXIMUM_PORT}
+     * @param port the port number, {@code 0} to {@value DatagramPorts#MAXIMUM_PORT}
      * @return the port's link
      * @throws IllegalArgumentException if the port number is out of range
      * @throws IllegalStateException    if the port is open already or the overlay is closed
      */
     @Override
     public @NotNull DatagramLink<@NotNull LinkParticipant> openPort(int port) {
-        if (port < 0 || port > MAXIMUM_PORT) {
-            throw Exceptions.newIllegalArgumentException("Invalid overlay port: {0}", port);
+        if (this.closed) {
+            throw Exceptions.newIllegalStateException("The overlay of {0} is closed.", this.getParticipant());
         }
 
-        if (this.closed || this.ports[port] != null) {
-            throw Exceptions.newIllegalStateException("The overlay port {0} of {1} is open already or the overlay is closed.",
-                                                      port, this.getParticipant());
-        }
-
-        OverlayPort opened = new OverlayPort(this, port, MAXIMUM_QUEUED_DATAGRAMS);
-
-        this.ports[port] = opened;
-
-        return opened;
+        return this.ports.open(port);
     }
 
     /**
@@ -218,66 +281,16 @@ public final class ChannelOverlay implements LinkOverlay {
 
             try {
                 this.channels.put(participant, this.session.openChannel(participant));
-                LOGGER.info("BEACON.LINK: reopened the channel to {0} ({1})", participant,
-                            failure == null ? "closed" : failure.getDescription());
+                this.updateSnapshot();
+                LOGGER.info("BEACON.LINK: reopened the channel to {0} ({1})", participant, failure == null ? "closed" : failure);
             } catch (IllegalStateException exception) {
                 LOGGER.exception(LogLevel.WARNING, exception, "Failed to reopen the channel to {0}.", participant);
             }
         }
     }
 
-    /**
-     * Sends a datagram of a port on the channel to a participant. A datagram to a participant that was not added, whose channel is not open
-     * or whose channel does not take it is dropped, as a datagram link may drop any datagram.
-     *
-     * @param port     the port number
-     * @param datagram the datagram, read from its position to its limit
-     * @param target   the receiver
-     */
-    void send(int port, @NotNull ByteBuffer datagram, @NotNull LinkParticipant target) {
-        ParticipantChannel channel = this.channels.get(target);
-
-        if (channel == null || channel.getState() != ChannelState.OPEN) {
-            return;
-        }
-
-        ByteBuffer payload = ByteBuffer.allocate(PORT_LENGTH + datagram.remaining());
-
-        payload.put((byte) port).put(datagram).flip();
-        channel.send(payload);
-    }
-
-    /**
-     * Takes every datagram the participants' channels hold and queues each at its port; a datagram of a port that is not open is dropped.
-     */
-    void receiveChannelDatagrams() {
-        ByteBuffer buffer = this.receiveBuffer;
-
-        for (Map.Entry<LinkParticipant, ParticipantChannel> entry : this.channels.entrySet()) {
-            ParticipantChannel channel = entry.getValue();
-            int length = channel.receive(buffer.clear());
-
-            while (length != ParticipantChannel.NO_DATAGRAM) {
-                OverlayPort port = length < PORT_LENGTH ? null : this.ports[buffer.get(0) & PORT_MASK];
-
-                if (port != null) {
-                    port.queue(entry.getKey(), buffer.array(), PORT_LENGTH, buffer.position() - PORT_LENGTH);
-                }
-
-                length = channel.receive(buffer.clear());
-            }
-        }
-    }
-
-    /**
-     * Called when a port's link is closed: the port takes no more datagrams.
-     *
-     * @param port the closed port
-     */
-    void onPortClosed(@NotNull OverlayPort port) {
-        if (this.ports[port.getNumber()] == port) {
-            this.ports[port.getNumber()] = null;
-        }
+    private void updateSnapshot() {
+        this.channelSnapshot = this.channels.values().toArray(ParticipantChannel[]::new);
     }
 
     /**
@@ -291,11 +304,9 @@ public final class ChannelOverlay implements LinkOverlay {
 
         this.closed = true;
 
-        for (OverlayPort port : this.ports) {
-            if (port != null) {
-                port.close();
-            }
-        }
+        IgnoreException.execute(
+                this.ports::close
+        );
 
         for (ParticipantChannel channel : List.copyOf(this.channels.values())) {
             channel.close();
@@ -303,5 +314,6 @@ public final class ChannelOverlay implements LinkOverlay {
 
         this.channels.clear();
         this.keptOpenMillis.clear();
+        this.updateSnapshot();
     }
 }

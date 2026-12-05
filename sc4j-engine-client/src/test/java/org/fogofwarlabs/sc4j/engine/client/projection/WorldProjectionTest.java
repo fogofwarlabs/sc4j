@@ -1,5 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.client.projection;
 
+import org.fogofwarlabs.sc4j.engine.movement.Direction;
+import org.fogofwarlabs.sc4j.engine.movement.DirectionResolution;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -22,6 +24,13 @@ final class WorldProjectionTest {
     private static final int DOWN_LEFT = 160;
     private static final int UP_LEFT = 224;
     private static final int UP_RIGHT = 32;
+    private static final int DIRECTION_COUNT = 256;
+    private static final @NotNull DirectionResolution DIRECTIONS = new DirectionResolution(DIRECTION_COUNT);
+    private static final @NotNull DirectionResolution EIGHT_DIRECTIONS = new DirectionResolution(8);
+
+    private static int turn(@NotNull WorldProjection projection, int step) {
+        return projection.toScreenDirection(DIRECTIONS.get(step)).getStep();
+    }
 
     private static void assertRoundTrip(@NotNull WorldProjection projection) {
         for (int worldY = -MAP_SIZE; worldY <= MAP_SIZE; worldY += STEP) {
@@ -53,8 +62,8 @@ final class WorldProjectionTest {
 
         Assertions.assertArrayEquals(new float[]{1, 2, 3, 2, 3, 4, 1, 4}, corners);
 
-        for (int direction = 0; direction < WorldProjection.DIRECTION_COUNT; direction++) {
-            Assertions.assertEquals(direction, projection.toScreenDirection(direction));
+        for (int direction = 0; direction < DIRECTION_COUNT; direction++) {
+            Assertions.assertSame(DIRECTIONS.get(direction), projection.toScreenDirection(DIRECTIONS.get(direction)));
         }
     }
 
@@ -104,12 +113,16 @@ final class WorldProjectionTest {
         Assertions.assertEquals(TILE_WIDTH, projection.getTileWidth());
         Assertions.assertEquals(TILE_HEIGHT, projection.getTileHeight());
 
-        Assertions.assertEquals(RIGHT, projection.toScreenDirection(UP_RIGHT), "world up-right shows to the right");
-        Assertions.assertEquals(DOWN, projection.toScreenDirection(DOWN_RIGHT), "world down-right shows downward");
-        Assertions.assertEquals(LEFT, projection.toScreenDirection(DOWN_LEFT), "world down-left shows to the left");
-        Assertions.assertEquals(0, projection.toScreenDirection(UP_LEFT), "world up-left shows upward");
-        Assertions.assertTrue(projection.toScreenDirection(0) > 0 && projection.toScreenDirection(0) < RIGHT, "world up shows up-right");
-        Assertions.assertTrue(projection.toScreenDirection(RIGHT) > RIGHT && projection.toScreenDirection(RIGHT) < DOWN,
-                              "world right shows down-right");
+        Assertions.assertEquals(RIGHT, turn(projection, UP_RIGHT), "world up-right shows to the right");
+        Assertions.assertEquals(DOWN, turn(projection, DOWN_RIGHT), "world down-right shows downward");
+        Assertions.assertEquals(LEFT, turn(projection, DOWN_LEFT), "world down-left shows to the left");
+        Assertions.assertEquals(0, turn(projection, UP_LEFT), "world up-left shows upward");
+        Assertions.assertTrue(turn(projection, 0) > 0 && turn(projection, 0) < RIGHT, "world up shows up-right");
+        Assertions.assertTrue(turn(projection, RIGHT) > RIGHT && turn(projection, RIGHT) < DOWN, "world right shows down-right");
+
+        Direction eighth = projection.toScreenDirection(EIGHT_DIRECTIONS.get(1));
+
+        Assertions.assertSame(EIGHT_DIRECTIONS, eighth.getResolution(), "a heading keeps its own resolution");
+        Assertions.assertEquals(2, eighth.getStep(), "world up-right of eight facings shows to the right");
     }
 }

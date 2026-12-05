@@ -17,8 +17,10 @@ public final class LearnedPeer {
     public static final long NEVER_ANSWERED = 0L;
 
     private final @NotNull NodeEndpoint endpoint;
+
     private final long firstSeenMillis;
     private final long lastSuccessMillis;
+
     private final int failedStarts;
 
     /**
@@ -30,10 +32,12 @@ public final class LearnedPeer {
      * @param failedStarts      the starts in a row in which the peer was tried and did not answer
      */
     LearnedPeer(@NotNull NodeEndpoint endpoint, long firstSeenMillis, long lastSuccessMillis, int failedStarts) {
-        this.endpoint          = endpoint;
+        this.endpoint = endpoint;
+
         this.firstSeenMillis   = firstSeenMillis;
         this.lastSuccessMillis = lastSuccessMillis;
-        this.failedStarts      = failedStarts;
+
+        this.failedStarts = failedStarts;
     }
 
     /**

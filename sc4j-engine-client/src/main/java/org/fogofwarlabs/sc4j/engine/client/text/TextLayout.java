@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.client.text;
 
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
-import org.fogofwarlabs.sc4j.engine.resource.dialog.TextAlignment;
+import org.fogofwarlabs.sc4j.engine.client.ui.TextAlignment;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;

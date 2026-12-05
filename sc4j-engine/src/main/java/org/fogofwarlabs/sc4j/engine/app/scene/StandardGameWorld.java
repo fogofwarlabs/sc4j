@@ -1,0 +1,80 @@
+package org.fogofwarlabs.sc4j.engine.app.scene;
+
+import org.fogofwarlabs.sc4j.engine.client.projection.SquareProjection;
+import org.fogofwarlabs.sc4j.engine.client.projection.WorldProjection;
+import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
+import org.fogofwarlabs.sc4j.engine.client.view.GameView;
+import org.fogofwarlabs.sc4j.engine.client.world.layer.TerrainColors;
+import org.fogofwarlabs.sc4j.engine.client.world.layer.TerrainLayer;
+import org.fogofwarlabs.sc4j.engine.client.world.layer.UnitLayer;
+import org.fogofwarlabs.sc4j.engine.client.world.layer.WorldLayer;
+import org.jetbrains.annotations.NotNull;
+
+/**
+ * Shows a game's world without pictures, the engine default {@link GameWorld}: the world from above ({@link SquareProjection}), the terrain in
+ * the default terrain colours ({@link TerrainLayer}) and the units as footprints ({@link UnitLayer}). It uploads nothing; closing it stops the
+ * terrain layer hearing the game's terrain.
+ */
+public final class StandardGameWorld implements GameWorld {
+    private final @NotNull WorldProjection projection;
+    private final @NotNull TerrainColors terrainColors;
+
+    private final @NotNull TerrainLayer terrainLayer;
+    private final @NotNull WorldLayer unitLayer;
+
+    /**
+     * Creates a {@link StandardGameWorld} instance.
+     *
+     * @param canvas the canvas the layers draw on
+     * @param view   the view of the shown game
+     */
+    public StandardGameWorld(@NotNull Canvas canvas, @NotNull GameView view) {
+        TerrainColors colors = new TerrainColors();
+
+        this.projection    = new SquareProjection();
+        this.terrainColors = colors;
+
+        this.terrainLayer = new TerrainLayer(canvas, view, colors);
+        this.unitLayer    = new UnitLayer(canvas, view);
+    }
+
+    /**
+     * @return the projection of the world view and the minimap
+     */
+    @Override
+    public @NotNull WorldProjection getProjection() {
+        return this.projection;
+    }
+
+    /**
+     * @return the terrain colours of the minimap
+     */
+    @Override
+    public @NotNull TerrainColors getTerrainColors() {
+        return this.terrainColors;
+    }
+
+    /**
+     * @return the terrain layer of the world view, drawn first
+     */
+    @Override
+    public @NotNull WorldLayer getTerrainLayer() {
+        return this.terrainLayer;
+    }
+
+    /**
+     * @return the unit layer of the world view, drawn over the terrain
+     */
+    @Override
+    public @NotNull WorldLayer getUnitLayer() {
+        return this.unitLayer;
+    }
+
+    /**
+     * Disposes resources: releases what the layers uploaded. The colour layers upload nothing; the terrain layer stops hearing the terrain.
+     */
+    @Override
+    public void close() {
+        this.terrainLayer.close();
+    }
+}

@@ -200,7 +200,7 @@ final class TranslationServiceTest {
             }
 
             CompletableFuture<Translation> batch = service.translate(new TranslationRequest.Builder("batch text", Locale.KOREAN)
-                                                                             .setPriority(TranslationPriority.BATCH)
+                                                                             .setPriority(TranslationPriority.BACKGROUND)
                                                                              .build());
             CompletableFuture<Translation> chat = service.translate(new TranslationRequest.Builder("chat text", Locale.KOREAN).build());
 
@@ -228,9 +228,10 @@ final class TranslationServiceTest {
 
             CompletableFuture<Translation> alpha = service.translate(new TranslationRequest.Builder("alpha text", Locale.KOREAN).build());
             CompletableFuture<Translation> gamma = service.translate(new TranslationRequest.Builder("gamma text", Locale.KOREAN)
-                                                                             .setPriority(TranslationPriority.BATCH)
+                                                                             .setPriority(TranslationPriority.BACKGROUND)
                                                                              .build());
-            CompletableFuture<Translation> beta = service.translate(new TranslationRequest.Builder("beta text. Second one.", Locale.JAPANESE).build());
+            CompletableFuture<Translation> beta = service.translate(new TranslationRequest.Builder("beta text. Second one.", Locale.JAPANESE)
+                                                                            .build());
 
             blocker.countDown();
             CompletableFuture.allOf(first, alpha, gamma, beta).get(WAIT_SECONDS, TimeUnit.SECONDS);

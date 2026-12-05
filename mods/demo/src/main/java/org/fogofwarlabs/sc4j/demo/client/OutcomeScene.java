@@ -1,9 +1,12 @@
 package org.fogofwarlabs.sc4j.demo.client;
 
-import org.fogofwarlabs.sc4j.engine.client.game.GameTimeUtils;
+import org.fogofwarlabs.sc4j.demo.rules.DemoRules;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
-import org.fogofwarlabs.sc4j.engine.content.faction.Faction;
-import org.fogofwarlabs.sc4j.engine.trigger.PlayerOutcome;
+import org.fogofwarlabs.sc4j.engine.client.ui.Label;
+import org.fogofwarlabs.sc4j.engine.client.ui.LayerController;
+import org.fogofwarlabs.sc4j.engine.content.type.Faction;
+import org.fogofwarlabs.sc4j.engine.game.GameTimeUtils;
+import org.fogofwarlabs.sc4j.engine.game.PlayerOutcome;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -43,33 +46,39 @@ public final class OutcomeScene extends DemoMenuScene {
     private static final float HALF = 2;
 
     private final @NotNull MainMenuScene menu;
+
     private final @NotNull PlayerOutcome outcome;
     private final @Nullable Faction faction;
+
     private final @NotNull String game;
-    private final long loops;
+    private final int gameTime;
+
     private final @NotNull String replay;
 
     /**
      * Creates an {@link OutcomeScene} instance.
      *
-     * @param demo    the demo's shared services
-     * @param menu    the main menu the continue button returns to
-     * @param outcome the person's outcome
-     * @param faction the person's faction, whose emblem shows, or {@code null} for none
-     * @param game    the game's description
-     * @param loops   the game loops the game ran
-     * @param replay  the stored replay's file name, or an empty text when none was stored
+     * @param demo     the demo's shared services
+     * @param menu     the main menu the continue button returns to
+     * @param outcome  the person's outcome
+     * @param faction  the person's faction, whose emblem shows, or {@code null} for none
+     * @param game     the game's description
+     * @param gameTime the game time in ticks the game ran
+     * @param replay   the stored replay's file name, or an empty text when none was stored
      */
     public OutcomeScene(@NotNull DemoClient demo, @NotNull MainMenuScene menu, @NotNull PlayerOutcome outcome, @Nullable Faction faction,
-                        @NotNull String game, long loops, @NotNull String replay) {
+                        @NotNull String game, int gameTime, @NotNull String replay) {
         super(demo, DIALOG);
 
-        this.menu    = menu;
+        this.menu = menu;
+
         this.outcome = outcome;
         this.faction = faction;
-        this.game    = game;
-        this.loops   = loops;
-        this.replay  = replay;
+
+        this.game     = game;
+        this.gameTime = gameTime;
+
+        this.replay = replay;
     }
 
     /**
@@ -80,27 +89,37 @@ public final class OutcomeScene extends DemoMenuScene {
     }
 
     /**
-     * Called when the scene opened and its dialog is built: fills the dialog's controls. The default fills nothing.
+     * Called when the scene opened and its dialog is built: fills the dialog's controls and binds their handlers in its controller
+     * ({@link #getController}). The default does nothing.
      * <p>
-     * Shows the outcome, the game, its length and the replay.
+     * Shows the outcome, the game, its length and the replay; continue returns to the main menu.
      */
     @Override
     protected void onOpened() {
-        this.requireControl(TITLE_ID).setText(this.outcome == PlayerOutcome.VICTORY ? "Victory" : "Defeat");
-        this.requireControl(GAME_ID).setText(this.game);
-        this.requireControl(LENGTH_ID).setText("Game time " + GameTimeUtils.format(this.loops, DemoGameScene.LOOP_MILLISECONDS));
-        this.requireControl(REPLAY_ID).setText(this.replay.isEmpty() ? "No replay stored." : "Replay: " + this.replay);
+        LayerController controller = this.getController();
+        String title = this.outcome == PlayerOutcome.VICTORY ? "Victory" : this.outcome == PlayerOutcome.DRAW ? "Draw" : "Defeat";
+
+        controller.get(TITLE_ID, Label.class).setText(title);
+        controller.get(GAME_ID, Label.class).setText(this.game);
+        controller.get(LENGTH_ID, Label.class).setText("Game time " + GameTimeUtils.format(this.gameTime, DemoRules.TICK_RATE));
+        controller.get(REPLAY_ID, Label.class).setText(this.replay.isEmpty() ? "No replay stored." : "Replay: " + this.replay);
+
+        controller.bind(CONTINUE_ID).onActivated(button -> this.menu.show());
     }
 
     /**
      * Returns the screen picture under the dialog. The default is the menu background.
      * <p>
-     * A victory shows the victory backdrop, a defeat the defeat backdrop.
+     * A victory shows the victory backdrop, a defeat the defeat backdrop and a draw the menu background.
      *
      * @return the pack id of the picture
      */
     @Override
     protected @NotNull String getScreenPicture() {
+        if (this.outcome == PlayerOutcome.DRAW) {
+            return super.getScreenPicture();
+        }
+
         return this.outcome == PlayerOutcome.VICTORY ? DemoSkin.VICTORY_BACKDROP : DemoSkin.DEFEAT_BACKDROP;
     }
 
@@ -122,19 +141,5 @@ public final class OutcomeScene extends DemoMenuScene {
         float size = Math.min(EMBLEM_SIZE, top - EMBLEM_GAP * HALF);
 
         this.getDemo().getSkin().drawEmblem(surface, this.faction, left + width / HALF, top - EMBLEM_GAP - size / HALF, size);
-    }
-
-    /**
-     * Called when a control of the dialog is activated.
-     * <p>
-     * Continue returns to the main menu.
-     *
-     * @param id the id of the activated control
-     */
-    @Override
-    protected void onActivated(int id) {
-        if (id == CONTINUE_ID) {
-            this.menu.show();
-        }
     }
 }

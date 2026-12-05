@@ -11,9 +11,9 @@ import org.fogofwarlabs.sc4j.beaconlink.protocol.identity.IdentityKeyPair;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.identity.PeerId;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.identity.PlayerStamp;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.message.*;
+import org.fogofwarlabs.sc4j.beaconlink.protocol.room.AdvertisedRoomBody;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.room.ModFingerprint;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.room.RoomAdvertisement;
-import org.fogofwarlabs.sc4j.beaconlink.protocol.room.RoomDescription;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.test.ManualProtocolClock;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.topic.TopicKey;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.topic.TopicKind;
@@ -92,7 +92,7 @@ final class MeshPeerTest {
 
     private @NotNull RoomAdvertisement createRoom(@NotNull IdentityKeyPair host, long number, long sequence, long lifetimeMillis,
                                                   @NotNull ModFingerprint fingerprint) {
-        RoomDescription description = new RoomDescription(fingerprint, "Room " + number, "Ashen Ford", 1, CAPACITY);
+        AdvertisedRoomBody description = new AdvertisedRoomBody(fingerprint, "Room " + number, "Ashen Ford", 1, CAPACITY);
         long expiry = this.scenario.getClock().getEpochMillis() + lifetimeMillis;
 
         return RoomAdvertisement.signPublication(host, PeerScenario.DEFAULT_CONNECTION, TOPIC, number, sequence, expiry,
@@ -751,11 +751,11 @@ final class MeshPeerTest {
         long nowMillis = node.getClock().getEpochMillis();
         RoomAdvertisement room = RoomAdvertisement.signPublication(keyPair, PeerScenario.DEFAULT_CONNECTION, TOPIC, 1L, 1L,
                                                                    nowMillis + ROOM_LIFETIME_MILLIS,
-                                                                   new RoomDescription(FINGERPRINT, "Room", "Map", 1, CAPACITY),
+                                                                   new AdvertisedRoomBody(FINGERPRINT, "Room", "Map", 1, CAPACITY),
                                                                    List.of(), null);
         RoomAdvertisement withdrawal = RoomAdvertisement.signWithdrawal(keyPair, PeerScenario.DEFAULT_CONNECTION, TOPIC, 1L, 2L,
                                                                         room.getExpiryMillis(),
-                                                                        new RoomDescription(FINGERPRINT, "Room", "Map", 1, CAPACITY),
+                                                                        new AdvertisedRoomBody(FINGERPRINT, "Room", "Map", 1, CAPACITY),
                                                                         List.of());
         ChatLineRecord line = ChatLineRecord.sign(keyPair, new PlayerStamp(keyPair.getPublicKey(), "player", 1L), CHANNEL, 1L,
                                                   nowMillis, false, "hello");
@@ -793,7 +793,7 @@ final class MeshPeerTest {
         PeerContact contact = new PeerContact(sender.getKey(), sender.getCard().getProofNonce(), sender.getAddress());
         RoomAdvertisement room = RoomAdvertisement.signPublication(sender.getKeyPair(), PeerScenario.DEFAULT_CONNECTION, TOPIC, 1L, 1L,
                                                                    node.getClock().getEpochMillis() + ROOM_LIFETIME_MILLIS,
-                                                                   new RoomDescription(FINGERPRINT, "Room", "Map", 1, CAPACITY),
+                                                                   new AdvertisedRoomBody(FINGERPRINT, "Room", "Map", 1, CAPACITY),
                                                                    List.of(), null);
 
         return List.of(new HelloMessage(sender.getCard(), HelloMessage.ROUTING_CAPABILITY, "fuzz"),

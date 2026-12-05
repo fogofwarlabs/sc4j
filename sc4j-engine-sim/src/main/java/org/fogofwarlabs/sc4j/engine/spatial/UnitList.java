@@ -5,19 +5,21 @@ import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.Arrays;
+
 /**
- * Collects the units a query returns, in the order the query found them. The caller creates one list with a fixed
- * capacity and passes it to every query, which clears it first; a query allocates nothing. Units beyond the capacity are
- * not collected.
+ * Collects the units a query returns, in the order the query found them. The caller creates one list with a capacity and passes it to every
+ * query, which clears it first; a query allocates nothing. Units beyond the capacity are not collected. A caller whose list holds every unit of a
+ * growable pool raises the capacity when the pool grows ({@link #ensureCapacity}).
  */
 public final class UnitList {
     // Only the slots below the size hold collected units; the others are null until a query first fills them.
-    private final @Nullable Unit @NotNull [] units;
+    private @Nullable Unit @NotNull [] units;
 
     private int size;
 
     /**
-     * Creates an empty {@link UnitList} instance.
+     * Creates a {@link UnitList} instance without units.
      *
      * @param capacity the largest number of units a query collects, at least {@code 1}
      * @throws IllegalArgumentException if the capacity is below {@code 1}
@@ -75,6 +77,17 @@ public final class UnitList {
         return this.units[position];
     }
 
+
+    /**
+     * Raises the capacity to at least a number of units, keeping the collected units; a list of that capacity or more is left as it is.
+     *
+     * @param capacity the smallest capacity afterwards
+     */
+    public void ensureCapacity(int capacity) {
+        if (capacity > this.units.length) {
+            this.units = Arrays.copyOf(this.units, capacity);
+        }
+    }
 
     /**
      * Collects a unit after the collected ones.

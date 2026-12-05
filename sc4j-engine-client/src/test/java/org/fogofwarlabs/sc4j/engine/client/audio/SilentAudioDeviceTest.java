@@ -5,7 +5,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
- * Tests that the silent device's voices play for the length of their samples on its clock, loop until stopped and process queues in order.
+ * Tests that the silent device's voices play for the length of their samples on its clock, loop until stopped and play stream clips in order.
  */
 final class SilentAudioDeviceTest {
     private static final int SAMPLE_RATE = 1000;
@@ -46,30 +46,39 @@ final class SilentAudioDeviceTest {
     }
 
     @Test
-    void queue_plays_buffers_in_order_and_ends_after_last() {
+    void stream_voice_plays_clips_in_order_and_ends_after_last() {
         long[] time = {0L};
 
         try (SilentAudioDevice device = new SilentAudioDevice(() -> time[0])) {
-            AudioVoice voice = device.createVoice();
+            StreamVoice voice = device.createStreamVoice();
 
-            voice.queueBuffer(device.createBuffer(new SoundClip(SAMPLE_RATE, 2, new short[FRAMES * 2])));
-            voice.queueBuffer(device.createBuffer(new SoundClip(SAMPLE_RATE, 2, new short[FRAMES * 2])));
+            voice.queue(new SoundClip(SAMPLE_RATE, 2, new short[FRAMES * 2]));
+            voice.queue(new SoundClip(SAMPLE_RATE, 2, new short[FRAMES * 2]));
             voice.start();
             time[0] = CLIP_NANOSECONDS;
 
-            Assertions.assertEquals(2, voice.getQueuedBufferCount());
-            Assertions.assertEquals(1, voice.getProcessedBufferCount());
+            Assertions.assertEquals(1, voice.getPendingClipCount());
             Assertions.assertTrue(voice.isPlaying());
 
-            voice.unqueueBuffer().release();
             time[0] = CLIP_NANOSECONDS * 2;
 
-            Assertions.assertEquals(1, voice.getProcessedBufferCount());
-            Assertions.assertFalse(voice.isPlaying(), "the queue ended after its last buffer");
-            Assertions.assertThrows(IllegalStateException.class, () -> {
-                voice.unqueueBuffer();
-                voice.unqueueBuffer();
-            });
+            Assertions.assertEquals(0, voice.getPendingClipCount());
+            Assertions.assertFalse(voice.isPlaying(), "the queue ended after its last clip");
+
+            voice.queue(new SoundClip(SAMPLE_RATE, 2, new short[FRAMES * 2]));
+
+            Assertions.assertFalse(voice.isPlaying(), "a clip queued after the queue ran dry waits for the next start");
+
+            voice.start();
+            time[0] = CLIP_NANOSECONDS * 3 - STEP_NANOSECONDS;
+
+            Assertions.assertTrue(voice.isPlaying());
+
+            voice.stop();
+
+            Assertions.assertEquals(0, voice.getPendingClipCount());
+
+            voice.release();
         }
     }
 
@@ -80,6 +89,7 @@ final class SilentAudioDeviceTest {
         device.close();
 
         Assertions.assertThrows(IllegalStateException.class, device::createVoice);
+        Assertions.assertThrows(IllegalStateException.class, device::createStreamVoice);
         Assertions.assertThrows(IllegalStateException.class, () -> device.createBuffer(new SoundClip(SAMPLE_RATE, 1, new short[1])));
     }
 }

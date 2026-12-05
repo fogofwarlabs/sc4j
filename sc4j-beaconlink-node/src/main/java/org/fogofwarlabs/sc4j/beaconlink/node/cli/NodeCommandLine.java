@@ -153,13 +153,17 @@ public final class NodeCommandLine {
 
 
     private final boolean help;
+
     private final @Nullable Path state;
+
     private final @Nullable InetSocketAddress bind;
     private final @NotNull List<@NotNull ConfiguredNode> peers;
 
     private NodeCommandLine(boolean help, @Nullable Path state, @Nullable InetSocketAddress bind, @NotNull List<@NotNull ConfiguredNode> peers) {
-        this.help  = help;
+        this.help = help;
+
         this.state = state;
+
         this.bind  = bind;
         this.peers = List.copyOf(peers);
     }

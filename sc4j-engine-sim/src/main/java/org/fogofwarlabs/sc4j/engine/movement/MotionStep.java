@@ -1,24 +1,27 @@
 package org.fogofwarlabs.sc4j.engine.movement;
 
+import org.fogofwarlabs.sc4j.engine.math.FixedPointUtils;
+import org.jetbrains.annotations.NotNull;
+
 /**
  * Receives the prospective values of one movement step ({@link MotionModel#update}): the position the object would reach, its speed,
  * whether the step starts or stops its walking animation, and its movement flags before and after the step. The movement implementation
  * decides whether and how the step is committed.
  * <p>
- * Positions are map pixels; exact positions and the speed are fixed-point values ({@link MotionModel#FRACTION_BITS}).
+ * Positions are world units; exact positions and the speed are fixed-point values ({@link FixedPointUtils#FRACTION_BITS}).
  */
 public interface MotionStep {
     /**
      * Sets the prospective horizontal position.
      *
-     * @param positionX the position in pixels
+     * @param positionX the position in world units
      */
     void setPositionX(int positionX);
 
     /**
      * Sets the prospective vertical position.
      *
-     * @param positionY the position in pixels
+     * @param positionY the position in world units
      */
     void setPositionY(int positionY);
 
@@ -70,14 +73,14 @@ public interface MotionStep {
     /**
      * Sets the movement flags before the step.
      *
-     * @param movementFlags the flags ({@link MovementFlags})
+     * @param movementFlags the flags
      */
-    void setPreMovementFlags(int movementFlags);
+    void setPreMovementFlags(@NotNull MovementFlags movementFlags);
 
     /**
      * Sets the movement flags after the step, applied when the step is committed.
      *
-     * @param movementFlags the flags ({@link MovementFlags})
+     * @param movementFlags the flags
      */
-    void setPostMovementFlags(int movementFlags);
+    void setPostMovementFlags(@NotNull MovementFlags movementFlags);
 }

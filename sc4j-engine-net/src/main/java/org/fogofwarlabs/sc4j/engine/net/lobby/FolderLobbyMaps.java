@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.net.lobby;
 
 import org.fogofwarlabs.sc4j.engine.game.MapReference;
+import org.fogofwarlabs.sc4j.engine.map.storage.MapFolders;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -14,10 +15,10 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * Gives a {@link NetworkLobby} the maps of the {@link MapFolders} of a mod, the engine's default {@link LobbyMaps}: a map is any file in the
- * read folders whose contents have the reference's digest, whatever the file's name, and a received map is saved in the save folder under the
- * reference's name and the mod's map file extension ({@link MapFolders#saveFile}). A mod's storage gives its default folders
- * ({@code ModStorage.getMapFolders()}).
+ * Gives a lobby the maps of the {@link MapFolders} of a mod, the engine's default {@link LobbyMaps}: a map is any file in the read folders whose
+ * contents have the reference's digest, whatever the file's name, and a received map is saved in the save folder under the reference's name and the
+ * mod's map file extension ({@link MapFolders#saveFile}). The engine's mod context gives a mod's default folders
+ * ({@code ModContext.createMapFolders()}).
  * <p>
  * The digest of a file is kept while the file keeps its size and modification time, so a check reads only new or changed files. The lobby
  * calls it on the thread that polls the lobby; it is not thread-safe.

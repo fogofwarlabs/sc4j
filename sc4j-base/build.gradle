@@ -3,8 +3,28 @@ plugins {
     id 'org.fogofwarlabs.sc4j.java'
 }
 
-// The dependency-free generic base of the engine and the mods: exceptions, logging, binary and JSON helpers and small
+// The dependency-free generic base of the engine and the mods: exceptions, logging, binary and JSON helpers, digests, versions and small
 // generic utilities. It uses the JDK and the JetBrains annotations only.
 dependencies {
     api 'org.jetbrains:annotations:23.0.0'
+}
+
+// The SC4J version (gradle.properties) as the resource that gives Sc4jVersion.CURRENT.
+def sc4jVersionText = 'version=' + version + '\n'
+def sc4jVersionResources = layout.buildDirectory.dir('generated/sc4j-version')
+def writeSc4jVersion = tasks.register('writeSc4jVersion') {
+    description = 'Writes the SC4J version into the resources of the base module.'
+    inputs.property('sc4jVersionText', sc4jVersionText)
+    outputs.dir(sc4jVersionResources)
+    doLast {
+        def folder = sc4jVersionResources.get().dir('org/fogofwarlabs/sc4j/base/version').asFile
+        project.delete(sc4jVersionResources)
+        folder.mkdirs()
+        new File(folder, 'sc4j-version.properties').setText(sc4jVersionText, 'UTF-8')
+    }
+}
+sourceSets.main.resources.srcDir(writeSc4jVersion)
+
+tasks.withType(Test).configureEach {
+    systemProperty 'sc4j.version', version.toString()
 }

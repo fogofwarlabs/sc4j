@@ -12,6 +12,7 @@ import org.jetbrains.annotations.Nullable;
 public final class ValidationProblem {
     private final @NotNull ProblemCode code;
     private final @NotNull String subject;
+
     private final @NotNull String text;
     private final @Nullable LocalizedText message;
 
@@ -26,6 +27,7 @@ public final class ValidationProblem {
     public ValidationProblem(@NotNull ProblemCode code, @NotNull String subject, @NotNull String text, @Nullable LocalizedText message) {
         this.code    = code;
         this.subject = subject;
+
         this.text    = text;
         this.message = message;
     }

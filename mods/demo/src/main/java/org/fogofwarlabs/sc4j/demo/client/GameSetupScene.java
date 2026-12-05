@@ -1,8 +1,9 @@
 package org.fogofwarlabs.sc4j.demo.client;
 
-import org.fogofwarlabs.sc4j.engine.client.dialog.ComboBox;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
-import org.fogofwarlabs.sc4j.engine.content.faction.Faction;
+import org.fogofwarlabs.sc4j.engine.client.ui.ComboBox;
+import org.fogofwarlabs.sc4j.engine.client.ui.LayerController;
+import org.fogofwarlabs.sc4j.engine.content.type.Faction;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
 import org.fogofwarlabs.sc4j.engine.game.MapReference;
 import org.jetbrains.annotations.NotNull;
@@ -70,19 +71,22 @@ public final class GameSetupScene extends DemoMenuScene {
     public @NotNull GameSetup createSetup() {
         DemoClient demo = this.getDemo();
         List<MapReference> maps = demo.getMaps().getReferences();
-        MapReference map = maps.get(Math.max(0, this.requireComboBox(MAP_ID).getSelection()));
+        MapReference map = maps.get(Math.max(0, this.getController().get(MAP_ID, ComboBox.class).getSelection()));
 
         return demo.getGames().createPersonSetup(map, this.findFaction(FACTION_ID), this.findFaction(OPPONENT_FACTION_ID),
                                                  demo.getClient().getTime());
     }
 
     /**
-     * Called when the scene opened and its dialog is built: fills the dialog's controls. The default fills nothing.
+     * Called when the scene opened and its dialog is built: fills the dialog's controls and binds their handlers in its controller
+     * ({@link #getController}). The default does nothing.
      * <p>
-     * Lists the maps, the factions and the computer slot; the person plays the first faction, the computer the second.
+     * Lists the maps, the factions and the computer slot; the person plays the first faction, the computer the second. Start shows the loading
+     * screen of the person's faction, then the game of the shown setup; back returns to the main menu.
      */
     @Override
     protected void onOpened() {
+        LayerController controller = this.getController();
         List<String> maps = new ArrayList<>();
         List<String> factions = new ArrayList<>();
 
@@ -98,6 +102,9 @@ public final class GameSetupScene extends DemoMenuScene {
         this.fill(FACTION_ID, factions, 0);
         this.fill(SLOT_ID, List.of(COMPUTER), 0);
         this.fill(OPPONENT_FACTION_ID, factions, factions.size() > 1 ? 1 : 0);
+
+        controller.bind(START_ID).onActivated(button -> this.start());
+        controller.bind(BACK_ID).onActivated(button -> this.menu.show());
     }
 
     /**
@@ -117,38 +124,22 @@ public final class GameSetupScene extends DemoMenuScene {
         this.drawEmblemsBeside(surface, left, top, width, height, this.findFaction(FACTION_ID), this.findFaction(OPPONENT_FACTION_ID));
     }
 
-    /**
-     * Called when a control of the dialog is activated.
-     * <p>
-     * Start shows the loading screen of the person's faction, then the game of the shown setup; back returns to the main menu.
-     *
-     * @param id the id of the activated control
-     */
-    @Override
-    protected void onActivated(int id) {
-        if (id == START_ID) {
-            DemoClient demo = this.getDemo();
-            GameSetup setup = this.createSetup();
+    private void start() {
+        DemoClient demo = this.getDemo();
+        GameSetup setup = this.createSetup();
 
-            demo.getClient().getScenes().replace(new LoadingScene(demo, this.findFaction(FACTION_ID), demo.describe(setup),
-                                                                  new DemoGameScene(demo, this.menu, setup)));
-        } else if (id == BACK_ID) {
-            this.menu.show();
-        }
+        demo.getClient().getScenes().replace(new LoadingScene(demo, this.findFaction(FACTION_ID), demo.describe(setup),
+                                                              new DemoGameScene(demo, this.menu, setup)));
     }
 
     private @NotNull Faction findFaction(int id) {
-        return this.getDemo().getContent().getFactions().get(Math.max(0, this.requireComboBox(id).getSelection()));
+        return this.getDemo().getContent().getFactions().get(Math.max(0, this.getController().get(id, ComboBox.class).getSelection()));
     }
 
     private void fill(int id, @NotNull List<@NotNull String> entries, int selection) {
-        ComboBox box = this.requireComboBox(id);
+        ComboBox box = this.getController().get(id, ComboBox.class);
 
         box.setEntries(entries);
         box.setSelection(selection);
-    }
-
-    private @NotNull ComboBox requireComboBox(int id) {
-        return (ComboBox) this.requireControl(id);
     }
 }

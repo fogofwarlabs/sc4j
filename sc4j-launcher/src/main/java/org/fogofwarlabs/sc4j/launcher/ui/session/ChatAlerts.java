@@ -36,6 +36,7 @@ public final class ChatAlerts {
 
     private @Nullable ChatEntryView lastEntry;
     private @Nullable WhisperView lastWhisper;
+
     private boolean played;
     private long playedMillis;
 
@@ -49,8 +50,9 @@ public final class ChatAlerts {
 
         this.session = session;
 
-        this.lastEntry    = entries.isEmpty() ? null : entries.getLast();
-        this.lastWhisper  = findNewestIncoming(session.getWhispers());
+        this.lastEntry   = entries.isEmpty() ? null : entries.getLast();
+        this.lastWhisper = findNewestIncoming(session.getWhispers());
+
         this.played       = false;
         this.playedMillis = 0L;
     }

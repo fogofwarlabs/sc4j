@@ -3,21 +3,26 @@ package org.fogofwarlabs.sc4j.demo.client;
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.demo.content.DemoContent;
 import org.fogofwarlabs.sc4j.demo.order.DemoOrders;
-import org.fogofwarlabs.sc4j.engine.client.app.SceneClient;
+import org.fogofwarlabs.sc4j.engine.app.SceneClient;
 import org.fogofwarlabs.sc4j.engine.client.cursor.CursorContext;
 import org.fogofwarlabs.sc4j.engine.client.cursor.CursorController;
 import org.fogofwarlabs.sc4j.engine.client.cursor.CursorSet;
-import org.fogofwarlabs.sc4j.engine.client.dialog.DialogTheme;
 import org.fogofwarlabs.sc4j.engine.client.display.DetailSet;
+import org.fogofwarlabs.sc4j.engine.client.hud.HudIcons;
+import org.fogofwarlabs.sc4j.engine.client.hud.HudStyles;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.render.PictureRenderer;
 import org.fogofwarlabs.sc4j.engine.client.render.PictureScaling;
 import org.fogofwarlabs.sc4j.engine.client.render.SliceFill;
-import org.fogofwarlabs.sc4j.engine.client.skin.*;
 import org.fogofwarlabs.sc4j.engine.client.text.Font;
-import org.fogofwarlabs.sc4j.engine.content.economy.ResourceKind;
-import org.fogofwarlabs.sc4j.engine.content.faction.Faction;
+import org.fogofwarlabs.sc4j.engine.client.ui.Button;
+import org.fogofwarlabs.sc4j.engine.client.ui.Panel;
+import org.fogofwarlabs.sc4j.engine.client.ui.UiLayer;
+import org.fogofwarlabs.sc4j.engine.client.ui.Widget;
+import org.fogofwarlabs.sc4j.engine.client.ui.theme.*;
+import org.fogofwarlabs.sc4j.engine.content.type.Faction;
 import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
+import org.fogofwarlabs.sc4j.engine.content.type.ResourceKind;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceKey;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.Picture;
@@ -29,19 +34,20 @@ import java.util.List;
 
 /**
  * Holds the look of the demo's client made of the pictures of its pack: the screen pictures (the menu background, the loading picture of each
- * faction, the victory and defeat backdrops), the emblem of each faction, the dialog look of the menus (the first faction's panel and buttons), the
- * HUD skin of each faction, the game's backdrop beyond the map's edge ({@value #BACKDROP}, a dark seamless texture apart from the black of unexplored
- * ground) and the cursors. The pack names the pictures by these rules: {@code loading-<faction>} and {@code emblem-<faction>}; per faction
- * {@code <faction>-panel}, {@code <faction>-field} (the recessed frame of the menus' text fields, drop-down lists, lists and tables),
- * {@code <faction>-selection} (the lit band under the selected row of a list or table), {@code <faction>-button-<state>} (normal, hover, pressed,
- * disabled, and selected: the lit frame of a chosen tab), {@code <faction>-topbar}, the console pieces {@code <faction>-console-plate} (the seamless
- * texture of the console's frame, with its nails), {@code <faction>-console-well} (the same texture without nails or rivets, a little darker: the
- * quiet ground of everything that shows texts or icons), {@code <faction>-console-frame} (the console's frame), {@code <faction>-console-minimap},
- * {@code <faction>-console-selection}, {@code <faction>-console-queue} and {@code <faction>-console-command} (the wells of the console's sections),
- * {@code <faction>-slot}, {@code <faction>-supply}, {@code <faction>-order-<order type>}, {@code <faction>-cancel} (the cancel button) and
- * {@code <faction>-rally} (the rally button); per unit type {@code icon-<unit type>} (its train or build button) and {@code portrait-<unit type>};
- * per resource kind {@code resource-<resource kind>}; and {@code cursor-<name>}. An order type, unit type or resource kind without a picture, and a
- * cancel or rally button without one, keeps the engine's text.
+ * faction, the victory and defeat backdrops), the emblem of each faction, the theme of the menus (the first faction's panel and buttons), the HUD
+ * theme of each faction (with its icon catalog), the game's backdrop beyond the map's edge ({@value #BACKDROP}, a dark seamless texture apart from
+ * the black of unexplored ground) and the cursors. The pack names the pictures by these rules: {@code loading-<faction>} and
+ * {@code emblem-<faction>}; per faction {@code <faction>-panel}, {@code <faction>-field} (the recessed frame of the menus' text fields, drop-down
+ * lists, lists and tables), {@code <faction>-selection} (the lit band under the selected row of a list or table), {@code <faction>-button-<state>}
+ * (normal, hover, pressed, disabled, and selected: the lit frame of a chosen tab), {@code <faction>-topbar}, the console pieces
+ * {@code <faction>-console-plate} (the seamless texture of the console's frame, with its nails), {@code <faction>-console-well} (the same texture
+ * without nails or rivets, a little darker: the quiet ground of everything that shows texts or icons), {@code <faction>-console-frame} (the console's
+ * frame), {@code <faction>-console-minimap}, {@code <faction>-console-selection}, {@code <faction>-console-queue} and
+ * {@code <faction>-console-command} (the wells of the console's sections), {@code <faction>-slot}, {@code <faction>-supply},
+ * {@code <faction>-order-<order type>}, {@code <faction>-cancel} (the cancel button) and {@code <faction>-rally} (the rally button); per unit type
+ * {@code icon-<unit type>} (its train or build button) and {@code portrait-<unit type>}; per resource kind {@code resource-<resource kind>}; and
+ * {@code cursor-<name>}. An order type, unit type or resource kind without a picture, and a cancel or rally button without one, keeps the engine's
+ * text.
  * <p>
  * The top bar, the console, the buttons and the menu panel are laid out from their pieces at the pieces' own resolution: the plate repeats
  * under the console's frame and the quiet texture under the top bar, the console's wells, the buttons and the menu panel, both from the canvas
@@ -66,6 +72,7 @@ public final class DemoSkin implements AutoCloseable {
      * The pack id of the game's backdrop beyond the map's edge.
      */
     public static final @NotNull String BACKDROP = "backdrop";
+
     /**
      * The side of a selected unit's slot in the selection panel, in framebuffer pixels.
      */
@@ -83,8 +90,14 @@ public final class DemoSkin implements AutoCloseable {
      */
     public static final float FIELD_PADDING = 6;
 
+    /**
+     * The colour under a modal popup across the screen.
+     */
+    public static final int MODAL_BACKDROP_COLOR = 0x000000A0;
+
     private static final char SEPARATOR = '-';
     private static final float HALF = 2;
+
     private static final @NotNull String LOADING_PREFIX = "loading-";
     private static final @NotNull String EMBLEM_PREFIX = "emblem-";
     private static final @NotNull String ICON_PREFIX = "icon-";
@@ -92,6 +105,7 @@ public final class DemoSkin implements AutoCloseable {
     private static final @NotNull String RESOURCE_PREFIX = "resource-";
     private static final @NotNull String CURSOR_PREFIX = "cursor-";
     private static final @NotNull String ORDER_PREFIX = "order-";
+
     private static final @NotNull String PANEL = "panel";
     private static final @NotNull String FIELD = "field";
     private static final @NotNull String SELECTION = "selection";
@@ -100,6 +114,7 @@ public final class DemoSkin implements AutoCloseable {
     private static final @NotNull String PRESSED_BUTTON = "button-pressed";
     private static final @NotNull String DISABLED_BUTTON = "button-disabled";
     private static final @NotNull String SELECTED_BUTTON = "button-selected";
+
     private static final @NotNull String TOP_BAR = "topbar";
     private static final @NotNull String CONSOLE_PLATE = "console-plate";
     private static final @NotNull String CONSOLE_WELL = "console-well";
@@ -112,6 +127,7 @@ public final class DemoSkin implements AutoCloseable {
     private static final @NotNull String SUPPLY = "supply";
     private static final @NotNull String CANCEL = "cancel";
     private static final @NotNull String RALLY = "rally";
+
     private static final @NotNull String ARROW_CURSOR = "arrow";
     private static final @NotNull String ATTACK_CURSOR = "attack";
     private static final @NotNull String MOVE_CURSOR = "move";
@@ -119,14 +135,14 @@ public final class DemoSkin implements AutoCloseable {
     private static final @NotNull String INVALID_CURSOR = "invalid";
 
     /**
-     * Opens the look of the demo's client: reads the pictures of the dialog look, the HUD skins and the cursors; the screen pictures and the
-     * emblems are read when they are drawn first.
+     * Opens the skin: loads the pictures of the pack through a picture renderer on the client's canvas and builds the menus' theme (the first
+     * faction's panel, field, selection and button boxes, the modal backdrop), the HUD theme of each faction, the backdrop and the cursors.
      *
-     * @param client  the client, whose canvas the pictures are drawn on and whose cursor surface shows the cursors
+     * @param client  the scene client
      * @param content the demo content with its pack
-     * @param font    the font of the dialogs
-     * @return the created {@link DemoSkin} instance, closed by the caller
-     * @throws IOException if a picture cannot be read
+     * @param font    the font of the texts
+     * @return the opened skin
+     * @throws IOException if a picture of the skin cannot be read
      */
     public static @NotNull DemoSkin open(@NotNull SceneClient client, @NotNull DemoContent content, @NotNull Font font) throws IOException {
         PictureRenderer pictures = new PictureRenderer(client.getCanvas(), content.getPack());
@@ -135,16 +151,22 @@ public final class DemoSkin implements AutoCloseable {
             List<Faction> factions = content.getFactions();
             Faction menuFaction = factions.getFirst();
             Picture menuWell = pictures.getPicture(createFactionKey(menuFaction, CONSOLE_WELL));
-            DialogTheme theme = DialogTheme.createDefault(font)
-                                           .withPanelStyle(createTiledBox(pictures, menuWell, menuFaction, PANEL))
-                                           .withFieldStyle(createTiledBox(pictures, menuWell, menuFaction, FIELD), FIELD_PADDING)
-                                           .withSelectionStyle(createTiledBox(pictures, null, menuFaction, SELECTION))
-                                           .withButtonStyle(createButtonStyle(pictures, menuFaction));
-            HudSkinTable hudSkins = new HudSkinTable(createHudSkin(pictures, content, menuFaction));
+            Theme theme = Theme.builder()
+                               .set(Widget.FONT, font)
+                               .set(Panel.STYLE, createTiledBox(pictures, menuWell, menuFaction, PANEL))
+                               .set(Widget.FIELD, createTiledBox(pictures, menuWell, menuFaction, FIELD))
+                               .set(Widget.FIELD_PADDING, FIELD_PADDING)
+                               .set(Widget.SELECTION, createTiledBox(pictures, null, menuFaction, SELECTION))
+                               .set(Button.STYLE, createButtonStyle(pictures, menuFaction))
+                               .set(UiLayer.MODAL_BACKDROP_COLOR, MODAL_BACKDROP_COLOR)
+                               .build();
+            ThemeTable hudThemes = new ThemeTable(createHudTheme(pictures, content, menuFaction, font));
             CursorController cursor = new CursorController(client.getCursor());
 
             for (Faction faction : factions) {
-                hudSkins.setFactionSkin(faction, faction == menuFaction ? hudSkins.getDefaultSkin() : createHudSkin(pictures, content, faction));
+                Theme factionTheme = faction == menuFaction ? hudThemes.getDefaultTheme() : createHudTheme(pictures, content, faction, font);
+
+                hudThemes.setFactionTheme(faction, factionTheme);
             }
 
             cursor.setCursors(createCursors(pictures, content.getOrders()));
@@ -152,7 +174,7 @@ public final class DemoSkin implements AutoCloseable {
             BoxStyle backdrop = new PictureBoxStyle(pictures, null, pictures.getPicture(ResourceKey.of(BACKDROP)), SliceFill.TILE,
                                                     PictureRenderer.OPAQUE_WHITE);
 
-            return new DemoSkin(pictures, theme, hudSkins, backdrop, cursor);
+            return new DemoSkin(pictures, theme, factions, hudThemes, backdrop, cursor);
         } catch (IOException | RuntimeException exception) {
             IgnoreException.execute(
                     pictures::close
@@ -162,70 +184,84 @@ public final class DemoSkin implements AutoCloseable {
         }
     }
 
-    private static @NotNull HudSkin createHudSkin(@NotNull PictureRenderer pictures, @NotNull DemoContent content, @NotNull Faction faction) throws IOException {
+    /**
+     * Creates the HUD theme of a faction: the faction's tiled wells and frames for the HUD panels, slots, buttons, tooltips and dialogs, the
+     * catalog of its icons and portraits.
+     *
+     * @param pictures the picture renderer of the skin
+     * @param content  the demo content
+     * @param faction  the faction
+     * @param font     the font of the HUD texts
+     * @return the created {@link Theme} instance
+     * @throws IOException if a picture of the theme cannot be read
+     */
+    private static @NotNull Theme createHudTheme(@NotNull PictureRenderer pictures, @NotNull DemoContent content, @NotNull Faction faction,
+                                                 @NotNull Font font) throws IOException {
         Picture plate = pictures.getPicture(createFactionKey(faction, CONSOLE_PLATE));
         Picture well = pictures.getPicture(createFactionKey(faction, CONSOLE_WELL));
-        HudSkin.Builder builder = HudSkin.builder(pictures)
-                                         .setResourceBarBackground(createTiledBox(pictures, well, faction, TOP_BAR))
-                                         .setConsoleBackground(createTiledBox(pictures, plate, faction, CONSOLE_FRAME))
-                                         .setMinimapBackground(createTiledBox(pictures, well, faction, MINIMAP_WELL))
-                                         .setMinimapBorder(ColorBoxStyle.NONE)
-                                         .setSelectionPanelBackground(createTiledBox(pictures, well, faction, SELECTION_WELL))
-                                         .setSelectionSlot(createTiledBox(pictures, null, faction, SLOT), SLOT_SIZE)
-                                         .setQueuePanelBackground(createTiledBox(pictures, well, faction, QUEUE_WELL))
-                                         .setCommandCardBackground(createTiledBox(pictures, well, faction, COMMAND_WELL))
-                                         .setCommandButton(createButtonStyle(pictures, faction))
-                                         .setTooltip(createTiledBox(pictures, well, faction, SLOT), TOOLTIP_PADDING)
-                                         .setDialog(createTiledBox(pictures, well, faction, PANEL), DIALOG_PADDING)
-                                         .setSupplyIcon(faction, pictures.getPicture(createFactionKey(faction, SUPPLY)));
+        IconCatalog icons = new IconCatalog(pictures);
+        Picture cancelIcon = pictures.findPicture(createFactionKey(faction, CANCEL));
+        Picture rallyIcon = pictures.findPicture(createFactionKey(faction, RALLY));
+
+        icons.put(HudIcons.CAPACITY, content.getSupply(), pictures.getPicture(createFactionKey(faction, SUPPLY)));
 
         for (OrderType orderType : content.getOrders().getOrderTypes()) {
-            Picture icon = pictures.findPicture(createFactionKey(faction, ORDER_PREFIX + orderType.getDebugName()));
+            Picture icon = pictures.findPicture(createFactionKey(faction, ORDER_PREFIX + orderType.getId().getName()));
 
             if (icon != null) {
-                builder.setOrderIcon(orderType, icon);
+                icons.put(HudIcons.ORDER, orderType, icon);
             }
         }
 
         for (UnitType unitType : content.getUnitTypes()) {
-            Picture icon = pictures.findPicture(ResourceKey.of(ICON_PREFIX + unitType.getDebugName()));
-            Picture portrait = pictures.findPicture(ResourceKey.of(PORTRAIT_PREFIX + unitType.getDebugName()));
+            Picture icon = pictures.findPicture(ResourceKey.of(ICON_PREFIX + unitType.getId().getName()));
+            Picture portrait = pictures.findPicture(ResourceKey.of(PORTRAIT_PREFIX + unitType.getId().getName()));
 
             if (icon != null) {
-                builder.setUnitIcon(unitType, icon);
+                icons.put(HudIcons.UNIT, unitType, icon);
             }
 
             if (portrait != null) {
-                builder.setPortrait(unitType, portrait);
+                icons.put(HudIcons.PORTRAIT, unitType, portrait);
             }
         }
 
         for (ResourceKind kind : content.getResourceKinds()) {
-            Picture icon = pictures.findPicture(ResourceKey.of(RESOURCE_PREFIX + kind.getDebugName()));
+            Picture icon = pictures.findPicture(ResourceKey.of(RESOURCE_PREFIX + kind.getId().getName()));
 
             if (icon != null) {
-                builder.setResourceIcon(kind, icon);
+                icons.put(HudIcons.RESOURCE, kind, icon);
             }
         }
 
-        Picture cancelIcon = pictures.findPicture(createFactionKey(faction, CANCEL));
-
         if (cancelIcon != null) {
-            builder.setCancelIcon(cancelIcon);
+            icons.put(HudIcons.COMMAND, HudIcons.CANCEL_COMMAND, cancelIcon);
         }
-
-        Picture rallyIcon = pictures.findPicture(createFactionKey(faction, RALLY));
 
         if (rallyIcon != null) {
-            builder.setRallyIcon(rallyIcon);
+            icons.put(HudIcons.COMMAND, HudIcons.RALLY_COMMAND, rallyIcon);
         }
 
-        return builder.build();
+        return Theme.builder()
+                    .set(Widget.FONT, font)
+                    .set(HudStyles.RESOURCE_BAR, createTiledBox(pictures, well, faction, TOP_BAR))
+                    .set(HudStyles.CONSOLE, createTiledBox(pictures, plate, faction, CONSOLE_FRAME))
+                    .set(HudStyles.MINIMAP_BACKGROUND, createTiledBox(pictures, well, faction, MINIMAP_WELL))
+                    .set(HudStyles.MINIMAP_BORDER, ColorBoxStyle.NONE)
+                    .set(HudStyles.SELECTION_PANEL, createTiledBox(pictures, well, faction, SELECTION_WELL))
+                    .set(HudStyles.SELECTION_SLOT, createTiledBox(pictures, null, faction, SLOT))
+                    .set(HudStyles.SLOT_SIZE, SLOT_SIZE)
+                    .set(HudStyles.QUEUE_PANEL, createTiledBox(pictures, well, faction, QUEUE_WELL))
+                    .set(HudStyles.COMMAND_CARD, createTiledBox(pictures, well, faction, COMMAND_WELL))
+                    .set(HudStyles.BUTTON, createButtonStyle(pictures, faction))
+                    .set(HudStyles.TOOLTIP, createTiledBox(pictures, well, faction, SLOT))
+                    .set(HudStyles.TOOLTIP_PADDING, TOOLTIP_PADDING)
+                    .set(HudStyles.DIALOG, createTiledBox(pictures, well, faction, PANEL))
+                    .set(HudStyles.DIALOG_PADDING, DIALOG_PADDING)
+                    .set(HudStyles.ICONS, icons)
+                    .build();
     }
 
-    /**
-     * Creates the button style of a faction: each state's frame repeated at its own size over the faction's quiet texture.
-     */
     private static @NotNull ButtonStyle createButtonStyle(@NotNull PictureRenderer pictures, @NotNull Faction faction) throws IOException {
         Picture well = pictures.getPicture(createFactionKey(faction, CONSOLE_WELL));
 
@@ -266,36 +302,61 @@ public final class DemoSkin implements AutoCloseable {
     }
 
     private static @NotNull ResourceKey createFactionKey(@NotNull Faction faction, @NotNull String piece) {
-        return ResourceKey.of(faction.getDebugName() + SEPARATOR + piece);
+        return ResourceKey.of(faction.getId().getName() + SEPARATOR + piece);
     }
 
     private final @NotNull PictureRenderer pictures;
-    private final @NotNull DialogTheme theme;
-    private final @NotNull HudSkinTable hudSkins;
+
+    private final @NotNull Theme theme;
+
+    private final @NotNull List<@NotNull Faction> factions;
+    private final @NotNull ThemeTable hudThemes;
     private final @NotNull BoxStyle backdrop;
+
     private final @NotNull CursorController cursor;
 
-    private DemoSkin(@NotNull PictureRenderer pictures, @NotNull DialogTheme theme, @NotNull HudSkinTable hudSkins, @NotNull BoxStyle backdrop,
-                     @NotNull CursorController cursor) {
+    private DemoSkin(@NotNull PictureRenderer pictures, @NotNull Theme theme, @NotNull List<@NotNull Faction> factions, @NotNull ThemeTable hudThemes,
+                     @NotNull BoxStyle backdrop, @NotNull CursorController cursor) {
         this.pictures = pictures;
-        this.theme    = theme;
-        this.hudSkins = hudSkins;
-        this.backdrop = backdrop;
-        this.cursor   = cursor;
+
+        this.theme = theme;
+
+        this.factions  = List.copyOf(factions);
+        this.hudThemes = hudThemes;
+        this.backdrop  = backdrop;
+
+        this.cursor = cursor;
     }
 
     /**
      * @return the look of the demo's dialogs: the first faction's panel and buttons
      */
-    public @NotNull DialogTheme getTheme() {
+    public @NotNull Theme getTheme() {
         return this.theme;
     }
 
     /**
-     * @return the HUD skins by the local player's faction; a game without local player shows the skin of the viewed player's faction
+     * @return the HUD themes by the local player's faction; a game without local player shows the theme of the viewed player's faction
      */
-    public @NotNull HudSkinTable getHudSkins() {
-        return this.hudSkins;
+    public @NotNull ThemeTable getHudThemes() {
+        return this.hudThemes;
+    }
+
+    /**
+     * Creates HUD themes like {@link #getHudThemes} whose queue region is wider, for a hosted panel with more content than a production queue
+     * (for example the replay panel).
+     *
+     * @param queuePanelWidth the width of the queue region in logical units ({@link HudStyles#QUEUE_PANEL_WIDTH})
+     * @return the created {@link ThemeTable} instance
+     */
+    public @NotNull ThemeTable createHudThemes(float queuePanelWidth) {
+        ThemeTable themes = new ThemeTable(this.hudThemes.getDefaultTheme().toBuilder().set(HudStyles.QUEUE_PANEL_WIDTH, queuePanelWidth).build());
+
+        for (Faction faction : this.factions) {
+            themes.setFactionTheme(faction, this.hudThemes.findTheme(faction).toBuilder().set(HudStyles.QUEUE_PANEL_WIDTH, queuePanelWidth).build());
+        }
+
+        return themes;
     }
 
     /**
@@ -334,7 +395,7 @@ public final class DemoSkin implements AutoCloseable {
      * @throws IOException if the picture cannot be read
      */
     public void drawLoadingScreen(@NotNull Canvas canvas, @NotNull Faction faction) throws IOException {
-        this.drawScreen(canvas, LOADING_PREFIX + faction.getDebugName());
+        this.drawScreen(canvas, LOADING_PREFIX + faction.getId().getName());
     }
 
     /**
@@ -352,7 +413,7 @@ public final class DemoSkin implements AutoCloseable {
             return;
         }
 
-        Picture picture = this.pictures.getPicture(ResourceKey.of(EMBLEM_PREFIX + faction.getDebugName()));
+        Picture picture = this.pictures.getPicture(ResourceKey.of(EMBLEM_PREFIX + faction.getId().getName()));
         float half = size / HALF;
 
         this.pictures.draw(canvas, picture, centerX - half, centerY - half, size, size, PictureScaling.FIT, PictureRenderer.NO_TEAM_COLOR,

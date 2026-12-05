@@ -19,7 +19,7 @@
 | `.\gradlew.bat :sc4j-engine-sim:test` | 모듈 하나 |
 | `.\gradlew.bat :mods:demo:test --tests org.fogofwarlabs.sc4j.demo.DemoModTest` | 테스트 클래스 하나 |
 
-`sc4j-engine-client`의 OpenGL, GLFW 검사는 Gradle 속성 `sc4j.render.smoke`가 `true`(`gradle.properties`의 기본값)인 동안 숨은 창을 엽니다. `-Psc4j.render.smoke=false`로 끕니다.
+`sc4j-engine-client-lwjgl`의 OpenGL, GLFW 검사는 Gradle 속성 `sc4j.render.smoke`가 `true`(`gradle.properties`의 기본값)인 동안 숨은 창을 엽니다. `-Psc4j.render.smoke=false`로 끕니다.
 
 ## 코드 스타일
 

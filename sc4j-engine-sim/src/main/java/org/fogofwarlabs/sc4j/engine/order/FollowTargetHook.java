@@ -12,10 +12,9 @@ public interface FollowTargetHook {
     /**
      * Checks whether a following unit uses its target; a hook that answers {@code true} has given the unit the order that uses the target.
      *
-     * @param unit             the following unit
-     * @param target           the followed unit
-     * @param instructionLimit the instruction limit of each animation program run the change of the unit's order starts
+     * @param unit   the following unit
+     * @param target the followed unit
      * @return {@code true} if the unit uses its target and no longer follows it, {@code false} if this hook gives no answer
      */
-    boolean useTarget(@NotNull Unit unit, @NotNull Unit target, int instructionLimit);
+    boolean useTarget(@NotNull Unit unit, @NotNull Unit target);
 }

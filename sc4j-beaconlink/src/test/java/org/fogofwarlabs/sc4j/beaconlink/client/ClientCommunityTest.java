@@ -1,6 +1,9 @@
 package org.fogofwarlabs.sc4j.beaconlink.client;
 
 import org.fogofwarlabs.sc4j.base.log.Logger;
+import org.fogofwarlabs.sc4j.base.version.SemanticVersion;
+import org.fogofwarlabs.sc4j.beaconlink.api.*;
+import org.fogofwarlabs.sc4j.beaconlink.api.community.*;
 import org.fogofwarlabs.sc4j.beaconlink.channel.EphemeralKeyPair;
 import org.fogofwarlabs.sc4j.beaconlink.channel.WhisperSealUtils;
 import org.fogofwarlabs.sc4j.beaconlink.peer.DropReason;
@@ -24,10 +27,8 @@ import org.fogofwarlabs.sc4j.beaconlink.test.simulation.CommunityScenario;
 import org.fogofwarlabs.sc4j.beaconlink.test.simulation.SimulatedClient;
 import org.fogofwarlabs.sc4j.beaconlink.test.simulation.SimulatedPeer;
 import org.fogofwarlabs.sc4j.beaconlink.test.simulation.TopicFlooder;
-import org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.*;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.community.*;
-import org.fogofwarlabs.sc4j.manifest.version.EngineVersion;
+import org.fogofwarlabs.sc4j.net.discovery.FoundRoom;
+import org.fogofwarlabs.sc4j.net.discovery.RoomDescription;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
@@ -70,7 +71,7 @@ final class ClientCommunityTest {
     private static final long QUIET_MILLIS = 20_000L;
     private static final @NotNull String CHANNEL = "General";
     private static final @NotNull String WHISPER_TEXT = "meet me in the room at nine";
-    private static final @NotNull RoomSettings SETTINGS = new RoomSettings("Evening game", "Ashen Ford", 1, 4);
+    private static final @NotNull RoomDescription SETTINGS = new RoomDescription("Evening game", "Ashen Ford", 1, 4);
     private static final @Nullable NatType @NotNull [] NAT_MIX = {null, NatType.PORT_RESTRICTED, NatType.ADDRESS_RESTRICTED, NatType.SYMMETRIC};
     private static final long SETTLE_MILLIS = 60_000L;
     private static final long UNREGISTER_MILLIS = 2_000L;
@@ -79,8 +80,8 @@ final class ClientCommunityTest {
      * A short wait, well under the presence lifetime (120 s) and longer than a leaving presence lives (5 s).
      */
     private static final long SIGN_OUT_MILLIS = 10_000L;
-    private static final @NotNull ModIdentity GAME = ClientScenario.createIdentity("1.0.0");
-    private static final @NotNull ModIdentity LAUNCHER = ClientScenario.createIdentity(EngineVersion.CURRENT, BeaconLink.LAUNCHER_MOD_ID, "1.0.0");
+    private static final @NotNull ParticipantIdentity GAME = ClientScenario.createParticipant("1.0.0");
+    private static final @NotNull ParticipantIdentity LAUNCHER = ParticipantIdentity.ofLauncher(SemanticVersion.parse("1.0.0"));
 
     /**
      * Counts the lines and whispers a client's listener gets.
@@ -185,7 +186,7 @@ final class ClientCommunityTest {
     void lines_reach_every_member_once_and_members_show_their_mod() {
         CommunityScenario scenario = new CommunityScenario(RANDOM_SEED, LOSS_RATE, PEER_COUNT);
         List<SimulatedClient> members = addMembers(scenario, MEMBER_COUNT - 1);
-        SimulatedClient otherVersion = scenario.addClient("Other", null, ClientScenario.createIdentity("1.1.0"),
+        SimulatedClient otherVersion = scenario.addClient("Other", null, ClientScenario.createParticipant("1.1.0"),
                                                           List.of(scenario.getPeers().getLast().getAddress()));
         List<Recorder> recorders = new ArrayList<>();
 
@@ -334,7 +335,7 @@ final class ClientCommunityTest {
         target.getClient().getCommunity().addListener(targetRecorder);
         joinAll(scenario, members);
 
-        for (NodeEndpoint homeNode : target.getClient().getHomeEndpoints()) {
+        for (NodeEndpoint homeNode : target.getClient().getNodeSessions().getHomeEndpoints()) {
             targetNodes.add(homeNode.getAddress());
         }
 
@@ -383,24 +384,24 @@ final class ClientCommunityTest {
             boolean[] seenOffline = {false};
 
             friendCommunity.addFriend(player);
-            scenario.advanceUntil(() -> isShown(friendCommunity.getPresence(player), PlayerStatus.AVAILABLE, BeaconLink.LAUNCHER_MOD_ID, 1),
+            scenario.advanceUntil(() -> isShown(friendCommunity.getPresence(player), PlayerStatus.AVAILABLE, LAUNCHER.getId(), 1),
                                   SETTLE_MILLIS, "the friend sees the player in the launcher");
             scenario.addPollAction(() -> seenOffline[0] |= friendCommunity.getPresence(player) == null);
 
             BeaconLinkClient game = scenario.openConnection(launcher, GAME, listed);
 
             game.getCommunity().setStatus(PlayerStatus.IN_GAME);
-            scenario.advanceUntil(() -> isShown(friendCommunity.getPresence(player), PlayerStatus.IN_GAME, GAME.getModId(), 2), SETTLE_MILLIS,
+            scenario.advanceUntil(() -> isShown(friendCommunity.getPresence(player), PlayerStatus.IN_GAME, GAME.getId(), 2), SETTLE_MILLIS,
                                   "the friend sees the player in a game on two devices");
             scenario.advanceUntil(() -> launcherCommunity.getSelf().getDeviceCount() == 2, SETTLE_MILLIS,
                                   "the launcher counts the game as the account's other device");
 
-            Assertions.assertTrue(isShown(launcherCommunity.getPresence(player), PlayerStatus.IN_GAME, GAME.getModId(), 2),
+            Assertions.assertTrue(isShown(launcherCommunity.getPresence(player), PlayerStatus.IN_GAME, GAME.getId(), 2),
                                   "the launcher shows its own account in the game");
             Assertions.assertEquals(PlayerStatus.AVAILABLE, launcherCommunity.getSelf().getStatus(), "the launcher's own connection is available");
 
             game.close();
-            scenario.advanceUntil(() -> isShown(friendCommunity.getPresence(player), PlayerStatus.AVAILABLE, BeaconLink.LAUNCHER_MOD_ID, 1),
+            scenario.advanceUntil(() -> isShown(friendCommunity.getPresence(player), PlayerStatus.AVAILABLE, LAUNCHER.getId(), 1),
                                   SETTLE_MILLIS, "the friend sees the player back in the launcher");
 
             Assertions.assertFalse(seenOffline[0], "the friend never sees the player offline");
@@ -439,7 +440,7 @@ final class ClientCommunityTest {
             Assertions.assertEquals("to both", launcherRecorder.whispers.getFirst().getText());
             Assertions.assertEquals("to both", gameRecorder.whispers.getFirst().getText());
 
-            for (NodeSession gameNode : game.getNodeSessions()) {
+            for (NodeSession gameNode : game.getNodeSessions().getAll()) {
                 gameNode.unregister();
             }
 
@@ -513,13 +514,13 @@ final class ClientCommunityTest {
 
             game.getCommunity();
             friendCommunity.addFriend(player);
-            scenario.advanceUntil(() -> isShown(friendCommunity.getPresence(player), PlayerStatus.AVAILABLE, GAME.getModId(), 2) &&
+            scenario.advanceUntil(() -> isShown(friendCommunity.getPresence(player), PlayerStatus.AVAILABLE, GAME.getId(), 2) &&
                                         launcherCommunity.getSelf().getDeviceCount() == 2, SETTLE_MILLIS,
                                   "the friend and the launcher see both connections of the account");
             scenario.advance(ClientScenario.STEP_MILLIS);
 
             launcher.signOutOtherDevices();
-            scenario.advanceUntil(() -> isShown(friendCommunity.getPresence(player), PlayerStatus.AVAILABLE, BeaconLink.LAUNCHER_MOD_ID, 1) &&
+            scenario.advanceUntil(() -> isShown(friendCommunity.getPresence(player), PlayerStatus.AVAILABLE, LAUNCHER.getId(), 1) &&
                                         launcherCommunity.getSelf().getDeviceCount() == 1, SIGN_OUT_MILLIS,
                                   "the friend and the launcher drop the signed-out game well before its presence expires");
 
@@ -527,7 +528,7 @@ final class ClientCommunityTest {
 
             scenario.advance(SIGN_OUT_MILLIS);
 
-            Assertions.assertTrue(isShown(friendCommunity.getPresence(player), PlayerStatus.AVAILABLE, BeaconLink.LAUNCHER_MOD_ID, 1),
+            Assertions.assertTrue(isShown(friendCommunity.getPresence(player), PlayerStatus.AVAILABLE, LAUNCHER.getId(), 1),
                                   "the game's leaving presence does not bring it back");
             Assertions.assertEquals(1, launcherCommunity.getSelf().getDeviceCount());
         }
@@ -544,18 +545,19 @@ final class ClientCommunityTest {
                           STEP_MILLIS, "both clients register");
 
         HostedRoom room = host.getClient().publishRoom(SETTINGS);
-        FoundRoom[] found = new FoundRoom[1];
+        List<FoundRoom<LinkParticipant>> found = new ArrayList<>(List.of());
 
         scenario.runUntil(() -> {
-            RoomSearch search = joiner.getClient().searchRooms();
+            LinkRoomSearch search = joiner.getClient().searchRooms();
 
             scenario.run(STEP_MILLIS * 2);
-            found[0] = search.getRooms().isEmpty() ? null : search.getRooms().getFirst();
+            found.clear();
+            found.addAll(search.getRooms());
 
-            return found[0] != null;
+            return !found.isEmpty();
         }, JOIN_MILLIS, STEP_MILLIS, "the joiner finds the room at its own node");
 
-        ParticipantChannel channel = joiner.getClient().joinRoom(found[0]);
+        ParticipantChannel channel = joiner.getClient().joinRoom(found.getFirst());
         ParticipantChannel[] accepted = new ParticipantChannel[1];
 
         scenario.runUntil(() -> {
@@ -575,7 +577,7 @@ final class ClientCommunityTest {
         CommunityScenario scenario = new CommunityScenario(RANDOM_SEED + 5L, LOSS_RATE, PEER_COUNT);
         List<SimulatedPeer> peers = scenario.getPeers();
         SimulatedClient player = scenario.addClient("Player", NatType.PORT_RESTRICTED, NODES_PER_CLIENT);
-        ModIdentity otherMod = ClientScenario.createIdentity(EngineVersion.CURRENT, "other-test", "2.0.0");
+        ParticipantIdentity otherMod = ParticipantIdentity.of(ClientScenario.createIdentity(ClientScenario.ENGINE_VERSION, "other-test", "2.0.0"));
         SimulatedClient friend = scenario.addClient("Friend", NatType.SYMMETRIC, otherMod,
                                                     List.of(peers.get(2).getAddress(), peers.get(PEER_COUNT - 2).getAddress()));
         CommunitySession community = player.getClient().getCommunity();
@@ -635,18 +637,19 @@ final class ClientCommunityTest {
 
         Assertions.assertEquals(WhisperResult.NOT_ONLINE, recorder.results.get("are you there"));
 
-        FoundRoom[] found = new FoundRoom[1];
+        List<FoundRoom<LinkParticipant>> found = new ArrayList<>(List.of());
 
         scenario.runUntil(() -> {
-            RoomSearch search = watcher.getClient().searchRooms();
+            LinkRoomSearch search = watcher.getClient().searchRooms();
 
             scenario.run(STEP_MILLIS * 2);
-            found[0] = search.getRooms().isEmpty() ? null : search.getRooms().getFirst();
+            found.clear();
+            found.addAll(search.getRooms());
 
-            return found[0] != null;
+            return !found.isEmpty();
         }, JOIN_MILLIS, STEP_MILLIS, "the hidden player's room is found");
 
-        Assertions.assertEquals(hiderPlayer, found[0].getHost().getPlayer());
+        Assertions.assertEquals(hiderPlayer, found.getFirst().getHost().getPlayer());
         Assertions.assertNotNull(room);
         Assertions.assertNull(watcher.getClient().getCommunity().getPresence(hiderPlayer), "the room shows no presence");
 

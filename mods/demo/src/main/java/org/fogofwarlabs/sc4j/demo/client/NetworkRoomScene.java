@@ -1,16 +1,11 @@
 package org.fogofwarlabs.sc4j.demo.client;
 
 import org.fogofwarlabs.sc4j.demo.net.DemoLobby;
-import org.fogofwarlabs.sc4j.demo.net.DemoNetworkGame;
 import org.fogofwarlabs.sc4j.demo.net.DemoNetworkSettings;
-import org.fogofwarlabs.sc4j.engine.client.community.TableBox;
-import org.fogofwarlabs.sc4j.engine.client.community.TableRow;
-import org.fogofwarlabs.sc4j.engine.client.dialog.ComboBox;
-import org.fogofwarlabs.sc4j.engine.client.dialog.Control;
-import org.fogofwarlabs.sc4j.engine.content.faction.Faction;
+import org.fogofwarlabs.sc4j.engine.client.ui.*;
+import org.fogofwarlabs.sc4j.engine.content.type.Faction;
 import org.fogofwarlabs.sc4j.engine.game.ControllerKind;
 import org.fogofwarlabs.sc4j.engine.game.MapReference;
-import org.fogofwarlabs.sc4j.engine.net.NetworkClock;
 import org.fogofwarlabs.sc4j.engine.net.lobby.*;
 import org.jetbrains.annotations.NotNull;
 
@@ -21,9 +16,9 @@ import java.util.List;
 /**
  * Shows a room of a demo network game before the start: the room's map, its turn rate and a table of its members (player, slot, faction, and whether
  * they are ready or still wait for the map); the faction of this machine's slot, Ready (toggles this machine's ready flag), Start (the host, once
- * every member is ready) and Leave (back to the network screen). When the game starts, every machine opens its game scene over its
- * {@link DemoNetworkGame}; a refused or closed room goes back to the network screen with the reason ({@value #WRONG_PASSWORD_TEXT} for a wrong
- * password).
+ * every member is ready) and Leave (back to the network screen). When the game starts, every machine opens its game scene over its room's
+ * started network game ({@link DemoLobby#getNetworkGame()}); a refused or closed room goes back to the network screen with the reason
+ * ({@link LobbyFailure#describe}).
  */
 public final class NetworkRoomScene extends DemoMenuScene {
     /**
@@ -62,10 +57,6 @@ public final class NetworkRoomScene extends DemoMenuScene {
      * The id of the leave button.
      */
     public static final int LEAVE_ID = 22;
-    /**
-     * The reason shown when the host refused the password.
-     */
-    public static final @NotNull String WRONG_PASSWORD_TEXT = "Wrong password.";
 
     private static final @NotNull String TURN_RATE_PREFIX = "Turn rate ";
     /**
@@ -86,7 +77,7 @@ public final class NetworkRoomScene extends DemoMenuScene {
 
     private final @NotNull MainMenuScene menu;
     private final @NotNull DemoNetworkSettings settings;
-    private final @NotNull DemoLobby lobby;
+    private final @NotNull DemoLobby<?> lobby;
 
     private int shownFaction;
     private boolean started;
@@ -99,7 +90,8 @@ public final class NetworkRoomScene extends DemoMenuScene {
      * @param settings where the network games run
      * @param lobby    this machine's room
      */
-    public NetworkRoomScene(@NotNull DemoClient demo, @NotNull MainMenuScene menu, @NotNull DemoNetworkSettings settings, @NotNull DemoLobby lobby) {
+    public NetworkRoomScene(@NotNull DemoClient demo, @NotNull MainMenuScene menu,
+                            @NotNull DemoNetworkSettings settings, @NotNull DemoLobby<?> lobby) {
         super(demo, DIALOG);
 
         this.menu     = menu;
@@ -113,32 +105,39 @@ public final class NetworkRoomScene extends DemoMenuScene {
     /**
      * @return this machine's room
      */
-    public @NotNull DemoLobby getLobby() {
+    public @NotNull DemoLobby<?> getLobby() {
         return this.lobby;
     }
 
     /**
-     * Called when the scene opened and its dialog is built: fills the dialog's controls. The default fills nothing.
+     * Called when the scene opened and its dialog is built: fills the dialog's controls and binds their handlers in its controller
+     * ({@link #getController}). The default does nothing.
      * <p>
-     * Makes the member table, lists the factions and shows the room as it is.
+     * Makes the member table, lists the factions and shows the room as it is. Ready toggles this machine's ready flag, Start starts the game at
+     * the host, Leave returns to the network screen.
      */
     @Override
     protected void onOpened() {
-        Control members = this.requireControl(MEMBERS_ID);
+        LayerController controller = this.getController();
+        ListBox members = controller.get(MEMBERS_ID, ListBox.class);
         List<String> factions = new ArrayList<>();
 
-        this.requireDialog().replaceControl(members, new TableBox(members.getDefinition(), this.getDemo().getFont().getLineHeight(),
-                                                                  MEMBER_COLUMNS, MEMBER_HEADERS, false));
+        this.requireLayer().replaceWidget(members, new TableBox(this.getDemo().getFont().getLineHeight(), MEMBER_COLUMNS, MEMBER_HEADERS, false));
 
         for (Faction faction : this.getDemo().getContent().getFactions()) {
             factions.add(DemoClient.getName(faction));
         }
 
-        ComboBox factionBox = (ComboBox) this.requireControl(FACTION_ID);
+        ComboBox factionBox = controller.get(FACTION_ID, ComboBox.class);
 
         factionBox.setEntries(factions);
         factionBox.setSelection(ComboBox.NO_SELECTION);
-        this.requireControl(TURN_RATE_ID).setText(TURN_RATE_PREFIX + this.lobby.getTurnRate());
+        controller.get(TURN_RATE_ID, Label.class).setText(TURN_RATE_PREFIX + this.lobby.getTurnRate());
+
+        controller.bind(READY_ID).onActivated(button -> this.toggleReady());
+        controller.bind(START_ID).onActivated(button -> this.start());
+        controller.bind(LEAVE_ID).onActivated(button -> this.leave(""));
+
         this.showRoom();
     }
 
@@ -151,16 +150,19 @@ public final class NetworkRoomScene extends DemoMenuScene {
      */
     @Override
     public void update(long time) {
-        NetworkLobby room = this.lobby.getLobby();
+        GameLobby<?> room = this.lobby.getLobby();
 
         try {
             this.lobby.poll();
 
-            int faction = ((ComboBox) this.requireControl(FACTION_ID)).getSelection();
+            int faction = this.getController().get(FACTION_ID, ComboBox.class).getSelection();
+            RoomState current = room.getRoom();
+            RoomMember local = room.getLocalMember();
+            RoomSlot slot = current == null || local == null ? null : current.findSlot(local);
 
-            if (faction != this.shownFaction && room.getLobbyState() == LobbyState.OPEN && room.getLocalMember() != null) {
+            if (faction != this.shownFaction && room.getLobbyState() == LobbyState.OPEN && slot != null) {
                 this.shownFaction = faction;
-                room.setFaction(faction < 0 ? null : this.getDemo().getContent().getFactions().get(faction));
+                room.request(RoomChange.faction(slot, faction < 0 ? null : this.getDemo().getContent().getFactions().get(faction)));
             }
         } catch (IOException exception) {
             this.showStatus("The room failed: " + exception.getMessage());
@@ -168,39 +170,42 @@ public final class NetworkRoomScene extends DemoMenuScene {
             return;
         }
 
-        NetworkGameStart start = room.getStart();
+        LobbyFailure failure = room.getFailure();
 
-        if (start != null) {
-            this.openGame(start);
+        if (room.getStart() != null) {
+            this.openGame(this.lobby);
         } else if (room.getLobbyState() == LobbyState.REFUSED || room.getLobbyState() == LobbyState.CLOSED) {
-            this.leave(room.getRefusal() == JoinRefusal.WRONG_PASSWORD ? WRONG_PASSWORD_TEXT : room.getRefusalText());
+            this.leave(failure == null ? "" : failure.describe(this.getDemo().getLocale()));
         } else {
             this.showRoom();
         }
     }
 
-    /**
-     * Called when a control of the dialog is activated.
-     * <p>
-     * Ready toggles this machine's ready flag, Start starts the game at the host, Leave returns to the network screen.
-     *
-     * @param id the id of the activated control
-     */
-    @Override
-    protected void onActivated(int id) {
-        NetworkLobby room = this.lobby.getLobby();
-        LobbyMember local = room.getLocalMember();
+    private void toggleReady() {
+        GameLobby<?> room = this.lobby.getLobby();
+        RoomMember local = room.getLocalMember();
+
+        if (local == null || room.getLobbyState() != LobbyState.OPEN) {
+            return;
+        }
 
         try {
-            if (id == READY_ID && local != null && room.getLobbyState() == LobbyState.OPEN) {
-                room.setReady(!local.isReady());
-            } else if (id == START_ID && room.isReadyToStart()) {
-                this.openGame(this.lobby.start(this.getDemo().getGames(), ControllerKind.HUMAN, this.getDemo().getClient().getTime()));
-            } else if (id == LEAVE_ID) {
-                this.leave("");
-            }
+            room.request(RoomChange.ready(!local.isReady()));
         } catch (IOException | IllegalStateException | IllegalArgumentException exception) {
-            this.showStatus(exception.getMessage() != null ? exception.getMessage() : exception.toString());
+            this.showFailure(exception);
+        }
+    }
+
+    private void start() {
+        if (!this.lobby.isReadyToStart()) {
+            return;
+        }
+
+        try {
+            this.lobby.start(ControllerKind.HUMAN, this.getDemo().getClient().getTime());
+            this.openGame(this.lobby);
+        } catch (IOException | IllegalStateException | IllegalArgumentException exception) {
+            this.showFailure(exception);
         }
     }
 
@@ -215,27 +220,30 @@ public final class NetworkRoomScene extends DemoMenuScene {
                                                                            : new NetworkScene(demo, this.menu, this.settings));
     }
 
-    private void openGame(@NotNull NetworkGameStart start) {
-        if (this.started) {
+    /**
+     * Opens the game scene over the room's started game.
+     */
+    private void openGame(@NotNull DemoLobby<?> room) {
+        if (this.started || !room.getNetworkGame().isStarted()) {
             return;
         }
 
         DemoClient demo = this.getDemo();
-        DemoNetworkGame network = new DemoNetworkGame(start, this.lobby, NetworkClock.SYSTEM, this.settings, demo.getContent(),
-                                                      demo.getMaps(), demo.getGames(), demo.getReplayFormat(), DemoGameScene.CHECKPOINT_INTERVAL);
 
         this.started = true;
-        demo.getClient().getScenes().replace(new DemoGameScene(demo, this.menu, network));
+        demo.getClient().getScenes().replace(new DemoGameScene(demo, this.menu, room));
     }
 
     private void showRoom() {
-        NetworkLobby room = this.lobby.getLobby();
-        MapReference map = room.getMap();
+        GameLobby<?> room = this.lobby.getLobby();
+        RoomState current = room.getRoom();
+        MapReference map = current == null ? null : current.getMap();
         List<TableRow> rows = new ArrayList<>();
-        LobbyMember local = room.getLocalMember();
+        RoomMember local = room.getLocalMember();
 
-        for (LobbyMember member : room.getMembers()) {
-            Faction faction = member.getFaction();
+        for (RoomMember member : current == null ? List.<RoomMember>of() : current.getMembers()) {
+            RoomSlot slot = current.findSlot(member);
+            Faction faction = slot == null ? null : slot.getFaction();
             String status = switch (member.getMapState()) {
                 case PRESENT -> member.isReady() ? READY : NOT_READY;
                 case TRANSFERRING -> RECEIVING_MAP;
@@ -243,31 +251,42 @@ public final class NetworkRoomScene extends DemoMenuScene {
                 case UNKNOWN -> CHECKING_MAP;
             };
 
-            rows.add(new TableRow(List.of(member.getName(), member.isObserver() ? OBSERVER : SLOT_PREFIX + (member.getSlotIndex() + 1),
+            rows.add(new TableRow(List.of(member.getName(), slot == null ? OBSERVER : SLOT_PREFIX + (slot.getIndex() + 1),
                                           faction == null ? ANY_FACTION : DemoClient.getName(faction), status),
                                   member.isReady() ? READY_COLOR : WAITING_COLOR, null));
         }
 
-        TableBox members = (TableBox) this.requireControl(MEMBERS_ID);
+        LayerController controller = this.getController();
+        TableBox members = controller.get(MEMBERS_ID, TableBox.class);
+        Button start = controller.get(START_ID, Button.class);
 
         if (!rows.equals(members.getRows())) {
             members.setRows(rows);
         }
 
-        this.requireControl(TITLE_ID).setText(map == null ? "Joining the room" : "Room on " + map.getName());
-        this.requireControl(READY_ID).setText(local != null && local.isReady() ? "Not ready" : "Ready");
-        this.requireControl(START_ID).setEnabled(room.isReadyToStart());
-        this.requireControl(START_ID).setVisible(room.isHost());
-        this.showStatus(room.isHost() ? room.isReadyToStart() ? "Everyone is ready: start the game." : "Waiting until everyone is ready."
+        controller.get(TITLE_ID, Label.class).setText(map == null ? "Joining the room" : "Room on " + map.getName());
+        controller.get(READY_ID, Button.class).setText(local != null && local.isReady() ? "Not ready" : "Ready");
+        start.setEnabled(this.lobby.isReadyToStart());
+        start.setVisible(room.isHost());
+        this.showStatus(room.isHost() ? this.lobby.isReadyToStart() ? "Everyone is ready: start the game." : "Waiting until everyone is ready."
                                       : "Waiting for the host to start.");
     }
 
     private void showStatus(@NotNull String status) {
-        this.requireControl(STATUS_ID).setText(status);
+        this.getController().get(STATUS_ID, Label.class).setText(status);
+    }
+
+    private void showFailure(@NotNull Exception exception) {
+        this.showStatus(exception.getMessage() != null ? exception.getMessage() : exception.toString());
     }
 
     /**
-     * Closes the scene: releases what it holds. The room closes unless its game started; the network game took the room.
+     * Closes the scene: releases what it holds. A switcher closes a scene it opened when the scene is left or the switcher closes, and the
+     * retained scene ({@link org.fogofwarlabs.sc4j.engine.client.scene.SceneSwitcher#setRetainedScene}) only when the switcher closes,
+     * also if it never opened it. It closes no other scene it never opened, such as a requested scene it never switched to or a scene that
+     * failed to open.
+     * <p>
+     * The room closes unless its game started; the network game took the room.
      */
     @Override
     public void close() {

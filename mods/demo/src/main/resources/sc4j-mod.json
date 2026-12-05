@@ -15,5 +15,8 @@
     }
   ],
   "website": "https://github.com/fogofwarlabs/sc4j",
-  "images": {"icon": "meta/icon.png", "banner": "meta/banner.png"}
+  "images": {"icon": "meta/icon.png", "banner": "meta/banner.png"},
+  "tools": [
+    {"id": "maps", "description": {"en": "Lists the maps of the demo.", "ko": "데모의 맵 목록을 보여 줍니다."}}
+  ]
 }

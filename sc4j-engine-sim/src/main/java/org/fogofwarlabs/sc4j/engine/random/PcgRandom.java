@@ -2,7 +2,11 @@ package org.fogofwarlabs.sc4j.engine.random;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.jetbrains.annotations.NotNull;
+
+import java.io.IOException;
 
 /**
  * Generates random numbers with PCG32 (the XSH RR output of a {@code 64}-bit linear congruential state), the engine
@@ -15,18 +19,14 @@ import org.jetbrains.annotations.NotNull;
  * Seeding follows the PCG reference: the increment is {@code (stream << 1) | 1}, the state starts at {@code 0}, one step,
  * the seed is added and one more step follows.
  * <p>
- * A new generator is inactive ({@link DeterministicRandom}). The saved state holds the state, the increment, the
- * active flag, the source count and every source counter.
+ * A new generator is inactive, and a draw while inactive throws: a draw outside a tick is a bug of its caller. The saved
+ * state holds the state and the increment.
  */
 public final class PcgRandom implements DeterministicRandom {
     /**
-     * The stream of {@link #factory(int)}: the default stream of the PCG reference (increment {@code 0x14057b7ef767814f}).
+     * The stream of {@link #factory()}: the default stream of the PCG reference (increment {@code 0x14057b7ef767814f}).
      */
     public static final long DEFAULT_STREAM = 0x14057b7ef767814fL >>> 1;
-    /**
-     * The number of call sources of the engine default generator.
-     */
-    public static final int DEFAULT_SOURCE_COUNT = 256;
 
     /**
      * The {@code 64}-bit multiplier of the state step.
@@ -50,15 +50,14 @@ public final class PcgRandom implements DeterministicRandom {
     private static final int ROTATION_SHIFT = 59;
 
     /**
-     * The positions of the saved words before the source counters.
+     * The positions of the saved words.
      */
     private static final int SAVED_STATE_LOW = 0;
     private static final int SAVED_STATE_HIGH = 1;
     private static final int SAVED_INCREMENT_LOW = 2;
     private static final int SAVED_INCREMENT_HIGH = 3;
-    private static final int SAVED_ACTIVE = 4;
-    private static final int SAVED_SOURCE_COUNT = 5;
-    private static final int SAVED_HEADER_LENGTH = 6;
+    private static final int SAVED_LENGTH = 4;
+
     /**
      * The mask of the unsigned {@code 32}-bit value of an {@code int}.
      */
@@ -67,41 +66,32 @@ public final class PcgRandom implements DeterministicRandom {
     /**
      * Creates a {@link RandomFactory} instance that creates generators of the {@link #DEFAULT_STREAM}.
      *
-     * @param sourceCount the number of call sources of each generator
      * @return the created {@link RandomFactory} instance
      */
-    public static @NotNull RandomFactory factory(int sourceCount) {
-        return seed -> new PcgRandom(seed, DEFAULT_STREAM, sourceCount);
+    public static @NotNull RandomFactory factory() {
+        return seed -> new PcgRandom(seed, DEFAULT_STREAM);
     }
 
     private static long joinWords(int low, int high) {
         return (low & UNSIGNED_INT_MASK) | ((long) high << Integer.SIZE);
     }
 
-    private final int @NotNull [] callCounts;
-
     private long state;
     private long increment;
+
     private boolean active;
 
     /**
-     * Creates a {@link PcgRandom} instance, inactive and without counted calls.
+     * Creates a {@link PcgRandom} instance, inactive.
      *
-     * @param seed        the seed
-     * @param stream      the stream; generators with different streams give different sequences for the same seed
-     * @param sourceCount the number of call sources
-     * @throws IllegalArgumentException if the source count is negative
+     * @param seed   the seed
+     * @param stream the stream; generators with different streams give different sequences for the same seed
      */
-    public PcgRandom(long seed, long stream, int sourceCount) {
-        if (sourceCount < 0) {
-            throw Exceptions.newIllegalArgumentException("The source count must not be negative: {0}", sourceCount);
-        }
-
-        this.callCounts = new int[sourceCount];
-
+    public PcgRandom(long seed, long stream) {
         this.state     = 0L;
         this.increment = (stream << 1) | 1L;
-        this.active    = false;
+
+        this.active = false;
 
         this.step();
         this.state += seed;
@@ -117,26 +107,7 @@ public final class PcgRandom implements DeterministicRandom {
     }
 
     /**
-     * @return the number of call sources this generator counts; a source is {@code 0} up to this number minus one
-     */
-    @Override
-    public int getSourceCount() {
-        return this.callCounts.length;
-    }
-
-    /**
-     * Returns the number of active calls of one source since the generator was created or its state restored.
-     *
-     * @param source the source
-     * @return the number of active calls of the source
-     */
-    @Override
-    public int getCallCount(int source) {
-        return this.callCounts[source];
-    }
-
-    /**
-     * @return {@code true} if the generator draws, {@code false} if it returns fixed values without advancing
+     * @return {@code true} if the generator draws, {@code false} otherwise
      */
     @Override
     public boolean isActive() {
@@ -162,16 +133,14 @@ public final class PcgRandom implements DeterministicRandom {
     /**
      * Draws the next value.
      *
-     * @param source the call source
-     * @return the drawn value, {@code 0} up to {@code (1 << getOutputBits()) - 1}, or {@code 0} while inactive
+     * @return the drawn value, {@code 0} up to {@code (1 << getOutputBits()) - 1}
+     * @throws IllegalStateException if the generator is inactive
      */
     @Override
-    public int next(int source) {
+    public int next() {
         if (!this.active) {
-            return 0;
+            throw Exceptions.newIllegalStateException("A random value is drawn outside a tick.");
         }
-
-        this.callCounts[source]++;
 
         return this.step() >>> (Integer.SIZE - OUTPUT_BITS);
     }
@@ -179,70 +148,95 @@ public final class PcgRandom implements DeterministicRandom {
     /**
      * Draws the next value of an inclusive range. One call draws exactly one value of {@link #next}.
      *
-     * @param source  the call source
      * @param minimum the lowest value
      * @param maximum the highest value, at least {@code minimum}
-     * @return the drawn value, {@code minimum} up to {@code maximum}, or {@code minimum} while inactive
+     * @return the drawn value, {@code minimum} up to {@code maximum}
      * @throws IllegalArgumentException if the maximum is lower than the minimum
+     * @throws IllegalStateException    if the generator is inactive
      */
     @Override
-    public int nextRange(int source, int minimum, int maximum) {
+    public int nextRange(int minimum, int maximum) {
         if (maximum < minimum) {
             throw Exceptions.newIllegalArgumentException("The random range {0}..{1} is empty.", minimum, maximum);
         }
 
         long span = (long) maximum - minimum + 1L;
 
-        return (int) (minimum + ((this.next(source) * span) >>> OUTPUT_BITS));
+        return (int) (minimum + ((this.next() * span) >>> OUTPUT_BITS));
     }
 
     /**
-     * Saves the complete state: the generator state, the counters and the active flag.
+     * Saves the generator state, without the active flag: the state and the increment.
      *
      * @return the saved state
      */
     @Override
     public @NotNull RandomState saveState() {
-        int[] words = new int[SAVED_HEADER_LENGTH + this.callCounts.length];
+        int[] words = new int[SAVED_LENGTH];
 
         words[SAVED_STATE_LOW]      = (int) this.state;
         words[SAVED_STATE_HIGH]     = (int) (this.state >>> Integer.SIZE);
         words[SAVED_INCREMENT_LOW]  = (int) this.increment;
         words[SAVED_INCREMENT_HIGH] = (int) (this.increment >>> Integer.SIZE);
-        words[SAVED_ACTIVE]         = this.active ? 1 : 0;
-        words[SAVED_SOURCE_COUNT]   = this.callCounts.length;
-
-        System.arraycopy(this.callCounts, 0, words, SAVED_HEADER_LENGTH, this.callCounts.length);
 
         return RandomState.of(words);
     }
 
     /**
-     * Restores a state saved by a generator of the same implementation.
+     * Restores a state saved by a generator of the same implementation; the active flag stays as it is.
      *
      * @param state the saved state
-     * @throws IllegalArgumentException if the state was not saved by a generator of this implementation and source count
+     * @throws IllegalArgumentException if the state was not saved by a PCG generator
      */
     @Override
     public void restoreState(@NotNull RandomState state) {
-        int[] words = state.toArray();
-
-        if (words.length != SAVED_HEADER_LENGTH + this.callCounts.length || words[SAVED_SOURCE_COUNT] != this.callCounts.length ||
-            (words[SAVED_INCREMENT_LOW] & 1) == 0) {
-            throw Exceptions.newIllegalArgumentException("The random state was not saved by a PCG generator with {0} sources: {1}",
-                                                         this.callCounts.length, state);
+        if (state.getWordCount() != SAVED_LENGTH || (state.getWord(SAVED_INCREMENT_LOW) & 1) == 0) {
+            throw Exceptions.newIllegalArgumentException("The random state was not saved by a PCG generator: {0}", state);
         }
 
-        this.state     = joinWords(words[SAVED_STATE_LOW], words[SAVED_STATE_HIGH]);
-        this.increment = joinWords(words[SAVED_INCREMENT_LOW], words[SAVED_INCREMENT_HIGH]);
-        this.active    = words[SAVED_ACTIVE] != 0;
-
-        System.arraycopy(words, SAVED_HEADER_LENGTH, this.callCounts, 0, this.callCounts.length);
+        this.state     = joinWords(state.getWord(SAVED_STATE_LOW), state.getWord(SAVED_STATE_HIGH));
+        this.increment = joinWords(state.getWord(SAVED_INCREMENT_LOW), state.getWord(SAVED_INCREMENT_HIGH));
     }
 
     /**
-     * Mixes this part of the simulation state into the hash: the state, the increment, the active flag and the source
-     * counters in source order.
+     * Writes this part of the simulation state: the words of {@link #saveState()}, straight to the writer without a saved state.
+     *
+     * @param writer the writer of the snapshot
+     */
+    @Override
+    public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+        writer.writeInt(SAVED_LENGTH);
+        writer.writeInt((int) this.state);
+        writer.writeInt((int) (this.state >>> Integer.SIZE));
+        writer.writeInt((int) this.increment);
+        writer.writeInt((int) (this.increment >>> Integer.SIZE));
+    }
+
+    /**
+     * Reads this part of the simulation state back, replacing the current values: the saved words, straight from the reader; the active
+     * flag stays as it is.
+     *
+     * @param reader the reader of the snapshot
+     * @throws IOException if the snapshot ends early or the words are no state of a PCG generator
+     */
+    @Override
+    public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+        reader.readLength(SAVED_LENGTH);
+
+        long readState = joinWords(reader.readInt(), reader.readInt());
+        int incrementLow = reader.readInt();
+        int incrementHigh = reader.readInt();
+
+        if ((incrementLow & 1) == 0) {
+            throw Exceptions.newIOException("The state snapshot holds no random state of a PCG generator.");
+        }
+
+        this.state     = readState;
+        this.increment = joinWords(incrementLow, incrementHigh);
+    }
+
+    /**
+     * Mixes this part of the simulation state into the hash: the state and the increment.
      *
      * @param hash the hash being computed
      */
@@ -250,8 +244,6 @@ public final class PcgRandom implements DeterministicRandom {
     public void contributeStateHash(@NotNull StateHash hash) {
         hash.mixLong(this.state);
         hash.mixLong(this.increment);
-        hash.mixBoolean(this.active);
-        hash.mixArray(this.callCounts);
     }
 
     /**

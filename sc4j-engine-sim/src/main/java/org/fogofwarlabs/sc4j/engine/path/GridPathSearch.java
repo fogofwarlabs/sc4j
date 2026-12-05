@@ -73,18 +73,23 @@ final class GridPathSearch {
     private final int @NotNull [] parentSteps;
     private final int @NotNull [] marks;
     private final boolean @NotNull [] closed;
+
     private final long @NotNull [] heapTotals;
     private final long @NotNull [] heapTies;
     private final int @NotNull [] heapPositions;
+
     private final int @NotNull [] pathCells;
     private final int @NotNull [] candidateX;
     private final int @NotNull [] candidateY;
+
     private final int @NotNull [] waypointX;
     private final int @NotNull [] waypointY;
+
     private final int @NotNull [] landmarkDistances;
     private final int landmarkCount;
 
     private long expandedCount;
+
     private int mark;
     private int heapSize;
     private int waypointCount;
@@ -102,24 +107,28 @@ final class GridPathSearch {
         this.neighbourCount = neighbours;
         this.stepCosts      = new int[cellCount * neighbours];
 
-        this.costs         = new int[cellCount];
-        this.estimates     = new int[cellCount];
-        this.parents       = new int[cellCount];
-        this.parentSteps   = new int[cellCount];
-        this.marks         = new int[cellCount];
-        this.closed        = new boolean[cellCount];
+        this.costs       = new int[cellCount];
+        this.estimates   = new int[cellCount];
+        this.parents     = new int[cellCount];
+        this.parentSteps = new int[cellCount];
+        this.marks       = new int[cellCount];
+        this.closed      = new boolean[cellCount];
+
         this.heapTotals    = new long[cellCount];
         this.heapTies      = new long[cellCount];
         this.heapPositions = new int[cellCount];
-        this.pathCells     = new int[cellCount];
-        this.candidateX    = new int[cellCount + 1];
-        this.candidateY    = new int[cellCount + 1];
-        this.waypointX     = new int[cellCount + 1];
-        this.waypointY     = new int[cellCount + 1];
+
+        this.pathCells  = new int[cellCount];
+        this.candidateX = new int[cellCount + 1];
+        this.candidateY = new int[cellCount + 1];
+
+        this.waypointX = new int[cellCount + 1];
+        this.waypointY = new int[cellCount + 1];
 
         this.landmarkDistances = new int[cellCount * LANDMARK_COUNT];
 
         this.expandedCount = 0;
+
         this.mark          = 0;
         this.heapSize      = 0;
         this.waypointCount = 0;

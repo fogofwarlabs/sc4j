@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.catalog.mods;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.base.json.JsonReader;
+import org.fogofwarlabs.sc4j.base.json.JsonObjectReader;
 import org.fogofwarlabs.sc4j.catalog.github.ReleaseClient;
 import org.fogofwarlabs.sc4j.catalog.github.ReleaseRepository;
 import org.fogofwarlabs.sc4j.manifest.text.LocalizedText;
@@ -13,7 +13,6 @@ import java.io.IOException;
 import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 
 /**
  * Reads the catalog of mods that the Install mod dialog lists:
@@ -45,6 +44,7 @@ public final class ModIndex {
     public static final int FORMAT = 1;
 
     private static final int MAXIMUM_SIZE = 1024 * 1024;
+    private static final @NotNull String CATALOG_LOCATION = "mods.json";
     private static final @NotNull String FORMAT_FIELD = "format";
     private static final @NotNull String MODS_FIELD = "mods";
     private static final @NotNull String NAME_FIELD = "name";
@@ -59,16 +59,18 @@ public final class ModIndex {
      * @throws IOException if the file is not JSON or not a catalog of format {@value #FORMAT}
      */
     public static @NotNull List<@NotNull ModIndexEntry> parse(byte @NotNull [] contents) throws IOException {
-        if (!(JsonReader.parse(contents) instanceof Map<?, ?> catalog) || !(catalog.get(FORMAT_FIELD) instanceof Long format) || format != FORMAT ||
-            !(catalog.get(MODS_FIELD) instanceof List<?> mods)) {
+        JsonObjectReader catalog = JsonObjectReader.parse(contents, CATALOG_LOCATION);
+
+        if (catalog.getLong(FORMAT_FIELD) != FORMAT) {
             throw Exceptions.newIOException("Not a mod catalog of format {0}", FORMAT);
         }
 
+        List<?> mods = JsonObjectReader.toArray(catalog.get(MODS_FIELD), catalog.getLocation(MODS_FIELD));
         List<ModIndexEntry> entries = new ArrayList<>(mods.size());
 
         for (int index = 0; index < mods.size(); index++) {
             ValidationResult.Builder problems = new ValidationResult.Builder();
-            JsonFieldReader entry = JsonFieldReader.of(mods.get(index), MODS_FIELD + "[" + index + "]", problems);
+            JsonFieldReader entry = JsonFieldReader.of(mods.get(index), JsonObjectReader.getElementLocation(MODS_FIELD, index), problems);
 
             if (entry == null) {
                 continue;

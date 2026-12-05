@@ -12,16 +12,6 @@ import java.util.List;
  */
 final class RunReportTest {
     @Test
-    void from_status_should_explain_the_runtime_exit_codes() {
-        Assertions.assertEquals(RuntimeExitStatus.SUCCESS, RuntimeExitStatus.fromStatus(0));
-        Assertions.assertEquals(RuntimeExitStatus.RUN_FAILURE, RuntimeExitStatus.fromStatus(1));
-        Assertions.assertEquals(RuntimeExitStatus.CONFIGURATION_ERROR, RuntimeExitStatus.fromStatus(2));
-        Assertions.assertEquals(RuntimeExitStatus.MOD_FAILURE, RuntimeExitStatus.fromStatus(3));
-        Assertions.assertEquals(RuntimeExitStatus.UNKNOWN, RuntimeExitStatus.fromStatus(-1));
-        Assertions.assertEquals(RuntimeExitStatus.UNKNOWN, RuntimeExitStatus.fromStatus(130));
-    }
-
-    @Test
     void format_should_report_a_failed_run_with_its_meaning_and_last_lines() {
         LogTail output = new LogTail(RuntimeRun.OUTPUT_CAPACITY);
 

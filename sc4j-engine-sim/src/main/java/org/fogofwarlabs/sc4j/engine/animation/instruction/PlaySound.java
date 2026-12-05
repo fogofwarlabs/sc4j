@@ -3,12 +3,12 @@ package org.fogofwarlabs.sc4j.engine.animation.instruction;
 import org.fogofwarlabs.sc4j.engine.animation.AnimationContext;
 import org.fogofwarlabs.sc4j.engine.animation.AnimationInstruction;
 import org.fogofwarlabs.sc4j.engine.animation.AnimationStep;
+import org.fogofwarlabs.sc4j.engine.animation.effect.SoundEffects;
 import org.fogofwarlabs.sc4j.engine.content.type.SoundType;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Plays a sound at the animated object ({@link org.fogofwarlabs.sc4j.engine.animation.AnimationEffects#playSound}) and
- * goes on.
+ * Plays a sound at the animated entity ({@link SoundEffects#playSound}) and goes on.
  */
 public final class PlaySound extends AnimationInstruction {
     private final @NotNull SoundType sound;
@@ -33,14 +33,15 @@ public final class PlaySound extends AnimationInstruction {
     /**
      * Runs this instruction for the animated object of the context.
      * <p>
-     * Plays the sound and continues at the next position.
+     * Plays the sound through the game's {@link SoundEffects} and continues at the next position; a game without them fails with an
+     * {@link IllegalStateException}.
      *
      * @param context the running animation of one object
      * @return how the program continues
      */
     @Override
     public @NotNull AnimationStep execute(@NotNull AnimationContext context) {
-        context.getEffects().playSound(context.getImage(), this.sound);
+        context.require(SoundEffects.class).playSound(context.getAnimated(), this.sound);
 
         return AnimationStep.CONTINUE;
     }

@@ -1,9 +1,11 @@
 package org.fogofwarlabs.sc4j.demo.client;
 
-import org.fogofwarlabs.sc4j.engine.client.app.ClientScene;
+import org.fogofwarlabs.sc4j.demo.rules.DemoRules;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
+import org.fogofwarlabs.sc4j.engine.client.ui.UiLayer;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.mod.ModException;
+import org.fogofwarlabs.sc4j.engine.session.SimulationPacer;
 import org.fogofwarlabs.sc4j.manifest.ManifestException;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
@@ -19,10 +21,10 @@ import java.util.List;
  * returns to the main menu with the replay stored.
  */
 final class DemoGameSceneTest {
-    private static final long UPDATE_MILLISECONDS = (long) DemoGameScene.LOOP_MILLISECONDS * DemoGameScene.MAXIMUM_LOOPS_PER_UPDATE;
+    private static final long UPDATE_MILLISECONDS = (long) DemoRules.TICK_MILLISECONDS * SimulationPacer.DEFAULT_MAXIMUM_TICKS_PER_UPDATE;
 
     private static void assertMenuOpen(@NotNull DemoClientScenario scenario) {
-        List<ClientScene> modals = scenario.getClient().getScenes().getModalScenes();
+        List<UiLayer> modals = scenario.getClient().getLayers().getLayers();
 
         Assertions.assertEquals(1, modals.size(), "one popup is open");
 
@@ -49,28 +51,31 @@ final class DemoGameSceneTest {
             Game game = gameScene.getGame();
 
             Assertions.assertNotNull(game);
+
             scenario.runUpdate(UPDATE_MILLISECONDS);
             scenario.press(Key.ESCAPE);
             scenario.runFrame();
             assertMenuOpen(scenario);
 
-            long frame = game.getClock().getFrame();
+            long tick = game.getClock().getGameTime();
 
             scenario.runUpdate(UPDATE_MILLISECONDS);
-            Assertions.assertEquals(frame, game.getClock().getFrame(), "the game pauses while its menu is open");
+            Assertions.assertEquals(tick, game.getClock().getGameTime(), "the game pauses while its menu is open");
 
             scenario.press(Key.ESCAPE);
-            Assertions.assertTrue(scenario.getClient().getScenes().getModalScenes().isEmpty(), "Escape resumes");
+            Assertions.assertTrue(scenario.getClient().getLayers().getLayers().isEmpty(), "Escape resumes");
+
             scenario.runUpdate(UPDATE_MILLISECONDS);
-            Assertions.assertTrue(game.getClock().getFrame() > frame, "the game runs on");
+            Assertions.assertTrue(game.getClock().getGameTime() > tick, "the game runs on");
 
             scenario.press(Key.F10);
             assertMenuOpen(scenario);
+
             scenario.type("l");
             scenario.runFrame();
 
             Assertions.assertSame(scenario.getMenu(), scenario.getScene(), "Leave game returns to the main menu");
-            Assertions.assertTrue(scenario.getClient().getScenes().getModalScenes().isEmpty());
+            Assertions.assertTrue(scenario.getClient().getLayers().getLayers().isEmpty());
         }
     }
 }

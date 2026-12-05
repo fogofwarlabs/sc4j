@@ -1,6 +1,8 @@
 package org.fogofwarlabs.sc4j.translate.service;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.io.DigestUtils;
+import org.fogofwarlabs.sc4j.install.TranslationFiles;
 import org.fogofwarlabs.sc4j.translate.service.model.PresetFile;
 import org.fogofwarlabs.sc4j.translate.service.model.TranslationPreset;
 import org.jetbrains.annotations.NotNull;
@@ -18,7 +20,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HexFormat;
@@ -35,7 +36,6 @@ import java.util.concurrent.CancellationException;
  */
 public final class PresetInstallation {
     private static final @NotNull String PARTIAL_SUFFIX = ".part";
-    private static final @NotNull String DIGEST_ALGORITHM = "SHA-256";
     private static final @NotNull String USER_AGENT_HEADER = "User-Agent";
     private static final @NotNull String USER_AGENT = "SC4J";
     private static final @NotNull Duration CONNECT_TIMEOUT = Duration.ofSeconds(15);
@@ -58,15 +58,6 @@ public final class PresetInstallation {
     }
 
 
-    private static @NotNull MessageDigest createDigest() {
-        try {
-            return MessageDigest.getInstance(DIGEST_ALGORITHM);
-        } catch (NoSuchAlgorithmException exception) {
-            throw Exceptions.newIllegalStateException(exception, "The Java runtime has no {0}.", DIGEST_ALGORITHM);
-        }
-    }
-
-
     private final @NotNull TranslationPreset preset;
     private final @NotNull Path folder;
     private final @NotNull HttpClient http;
@@ -77,7 +68,7 @@ public final class PresetInstallation {
      * Creates a {@link PresetInstallation} instance.
      *
      * @param preset the preset
-     * @param folder the folder of the preset's files, such as {@link TranslationStorage#getPresetFolder}
+     * @param folder the folder of the preset's files, such as {@link TranslationFiles#getPresetDirectory}
      */
     public PresetInstallation(@NotNull TranslationPreset preset, @NotNull Path folder) {
         this.preset = preset;
@@ -269,7 +260,7 @@ public final class PresetInstallation {
      * @return {@code true} if the copy has the file's checksum, {@code false} otherwise
      */
     private boolean isCopyValid(@NotNull Path copy, @NotNull PresetFile file, long installedBefore, long total, @NotNull ProgressListener listener) throws IOException {
-        MessageDigest digest = createDigest();
+        MessageDigest digest = DigestUtils.newSha256();
         long read;
 
         try (InputStream input = Files.newInputStream(copy)) {
@@ -287,7 +278,7 @@ public final class PresetInstallation {
     private long download(@NotNull PresetFile file, long installedBefore, long total, @NotNull ProgressListener listener) throws IOException {
         Path target = this.folder.resolve(file.getName());
         Path partial = this.folder.resolve(file.getName() + PARTIAL_SUFFIX);
-        MessageDigest digest = createDigest();
+        MessageDigest digest = DigestUtils.newSha256();
         long written;
         boolean complete = false;
 

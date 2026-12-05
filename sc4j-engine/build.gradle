@@ -1,16 +1,29 @@
 plugins {
     id 'java-library'
+    // The mod host of a mod's tests (org.fogofwarlabs.sc4j.engine.mod.test.TestModHost): a mod boots in the test's own process.
+    id 'java-test-fixtures'
     id 'org.fogofwarlabs.sc4j.java'
 }
 
-// The engine that mods compile against and the runtime runs: the mod API (engine.mod), the mod loader (engine.mod.loading), the client
-// application (engine.client.app: the window, audio and first scene of a run, the file lists over replays and saves) and the default parts
-// of the community screens (engine.client.community: room filter, chat log and table controls) and the lobby (engine.client.lobby: recent
-// maps), over the engine modules core, sim, net and client, and the translation contract of the mod context.
+// The engine that mods compile against and the runtime runs: the mod API (engine.mod), the mod host (engine.mod.host), the client
+// application (engine.app: the window, audio and first scene of a run on the client platform the caller chooses, the file lists over replays
+// and saves), the engine default scenes (engine.app.scene: menu, skirmish setup, game, replay and options) and the lobby parts without widgets
+// (engine.app.lobby: room filter), over the engine modules core, asset, sim, net and client, the Beacon.Link interfaces and channel chat, the
+// mod manifest (with the mod identity it computes, engine.mod.identity), the catalog reader of the run's release status and the translation
+// contract of the mod context.
 dependencies {
+    api project(':sc4j-mod-manifest')
+    // The files of a mod that its context gives (ModContext.getFiles(), createMapFolders()).
+    api project(':sc4j-install')
     api project(':sc4j-engine-core')
+    api project(':sc4j-engine-asset')
     api project(':sc4j-engine-sim')
     api project(':sc4j-engine-net')
+    // The Beacon.Link interfaces of ModServices.findBeaconLink() and the channel chat of the community screens.
+    api project(':sc4j-beaconlink-api')
+    api project(':sc4j-beaconlink-chat')
+    // The release status of ModServices.findReleaseStatus() and the rest of the catalog reader.
+    api project(':sc4j-catalog')
     api project(':sc4j-engine-client')
     api project(':sc4j-translate')
 

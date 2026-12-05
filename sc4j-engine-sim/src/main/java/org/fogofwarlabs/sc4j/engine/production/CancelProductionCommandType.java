@@ -1,11 +1,13 @@
 package org.fogofwarlabs.sc4j.engine.production;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.action.ActionRequest;
+import org.fogofwarlabs.sc4j.engine.action.PlayerActions;
 import org.fogofwarlabs.sc4j.engine.command.CommandInput;
 import org.fogofwarlabs.sc4j.engine.command.CommandOutput;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
+import org.fogofwarlabs.sc4j.engine.entity.EntityRef;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
-import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.jetbrains.annotations.NotNull;
@@ -13,49 +15,48 @@ import org.jetbrains.annotations.NotNull;
 import java.io.IOException;
 
 /**
- * Cancels what a player's producing unit makes: one entry of its queue ({@link ProductionSystem#cancel}), or, for a building under
- * construction, its construction ({@link ProductionSystem#cancelConstruction}). It is the engine default command of a person's cancel; a mod
- * registers it in its {@link org.fogofwarlabs.sc4j.engine.command.CommandRegistry} under the id of its command stream.
+ * Cancels what a player's producing unit makes: one entry of its queue ({@link ProductionSystem#cancel(ActionRequest, Unit, int)}), or, for a
+ * building under construction, its construction ({@link ConstructionSystem#cancelConstruction(ActionRequest, Unit)}), each with the command's
+ * request. It is the engine default command of a person's cancel; a mod registers it in its
+ * {@link org.fogofwarlabs.sc4j.engine.command.CommandRegistry} under the id of its command stream.
  * {@snippet :
- * CancelProductionCommandType cancel = new CancelProductionCommandType(3, instructionLimit);
+ * CancelProductionCommandType cancel = new CancelProductionCommandType(3);
  * sink.submit(player, cancel, cancel.create(game, producer, slot));
  *}
  * <p>
- * The payload is {@value #PAYLOAD_LENGTH} little-endian bytes: the producer handle (four bytes, {@link EntityPool#createHandle}) and the queue
- * slot (one byte). Executing a command resolves the handle against the game's unit pool: a unit whose slot was freed or reused since or a unit
- * the issuing player does not own does nothing. A building under construction cancels its construction, whatever the slot; any other unit
- * cancels the entry in the slot, and an empty slot does nothing. The refunds are the production system's.
+ * The payload is {@value #PAYLOAD_LENGTH} little-endian bytes: a reference to the producer (eight bytes, {@link EntityRef#encode()}) and the queue
+ * slot (one byte). Executing a command resolves the handle against the game's unit pool: a unit whose slot was freed or reused since does
+ * nothing. Otherwise the game's player actions cancel ({@link PlayerActions#cancel}): a unit the issuing player does not own is refused, a
+ * building under construction cancels its construction, whatever the slot, any other unit cancels the entry in the slot, and an empty slot does
+ * nothing. The refunds are the systems'.
  * <p>
- * Determinism contract: executing a command changes only the producer's queue or construction and the owner's resources and supply, through
- * the game's production system.
+ * Determinism contract: executing a command changes only the producer's queue or construction and the owner's resources and capacity, through
+ * the game's player actions.
  */
 public final class CancelProductionCommandType implements CommandType<CancelProductionCommand> {
     /**
      * The length of the encoded payload in bytes.
      */
-    public static final int PAYLOAD_LENGTH = 5;
+    public static final int PAYLOAD_LENGTH = 9;
     /**
      * The largest queue slot a command names.
      */
     public static final int MAXIMUM_SLOT = 0xFF;
 
     private final int id;
-    private final int instructionLimit;
 
     /**
      * Creates a {@link CancelProductionCommandType} instance.
      *
-     * @param id               the id of the type in the mod's command stream, {@code 0} or more
-     * @param instructionLimit the instruction limit of each animation program run the cancellation starts
+     * @param id the id of the type in the mod's command stream, {@code 0} or more
      * @throws IllegalArgumentException if the id is negative
      */
-    public CancelProductionCommandType(int id, int instructionLimit) {
+    public CancelProductionCommandType(int id) {
         if (id < 0) {
             throw Exceptions.newIllegalArgumentException("Invalid command id: {0}", id);
         }
 
-        this.id               = id;
-        this.instructionLimit = instructionLimit;
+        this.id = id;
     }
 
     /**
@@ -82,7 +83,7 @@ public final class CancelProductionCommandType implements CommandType<CancelProd
             throw Exceptions.newIllegalArgumentException("Invalid queue slot: {0}", slot);
         }
 
-        return new CancelProductionCommand(game.getUnits().createHandle(producer), slot);
+        return new CancelProductionCommand(game.getPool(Unit.KIND).createRef(producer), slot);
     }
 
     /**
@@ -90,14 +91,18 @@ public final class CancelProductionCommandType implements CommandType<CancelProd
      *
      * @param input the payload of one command, positioned at its first byte
      * @return the command
-     * @throws IOException if the payload is not a command of this type
+     * @throws IOException if the payload is not a well-formed command of this type
      */
     @Override
     public @NotNull CancelProductionCommand read(@NotNull CommandInput input) throws IOException {
-        int producerHandle = input.readInt();
+        EntityRef<Unit> producer = EntityRef.decode(input.readLong());
         int slot = input.readUnsignedByte();
 
-        return new CancelProductionCommand(producerHandle, slot);
+        if (producer == null) {
+            throw Exceptions.newIOException("The command names no producer.");
+        }
+
+        return new CancelProductionCommand(producer, slot);
     }
 
     /**
@@ -108,7 +113,7 @@ public final class CancelProductionCommandType implements CommandType<CancelProd
      */
     @Override
     public void write(@NotNull CancelProductionCommand command, @NotNull CommandOutput output) {
-        output.writeInt(command.getProducerHandle())
+        output.writeLong(command.getProducer().encode())
               .writeByte(command.getSlot());
     }
 
@@ -121,18 +126,10 @@ public final class CancelProductionCommandType implements CommandType<CancelProd
      */
     @Override
     public void execute(@NotNull Game game, @NotNull Player player, @NotNull CancelProductionCommand command) {
-        Unit producer = game.getUnits().resolveHandle(command.getProducerHandle());
+        Unit producer = game.getPool(Unit.KIND).resolve(command.getProducer());
 
-        if (producer == null || producer.getOwner() != player || !game.hasSystem(ProductionSystem.KEY)) {
-            return;
-        }
-
-        ProductionSystem production = game.getProduction();
-
-        if (production.isUnderConstruction(producer)) {
-            production.cancelConstruction(producer, this.instructionLimit);
-        } else {
-            production.cancel(producer, command.getSlot(), this.instructionLimit);
+        if (producer != null) {
+            game.getPlayerActions().cancel(ActionRequest.ofCommand(player, this), producer, command.getSlot());
         }
     }
 }

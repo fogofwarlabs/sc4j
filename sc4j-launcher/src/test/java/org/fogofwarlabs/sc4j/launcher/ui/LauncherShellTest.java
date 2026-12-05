@@ -9,16 +9,17 @@ import javafx.scene.Scene;
 import javafx.scene.control.*;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Region;
+import org.fogofwarlabs.sc4j.install.InstallLayout;
+import org.fogofwarlabs.sc4j.install.records.InstallationRecords;
 import org.fogofwarlabs.sc4j.launcher.catalog.ModCatalog;
 import org.fogofwarlabs.sc4j.launcher.catalog.ModEntry;
-import org.fogofwarlabs.sc4j.launcher.form.SettingsForm;
 import org.fogofwarlabs.sc4j.launcher.i18n.LauncherTexts;
 import org.fogofwarlabs.sc4j.launcher.i18n.UiLanguage;
 import org.fogofwarlabs.sc4j.launcher.ui.mods.ModsScreen;
 import org.fogofwarlabs.sc4j.manifest.ModFolder;
-import org.fogofwarlabs.sc4j.manifest.install.InstallLayout;
-import org.fogofwarlabs.sc4j.manifest.settings.InstallationRecords;
+import org.fogofwarlabs.sc4j.manifest.settings.form.SettingsForm;
 import org.fogofwarlabs.sc4j.manifest.test.TestJarUtils;
+import org.fogofwarlabs.sc4j.manifest.version.EngineVersion;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeAll;
@@ -31,10 +32,7 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -55,12 +53,12 @@ final class LauncherShellTest {
                                                       "id": "example",
                                                       "name": {"en": "Example mod"},
                                                       "version": "1.0.0",
-                                                      "engine": "0.1",
+                                                      "engine": "%s",
                                                       "entry": "org.example.ExampleMod",
                                                       "description": {"en": "A mod with an icon."},
                                                       "images": {"icon": "meta/icon.png"}
                                                     }
-                                                    """;
+                                                    """.formatted(EngineVersion.CURRENT);
     private static final @NotNull String ICON_ENTRY = "meta/icon.png";
     private static final @NotNull String JAR_NAME = "example.jar";
     private static final @NotNull String SECOND_JAR_NAME = "second.jar";
@@ -70,10 +68,10 @@ final class LauncherShellTest {
                                                              "id": "second",
                                                              "name": {"en": "Second mod"},
                                                              "version": "2.1.0",
-                                                             "engine": "0.1",
+                                                             "engine": "%s",
                                                              "entry": "org.example.SecondMod"
                                                            }
-                                                           """;
+                                                           """.formatted(EngineVersion.CURRENT);
     private static final double REGULAR_CELL_PADDING = 10;
     private static final @NotNull String LONG_FOLDER_NAME = "a-folder-with-a-rather-long-name-for-the-launcher-install";
     private static final double SCENE_WIDTH = 1280;
@@ -277,7 +275,7 @@ final class LauncherShellTest {
         Files.createDirectories(install.getModsDirectory());
         TestJarUtils.write(install.getModsDirectory().resolve(JAR_NAME), entries);
 
-        ModCatalog catalog = ModCatalog.scan(install, InstallationRecords.NONE);
+        ModCatalog catalog = ModCatalog.scan(install, InstallationRecords.NONE, Locale.ENGLISH);
         CompletableFuture<Void> result = new CompletableFuture<>();
 
         Platform.runLater(() -> {
@@ -368,7 +366,7 @@ final class LauncherShellTest {
         TestJarUtils.write(install.getModsDirectory().resolve(SECOND_JAR_NAME),
                            Map.of(TestJarUtils.MANIFEST_ENTRY, SECOND_MANIFEST.getBytes(StandardCharsets.UTF_8)));
 
-        ModCatalog catalog = ModCatalog.scan(install, InstallationRecords.NONE);
+        ModCatalog catalog = ModCatalog.scan(install, InstallationRecords.NONE, Locale.ENGLISH);
 
         LauncherFxScenario.run(() -> {
             LauncherTexts texts = LauncherTexts.of(UiLanguage.ENGLISH);
@@ -404,7 +402,7 @@ final class LauncherShellTest {
 
         Files.createDirectories(install.getModsDirectory());
 
-        ModCatalog catalog = ModCatalog.scan(install, InstallationRecords.NONE);
+        ModCatalog catalog = ModCatalog.scan(install, InstallationRecords.NONE, Locale.ENGLISH);
 
         LauncherFxScenario.run(() -> {
             LauncherTexts texts = LauncherTexts.of(UiLanguage.ENGLISH);

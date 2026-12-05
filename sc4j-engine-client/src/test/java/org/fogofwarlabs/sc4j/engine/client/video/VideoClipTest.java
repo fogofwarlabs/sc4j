@@ -9,7 +9,7 @@ import java.io.IOException;
 
 /**
  * Tests that a whole clip takes its frame durations from the gaps between presentation times, with the frame period for missing times and the
- * last frame, and that the default decoder reads the test clip whole.
+ * last frame, and that a clip decoder reads a stream whole.
  */
 final class VideoClipTest {
     private static final int WIDTH = 2;
@@ -35,56 +35,99 @@ final class VideoClipTest {
             this.lastTime = NO_TIME;
         }
 
+        /**
+         * @return the frame width in pixels
+         */
         @Override
         public int getWidth() {
             return WIDTH;
         }
 
+        /**
+         * @return the frame height in pixels
+         */
         @Override
         public int getHeight() {
             return HEIGHT;
         }
 
+        /**
+         * @return the frame period in milliseconds from the stream frame rate
+         */
         @Override
         public long getFrameMilliseconds() {
             return FRAME_PERIOD;
         }
 
+        /**
+         * @return the presentation time of the frame last returned by {@link #readNextFrame} or {@link #readNextLoopedFrame} in milliseconds, or {@code -1} if the frame has none
+         */
         @Override
         public long getLastFrameMilliseconds() {
             return this.lastTime;
         }
 
+        /**
+         * @return the audio channels of {@link #readAudio} ({@code 1} or {@code 2}), or {@code 0} without audio
+         */
         @Override
         public int getAudioChannels() {
             return 0;
         }
 
+        /**
+         * @return the audio sample rate in hertz, or {@code 0} without audio
+         */
         @Override
         public int getAudioSampleRate() {
             return 0;
         }
 
+        /**
+         * @return {@code true} if every frame has been returned by {@link #readFrameAt}, {@code false} otherwise
+         */
         @Override
         public boolean isFinished() {
             return this.next == this.times.length;
         }
 
+        /**
+         * Reads ahead until the audio is decoded up to a time and returns the PCM decoded since the last call.
+         *
+         * @param untilMilliseconds the time the audio should reach
+         * @return little-endian signed {@code 16}-bit interleaved samples, possibly empty
+         */
         @Override
         public byte @NotNull [] readAudio(long untilMilliseconds) {
             return new byte[0];
         }
 
+        /**
+         * Decodes the frame that is due at a time: the last frame whose presentation time is not later.
+         *
+         * @param milliseconds the playback time
+         * @return the RGBA pixels of a new frame, or {@code null} if the shown frame stays
+         */
         @Override
         public byte @Nullable [] readFrameAt(long milliseconds) {
             return this.readNextFrame();
         }
 
+        /**
+         * Decodes the next frame, starting over at the end of the clip.
+         *
+         * @return the RGBA pixels, or {@code null} if the clip has no decodable frame
+         */
         @Override
         public byte @Nullable [] readNextLoopedFrame() {
             return this.readNextFrame();
         }
 
+        /**
+         * Decodes the next frame without starting over (whole-clip decoding).
+         *
+         * @return the RGBA pixels, or {@code null} at the end of the clip
+         */
         @Override
         public byte @Nullable [] readNextFrame() {
             if (this.next == this.times.length) {
@@ -96,6 +139,9 @@ final class VideoClipTest {
             return new byte[]{(byte) this.next++};
         }
 
+        /**
+         * Closes the stream and releases its decoder resources. A stream is closed once.
+         */
         @Override
         public void close() {
         }
@@ -117,11 +163,21 @@ final class VideoClipTest {
     }
 
     @Test
-    void default_decoder_reads_every_frame_of_the_clip() throws IOException {
-        VideoClip clip = VideoClipDecoder.getDefault().decode(VideoTestResources.readColorClip());
+    void clip_decoder_reads_the_whole_stream_without_audio() throws IOException {
+        boolean[] audio = {true};
+        VideoClipDecoder decoder = VideoClipDecoder.of((bytes, withAudio) -> {
+            audio[0] = withAudio;
 
-        Assertions.assertEquals(VideoTestResources.COLOR_CLIP_SIZE, clip.getWidth());
-        Assertions.assertEquals(VideoTestResources.COLOR_CLIP_FRAMES, clip.getFrameCount());
-        Assertions.assertEquals(VideoTestResources.COLOR_CLIP_FRAMES * VideoTestResources.COLOR_CLIP_FRAME_MILLISECONDS, clip.getTotalDuration());
+            return new TimedFrames(new long[]{0, SECOND_START});
+        });
+        VideoClip clip = decoder.decode(new byte[0]);
+
+        Assertions.assertEquals(2, clip.getFrameCount());
+        Assertions.assertFalse(audio[0]);
+    }
+
+    @Test
+    void none_decoder_opens_no_clip() {
+        Assertions.assertThrows(IOException.class, () -> VideoDecoder.NONE.open(new byte[0], false));
     }
 }

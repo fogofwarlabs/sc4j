@@ -1,6 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.combat;
 
-import org.fogofwarlabs.sc4j.engine.content.combat.DamageKind;
+import org.fogofwarlabs.sc4j.engine.content.type.DamageKind;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.jetbrains.annotations.NotNull;
 

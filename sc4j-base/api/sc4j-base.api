@@ -17,6 +17,15 @@ public final class org.fogofwarlabs.sc4j.base.binary.LittleEndianUtils {
   public static void writeInt64(byte[], int, long);
 }
 
+public final class org.fogofwarlabs.sc4j.base.collection.FrozenSlotTable<T> {
+  public T find(int);
+  public boolean isFrozen();
+  public int getSlotCount();
+  public org.fogofwarlabs.sc4j.base.collection.FrozenSlotTable(int);
+  public void freeze();
+  public void set(int, T);
+}
+
 public final class org.fogofwarlabs.sc4j.base.exception.Exceptions {
   public static java.io.IOException newIOException(java.lang.String, java.lang.Object...);
   public static java.io.IOException newIOException(java.lang.Throwable, java.lang.String, java.lang.Object...);
@@ -47,21 +56,111 @@ public interface org.fogofwarlabs.sc4j.base.exception.IgnoreException$Callback {
   public abstract void run() throws java.lang.Exception;
 }
 
+public interface org.fogofwarlabs.sc4j.base.identity.SessionIdentity {
+  public abstract byte[] getContentDigest();
+  public abstract byte[] getDataDigest();
+  public abstract java.lang.String getEngineVersion();
+  public abstract java.lang.String getModId();
+  public abstract org.fogofwarlabs.sc4j.base.version.SemanticVersion getModVersion();
+  public default java.lang.String describe();
+  public default org.fogofwarlabs.sc4j.base.identity.SessionIdentityMismatch findMismatch(org.fogofwarlabs.sc4j.base.identity.SessionIdentity);
+  public default void write(java.io.DataOutput) throws java.io.IOException;
+  public static final int MAXIMUM_DIGEST_LENGTH = 255;
+  public static final int SHORT_DIGEST_LENGTH = 8;
+  public static int hashCode(org.fogofwarlabs.sc4j.base.identity.SessionIdentity);
+  public static org.fogofwarlabs.sc4j.base.identity.SessionIdentity of(java.lang.String, java.lang.String, org.fogofwarlabs.sc4j.base.version.SemanticVersion, byte[], byte[]);
+  public static org.fogofwarlabs.sc4j.base.identity.SessionIdentity read(java.io.DataInput) throws java.io.IOException;
+}
+
+public final class org.fogofwarlabs.sc4j.base.identity.SessionIdentityException extends java.io.IOException {
+  public org.fogofwarlabs.sc4j.base.identity.SessionIdentity getRecordedIdentity();
+  public org.fogofwarlabs.sc4j.base.identity.SessionIdentityMismatch getMismatch();
+  public static org.fogofwarlabs.sc4j.base.identity.SessionIdentityException create(java.lang.String, org.fogofwarlabs.sc4j.base.identity.SessionIdentityMismatch, org.fogofwarlabs.sc4j.base.identity.SessionIdentity, org.fogofwarlabs.sc4j.base.identity.SessionIdentity);
+}
+
+public final class org.fogofwarlabs.sc4j.base.identity.SessionIdentityMismatch extends java.lang.Enum<org.fogofwarlabs.sc4j.base.identity.SessionIdentityMismatch> {
+  public java.lang.String getDescription();
+  public static final org.fogofwarlabs.sc4j.base.identity.SessionIdentityMismatch ENGINE_VERSION;
+  public static final org.fogofwarlabs.sc4j.base.identity.SessionIdentityMismatch IDENTITY_DATA;
+  public static final org.fogofwarlabs.sc4j.base.identity.SessionIdentityMismatch MOD_CONTENT;
+  public static final org.fogofwarlabs.sc4j.base.identity.SessionIdentityMismatch MOD_ID;
+  public static final org.fogofwarlabs.sc4j.base.identity.SessionIdentityMismatch MOD_VERSION;
+  public static org.fogofwarlabs.sc4j.base.identity.SessionIdentityMismatch valueOf(java.lang.String);
+  public static org.fogofwarlabs.sc4j.base.identity.SessionIdentityMismatch[] values();
+}
+
 public final class org.fogofwarlabs.sc4j.base.io.AtomicFileUtils {
   public static void write(java.nio.file.Path, byte[]) throws java.io.IOException;
 }
 
-public final class org.fogofwarlabs.sc4j.base.io.AuditedResourceUtils {
-  public static byte[] require(byte[], java.lang.String, java.lang.String);
-  public static java.lang.String computeSha256(byte[]);
+public final class org.fogofwarlabs.sc4j.base.io.DigestUtils {
+  public static byte[] sha256(byte[]);
+  public static final int SHA_256_LENGTH = 32;
+  public static final java.lang.String SHA_256 = "SHA-256";
+  public static java.lang.String sha256Hex(byte[]);
+  public static java.security.MessageDigest newSha256();
+}
+
+public final class org.fogofwarlabs.sc4j.base.json.JsonFieldException extends java.io.IOException {
+  public java.lang.String getDetail();
+  public java.lang.String getPath();
+  public org.fogofwarlabs.sc4j.base.json.JsonFieldProblem getProblem();
+  public static org.fogofwarlabs.sc4j.base.json.JsonFieldException create(org.fogofwarlabs.sc4j.base.json.JsonFieldProblem, java.lang.String, java.lang.String, java.lang.Object...);
+}
+
+public final class org.fogofwarlabs.sc4j.base.json.JsonFieldProblem extends java.lang.Enum<org.fogofwarlabs.sc4j.base.json.JsonFieldProblem> {
+  public static final org.fogofwarlabs.sc4j.base.json.JsonFieldProblem MISSING;
+  public static final org.fogofwarlabs.sc4j.base.json.JsonFieldProblem TYPE;
+  public static final org.fogofwarlabs.sc4j.base.json.JsonFieldProblem VALUE;
+  public static org.fogofwarlabs.sc4j.base.json.JsonFieldProblem valueOf(java.lang.String);
+  public static org.fogofwarlabs.sc4j.base.json.JsonFieldProblem[] values();
+}
+
+public final class org.fogofwarlabs.sc4j.base.json.JsonObjectReader {
+  public boolean getBoolean(java.lang.String) throws org.fogofwarlabs.sc4j.base.json.JsonFieldException;
+  public boolean getBoolean(java.lang.String, boolean) throws org.fogofwarlabs.sc4j.base.json.JsonFieldException;
+  public boolean has(java.lang.String);
+  public int getInt(java.lang.String) throws org.fogofwarlabs.sc4j.base.json.JsonFieldException;
+  public int getInt(java.lang.String, int) throws org.fogofwarlabs.sc4j.base.json.JsonFieldException;
+  public java.lang.Boolean findBoolean(java.lang.String) throws org.fogofwarlabs.sc4j.base.json.JsonFieldException;
+  public java.lang.Long findLong(java.lang.String) throws org.fogofwarlabs.sc4j.base.json.JsonFieldException;
+  public java.lang.Object get(java.lang.String);
+  public java.lang.String findText(java.lang.String) throws org.fogofwarlabs.sc4j.base.json.JsonFieldException;
+  public java.lang.String getLocation();
+  public java.lang.String getLocation(java.lang.String);
+  public java.lang.String getText(java.lang.String) throws org.fogofwarlabs.sc4j.base.json.JsonFieldException;
+  public java.util.List<?> findArray(java.lang.String) throws org.fogofwarlabs.sc4j.base.json.JsonFieldException;
+  public java.util.List<?> getArray(java.lang.String) throws org.fogofwarlabs.sc4j.base.json.JsonFieldException;
+  public java.util.List<java.lang.String> getTextList(java.lang.String) throws org.fogofwarlabs.sc4j.base.json.JsonFieldException;
+  public java.util.Map<java.lang.String, java.lang.String> getTextMap(java.lang.String) throws org.fogofwarlabs.sc4j.base.json.JsonFieldException;
+  public java.util.Set<?> getNames();
+  public long getLong(java.lang.String) throws org.fogofwarlabs.sc4j.base.json.JsonFieldException;
+  public org.fogofwarlabs.sc4j.base.json.JsonObjectReader findObject(java.lang.String) throws org.fogofwarlabs.sc4j.base.json.JsonFieldException;
+  public org.fogofwarlabs.sc4j.base.json.JsonObjectReader getObject(java.lang.String) throws org.fogofwarlabs.sc4j.base.json.JsonFieldException;
+  public static int toInt(java.lang.Object, java.lang.String) throws org.fogofwarlabs.sc4j.base.json.JsonFieldException;
+  public static java.lang.String getElementLocation(java.lang.String, int);
+  public static java.lang.String toText(java.lang.Object, java.lang.String) throws org.fogofwarlabs.sc4j.base.json.JsonFieldException;
+  public static java.util.List<?> parseArray(byte[], java.lang.String) throws java.io.IOException;
+  public static java.util.List<?> parseArray(java.nio.ByteBuffer, java.lang.String) throws java.io.IOException;
+  public static java.util.List<?> toArray(java.lang.Object, java.lang.String) throws org.fogofwarlabs.sc4j.base.json.JsonFieldException;
+  public static long toLong(java.lang.Object, java.lang.String) throws org.fogofwarlabs.sc4j.base.json.JsonFieldException;
+  public static org.fogofwarlabs.sc4j.base.json.JsonObjectReader of(java.lang.Object, java.lang.String) throws org.fogofwarlabs.sc4j.base.json.JsonFieldException;
+  public static org.fogofwarlabs.sc4j.base.json.JsonObjectReader parse(byte[], java.lang.String) throws java.io.IOException;
+  public static org.fogofwarlabs.sc4j.base.json.JsonObjectReader parse(java.nio.ByteBuffer, java.lang.String) throws java.io.IOException;
 }
 
 public final class org.fogofwarlabs.sc4j.base.json.JsonReader {
   public static java.lang.Object parse(byte[]) throws java.io.IOException;
+  public static java.lang.Object parse(java.nio.ByteBuffer) throws java.io.IOException;
 }
 
 public final class org.fogofwarlabs.sc4j.base.json.JsonWriterUtils {
   public static java.lang.String write(java.lang.Object);
+}
+
+public final class org.fogofwarlabs.sc4j.base.log.ConsoleLogSink implements org.fogofwarlabs.sc4j.base.log.LogSink {
+  public static final org.fogofwarlabs.sc4j.base.log.ConsoleLogSink INSTANCE;
+  public void write(org.fogofwarlabs.sc4j.base.log.LogLevel, java.lang.String);
 }
 
 public final class org.fogofwarlabs.sc4j.base.log.LogLevel extends java.lang.Enum<org.fogofwarlabs.sc4j.base.log.LogLevel> {
@@ -76,6 +175,10 @@ public final class org.fogofwarlabs.sc4j.base.log.LogLevel extends java.lang.Enu
   public static org.fogofwarlabs.sc4j.base.log.LogLevel parse(java.lang.String);
   public static org.fogofwarlabs.sc4j.base.log.LogLevel valueOf(java.lang.String);
   public static org.fogofwarlabs.sc4j.base.log.LogLevel[] values();
+}
+
+public interface org.fogofwarlabs.sc4j.base.log.LogSink {
+  public abstract void write(org.fogofwarlabs.sc4j.base.log.LogLevel, java.lang.String) throws java.io.IOException;
 }
 
 public final class org.fogofwarlabs.sc4j.base.log.Logger {
@@ -94,22 +197,23 @@ public final class org.fogofwarlabs.sc4j.base.log.Logger {
 }
 
 public final class org.fogofwarlabs.sc4j.base.log.Logging {
+  public static boolean hasSink(org.fogofwarlabs.sc4j.base.log.LogSink);
   public static boolean isEnabled(org.fogofwarlabs.sc4j.base.log.LogLevel);
-  public static boolean isFileEnabled();
-  public static final int FILE_COUNT = 5;
-  public static final java.lang.String FILE_NAME = "sc4j.log";
-  public static final long FILE_SIZE_LIMIT = 10485760l;
+  public static boolean removeSink(org.fogofwarlabs.sc4j.base.log.LogSink);
   public static org.fogofwarlabs.sc4j.base.log.LogLevel getLevel();
-  public static void disableFile();
-  public static void enableFile(java.nio.file.Path) throws java.io.IOException;
+  public static void addSink(org.fogofwarlabs.sc4j.base.log.LogSink);
   public static void setLevel(org.fogofwarlabs.sc4j.base.log.LogLevel);
 }
 
-public final class org.fogofwarlabs.sc4j.base.text.AsciiCaseUtils {
-  public static boolean equalsIgnoreCase(byte[], byte[]);
-  public static boolean equalsIgnoreCase(java.lang.String, java.lang.String);
-  public static int toLowerCase(int);
-  public static java.lang.String toLowerCase(java.lang.String);
+public final class org.fogofwarlabs.sc4j.base.log.RollingLogFile implements org.fogofwarlabs.sc4j.base.log.LogSink,java.io.Closeable {
+  public java.nio.file.Path getCurrentFile();
+  public org.fogofwarlabs.sc4j.base.log.RollingLogFile(java.nio.file.Path, java.lang.String, int, long) throws java.io.IOException;
+  public static final int FILE_COUNT = 5;
+  public static final java.lang.String FILE_NAME = "sc4j.log";
+  public static final long FILE_SIZE_LIMIT = 10485760l;
+  public static org.fogofwarlabs.sc4j.base.log.RollingLogFile open(java.nio.file.Path) throws java.io.IOException;
+  public void close();
+  public void write(org.fogofwarlabs.sc4j.base.log.LogLevel, java.lang.String) throws java.io.IOException;
 }
 
 public final class org.fogofwarlabs.sc4j.base.text.LogSelectionModel {
@@ -128,23 +232,42 @@ public final class org.fogofwarlabs.sc4j.base.text.LogSelectionModel {
   public void selectWord(int, java.lang.String, int);
 }
 
-public final class org.fogofwarlabs.sc4j.base.text.TerminatedStringUtils {
-  public static byte[] copyPrintableText(byte[], int);
-  public static byte[] cutText(byte[], int);
-  public static byte[] cutText(java.lang.String, int);
-  public static byte[] cutTextWithoutControlBytes(byte[], int);
-  public static byte[] cutWholeCharacters(byte[], int);
-  public static int getTerminatedLength(byte[], int, int);
-  public static int getTextLength(byte[]);
-  public static int getTextLength(byte[], int);
-  public static int getTextLength(byte[], int, int);
-  public static java.lang.String readText(byte[]);
-  public static void putText(byte[], int, int, byte[], int, int);
-  public static void putWholeCharacters(byte[], int, int, byte[], int, int);
-}
-
 public final class org.fogofwarlabs.sc4j.base.text.TextBoundaryUtils {
   public static int findIndexAt(java.lang.String, float, java.util.function.ToDoubleFunction<java.lang.String>);
   public static int findWordEnd(java.lang.String, int);
   public static int findWordStart(java.lang.String, int);
+}
+
+public final class org.fogofwarlabs.sc4j.base.text.TextCatalog {
+  public java.lang.String format(java.lang.String, java.util.Locale, java.lang.Object...);
+  public java.lang.String format(org.fogofwarlabs.sc4j.base.text.TranslatedText, java.util.Locale, java.lang.Object...);
+  public java.lang.String get(java.lang.String, java.util.Locale);
+  public java.lang.String get(org.fogofwarlabs.sc4j.base.text.TranslatedText, java.util.Locale);
+  public org.fogofwarlabs.sc4j.base.text.TextCatalog(java.lang.String, java.lang.ClassLoader);
+}
+
+public interface org.fogofwarlabs.sc4j.base.text.TranslatedText {
+  public abstract java.lang.String getTranslationKey();
+}
+
+public final class org.fogofwarlabs.sc4j.base.version.Sc4jVersion {
+  public static final org.fogofwarlabs.sc4j.base.version.SemanticVersion CURRENT;
+}
+
+public final class org.fogofwarlabs.sc4j.base.version.SemanticVersion implements java.lang.Comparable<org.fogofwarlabs.sc4j.base.version.SemanticVersion> {
+  public boolean equals(java.lang.Object);
+  public boolean isNewerThan(org.fogofwarlabs.sc4j.base.version.SemanticVersion);
+  public boolean isPreRelease();
+  public boolean isSnapshot();
+  public int compareTo(java.lang.Object);
+  public int compareTo(org.fogofwarlabs.sc4j.base.version.SemanticVersion);
+  public int getMajor();
+  public int getMinor();
+  public int getPatch();
+  public int hashCode();
+  public java.lang.String getPreRelease();
+  public java.lang.String toString();
+  public static boolean isNumber(java.lang.String);
+  public static org.fogofwarlabs.sc4j.base.version.SemanticVersion parse(java.lang.String);
+  public static org.fogofwarlabs.sc4j.base.version.SemanticVersion parseTag(java.lang.String);
 }

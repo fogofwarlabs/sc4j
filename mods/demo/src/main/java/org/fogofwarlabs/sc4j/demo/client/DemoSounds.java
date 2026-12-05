@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.demo.client;
 import org.fogofwarlabs.sc4j.demo.content.DemoContent;
 import org.fogofwarlabs.sc4j.engine.client.audio.*;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceKey;
+import org.fogofwarlabs.sc4j.engine.resource.ResourceTypes;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
@@ -71,7 +72,7 @@ public final class DemoSounds implements AutoCloseable {
         Map<String, AudioBuffer> buffers = new LinkedHashMap<>();
 
         for (String id : new String[]{CONSTRUCTION_DONE, UNIT_READY, UNDER_ATTACK, CLICK, REFUSED, SELECT, SELECT_BUILDING, HOVER, OPEN}) {
-            buffers.put(id, mixer.createBuffer(content.getPack().loadSound(ResourceKey.of(id))));
+            buffers.put(id, mixer.createBuffer(content.getPack().load(ResourceTypes.SOUND, ResourceKey.of(id))));
         }
 
         return new DemoSounds(mixer.createChannels(mixer.getMasterBus(), CHANNELS, new OldestChannelPolicy()), buffers);

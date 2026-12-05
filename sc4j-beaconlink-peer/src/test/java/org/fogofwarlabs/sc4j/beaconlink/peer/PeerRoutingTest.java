@@ -8,9 +8,9 @@ import org.fogofwarlabs.sc4j.beaconlink.protocol.identity.IdentityKey;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.identity.IdentityKeyPair;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.identity.PeerId;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.message.*;
+import org.fogofwarlabs.sc4j.beaconlink.protocol.room.AdvertisedRoomBody;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.room.ModFingerprint;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.room.RoomAdvertisement;
-import org.fogofwarlabs.sc4j.beaconlink.protocol.room.RoomDescription;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.topic.TopicKey;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.topic.TopicKind;
 import org.jetbrains.annotations.NotNull;
@@ -102,7 +102,7 @@ final class PeerRoutingTest {
     }
 
     private @NotNull RoomAdvertisement publish(@NotNull PeerScenario.Client host, @NotNull PeerSocket node) throws IOException {
-        RoomDescription description = new RoomDescription(FINGERPRINT, "Mesh room", "Ashen Ford", 1, CAPACITY);
+        AdvertisedRoomBody description = new AdvertisedRoomBody(FINGERPRINT, "Mesh room", "Ashen Ford", 1, CAPACITY);
         RoomAdvertisement room = RoomAdvertisement.signPublication(host.getKeyPair(), PeerScenario.DEFAULT_CONNECTION, TOPIC, 1L, 1L,
                                                                    this.scenario.getClock().getEpochMillis() + ROOM_LIFETIME_MILLIS, description,
                                                                    List.of(), null);

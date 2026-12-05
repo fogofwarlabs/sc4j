@@ -10,19 +10,26 @@ Every `public` or `protected` class, interface, constructor, method and field (c
 
 | Module | Contents | Listing |
 |---|---|---|
-| `sc4j-base` | exceptions, logging, binary, file, JSON and text helpers | `sc4j-base/api/sc4j-base.api` |
-| `sc4j-mod-manifest` | mod manifest `sc4j-mod.json`, validation, settings, versions, install layout | `sc4j-mod-manifest/api/sc4j-mod-manifest.api` |
-| `sc4j-engine-core` | JSON, fixed-point math, map grid, terrain, players, state hash, content types, mod identity, resource models | `sc4j-engine-core/api/sc4j-engine-core.api` |
-| `sc4j-engine-sim` | game, units, default systems, content, animation programs, orders, commands, computer players, triggers, data pack, maps, lockstep, replays, saves | `sc4j-engine-sim/api/sc4j-engine-sim.api` |
-| `sc4j-engine-net` | datagram links, lockstep transport, payload transfer, LAN discovery, network lobby, Beacon.Link and community interfaces, channel chat | `sc4j-engine-net/api/sc4j-engine-net.api` |
-| `sc4j-engine-client` | host, scenes, input, renderer abstraction, projections, text, HUD, command card, console, dialogs, cursors, skins, world view, audio, video, settings store | `sc4j-engine-client/api/sc4j-engine-client.api` |
-| `sc4j-engine` | mod API (`engine.mod`), client application (`engine.client.app`), community screen parts (`engine.client.community`), lobby parts (`engine.client.lobby`) | `sc4j-engine/api/sc4j-engine.api` |
+| `sc4j-base` | exceptions, logging, binary, file, JSON and text helpers, the frozen slot table of registries | `sc4j-base/api/sc4j-base.api` |
+| `sc4j-install` | install layout, files of a mod, of the launcher, of Beacon.Link and of translation, development install, installation records | `sc4j-install/api/sc4j-install.api` |
+| `sc4j-mod-manifest` | mod manifest `sc4j-mod.json`, validation, typed settings (`SettingDefinition<T>`, `SettingKey<T>`, `SettingsSchema`, `SettingValues`) and the engine settings, versions | `sc4j-mod-manifest/api/sc4j-mod-manifest.api` |
+| `sc4j-engine-core` | fixed-point math, players and player sets, session identity | `sc4j-engine-core/api/sc4j-engine-core.api` |
+| `sc4j-engine-asset` | resource models (graphics, audio, text), typed resource provider (`ResourceType<T>`, `ResourceLoader<T>`, `ResourceProvider`), standard data pack resources (`PackSource`, `PackManifest`, `PackAssets`) | `sc4j-engine-asset/api/sc4j-engine-asset.api` |
+| `sc4j-engine-sim` | game, units and their lifecycle, player relations and game outcome, entity pools and columns, state hash and snapshots, terrain, map grid, default systems, content identities, ids and registries, content tables, animation programs, orders, commands, computer players, triggers, pack content and animation reader, maps, lockstep, replays, saves | `sc4j-engine-sim/api/sc4j-engine-sim.api` |
+| `sc4j-net` | network layer without the simulation: datagram links and ports, game network contract, local network, room key tag, reliable stream, payload transfer, room directory | `sc4j-net/api/sc4j-net.api` |
+| `sc4j-beaconlink-api` | Beacon.Link interfaces (sessions, rooms, channels, overlay network and room directory) and community interfaces | `sc4j-beaconlink-api/api/sc4j-beaconlink-api.api` |
+| `sc4j-beaconlink-chat` | channel chat presenter and community texts by translation key with their catalog | `sc4j-beaconlink-chat/api/sc4j-beaconlink-chat.api` |
+| `sc4j-engine-net` | network game layer: lockstep transport, room model and lobby, headless network game | `sc4j-engine-net/api/sc4j-engine-net.api` |
+| `sc4j-engine-client` | client platform contracts and the headless platform, host, scenes, input, render API, projections, text, UI toolkit (widgets, layers, themes, dialog definitions), HUD, command card, console, cursors, camera, world view, audio, video | `sc4j-engine-client/api/sc4j-engine-client.api` |
+| `sc4j-engine-client-lwjgl` | the desktop client platform `LwjglPlatform` (GLFW, OpenGL, OpenAL, Ogg Vorbis, Windows extras); its implementations are internal | `sc4j-engine-client-lwjgl/api/sc4j-engine-client-lwjgl.api` |
+| `sc4j-engine-client-ffmpeg` | the FFmpeg video decoder `FfmpegVideoDecoder` | `sc4j-engine-client-ffmpeg/api/sc4j-engine-client-ffmpeg.api` |
+| `sc4j-engine` | mod API (`engine.mod`), mod host (`engine.mod.host`), default headless tasks (`engine.mod.task`), mod identity (`engine.mod.identity`), client shell and stored game lists (`engine.app`), engine default client and scenes (`engine.app.scene`), lobby parts without widgets (`engine.app.lobby`) | `sc4j-engine/api/sc4j-engine.api` |
 | `sc4j-catalog` | what is published: GitHub releases, release versions, the check for a newer release, the mod catalog | `sc4j-catalog/api/sc4j-catalog.api` |
-| `sc4j-translate` | the translation contract of `ModContext.getTranslator()`: translator, request, context and glossary entry, translation, status, priority | `sc4j-translate/api/sc4j-translate.api` |
+| `sc4j-translate` | the translation contract of `ModContext.getIssuer()`: translator, request, context and glossary entry, translation, status, priority | `sc4j-translate/api/sc4j-translate.api` |
 
 The mod plugin compiles a mod against these modules, the mod API that the runtime provides ([mod author guide, chapter 7.1](mod-guide.md#71-the-mods-own-build)).
 
-Published test fixtures are API too (`testImplementation testFixtures('org.fogofwarlabs.sc4j:<module>:<version>')`, listed in `<module>/api/<module>-test-fixtures.api`): `FakeInstallationRecords` and `TestJarUtils` (`sc4j-mod-manifest`), `RecordingBeaconLink` and `RecordingCommunitySession` (`sc4j-engine-net`), `ManualProtocolClock` (`sc4j-beaconlink-protocol`), `ClientScenario` and the loopback NAT emulator (`sc4j-beaconlink`). Other modules publish no test fixtures.
+Published test fixtures are API too (`testImplementation testFixtures('org.fogofwarlabs.sc4j:<module>:<version>')`, listed in `<module>/api/<module>-test-fixtures.api`): `FakeInstallationRecords` (`sc4j-install`), `TestJarUtils` (`sc4j-mod-manifest`), `TestModHost` (`sc4j-engine`), `ManualNetworkClock` (`sc4j-net`), `GatewayScenario` (`sc4j-net-nat`), `RecordingBeaconLink` and `RecordingCommunitySession` (`sc4j-beaconlink-api`), `ManualProtocolClock` (`sc4j-beaconlink-protocol`), `ClientScenario` and the loopback NAT emulator (`sc4j-beaconlink`). Other modules publish no test fixtures.
 
 A listing is the `javap -protected -constants` output of the module's compiled classes, one block per class, classes and members sorted. A class is listed when it and every enclosing class are `public` or `protected`. Declaration order does not change it; compiler bridge methods appear in it. Annotations do not, so a nullability change is a contract change that review must catch (section 3.2).
 
@@ -34,11 +41,11 @@ Public for the engine's modules and the runtime, but not API: they may change or
 
 | Element | Role; what mods use instead |
 |---|---|
-| `org.fogofwarlabs.sc4j.engine.mod.loading` | the runtime's mod loader |
-| `org.fogofwarlabs.sc4j.engine.client.render.gl` | OpenGL renderer default; mods use `engine.client.render` (`GraphicsDevice.getCurrent()` creates the `GpuCanvas` and `ShaderProgram`s of own passes) |
-| `org.fogofwarlabs.sc4j.engine.client.audio.openal` | OpenAL audio default; mods use `engine.client.audio` (`AudioDevice.openDefault()`) |
-| `engine.client.host.GlfwClientHost`, `GlfwHostWindow`, `GlfwInput`, `GlfwKeyCodes`, `GlfwCursorSurface` | GLFW host; mods use the `engine.client.host` interfaces (`ClientHost.initialize()`, `HostWindow`, `WindowInput`) and value types |
-| `engine.client.host.WindowsTextInputMethod`, `WindowsSystemPointerSpeed`, `WindowsHostTickClock` | Windows platform services; mods use `HostWindow.getTextInputMethod()`, `SystemPointerSpeed.getDefault()`, `HostTickClock.getDefault()` (portable defaults `NoTextInputMethod`, `FixedSystemPointerSpeed`, `MonotonicHostTickClock` are API) |
+| `org.fogofwarlabs.sc4j.engine.client.lwjgl.gl` | OpenGL graphics device; mods use `engine.client.render` (`HostWindow.getGraphicsDevice()` creates canvases, textures, render targets, shader programs, vertex buffers and passes) |
+| `org.fogofwarlabs.sc4j.engine.client.lwjgl.openal` | OpenAL audio device; mods use `engine.client.audio` (`ClientPlatform.openAudio()`) |
+| `org.fogofwarlabs.sc4j.engine.client.lwjgl.glfw` | GLFW host, windows, input, cursors, gamma control and Windows input method; mods use the `engine.client.host` interfaces (`ClientPlatform.createHost()`, `HostWindow`, `WindowInput`) and value types |
+| `org.fogofwarlabs.sc4j.engine.client.lwjgl.stb` | Ogg Vorbis decoder; mods use `ClientPlatform.getSoundDecoder()` |
+| `org.fogofwarlabs.sc4j.engine.client.lwjgl.windows` | Windows extras; mods use `PlatformExtras.findTickClock()` and `PlatformExtras.findPointerSpeed()` |
 
 The annotation on a package-info covers that package (not subpackages); on a class, its nested classes. `apiDump` and `apiCheck` read it from the compiled classes, so adding or removing it changes the listing, this table and the package-info in one commit. The build does not stop a mod from using an internal element.
 
@@ -48,7 +55,7 @@ The annotation on a package-info covers that package (not subpackages); on a cla
 
 The SC4J version (`version` in `gradle.properties`) is a semantic version `MAJOR.MINOR.PATCH`; section 3.2 says which part a change raises.
 
-The engine API version `EngineVersion.CURRENT` (`sc4j-mod-manifest`) is `MAJOR.MINOR` of the SC4J version, taken from the build: `0.1.0-SNAPSHOT` gives `0.1`. The mod plugin writes it into the `engine` field of a mod's `sc4j-mod.json`; the launcher and the runtime run a mod only when the majors are equal and the mod's minor is not higher.
+The engine API version `EngineVersion.CURRENT` (`sc4j-mod-manifest`) is `MAJOR.MINOR` of the SC4J version `Sc4jVersion.CURRENT` (`sc4j-base`), taken from the build: `0.1.0-SNAPSHOT` gives `0.1`. The mod plugin writes it into the `engine` field of a mod's `sc4j-mod.json`; the launcher and the runtime run a mod only when the majors are equal and, at major 0, the minors are equal, or from 1.0 on the mod's minor is not higher.
 
 ### 3.2 What changes which number
 
@@ -73,7 +80,7 @@ The SC4J version is 0.x (engine API version `0.MINOR`). At 0.x nothing is stable
 
 ## 4. Determinism, replays and saves
 
-A change of simulation results breaks lockstep games and replays even without an API change, so it raises at least the minor version. `ModIdentity` carries the engine API version, so peers of different engine versions refuse each other in a lobby and a room. Engine replays (`.sc4r`, magic `SC4R`) and saves (magic `SC4S`) load only with an equal identity: engine API version, mod id, mod version and content. Replays and saves are not compatible across engine versions.
+A change of simulation results breaks lockstep games and replays even without an API change, so it raises at least the minor version. The session identity (`SessionIdentity`, of a mod run `ModIdentity`) carries the engine API version, so peers of different engine versions refuse each other in a lobby and a room. Engine replays (`.sc4r`, magic `SC4R`) and saves (magic `SC4S`) load only with an equal identity: engine API version, mod id, mod version and content. Replays and saves are not compatible across engine versions.
 
 ## 5. Wire and file formats
 
@@ -82,17 +89,17 @@ Each format has its own version. Before 1.0 every number is 1 and a format may c
 | Format | Version | Where |
 |---|---|---|
 | Lockstep transport over datagrams: turns, resends, departures, drop agreement | 1 | `DatagramLockstepTransport.PROTOCOL_VERSION` (`sc4j-engine-net`) |
-| LAN room discovery | 1 | `LanRoomDiscovery.PROTOCOL_VERSION` (`sc4j-engine-net`) |
-| Network lobby | 1 | `NetworkLobby.PROTOCOL_VERSION` (`sc4j-engine-net`) |
+| LAN room directory | 1 | `LanRoomDirectory.PROTOCOL_VERSION` (`sc4j-net`) |
+| Network lobby, room key of the game datagrams | 1 | `JoinCheck.PROTOCOL_VERSION` (`sc4j-engine-net`, wire format in `LobbyHost`, tag in `AuthenticatedDatagramLink`) |
 | Beacon.Link protocol: envelope, messages, records, channel signals and datagrams | 1 | `Envelope.PROTOCOL_VERSION` (`sc4j-beaconlink-protocol`, [protocol reference](beaconlink/protocol.md)) |
 | Beacon.Link files: node list, learned peers, key file, account, friends and ignored players | 1 | `NodeListFile.FORMAT`, `PeerStore.FORMAT`, `IdentityKeyFileUtils.VERSION`, `AccountStore`, `PlayerListStore.FORMAT` ([protocol reference, "Files"](beaconlink/protocol.md#files)) |
 | Beacon.Link account backup (`.sc4jaccount`) | 1 | `AccountBackup.VERSION` (`sc4j-beaconlink-peer`) |
 | Engine replay | 1 | `EngineReplayFormat` (`sc4j-engine-sim`) |
 | Engine save | 1 | `EngineSaveFormat` (`sc4j-engine-sim`) |
 | JSON map | 1 | `JsonMapLoader.VERSION` (`sc4j-engine-sim`) |
-| Standard pack manifest (`pack.json`) | 1 | `PackManifest` (`sc4j-engine-sim`, package `engine.pack`) |
+| Standard pack manifest (`pack.json`) | 1 | `PackManifest` (`sc4j-engine-asset`, package `engine.resource.pack`) |
 | Standard pack content (`content.json`) | 1 | `PackContentReader` (`sc4j-engine-sim`, package `engine.pack`) |
-| Mod identity wire form | with the lobby, discovery and replay versions | `ModIdentity` (`sc4j-engine-core`) |
+| Session identity wire form | with the lobby, discovery and replay versions | `SessionIdentity` (`sc4j-base`) |
 
 ## 6. Updating the listings
 

@@ -1,0 +1,288 @@
+package org.fogofwarlabs.sc4j.engine.client.lwjgl.glfw;
+
+import org.fogofwarlabs.sc4j.engine.client.cursor.CursorSurface;
+import org.fogofwarlabs.sc4j.engine.client.display.DetailSet;
+import org.fogofwarlabs.sc4j.engine.client.host.*;
+import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
+import org.fogofwarlabs.sc4j.engine.client.input.Key;
+import org.fogofwarlabs.sc4j.engine.client.lwjgl.HiddenWindowScenario;
+import org.fogofwarlabs.sc4j.engine.client.platform.GammaControl;
+import org.fogofwarlabs.sc4j.engine.client.render.*;
+import org.fogofwarlabs.sc4j.engine.resource.graphics.Picture;
+import org.fogofwarlabs.sc4j.engine.resource.graphics.PixelLayer;
+import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.Test;
+import org.lwjgl.glfw.GLFW;
+import org.lwjgl.opengl.GL11C;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Tests the GLFW host on a hidden window: window creation, the frame loop with its frame results, pacing and the close request, the vertical
+ * sync of a window whose context is not current, the window's input and cursor surface, the window services and a shared context on a loader
+ * thread.
+ */
+final class GlfwClientHostTest {
+    private static final @NotNull String RENDER_SMOKE_PROPERTY = "sc4j.render.smoke";
+    private static final @NotNull String RENDER_SMOKE_MESSAGE = "Pass -Psc4j.render.smoke=true to run the OpenGL check.";
+    private static final @NotNull String TITLE = "engine host test";
+
+    private static final int WIDTH = 64;
+    private static final int HEIGHT = 48;
+
+    private static final int FRAME_LIMIT = 4;
+    private static final int CLOSING_FRAME = 2;
+    private static final int FRAMES_PER_SECOND = 500;
+
+    private static final float CLEAR_RED = 1;
+    private static final float CLEAR_GREEN = 0.5f;
+    private static final float CLEAR_BLUE = 0;
+
+    /**
+     * Counts the frames of a test application.
+     */
+    private static final class CountingApplication implements HostApplication {
+        private final @NotNull GlfwHostWindow window;
+        private final boolean closeAfterSecondFrame;
+
+        private int begunFrames;
+        private int frames;
+
+        private CountingApplication(@NotNull GlfwHostWindow window, boolean closeAfterSecondFrame) {
+            this.window                = window;
+            this.closeAfterSecondFrame = closeAfterSecondFrame;
+
+            this.begunFrames = 0;
+            this.frames      = 0;
+        }
+
+        /**
+         * Called at the start of every frame, before the window events are polled.
+         */
+        @Override
+        public void beginFrame() {
+            this.begunFrames++;
+        }
+
+        /**
+         * Runs one frame: input, simulation, drawing and presenting.
+         *
+         * @return what the frame did
+         */
+        @Override
+        public @NotNull FrameResult runFrame() {
+            this.frames++;
+
+            if (this.frames == 1) {
+                return FrameResult.SKIPPED;
+            }
+
+            clearWindow(this.window);
+            this.window.present();
+
+            if (this.closeAfterSecondFrame && this.frames == CLOSING_FRAME) {
+                this.window.requestClose();
+            }
+
+            return this.frames >= FRAME_LIMIT ? FrameResult.LAST : FrameResult.PRESENTED;
+        }
+
+        /**
+         * Returns the frame rate limit of the frame just run. It is read after {@link #runFrame} returned a presented frame.
+         *
+         * @return the frames per second the host paces to
+         */
+        @Override
+        public int getFrameRateLimit() {
+            return FRAMES_PER_SECOND;
+        }
+    }
+
+    private static void clearWindow(@NotNull GlfwHostWindow window) {
+        RenderPass pass = window.getGraphicsDevice().beginPass(window.getGraphicsDevice().getWindowTarget());
+
+        pass.clear(0, CLEAR_RED, CLEAR_GREEN, CLEAR_BLUE, 1);
+        pass.end();
+    }
+
+    @Test
+    void run_should_end_after_the_last_frame() throws Exception {
+        Assumptions.assumeTrue(Boolean.getBoolean(RENDER_SMOKE_PROPERTY), RENDER_SMOKE_MESSAGE);
+
+        try (GlfwClientHost host = HiddenWindowScenario.initializeHost()) {
+            GlfwHostWindow window = host.createWindow(WindowSettings.builder(TITLE, WIDTH, HEIGHT).setDecorated(false).build());
+
+            window.setVsync(VsyncMode.OFF);
+
+            CountingApplication application = new CountingApplication(window, false);
+
+            host.run(window, application);
+
+            Assertions.assertEquals(FRAME_LIMIT, application.frames);
+            Assertions.assertEquals(FRAME_LIMIT, application.begunFrames);
+            Assertions.assertNull(window.getDisplayMode());
+        }
+    }
+
+    @Test
+    void run_should_stop_before_the_next_frame_when_the_window_is_asked_to_close() throws Exception {
+        Assumptions.assumeTrue(Boolean.getBoolean(RENDER_SMOKE_PROPERTY), RENDER_SMOKE_MESSAGE);
+
+        try (GlfwClientHost host = HiddenWindowScenario.initializeHost()) {
+            GlfwHostWindow window = host.createWindow(WindowSettings.builder(TITLE, WIDTH, HEIGHT).setDecorated(false).build());
+            CountingApplication application = new CountingApplication(window, true);
+
+            host.run(window, application);
+
+            Assertions.assertEquals(CLOSING_FRAME, application.frames);
+            Assertions.assertTrue(window.isCloseRequested());
+        }
+    }
+
+    @Test
+    void present_should_wait_for_the_previous_frame_without_errors() {
+        Assumptions.assumeTrue(Boolean.getBoolean(RENDER_SMOKE_PROPERTY), RENDER_SMOKE_MESSAGE);
+
+        try (GlfwClientHost host = HiddenWindowScenario.initializeHost()) {
+            GlfwHostWindow window = host.createWindow(WindowSettings.builder(TITLE, WIDTH, HEIGHT).setDecorated(false).build());
+
+            window.setVsync(VsyncMode.OFF);
+
+            for (int frame = 0; frame < FRAME_LIMIT; frame++) {
+                clearWindow(window);
+                window.present();
+            }
+
+            Assertions.assertEquals(GL11C.GL_NO_ERROR, GL11C.glGetError());
+        }
+    }
+
+    @Test
+    void set_vsync_should_make_the_window_context_current() {
+        Assumptions.assumeTrue(Boolean.getBoolean(RENDER_SMOKE_PROPERTY), RENDER_SMOKE_MESSAGE);
+
+        try (GlfwClientHost host = HiddenWindowScenario.initializeHost()) {
+            GlfwHostWindow window = host.createWindow(WindowSettings.builder(TITLE, WIDTH, HEIGHT).setDecorated(false).build());
+            GlfwHostWindow other = host.createWindow(WindowSettings.builder(TITLE, WIDTH, HEIGHT).setDecorated(false).build());
+
+            window.getGraphicsDevice();
+            other.getGraphicsDevice();
+            window.setVsync(VsyncMode.OFF);
+
+            Assertions.assertEquals(window.getHandle(), GLFW.glfwGetCurrentContext());
+        }
+    }
+
+    @Test
+    void create_input_and_create_cursor_surface_should_serve_the_window() {
+        Assumptions.assumeTrue(Boolean.getBoolean(RENDER_SMOKE_PROPERTY), RENDER_SMOKE_MESSAGE);
+
+        try (GlfwClientHost host = HiddenWindowScenario.initializeHost()) {
+            GlfwHostWindow window = host.createWindow(WindowSettings.builder(TITLE, WIDTH, HEIGHT).setDecorated(false).build());
+            List<InputEvent> events = new ArrayList<>();
+            WindowInput input = window.createInput(events::add);
+
+            Assertions.assertEquals(window.getFramebufferWidth(), input.toFramebufferX(WIDTH));
+            Assertions.assertEquals(window.getFramebufferHeight(), input.toFramebufferY(HEIGHT));
+            Assertions.assertTrue(events.isEmpty());
+
+            try (CursorSurface cursor = window.createCursorSurface()) {
+                cursor.showDefault();
+                cursor.show(DetailSet.of(new Picture(2, 2, PixelLayer.ofRgba(new int[]{0xFF000000, 0, 0, 0xFFFFFFFF}), null, 1, 1, 0, 0, 0, 0)));
+                cursor.hide();
+                cursor.showDefault();
+
+                Assertions.assertTrue(cursor.isAvailable());
+            }
+        }
+    }
+
+    @Test
+    void window_services_report_the_hidden_window_and_take_requests() {
+        Assumptions.assumeTrue(Boolean.getBoolean(RENDER_SMOKE_PROPERTY), RENDER_SMOKE_MESSAGE);
+
+        try (GlfwClientHost host = HiddenWindowScenario.initializeHost()) {
+            GlfwHostWindow window = host.createWindow(WindowSettings.builder(TITLE, WIDTH, HEIGHT).setDecorated(false).build());
+
+            Assertions.assertEquals(WIDTH, window.getWidth());
+            Assertions.assertEquals(HEIGHT, window.getHeight());
+            Assertions.assertFalse(window.isFocused(), "a hidden window has no focus");
+            Assertions.assertFalse(window.isMinimized());
+            Assertions.assertFalse(window.isPointerInside());
+            Assertions.assertFalse(window.isKeyDown(Key.A));
+            Assertions.assertFalse(window.isKeyDown(Key.UNKNOWN));
+
+            window.setPointerMode(PointerMode.HIDDEN);
+            window.setPointerMode(PointerMode.NORMAL);
+
+            // A window without the focus holds no pointer clip: a position outside it stays as reported.
+            window.setPointerMode(PointerMode.CAPTURED);
+            window.setPointerClip(PointerClip.of(WIDTH / 4f, HEIGHT / 4f, WIDTH / 2f, HEIGHT / 2f));
+
+            Assertions.assertFalse(window.confinePointer(0, 0));
+
+            window.setPointerClip(null);
+            window.setPointerMode(PointerMode.NORMAL);
+
+            window.setFileDropListener(files -> Assertions.fail("nothing is dropped"));
+            window.setFileDropListener(null);
+
+            GlfwGammaControl gamma = window.findGammaControl();
+
+            if (gamma != null) {
+                gamma.apply(new short[GammaControl.RAMP_SIZE * GammaControl.RAMP_CHANNEL_COUNT]);
+                gamma.apply(null);
+
+                Assertions.assertThrows(IllegalArgumentException.class, () -> gamma.apply(new short[1]));
+            }
+        }
+    }
+
+    @Test
+    void shared_context_uploads_a_texture_on_a_loader_thread() throws InterruptedException {
+        Assumptions.assumeTrue(Boolean.getBoolean(RENDER_SMOKE_PROPERTY), RENDER_SMOKE_MESSAGE);
+
+        try (GlfwClientHost host = HiddenWindowScenario.initializeHost()) {
+            GlfwHostWindow window = host.createWindow(WindowSettings.builder(TITLE, WIDTH, HEIGHT).setDecorated(false).build());
+            GraphicsDevice device = window.getGraphicsDevice();
+            SharedGraphicsContext shared = device.createSharedContext();
+            Texture[] uploaded = new Texture[1];
+
+            Assertions.assertNotNull(shared);
+
+            Thread loader = new Thread(() -> {
+                shared.attach();
+
+                try {
+                    Texture texture = shared.getDevice().createTexture(2, 2, TextureFormat.RGBA8, TextureSampling.NEAREST);
+
+                    texture.writePixels(new int[]{-1, 0, 0, -1});
+                    uploaded[0] = texture;
+                } finally {
+                    shared.detach();
+                }
+            });
+
+            loader.start();
+            loader.join();
+
+            Texture texture = uploaded[0];
+
+            Assertions.assertNotNull(texture);
+
+            try (DeviceCanvas canvas = device.createCanvas()) {
+                canvas.begin(WIDTH, HEIGHT);
+                canvas.drawTexture(texture, 0, 0, 2, 2, -1);
+                canvas.end();
+            }
+
+            Assertions.assertEquals(GL11C.GL_NO_ERROR, GL11C.glGetError());
+
+            texture.close();
+            shared.close();
+        }
+    }
+}

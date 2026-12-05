@@ -38,4 +38,17 @@ final class DoublePressDetectorTest {
         Assertions.assertEquals(SHORT_DELAY * 2, detector.getTimeLimit());
         Assertions.assertThrows(IllegalArgumentException.class, () -> new DoublePressDetector(0));
     }
+
+    @Test
+    void set_time_limit_should_apply_to_the_next_press() {
+        DoublePressDetector detector = new DoublePressDetector();
+
+        Assertions.assertFalse(detector.press(PointerButton.LEFT, START, X, Y));
+
+        detector.setTimeLimit(SHORT_DELAY);
+
+        Assertions.assertFalse(detector.press(PointerButton.LEFT, START + SHORT_DELAY, X, Y), "the shorter interval has passed");
+        Assertions.assertTrue(detector.press(PointerButton.LEFT, START + SHORT_DELAY + 1, X, Y));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> detector.setTimeLimit(0));
+    }
 }

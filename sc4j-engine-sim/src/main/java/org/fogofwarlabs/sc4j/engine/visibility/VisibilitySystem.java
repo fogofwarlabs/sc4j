@@ -3,18 +3,26 @@ package org.fogofwarlabs.sc4j.engine.visibility;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
 import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
+import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Decides what each player sees: sight of units over the map, explored and visible areas, cloaking and detection. Combat,
- * orders, computer players and the client ask it whether a player sees a point or a unit.
+ * Decides what each player sees: sight of units over the map, explored and visible areas, cloaking and detection. Combat, orders, computer players
+ * and the client ask it whether a player sees a point or a unit.
  * <p>
- * Positions are pixels.
+ * Positions and ranges are world units.
  * <p>
- * Determinism contract: sight is updated at the points of the frame the mod's phases call {@link #updateSight} (for
- * example after a unit moved, or every n-th frame for the whole map); the queries read the state of the last update,
- * change nothing, draw no random value and allocate nothing. Players are visited in ascending slot order.
+ * Determinism contract: sight is updated at the points of the tick the mod's phases call {@link #updateSight} (for example after a unit moved, or
+ * every n-th tick for the whole map); the queries read the state of the last update, change nothing, draw no random value and allocate nothing.
+ * Players are visited in ascending slot order.
+ * <p>
+ * The system is a tick phase the mod lists where sight is updated; a game without visibility system gets {@link OmniscientVisibility}, under
+ * which every player sees everything.
+ * <p>
+ * The interface does not force a tick phase: the standard implementation is also a {@link TickPhase} that the mod lists by the system's key
+ * (the default), and a game that runs this step inside its own sequence of another system implements the interface alone and calls its own
+ * implementation where its sequence needs it.
  */
 public interface VisibilitySystem extends GameSystem {
     /**
@@ -64,7 +72,7 @@ public interface VisibilitySystem extends GameSystem {
      * Returns the current sight range of a unit, after its stat modifiers.
      *
      * @param unit the unit
-     * @return the sight range in pixels
+     * @return the sight range in world units
      */
     int getSightRange(@NotNull Unit unit);
 

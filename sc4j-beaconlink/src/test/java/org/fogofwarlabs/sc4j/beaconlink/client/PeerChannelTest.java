@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.beaconlink.client;
 
+import org.fogofwarlabs.sc4j.beaconlink.api.*;
 import org.fogofwarlabs.sc4j.beaconlink.channel.ChannelOffer;
 import org.fogofwarlabs.sc4j.beaconlink.channel.EphemeralKeyPair;
 import org.fogofwarlabs.sc4j.beaconlink.peer.PeerSocket;
@@ -10,8 +11,6 @@ import org.fogofwarlabs.sc4j.beaconlink.test.client.ClientScenario;
 import org.fogofwarlabs.sc4j.beaconlink.test.nat.LoopbackNat;
 import org.fogofwarlabs.sc4j.beaconlink.test.nat.NatEndpoint;
 import org.fogofwarlabs.sc4j.beaconlink.test.nat.NatType;
-import org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.*;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
@@ -36,7 +35,7 @@ import java.util.SplittableRandom;
  * directions, the keepalive past the NAT idle time, the idle close and the close.
  */
 final class PeerChannelTest {
-    private static final @NotNull ModIdentity IDENTITY = ClientScenario.createIdentity("1.0.0");
+    private static final @NotNull ParticipantIdentity IDENTITY = ClientScenario.createParticipant("1.0.0");
     private static final long CHANNEL_STEP_MILLIS = 100L;
     private static final long CONNECT_MILLIS = 15_000L;
     private static final long PAST_NAT_IDLE_MILLIS = LoopbackNat.IDLE_MILLIS + 15_000L;

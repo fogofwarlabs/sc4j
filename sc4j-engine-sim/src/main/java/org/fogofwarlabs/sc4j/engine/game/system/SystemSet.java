@@ -3,18 +3,19 @@ package org.fogofwarlabs.sc4j.engine.game.system;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
+import org.fogofwarlabs.sc4j.engine.map.MapModel;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
  * Holds the systems of one game in registration order.
  * <p>
- * Lookups by key search the registration order; they are meant for {@link GameSystem#attach} and game creation, not
- * for the frame.
+ * A lookup by key is one array read by the key's lookup position, so a system may also look another one up in the tick.
  */
 public final class SystemSet {
     private final @NotNull SystemKey<?> @NotNull [] keys;
     private final @NotNull GameSystem @NotNull [] systems;
+    private final @Nullable GameSystem @NotNull [] systemsByLookup;
 
     private boolean attached;
 
@@ -25,10 +26,21 @@ public final class SystemSet {
      * @param systems the systems, one per key
      */
     SystemSet(@NotNull SystemKey<?> @NotNull [] keys, @NotNull GameSystem @NotNull [] systems) {
-        this.keys    = keys;
-        this.systems = systems;
+        int lookupLength = 0;
+
+        for (SystemKey<?> key : keys) {
+            lookupLength = Math.max(lookupLength, key.getLookupPosition() + 1);
+        }
+
+        this.keys            = keys;
+        this.systems         = systems;
+        this.systemsByLookup = new GameSystem[lookupLength];
 
         this.attached = false;
+
+        for (int index = 0; index < keys.length; index++) {
+            this.systemsByLookup[keys[index].getLookupPosition()] = systems[index];
+        }
     }
 
     /**
@@ -84,13 +96,9 @@ public final class SystemSet {
      * @return the system, or {@code null} if the key is not registered
      */
     public <S extends GameSystem> @Nullable S find(@NotNull SystemKey<S> key) {
-        for (int index = 0; index < this.keys.length; index++) {
-            if (this.keys[index] == key) {
-                return key.getType().cast(this.systems[index]);
-            }
-        }
+        int position = key.getLookupPosition();
 
-        return null;
+        return position < this.systemsByLookup.length ? key.getType().cast(this.systemsByLookup[position]) : null;
     }
 
     /**
@@ -102,13 +110,14 @@ public final class SystemSet {
 
 
     /**
-     * Creates the context of the hook factories of the game: its setup and every system of this set.
+     * Creates the context of the hook factories of the game: its setup, its map and every system of this set.
      *
      * @param setup the setup of the game
+     * @param map   the map of the game, or {@code null} for none
      * @return the created context
      */
-    public @NotNull SystemContext createContext(@NotNull GameSetup setup) {
-        return new SystemCreationContext(setup, this.keys, this.systems, this.systems.length);
+    public @NotNull SystemContext createContext(@NotNull GameSetup setup, @Nullable MapModel map) {
+        return new SystemCreationContext(setup, map, this.keys, this.systems, this.systems.length);
     }
 
     /**

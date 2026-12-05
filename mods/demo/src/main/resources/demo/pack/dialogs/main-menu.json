@@ -3,14 +3,14 @@
     {"id": 2, "kind": "label", "x": 20, "y": 24, "width": 360, "height": 28, "text": "Dawnhold and Cindermaw", "align": "center"},
     {"id": 3, "kind": "label", "x": 20, "y": 56, "width": 360, "height": 24, "text": "An SC4J engine demo", "align": "center"},
     {"id": 10, "kind": "button", "x": 60, "y": 112, "width": 280, "height": 44, "text": "Start game", "align": "center",
-     "attributes": {"hotkey": "s", "default": "true"}},
+     "properties": {"hotkey": "s", "default": true}},
     {"id": 11, "kind": "button", "x": 60, "y": 172, "width": 280, "height": 44, "text": "Replays", "align": "center",
-     "attributes": {"hotkey": "r"}},
+     "properties": {"hotkey": "r"}},
     {"id": 12, "kind": "button", "x": 60, "y": 232, "width": 280, "height": 44, "text": "Network", "align": "center",
-     "attributes": {"hotkey": "n"}},
+     "properties": {"hotkey": "n"}},
     {"id": 14, "kind": "button", "x": 60, "y": 292, "width": 280, "height": 44, "text": "Options", "align": "center",
-     "attributes": {"hotkey": "o"}},
+     "properties": {"hotkey": "o"}},
     {"id": 13, "kind": "button", "x": 60, "y": 372, "width": 280, "height": 44, "text": "Quit", "align": "center",
-     "attributes": {"hotkey": "q", "cancel": "true"}}
+     "properties": {"hotkey": "q", "cancel": true}}
   ]}
 ]}

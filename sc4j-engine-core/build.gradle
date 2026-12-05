@@ -3,12 +3,8 @@ plugins {
     id 'org.fogofwarlabs.sc4j.java'
 }
 
-// The engine core: the leaves that every other engine module uses (JSON, fixed-point math, the map grid, terrain, players, the state hash,
-// content type identities, the mod identity and the resource models of pictures, sounds and text). No simulation, client, network or mod API.
+// The engine core: the stateless primitives and contracts that every other engine module uses (fixed-point math, players and the session
+// identity). No simulation, assets, client, network, mod manifest or mod API.
 dependencies {
     api project(':sc4j-base')
-    api project(':sc4j-mod-manifest')
-
-    // Test mod jars (org.fogofwarlabs.sc4j.manifest.test.TestJarUtils).
-    testImplementation testFixtures(project(':sc4j-mod-manifest'))
 }

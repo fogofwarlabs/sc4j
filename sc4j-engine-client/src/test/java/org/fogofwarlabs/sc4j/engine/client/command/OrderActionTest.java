@@ -1,11 +1,14 @@
 package org.fogofwarlabs.sc4j.engine.client.command;
 
+import org.fogofwarlabs.sc4j.engine.action.ActionRequest;
+import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
 import org.fogofwarlabs.sc4j.engine.client.input.KeyBindingTable;
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
-import org.fogofwarlabs.sc4j.engine.content.definition.MotionProfileDefinition;
-import org.fogofwarlabs.sc4j.engine.content.definition.OrderDefinition;
-import org.fogofwarlabs.sc4j.engine.content.definition.UnitDefinition;
+import org.fogofwarlabs.sc4j.engine.content.definition.MotionProperties;
+import org.fogofwarlabs.sc4j.engine.content.definition.TypeDefinition;
+import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
+import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
 import org.fogofwarlabs.sc4j.engine.content.type.MotionProfile;
 import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
@@ -21,9 +24,13 @@ import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Function;
+
 /**
  * Tests the engine order action: one order command per selected unit, to the pointed target or the unit's own position, executed by the game as
- * the player's orders, and the point order type of an action on a position without a unit.
+ * the player's orders, the point order type of an action on a position without a unit, and the check of an order by a preview of its command.
  */
 final class OrderActionTest {
     private static final int COMMAND_ID = 3;
@@ -59,15 +66,17 @@ final class OrderActionTest {
     private final @NotNull OrderType attack;
     private final @NotNull OrderType attackMove;
     private final @NotNull UnitType soldier;
+
     private final @NotNull IssueOrderCommandType commands;
 
     OrderActionTest() {
-        this.walker     = new MotionProfile("walker");
-        this.move       = new OrderType("move");
-        this.attack     = new OrderType("attack");
-        this.attackMove = new OrderType("attack-move");
-        this.soldier    = new UnitType("soldier");
-        this.commands   = new IssueOrderCommandType(COMMAND_ID, 0);
+        this.walker     = new MotionProfile(ContentId.of("test", "walker"));
+        this.move       = new OrderType(ContentId.of("test", "move"));
+        this.attack     = new OrderType(ContentId.of("test", "attack"));
+        this.attackMove = new OrderType(ContentId.of("test", "attack-move"));
+        this.soldier    = new UnitType(ContentId.of("test", "soldier"));
+
+        this.commands = new IssueOrderCommandType(COMMAND_ID);
     }
 
     @Test
@@ -77,26 +86,27 @@ final class OrderActionTest {
         Unit second = this.createUnit(game);
         OrderedSelection selection = new OrderedSelection(CAPACITY);
         ExecutingSink sink = new ExecutingSink(game);
-        CommandTranslator translator = new CommandTranslator(game.getPlayer(0), sink, selection, new KeyBindingTable<>(), (x, y) -> null);
+        CommandIssuer issuer = new StandardCommandIssuer(game.getPlayer(0), sink, selection, new KeyBindingTable<>(), (x, y) -> null);
         OrderAction moveAction = new OrderAction(game, this.commands, this.move, true);
 
         selection.select(first);
         selection.add(second);
-        moveAction.issue(translator, CommandTarget.at(TARGET_X, TARGET_Y), false);
+        moveAction.issue(issuer, CommandTarget.at(TARGET_X, TARGET_Y), false);
 
         Assertions.assertEquals(2, sink.count);
-        Assertions.assertSame(this.move, first.getOrderType());
-        Assertions.assertSame(this.move, second.getOrderType());
-        Assertions.assertEquals(TARGET_X, second.getOrderTargetX());
-        Assertions.assertEquals(TARGET_Y, second.getOrderTargetY());
+        Assertions.assertSame(this.move, game.getSystem(OrderSystem.KEY).getOrderType(first));
+        Assertions.assertSame(this.move, game.getSystem(OrderSystem.KEY).getOrderType(second));
+        Assertions.assertEquals(TARGET_X, game.getSystem(OrderSystem.KEY).getOrderTargetX(second));
+        Assertions.assertEquals(TARGET_Y, game.getSystem(OrderSystem.KEY).getOrderTargetY(second));
         Assertions.assertTrue(moveAction.isTargeted());
         Assertions.assertSame(this.move, moveAction.getOrderType());
 
         selection.select(first);
-        new OrderAction(game, this.commands, this.move, false).issue(translator, null, false);
+        new OrderAction(game, this.commands, this.move, false).issue(issuer, null, false);
 
-        Assertions.assertEquals(first.getPositionX(), first.getOrderTargetX(), "an order without a target goes to the unit's position");
-        Assertions.assertEquals(TARGET_X, second.getOrderTargetX());
+        Assertions.assertEquals(first.getPositionX(), game.getSystem(OrderSystem.KEY).getOrderTargetX(first),
+                                "an order without a target goes to the unit's position");
+        Assertions.assertEquals(TARGET_X, game.getSystem(OrderSystem.KEY).getOrderTargetX(second));
     }
 
     @Test
@@ -112,14 +122,14 @@ final class OrderActionTest {
                 submitted[0] = (IssueOrderCommand) command;
             }
         };
-        CommandTranslator translator = new CommandTranslator(game.getPlayer(0), sink, selection, new KeyBindingTable<>(), (x, y) -> null);
+        CommandIssuer issuer = new StandardCommandIssuer(game.getPlayer(0), sink, selection, new KeyBindingTable<>(), (x, y) -> null);
 
         selection.select(unit);
-        new OrderAction(game, this.commands, this.move, true).issue(translator, CommandTarget.of(target), true);
+        new OrderAction(game, this.commands, this.move, true).issue(issuer, CommandTarget.of(target), true);
 
         Assertions.assertNotNull(submitted[0]);
-        Assertions.assertEquals(game.getUnits().createHandle(unit), submitted[0].getUnitHandle());
-        Assertions.assertEquals(game.getUnits().createHandle(target), submitted[0].getTargetUnitHandle());
+        Assertions.assertEquals(game.getPool(Unit.KIND).createRef(unit), submitted[0].getUnit());
+        Assertions.assertEquals(game.getPool(Unit.KIND).createRef(target), submitted[0].getTargetUnit());
         Assertions.assertEquals(target.getPositionX(), submitted[0].getTargetX());
         Assertions.assertTrue(submitted[0].isQueued());
     }
@@ -131,24 +141,48 @@ final class OrderActionTest {
         Unit target = this.createUnit(game);
         OrderedSelection selection = new OrderedSelection(CAPACITY);
         ExecutingSink sink = new ExecutingSink(game);
-        CommandTranslator translator = new CommandTranslator(game.getPlayer(0), sink, selection, new KeyBindingTable<>(), (x, y) -> null);
+        CommandIssuer issuer = new StandardCommandIssuer(game.getPlayer(0), sink, selection, new KeyBindingTable<>(), (x, y) -> null);
         OrderAction attackAction = new OrderAction(game, this.commands, this.attack, this.attackMove, true);
 
         selection.select(unit);
-        attackAction.issue(translator, CommandTarget.at(TARGET_X, TARGET_Y), false);
+        attackAction.issue(issuer, CommandTarget.at(TARGET_X, TARGET_Y), false);
 
-        Assertions.assertSame(this.attackMove, unit.getOrderType(), "an attack on the ground is an attack-move");
-        Assertions.assertEquals(TARGET_X, unit.getOrderTargetX());
+        Assertions.assertSame(this.attackMove, game.getSystem(OrderSystem.KEY).getOrderType(unit), "an attack on the ground is an attack-move");
+        Assertions.assertEquals(TARGET_X, game.getSystem(OrderSystem.KEY).getOrderTargetX(unit));
 
-        attackAction.issue(translator, CommandTarget.of(target), false);
+        attackAction.issue(issuer, CommandTarget.of(target), false);
 
-        Assertions.assertSame(this.attack, unit.getOrderType(), "an attack on a unit attacks it");
-        Assertions.assertSame(target, unit.getOrderTargetUnit());
+        Assertions.assertSame(this.attack, game.getSystem(OrderSystem.KEY).getOrderType(unit), "an attack on a unit attacks it");
+        Assertions.assertSame(target, game.getSystem(OrderSystem.KEY).getOrderTargetUnit(unit));
         Assertions.assertSame(this.attackMove, attackAction.getPointOrderType());
     }
 
+    @Test
+    void issue_should_check_an_order_by_a_preview_of_its_command() {
+        List<ActionRequest> requests = new ArrayList<>();
+        Game game = this.createGame(current -> (request, unit, orderType, target, queued) -> {
+            requests.add(request);
+
+            return ActionVerdict.ALLOWED;
+        });
+        Unit unit = this.createUnit(game);
+        OrderedSelection selection = new OrderedSelection(CAPACITY);
+        ExecutingSink sink = new ExecutingSink(game);
+        CommandIssuer issuer = new StandardCommandIssuer(game.getPlayer(0), sink, selection, new KeyBindingTable<>(), (x, y) -> null);
+
+        selection.select(unit);
+        new OrderAction(game, this.commands, this.move, true).issue(issuer, CommandTarget.at(TARGET_X, TARGET_Y), false);
+
+        Assertions.assertEquals(2, requests.size());
+        Assertions.assertTrue(requests.get(0).isPreview(), "the action checks first");
+        Assertions.assertSame(this.commands, requests.get(0).findCommand());
+        Assertions.assertFalse(requests.get(1).isPreview(), "the game executes the command");
+        Assertions.assertSame(this.commands, requests.get(1).findCommand());
+        Assertions.assertSame(game.getPlayer(0), requests.get(1).getPlayer());
+    }
+
     private @NotNull Unit createUnit(@NotNull Game game) {
-        Unit unit = ((StandardProductionSystem) game.getProduction()).createUnit(game.getPlayer(0), this.soldier, START_X, START_Y, 0);
+        Unit unit = SkirmishScenario.spawnUnit(game, game.getPlayer(0), this.soldier, START_X, START_Y);
 
         Assertions.assertNotNull(unit);
 
@@ -156,19 +190,24 @@ final class OrderActionTest {
     }
 
     private @NotNull Game createGame() {
+        return this.createGame(StandardOrderValidator::new);
+    }
+
+    private @NotNull Game createGame(@NotNull Function<@NotNull Game, @NotNull OrderValidator> validators) {
         GameDefinition.Builder builder = new GameDefinition.Builder()
-                .setLimits(new EngineLimits.Builder().setUnits(4).setOrders(4).build())
+                .setPoolCapacity(Unit.KIND, 4)
+                .setPoolCapacity(StandardOrderSystem.QUEUED_ORDERS, 4)
                 .useSystem(MovementSystem.KEY, context -> new StandardMovementSystem(SkirmishScenario.MOTION_MODEL))
                 .useSystem(ProductionSystem.KEY, context -> new StandardProductionSystem.Builder(SkirmishScenario.QUEUE_CAPACITY).build())
-                .useSystem(OrderSystem.KEY, context -> new StandardOrderSystem((game, behaviors) -> behaviors.register(this.move, new MoveBehavior(0))));
+                .useSystem(OrderSystem.KEY,
+                           context -> new StandardOrderSystem((game, behaviors) -> behaviors.register(this.move, new MoveBehavior(0)), validators));
 
-        StandardProductionSystem.addColumns(builder, SkirmishScenario.QUEUE_CAPACITY);
-        builder.getContent().getOrderTypes().register(this.move, new OrderDefinition.Builder().build());
-        builder.getContent().getOrderTypes().register(this.attack, new OrderDefinition.Builder().build());
-        builder.getContent().getOrderTypes().register(this.attackMove, new OrderDefinition.Builder().build());
-        builder.getContent().getMotionProfiles().register(this.walker, new MotionProfileDefinition.Builder().setTopSpeed(512).build());
-        builder.getContent().getUnitTypes().register(this.soldier, new UnitDefinition.Builder().setMotionProfile(this.walker)
-                                                                                               .setHitPoints(10)
+        builder.getContent().register(this.move);
+        builder.getContent().register(this.attack);
+        builder.getContent().register(this.attackMove);
+        builder.getContent().register(this.walker, new TypeDefinition.Builder<>(MotionProfile.KIND).set(MotionProperties.TOP_SPEED, 512).build());
+        builder.getContent().register(this.soldier, new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.MOTION_PROFILE, this.walker)
+                                                                                               .set(UnitProperties.HIT_POINTS, 10)
                                                                                                .build());
 
         GameSetup setup = new GameSetup.Builder(new MapReference("empty", new byte[0]))

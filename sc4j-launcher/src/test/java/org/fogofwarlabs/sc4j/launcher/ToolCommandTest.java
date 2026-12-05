@@ -1,8 +1,8 @@
 package org.fogofwarlabs.sc4j.launcher;
 
+import org.fogofwarlabs.sc4j.install.InstallLayout;
 import org.fogofwarlabs.sc4j.launcher.launch.RuntimeCommandLine;
 import org.fogofwarlabs.sc4j.launcher.launch.ToolCommandLine;
-import org.fogofwarlabs.sc4j.manifest.install.InstallLayout;
 import org.fogofwarlabs.sc4j.manifest.test.TestJarUtils;
 import org.fogofwarlabs.sc4j.manifest.version.EngineVersion;
 import org.jetbrains.annotations.NotNull;
@@ -28,8 +28,7 @@ final class ToolCommandTest {
                                                     {"format": 1, "id": "%s", "name": {"en": "Example"}, "version": "1.0.0", "engine": "%s",
                                                      "entry": "org.example.ExampleMod", "tools": %s}
                                                     """;
-    private static final @NotNull String ECHO_TOOLS = "[{\"id\": \"echo\", \"main\": \"" + EchoTool.class.getName() + "\"}," +
-                                                      " {\"id\": \"other\", \"main\": \"org.example.Other\"}]";
+    private static final @NotNull String ECHO_TOOLS = "[{\"id\": \"echo\", \"description\": {\"en\": \"Writes its arguments.\"}}, {\"id\": \"other\"}]";
     private static final @NotNull String LAUNCH_TEXT = """
                                                        -XX:-UsePerfData
                                                        -Djava.io.tmpdir=${APP_HOME}/.cache/tmp
@@ -42,22 +41,25 @@ final class ToolCommandTest {
     private static final int FAILURE_STATUS = 1;
 
     /**
-     * Writes the install property and its other arguments to the file its first argument names and exits with the status of its second.
+     * Stands in for the runtime in a tool's process: writes the tool id and the tool arguments after the output file and the exit status to
+     * the file the first tool argument names, and exits with the status of the second.
      */
     public static final class EchoTool {
         /**
-         * Runs the tool.
+         * Runs the stand-in.
          *
-         * @param arguments the output file, the exit status and the arguments to write
+         * @param arguments the runtime options, {@code --}, the output file, the exit status and the arguments to write
          * @throws IOException if the file cannot be written
          */
         public static void main(@NotNull String @NotNull [] arguments) throws IOException {
+            List<String> options = List.of(arguments);
+            List<String> toolArguments = options.subList(options.indexOf("--") + 1, options.size());
             List<String> lines = new ArrayList<>();
 
-            lines.add(String.valueOf(System.getProperty(InstallLayout.INSTALL_PROPERTY)));
-            lines.addAll(List.of(arguments).subList(2, arguments.length));
-            Files.write(Path.of(arguments[0]), lines, StandardCharsets.UTF_8);
-            System.exit(Integer.parseInt(arguments[1]));
+            lines.add(options.get(options.indexOf("--tool") + 1));
+            lines.addAll(toolArguments.subList(2, toolArguments.size()));
+            Files.write(Path.of(toolArguments.get(0)), lines, StandardCharsets.UTF_8);
+            System.exit(Integer.parseInt(toolArguments.get(1)));
         }
 
 
@@ -123,8 +125,8 @@ final class ToolCommandTest {
         Assertions.assertEquals(0, all.run(install, List.of(), ToolCommandTest::refuseStart));
         Assertions.assertEquals(0, one.run(install, List.of("example"), ToolCommandTest::refuseStart));
         Assertions.assertEquals(0, none.run(install, List.of("plain"), ToolCommandTest::refuseStart));
-        Assertions.assertTrue(all.getOutput().contains("example              echo                 " + EchoTool.class.getName()), all.getOutput());
-        Assertions.assertTrue(all.getOutput().contains("example              other                org.example.Other"), all.getOutput());
+        Assertions.assertTrue(all.getOutput().contains("example              echo                 Writes its arguments."), all.getOutput());
+        Assertions.assertTrue(all.getOutput().contains("example              other" + System.lineSeparator()), all.getOutput());
         Assertions.assertEquals(one.getOutput(), all.getOutput());
         Assertions.assertEquals("The mod plain has no tools.", none.getOutput().strip());
     }
@@ -167,29 +169,32 @@ final class ToolCommandTest {
 
             return TOOL_STATUS;
         }));
+
         List<String> arguments = started.getFirst().getArguments();
-        int classPathIndex = arguments.indexOf("-cp");
+        int toolIndex = arguments.indexOf("--tool");
 
         Assertions.assertEquals(1, started.size());
-        Assertions.assertEquals(List.of(EchoTool.class.getName(), "check", "--all"), arguments.subList(classPathIndex + 2, arguments.size()));
-        Assertions.assertTrue(arguments.get(classPathIndex + 1).endsWith(install.getModsDirectory().resolve("example.jar").toString()),
-                              arguments.toString());
+        Assertions.assertEquals(List.of("--tool", "echo", "--", "check", "--all"), arguments.subList(toolIndex, arguments.size()));
+        Assertions.assertEquals(install.getModsDirectory().resolve("example.jar").toString(), arguments.get(arguments.indexOf("--mod") + 1));
     }
 
     @Test
-    void start_process_should_run_the_tool_with_its_class_path_and_forward_its_status(@TempDir @NotNull Path directory) throws IOException {
+    void start_process_should_run_the_runtime_of_the_tool_and_forward_its_status(@TempDir @NotNull Path directory) throws IOException {
         InstallLayout install = InstallLayout.of(directory.resolve("install"));
         Path result = directory.resolve("result.txt");
         Output ran = new Output();
 
         writeRuntime(install);
+        Files.writeString(install.getRuntimeDirectory().resolve("bin").resolve(RuntimeCommandLine.LAUNCH_FILE),
+                          String.join("\n", "-Djava.io.tmpdir=${APP_HOME}/.cache/tmp", "-cp", System.getProperty("java.class.path"),
+                                      EchoTool.class.getName()));
         writeMod(install, "example.jar", "example", EngineVersion.CURRENT.toString(), ECHO_TOOLS);
 
         int status = ran.run(install, List.of("example", "echo", result.toString(), Integer.toString(TOOL_STATUS), "first", "with space"),
                              ToolCommand::startProcess);
 
         Assertions.assertEquals(TOOL_STATUS, status, ran.getErrors());
-        Assertions.assertEquals(List.of(install.getRoot().toString(), "first", "with space"), Files.readAllLines(result, StandardCharsets.UTF_8));
+        Assertions.assertEquals(List.of("echo", "first", "with space"), Files.readAllLines(result, StandardCharsets.UTF_8));
         Assertions.assertTrue(Files.isDirectory(install.getRuntimeDirectory().resolve(".cache").resolve("tmp")));
     }
 }

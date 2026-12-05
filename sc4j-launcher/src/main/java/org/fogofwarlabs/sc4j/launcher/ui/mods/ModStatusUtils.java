@@ -3,7 +3,7 @@ package org.fogofwarlabs.sc4j.launcher.ui.mods;
 import javafx.scene.control.Label;
 import org.fogofwarlabs.sc4j.launcher.catalog.ModStatus;
 import org.fogofwarlabs.sc4j.launcher.i18n.LauncherTexts;
-import org.fogofwarlabs.sc4j.launcher.ui.ComponentUtils;
+import org.fogofwarlabs.sc4j.launcher.ui.LabelUtils;
 import org.fogofwarlabs.sc4j.launcher.ui.Tone;
 import org.jetbrains.annotations.NotNull;
 
@@ -23,7 +23,7 @@ public final class ModStatusUtils {
      * @return the created badge
      */
     public static @NotNull Label createBadge(@NotNull ModStatus status, @NotNull LauncherTexts texts) {
-        return ComponentUtils.createBadge(texts.get(STATUS_KEY_PREFIX + status.name().toLowerCase(Locale.ROOT)), getTone(status));
+        return LabelUtils.createBadge(texts.get(STATUS_KEY_PREFIX + status.name().toLowerCase(Locale.ROOT)), getTone(status));
     }
 
     /**

@@ -1,0 +1,15 @@
+plugins {
+    id 'java-library'
+    id 'org.fogofwarlabs.sc4j.java'
+}
+
+// The translation service on the launcher link: the launcher's service that answers the runtimes' requests and the runtime's translator that
+// sends them, over the runtime link. It knows no engine and no game.
+dependencies {
+    api project(':sc4j-translate-service')
+    api project(':sc4j-runtime-link')
+
+    // The sockets of the link tests (SocketTempDirFactory) and the preset played by hand (FakeTranslationPreset).
+    testImplementation testFixtures(project(':sc4j-runtime-link'))
+    testImplementation testFixtures(project(':sc4j-translate-service'))
+}

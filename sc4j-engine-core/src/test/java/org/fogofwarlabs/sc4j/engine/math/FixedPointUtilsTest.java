@@ -7,7 +7,7 @@ import org.junit.jupiter.api.Test;
  * Tests the fixed-point operations and their rounding.
  */
 final class FixedPointUtilsTest {
-    private static final int BITS = FixedPointUtils.DEFAULT_FRACTION_BITS;
+    private static final int BITS = FixedPointUtils.FRACTION_BITS;
 
     @Test
     void conversions_round_toward_negative_infinity() {

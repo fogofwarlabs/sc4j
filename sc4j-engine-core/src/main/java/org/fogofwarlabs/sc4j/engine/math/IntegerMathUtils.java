@@ -72,6 +72,22 @@ public final class IntegerMathUtils {
     }
 
     /**
+     * Computes the squared Euclidean distance between two points, for comparing distances without a square root.
+     *
+     * @param firstX  the x coordinate of the first point
+     * @param firstY  the y coordinate of the first point
+     * @param secondX the x coordinate of the second point
+     * @param secondY the y coordinate of the second point
+     * @return the squared distance
+     */
+    public static long getSquaredDistance(int firstX, int firstY, int secondX, int secondY) {
+        long horizontal = (long) secondX - firstX;
+        long vertical = (long) secondY - firstY;
+
+        return horizontal * horizontal + vertical * vertical;
+    }
+
+    /**
      * Checks whether two points lie within a distance of each other, measured as the Euclidean distance without a square root.
      *
      * @param firstX   the x coordinate of the first point

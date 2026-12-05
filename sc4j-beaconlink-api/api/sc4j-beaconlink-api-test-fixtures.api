@@ -1,0 +1,53 @@
+public final class org.fogofwarlabs.sc4j.beaconlink.api.community.RecordingBeaconLink implements org.fogofwarlabs.sc4j.beaconlink.api.BeaconLink {
+  public java.util.List<java.lang.String> getDisplayNames();
+  public org.fogofwarlabs.sc4j.beaconlink.api.BeaconLinkSession open();
+  public org.fogofwarlabs.sc4j.beaconlink.api.LinkAccount getAccount();
+  public org.fogofwarlabs.sc4j.beaconlink.api.community.RecordingBeaconLink(org.fogofwarlabs.sc4j.beaconlink.api.community.CommunitySession, java.util.List<org.fogofwarlabs.sc4j.net.discovery.FoundRoom<org.fogofwarlabs.sc4j.beaconlink.api.LinkParticipant>>, java.net.InetSocketAddress, java.lang.String);
+  public static final java.lang.String NODE_ADDRESS = "127.0.0.1:7455";
+  public void setFailure(org.fogofwarlabs.sc4j.beaconlink.api.LinkFailure);
+}
+
+public final class org.fogofwarlabs.sc4j.beaconlink.api.community.RecordingCommunitySession implements org.fogofwarlabs.sc4j.beaconlink.api.community.CommunitySession {
+  public boolean isIgnored(org.fogofwarlabs.sc4j.beaconlink.api.LinkPlayer);
+  public int getListenerCount();
+  public java.util.List<org.fogofwarlabs.sc4j.beaconlink.api.LinkPlayer> getFriends();
+  public java.util.List<org.fogofwarlabs.sc4j.beaconlink.api.LinkPlayer> getIgnored();
+  public java.util.List<org.fogofwarlabs.sc4j.beaconlink.api.community.ChannelSummary> listChannels();
+  public java.util.List<org.fogofwarlabs.sc4j.beaconlink.api.community.ChatChannel> getChannels();
+  public java.util.List<org.fogofwarlabs.sc4j.beaconlink.api.community.Whisper> getWhispers();
+  public org.fogofwarlabs.sc4j.beaconlink.api.community.ChatChannel joinChannel(java.lang.String);
+  public org.fogofwarlabs.sc4j.beaconlink.api.community.PlayerPresence getPresence(org.fogofwarlabs.sc4j.beaconlink.api.LinkPlayer);
+  public org.fogofwarlabs.sc4j.beaconlink.api.community.PlayerPresence getSelf();
+  public org.fogofwarlabs.sc4j.beaconlink.api.community.RecordingCommunitySession$Channel findChannel(java.lang.String);
+  public org.fogofwarlabs.sc4j.beaconlink.api.community.RecordingCommunitySession(org.fogofwarlabs.sc4j.beaconlink.api.community.PlayerPresence);
+  public org.fogofwarlabs.sc4j.beaconlink.api.community.Whisper whisper(org.fogofwarlabs.sc4j.beaconlink.api.LinkPlayer, java.lang.String);
+  public static org.fogofwarlabs.sc4j.beaconlink.api.community.PlayerPresence createAwayPresence(int, java.lang.String, java.lang.String, java.lang.String, java.lang.String);
+  public static org.fogofwarlabs.sc4j.beaconlink.api.community.PlayerPresence createPresence(int, java.lang.String, java.lang.String, java.lang.String, boolean, org.fogofwarlabs.sc4j.beaconlink.api.community.PlayerStatus);
+  public static org.fogofwarlabs.sc4j.beaconlink.api.community.PlayerPresence createPresence(int, java.lang.String, java.lang.String, java.lang.String, boolean, org.fogofwarlabs.sc4j.beaconlink.api.community.PlayerStatus, org.fogofwarlabs.sc4j.net.LatencyEstimate);
+  public void addFriend(org.fogofwarlabs.sc4j.beaconlink.api.LinkPlayer);
+  public void addListener(org.fogofwarlabs.sc4j.beaconlink.api.community.CommunityListener);
+  public void addSummary(java.lang.String, int);
+  public void ignore(org.fogofwarlabs.sc4j.beaconlink.api.LinkPlayer);
+  public void receiveWhisper(org.fogofwarlabs.sc4j.beaconlink.api.community.PlayerPresence, java.lang.String);
+  public void removeFriend(org.fogofwarlabs.sc4j.beaconlink.api.LinkPlayer);
+  public void removeListener(org.fogofwarlabs.sc4j.beaconlink.api.community.CommunityListener);
+  public void setAppearOffline(boolean);
+  public void setAwayText(java.lang.String);
+  public void setChannelSetup(java.util.function.Consumer<org.fogofwarlabs.sc4j.beaconlink.api.community.RecordingCommunitySession$Channel>);
+  public void setStatus(org.fogofwarlabs.sc4j.beaconlink.api.community.PlayerStatus);
+  public void unignore(org.fogofwarlabs.sc4j.beaconlink.api.LinkPlayer);
+}
+
+public final class org.fogofwarlabs.sc4j.beaconlink.api.community.RecordingCommunitySession$Channel implements org.fogofwarlabs.sc4j.beaconlink.api.community.ChatChannel {
+  public boolean emote(java.lang.String);
+  public boolean isJoined();
+  public boolean say(java.lang.String);
+  public java.lang.String getName();
+  public java.util.List<java.lang.String> getSaid();
+  public java.util.List<org.fogofwarlabs.sc4j.beaconlink.api.community.ChatLine> getLines();
+  public java.util.List<org.fogofwarlabs.sc4j.beaconlink.api.community.PlayerPresence> getMembers();
+  public void addMember(org.fogofwarlabs.sc4j.beaconlink.api.community.PlayerPresence);
+  public void leave();
+  public void receiveLine(org.fogofwarlabs.sc4j.beaconlink.api.community.PlayerPresence, org.fogofwarlabs.sc4j.beaconlink.api.community.ChatLineKind, java.lang.String);
+  public void removeMember(org.fogofwarlabs.sc4j.beaconlink.api.community.PlayerPresence);
+}

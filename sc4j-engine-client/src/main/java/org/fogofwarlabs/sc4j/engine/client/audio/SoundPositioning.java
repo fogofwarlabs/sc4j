@@ -6,6 +6,11 @@ package org.fogofwarlabs.sc4j.engine.client.audio;
  * sound's own minimum volume. Its stereo position follows its horizontal place on screen.
  */
 public final class SoundPositioning {
+    /**
+     * The full volume of the integer volume scale the positioning works in, the scale of the sound cues' volumes.
+     */
+    public static final int FULL_VOLUME = 100;
+
     private static final float LEFT = -1.0f;
     private static final float RIGHT = 1.0f;
 
@@ -16,7 +21,7 @@ public final class SoundPositioning {
     /**
      * Creates a {@link SoundPositioning} instance.
      *
-     * @param edgeVolume      the volume of a sound on screen, for example {@code 100}
+     * @param edgeVolume      the volume of a sound on screen, at most {@link #FULL_VOLUME}
      * @param falloffDistance the distance from the screen at which the position volume reaches {@code 0}, at least {@code 1}
      * @param stereoWidth     the stereo position of a sound at a screen edge from {@code 0} (no panning) to {@code 1} (fully to that side)
      */

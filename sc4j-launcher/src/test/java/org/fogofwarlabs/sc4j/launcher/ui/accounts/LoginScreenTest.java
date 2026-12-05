@@ -8,12 +8,12 @@ import javafx.scene.layout.StackPane;
 import org.fogofwarlabs.sc4j.beaconlink.peer.account.*;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.identity.IdentityKeyPair;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.identity.PlayerStamp;
+import org.fogofwarlabs.sc4j.install.InstallLayout;
 import org.fogofwarlabs.sc4j.launcher.i18n.LauncherTexts;
 import org.fogofwarlabs.sc4j.launcher.i18n.UiLanguage;
 import org.fogofwarlabs.sc4j.launcher.ui.LauncherFxScenario;
 import org.fogofwarlabs.sc4j.launcher.ui.LauncherShell;
 import org.fogofwarlabs.sc4j.launcher.ui.ThemeUtils;
-import org.fogofwarlabs.sc4j.manifest.install.InstallLayout;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
@@ -137,7 +137,7 @@ final class LoginScreenTest {
     void login_screen_shows_its_list_and_dialogs(@TempDir @NotNull Path directory) throws Exception {
         LauncherTexts texts = LauncherTexts.of(UiLanguage.ENGLISH);
         InstallLayout install = InstallLayout.of(directory.resolve("install"));
-        AccountStore store = AccountStore.of(install.getBeaconLinkDirectory());
+        AccountStore store = AccountStore.of(install.getBeaconLinkFiles().getDirectory());
         Account alice = store.create(aliceKey, aliceStamp, PlayerStamp.DEFAULT_DIFFICULTY, ALICE_USE_MILLIS);
         Account raynor = store.create(raynorKey, raynorStamp, PlayerStamp.DEFAULT_DIFFICULTY, RAYNOR_USE_MILLIS);
         Account kerrigan = AccountStore.of(directory.resolve("other")).create(kerriganKey, kerriganStamp, PlayerStamp.DEFAULT_DIFFICULTY,

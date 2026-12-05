@@ -1,14 +1,17 @@
 package org.fogofwarlabs.sc4j.launcher.launch;
 
 import org.fogofwarlabs.sc4j.launcher.i18n.LauncherTexts;
+import org.fogofwarlabs.sc4j.runtime.link.RuntimeExitCode;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 /**
- * Reports how a run of the runtime ended: the exit status, what it means and, for a failed run, the last lines of the
- * output. The launcher shows the report when the runtime ends with a status other than 0.
+ * Reports how a run of the runtime ended: the exit status, what it means and, for a failed run, the last lines of the output. The launcher shows the
+ * report when the runtime ends with a status other than 0.
  */
 public final class RunReport {
     /**
@@ -20,6 +23,20 @@ public final class RunReport {
     private static final @NotNull String FAILURE_HEADLINE_KEY = "report.headline.failure";
     private static final @NotNull String LINES_HEADING_KEY = "report.lines";
     private static final @NotNull String LINE_SEPARATOR = "\n";
+
+    /**
+     * The keys of the launcher texts that explain the runtime's exit codes.
+     */
+    private static final @NotNull Map<@NotNull RuntimeExitCode, @NotNull String> EXPLANATION_KEYS = Map.of(
+            RuntimeExitCode.SUCCESS, "exit.success",
+            RuntimeExitCode.RUN_FAILURE, "exit.run.failure",
+            RuntimeExitCode.CONFIGURATION_ERROR, "exit.configuration.error",
+            RuntimeExitCode.MOD_FAILURE, "exit.mod.failure"
+    );
+    /**
+     * The key of the launcher text that explains a status the runtime does not use: the process ended outside the runtime's control.
+     */
+    private static final @NotNull String UNKNOWN_EXPLANATION_KEY = "exit.unknown";
 
     /**
      * Creates a {@link RunReport} instance from an exit status and the run's output.
@@ -34,7 +51,7 @@ public final class RunReport {
 
 
     private final int status;
-    private final @NotNull RuntimeExitStatus exitStatus;
+    private final @Nullable RuntimeExitCode exitCode;
     private final @NotNull List<@NotNull String> lastLines;
 
     /**
@@ -44,9 +61,9 @@ public final class RunReport {
      * @param lastLines the last output lines, oldest first
      */
     private RunReport(int status, @NotNull List<@NotNull String> lastLines) {
-        this.status     = status;
-        this.exitStatus = RuntimeExitStatus.fromStatus(status);
-        this.lastLines  = List.copyOf(lastLines);
+        this.status    = status;
+        this.exitCode  = RuntimeExitCode.fromStatus(status);
+        this.lastLines = List.copyOf(lastLines);
     }
 
     /**
@@ -67,7 +84,7 @@ public final class RunReport {
      * @return {@code true} if the runtime did not end normally (status other than 0), {@code false} otherwise
      */
     public boolean isFailure() {
-        return this.exitStatus != RuntimeExitStatus.SUCCESS;
+        return this.exitCode != RuntimeExitCode.SUCCESS;
     }
 
     /**
@@ -87,7 +104,7 @@ public final class RunReport {
      * @return the localized explanation
      */
     public @NotNull String getExplanation(@NotNull LauncherTexts texts) {
-        return texts.format(this.exitStatus.getTextKey(), this.status);
+        return texts.format(this.exitCode == null ? UNKNOWN_EXPLANATION_KEY : EXPLANATION_KEYS.get(this.exitCode), this.status);
     }
 
     /**

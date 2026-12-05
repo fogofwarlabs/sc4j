@@ -1,0 +1,351 @@
+package org.fogofwarlabs.sc4j.engine.computer;
+
+import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
+import org.fogofwarlabs.sc4j.engine.content.table.TypeTable;
+import org.fogofwarlabs.sc4j.engine.content.type.UnitTag;
+import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
+import org.fogofwarlabs.sc4j.engine.entity.Unit;
+import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
+import org.fogofwarlabs.sc4j.engine.game.Game;
+import org.fogofwarlabs.sc4j.engine.game.PlayerRelations;
+import org.fogofwarlabs.sc4j.engine.map.MapModel;
+import org.fogofwarlabs.sc4j.engine.map.StartLocation;
+import org.fogofwarlabs.sc4j.engine.map.grid.GridTopology;
+import org.fogofwarlabs.sc4j.engine.math.IntegerMathUtils;
+import org.fogofwarlabs.sc4j.engine.math.MutablePoint;
+import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.engine.state.StateHash;
+import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
+import org.fogofwarlabs.sc4j.engine.visibility.VisibilitySystem;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
+import java.io.IOException;
+
+/**
+ * Trains and sends the army of a computer player by simple rules: the engine default {@link ArmyStrategy}. In every decision:
+ * <ul>
+ *     <li>every completed structure of the player with an empty queue trains the fighting unit type the player has fewest of (content order
+ *     among equal counts) that it may train now without waiting for capacity;</li>
+ *     <li>when the idle fighting units reach the wave size, they all get the attack-move order of the settings to the target, and the next wave
+ *     is larger by the growth, up to the largest wave size ({@link ComputerSettings#getFirstWaveSize()},
+ *     {@link ComputerSettings#getWaveGrowth()}, {@link ComputerSettings#getMaximumWaveSize()}). Without a base of its own, or when the target is
+ *     an enemy unit and no enemy building is known, every idle fighting unit goes at once.</li>
+ * </ul>
+ * The target is what the player knows ({@link ComputerContext#isKnown}), nearest first: an enemy building nearest to the base (or to the first
+ * idle fighting unit without base), else an enemy unit; without either, the start location of an enemy that the player does not see now
+ * ({@link VisibilitySystem#isVisible}), then the centre of the cell of the map's topology nearest to the first idle fighting unit that the player
+ * has not explored ({@link VisibilitySystem#isExplored}). Once the whole map is explored and no enemy is in sight, the target is the enemy unit
+ * nearest to the base wherever it is, so that a game still ends.
+ * <p>
+ * The size of the next wave is the strategy's state, mixed into the state hash and written to the snapshot.
+ */
+public final class StandardArmyStrategy implements ArmyStrategy, StateHashContributor, SnapshotContributor {
+    /**
+     * The queue length below which a production building trains another unit.
+     */
+    private static final int QUEUE_TARGET = 1;
+
+    /**
+     * Names what the wave goes for.
+     */
+    private enum Target {
+        /**
+         * Nothing is known or left to explore.
+         */
+        NONE,
+        /**
+         * An enemy building.
+         */
+        BUILDING,
+        /**
+         * An enemy unit that is no building.
+         */
+        UNIT,
+        /**
+         * A point to explore: an enemy start location or an unexplored cell.
+         */
+        POINT
+    }
+
+    private final @NotNull MutablePoint targetPoint;
+
+    private int waveSize;
+
+    /**
+     * Creates a {@link StandardArmyStrategy} instance whose first wave has the first wave size of the settings.
+     *
+     * @param settings the settings of the computer player
+     */
+    public StandardArmyStrategy(@NotNull ComputerSettings settings) {
+        this.targetPoint = new MutablePoint();
+
+        this.waveSize = settings.getFirstWaveSize();
+    }
+
+    /**
+     * @return the size of the next attack wave
+     */
+    public int getWaveSize() {
+        return this.waveSize;
+    }
+
+
+    /**
+     * Makes this strategy's decisions of one decision of the computer player.
+     * <p>
+     * Trains fighting units and sends a wave, as the class description says.
+     *
+     * @param context what the computer player knows and acts through, refreshed for this decision
+     */
+    @Override
+    public void decide(@NotNull ComputerContext context) {
+        this.trainFighters(context);
+        this.launchWave(context);
+    }
+
+    /**
+     * Mixes this part of the simulation state into the hash: the size of the next attack wave.
+     *
+     * @param hash the hash being computed
+     */
+    @Override
+    public void contributeStateHash(@NotNull StateHash hash) {
+        hash.mix(this.waveSize);
+    }
+
+    /**
+     * Writes this part of the simulation state: the size of the next attack wave.
+     *
+     * @param writer the writer of the snapshot
+     */
+    @Override
+    public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+        writer.writeInt(this.waveSize);
+    }
+
+    /**
+     * Reads this part of the simulation state back, replacing the current values.
+     *
+     * @param reader the reader of the snapshot
+     * @throws IOException if the snapshot ends early
+     */
+    @Override
+    public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+        this.waveSize = reader.readInt();
+    }
+
+    private void trainFighters(@NotNull ComputerContext context) {
+        EntityPool<Unit> units = context.getGame().getPool(Unit.KIND);
+        TypeTable<UnitType> table = context.getUnitTypes();
+        Player player = context.getPlayer();
+
+        for (Unit producer = units.getFirstUsed(); producer != null; producer = units.getNextUsed(producer)) {
+            UnitType type = producer.getType();
+
+            if (producer.getOwner() != player || type == null || !table.has(UnitProperties.TAGS, type, UnitTag.STRUCTURE) ||
+                !producer.isComplete() || context.getProduction().getQueueLength(producer) >= QUEUE_TARGET) {
+                continue;
+            }
+
+            UnitType chosen = null;
+
+            for (UnitType fighter : context.getFightingTypes()) {
+                if (context.canTrain(fighter, producer) && (chosen == null || context.getCount(fighter) < context.getCount(chosen))) {
+                    chosen = fighter;
+                }
+            }
+
+            if (chosen != null && context.getActions().train(context.getRequest(), producer, chosen).isAllowed()) {
+                context.addCount(chosen);
+            }
+        }
+    }
+
+    private void launchWave(@NotNull ComputerContext context) {
+        EntityPool<Unit> units = context.getGame().getPool(Unit.KIND);
+        Player player = context.getPlayer();
+        Unit base = context.getBase();
+        Unit firstIdle = null;
+        int idle = 0;
+
+        for (Unit unit = units.getFirstUsed(); unit != null; unit = units.getNextUsed(unit)) {
+            if (unit.getOwner() == player && context.isFighter(unit) && context.isIdle(unit)) {
+                idle++;
+                firstIdle = firstIdle != null ? firstIdle : unit;
+            }
+        }
+
+        if (firstIdle == null) {
+            return;
+        }
+
+        Target target = this.findTarget(context, base != null ? base : firstIdle, firstIdle);
+        boolean finalBlow = base == null || target == Target.UNIT;
+
+        if (target == Target.NONE || idle < this.waveSize && !finalBlow) {
+            return;
+        }
+
+        for (Unit unit = units.getFirstUsed(); unit != null; unit = units.getNextUsed(unit)) {
+            if (unit.getOwner() == player && context.isFighter(unit) && context.isIdle(unit)) {
+                context.getActions().issueOrder(context.getRequest(), unit, context.getSettings().getAttackMoveOrder(),
+                                                context.getScratchTarget().setPoint(this.targetPoint.getX(), this.targetPoint.getY()), false);
+            }
+        }
+
+        ComputerSettings settings = context.getSettings();
+
+        this.waveSize = Math.min(this.waveSize + settings.getWaveGrowth(), settings.getMaximumWaveSize());
+    }
+
+    /**
+     * Finds the target of the wave as the class description says and writes its point.
+     *
+     * @param reference the base, or the first idle fighting unit without base
+     * @param army      the first idle fighting unit, from which unexplored cells are searched
+     */
+    private @NotNull Target findTarget(@NotNull ComputerContext context, @NotNull Unit reference, @NotNull Unit army) {
+        Unit building = this.findEnemy(context, reference, true, true);
+
+        if (building != null) {
+            this.targetPoint.set(building.getPositionX(), building.getPositionY());
+
+            return Target.BUILDING;
+        }
+
+        Unit enemy = this.findEnemy(context, reference, false, true);
+
+        if (enemy != null) {
+            this.targetPoint.set(enemy.getPositionX(), enemy.getPositionY());
+
+            return Target.UNIT;
+        }
+
+        if (this.findHiddenStartLocation(context, reference) || this.findUnexploredCell(context, army)) {
+            return Target.POINT;
+        }
+
+        Unit hidden = this.findEnemy(context, reference, false, false);
+
+        if (hidden == null) {
+            return Target.NONE;
+        }
+
+        this.targetPoint.set(hidden.getPositionX(), hidden.getPositionY());
+
+        return Target.UNIT;
+    }
+
+    /**
+     * Finds the enemy unit nearest to a reference unit.
+     *
+     * @param building whether only buildings count
+     * @param known    whether only units the player knows count
+     */
+    private @Nullable Unit findEnemy(@NotNull ComputerContext context, @NotNull Unit reference, boolean building, boolean known) {
+        Game game = context.getGame();
+        EntityPool<Unit> units = game.getPool(Unit.KIND);
+        TypeTable<UnitType> table = context.getUnitTypes();
+        PlayerRelations relations = game.getRelations();
+        Player player = context.getPlayer();
+        Unit nearest = null;
+        long nearestDistance = Long.MAX_VALUE;
+
+        for (Unit unit = units.getFirstUsed(); unit != null; unit = units.getNextUsed(unit)) {
+            UnitType type = unit.getType();
+            Player owner = unit.getOwner();
+
+            if (type == null || owner == null || !relations.isEnemy(player, owner) ||
+                building && !table.has(UnitProperties.TAGS, type, UnitTag.STRUCTURE) || known && !context.isKnown(unit)) {
+                continue;
+            }
+
+            long distance = IntegerMathUtils.getSquaredDistance(unit.getPositionX(), unit.getPositionY(),
+                                                                reference.getPositionX(), reference.getPositionY());
+
+            if (distance < nearestDistance) {
+                nearest         = unit;
+                nearestDistance = distance;
+            }
+        }
+
+        return nearest;
+    }
+
+    /**
+     * Writes the start location of an enemy nearest to a reference unit that the player does not see now.
+     *
+     * @return {@code true} if one was found, {@code false} otherwise
+     */
+    private boolean findHiddenStartLocation(@NotNull ComputerContext context, @NotNull Unit reference) {
+        Game game = context.getGame();
+        MapModel map = game.findMap();
+        Player player = context.getPlayer();
+        long nearestDistance = Long.MAX_VALUE;
+
+        if (map == null) {
+            return false;
+        }
+
+        for (StartLocation location : map.getStartLocations()) {
+            int slot = location.getSlotIndex();
+
+            if (slot >= game.getPlayerCount() || !game.getRelations().isEnemy(player, game.getPlayer(slot)) ||
+                context.getVisibility().isVisible(player, location.getX(), location.getY())) {
+                continue;
+            }
+
+            long distance = IntegerMathUtils.getSquaredDistance(location.getX(), location.getY(), reference.getPositionX(), reference.getPositionY());
+
+            if (distance < nearestDistance) {
+                this.targetPoint.set(location.getX(), location.getY());
+
+                nearestDistance = distance;
+            }
+        }
+
+        return nearestDistance != Long.MAX_VALUE;
+    }
+
+    /**
+     * Writes the centre of the cell of the map's topology nearest to a unit that the player has not explored, in row order among equal distances.
+     *
+     * @return {@code true} if one was found, {@code false} if the player explored the whole map or the game has no map
+     */
+    private boolean findUnexploredCell(@NotNull ComputerContext context, @NotNull Unit army) {
+        MapModel map = context.getGame().findMap();
+        Player player = context.getPlayer();
+        long nearestDistance = Long.MAX_VALUE;
+
+        if (map == null) {
+            return false;
+        }
+
+        GridTopology topology = map.getTopology();
+
+        for (int row = 0; row < topology.getRowCount(); row++) {
+            for (int column = 0; column < topology.getColumnCount(); column++) {
+                int x = topology.getCenterX(column, row);
+                int y = topology.getCenterY(column, row);
+
+                if (context.getVisibility().isExplored(player, x, y)) {
+                    continue;
+                }
+
+                long distance = IntegerMathUtils.getSquaredDistance(x, y, army.getPositionX(), army.getPositionY());
+
+                if (distance < nearestDistance) {
+                    this.targetPoint.set(x, y);
+
+                    nearestDistance = distance;
+                }
+            }
+        }
+
+        return nearestDistance != Long.MAX_VALUE;
+    }
+}

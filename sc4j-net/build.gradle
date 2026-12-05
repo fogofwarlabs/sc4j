@@ -1,0 +1,15 @@
+plugins {
+    id 'java-library'
+    // The manual network clock and the lossy datagram endpoint of the network tests (org.fogofwarlabs.sc4j.net.test.ManualNetworkClock,
+    // LossyDatagramEndpoint), which the tests of the game layer (sc4j-engine-net) and of mods share.
+    id 'java-test-fixtures'
+    id 'org.fogofwarlabs.sc4j.java'
+}
+
+// The network layer below the game: datagram links and their ports, the game network contract with the local network over one UDP socket,
+// the room key tag of a network without its own authentication, the reliable stream, the transfer of payloads and the room directory with
+// the LAN directory. No simulation: the lockstep transport, the lobby and the network game are in sc4j-engine-net, the Beacon.Link
+// interfaces in sc4j-beaconlink-api.
+dependencies {
+    api project(':sc4j-base')
+}

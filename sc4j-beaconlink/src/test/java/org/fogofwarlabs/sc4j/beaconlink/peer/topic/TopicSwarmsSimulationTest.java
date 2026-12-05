@@ -7,9 +7,9 @@ import org.fogofwarlabs.sc4j.beaconlink.peer.configuration.PeerConfiguration;
 import org.fogofwarlabs.sc4j.beaconlink.peer.store.RecordOffer;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.identity.IdentityKeyPair;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.message.MessageKind;
+import org.fogofwarlabs.sc4j.beaconlink.protocol.room.AdvertisedRoomBody;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.room.ModFingerprint;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.room.RoomAdvertisement;
-import org.fogofwarlabs.sc4j.beaconlink.protocol.room.RoomDescription;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.room.RoomKey;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.test.ManualProtocolClock;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.topic.TopicKey;
@@ -92,11 +92,11 @@ final class TopicSwarmsSimulationTest {
 
     private static @NotNull RoomAdvertisement signRoom(@NotNull IdentityKeyPair host, long number, long sequence, long expiryMillis,
                                                        boolean withdrawn) {
-        RoomDescription description = new RoomDescription(FINGERPRINT, "Room " + number, "Ashen Ford", 1, CAPACITY);
+        AdvertisedRoomBody description = new AdvertisedRoomBody(FINGERPRINT, "Room " + number, "Ashen Ford", 1, CAPACITY);
 
         return withdrawn ? RoomAdvertisement.signWithdrawal(host, HOST_CONNECTION, TOPIC, number, sequence, expiryMillis, description, List.of())
-                         : RoomAdvertisement.signPublication(host, HOST_CONNECTION, TOPIC, number, sequence, expiryMillis, description, List.of(),
-                                                             null);
+                         : RoomAdvertisement.signPublication(host, HOST_CONNECTION, TOPIC, number, sequence, expiryMillis, description,
+                                                             List.of(), null);
     }
 
     private static @NotNull RoomAdvertisement forge(@NotNull RoomAdvertisement genuine) {

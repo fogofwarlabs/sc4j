@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.base.log;
 
 import org.jetbrains.annotations.NotNull;
 
+import java.io.Closeable;
 import java.io.IOException;
 import java.io.Writer;
 import java.nio.charset.StandardCharsets;
@@ -12,12 +13,39 @@ import java.nio.file.StandardOpenOption;
 
 /**
  * Appends log lines to a file that rolls over by size: {@code name.log} becomes {@code name.1.log}, which becomes
- * {@code name.2.log}, and the oldest beyond the kept count is deleted.
+ * {@code name.2.log}, and the oldest beyond the kept count is deleted. A program attaches it with {@link Logging#addSink} and closes it
+ * after {@link Logging#removeSink}.
  */
-final class RollingLogFile {
+public final class RollingLogFile implements LogSink, Closeable {
+    /**
+     * The file name of the current log of {@link #open}; rolled files insert their index, as {@code sc4j.1.log}.
+     */
+    public static final @NotNull String FILE_NAME = "sc4j.log";
+    /**
+     * The number of log files {@link #open} keeps, including the current one.
+     */
+    public static final int FILE_COUNT = 5;
+    /**
+     * The size in bytes at which the current log of {@link #open} rolls over.
+     */
+    public static final long FILE_SIZE_LIMIT = 10L * 1024 * 1024;
+
+    /**
+     * Opens {@value #FILE_NAME} in a directory, rolling it at {@link #FILE_SIZE_LIMIT} bytes and keeping {@link #FILE_COUNT} files.
+     *
+     * @param directory the log directory, created if absent
+     * @return the opened {@link RollingLogFile} instance
+     * @throws IOException if the directory or the file cannot be opened
+     */
+    public static @NotNull RollingLogFile open(@NotNull Path directory) throws IOException {
+        return new RollingLogFile(directory, FILE_NAME, FILE_COUNT, FILE_SIZE_LIMIT);
+    }
+
+
     private final @NotNull Path directory;
     private final @NotNull String baseName;
     private final @NotNull String extension;
+
     private final int fileCount;
     private final long sizeLimit;
 
@@ -33,12 +61,13 @@ final class RollingLogFile {
      * @param sizeLimit the size in bytes at which the current file rolls over
      * @throws IOException if the directory or the file cannot be opened
      */
-    RollingLogFile(@NotNull Path directory, @NotNull String fileName, int fileCount, long sizeLimit) throws IOException {
+    public RollingLogFile(@NotNull Path directory, @NotNull String fileName, int fileCount, long sizeLimit) throws IOException {
         int dot = fileName.lastIndexOf('.');
 
         this.directory = directory;
         this.baseName  = dot < 0 ? fileName : fileName.substring(0, dot);
         this.extension = dot < 0 ? "" : fileName.substring(dot);
+
         this.fileCount = fileCount;
         this.sizeLimit = sizeLimit;
 
@@ -50,33 +79,38 @@ final class RollingLogFile {
         this.writer = Files.newBufferedWriter(current, StandardCharsets.UTF_8, StandardOpenOption.CREATE, StandardOpenOption.APPEND);
     }
 
+    /**
+     * @return the path of the current log file
+     */
+    public @NotNull Path getCurrentFile() {
+        return this.getPath(0);
+    }
+
     private @NotNull Path getPath(int index) {
         return this.directory.resolve(index == 0 ? this.baseName + this.extension : this.baseName + '.' + index + this.extension);
     }
 
 
     /**
-     * Appends one line and flushes it; an I/O failure is reported through the return value.
+     * Writes one formatted line.
      *
-     * @param line the line without its terminator
-     * @return {@code true} if the line was written, {@code false} otherwise
+     * @param level the message level
+     * @param line  the formatted line without its terminator
+     * @throws IOException if the line cannot be written; {@link Logging} then detaches the sink
+     * @implSpec Appends the line and flushes it, rolling the files first when the line would take the current file over its size limit.
      */
-    boolean write(@NotNull String line) {
-        try {
-            String text = line + System.lineSeparator();
+    @Override
+    public void write(@NotNull LogLevel level, @NotNull String line) throws IOException {
+        String text = line + System.lineSeparator();
+        int byteLength = text.getBytes(StandardCharsets.UTF_8).length;
 
-            if (this.size > 0 && this.size + text.length() > this.sizeLimit) {
-                this.roll();
-            }
-
-            this.writer.write(text);
-            this.writer.flush();
-            this.size += text.getBytes(StandardCharsets.UTF_8).length;
-
-            return true;
-        } catch (IOException exception) {
-            return false;
+        if (this.size > 0 && this.size + byteLength > this.sizeLimit) {
+            this.roll();
         }
+
+        this.writer.write(text);
+        this.writer.flush();
+        this.size += byteLength;
     }
 
     private void roll() throws IOException {
@@ -101,7 +135,8 @@ final class RollingLogFile {
     /**
      * Closes the current file; a close failure is ignored.
      */
-    void close() {
+    @Override
+    public void close() {
         try {
             this.writer.close();
         } catch (IOException ignored) {

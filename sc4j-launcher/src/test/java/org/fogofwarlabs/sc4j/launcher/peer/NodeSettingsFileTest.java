@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.launcher.peer;
 
+import org.fogofwarlabs.sc4j.install.InstallLayout;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -15,11 +16,12 @@ import java.nio.file.Path;
  * when the file does not name it, and refused when broken.
  */
 final class NodeSettingsFileTest {
+    private static final @NotNull String FILE_NAME = "node.json";
     private static final int CHOSEN_PORT = 17455;
 
     @Test
     void read_should_give_the_automatic_role_on_the_default_port_for_a_missing_file(@TempDir @NotNull Path directory) throws IOException {
-        NodeSettings settings = new NodeSettingsFile(directory.resolve(NodeSettingsFile.FILE_NAME)).read();
+        NodeSettings settings = new NodeSettingsFile(directory.resolve(FILE_NAME)).read();
 
         Assertions.assertEquals(NodeRole.AUTOMATIC, settings.getRole());
         Assertions.assertEquals(NodeSettings.DEFAULT_PORT, settings.getPort());
@@ -28,7 +30,7 @@ final class NodeSettingsFileTest {
 
     @Test
     void write_and_read_should_keep_the_setting(@TempDir @NotNull Path directory) throws IOException {
-        Path path = directory.resolve("beaconlink").resolve(NodeSettingsFile.FILE_NAME);
+        Path path = InstallLayout.of(directory).getBeaconLinkFiles().getNodeSettingsFile();
         NodeSettingsFile file = new NodeSettingsFile(path);
 
         file.write(new NodeSettings(NodeRole.OFF, CHOSEN_PORT, false));
@@ -43,7 +45,7 @@ final class NodeSettingsFileTest {
 
     @Test
     void read_should_map_ports_when_the_file_does_not_name_port_mapping(@TempDir @NotNull Path directory) throws IOException {
-        Path path = directory.resolve(NodeSettingsFile.FILE_NAME);
+        Path path = directory.resolve(FILE_NAME);
 
         Files.writeString(path, "{\"format\": 1, \"role\": \"automatic\", \"port\": 7455}", StandardCharsets.UTF_8);
 
@@ -52,7 +54,7 @@ final class NodeSettingsFileTest {
 
     @Test
     void read_should_throw_for_a_broken_file(@TempDir @NotNull Path directory) throws IOException {
-        Path path = directory.resolve(NodeSettingsFile.FILE_NAME);
+        Path path = directory.resolve(FILE_NAME);
         NodeSettingsFile file = new NodeSettingsFile(path);
 
         Files.writeString(path, "{\"format\": 1, \"role\": \"automatic\", \"port\": 70000}", StandardCharsets.UTF_8);

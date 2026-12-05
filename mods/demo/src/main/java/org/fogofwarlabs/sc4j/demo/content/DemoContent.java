@@ -2,14 +2,14 @@ package org.fogofwarlabs.sc4j.demo.content;
 
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.demo.order.DemoOrders;
-import org.fogofwarlabs.sc4j.engine.content.economy.ResourceKind;
-import org.fogofwarlabs.sc4j.engine.content.faction.Faction;
 import org.fogofwarlabs.sc4j.engine.content.registry.ContentRegistry;
-import org.fogofwarlabs.sc4j.engine.content.requirement.declarative.DeclarativeRequirements;
-import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
+import org.fogofwarlabs.sc4j.engine.content.registry.ContentSchema;
+import org.fogofwarlabs.sc4j.engine.content.type.*;
 import org.fogofwarlabs.sc4j.engine.game.GameSetupCodec;
 import org.fogofwarlabs.sc4j.engine.pack.PackContent;
-import org.fogofwarlabs.sc4j.engine.pack.StandardPack;
+import org.fogofwarlabs.sc4j.engine.pack.PackContentReader;
+import org.fogofwarlabs.sc4j.engine.resource.pack.PackAssets;
+import org.fogofwarlabs.sc4j.engine.rules.requirement.declarative.DeclarativeRequirements;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.Closeable;
@@ -17,27 +17,34 @@ import java.io.IOException;
 import java.util.List;
 
 /**
- * Holds the content of the demo: its engine standard data pack, read from the demo's own class loader, the order types and the types of the
- * pack's content definitions. The two factions are Dawnhold, the valley folk, and Cindermaw, the hill clans; each has a worker, a town hall, a
- * supply building, a production building, a melee and a ranged unit, and both mine gold from neutral gold mines.
+ * Holds the content of the demo: its engine standard data pack, read from the demo's own class loader, the types and the animation library of the
+ * pack's content definitions, the order types among them, and the schema the pack was read with. The two factions are Dawnhold, the valley folk, and
+ * Cindermaw, the hill clans; each has a worker, a town hall, a supply building, a production building, a melee and a ranged unit, and both mine gold
+ * from neutral gold mines.
  */
 public final class DemoContent implements Closeable {
     /**
      * The resource path of the demo's pack root.
      */
     public static final @NotNull String PACK_ROOT = "demo/pack";
+
     /**
-     * The pack id of the valley folk faction.
+     * The name of the valley folk faction in the pack's namespace.
      */
     public static final @NotNull String DAWNHOLD = "dawnhold";
     /**
-     * The pack id of the hill clans faction.
+     * The name of the hill clans faction in the pack's namespace.
      */
     public static final @NotNull String CINDERMAW = "cindermaw";
+
     /**
-     * The pack id of the only resource kind.
+     * The name of the only resource kind in the pack's namespace.
      */
     public static final @NotNull String GOLD = "gold";
+    /**
+     * The name of the only capacity kind in the pack's namespace.
+     */
+    public static final @NotNull String SUPPLY = "supply";
 
     /**
      * Opens the demo's pack in the resources of a class loader and reads its content.
@@ -47,11 +54,15 @@ public final class DemoContent implements Closeable {
      * @throws IOException if the pack or its content cannot be read
      */
     public static @NotNull DemoContent open(@NotNull ClassLoader loader) throws IOException {
-        DemoOrders orders = new DemoOrders();
-        StandardPack pack = StandardPack.openResources(loader, PACK_ROOT);
+        PackAssets pack = PackAssets.openResources(loader, PACK_ROOT);
 
         try {
-            return new DemoContent(pack, orders, pack.readContent(orders.getOrderTypes()));
+            ContentRegistry schema = new ContentRegistry();
+            PackContent content = PackContentReader.read(pack, schema);
+
+            content.register(schema);
+
+            return new DemoContent(pack, new DemoOrders(schema, content.getNamespace()), content, schema);
         } catch (IOException | RuntimeException exception) {
             IgnoreException.execute(
                     pack::close
@@ -62,28 +73,36 @@ public final class DemoContent implements Closeable {
     }
 
 
-    private final @NotNull StandardPack pack;
+    private final @NotNull PackAssets pack;
+
     private final @NotNull DemoOrders orders;
     private final @NotNull PackContent content;
+    private final @NotNull ContentSchema schema;
 
     private final @NotNull Faction dawnhold;
     private final @NotNull Faction cindermaw;
-    private final @NotNull ResourceKind gold;
 
-    private DemoContent(@NotNull StandardPack pack, @NotNull DemoOrders orders, @NotNull PackContent content) {
-        this.pack    = pack;
+    private final @NotNull ResourceKind gold;
+    private final @NotNull CapacityKind supply;
+
+    private DemoContent(@NotNull PackAssets pack, @NotNull DemoOrders orders, @NotNull PackContent content, @NotNull ContentSchema schema) {
+        this.pack = pack;
+
         this.orders  = orders;
         this.content = content;
+        this.schema  = schema;
 
-        this.dawnhold  = content.requireFaction(DAWNHOLD);
-        this.cindermaw = content.requireFaction(CINDERMAW);
-        this.gold      = content.requireResourceKind(GOLD);
+        this.dawnhold  = content.require(Faction.KIND, ContentId.of(content.getNamespace(), DAWNHOLD));
+        this.cindermaw = content.require(Faction.KIND, ContentId.of(content.getNamespace(), CINDERMAW));
+
+        this.gold   = content.require(ResourceKind.KIND, ContentId.of(content.getNamespace(), GOLD));
+        this.supply = content.require(CapacityKind.KIND, ContentId.of(content.getNamespace(), SUPPLY));
     }
 
     /**
      * @return the demo's pack, the provider of its resources
      */
-    public @NotNull StandardPack getPack() {
+    public @NotNull PackAssets getPack() {
         return this.pack;
     }
 
@@ -102,6 +121,13 @@ public final class DemoContent implements Closeable {
     }
 
     /**
+     * @return the engine content schema with the pack's types registered, which the demo's maps are read with before a game definition exists
+     */
+    public @NotNull ContentSchema getSchema() {
+        return this.schema;
+    }
+
+    /**
      * @return the valley folk faction
      */
     public @NotNull Faction getDawnhold() {
@@ -116,13 +142,6 @@ public final class DemoContent implements Closeable {
     }
 
     /**
-     * @return the factions in content order, the factions a game setup may name
-     */
-    public @NotNull List<@NotNull Faction> getFactions() {
-        return this.content.getFactions();
-    }
-
-    /**
      * @return the gold resource kind
      */
     public @NotNull ResourceKind getGold() {
@@ -130,17 +149,31 @@ public final class DemoContent implements Closeable {
     }
 
     /**
-     * @return the unit types in content order, the types a map names by their debug names
+     * @return the supply, the only capacity kind: the units of a player use it and the town halls and supply buildings provide it
+     */
+    public @NotNull CapacityKind getSupply() {
+        return this.supply;
+    }
+
+    /**
+     * @return the factions in content order, the factions a game setup may name
+     */
+    public @NotNull List<@NotNull Faction> getFactions() {
+        return this.content.getTypes(Faction.KIND);
+    }
+
+    /**
+     * @return the unit types in content order, the types a map names by their content ids
      */
     public @NotNull List<@NotNull UnitType> getUnitTypes() {
-        return this.content.getUnitTypes();
+        return this.content.getTypes(UnitType.KIND);
     }
 
     /**
      * @return the resource kinds in content order
      */
     public @NotNull List<@NotNull ResourceKind> getResourceKinds() {
-        return this.content.getResourceKinds();
+        return this.content.getTypes(ResourceKind.KIND);
     }
 
 
@@ -157,21 +190,21 @@ public final class DemoContent implements Closeable {
     /**
      * Returns a unit type of the content.
      *
-     * @param id the pack id, such as {@code "tiller"}
+     * @param name the name in the pack's namespace, such as {@code "tiller"}
      * @return the unit type
-     * @throws IllegalArgumentException if the content has no unit type of the id
+     * @throws IllegalArgumentException if the content has no unit type of the name
      */
-    public @NotNull UnitType requireUnitType(@NotNull String id) {
-        return this.content.requireUnitType(id);
+    public @NotNull UnitType requireUnitType(@NotNull String name) {
+        return this.content.require(UnitType.KIND, ContentId.of(this.content.getNamespace(), name));
     }
 
     /**
-     * Registers the order types and the pack's types with their definitions in the content of the demo's games.
+     * Registers the pack's types with their definitions, the order types among them, and its animation library in the content of the demo's
+     * games.
      *
      * @param registry the content registry
      */
     public void register(@NotNull ContentRegistry registry) {
-        this.orders.register(registry);
         this.content.register(registry);
     }
 

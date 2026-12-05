@@ -1,0 +1,124 @@
+package org.fogofwarlabs.sc4j.engine.mod.task;
+
+import org.fogofwarlabs.sc4j.engine.file.GamePlayback;
+import org.fogofwarlabs.sc4j.engine.game.Game;
+import org.fogofwarlabs.sc4j.engine.mod.*;
+import org.fogofwarlabs.sc4j.engine.session.ReplayPlayer;
+import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
+import org.jetbrains.annotations.NotNull;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+
+/**
+ * Plays a replay back headless ({@value #NAME}) and checks that it reproduces its game: the replay of the run's {@code --replay}, read by its
+ * format ({@link org.fogofwarlabs.sc4j.engine.file.GameFileFormat#readPlayback}), with the forward-only player the replay creates
+ * ({@link GamePlayback#createPlayer} with {@link ReplayPlayer#FORWARD_ONLY}) on a game the mod creates from the replay's setup
+ * ({@link ModPlaybackGames#createGame}), to the replay's end, with the state hash after every tick. It fails when a state hash checkpoint of
+ * the recording differs. A mod with games or with playback games only ({@link ModRegistration#registerPlaybackGames}) has it. Its arguments:
+ * {@snippet lang = "text":
+ * --tick-hashes <file>   writes the state hash after every tick, one hexadecimal number per line
+ * --outcome <file>       writes the ticks and every player's outcome
+ *}
+ */
+public final class PlayReplayTask implements HeadlessTask {
+    /**
+     * The name of the task.
+     */
+    public static final @NotNull String NAME = "play-replay";
+
+    /**
+     * The option that names the file of the per-tick state hashes.
+     */
+    public static final @NotNull String TICK_HASHES_OPTION = "--tick-hashes";
+    /**
+     * The option that names the file of the game's outcome.
+     */
+    public static final @NotNull String OUTCOME_OPTION = "--outcome";
+
+    private static final @NotNull Set<@NotNull String> VALUE_OPTIONS = Set.of(TICK_HASHES_OPTION, OUTCOME_OPTION);
+
+    private static @NotNull ReplayPlayer createPlayer(@NotNull ModPlaybackGames games, @NotNull GamePlayback replay, @NotNull Path file) throws ModException,
+                                                                                                                                                IOException {
+        try {
+            return replay.createPlayer(games, ReplayPlayer.FORWARD_ONLY);
+        } catch (IllegalArgumentException exception) {
+            throw ModException.create(exception, "The replay {0} is of a map the mod does not have: {1}", file, replay.getSetup().getMap().getName());
+        }
+    }
+
+
+    /**
+     * Creates a {@link PlayReplayTask} instance.
+     */
+    public PlayReplayTask() {
+    }
+
+    /**
+     * @return the name of the task on the command line, {@value #NAME}
+     */
+    @Override
+    public @NotNull String getName() {
+        return NAME;
+    }
+
+    /**
+     * Runs the task until it is done.
+     * <p>
+     * Plays the requested replay to its end and writes the files its arguments name.
+     *
+     * @param run     the mod's run: context, identity, game definition, games, resources, formats and services
+     * @param request what the run is asked to start: the replay to play
+     * @throws ModException if the task refuses its arguments, the request names no replay or one of a format that plays no games back, the mod registered neither games nor playback games or has no map of the replay, the replay cannot be read or does not reproduce its game, or a file cannot be written
+     */
+    @Override
+    public void run(@NotNull ModRun run, @NotNull LaunchRequest request) throws ModException {
+        TaskArguments arguments = TaskArguments.parse(NAME, run.getContext().getArguments(), VALUE_OPTIONS, Set.of());
+        ModPlaybackGames games = run.requirePlaybackGames();
+        ReplayRequest replayRequest = request.getReplay();
+
+        if (replayRequest == null) {
+            throw ModException.create("The task {0} plays the replay of --replay; none is given.", NAME);
+        }
+
+        Path file = replayRequest.getFile();
+        List<Long> tickHashes = new ArrayList<>();
+        ReplayPlayer player;
+
+        try {
+            GamePlayback replay = replayRequest.getFormat().readPlayback(Files.readAllBytes(file));
+
+            if (replay == null) {
+                throw ModException.create("The task {0} plays replays of a format that plays games back, not {1}.", NAME,
+                                          replayRequest.getFormat().getName());
+            }
+
+            player = createPlayer(games, replay, file);
+
+            Simulation simulation = player.getSimulation();
+
+            while (player.runTick()) {
+                tickHashes.add(simulation.computeTickHash());
+            }
+
+            TaskOutputUtils.writeTickHashes(arguments.findPath(TICK_HASHES_OPTION), tickHashes);
+            TaskOutputUtils.writeOutcome(arguments.findPath(OUTCOME_OPTION), simulation.getGame());
+        } catch (IOException exception) {
+            throw ModException.create(exception, "The task {0} failed on {1}: {2}", NAME, file, exception.getMessage());
+        }
+
+        if (player.getMismatchCount() > 0) {
+            throw ModException.create("The replay {0} does not reproduce its game: {1} state hash checkpoints differ.", file,
+                                      player.getMismatchCount());
+        }
+
+        Game game = player.getSimulation().getGame();
+
+        run.getContext().getLogger().info("TASK {0}: {1} ended after {2} ticks: {3}", NAME, file, game.getClock().getTick(),
+                                          TaskOutputUtils.describeOutcome(game));
+    }
+}

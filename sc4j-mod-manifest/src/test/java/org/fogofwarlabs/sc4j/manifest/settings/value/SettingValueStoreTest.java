@@ -1,9 +1,9 @@
 package org.fogofwarlabs.sc4j.manifest.settings.value;
 
 import org.fogofwarlabs.sc4j.base.json.JsonReader;
-import org.fogofwarlabs.sc4j.manifest.settings.InstallationRecords;
+import org.fogofwarlabs.sc4j.install.records.InstallationRecords;
+import org.fogofwarlabs.sc4j.install.test.FakeInstallationRecords;
 import org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema;
-import org.fogofwarlabs.sc4j.manifest.test.FakeInstallationRecords;
 import org.fogofwarlabs.sc4j.manifest.validation.ValidationResult;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;

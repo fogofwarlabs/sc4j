@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceKey;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceProvider;
+import org.fogofwarlabs.sc4j.engine.resource.ResourceTypes;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -27,8 +28,8 @@ public final class MusicPlaylist implements AutoCloseable {
     private final @NotNull AudioMixer mixer;
     private final @NotNull AudioBus bus;
     private final @NotNull MusicPlayer player;
-    private final @NotNull List<@NotNull ResourceKey> tracks;
 
+    private final @NotNull List<@NotNull ResourceKey> tracks;
     private @Nullable ResourceProvider resources;
     private int trackIndex;
 
@@ -44,8 +45,8 @@ public final class MusicPlaylist implements AutoCloseable {
         this.mixer  = mixer;
         this.bus    = musicBus;
         this.player = new MusicPlayer(mixer.createMusicChannel(musicBus), musicBus);
-        this.tracks = new ArrayList<>();
 
+        this.tracks     = new ArrayList<>();
         this.resources  = null;
         this.trackIndex = -1;
     }
@@ -98,7 +99,7 @@ public final class MusicPlaylist implements AutoCloseable {
     /**
      * Plays a list of tracks from its first track with a fade-in, unless the same list of the same provider plays already.
      *
-     * @param resources the provider of the tracks, read with {@link ResourceProvider#loadSound}
+     * @param resources the provider of the tracks, read as {@link ResourceTypes#SOUND} resources
      * @param tracks    the pack ids of the tracks in their order; empty stops the music
      */
     public void play(@NotNull ResourceProvider resources, @NotNull List<@NotNull ResourceKey> tracks) {
@@ -155,7 +156,7 @@ public final class MusicPlaylist implements AutoCloseable {
             ResourceKey track = this.tracks.get(index);
 
             try {
-                this.player.play(this.mixer.createBuffer(provider.loadSound(track)), loop);
+                this.player.play(this.mixer.createBuffer(provider.load(ResourceTypes.SOUND, track)), loop);
                 this.trackIndex = index;
 
                 return;

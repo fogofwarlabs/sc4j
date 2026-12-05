@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.engine.client.input;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * Names the keys of a keyboard by their position on a US layout, independent of the platform's key codes; a host input adapter maps
@@ -532,7 +533,25 @@ public enum Key {
     }
 
     /**
-     * Returns the letter of a letter key.
+     * Finds the key that types a character on a US layout without modifiers, the first of the main keyboard before the keypad.
+     *
+     * @param character the Unicode code point; a letter in either case
+     * @return the key, or {@code null} if no key types the character
+     */
+    public static @Nullable Key findOfCharacter(int character) {
+        int folded = Character.toLowerCase(character);
+
+        for (Key key : values()) {
+            if (key.getDefaultCharacter() == folded && folded != 0) {
+                return key;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Returns the letter index of a letter key.
      *
      * @return the index of the letter from {@code 0} ({@link #A}) to {@code 25} ({@link #Z}), or {@code -1} if the key is no letter key
      */
@@ -565,5 +584,42 @@ public enum Key {
      */
     public int getFunctionNumber() {
         return this.ordinal() >= F1.ordinal() && this.ordinal() <= F25.ordinal() ? this.ordinal() - F1.ordinal() + 1 : -1;
+    }
+
+    /**
+     * Returns the character the key types on a US layout without modifiers: the key character of a key event that names no layout of its own
+     * ({@link InputEvent#createKey(InputEvent.Type, Key, int)}).
+     *
+     * @return the Unicode code point ({@code a} for {@link #A}, {@code 1} for {@link #DIGIT_1} and {@link #KEYPAD_1}), or {@code 0} if the key types none
+     */
+    public int getDefaultCharacter() {
+        int letter = this.getLetterIndex();
+        int digit = this.getDigit() >= 0 ? this.getDigit() : this.getKeypadDigit();
+
+        if (letter >= 0) {
+            return 'a' + letter;
+        }
+
+        if (digit >= 0) {
+            return '0' + digit;
+        }
+
+        return switch (this) {
+            case SPACE -> ' ';
+            case APOSTROPHE -> '\'';
+            case COMMA -> ',';
+            case MINUS, KEYPAD_SUBTRACT -> '-';
+            case PERIOD, KEYPAD_DECIMAL -> '.';
+            case SLASH, KEYPAD_DIVIDE -> '/';
+            case SEMICOLON -> ';';
+            case EQUAL, KEYPAD_EQUAL -> '=';
+            case LEFT_BRACKET -> '[';
+            case BACKSLASH -> '\\';
+            case RIGHT_BRACKET -> ']';
+            case GRAVE_ACCENT -> '`';
+            case KEYPAD_MULTIPLY -> '*';
+            case KEYPAD_ADD -> '+';
+            default -> 0;
+        };
     }
 }

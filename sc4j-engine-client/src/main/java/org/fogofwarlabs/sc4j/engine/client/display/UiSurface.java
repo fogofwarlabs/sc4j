@@ -45,16 +45,20 @@ public final class UiSurface {
 
     private final int framebufferWidth;
     private final int framebufferHeight;
+
     private final @NotNull DisplayScale scale;
+
     private final int width;
     private final int height;
 
     private UiSurface(int framebufferWidth, int framebufferHeight, @NotNull DisplayScale scale, int width, int height) {
         this.framebufferWidth  = framebufferWidth;
         this.framebufferHeight = framebufferHeight;
-        this.scale             = scale;
-        this.width             = width;
-        this.height            = height;
+
+        this.scale = scale;
+
+        this.width  = width;
+        this.height = height;
     }
 
     /**

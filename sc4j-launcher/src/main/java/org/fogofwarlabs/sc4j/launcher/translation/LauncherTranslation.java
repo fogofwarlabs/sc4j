@@ -2,13 +2,13 @@ package org.fogofwarlabs.sc4j.launcher.translation;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.log.Logger;
+import org.fogofwarlabs.sc4j.install.TranslationFiles;
 import org.fogofwarlabs.sc4j.translate.Translation;
 import org.fogofwarlabs.sc4j.translate.TranslationRequest;
 import org.fogofwarlabs.sc4j.translate.TranslationStatus;
 import org.fogofwarlabs.sc4j.translate.Translator;
 import org.fogofwarlabs.sc4j.translate.service.PresetInstallation;
 import org.fogofwarlabs.sc4j.translate.service.TranslationService;
-import org.fogofwarlabs.sc4j.translate.service.TranslationStorage;
 import org.fogofwarlabs.sc4j.translate.service.model.TranslationDevice;
 import org.fogofwarlabs.sc4j.translate.service.model.TranslationModelOptions;
 import org.fogofwarlabs.sc4j.translate.service.model.TranslationPreset;
@@ -34,35 +34,41 @@ public final class LauncherTranslation implements Translator, Closeable {
     private static final @NotNull Logger LOGGER = Logger.of(LauncherTranslation.class);
     private static final @NotNull String CLOSE_THREAD_NAME = "launcher-translation-close";
 
-    private final @NotNull TranslationStorage storage;
+    private final @NotNull TranslationFiles files;
     private final @NotNull List<@NotNull TranslationPreset> presets;
+
     private final @NotNull Map<@NotNull String, @NotNull PresetInstallation> installations;
     private final @NotNull Map<@NotNull String, @NotNull PresetDownload> downloads;
 
     private @Nullable String chosenPreset;
     private @NotNull TranslationDevice device;
+
     private volatile @Nullable TranslationService service;
+
     private boolean closed;
 
     /**
      * Creates a {@link LauncherTranslation} instance without a chosen preset, on {@link TranslationDevice#AUTOMATIC}.
      *
-     * @param storage the translation storage of the install
+     * @param files   the translation files of the install
      * @param presets the presets offered for download
      */
-    public LauncherTranslation(@NotNull TranslationStorage storage, @NotNull List<@NotNull TranslationPreset> presets) {
-        this.storage       = storage;
-        this.presets       = List.copyOf(presets);
+    public LauncherTranslation(@NotNull TranslationFiles files, @NotNull List<@NotNull TranslationPreset> presets) {
+        this.files   = files;
+        this.presets = List.copyOf(presets);
+
         this.installations = new LinkedHashMap<>();
         this.downloads     = new ConcurrentHashMap<>();
 
         this.chosenPreset = null;
         this.device       = TranslationDevice.AUTOMATIC;
-        this.service      = null;
-        this.closed       = false;
+
+        this.service = null;
+
+        this.closed = false;
 
         for (TranslationPreset preset : this.presets) {
-            this.installations.put(preset.getId(), new PresetInstallation(preset, storage.getPresetFolder(preset)));
+            this.installations.put(preset.getId(), new PresetInstallation(preset, files.getPresetDirectory(preset.getId())));
         }
     }
 
@@ -252,7 +258,8 @@ public final class LauncherTranslation implements Translator, Closeable {
             return;
         }
 
-        this.service = wanted == null ? null : new TranslationService(wanted, new TranslationModelOptions(this.device), this.storage);
+        this.service = wanted == null ? null : new TranslationService(wanted, new TranslationModelOptions(this.device), this.files);
+
         LOGGER.info("TRANSLATION: {0}", wanted == null ? "none" : wanted.getId() + ", device " + this.device);
 
         if (current == null) {

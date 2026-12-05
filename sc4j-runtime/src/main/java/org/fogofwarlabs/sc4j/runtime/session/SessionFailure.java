@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.runtime.session;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.runtime.cli.ExitCode;
+import org.fogofwarlabs.sc4j.runtime.link.RuntimeExitCode;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -23,13 +23,13 @@ final class SessionFailure extends Exception {
      * @param arguments the placeholder arguments
      * @return the created {@link SessionFailure} instance
      */
-    static @NotNull SessionFailure create(@NotNull ExitCode exitCode, @Nullable Throwable cause, @NotNull String message,
-                                          @Nullable Object @NotNull ... arguments) {
+    static @NotNull SessionFailure create(@NotNull RuntimeExitCode exitCode, @Nullable Throwable cause,
+                                          @NotNull String message, @Nullable Object @NotNull ... arguments) {
         return new SessionFailure(exitCode, Exceptions.format(message, arguments), cause);
     }
 
 
-    private final @NotNull ExitCode exitCode;
+    private final @NotNull RuntimeExitCode exitCode;
 
     /**
      * Creates a {@link SessionFailure} instance.
@@ -38,7 +38,7 @@ final class SessionFailure extends Exception {
      * @param message  the formatted message
      * @param cause    the cause, or {@code null}
      */
-    private SessionFailure(@NotNull ExitCode exitCode, @NotNull String message, @Nullable Throwable cause) {
+    private SessionFailure(@NotNull RuntimeExitCode exitCode, @NotNull String message, @Nullable Throwable cause) {
         super(message, cause);
 
         this.exitCode = exitCode;
@@ -47,7 +47,7 @@ final class SessionFailure extends Exception {
     /**
      * @return the exit code of the session
      */
-    @NotNull ExitCode getExitCode() {
+    @NotNull RuntimeExitCode getExitCode() {
         return this.exitCode;
     }
 }

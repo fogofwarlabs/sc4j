@@ -6,14 +6,12 @@ import org.jetbrains.annotations.NotNull;
 /**
  * Caches the state hash digest of one content table: the hash of all its values, recomputed only after a write.
  * <p>
- * The table counts its own writes here ({@link #recordWrite()}) and adds the write counts of its extension columns; a
- * digest computed at one total write count stays valid until the total changes. Write counts only grow, so an unchanged
- * total means that no value was written since the digest was computed.
+ * The table passes the total write count of its columns; a digest computed at one total stays valid until the total changes. Write counts
+ * only grow, so an unchanged total means that no value was written since the digest was computed.
  */
 final class TableDigest {
     private final @NotNull StateHash hash;
 
-    private long writeCount;
     private boolean computed;
     private long computedWriteCount;
     private long value;
@@ -24,17 +22,9 @@ final class TableDigest {
     TableDigest() {
         this.hash = new StateHash();
 
-        this.writeCount         = 0L;
         this.computed           = false;
         this.computedWriteCount = 0L;
         this.value              = 0L;
-    }
-
-    /**
-     * @return the number of writes the table counted
-     */
-    long getWriteCount() {
-        return this.writeCount;
     }
 
     /**
@@ -46,16 +36,9 @@ final class TableDigest {
 
 
     /**
-     * Counts one write of the table.
-     */
-    void recordWrite() {
-        this.writeCount++;
-    }
-
-    /**
      * Checks whether the digest must be recomputed.
      *
-     * @param totalWriteCount the writes of the table and of its extension columns
+     * @param totalWriteCount the writes of the columns of the table
      * @return {@code true} if no digest was computed at this total, {@code false} otherwise
      */
     boolean needsUpdate(long totalWriteCount) {
@@ -74,7 +57,7 @@ final class TableDigest {
     /**
      * Keeps the hash started by {@link #start()} as the digest at a total write count.
      *
-     * @param totalWriteCount the writes of the table and of its extension columns when the digest was computed
+     * @param totalWriteCount the writes of the columns of the table when the digest was computed
      */
     void finish(long totalWriteCount) {
         this.value              = this.hash.getValue();

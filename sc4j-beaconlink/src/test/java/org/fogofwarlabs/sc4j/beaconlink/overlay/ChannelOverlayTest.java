@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.beaconlink.overlay;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.beaconlink.api.*;
 import org.fogofwarlabs.sc4j.beaconlink.client.BeaconLinkClient;
 import org.fogofwarlabs.sc4j.beaconlink.peer.PeerSocket;
 import org.fogofwarlabs.sc4j.beaconlink.test.client.ClientScenario;
@@ -9,11 +10,14 @@ import org.fogofwarlabs.sc4j.beaconlink.test.nat.NatType;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer;
 import org.fogofwarlabs.sc4j.engine.lockstep.PeerDeparture;
 import org.fogofwarlabs.sc4j.engine.lockstep.PeerTurn;
-import org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity;
-import org.fogofwarlabs.sc4j.engine.net.DatagramLink;
-import org.fogofwarlabs.sc4j.engine.net.NetworkClock;
-import org.fogofwarlabs.sc4j.engine.net.TransportTimeouts;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.*;
+import org.fogofwarlabs.sc4j.engine.net.transport.DatagramLockstepTransport;
+import org.fogofwarlabs.sc4j.engine.net.transport.PeerRoute;
+import org.fogofwarlabs.sc4j.engine.net.transport.ResendDelivery;
+import org.fogofwarlabs.sc4j.engine.net.transport.TransportTimeouts;
+import org.fogofwarlabs.sc4j.net.DatagramLink;
+import org.fogofwarlabs.sc4j.net.DatagramPorts;
+import org.fogofwarlabs.sc4j.net.GameNetwork;
+import org.fogofwarlabs.sc4j.net.NetworkClock;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
@@ -27,21 +31,24 @@ import java.util.List;
 
 /**
  * Tests the overlay over participant channels on 127.0.0.1 behind emulated NATs: datagrams go by participant and port, a datagram of a port
- * nobody opened or to a participant not added is dropped, and a removed participant's channel closes. A kept participant whose channel was
- * lost gets a new channel, a removed or released one does not, and a game over the overlay plays on after a lost channel and no longer keeps
- * a participant once it reported its departure. The engine's lobby and the lockstep transport of its start over the overlay are tested by
- * {@link OverlayLobbyTest}.
+ * nobody opened or to a participant not added is dropped, a removed participant's channel closes, a kept participant whose channel was lost
+ * gets a new channel while a removed or released one does not, and a game over the overlay plays on after a lost channel and no longer keeps
+ * a participant once it reported its departure.
  */
 final class ChannelOverlayTest {
-    private static final @NotNull ModIdentity IDENTITY = ClientScenario.createIdentity("1.0.0");
+    private static final @NotNull ParticipantIdentity IDENTITY = ClientScenario.createParticipant("1.0.0");
+
     private static final long CHANNEL_STEP_MILLIS = 100L;
     private static final long CONNECT_MILLIS = 20_000L;
     private static final long OUTAGE_MILLIS = 30_000L;
     private static final long RECONNECT_MILLIS = 120_000L;
     private static final long REOPEN_WAIT_MILLIS = 3 * ChannelOverlay.REOPEN_INTERVAL_MILLIS;
+
     private static final double ALL_LOST = 1.0;
     private static final double NONE_LOST = 0.0;
+
     private static final int TEST_PORT = 9;
+
     private static final int SESSION_ID = 0x2026_1129;
     private static final int TURNS_IN_TRANSIT = 2;
     private static final int TURNS_BEFORE_OUTAGE = 10;
@@ -59,15 +66,19 @@ final class ChannelOverlayTest {
      * the departures it took.
      */
     private static final class Machine {
-        private final @NotNull LinkLockstepTransport transport;
+        private final @NotNull DatagramLockstepTransport<LinkParticipant> transport;
+
         private final @NotNull List<@NotNull PeerDeparture> departures;
+
         private int sent;
         private int receivedSteps;
         private boolean left;
 
-        private Machine(@NotNull LinkLockstepTransport transport) {
-            this.transport     = transport;
-            this.departures    = new ArrayList<>();
+        private Machine(@NotNull DatagramLockstepTransport<LinkParticipant> transport) {
+            this.transport = transport;
+
+            this.departures = new ArrayList<>();
+
             this.sent          = 0;
             this.receivedSteps = 0;
             this.left          = false;
@@ -102,7 +113,7 @@ final class ChannelOverlayTest {
     }
 
     private static @NotNull String receiveText(@NotNull DatagramLink<@NotNull LinkParticipant> port, @NotNull LinkParticipant expectedSender) throws IOException {
-        ByteBuffer buffer = ByteBuffer.allocate(LinkOverlay.MAXIMUM_DATAGRAM_LENGTH);
+        ByteBuffer buffer = ByteBuffer.allocate(port.getMaximumDatagramLength());
         LinkParticipant sender = port.receive(buffer);
 
         if (sender == null) {
@@ -228,7 +239,7 @@ final class ChannelOverlayTest {
         Assertions.assertEquals("", receiveText(secondPort, first.getParticipant()), "nothing of the other port");
         Assertions.assertEquals(List.of(second.getParticipant()), first.getOverlay().getParticipants());
         Assertions.assertThrows(IllegalStateException.class, () -> first.getOverlay().openPort(TEST_PORT));
-        Assertions.assertThrows(IllegalArgumentException.class, () -> first.getOverlay().openPort(LinkOverlay.MAXIMUM_PORT + 1));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> first.getOverlay().openPort(DatagramPorts.MAXIMUM_PORT + 1));
         Assertions.assertThrows(IllegalArgumentException.class, () -> first.getOverlay().addParticipant(first.getParticipant()));
 
         ParticipantChannel secondChannel = second.getOverlay().getChannel(first.getParticipant());
@@ -288,16 +299,17 @@ final class ChannelOverlayTest {
         BeaconLinkClient cut = this.openClient(node, cutNat);
         BeaconLinkClient other = this.openClient(node, this.scenario.openNat(NatType.PORT_RESTRICTED));
         NetworkClock clock = this.scenario.getClock()::getEpochMillis;
-        List<LinkPeer> peers = List.of(new LinkPeer(new LockstepPeer(0), cut.getParticipant()),
-                                       new LinkPeer(new LockstepPeer(1), other.getParticipant()));
+        List<PeerRoute<LinkParticipant>> peers = List.of(new PeerRoute<>(new LockstepPeer(0), cut.getParticipant()),
+                                                         new PeerRoute<>(new LockstepPeer(1), other.getParticipant()));
         List<BeaconLinkClient> clients = List.of(cut, other);
         List<Machine> machines = new ArrayList<>();
 
         for (int index = 0; index < clients.size(); index++) {
-            LinkOverlay overlay = clients.get(index).getOverlay();
-            DatagramLink<LinkParticipant> port = overlay.openPort(LinkOverlay.GAME_PORT);
+            LinkNetwork network = new LinkNetwork(clients.get(index));
 
-            machines.add(new Machine(new LinkLockstepTransport(overlay, port, clock, PATIENT_TIMEOUTS, SESSION_ID, peers, peers.get(index).getPeer())));
+            machines.add(new Machine(new DatagramLockstepTransport<>(network.openPort(GameNetwork.GAME_PORT), network.getReachability(),
+                                                                     clock, PATIENT_TIMEOUTS, new ResendDelivery(),
+                                                                     SESSION_ID, peers, peers.get(index).getPeer())));
         }
 
         Machine cutMachine = machines.get(0);

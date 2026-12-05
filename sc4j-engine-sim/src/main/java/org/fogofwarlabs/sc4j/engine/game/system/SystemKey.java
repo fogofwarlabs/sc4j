@@ -2,13 +2,23 @@ package org.fogofwarlabs.sc4j.engine.game.system;
 
 import org.jetbrains.annotations.NotNull;
 
+import java.util.concurrent.atomic.AtomicInteger;
+
 /**
- * Identifies one game system by the type the other systems use. The engine and the mods declare each key once, as a
- * constant; keys compare by identity.
+ * Identifies one game system by the type the other systems use. The engine and the mods declare each key once, as a constant; keys compare
+ * by identity.
+ * <p>
+ * Each key holds a lookup position unique in the JVM, given in creation order, by which the systems of a game find a system with one array
+ * read; it never enters state, hash or snapshot.
  *
  * @param <S> the system type
  */
 public final class SystemKey<S extends GameSystem> {
+    /**
+     * The lookup position of the next key.
+     */
+    private static final @NotNull AtomicInteger NEXT_LOOKUP_POSITION = new AtomicInteger();
+
     /**
      * Creates a {@link SystemKey} instance.
      *
@@ -24,9 +34,13 @@ public final class SystemKey<S extends GameSystem> {
     private final @NotNull String name;
     private final @NotNull Class<S> type;
 
+    private final int lookupPosition;
+
     private SystemKey(@NotNull String name, @NotNull Class<S> type) {
         this.name = name;
         this.type = type;
+
+        this.lookupPosition = NEXT_LOOKUP_POSITION.getAndIncrement();
     }
 
     /**
@@ -41,6 +55,13 @@ public final class SystemKey<S extends GameSystem> {
      */
     public @NotNull Class<S> getType() {
         return this.type;
+    }
+
+    /**
+     * @return the lookup position of the key, unique in the JVM
+     */
+    int getLookupPosition() {
+        return this.lookupPosition;
     }
 
 

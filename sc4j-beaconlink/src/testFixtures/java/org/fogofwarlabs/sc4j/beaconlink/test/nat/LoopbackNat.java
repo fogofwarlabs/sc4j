@@ -56,16 +56,19 @@ public final class LoopbackNat implements Closeable {
 
     private final @NotNull NatType type;
     private final @NotNull String name;
+
     private final @NotNull LoopbackHosts hosts;
     private final @NotNull ProtocolClock clock;
     private final @NotNull RandomGenerator random;
 
     private final @NotNull List<@NotNull NatEndpoint> endpoints;
     private final @NotNull List<@NotNull NatMapping> mappings;
+
     private final @NotNull ByteBuffer buffer;
 
     private double lossRate;
     private long delayMillis;
+
     private int filteredCount;
     private int lostCount;
 
@@ -80,18 +83,21 @@ public final class LoopbackNat implements Closeable {
      */
     public LoopbackNat(@NotNull NatType type, @NotNull String name, @NotNull LoopbackHosts hosts, @NotNull ProtocolClock clock,
                        @NotNull RandomGenerator random) {
-        this.type   = type;
-        this.name   = name;
+        this.type = type;
+        this.name = name;
+
         this.hosts  = hosts;
         this.clock  = clock;
         this.random = random;
 
         this.endpoints = new ArrayList<>();
         this.mappings  = new ArrayList<>();
-        this.buffer    = ByteBuffer.allocate(BUFFER_LENGTH);
 
-        this.lossRate      = 0.0;
-        this.delayMillis   = 0L;
+        this.buffer = ByteBuffer.allocate(BUFFER_LENGTH);
+
+        this.lossRate    = 0.0;
+        this.delayMillis = 0L;
+
         this.filteredCount = 0;
         this.lostCount     = 0;
     }

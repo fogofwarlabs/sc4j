@@ -1,9 +1,13 @@
 package org.fogofwarlabs.sc4j.engine.spatial;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.game.Game;
+import org.fogofwarlabs.sc4j.engine.lifecycle.RemovalCause;
+import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycleListener;
+import org.fogofwarlabs.sc4j.engine.map.MapModel;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
@@ -11,94 +15,232 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
+import java.util.Arrays;
 
 /**
- * Indexes the units of the game's unit pool by their sorted edges ({@link SortedEdgeIndex}): the engine default {@link SpatialIndex}. A mod
- * registers it under {@link SpatialIndex#KEY} with the bounds of its units and the largest unit size; the index is created when the system is
- * attached, with its own {@link SearchCounter}.
+ * Indexes the units of the game's unit pool in a uniform grid of square buckets over the world plane: the engine default {@link SpatialIndex}.
+ * A unit lies in the bucket of its position; the buckets cover the world bounds of the game's map ({@link MapModel#getTopology()}), or
+ * {@value #DEFAULT_COVERAGE} world units square for a game without a map, and a position outside them lies in the nearest edge bucket. A query
+ * scans the buckets its area reaches, widened by the largest extents of the units the index holds, and tests the bounds of every unit there
+ * ({@link Game#getUnitBounds()}). Coordinates are 32-bit world units; the index keeps nothing on the units.
  * {@snippet :
- * builder.useSystem(SpatialIndex.KEY, context -> new StandardSpatialIndex(bounds, largestWidth, largestHeight));
+ * builder.useSystem(SpatialIndex.KEY, context -> new StandardSpatialIndex());
  *}
  * <p>
- * Determinism contract: a rectangle query returns the units in ascending left-edge order (insertion order among equal edges), a nearest query
- * the first nearest unit of its outward edge scan; queries change no simulation state, draw no random value and allocate nothing. The index is
- * derived from the unit positions and contributes nothing to the state hash; its edge order among equal coordinates depends on the insertion
- * history, so the state snapshot holds it ({@link SortedEdgeIndex#writeSnapshot}).
+ * The index hears the unit lifecycle ({@link UnitLifecycleListener}): a spawned unit is inserted with its bounds, a removed unit is removed, and
+ * a unit that changes type is inserted again with the bounds of its new type. It keeps the bucket of every slot of the unit pool and follows the
+ * pool's capacity ({@link org.fogofwarlabs.sc4j.engine.entity.pool.PoolCapacityListener}); a slot is the position of its unit in the pool,
+ * {@code 1} up to the capacity, so one-based and zero-based pools are indexed alike.
+ * <p>
+ * Determinism contract: a query visits the buckets row by row from the top, each row from the left, and the units of a bucket in ascending slot
+ * order; a rectangle query returns the accepted units in that order, a nearest query the first nearest one, by the Euclidean distance between
+ * the point and the unit's bounds. The order depends only on the units' positions and slots. Queries change no simulation state, draw no random
+ * value and allocate nothing. The index is derived from the unit positions and contributes nothing to the state hash; the state snapshot holds
+ * the bucket of every unit, so a unit whose position changed without {@link #relocate} keeps its bucket across a snapshot.
  */
-public final class StandardSpatialIndex implements SpatialIndex, SnapshotContributor {
-    private final @NotNull UnitBounds<Unit> bounds;
-    private final int largestUnitWidth;
-    private final int largestUnitHeight;
+public final class StandardSpatialIndex implements SpatialIndex, UnitLifecycleListener, SnapshotContributor {
+    /**
+     * The side of a bucket in world units when the mod names none.
+     */
+    public static final int DEFAULT_BUCKET_SIZE = 128;
+    /**
+     * The side in world units of the square the buckets cover in a game without a map.
+     */
+    public static final int DEFAULT_COVERAGE = 4096;
 
-    private @Nullable SortedEdgeIndex<Unit> index;
+    /**
+     * The slot that ends the unit list of a bucket.
+     */
+    private static final int NO_SLOT = 0;
+    /**
+     * The bucket of a slot whose unit the index does not hold.
+     */
+    private static final int NOT_INDEXED = -1;
+
+    private static <T> @NotNull T requireAttached(@Nullable T value) {
+        if (value == null) {
+            throw Exceptions.newIllegalStateException("The standard spatial index is not attached.");
+        }
+
+        return value;
+    }
+
+    private final int bucketSize;
+
+    private @Nullable EntityPool<Unit> units;
+    private @Nullable UnitBounds bounds;
+
+    private int columnCount;
+    private int rowCount;
+
+    private int @NotNull [] firstSlots;
+    private int @NotNull [] buckets;
+    private int @NotNull [] nextSlots;
+    private int @NotNull [] lastSlots;
+
+    private int leftExtent;
+    private int topExtent;
+    private int rightExtent;
+    private int bottomExtent;
+
+    /**
+     * Creates a {@link StandardSpatialIndex} instance with buckets of {@value #DEFAULT_BUCKET_SIZE} world units; it indexes nothing until it is
+     * attached.
+     */
+    public StandardSpatialIndex() {
+        this(DEFAULT_BUCKET_SIZE);
+    }
 
     /**
      * Creates a {@link StandardSpatialIndex} instance; it indexes nothing until it is attached.
      *
-     * @param bounds            reads the bounds of a unit
-     * @param largestUnitWidth  the largest width of a unit the game creates
-     * @param largestUnitHeight the largest height of a unit the game creates
+     * @param bucketSize the side of a bucket in world units, at least {@code 1}
+     * @throws IllegalArgumentException if the bucket size is below {@code 1}
      */
-    public StandardSpatialIndex(@NotNull UnitBounds<Unit> bounds, int largestUnitWidth, int largestUnitHeight) {
-        this.bounds            = bounds;
-        this.largestUnitWidth  = largestUnitWidth;
-        this.largestUnitHeight = largestUnitHeight;
+    public StandardSpatialIndex(int bucketSize) {
+        if (bucketSize < 1) {
+            throw Exceptions.newIllegalArgumentException("The bucket size {0} is below 1.", bucketSize);
+        }
 
-        this.index = null;
+        this.bucketSize = bucketSize;
+
+        this.units  = null;
+        this.bounds = null;
+
+        this.columnCount = 0;
+        this.rowCount    = 0;
+
+        this.firstSlots = new int[0];
+        this.buckets    = new int[0];
+        this.nextSlots  = new int[0];
+        this.lastSlots  = new int[0];
+
+        this.leftExtent   = 0;
+        this.topExtent    = 0;
+        this.rightExtent  = 0;
+        this.bottomExtent = 0;
     }
 
     /**
-     * @return the sorted-edge index over the game's unit pool, for the queries beyond the {@link SpatialIndex} operations
-     * @throws IllegalStateException if the system is not attached
+     * @return the side of a bucket in world units
      */
-    public @NotNull SortedEdgeIndex<Unit> getIndex() {
-        SortedEdgeIndex<Unit> attached = this.index;
-
-        if (attached == null) {
-            throw Exceptions.newIllegalStateException("The spatial index is not attached.");
-        }
-
-        return attached;
+    public int getBucketSize() {
+        return this.bucketSize;
     }
 
 
     /**
      * Resolves what this system uses from the game. Called once, after every system exists.
      * <p>
-     * Creates the sorted-edge index over the game's unit pool.
+     * Binds the unit pool and the unit bounds of the game, creates the buckets over the world bounds of its map and follows the capacity of the
+     * unit pool.
      *
      * @param game the game
      */
     @Override
     public void attach(@NotNull Game game) {
-        EntityPool<Unit> units = game.getUnits();
-        SortedEdgeIndex<Unit> created = new SortedEdgeIndex<>(units.getCapacity(), units::get, this.bounds, new SearchCounter());
+        MapModel map = game.findMap();
+        int worldWidth = map != null ? map.getTopology().getWorldWidth() : DEFAULT_COVERAGE;
+        int worldHeight = map != null ? map.getTopology().getWorldHeight() : DEFAULT_COVERAGE;
 
-        created.setMinimumQueryDimensions(this.largestUnitWidth, this.largestUnitHeight);
+        this.units  = game.getPool(Unit.KIND);
+        this.bounds = game.getUnitBounds();
 
-        this.index = created;
+        this.columnCount = Math.max(Math.ceilDiv(worldWidth, this.bucketSize), 1);
+        this.rowCount    = Math.max(Math.ceilDiv(worldHeight, this.bucketSize), 1);
+
+        this.firstSlots = new int[this.columnCount * this.rowCount];
+        this.buckets    = new int[this.units.getCapacity() + 1];
+        this.nextSlots  = new int[this.units.getCapacity() + 1];
+        this.lastSlots  = new int[this.columnCount * this.rowCount];
+
+        Arrays.fill(this.buckets, NOT_INDEXED);
+
+        this.units.addCapacityListener(this::resizeSlots);
     }
 
     /**
      * Adds a unit with its current bounds.
      *
      * @param unit the unit
-     * @throws IllegalStateException if the system is not attached or the index is full
+     * @throws IllegalStateException if the system is not attached or the index holds the unit
      */
     @Override
     public void insert(@NotNull Unit unit) {
-        this.getIndex().insert(unit);
+        UnitBounds attachedBounds = requireAttached(this.bounds);
+        int slot = this.toSlot(unit);
+
+        if (this.buckets[slot] != NOT_INDEXED) {
+            throw Exceptions.newIllegalStateException("The spatial index holds the unit {0} already.", unit.getIndex());
+        }
+
+        this.leftExtent   = Math.max(this.leftExtent, unit.getPositionX() - attachedBounds.getLeft(unit));
+        this.topExtent    = Math.max(this.topExtent, unit.getPositionY() - attachedBounds.getTop(unit));
+        this.rightExtent  = Math.max(this.rightExtent, attachedBounds.getRight(unit) - unit.getPositionX());
+        this.bottomExtent = Math.max(this.bottomExtent, attachedBounds.getBottom(unit) - unit.getPositionY());
+
+        this.link(slot, this.findBucket(unit.getPositionX(), unit.getPositionY()));
     }
 
     /**
      * Removes a unit.
      *
      * @param unit the unit
-     * @throws IllegalStateException if the system is not attached or the unit's edges are inconsistent
+     * @throws IllegalStateException if the system is not attached or the index does not hold the unit
      */
     @Override
     public void remove(@NotNull Unit unit) {
-        this.getIndex().remove(unit);
+        int slot = this.toSlot(unit);
+
+        if (this.buckets[slot] == NOT_INDEXED) {
+            throw Exceptions.newIllegalStateException("The spatial index does not hold the unit {0}.", unit.getIndex());
+        }
+
+        this.unlink(slot);
+    }
+
+    /**
+     * Called when a unit is spawned: it has its owner, type and position and is
+     * {@link org.fogofwarlabs.sc4j.engine.entity.UnitLifecycleState#SPAWNED}; its pool columns hold their reset values.
+     * <p>
+     * Inserts the unit with its bounds.
+     *
+     * @param unit the spawned unit
+     * @throws IllegalStateException if the system is not attached or the index holds the unit
+     */
+    @Override
+    public void onSpawned(@NotNull Unit unit) {
+        this.insert(unit);
+    }
+
+    /**
+     * Called when a unit leaves the game, before its slot is freed: it still has its owner, its type and the lifecycle state it had.
+     * <p>
+     * Removes the unit.
+     *
+     * @param unit  the removed unit
+     * @param cause why the unit leaves the game
+     * @throws IllegalStateException if the system is not attached or the index does not hold the unit
+     */
+    @Override
+    public void onRemoved(@NotNull Unit unit, @NotNull RemovalCause cause) {
+        this.remove(unit);
+    }
+
+    /**
+     * Called when a unit in the game has a new type, for example one that morphs into another, or moves to or from no type
+     * ({@link org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycle#setType}): the new type ({@link Unit#getType()}) is {@code null} for no type.
+     * <p>
+     * Removes the unit and inserts it with the bounds of its new type, the bounds of a unit without type for no type.
+     *
+     * @param unit         the unit with its new type, or with no type
+     * @param previousType the type the unit had before, or {@code null} if it had none
+     * @throws IllegalStateException if the system is not attached or the index does not hold the unit
+     */
+    @Override
+    public void onTypeChanged(@NotNull Unit unit, @Nullable UnitType previousType) {
+        this.remove(unit);
+        this.insert(unit);
     }
 
     /**
@@ -107,11 +249,21 @@ public final class StandardSpatialIndex implements SpatialIndex, SnapshotContrib
      * @param unit             the unit
      * @param horizontalChange the horizontal displacement
      * @param verticalChange   the vertical displacement
-     * @throws IllegalStateException if the system is not attached
+     * @throws IllegalStateException if the system is not attached or the index does not hold the unit
      */
     @Override
     public void relocate(@NotNull Unit unit, int horizontalChange, int verticalChange) {
-        this.getIndex().relocate(unit, horizontalChange, verticalChange);
+        int slot = this.toSlot(unit);
+        int bucket = this.findBucket(unit.getPositionX(), unit.getPositionY());
+
+        if (this.buckets[slot] == NOT_INDEXED) {
+            throw Exceptions.newIllegalStateException("The spatial index does not hold the unit {0}.", unit.getIndex());
+        }
+
+        if (this.buckets[slot] != bucket) {
+            this.unlink(slot);
+            this.link(slot, bucket);
+        }
     }
 
     /**
@@ -128,11 +280,38 @@ public final class StandardSpatialIndex implements SpatialIndex, SnapshotContrib
      */
     @Override
     public void findInRectangle(int left, int top, int right, int bottom, @NotNull UnitFilter filter, @NotNull UnitList result) {
-        this.getIndex().findInRectangle(left, top, right, bottom, filter, result);
+        EntityPool<Unit> pool = requireAttached(this.units);
+        UnitBounds attachedBounds = requireAttached(this.bounds);
+        int firstColumn = this.findColumn((long) left - this.rightExtent);
+        int lastColumn = this.findColumn((long) right + this.leftExtent);
+        int firstRow = this.findRow((long) top - this.bottomExtent);
+        int lastRow = this.findRow((long) bottom + this.topExtent);
+        int indexOffset = pool.getIndexBase() - 1;
+
+        result.clear();
+
+        for (int row = firstRow; row <= lastRow; row++) {
+            for (int column = firstColumn; column <= lastColumn; column++) {
+                for (int slot = this.firstSlots[row * this.columnCount + column]; slot != NO_SLOT; slot = this.nextSlots[slot]) {
+                    Unit unit = pool.get(slot + indexOffset);
+
+                    if (attachedBounds.getLeft(unit) > right || attachedBounds.getRight(unit) < left ||
+                        attachedBounds.getTop(unit) > bottom || attachedBounds.getBottom(unit) < top || !filter.accepts(unit)) {
+                        continue;
+                    }
+
+                    if (!result.add(unit)) {
+                        return;
+                    }
+                }
+            }
+        }
     }
 
     /**
      * Finds the unit nearest to a point, measured between the point and the unit bounds.
+     * <p>
+     * The standard index measures the Euclidean distance from the point to the nearest point of the unit's bounds, {@code 0} inside them.
      *
      * @param x               the x coordinate of the point
      * @param y               the y coordinate of the point
@@ -143,29 +322,179 @@ public final class StandardSpatialIndex implements SpatialIndex, SnapshotContrib
      */
     @Override
     public @Nullable Unit findNearest(int x, int y, int maximumDistance, @NotNull UnitFilter filter) {
-        return this.getIndex().findNearestAccepted(x, y, maximumDistance, filter);
+        EntityPool<Unit> pool = requireAttached(this.units);
+        UnitBounds attachedBounds = requireAttached(this.bounds);
+        int firstColumn = this.findColumn((long) x - maximumDistance - this.rightExtent);
+        int lastColumn = this.findColumn((long) x + maximumDistance + this.leftExtent);
+        int firstRow = this.findRow((long) y - maximumDistance - this.bottomExtent);
+        int lastRow = this.findRow((long) y + maximumDistance + this.topExtent);
+        long bestDistance = (long) maximumDistance * maximumDistance;
+        int indexOffset = pool.getIndexBase() - 1;
+        Unit nearest = null;
+
+        for (int row = firstRow; row <= lastRow; row++) {
+            for (int column = firstColumn; column <= lastColumn; column++) {
+                for (int slot = this.firstSlots[row * this.columnCount + column]; slot != NO_SLOT; slot = this.nextSlots[slot]) {
+                    Unit unit = pool.get(slot + indexOffset);
+                    long horizontal = Math.max(0L, Math.max((long) attachedBounds.getLeft(unit) - x, (long) x - attachedBounds.getRight(unit)));
+                    long vertical = Math.max(0L, Math.max((long) attachedBounds.getTop(unit) - y, (long) y - attachedBounds.getBottom(unit)));
+                    long distance = horizontal * horizontal + vertical * vertical;
+
+                    if (distance > bestDistance || nearest != null && distance == bestDistance || !filter.accepts(unit)) {
+                        continue;
+                    }
+
+                    bestDistance = distance;
+                    nearest      = unit;
+                }
+            }
+        }
+
+        return nearest;
     }
 
     /**
-     * Writes this part of the simulation state: the sorted-edge index ({@link SortedEdgeIndex#writeSnapshot}).
+     * Writes this part of the simulation state: the largest extents of the indexed units and the bucket of every unit slot.
      *
      * @param writer the writer of the snapshot
      * @throws IllegalStateException if the system is not attached
      */
     @Override
     public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
-        this.getIndex().writeSnapshot(writer);
+        requireAttached(this.units);
+
+        writer.writeInt(this.leftExtent);
+        writer.writeInt(this.topExtent);
+        writer.writeInt(this.rightExtent);
+        writer.writeInt(this.bottomExtent);
+        writer.writeInts(this.buckets);
     }
 
     /**
-     * Reads this part of the simulation state back, replacing the current values.
+     * Reads this part of the simulation state back, replacing the current values: the extents and the buckets, whose unit lists are built again
+     * in ascending slot order.
      *
      * @param reader the reader of the snapshot
-     * @throws IOException           if the snapshot ends early, holds another capacity or an edge count outside it
+     * @throws IOException           if the snapshot ends early, holds another slot count or a bucket outside the grid
      * @throws IllegalStateException if the system is not attached
      */
     @Override
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
-        this.getIndex().readSnapshot(reader);
+        requireAttached(this.units);
+
+        this.leftExtent   = reader.readInt();
+        this.topExtent    = reader.readInt();
+        this.rightExtent  = reader.readInt();
+        this.bottomExtent = reader.readInt();
+
+        reader.readInts(this.buckets);
+
+        Arrays.fill(this.firstSlots, NO_SLOT);
+        Arrays.fill(this.lastSlots, NO_SLOT);
+
+        for (int slot = 1; slot < this.buckets.length; slot++) {
+            int bucket = this.buckets[slot];
+
+            this.nextSlots[slot] = NO_SLOT;
+
+            if (bucket == NOT_INDEXED) {
+                continue;
+            }
+
+            if (bucket < 0 || bucket >= this.firstSlots.length) {
+                throw Exceptions.newIOException("The state snapshot puts the unit {0} in the bucket {1} of {2}.",
+                                                slot, bucket, this.firstSlots.length);
+            }
+
+            if (this.lastSlots[bucket] == NO_SLOT) {
+                this.firstSlots[bucket] = slot;
+            } else {
+                this.nextSlots[this.lastSlots[bucket]] = slot;
+            }
+
+            this.lastSlots[bucket] = slot;
+        }
+    }
+
+    /**
+     * Returns the slot of a unit: its position in the unit pool, {@code 1} up to the capacity.
+     *
+     * @throws IllegalStateException if the system is not attached
+     */
+    private int toSlot(@NotNull Unit unit) {
+        return unit.getIndex() - requireAttached(this.units).getIndexBase() + 1;
+    }
+
+    /**
+     * Follows a change of the unit pool's capacity: the slots above a smaller capacity are dropped, the added slots hold no unit. A restore that
+     * changed the capacity reads every bucket next.
+     */
+    private void resizeSlots(@NotNull EntityPool<?> pool, int previousCapacity) {
+        int slotCount = pool.getCapacity() + 1;
+        int previousLength = this.buckets.length;
+
+        this.buckets   = Arrays.copyOf(this.buckets, slotCount);
+        this.nextSlots = Arrays.copyOf(this.nextSlots, slotCount);
+
+        if (slotCount > previousLength) {
+            Arrays.fill(this.buckets, previousLength, slotCount, NOT_INDEXED);
+        }
+    }
+
+    private int findBucket(int x, int y) {
+        return this.findRow(y) * this.columnCount + this.findColumn(x);
+    }
+
+    private int findColumn(long x) {
+        return (int) Math.clamp(Math.floorDiv(x, this.bucketSize), 0L, this.columnCount - 1L);
+    }
+
+    private int findRow(long y) {
+        return (int) Math.clamp(Math.floorDiv(y, this.bucketSize), 0L, this.rowCount - 1L);
+    }
+
+    /**
+     * Inserts a slot into the unit list of a bucket, in ascending slot order.
+     */
+    private void link(int slot, int bucket) {
+        int previous = NO_SLOT;
+        int next = this.firstSlots[bucket];
+
+        while (next != NO_SLOT && next < slot) {
+            previous = next;
+            next     = this.nextSlots[next];
+        }
+
+        this.buckets[slot]   = bucket;
+        this.nextSlots[slot] = next;
+
+        if (previous == NO_SLOT) {
+            this.firstSlots[bucket] = slot;
+        } else {
+            this.nextSlots[previous] = slot;
+        }
+    }
+
+    /**
+     * Removes a slot from the unit list of its bucket.
+     */
+    private void unlink(int slot) {
+        int bucket = this.buckets[slot];
+        int previous = NO_SLOT;
+        int current = this.firstSlots[bucket];
+
+        while (current != slot) {
+            previous = current;
+            current  = this.nextSlots[current];
+        }
+
+        if (previous == NO_SLOT) {
+            this.firstSlots[bucket] = this.nextSlots[slot];
+        } else {
+            this.nextSlots[previous] = this.nextSlots[slot];
+        }
+
+        this.buckets[slot]   = NOT_INDEXED;
+        this.nextSlots[slot] = NO_SLOT;
     }
 }

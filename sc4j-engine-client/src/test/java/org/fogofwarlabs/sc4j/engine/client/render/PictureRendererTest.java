@@ -3,11 +3,11 @@ package org.fogofwarlabs.sc4j.engine.client.render;
 import org.fogofwarlabs.sc4j.engine.client.display.DisplayScale;
 import org.fogofwarlabs.sc4j.engine.client.display.UiSurface;
 import org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas;
-import org.fogofwarlabs.sc4j.engine.pack.StandardPack;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceKey;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceNotFoundException;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.Picture;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.PixelLayer;
+import org.fogofwarlabs.sc4j.engine.resource.pack.PackAssets;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -38,14 +38,15 @@ final class PictureRendererTest {
     private static final float HALF_SIZE = 0.5f;
     private static final int CANVAS_SIZE = 8;
 
-    private static @NotNull StandardPack openPack(@NotNull Path folder) throws IOException {
+    private static @NotNull PackAssets openPack(@NotNull Path folder) throws IOException {
         BufferedImage icon = new BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB);
 
         icon.setRGB(0, 0, RED);
         ImageIO.write(icon, "png", folder.resolve("icon.png").toFile());
-        Files.writeString(folder.resolve("pack.json"), "{\"format\": 1, \"pictures\": {\"icons/red\": \"icon.png\"}}", StandardCharsets.UTF_8);
+        Files.writeString(folder.resolve("pack.json"), "{\"format\": 1, \"namespace\": \"test\", \"pictures\": {\"icons/red\": \"icon.png\"}}",
+                          StandardCharsets.UTF_8);
 
-        return StandardPack.open(folder);
+        return PackAssets.open(folder);
     }
 
     private static void writePicture(@NotNull Path folder, @NotNull String name, int size, int color) throws IOException {
@@ -67,7 +68,7 @@ final class PictureRendererTest {
         Picture portrait = new Picture(colors.length, 1, PixelLayer.ofRgba(colors), PixelLayer.ofAlpha(mask), 0, 0, 0, 0, 0, 0);
         ImageCanvas canvas = new ImageCanvas(CANVAS_SIZE, CANVAS_SIZE);
 
-        try (StandardPack pack = openPack(folder);
+        try (PackAssets pack = openPack(folder);
              PictureRenderer renderer = new PictureRenderer(canvas, pack)) {
             canvas.begin(CANVAS_SIZE, CANVAS_SIZE);
             renderer.draw(canvas, portrait, 0, 0, colors.length, 1, PictureScaling.STRETCH, TEAM_COLOR, PictureRenderer.OPAQUE_WHITE);
@@ -81,7 +82,7 @@ final class PictureRendererTest {
     void get_picture_should_load_once_and_find_picture_should_skip_missing_pictures(@TempDir @NotNull Path folder) throws IOException {
         ImageCanvas canvas = new ImageCanvas(CANVAS_SIZE, CANVAS_SIZE);
 
-        try (StandardPack pack = openPack(folder);
+        try (PackAssets pack = openPack(folder);
              PictureRenderer renderer = new PictureRenderer(canvas, pack)) {
             ResourceKey key = ResourceKey.of("icons/red");
             ResourceKey missing = ResourceKey.of("icons/missing");
@@ -104,10 +105,10 @@ final class PictureRendererTest {
         writePicture(folder, "icon-2x.png", DETAIL_MULTIPLE, GREEN);
         writePicture(folder, "wrong-2x.png", WRONG_DETAIL_SIZE, BLUE);
         Files.writeString(folder.resolve("pack.json"), """
-                                                       {"format": 1, "pictures": {"icon": "icon.png", "icon-2x": "icon-2x.png", "wrong": "icon.png", "wrong-2x": "wrong-2x.png"}}
+                                                       {"format": 1, "namespace": "test", "pictures": {"icon": "icon.png", "icon-2x": "icon-2x.png", "wrong": "icon.png", "wrong-2x": "wrong-2x.png"}}
                                                        """, StandardCharsets.UTF_8);
 
-        try (StandardPack pack = StandardPack.open(folder);
+        try (PackAssets pack = PackAssets.open(folder);
              PictureRenderer renderer = new PictureRenderer(canvas, pack)) {
             Picture icon = renderer.getPicture(ResourceKey.of("icon"));
 

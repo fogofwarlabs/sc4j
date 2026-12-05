@@ -1,251 +1,316 @@
 package org.fogofwarlabs.sc4j.engine.content.table;
 
-import org.fogofwarlabs.sc4j.engine.content.economy.ResourceCost;
-import org.fogofwarlabs.sc4j.engine.content.economy.ResourceKind;
+import org.fogofwarlabs.sc4j.engine.column.IntColumn;
+import org.fogofwarlabs.sc4j.engine.content.definition.TypeDefinition;
+import org.fogofwarlabs.sc4j.engine.content.property.*;
 import org.fogofwarlabs.sc4j.engine.content.registry.ContentDefinition;
-import org.fogofwarlabs.sc4j.engine.content.registry.TypeColumn;
+import org.fogofwarlabs.sc4j.engine.content.type.ContentKind;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentType;
+import org.fogofwarlabs.sc4j.engine.content.type.ResourceKind;
 import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
-import org.fogofwarlabs.sc4j.engine.entity.column.ColumnKey;
-import org.fogofwarlabs.sc4j.engine.entity.column.ColumnTable;
-import org.fogofwarlabs.sc4j.engine.state.StateHash;
-import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
-import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
-import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
-import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
+import org.fogofwarlabs.sc4j.engine.content.value.CollisionShape;
+import org.fogofwarlabs.sc4j.engine.content.value.Footprint;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.io.IOException;
-import java.util.ArrayList;
-import java.util.List;
+import java.util.Set;
 
 /**
- * Holds the per-game values of one content kind: one primitive array per engine column and the mod's extension
- * columns, all indexed by the type index. A game creates its tables from the content definition when it is created,
- * so every game starts from the definitions and changes only its own copy.
+ * Holds the per-game values of the types of one content kind: one column per stored property of the kind, one row per type at the type index.
+ * A game creates the table from the content definition when it is created, so every game starts from the definitions and changes only its own
+ * copy; the write, hash and snapshot rules of {@link PropertyTable} apply.
  * <p>
- * Write rules (determinism contract):
- * <ul>
- *     <li>Only the simulation writes: frame phases, systems, commands, triggers and the loading of map settings or a
- *     saved game before the first frame. A write takes effect for every later read; there is no notification and no
- *     undo.</li>
- *     <li>A write never changes the number of types or the columns; a value is any {@code int} (or {@code boolean}) the
- *     column holds, and the engine does not validate it. A mod that needs narrower values (its own storage widths) clamps or
- *     wraps them before it writes.</li>
- *     <li>The state hash mixes one {@code 64}-bit digest of the table: the hash of the engine columns, column by column,
- *     each in type index order, then of the extension columns, type by type in index order and within a type in
- *     registration order. The digest is recomputed only after a write: every engine setter and every write to an
- *     extension column counts one ({@link org.fogofwarlabs.sc4j.engine.entity.column.Column#getWriteCount()}), and an
- *     unchanged count reuses the last digest. A table without types mixes nothing.</li>
- * </ul>
- * <p>
- * The accessors of a column come in a form that names the type and a form that takes the type index. The index forms are
- * the documented {@code int} fast path of the tables: for hot loops, and for a mod's adapter that addresses the values by
- * index (for example a view of a table in the mod's own memory layout, which converts the mod's own numbers to
- * type indices with its own map); every other caller names the type.
+ * The typed accessors name the property and the type; an index form exists only through the column of a property ({@code getColumn}).
+ *
+ * @param <T> the identity type
  */
-public abstract sealed class TypeTable implements StateHashContributor, SnapshotContributor permits UnitTypeTable, WeaponTypeTable, MotionProfileTable,
-                                                                                                    SpriteTypeTable, ImageTypeTable, UpgradeTypeTable,
-                                                                                                    TechTypeTable, OrderTypeTable, SoundTypeTable {
+public final class TypeTable<T extends ContentType> extends PropertyTable<T> {
     /**
-     * Copies a cost into the cost column of one type: the amount of each resource kind at its kind index.
+     * Creates a {@link TypeTable} instance from the definitions of the types of a kind.
      *
-     * @param resourceKinds the resource kinds of the content
-     * @param cost          the cost of the definition
-     * @param values        the cost column
-     * @param offset        the position of the first resource kind of the type in the column
-     * @throws IllegalArgumentException if the cost names a resource kind that is not registered in the content
+     * @param content the content definition
+     * @param kind    the kind
+     * @throws IllegalArgumentException if a definition refers to a type that is not registered in the content
      */
-    static void fillCost(@NotNull TypeRegistry<ResourceKind> resourceKinds, @NotNull ResourceCost cost, int @NotNull [] values, int offset) {
-        for (int entry = 0; entry < cost.getCount(); entry++) {
-            values[offset + resourceKinds.requireIndex(cost.getKind(entry))] = cost.getAmount(entry);
-        }
-    }
+    TypeTable(@NotNull ContentDefinition content, @NotNull ContentKind<T> kind) {
+        super(content, kind, content.getProperties(kind), content.getTypes(kind).getCount());
 
-    /**
-     * Mixes every value of an {@code int} column into the hash, in index order.
-     *
-     * @param hash   the hash being computed
-     * @param values the column
-     */
-    static void mixColumn(@NotNull StateHash hash, int @NotNull [] values) {
-        for (int value : values) {
-            hash.mix(value);
-        }
-    }
+        for (int index = 0; index < this.getTypeCount(); index++) {
+            TypeDefinition<T> definition = content.getDefinition(kind, index);
 
-    /**
-     * Mixes every value of a {@code boolean} column into the hash, in index order.
-     *
-     * @param hash   the hash being computed
-     * @param values the column
-     */
-    static void mixColumn(@NotNull StateHash hash, boolean @NotNull [] values) {
-        for (boolean value : values) {
-            hash.mixBoolean(value);
-        }
-    }
-
-    /**
-     * Returns the identity a type reference column names.
-     *
-     * @param <T>   the referenced kind
-     * @param types the registry of the referenced kind
-     * @param index the stored index, {@link ContentType#NO_INDEX} for none
-     * @return the identity, or {@code null} for {@link ContentType#NO_INDEX}
-     * @throws IndexOutOfBoundsException if the index names no identity of the registry
-     */
-    static <T extends ContentType> @Nullable T resolve(@NotNull TypeRegistry<T> types, int index) {
-        return index == ContentType.NO_INDEX ? null : types.get(index);
-    }
-
-    private final @NotNull ContentDefinition content;
-    private final int count;
-    private final @NotNull List<@NotNull TypeColumn<?>> columnDefinitions;
-    private final @NotNull ColumnTable extensionColumns;
-
-    private final @NotNull TableDigest digest;
-
-    /**
-     * Creates a {@link TypeTable} instance with empty extension columns; the subclass fills its engine columns and then
-     * calls {@link #initializeExtensionColumns()}.
-     *
-     * @param content           the content definition, whose registries resolve the type reference columns
-     * @param count             the number of types
-     * @param columnDefinitions the extension columns the mod registered for the table
-     */
-    TypeTable(@NotNull ContentDefinition content, int count, @NotNull List<@NotNull TypeColumn<?>> columnDefinitions) {
-        List<ColumnKey<?>> keys = new ArrayList<>(columnDefinitions.size());
-
-        for (TypeColumn<?> column : columnDefinitions) {
-            keys.add(column.getKey());
-        }
-
-        this.content           = content;
-        this.count             = count;
-        this.columnDefinitions = columnDefinitions;
-        this.extensionColumns  = new ColumnTable(keys, count);
-
-        this.digest = new TableDigest();
-    }
-
-    /**
-     * @return the content definition the table was created from
-     */
-    final @NotNull ContentDefinition getContent() {
-        return this.content;
-    }
-
-    /**
-     * @return the number of types
-     */
-    public final int getCount() {
-        return this.count;
-    }
-
-    /**
-     * Returns the extension columns the mod registered for this table, indexed by the type index. A system resolves its
-     * columns once, when it is attached, with {@link ColumnTable#get}.
-     *
-     * @return the extension columns in registration order
-     */
-    public final @NotNull ColumnTable getExtensionColumns() {
-        return this.extensionColumns;
-    }
-
-
-    /**
-     * Mixes this table into the hash: its digest, recomputed from the engine columns and then the extension columns if
-     * the table was written since the last digest, as the class description says. Allocates nothing.
-     *
-     * @param hash the hash being computed
-     */
-    @Override
-    public final void contributeStateHash(@NotNull StateHash hash) {
-        if (this.count == 0) {
-            return;
-        }
-
-        long writeCount = this.digest.getWriteCount() + this.extensionColumns.getWriteCount();
-
-        if (this.digest.needsUpdate(writeCount)) {
-            StateHash values = this.digest.start();
-
-            this.contributeEngineColumns(values);
-
-            for (int index = 0; index < this.count; index++) {
-                this.extensionColumns.contributeStateHash(values, index);
+            for (TypeProperty<?> property : this.getStoredProperties()) {
+                this.copyInitialValue(property, index, definition);
             }
-
-            this.digest.finish(writeCount);
-        }
-
-        hash.mixLong(this.digest.getValue());
-    }
-
-    /**
-     * Writes this table: the type count, the engine columns, then the extension columns.
-     *
-     * @param writer the writer of the snapshot
-     */
-    @Override
-    public final void writeSnapshot(@NotNull StateSnapshotWriter writer) {
-        writer.writeInt(this.count);
-        this.writeEngineColumns(writer);
-        this.extensionColumns.writeSnapshot(writer);
-    }
-
-    /**
-     * Reads this table back, replacing the current values; the next state hash recomputes the digest.
-     *
-     * @param reader the reader of the snapshot
-     * @throws IOException if the snapshot ends early or holds another number of types or columns
-     */
-    @Override
-    public final void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
-        reader.readLength(this.count);
-        this.readEngineColumns(reader);
-        this.extensionColumns.readSnapshot(reader);
-
-        this.recordWrite();
-    }
-
-    /**
-     * Sets the initial values of the extension columns, in registration order, with the initializers of the mod.
-     */
-    final void initializeExtensionColumns() {
-        for (TypeColumn<?> column : this.columnDefinitions) {
-            column.initialize(this.extensionColumns);
         }
     }
 
-    /**
-     * Counts one write to an engine column; every engine setter of a subclass calls it.
-     */
-    final void recordWrite() {
-        this.digest.recordWrite();
+    private <V> void copyInitialValue(@NotNull TypeProperty<V> property, int index, @NotNull TypeDefinition<T> definition) {
+        this.initialize(property, index, definition.get(property));
     }
 
     /**
-     * Mixes the engine columns into the hash, column by column, each in type index order.
+     * Sets the value of a stored property of any family, written through the property itself, such as a value a schema-driven reader read
+     * (map settings). Code that names an engine property uses the typed setters.
      *
-     * @param hash the hash being computed
+     * @param <V>      the value type
+     * @param property the property
+     * @param type     the type
+     * @param value    the value
+     * @throws IllegalArgumentException if the property is not a stored property of the table or a type is not registered in the content
      */
-    abstract void contributeEngineColumns(@NotNull StateHash hash);
+    public <V> void setValue(@NotNull TypeProperty<V> property, @NotNull T type, @Nullable V value) {
+        this.initialize(property, this.requireIndex(type), value);
+    }
 
     /**
-     * Writes the engine columns, column by column in the order of their hash, each whole in type index order.
-     *
-     * @param writer the writer of the snapshot
+     * @param property the property
+     * @param type     the type
+     * @return the value of the type
+     * @throws IllegalArgumentException if the property is not a stored property of the table or the type is not registered in the content
      */
-    abstract void writeEngineColumns(@NotNull StateSnapshotWriter writer);
+    public int get(@NotNull IntProperty property, @NotNull T type) {
+        return this.getColumn(property).get(this.requireIndex(type));
+    }
 
     /**
-     * Reads the engine columns back, column by column in the order of their hash, replacing the current values.
+     * Sets the value of a type.
      *
-     * @param reader the reader of the snapshot
-     * @throws IOException if the snapshot ends early or a column holds another number of values
+     * @param property the property
+     * @param type     the type
+     * @param value    the value
+     * @throws IllegalArgumentException if the property is not a stored property of the table or the type is not registered in the content
      */
-    abstract void readEngineColumns(@NotNull StateSnapshotReader reader) throws IOException;
+    public void set(@NotNull IntProperty property, @NotNull T type, int value) {
+        this.getColumn(property).set(this.requireIndex(type), value);
+    }
+
+    /**
+     * @param property the property
+     * @param type     the type
+     * @return the value of the type
+     * @throws IllegalArgumentException if the property is not a stored property of the table or the type is not registered in the content
+     */
+    public boolean get(@NotNull BooleanProperty property, @NotNull T type) {
+        return this.getColumn(property).get(this.requireIndex(type));
+    }
+
+    /**
+     * Sets the value of a type.
+     *
+     * @param property the property
+     * @param type     the type
+     * @param value    the value
+     * @throws IllegalArgumentException if the property is not a stored property of the table or the type is not registered in the content
+     */
+    public void set(@NotNull BooleanProperty property, @NotNull T type, boolean value) {
+        this.getColumn(property).set(this.requireIndex(type), value);
+    }
+
+    /**
+     * @param <R>      the referenced identity type
+     * @param property the property
+     * @param type     the type
+     * @return the referenced type, or {@code null} for none
+     * @throws IllegalArgumentException  if the property is not a stored property of the table or the type is not registered in the content
+     * @throws IndexOutOfBoundsException if the stored index names no registered type
+     */
+    public <R extends ContentType> @Nullable R get(@NotNull ReferenceProperty<R> property, @NotNull T type) {
+        return this.getContent().getTypes(property.getReferencedKind()).resolve(this.getColumn(property).get(this.requireIndex(type)));
+    }
+
+    /**
+     * Sets the referenced type of a type.
+     *
+     * @param <R>      the referenced identity type
+     * @param property the property
+     * @param type     the type
+     * @param value    the referenced type registered in the same content, or {@code null} for none
+     * @throws IllegalArgumentException if the property is not a stored property of the table or a type is not registered in the content
+     */
+    public <R extends ContentType> void set(@NotNull ReferenceProperty<R> property, @NotNull T type, @Nullable R value) {
+        this.getColumn(property).set(this.requireIndex(type), this.getContent().getTypes(property.getReferencedKind()).requireIndex(value));
+    }
+
+    /**
+     * @param property the property
+     * @param type     the type
+     * @param kind     the resource kind
+     * @return the amount of the resource kind
+     * @throws IllegalArgumentException if the property is not a stored property of the table or a type is not registered in the content
+     */
+    public int get(@NotNull CostProperty property, @NotNull T type, @NotNull ResourceKind kind) {
+        return this.getColumn(property).get(this.getCostIndex(type, kind));
+    }
+
+    /**
+     * Sets the amount of one resource kind of a type.
+     *
+     * @param property the property
+     * @param type     the type
+     * @param kind     the resource kind
+     * @param value    the amount
+     * @throws IllegalArgumentException if the property is not a stored property of the table or a type is not registered in the content
+     */
+    public void set(@NotNull CostProperty property, @NotNull T type, @NotNull ResourceKind kind, int value) {
+        this.getColumn(property).set(this.getCostIndex(type, kind), value);
+    }
+
+    private int getCostIndex(@NotNull T type, @NotNull ResourceKind kind) {
+        TypeRegistry<ResourceKind> kinds = this.getContent().getTypes(ResourceKind.KIND);
+
+        return this.requireIndex(type) * kinds.getCount() + kinds.requireIndex(kind);
+    }
+
+    /**
+     * Checks whether the type set of a type holds a member.
+     *
+     * @param <R>      the member identity type
+     * @param property the property
+     * @param type     the type
+     * @param member   the member
+     * @return {@code true} if the set holds the member, {@code false} otherwise or if the member is not registered in the content
+     * @throws IllegalArgumentException if the property is not a stored property of the table or the type is not registered in the content
+     */
+    public <R extends ContentType> boolean has(@NotNull TypeSetProperty<R> property, @NotNull T type, @NotNull R member) {
+        int memberIndex = this.getContent().getTypes(property.getMemberKind()).indexOf(member);
+
+        return TypeSetProperty.contains(this.getColumn(property), property.getWidth(this.getContent()), this.requireIndex(type), memberIndex);
+    }
+
+    /**
+     * Sets the type set of a type.
+     *
+     * @param <R>      the member identity type
+     * @param property the property
+     * @param type     the type
+     * @param members  the members
+     * @throws IllegalArgumentException if the property is not a stored property of the table or a type is not registered in the content
+     */
+    public <R extends ContentType> void set(@NotNull TypeSetProperty<R> property, @NotNull T type, @NotNull Set<R> members) {
+        this.initialize(property, this.requireIndex(type), members);
+    }
+
+    /**
+     * @param <K>      the identity type of the amount kind
+     * @param property the property
+     * @param type     the type
+     * @param key      the type of the amount kind
+     * @return the amount of the key
+     * @throws IllegalArgumentException if the property is not a stored property of the table or a type is not registered in the content
+     */
+    public <K extends ContentType> int get(@NotNull AmountsProperty<K> property, @NotNull T type, @NotNull K key) {
+        return this.getColumn(property).get(this.getAmountIndex(property, type, key));
+    }
+
+    /**
+     * Sets the amount of one type of the amount kind for a type.
+     *
+     * @param <K>      the identity type of the amount kind
+     * @param property the property
+     * @param type     the type
+     * @param key      the type of the amount kind
+     * @param value    the amount
+     * @throws IllegalArgumentException if the property is not a stored property of the table or a type is not registered in the content
+     */
+    public <K extends ContentType> void set(@NotNull AmountsProperty<K> property, @NotNull T type, @NotNull K key, int value) {
+        this.getColumn(property).set(this.getAmountIndex(property, type, key), value);
+    }
+
+    private <K extends ContentType> int getAmountIndex(@NotNull AmountsProperty<K> property, @NotNull T type, @NotNull K key) {
+        TypeRegistry<K> keys = this.getContent().getTypes(property.getAmountKind());
+
+        return this.requireIndex(type) * keys.getCount() + keys.requireIndex(key);
+    }
+
+    /**
+     * @param property the property
+     * @param type     the type
+     * @return the footprint of the type, a new value
+     * @throws IllegalArgumentException if the property is not a stored property of the table or the type is not registered in the content
+     */
+    public @NotNull Footprint get(@NotNull FootprintProperty property, @NotNull T type) {
+        IntColumn values = this.getColumn(property);
+        int offset = this.requireIndex(type) * FootprintProperty.VALUE_COUNT;
+
+        return Footprint.of(values.get(offset + FootprintProperty.WIDTH_OFFSET), values.get(offset + FootprintProperty.HEIGHT_OFFSET));
+    }
+
+    /**
+     * Sets the footprint of a type.
+     *
+     * @param property the property
+     * @param type     the type
+     * @param value    the footprint
+     * @throws IllegalArgumentException if the property is not a stored property of the table or the type is not registered in the content
+     */
+    public void set(@NotNull FootprintProperty property, @NotNull T type, @NotNull Footprint value) {
+        this.initialize(property, this.requireIndex(type), value);
+    }
+
+    /**
+     * @param property the property
+     * @param type     the type
+     * @return the collision shape of the type, a new value
+     * @throws IllegalArgumentException if the property is not a stored property of the table or the type is not registered in the content
+     */
+    public @NotNull CollisionShape get(@NotNull CollisionShapeProperty property, @NotNull T type) {
+        IntColumn values = this.getColumn(property);
+        int offset = this.requireIndex(type) * CollisionShapeProperty.VALUE_COUNT;
+
+        return CollisionShape.box(values.get(offset + CollisionShapeProperty.LEFT_OFFSET), values.get(offset + CollisionShapeProperty.UP_OFFSET),
+                                  values.get(offset + CollisionShapeProperty.RIGHT_OFFSET), values.get(offset + CollisionShapeProperty.DOWN_OFFSET));
+    }
+
+    /**
+     * Sets the collision shape of a type.
+     *
+     * @param property the property
+     * @param type     the type
+     * @param value    the collision shape
+     * @throws IllegalArgumentException if the property is not a stored property of the table or the type is not registered in the content
+     */
+    public void set(@NotNull CollisionShapeProperty property, @NotNull T type, @NotNull CollisionShape value) {
+        this.initialize(property, this.requireIndex(type), value);
+    }
+
+    /**
+     * Returns the per-game value of a value property of a type. Allocates nothing.
+     *
+     * @param <V>      the value type
+     * @param property the property
+     * @param type     the type
+     * @return the value of the type in this game
+     * @throws IllegalArgumentException if the property is not a stored property of the table or the type is not registered in the content
+     */
+    public <V> @NotNull V get(@NotNull ValueProperty<V> property, @NotNull T type) {
+        return this.getColumn(property).get(this.requireIndex(type));
+    }
+
+    /**
+     * Sets the per-game value of a value property of a type; the definitions and other games keep their values.
+     *
+     * @param <V>      the value type
+     * @param property the property
+     * @param type     the type
+     * @param value    the value, immutable
+     * @throws IllegalArgumentException if the property is not a stored property of the table or the type is not registered in the content
+     */
+    public <V> void set(@NotNull ValueProperty<V> property, @NotNull T type, @NotNull V value) {
+        this.getColumn(property).set(this.requireIndex(type), value);
+    }
+
+    /**
+     * Returns the value of a constant property of a type, from its definition.
+     *
+     * @param <V>      the value type
+     * @param property the constant property
+     * @param type     the type
+     * @return the value the definition sets, or the default of the property
+     * @throws IllegalArgumentException if the type is not registered in the content
+     */
+    public <V> @NotNull V get(@NotNull ConstantProperty<V> property, @NotNull T type) {
+        V value = this.getContent().getDefinition(this.getKind(), this.requireIndex(type)).get(property);
+
+        return value != null ? value : property.getDefaultValue();
+    }
 }

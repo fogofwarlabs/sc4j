@@ -1,6 +1,5 @@
 package org.fogofwarlabs.sc4j.engine.entity.pool;
 
-import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.jetbrains.annotations.NotNull;
@@ -9,31 +8,33 @@ import java.io.IOException;
 import java.util.Arrays;
 
 /**
- * Links slot indices {@code 1} up to the capacity into one doubly linked list; {@link #NONE} ends the list.
+ * Links slot indices {@code 1} up to the capacity into one doubly linked list; {@link #NONE} ends the list. A slot index of a list is the slot's
+ * position in its pool: the entity index in a one-based pool, the entity index plus one in a zero-based pool ({@link EntityPool#getIndexBase()}).
  * <p>
- * The list keeps no membership flag: the owner of the list adds an index only when it is not linked and removes it only
- * when it is. The raw setters write one link or end as they are, for mods that reproduce another engine's list writes;
- * they do not update the size.
+ * A pool keeps its free, used and retired slots in three lists and hands the free list only to its {@link SlotPolicy}; no other caller sees a list.
+ * Which links of the free list the pool reads and writes, and that the links of allocated slots belong to the policy, is the link contract of
+ * {@link SlotPolicy}. The list keeps no membership flag: the owner of the list adds an index only when it is not linked and removes it only
+ * when it is. The raw setters write one link or end as they are, for mods that reproduce another engine's list writes; they do not update the size.
  */
-public final class SlotList implements SnapshotContributor {
+public final class SlotList {
     /**
      * The index that ends the list and names no slot.
      */
     public static final int NONE = 0;
 
-    private final int @NotNull [] nextIndices;
-    private final int @NotNull [] previousIndices;
+    private int @NotNull [] nextIndices;
+    private int @NotNull [] previousIndices;
 
     private int firstIndex;
     private int lastIndex;
     private int size;
 
     /**
-     * Creates an empty {@link SlotList} instance.
+     * Creates a {@link SlotList} instance without slots.
      *
      * @param capacity the highest slot index
      */
-    public SlotList(int capacity) {
+    SlotList(int capacity) {
         this.nextIndices     = new int[capacity + 1];
         this.previousIndices = new int[capacity + 1];
 
@@ -232,12 +233,22 @@ public final class SlotList implements SnapshotContributor {
     }
 
     /**
+     * Changes the highest slot index the list can link when its pool changes its capacity: the links of the indices both capacities have keep
+     * their values, the added indices are not linked. The pool reads or clears the list after it shrinks it.
+     *
+     * @param capacity the highest slot index
+     */
+    void resize(int capacity) {
+        this.nextIndices     = Arrays.copyOf(this.nextIndices, capacity + 1);
+        this.previousIndices = Arrays.copyOf(this.previousIndices, capacity + 1);
+    }
+
+    /**
      * Writes the list: its first and last index, its size and every link.
      *
      * @param writer the writer of the snapshot
      */
-    @Override
-    public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+    void writeSnapshot(@NotNull StateSnapshotWriter writer) {
         writer.writeInt(this.firstIndex);
         writer.writeInt(this.lastIndex);
         writer.writeInt(this.size);
@@ -251,8 +262,7 @@ public final class SlotList implements SnapshotContributor {
      * @param reader the reader of the snapshot
      * @throws IOException if the snapshot ends early or holds another capacity
      */
-    @Override
-    public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+    void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
         this.firstIndex = reader.readInt();
         this.lastIndex  = reader.readInt();
         this.size       = reader.readInt();

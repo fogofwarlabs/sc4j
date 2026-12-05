@@ -1,14 +1,18 @@
 package org.fogofwarlabs.sc4j.beaconlink.client;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.beaconlink.api.HostedRoom;
+import org.fogofwarlabs.sc4j.beaconlink.api.HostedRoomState;
+import org.fogofwarlabs.sc4j.beaconlink.api.LinkFailure;
+import org.fogofwarlabs.sc4j.beaconlink.api.ParticipantChannel;
 import org.fogofwarlabs.sc4j.beaconlink.channel.ChannelOffer;
 import org.fogofwarlabs.sc4j.beaconlink.channel.EphemeralKeyPair;
 import org.fogofwarlabs.sc4j.beaconlink.channel.JoinProofUtils;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.identity.IdentityKey;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.message.*;
+import org.fogofwarlabs.sc4j.beaconlink.protocol.room.AdvertisedRoomBody;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.room.RoomAdvertisement;
-import org.fogofwarlabs.sc4j.beaconlink.protocol.room.RoomDescription;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.*;
+import org.fogofwarlabs.sc4j.net.discovery.RoomDescription;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -65,13 +69,17 @@ final class ClientHostedRoom implements HostedRoom, RequestOwner {
 
     private final @NotNull BeaconLinkClient client;
     private final long number;
+
     private final @NotNull Map<@NotNull NodeSession, @NotNull Publication> publications;
+
     private final @NotNull Deque<@NotNull PeerChannel> joinedChannels;
+
     private final @NotNull String password;
     private final @Nullable EphemeralKeyPair joinKeyPair;
 
-    private @NotNull RoomSettings settings;
-    private @NotNull RoomDescription description;
+    private @NotNull RoomDescription settings;
+    private @NotNull AdvertisedRoomBody description;
+
     private long sequence;
     private @NotNull List<@NotNull NodeEndpoint> homePeers;
     private @NotNull RoomAdvertisement advertisement;
@@ -83,25 +91,29 @@ final class ClientHostedRoom implements HostedRoom, RequestOwner {
      *
      * @param client    the client
      * @param number    the room number, an unsigned 32-bit value
-     * @param settings  the room's settings
+     * @param settings  the room's description
      * @param password  the password a joiner must prove, empty for a public room
      * @param joinKey   the room's join key pair when it has a password, otherwise {@code null}
      * @param nowMillis the protocol clock time
      * @throws IllegalArgumentException if a name is longer than the room advertisement allows
      */
-    ClientHostedRoom(@NotNull BeaconLinkClient client, long number, @NotNull RoomSettings settings, @NotNull String password,
+    ClientHostedRoom(@NotNull BeaconLinkClient client, long number, @NotNull RoomDescription settings, @NotNull String password,
                      @Nullable EphemeralKeyPair joinKey, long nowMillis) {
-        this.client         = client;
-        this.number         = number;
-        this.publications   = new LinkedHashMap<>();
-        this.joinedChannels = new ArrayDeque<>();
-        this.password       = password;
-        this.joinKeyPair    = joinKey;
+        this.client = client;
+        this.number = number;
 
-        this.settings      = settings;
-        this.description   = client.createDescription(settings, this.getJoinKey());
+        this.publications = new LinkedHashMap<>();
+
+        this.joinedChannels = new ArrayDeque<>();
+
+        this.password    = password;
+        this.joinKeyPair = joinKey;
+
+        this.settings    = settings;
+        this.description = client.getRooms().createDescription(settings, this.getJoinKey());
+
         this.sequence      = nextSequence(0L, nowMillis);
-        this.homePeers     = client.getHomeEndpoints();
+        this.homePeers     = client.getNodeSessions().getHomeEndpoints();
         this.advertisement = this.signPublication(nowMillis);
         this.withdrawal    = null;
         this.refreshMillis = nowMillis + client.getConfiguration().getRoomRefreshMillis();
@@ -138,17 +150,18 @@ final class ClientHostedRoom implements HostedRoom, RequestOwner {
     }
 
     /**
-     * @return {@code true} if the room was withdrawn, {@code false} otherwise (while it is published)
+     * @return {@code true} if the room was withdrawn, {@code false} while it is published
      */
-    boolean isWithdrawn() {
+    @Override
+    public boolean isWithdrawn() {
         return this.withdrawal != null;
     }
 
     /**
-     * @return the room's current settings
+     * @return the room's current description; it says the room is private if the room has a password
      */
     @Override
-    public @NotNull RoomSettings getSettings() {
+    public @NotNull RoomDescription getDescription() {
         return this.settings;
     }
 
@@ -185,7 +198,7 @@ final class ClientHostedRoom implements HostedRoom, RequestOwner {
 
         boolean registered = false;
 
-        for (NodeSession node : this.client.getNodeSessions()) {
+        for (NodeSession node : this.client.getNodeSessions().getAll()) {
             if (!node.isSettled()) {
                 return null;
             }
@@ -235,28 +248,31 @@ final class ClientHostedRoom implements HostedRoom, RequestOwner {
 
 
     /**
-     * Replaces the room's settings, for example its player count; the nodes receive the new settings with the next poll.
+     * Replaces the room's description, for example its member count; the nodes receive the new description with the next poll. The privacy
+     * stays the room's.
      *
-     * @param settings the new settings
+     * @param description the new description
      * @throws IllegalArgumentException if a name is longer than the room advertisement allows
      * @throws IllegalStateException    if the room was withdrawn
      */
     @Override
-    public void update(@NotNull RoomSettings settings) {
+    public void update(@NotNull RoomDescription description) {
         if (this.withdrawal != null) {
             throw Exceptions.newIllegalStateException("The room {0} was withdrawn.", this.settings);
         }
 
         long nowMillis = this.client.getEpochMillis();
+        RoomDescription published = description.withPrivate(this.joinKeyPair != null);
 
-        this.description = this.client.createDescription(settings, this.getJoinKey());
-        this.settings    = settings;
+        this.description = this.client.getRooms().createDescription(published, this.getJoinKey());
+        this.settings    = published;
+
         this.renew(nowMillis);
     }
 
     /**
-     * Takes the channel of the next participant that joined the room: it passed the join check (the engine version and the mod identity are
-     * the room's) and its channel opened. Returns at once when none waits.
+     * Takes the channel of the next participant that joined the room: it passed the join check (the engine version, the session identity and
+     * the password are the room's) and its channel opened. Returns at once when none waits.
      *
      * @return the channel, or {@code null} if no joined participant waits
      */
@@ -290,7 +306,8 @@ final class ClientHostedRoom implements HostedRoom, RequestOwner {
                                                            this.number, this.sequence,
                                                            nowMillis + this.client.getConfiguration().getRoomLifetimeMillis(), this.description,
                                                            this.homePeers);
-        this.client.cancelRequests(this);
+
+        this.client.getRequests().cancel(this);
 
         for (Publication publication : this.publications.values()) {
             publication.request = NO_REQUEST;
@@ -306,11 +323,11 @@ final class ClientHostedRoom implements HostedRoom, RequestOwner {
     void maintain(long nowMillis) {
         RoomAdvertisement sent = this.withdrawal;
 
-        if (sent == null && (nowMillis >= this.refreshMillis || !this.homePeers.equals(this.client.getHomeEndpoints()))) {
+        if (sent == null && (nowMillis >= this.refreshMillis || !this.homePeers.equals(this.client.getNodeSessions().getHomeEndpoints()))) {
             this.renew(nowMillis);
         }
 
-        for (NodeSession node : this.client.getNodeSessions()) {
+        for (NodeSession node : this.client.getNodeSessions().getAll()) {
             if (!node.isRegistered()) {
                 continue;
             }
@@ -323,12 +340,12 @@ final class ClientHostedRoom implements HostedRoom, RequestOwner {
 
             if (sent != null) {
                 if (publication.isPublished() && !publication.withdrawn) {
-                    publication.request          = this.client.sendRequest(node, new WithdrawRoomMessage(sent), false, this);
+                    publication.request          = this.client.getRequests().send(node, new WithdrawRoomMessage(sent), false, this);
                     publication.requestWithdraws = true;
                 }
             } else if (!publication.refused && (publication.publishedSequence != this.sequence ||
                                                 publication.registrationCount != node.getRegistrationCount())) {
-                publication.request          = this.client.sendRequest(node, new PublishRoomMessage(this.advertisement), false, this);
+                publication.request          = this.client.getRequests().send(node, new PublishRoomMessage(this.advertisement), false, this);
                 publication.requestSequence  = this.sequence;
                 publication.requestWithdraws = false;
             }
@@ -351,7 +368,7 @@ final class ClientHostedRoom implements HostedRoom, RequestOwner {
             Publication publication = entry.getValue();
 
             if (publication.isPublished() && !publication.withdrawn && entry.getKey().isRegistered()) {
-                this.client.sendOnce(entry.getKey(), new WithdrawRoomMessage(sent), false);
+                this.client.getRequests().sendOnce(entry.getKey(), new WithdrawRoomMessage(sent), false);
             }
         }
     }
@@ -416,7 +433,7 @@ final class ClientHostedRoom implements HostedRoom, RequestOwner {
 
     private void renew(long nowMillis) {
         this.sequence      = nextSequence(this.sequence, nowMillis);
-        this.homePeers     = this.client.getHomeEndpoints();
+        this.homePeers     = this.client.getNodeSessions().getHomeEndpoints();
         this.advertisement = this.signPublication(nowMillis);
         this.refreshMillis = nowMillis + this.client.getConfiguration().getRoomRefreshMillis();
 

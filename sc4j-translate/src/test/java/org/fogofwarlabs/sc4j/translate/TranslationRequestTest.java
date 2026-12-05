@@ -18,7 +18,7 @@ final class TranslationRequestTest {
 
         Assertions.assertEquals("abcdefgh", request.getText());
         Assertions.assertEquals(Locale.KOREAN, request.getTarget());
-        Assertions.assertEquals(TranslationPriority.CHAT, request.getPriority());
+        Assertions.assertEquals(TranslationPriority.INTERACTIVE, request.getPriority());
         Assertions.assertEquals(List.of(0, 5), request.getProtectedSpans().stream().map(ProtectedSpan::getStart).toList());
     }
 

@@ -1,0 +1,4 @@
+public final class org.fogofwarlabs.sc4j.engine.client.ffmpeg.FfmpegVideoDecoder implements org.fogofwarlabs.sc4j.engine.client.video.VideoDecoder {
+  public org.fogofwarlabs.sc4j.engine.client.ffmpeg.FfmpegVideoDecoder();
+  public org.fogofwarlabs.sc4j.engine.client.video.VideoStream open(byte[], boolean) throws java.io.IOException;
+}

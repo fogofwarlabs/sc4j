@@ -6,8 +6,8 @@ import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Holds the hooks of one game in registration order. Lookups by point search the registrations; they are meant for
- * {@link GameSystem#attach} and game creation, not for the frame.
+ * Holds the hooks of one game in registration order. Lookups by point search the registrations; they are meant for {@link GameSystem#attach} and game
+ * creation, not for the tick.
  */
 public final class HookTable {
     private final @NotNull HookPoint<?> @NotNull [] points;

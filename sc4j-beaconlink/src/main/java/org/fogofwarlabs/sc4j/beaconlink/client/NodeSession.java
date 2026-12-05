@@ -1,13 +1,13 @@
 package org.fogofwarlabs.sc4j.beaconlink.client;
 
 import org.fogofwarlabs.sc4j.base.log.Logger;
+import org.fogofwarlabs.sc4j.beaconlink.api.LinkNode;
+import org.fogofwarlabs.sc4j.beaconlink.api.LinkNodeState;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.coordinate.CoordinateReport;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.file.ConfiguredNode;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.identity.IdentityKey;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.identity.PlayerStamp;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.message.*;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.LinkNode;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.LinkNodeState;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -30,7 +30,7 @@ import java.util.List;
  * <p>
  * A node of the install's list hands the client the nodes it reports; a node the client learned earlier does not, so that one node list
  * cannot lead to nodes no listed node vouched for. Every node is asked once after its first registration; a node of the install's list is
- * asked again while the client knows few nodes ({@link BeaconLinkClient#needsMoreNodes}), {@value #NODE_LIST_INTERVAL_MILLIS} ms after its
+ * asked again while the client knows few nodes ({@link NodeSessions#needsMore}), {@value #NODE_LIST_INTERVAL_MILLIS} ms after its
  * last answer, the interval doubling every time, at most {@value #MAXIMUM_NODE_LISTS} times in a session, so that a session started when
  * its nodes knew few others learns the ones that join later.
  */
@@ -59,11 +59,12 @@ final class NodeSession implements LinkNode, RequestOwner {
     private @NotNull LinkNodeState state;
     private @Nullable InetSocketAddress observedAddress;
     private @Nullable CoordinateReport coordinate;
+
     private int registrationCount;
     private long refreshMillis;
     private long nextAttemptMillis;
-
     private long registerRequest;
+
     private long nodeListRequest;
     private int nodeListCount;
     private long nodeListMillis;
@@ -84,15 +85,16 @@ final class NodeSession implements LinkNode, RequestOwner {
         this.address    = address;
         this.learned    = learned;
 
-        this.key               = configured.getKey();
-        this.state             = address == null ? LinkNodeState.UNRESOLVED : LinkNodeState.CONNECTING;
-        this.observedAddress   = null;
-        this.coordinate        = null;
+        this.key             = configured.getKey();
+        this.state           = address == null ? LinkNodeState.UNRESOLVED : LinkNodeState.CONNECTING;
+        this.observedAddress = null;
+        this.coordinate      = null;
+
         this.registrationCount = 0;
         this.refreshMillis     = nowMillis;
         this.nextAttemptMillis = nowMillis;
+        this.registerRequest   = NO_REQUEST;
 
-        this.registerRequest = NO_REQUEST;
         this.nodeListRequest = NO_REQUEST;
         this.nodeListCount   = 0;
         this.nodeListMillis  = nowMillis;
@@ -241,8 +243,8 @@ final class NodeSession implements LinkNode, RequestOwner {
             this.sendRegister(NO_TOKEN);
         } else if (this.nodeListRequest == NO_REQUEST &&
                    (this.nodeListCount == 0 || !this.learned && this.nodeListCount < MAXIMUM_NODE_LISTS && nowMillis >= this.nodeListMillis &&
-                                               this.client.needsMoreNodes())) {
-            this.nodeListRequest = this.client.sendRequest(this, new FindPeersMessage(this.client.createRandomTarget(), null), true, this);
+                                               this.client.getNodeSessions().needsMore())) {
+            this.nodeListRequest = this.client.getRequests().send(this, new FindPeersMessage(this.client.createRandomTarget(), null), true, this);
         }
     }
 
@@ -251,7 +253,7 @@ final class NodeSession implements LinkNode, RequestOwner {
      */
     void unregister() {
         if (this.state == LinkNodeState.REGISTERED) {
-            this.client.sendOnce(this, this.createRegister(NO_TOKEN, 0), true);
+            this.client.getRequests().sendOnce(this, this.createRegister(NO_TOKEN, 0), true);
         }
     }
 
@@ -324,7 +326,7 @@ final class NodeSession implements LinkNode, RequestOwner {
                     endpoints.add(peer.getEndpoint());
                 }
 
-                this.client.learnNodes(this, endpoints);
+                this.client.getNodeSessions().learn(this, endpoints);
             }
 
             return;
@@ -347,9 +349,8 @@ final class NodeSession implements LinkNode, RequestOwner {
             case REGISTERED -> {
                 if (this.state != LinkNodeState.REGISTERED) {
                     this.registrationCount++;
-                    LOGGER.info("BEACON.LINK: registered at node {0} ({1}), observed address {2}", this.configured, this.key,
-                                observed.getAddress());
-                    this.client.onNodeRegistered(this);
+                    LOGGER.info("BEACON.LINK: registered at node {0} ({1}), observed address {2}", this.configured, this.key, observed.getAddress());
+                    this.client.getNodeSessions().onRegistered(this);
                 }
 
                 this.state         = LinkNodeState.REGISTERED;
@@ -407,8 +408,9 @@ final class NodeSession implements LinkNode, RequestOwner {
     }
 
     private void sendRegister(byte @NotNull [] token) {
-        this.registerRequest = this.client.sendRequest(this, this.createRegister(token, this.client.getConfiguration().getRegistrationSeconds()),
-                                                       true, this);
+        this.registerRequest = this.client.getRequests().send(this,
+                                                              this.createRegister(token, this.client.getConfiguration().getRegistrationSeconds()),
+                                                              true, this);
     }
 
     private @NotNull RegisterMessage createRegister(byte @NotNull [] token, int lifetimeSeconds) {

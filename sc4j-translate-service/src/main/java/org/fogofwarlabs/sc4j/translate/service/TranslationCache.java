@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.translate.service;
 
-import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.io.AtomicFileUtils;
+import org.fogofwarlabs.sc4j.base.io.DigestUtils;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -12,8 +12,6 @@ import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.attribute.FileTime;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.util.*;
 import java.util.stream.Stream;
 
@@ -27,7 +25,6 @@ final class TranslationCache {
     private static final int DISK_ENTRIES = 50_000;
     private static final char KEY_SEPARATOR = '\u0000';
     private static final @NotNull String FILE_EXTENSION = ".translation";
-    private static final @NotNull String DIGEST_ALGORITHM = "SHA-256";
     private static final @NotNull Logger LOGGER = Logger.of(TranslationCache.class);
 
     private static @NotNull String createKey(@NotNull String presetId, @NotNull String sourceCode, @NotNull String targetCode,
@@ -36,11 +33,7 @@ final class TranslationCache {
     }
 
     private static @NotNull String createFileName(@NotNull String key) {
-        try {
-            return HexFormat.of().formatHex(MessageDigest.getInstance(DIGEST_ALGORITHM).digest(key.getBytes(StandardCharsets.UTF_8))) + FILE_EXTENSION;
-        } catch (NoSuchAlgorithmException exception) {
-            throw Exceptions.newIllegalStateException(exception, "The Java runtime has no {0}.", DIGEST_ALGORITHM);
-        }
+        return DigestUtils.sha256Hex(key.getBytes(StandardCharsets.UTF_8)) + FILE_EXTENSION;
     }
 
     private static @NotNull FileTime readModifiedTime(@NotNull Path file) {

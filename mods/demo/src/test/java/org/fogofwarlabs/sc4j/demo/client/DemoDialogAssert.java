@@ -1,8 +1,8 @@
 package org.fogofwarlabs.sc4j.demo.client;
 
-import org.fogofwarlabs.sc4j.engine.client.app.SceneClient;
-import org.fogofwarlabs.sc4j.engine.client.dialog.Dialog;
+import org.fogofwarlabs.sc4j.engine.app.SceneClient;
 import org.fogofwarlabs.sc4j.engine.client.display.UiSurface;
+import org.fogofwarlabs.sc4j.engine.client.ui.UiLayer;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 
@@ -17,17 +17,16 @@ final class DemoDialogAssert {
      * @param dialog the dialog, drawn in the last frame
      * @param name   the dialog's name for the failure message
      */
-    static void assertShownWhole(@NotNull SceneClient client, @NotNull Dialog dialog, @NotNull String name) {
+    static void assertShownWhole(@NotNull SceneClient client, @NotNull UiLayer dialog, @NotNull String name) {
         UiSurface surface = client.getSurface();
-        float right = dialog.getLeft() + dialog.getDefinition().getWidth();
-        float bottom = dialog.getTop() + dialog.getDefinition().getHeight();
+        float right = dialog.getX() + dialog.getWidth();
+        float bottom = dialog.getY() + dialog.getHeight();
 
         Assertions.assertNotNull(surface, "the client drew a frame");
         Assertions.assertTrue(surface.getWidth() >= UiSurface.MINIMUM_WIDTH && surface.getHeight() >= UiSurface.MINIMUM_HEIGHT,
                               "the logical area " + surface + " is at least the engine minimum");
-        Assertions.assertTrue(dialog.getLeft() >= 0 && dialog.getTop() >= 0 && right <= surface.getWidth() && bottom <= surface.getHeight(),
-                              () -> name + " at " + dialog.getLeft() + "," + dialog.getTop() + " to " + right + "," + bottom + " lies inside " +
-                                    surface);
+        Assertions.assertTrue(dialog.getX() >= 0 && dialog.getY() >= 0 && right <= surface.getWidth() && bottom <= surface.getHeight(),
+                              () -> name + " at " + dialog.getX() + "," + dialog.getY() + " to " + right + "," + bottom + " lies inside " + surface);
     }
 
     private DemoDialogAssert() {

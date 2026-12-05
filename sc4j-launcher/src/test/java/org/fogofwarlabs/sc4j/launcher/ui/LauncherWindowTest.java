@@ -14,18 +14,16 @@ import javafx.scene.paint.Color;
 import javafx.stage.Stage;
 import javafx.stage.WindowEvent;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.beaconlink.client.firewall.FirewallState;
+import org.fogofwarlabs.sc4j.beaconlink.api.LinkConnectivity;
+import org.fogofwarlabs.sc4j.beaconlink.chat.ChannelChat;
+import org.fogofwarlabs.sc4j.beaconlink.chat.ChatEntryKind;
 import org.fogofwarlabs.sc4j.beaconlink.peer.account.Account;
 import org.fogofwarlabs.sc4j.beaconlink.peer.account.AccountStore;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.identity.IdentityKeyPair;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.identity.PlayerStamp;
-import org.fogofwarlabs.sc4j.catalog.ReleaseVersion;
-import org.fogofwarlabs.sc4j.catalog.github.ReleaseClient;
-import org.fogofwarlabs.sc4j.catalog.github.ReleaseRepository;
-import org.fogofwarlabs.sc4j.catalog.test.ReleaseServerScenario;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.LinkConnectivity;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.community.chat.ChannelChat;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.community.chat.ChatEntryKind;
+import org.fogofwarlabs.sc4j.install.InstallLayout;
+import org.fogofwarlabs.sc4j.launcher.app.LauncherController;
+import org.fogofwarlabs.sc4j.launcher.app.LauncherServices;
 import org.fogofwarlabs.sc4j.launcher.i18n.LauncherTexts;
 import org.fogofwarlabs.sc4j.launcher.i18n.UiLanguage;
 import org.fogofwarlabs.sc4j.launcher.peer.LauncherNodeRunner;
@@ -36,13 +34,10 @@ import org.fogofwarlabs.sc4j.launcher.settings.WindowState;
 import org.fogofwarlabs.sc4j.launcher.translation.LauncherTranslation;
 import org.fogofwarlabs.sc4j.launcher.ui.session.Conversations;
 import org.fogofwarlabs.sc4j.launcher.ui.session.RecordingLauncherSession;
-import org.fogofwarlabs.sc4j.launcher.update.LauncherRelease;
-import org.fogofwarlabs.sc4j.launcher.update.LauncherUpdater;
-import org.fogofwarlabs.sc4j.launcher.update.PackagePlatform;
-import org.fogofwarlabs.sc4j.manifest.install.InstallLayout;
 import org.fogofwarlabs.sc4j.manifest.test.TestJarUtils;
+import org.fogofwarlabs.sc4j.manifest.version.EngineVersion;
+import org.fogofwarlabs.sc4j.net.nat.firewall.FirewallState;
 import org.fogofwarlabs.sc4j.translate.service.TranslationPresetUtils;
-import org.fogofwarlabs.sc4j.translate.service.TranslationStorage;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
@@ -56,7 +51,6 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.SecureRandom;
-import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -66,6 +60,8 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Consumer;
+import java.util.function.Function;
 
 /**
  * Tests where the launcher window opens: its bounds fit the free area of a 1920 by 1080 pixel screen at display scales of 100%, 150% and
@@ -76,8 +72,6 @@ import java.util.concurrent.atomic.AtomicReference;
  * 127.0.0.1, and Log out from the account menu closes the session, frees the account and returns to the login step. Whisper in the account
  * menu's Friends shows the Chat screen with the friend's conversation selected and the input focused, from another screen and from the Chat
  * screen. Open mods folder hands the mods folder to the folder opener, and a mod's website link goes to the document opener.
- * The Update dialog of a newer launcher version opens by itself once per version and run, once logged in, while no game runs and not for a
- * skipped version; the automatic look for it is due again a period after the last one.
  * The chat runs from the login on, in the display language: the session joins the shared channel without the Chat screen. The Chat entry
  * shows a dot while a line or a whisper is unread and the sound plays for it while the Chat screen is hidden; reading the conversation clears
  * its part of the dot, and the Settings switch mutes the sound. A restricted network shows a warning above every screen, once per run, until
@@ -124,7 +118,6 @@ final class LauncherWindowTest {
     private static final int CONVERSATION_LIST = 1;
     private static final @NotNull String MOD_JAR_NAME = "example.jar";
     private static final @NotNull String MOD_ID = "example";
-    private static final @NotNull String UPDATE_REPOSITORY = "owner/sc4j";
     private static final @NotNull String MOD_WEBSITE = "https://example.org/mod";
     private static final @NotNull String MOD_MANIFEST = """
                                                         {
@@ -132,7 +125,7 @@ final class LauncherWindowTest {
                                                           "id": "example",
                                                           "name": {"en": "Example"},
                                                           "version": "1.0.0",
-                                                          "engine": "0.1",
+                                                          "engine": "%s",
                                                           "entry": "org.example.ExampleMod",
                                                           "website": "%s",
                                                           "folders": [{"id": "maps", "path": "maps", "label": {"en": "Open maps folder"}},
@@ -151,8 +144,26 @@ final class LauncherWindowTest {
         raynorStamp = PlayerStamp.solve(raynorKey.getPublicKey(), "Raynor", PlayerStamp.DEFAULT_DIFFICULTY);
     }
 
-    private static @NotNull LauncherTranslation createTranslation(@NotNull InstallLayout install) {
-        return new LauncherTranslation(TranslationStorage.of(install.getUserDataDirectory()), TranslationPresetUtils.getPresets());
+    private static @NotNull LauncherWindow createWindow(@NotNull Stage stage, @NotNull InstallLayout install,
+                                                        @NotNull Function<@NotNull Account, @NotNull LauncherSessionView> openSession,
+                                                        @NotNull Runnable playChatSound) {
+        return createWindow(stage, install, address -> {
+        }, folder -> {
+        }, openSession, playChatSound);
+    }
+
+    /**
+     * Creates the window of a launcher without a link to the runtimes, whose Beacon.Link node does not run.
+     */
+    private static @NotNull LauncherWindow createWindow(@NotNull Stage stage, @NotNull InstallLayout install,
+                                                        @NotNull Consumer<@NotNull String> showDocument, @NotNull Consumer<@NotNull Path> openFolder,
+                                                        @NotNull Function<@NotNull Account, @NotNull LauncherSessionView> openSession,
+                                                        @NotNull Runnable playChatSound) {
+        LauncherTranslation translation = new LauncherTranslation(install.getTranslationFiles(), TranslationPresetUtils.getPresets());
+        LauncherServices services = new LauncherServices(install, VERSION, showDocument, openFolder, openSession, playChatSound, null, translation,
+                                                         new LauncherNodeRunner(install));
+
+        return new LauncherWindow(stage, new LauncherController(services, Platform::runLater));
     }
 
     private static @NotNull Rectangle2D createScreen(double scale) {
@@ -334,47 +345,6 @@ final class LauncherWindowTest {
     }
 
     @Test
-    void is_update_offered_should_open_the_dialog_once_for_a_newer_version_that_is_not_skipped(@TempDir @NotNull Path directory) throws Exception {
-        try (ReleaseServerScenario server = ReleaseServerScenario.start()) {
-            LauncherUpdater updater = new LauncherUpdater(InstallLayout.of(directory), new ReleaseClient(server.getApi()), PackagePlatform.LINUX_X64);
-            ReleaseRepository repository = ReleaseRepository.parse(UPDATE_REPOSITORY);
-            ReleaseVersion olderSkipped = ReleaseVersion.parse("1.1.5");
-            LauncherRelease newer;
-            LauncherSettings skipped;
-
-            Assertions.assertNotNull(repository);
-            Assertions.assertNotNull(olderSkipped);
-            server.addCheckedRelease(UPDATE_REPOSITORY, "v1.2.0", Map.of("SC4J-1.2.0-linux-x64.zip", new byte[]{1}));
-            newer = updater.findUpdate(repository, ReleaseVersion.parse("1.1.0"));
-            Assertions.assertNotNull(newer);
-            skipped = LauncherSettings.DEFAULT.withSkippedVersion(newer.getVersion());
-
-            Assertions.assertTrue(LauncherWindow.isUpdateOffered(newer, LauncherSettings.DEFAULT, true, false, null), "newer");
-            Assertions.assertFalse(LauncherWindow.isUpdateOffered(updater.findUpdate(repository, ReleaseVersion.parse("1.2.0")), LauncherSettings.DEFAULT,
-                                                                  true, false, null), "same");
-            Assertions.assertFalse(LauncherWindow.isUpdateOffered(newer, skipped, true, false, null), "skipped");
-            Assertions.assertTrue(LauncherWindow.isUpdateOffered(newer, LauncherSettings.DEFAULT.withSkippedVersion(olderSkipped), true, false, null),
-                                  "a release after the skipped one");
-            Assertions.assertFalse(LauncherWindow.isUpdateOffered(newer, LauncherSettings.DEFAULT, true, true, null), "running game");
-            Assertions.assertFalse(LauncherWindow.isUpdateOffered(newer, LauncherSettings.DEFAULT, false, false, null), "login step");
-            Assertions.assertFalse(LauncherWindow.isUpdateOffered(newer, LauncherSettings.DEFAULT, true, false, ReleaseVersion.parse("v1.2.0")),
-                                   "once per version");
-            Assertions.assertTrue(LauncherWindow.isUpdateOffered(newer, LauncherSettings.DEFAULT, true, false, olderSkipped),
-                                  "a release after the one offered");
-        }
-    }
-
-    @Test
-    void is_update_check_due_should_wait_the_period_after_the_last_check() {
-        Instant start = Instant.parse("2026-11-21T10:00:00Z");
-
-        Assertions.assertTrue(LauncherWindow.isUpdateCheckDue(null, start), "the first check");
-        Assertions.assertFalse(LauncherWindow.isUpdateCheckDue(start, start.plus(Duration.ofMinutes(29))), "within the period");
-        Assertions.assertTrue(LauncherWindow.isUpdateCheckDue(start, start.plus(Duration.ofMinutes(30))), "after the period");
-        Assertions.assertTrue(LauncherWindow.isUpdateCheckDue(start, start.plus(Duration.ofDays(1))), "after a long sleep");
-    }
-
-    @Test
     void fit_display_should_build_the_views_again_and_fit_the_window_when_the_scale_changes(@TempDir @NotNull Path directory) throws Exception {
         InstallLayout install = InstallLayout.of(directory);
         CompletableFuture<Void> result = new CompletableFuture<>();
@@ -382,10 +352,8 @@ final class LauncherWindowTest {
         Platform.runLater(() -> {
             try {
                 Stage stage = new Stage();
-                LauncherWindow window = new LauncherWindow(stage, install, VERSION, address -> {
-                }, folder -> {
-                }, new LauncherNodeRunner(install), account -> LauncherSession.open(install, account, VERSION, Platform::runLater), NO_SOUND,
-                                                           null, createTranslation(install));
+                LauncherWindow window = createWindow(stage, install, account -> LauncherSession.open(install, account, VERSION, Platform::runLater),
+                                                     NO_SOUND);
                 Rectangle2D firstScreen = createScreen(FIRST_SCALE);
                 Rectangle2D changedScreen = createScreen(CHANGED_SCALE);
 
@@ -426,13 +394,12 @@ final class LauncherWindowTest {
         LauncherTexts texts = LauncherTexts.of(UiLanguage.ENGLISH);
         InstallLayout install = InstallLayout.of(directory);
 
-        new LauncherSettingsFile(install.getLauncherSettingsFile()).write(LauncherSettings.DEFAULT.withLanguage(UiLanguage.ENGLISH));
+        new LauncherSettingsFile(install.getLauncherFiles().getSettingsFile()).write(LauncherSettings.DEFAULT.withLanguage(UiLanguage.ENGLISH));
+
         LauncherFxScenario.run(() -> {
             Stage stage = new Stage();
-            LauncherWindow window = new LauncherWindow(stage, install, VERSION, address -> {
-            }, folder -> {
-            }, new LauncherNodeRunner(install), account -> LauncherSession.open(install, account, VERSION, Platform::runLater), NO_SOUND, null,
-                                                       createTranslation(install));
+            LauncherWindow window = createWindow(stage, install, account -> LauncherSession.open(install, account, VERSION, Platform::runLater),
+                                                 NO_SOUND);
 
             window.fitDisplay(FIRST_SCALE, new Rectangle2D(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT));
 
@@ -452,25 +419,24 @@ final class LauncherWindowTest {
     void launcher_logs_in_from_the_login_step_and_logs_out_back_to_it(@TempDir @NotNull Path directory) throws Exception {
         LauncherTexts texts = LauncherTexts.of(UiLanguage.ENGLISH);
         InstallLayout install = InstallLayout.of(directory.resolve("install"));
-        AccountStore store = AccountStore.of(install.getBeaconLinkDirectory());
+        AccountStore store = AccountStore.of(install.getBeaconLinkFiles().getDirectory());
         Account raynor = store.create(raynorKey, raynorStamp, PlayerStamp.DEFAULT_DIFFICULTY, RAYNOR_USE_MILLIS);
         List<LauncherSession> sessions = new ArrayList<>();
         AtomicReference<Stage> shown = new AtomicReference<>();
 
         try (LauncherSessionScenario scenario = new LauncherSessionScenario(directory.resolve("node"))) {
             scenario.writeNodeList(install);
-            new LauncherSettingsFile(install.getLauncherSettingsFile()).write(LauncherSettings.DEFAULT.withLanguage(UiLanguage.ENGLISH));
+            new LauncherSettingsFile(install.getLauncherFiles().getSettingsFile()).write(LauncherSettings.DEFAULT.withLanguage(UiLanguage.ENGLISH));
+
             LauncherFxScenario.run(() -> {
                 Stage stage = new Stage();
-                LauncherWindow window = new LauncherWindow(stage, install, VERSION, address -> {
-                }, folder -> {
-                }, new LauncherNodeRunner(install), account -> {
+                LauncherWindow window = createWindow(stage, install, account -> {
                     LauncherSession session = LauncherSession.open(install, account, VERSION, Platform::runLater);
 
                     sessions.add(session);
 
                     return session;
-                }, NO_SOUND, null, createTranslation(install));
+                }, NO_SOUND);
 
                 shown.set(stage);
                 window.fitDisplay(FIRST_SCALE, new Rectangle2D(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT));
@@ -536,7 +502,7 @@ final class LauncherWindowTest {
     void launcher_opens_folders_with_the_folder_opener_and_websites_with_the_document_opener(@TempDir @NotNull Path directory) throws Exception {
         LauncherTexts texts = LauncherTexts.of(UiLanguage.ENGLISH);
         InstallLayout install = InstallLayout.of(directory);
-        AccountStore store = AccountStore.of(install.getBeaconLinkDirectory());
+        AccountStore store = AccountStore.of(install.getBeaconLinkFiles().getDirectory());
         List<String> documents = new ArrayList<>();
         List<Path> folders = new ArrayList<>();
         List<LauncherSession> sessions = new ArrayList<>();
@@ -544,24 +510,25 @@ final class LauncherWindowTest {
         store.create(raynorKey, raynorStamp, PlayerStamp.DEFAULT_DIFFICULTY, RAYNOR_USE_MILLIS);
         Files.createDirectories(install.getModsDirectory());
         TestJarUtils.write(install.getModsDirectory().resolve(MOD_JAR_NAME),
-                           Map.of(TestJarUtils.MANIFEST_ENTRY, MOD_MANIFEST.formatted(MOD_WEBSITE).getBytes(StandardCharsets.UTF_8)));
-        new LauncherSettingsFile(install.getLauncherSettingsFile()).write(LauncherSettings.DEFAULT.withLanguage(UiLanguage.ENGLISH));
+                           Map.of(TestJarUtils.MANIFEST_ENTRY, MOD_MANIFEST.formatted(EngineVersion.CURRENT, MOD_WEBSITE).getBytes(StandardCharsets.UTF_8)));
+        new LauncherSettingsFile(install.getLauncherFiles().getSettingsFile()).write(LauncherSettings.DEFAULT.withLanguage(UiLanguage.ENGLISH));
 
         try {
             LauncherFxScenario.run(() -> {
                 Stage stage = new Stage();
-                LauncherNodeRunner runner = new LauncherNodeRunner(install);
-                LauncherWindow window = new LauncherWindow(stage, install, VERSION, documents::add, folders::add, runner, account -> {
+                LauncherWindow window = createWindow(stage, install, documents::add, folders::add, account -> {
                     LauncherSession session = LauncherSession.open(install, account, VERSION, Platform::runLater);
 
                     sessions.add(session);
 
                     return session;
-                }, NO_SOUND, null, createTranslation(install));
+                }, NO_SOUND);
 
                 window.fitDisplay(FIRST_SCALE, new Rectangle2D(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT));
                 LauncherFxScenario.findButton(layRoot(stage), texts.get("accounts.log.in")).fire();
+
                 Assertions.assertTrue(findNavigation(layRoot(stage), texts.get("nav.chat")).isSelected(), "logging in shows the chat");
+
                 findNavigation(layRoot(stage), texts.get("nav.mods")).fire();
 
                 Parent root = layRoot(stage);
@@ -579,7 +546,7 @@ final class LauncherWindowTest {
                 LauncherFxScenario.findButton(root, "Open replays folder").fire();
                 LauncherFxScenario.findButton(root, "Open maps folder").fire();
 
-                Path storage = install.getStorageDirectory(MOD_ID);
+                Path storage = install.getModFiles(MOD_ID).getStorageDirectory();
 
                 Assertions.assertEquals(List.of(install.getModsDirectory(), storage.resolve("replays").resolve("auto"), storage.resolve("maps")),
                                         folders);
@@ -598,18 +565,17 @@ final class LauncherWindowTest {
     void whisper_from_friends_opens_the_chat_tab_on_the_friend_conversation(@TempDir @NotNull Path directory) throws Exception {
         LauncherTexts texts = LauncherTexts.of(UiLanguage.ENGLISH);
         InstallLayout install = InstallLayout.of(directory);
-        AccountStore store = AccountStore.of(install.getBeaconLinkDirectory());
+        AccountStore store = AccountStore.of(install.getBeaconLinkFiles().getDirectory());
         RecordingLauncherSession session = createConnectedSession();
 
         store.create(raynorKey, raynorStamp, PlayerStamp.DEFAULT_DIFFICULTY, RAYNOR_USE_MILLIS);
         session.setFriends(List.of(new FriendView(createCode(2), "Kerrigan#a1b2c3", FriendState.IN_LAUNCHER, null, "", 1, false),
                                    new FriendView(createCode(3), "Zeratul#d4e5f6", FriendState.IN_LAUNCHER, null, "", 1, false)));
-        new LauncherSettingsFile(install.getLauncherSettingsFile()).write(LauncherSettings.DEFAULT.withLanguage(UiLanguage.ENGLISH));
+        new LauncherSettingsFile(install.getLauncherFiles().getSettingsFile()).write(LauncherSettings.DEFAULT.withLanguage(UiLanguage.ENGLISH));
+
         LauncherFxScenario.run(() -> {
             Stage stage = new Stage();
-            LauncherWindow window = new LauncherWindow(stage, install, VERSION, address -> {
-            }, folder -> {
-            }, new LauncherNodeRunner(install), account -> session, NO_SOUND, null, createTranslation(install));
+            LauncherWindow window = createWindow(stage, install, account -> session, NO_SOUND);
 
             window.fitDisplay(FIRST_SCALE, new Rectangle2D(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT));
             LauncherFxScenario.findButton(layRoot(stage), texts.get("accounts.log.in")).fire();
@@ -632,18 +598,17 @@ final class LauncherWindowTest {
         UiLanguage language = UiLanguage.KOREAN;
         LauncherTexts texts = LauncherTexts.of(language);
         InstallLayout install = InstallLayout.of(directory);
-        AccountStore store = AccountStore.of(install.getBeaconLinkDirectory());
+        AccountStore store = AccountStore.of(install.getBeaconLinkFiles().getDirectory());
         RecordingLauncherSession session = createConnectedSession();
         FriendCode kerrigan = createCode(2);
         AtomicInteger sounds = new AtomicInteger();
 
         store.create(raynorKey, raynorStamp, PlayerStamp.DEFAULT_DIFFICULTY, RAYNOR_USE_MILLIS);
-        new LauncherSettingsFile(install.getLauncherSettingsFile()).write(LauncherSettings.DEFAULT.withLanguage(language));
+        new LauncherSettingsFile(install.getLauncherFiles().getSettingsFile()).write(LauncherSettings.DEFAULT.withLanguage(language));
+
         LauncherFxScenario.run(() -> {
             Stage stage = new Stage();
-            LauncherWindow window = new LauncherWindow(stage, install, VERSION, address -> {
-            }, folder -> {
-            }, new LauncherNodeRunner(install), account -> session, sounds::incrementAndGet, null, createTranslation(install));
+            LauncherWindow window = createWindow(stage, install, account -> session, sounds::incrementAndGet);
             List<ChannelView> channels = List.of(new ChannelView(ChannelChat.SHARED_CHANNEL, 2, List.of()), new ChannelView("Ladder", 2, List.of()));
             List<ChatEntryView> entries = new ArrayList<>();
 
@@ -694,16 +659,15 @@ final class LauncherWindowTest {
         LauncherTexts texts = LauncherTexts.of(UiLanguage.ENGLISH);
         String warning = texts.get("notice.network");
         InstallLayout install = InstallLayout.of(directory);
-        AccountStore store = AccountStore.of(install.getBeaconLinkDirectory());
+        AccountStore store = AccountStore.of(install.getBeaconLinkFiles().getDirectory());
         RecordingLauncherSession session = createConnectedSession();
 
         store.create(raynorKey, raynorStamp, PlayerStamp.DEFAULT_DIFFICULTY, RAYNOR_USE_MILLIS);
-        new LauncherSettingsFile(install.getLauncherSettingsFile()).write(LauncherSettings.DEFAULT.withLanguage(UiLanguage.ENGLISH));
+        new LauncherSettingsFile(install.getLauncherFiles().getSettingsFile()).write(LauncherSettings.DEFAULT.withLanguage(UiLanguage.ENGLISH));
+
         LauncherFxScenario.run(() -> {
             Stage stage = new Stage();
-            LauncherWindow window = new LauncherWindow(stage, install, VERSION, address -> {
-            }, folder -> {
-            }, new LauncherNodeRunner(install), account -> session, NO_SOUND, null, createTranslation(install));
+            LauncherWindow window = createWindow(stage, install, account -> session, NO_SOUND);
 
             window.fitDisplay(FIRST_SCALE, new Rectangle2D(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT));
             LauncherFxScenario.findButton(layRoot(stage), texts.get("accounts.log.in")).fire();
@@ -741,16 +705,15 @@ final class LauncherWindowTest {
         LauncherTexts texts = LauncherTexts.of(UiLanguage.ENGLISH);
         String warning = texts.get("notice.firewall");
         InstallLayout install = InstallLayout.of(directory);
-        AccountStore store = AccountStore.of(install.getBeaconLinkDirectory());
+        AccountStore store = AccountStore.of(install.getBeaconLinkFiles().getDirectory());
         RecordingLauncherSession session = createConnectedSession();
 
         store.create(raynorKey, raynorStamp, PlayerStamp.DEFAULT_DIFFICULTY, RAYNOR_USE_MILLIS);
-        new LauncherSettingsFile(install.getLauncherSettingsFile()).write(LauncherSettings.DEFAULT.withLanguage(UiLanguage.ENGLISH));
+        new LauncherSettingsFile(install.getLauncherFiles().getSettingsFile()).write(LauncherSettings.DEFAULT.withLanguage(UiLanguage.ENGLISH));
+
         LauncherFxScenario.run(() -> {
             Stage stage = new Stage();
-            LauncherWindow window = new LauncherWindow(stage, install, VERSION, address -> {
-            }, folder -> {
-            }, new LauncherNodeRunner(install), account -> session, NO_SOUND, null, createTranslation(install));
+            LauncherWindow window = createWindow(stage, install, account -> session, NO_SOUND);
 
             window.fitDisplay(FIRST_SCALE, new Rectangle2D(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT));
             LauncherFxScenario.findButton(layRoot(stage), texts.get("accounts.log.in")).fire();
@@ -792,18 +755,17 @@ final class LauncherWindowTest {
     void settings_switch_mutes_the_chat_sound_and_saves_it(@TempDir @NotNull Path directory) throws Exception {
         LauncherTexts texts = LauncherTexts.of(UiLanguage.ENGLISH);
         InstallLayout install = InstallLayout.of(directory);
-        AccountStore store = AccountStore.of(install.getBeaconLinkDirectory());
-        LauncherSettingsFile settingsFile = new LauncherSettingsFile(install.getLauncherSettingsFile());
+        AccountStore store = AccountStore.of(install.getBeaconLinkFiles().getDirectory());
+        LauncherSettingsFile settingsFile = new LauncherSettingsFile(install.getLauncherFiles().getSettingsFile());
         RecordingLauncherSession session = createConnectedSession();
         AtomicInteger sounds = new AtomicInteger();
 
         store.create(raynorKey, raynorStamp, PlayerStamp.DEFAULT_DIFFICULTY, RAYNOR_USE_MILLIS);
         settingsFile.write(LauncherSettings.DEFAULT.withLanguage(UiLanguage.ENGLISH));
+
         LauncherFxScenario.run(() -> {
             Stage stage = new Stage();
-            LauncherWindow window = new LauncherWindow(stage, install, VERSION, address -> {
-            }, folder -> {
-            }, new LauncherNodeRunner(install), account -> session, sounds::incrementAndGet, null, createTranslation(install));
+            LauncherWindow window = createWindow(stage, install, account -> session, sounds::incrementAndGet);
 
             window.fitDisplay(FIRST_SCALE, new Rectangle2D(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT));
             LauncherFxScenario.findButton(layRoot(stage), texts.get("accounts.log.in")).fire();
@@ -834,17 +796,16 @@ final class LauncherWindowTest {
     void close_request_asks_to_minimize_quit_or_cancel(@TempDir @NotNull Path directory) throws Exception {
         LauncherTexts texts = LauncherTexts.of(UiLanguage.ENGLISH);
         InstallLayout install = InstallLayout.of(directory);
-        AccountStore store = AccountStore.of(install.getBeaconLinkDirectory());
-        LauncherSettingsFile settingsFile = new LauncherSettingsFile(install.getLauncherSettingsFile());
+        AccountStore store = AccountStore.of(install.getBeaconLinkFiles().getDirectory());
+        LauncherSettingsFile settingsFile = new LauncherSettingsFile(install.getLauncherFiles().getSettingsFile());
         RecordingLauncherSession session = createConnectedSession();
 
         store.create(raynorKey, raynorStamp, PlayerStamp.DEFAULT_DIFFICULTY, RAYNOR_USE_MILLIS);
         settingsFile.write(LauncherSettings.DEFAULT.withLanguage(UiLanguage.ENGLISH));
+
         LauncherFxScenario.run(() -> {
             Stage stage = new Stage();
-            LauncherWindow window = new LauncherWindow(stage, install, VERSION, address -> {
-            }, folder -> {
-            }, new LauncherNodeRunner(install), account -> session, NO_SOUND, null, createTranslation(install));
+            LauncherWindow window = createWindow(stage, install, account -> session, NO_SOUND);
 
             window.fitDisplay(FIRST_SCALE, new Rectangle2D(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT));
             LauncherFxScenario.findButton(layRoot(stage), texts.get("accounts.log.in")).fire();

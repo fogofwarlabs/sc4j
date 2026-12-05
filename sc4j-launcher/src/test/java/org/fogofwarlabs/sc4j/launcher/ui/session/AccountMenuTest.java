@@ -7,16 +7,16 @@ import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.control.*;
 import javafx.scene.layout.Region;
-import org.fogofwarlabs.sc4j.beaconlink.client.firewall.FirewallState;
+import org.fogofwarlabs.sc4j.beaconlink.api.LinkConnectivity;
 import org.fogofwarlabs.sc4j.beaconlink.peer.account.Account;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.LinkConnectivity;
+import org.fogofwarlabs.sc4j.install.InstallLayout;
 import org.fogofwarlabs.sc4j.launcher.i18n.LauncherTexts;
 import org.fogofwarlabs.sc4j.launcher.i18n.UiLanguage;
 import org.fogofwarlabs.sc4j.launcher.session.*;
 import org.fogofwarlabs.sc4j.launcher.ui.LauncherFxScenario;
 import org.fogofwarlabs.sc4j.launcher.ui.LauncherShell;
 import org.fogofwarlabs.sc4j.launcher.ui.ThemeUtils;
-import org.fogofwarlabs.sc4j.manifest.install.InstallLayout;
+import org.fogofwarlabs.sc4j.net.nat.firewall.FirewallState;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeAll;
@@ -189,7 +189,7 @@ final class AccountMenuTest {
         Scene scene = new Scene(shell.getRoot(), SCENE_WIDTH, SCENE_HEIGHT);
         Function<String, String> modNames = modId -> modId.equals(GAME_MOD_ID) ? GAME_NAME : modId;
 
-        menu.set(new AccountMenu(shell, texts, taggedName, session, modNames, actions));
+        menu.set(new AccountMenu(shell, texts, modNames, taggedName, session, actions));
         session.setOnChanged(() -> menu.get().update());
         ThemeUtils.apply(scene, texts.getLanguage());
         shell.show(LauncherShell.Section.MODS, new Region());

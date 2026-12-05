@@ -1,12 +1,13 @@
 package org.fogofwarlabs.sc4j.demo.client;
 
-import org.fogofwarlabs.sc4j.engine.client.app.ClientScene;
-import org.fogofwarlabs.sc4j.engine.client.app.SceneClient;
+import org.fogofwarlabs.sc4j.engine.app.ClientScene;
+import org.fogofwarlabs.sc4j.engine.app.SceneClient;
 import org.fogofwarlabs.sc4j.engine.client.cursor.CursorContext;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.text.Font;
-import org.fogofwarlabs.sc4j.engine.content.faction.Faction;
+import org.fogofwarlabs.sc4j.engine.client.ui.Widget;
+import org.fogofwarlabs.sc4j.engine.content.type.Faction;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
@@ -25,8 +26,10 @@ public final class LoadingScene implements ClientScene {
     private static final float HALF = 2;
 
     private final @NotNull DemoClient demo;
+
     private final @NotNull Faction faction;
     private final @NotNull String description;
+
     private final @NotNull ClientScene game;
 
     private boolean drawn;
@@ -41,10 +44,12 @@ public final class LoadingScene implements ClientScene {
      * @param game        the scene of the game, shown next
      */
     public LoadingScene(@NotNull DemoClient demo, @NotNull Faction faction, @NotNull String description, @NotNull ClientScene game) {
-        this.demo        = demo;
+        this.demo = demo;
+
         this.faction     = faction;
         this.description = description;
-        this.game        = game;
+
+        this.game = game;
 
         this.drawn      = false;
         this.handedOver = false;
@@ -58,7 +63,8 @@ public final class LoadingScene implements ClientScene {
     }
 
     /**
-     * Opens the scene: loads what it shows. Called once, before the first {@link #update}.
+     * Opens the scene: loads what it shows. Called each time a switcher switches to the scene or covers a scene with it, before its next
+     * {@link #update}, also while the scene is open: the retained scene that comes back or the current scene switched to again.
      * <p>
      * Shows the arrow cursor; the pictures are read when they are drawn.
      *
@@ -66,7 +72,7 @@ public final class LoadingScene implements ClientScene {
      */
     @Override
     public void open(@NotNull SceneClient context) {
-        this.demo.getSkin().getCursor().update(CursorContext.NORMAL, null);
+        this.demo.getSkin().getCursor().show(CursorContext.NORMAL, null);
     }
 
     /**
@@ -101,7 +107,7 @@ public final class LoadingScene implements ClientScene {
         skin.drawEmblem(surface, this.faction, width / HALF, bandTop - GAP - EMBLEM_SIZE / HALF, EMBLEM_SIZE);
         surface.fillRectangle(0, bandTop, width, BAND_HEIGHT, BAND_COLOR);
         font.draw(surface, this.description, (width - font.measure(this.description)) / HALF, bandTop + (BAND_HEIGHT - font.getLineHeight()) / HALF,
-                  this.demo.getTheme().getTextColor());
+                  this.demo.getTheme().getColor(Widget.TEXT_COLOR));
 
         this.drawn = true;
     }
@@ -118,7 +124,12 @@ public final class LoadingScene implements ClientScene {
     }
 
     /**
-     * Closes the scene: releases what it holds. The pictures belong to the demo's skin.
+     * Closes the scene: releases what it holds. A switcher closes a scene it opened when the scene is left or the switcher closes, and the
+     * retained scene ({@link org.fogofwarlabs.sc4j.engine.client.scene.SceneSwitcher#setRetainedScene}) only when the switcher closes,
+     * also if it never opened it. It closes no other scene it never opened, such as a requested scene it never switched to or a scene that
+     * failed to open.
+     * <p>
+     * The pictures belong to the demo's skin.
      */
     @Override
     public void close() {

@@ -1,62 +1,62 @@
 package org.fogofwarlabs.sc4j.engine.order;
 
+import org.fogofwarlabs.sc4j.base.collection.FrozenSlotTable;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
+import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 
 /**
- * Holds the {@link OrderBehavior} of every order type of one order system: one slot per type of a fixed list of order types, the position of
- * a type in the list being its slot.
+ * Holds the {@link OrderBehavior} of every order type of one order system: one slot per type of a frozen order type registry, the index the
+ * registry gives a type being its slot.
  * <p>
- * An order system creates its registry when the game is created, over the order types of the content (or the mod's own identity list in
- * content order), registers the behaviors before the first frame and then {@link #freeze freezes} it. Registering again before the freeze
- * replaces the behavior of the type. A lookup is an array read and allocates nothing.
+ * An order system creates its registry when the game is created, over the order types of the content (or a registry of the mod's own), registers the
+ * behaviors before the first tick and then {@link #freeze freezes} it. Registering again before the freeze replaces the behavior of the type. A
+ * lookup is an array read and allocates nothing.
  * <p>
  * The index form {@link #find(int)} is the fast path of a dispatcher whose unit stores its current order as the slot of the order type (the
  * content index), as a mod's own order byte does; every other caller names the type.
  *
  * @param <B> the behavior type of the order system
  */
-public final class OrderRegistry<B extends OrderBehavior<?, ?>> {
-    private final @NotNull List<@NotNull OrderType> types;
+public final class OrderRegistry<B extends OrderBehavior<?>> {
+    private final @NotNull TypeRegistry<OrderType> types;
 
-    private final @Nullable Object @NotNull [] behaviors;
-    private boolean frozen;
+    private final @NotNull FrozenSlotTable<B> behaviors;
 
     /**
-     * Creates an empty {@link OrderRegistry} instance over a list of order types.
+     * Creates an {@link OrderRegistry} instance without behaviors over an order type registry.
      *
-     * @param types the order types; the position of a type is its slot, and the list is not copied, so it must not change
+     * @param types the order types, whose indices are the slots
      */
-    public OrderRegistry(@NotNull List<@NotNull OrderType> types) {
+    public OrderRegistry(@NotNull TypeRegistry<OrderType> types) {
         this.types = types;
 
-        this.behaviors = new Object[types.size()];
-        this.frozen    = false;
+        this.behaviors = new FrozenSlotTable<>(types.getCount());
     }
 
     /**
      * @return the order types of the registry in slot order
      */
     public @NotNull List<@NotNull OrderType> getTypes() {
-        return this.types;
+        return this.types.getTypes();
     }
 
     /**
      * @return the number of slots: the number of order types
      */
     public int getCapacity() {
-        return this.behaviors.length;
+        return this.behaviors.getSlotCount();
     }
 
     /**
      * @return {@code true} if the registration has ended, {@code false} otherwise
      */
     public boolean isFrozen() {
-        return this.frozen;
+        return this.behaviors.isFrozen();
     }
 
 
@@ -84,9 +84,9 @@ public final class OrderRegistry<B extends OrderBehavior<?, ?>> {
      * @return the behavior, or {@code null} if the type has none or is not one of the registry's types
      */
     public @Nullable B find(@NotNull OrderType type) {
-        int slot = this.findSlot(type);
+        int slot = this.types.indexOf(type);
 
-        return slot >= 0 ? this.cast(this.behaviors[slot]) : null;
+        return this.behaviors.find(slot);
     }
 
     /**
@@ -96,7 +96,7 @@ public final class OrderRegistry<B extends OrderBehavior<?, ?>> {
      * @return the behavior, or {@code null} if the type has none or the slot is outside the registry
      */
     public @Nullable B find(int slot) {
-        return slot >= 0 && slot < this.behaviors.length ? this.cast(this.behaviors[slot]) : null;
+        return this.behaviors.find(slot);
     }
 
     /**
@@ -108,48 +108,23 @@ public final class OrderRegistry<B extends OrderBehavior<?, ?>> {
      * @throws IllegalStateException    if the registry is frozen
      */
     public void register(@NotNull OrderType type, @NotNull B behavior) {
-        if (this.frozen) {
+        if (this.behaviors.isFrozen()) {
             throw Exceptions.newIllegalStateException("The order registry is frozen; {0} cannot be registered.", type);
         }
 
-        int slot = this.findSlot(type);
+        int slot = this.types.indexOf(type);
 
         if (slot < 0) {
             throw Exceptions.newIllegalArgumentException("The order type {0} is not a type of this registry.", type);
         }
 
-        this.behaviors[slot] = behavior;
+        this.behaviors.set(slot, behavior);
     }
 
     /**
      * Ends the registration; later registrations fail. Freezing again has no effect.
      */
     public void freeze() {
-        this.frozen = true;
-    }
-
-    /**
-     * Returns the slot of a type: its content index when the type sits there, otherwise its position found in the list (a type whose content
-     * registered it elsewhere, or not at all).
-     */
-    private int findSlot(@NotNull OrderType type) {
-        int index = type.getIndex();
-
-        if (index >= 0 && index < this.behaviors.length && this.types.get(index) == type) {
-            return index;
-        }
-
-        for (int slot = 0; slot < this.behaviors.length; slot++) {
-            if (this.types.get(slot) == type) {
-                return slot;
-            }
-        }
-
-        return -1;
-    }
-
-    @SuppressWarnings("unchecked")
-    private @Nullable B cast(@Nullable Object behavior) {
-        return (B) behavior;
+        this.behaviors.freeze();
     }
 }

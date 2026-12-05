@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.base.log.LogLevel;
 import org.fogofwarlabs.sc4j.base.log.Logger;
+import org.fogofwarlabs.sc4j.install.TranslationFiles;
 import org.fogofwarlabs.sc4j.translate.*;
 import org.fogofwarlabs.sc4j.translate.service.model.*;
 import org.jetbrains.annotations.NotNull;
@@ -18,10 +19,9 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
- * Translates with the models of one preset on one worker thread of low priority. Requests wait in a queue, {@link
- * org.fogofwarlabs.sc4j.translate.TranslationPriority#CHAT} before {@link org.fogofwarlabs.sc4j.translate.TranslationPriority#BATCH}, each
- * priority in arrival order. The models are loaded when a request first needs them and closed after the idle time without requests; a
- * model that fails to load is tried again after the idle time.
+ * Translates with the models of one preset on one worker thread of low priority. Requests wait in a queue, {@link TranslationPriority#INTERACTIVE}
+ * before {@link TranslationPriority#BACKGROUND}, each priority in arrival order. The models are loaded when a request first needs them and closed
+ * after the idle time without requests; a model that fails to load is tried again after the idle time.
  * <p>
  * A request is decided in this order: the text runs between the protected spans are what is translated, and a text longer than the
  * limit or without letters in them is skipped; the source language is the top label of the preset's language identifier for the runs; a
@@ -90,24 +90,30 @@ public final class TranslationService implements Translator, AutoCloseable {
     private static final class PendingRequest {
         private final @NotNull TranslationRequest request;
         private final @NotNull CompletableFuture<@NotNull Translation> future;
+
         private final @NotNull List<int @NotNull []> runs;
+
         private final @NotNull Locale source;
         private final @NotNull String sourceCode;
         private final @NotNull String targetCode;
         private final @NotNull String contextId;
+
         private final @Nullable String @NotNull [] translatedRuns;
 
         private PendingRequest(@NotNull TranslationRequest request, @NotNull CompletableFuture<@NotNull Translation> future,
                                @NotNull List<int @NotNull []> runs, @NotNull Locale source, @NotNull String sourceCode, @NotNull String targetCode) {
             TranslationContext context = request.getContext();
 
-            this.request        = request;
-            this.future         = future;
-            this.runs           = runs;
-            this.source         = source;
-            this.sourceCode     = sourceCode;
-            this.targetCode     = targetCode;
-            this.contextId      = context == null ? NO_CONTEXT_ID : context.getId();
+            this.request = request;
+            this.future  = future;
+
+            this.runs = runs;
+
+            this.source     = source;
+            this.sourceCode = sourceCode;
+            this.targetCode = targetCode;
+            this.contextId  = context == null ? NO_CONTEXT_ID : context.getId();
+
             this.translatedRuns = new String[runs.size()];
         }
 
@@ -218,9 +224,11 @@ public final class TranslationService implements Translator, AutoCloseable {
     private final long idleNanos;
 
     private final @NotNull TranslationCache cache;
+
     private final @NotNull PriorityBlockingQueue<@NotNull Task> queue;
     private final @NotNull AtomicLong sequence;
     private final @NotNull Thread worker;
+
     private volatile boolean closed;
 
     /**
@@ -229,20 +237,21 @@ public final class TranslationService implements Translator, AutoCloseable {
     private @Nullable TranslationModel model;
     private @Nullable LanguageIdentifier identifier;
     private boolean identifierLoaded;
+
     private long modelFailedNanos;
     private long identifierFailedNanos;
     private long lastRequestNanos;
 
     /**
-     * Creates a {@link TranslationService} instance for a preset installed in the translation storage, with a disk cache there and the
-     * idle time {@link #IDLE_TIME}, and starts its worker thread. No model is loaded until a request needs it.
+     * Creates a {@link TranslationService} instance for a preset installed in the translation files of an install, with a disk cache there
+     * and the idle time {@link #IDLE_TIME}, and starts its worker thread. No model is loaded until a request needs it.
      *
      * @param preset  the preset
      * @param options the options the preset creates its translation model with
-     * @param storage the translation storage of the install
+     * @param files   the translation files of the install
      */
-    public TranslationService(@NotNull TranslationPreset preset, @NotNull TranslationModelOptions options, @NotNull TranslationStorage storage) {
-        this(preset, options, storage.getPresetFolder(preset), storage.getCacheFolder(), IDLE_TIME);
+    public TranslationService(@NotNull TranslationPreset preset, @NotNull TranslationModelOptions options, @NotNull TranslationFiles files) {
+        this(preset, options, files.getPresetDirectory(preset.getId()), files.getCacheDirectory(), IDLE_TIME);
     }
 
     /**
@@ -261,15 +270,18 @@ public final class TranslationService implements Translator, AutoCloseable {
         this.presetFolder = presetFolder;
         this.idleNanos    = idleTime.toNanos();
 
-        this.cache    = new TranslationCache(cacheFolder);
+        this.cache = new TranslationCache(cacheFolder);
+
         this.queue    = new PriorityBlockingQueue<>(16, Comparator.comparingInt(Task::getOrder).thenComparingLong(task -> task.sequence));
         this.sequence = new AtomicLong();
         this.worker   = new Thread(this::runWorker, WORKER_NAME);
-        this.closed   = false;
 
-        this.model                 = null;
-        this.identifier            = null;
-        this.identifierLoaded      = false;
+        this.closed = false;
+
+        this.model            = null;
+        this.identifier       = null;
+        this.identifierLoaded = false;
+
         this.modelFailedNanos      = 0L;
         this.identifierFailedNanos = 0L;
         this.lastRequestNanos      = System.nanoTime();

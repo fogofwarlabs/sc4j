@@ -2,20 +2,16 @@ package org.fogofwarlabs.sc4j.beaconlink.client;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.log.Logger;
+import org.fogofwarlabs.sc4j.beaconlink.api.ChannelFailure;
+import org.fogofwarlabs.sc4j.beaconlink.api.ChannelState;
+import org.fogofwarlabs.sc4j.beaconlink.api.LinkParticipant;
+import org.fogofwarlabs.sc4j.beaconlink.api.ParticipantChannel;
 import org.fogofwarlabs.sc4j.beaconlink.channel.*;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.identity.IdentityKey;
-import org.fogofwarlabs.sc4j.beaconlink.protocol.message.Envelope;
-import org.fogofwarlabs.sc4j.beaconlink.protocol.message.ResultMessage;
-import org.fogofwarlabs.sc4j.beaconlink.protocol.message.ResultStatus;
-import org.fogofwarlabs.sc4j.beaconlink.protocol.message.SignalMessage;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.room.ModFingerprint;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.wire.WireReader;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.wire.WireWriter;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.ChannelFailure;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.ChannelState;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.LinkParticipant;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.ParticipantChannel;
-import org.fogofwarlabs.sc4j.engine.net.lobby.JoinRefusal;
+import org.fogofwarlabs.sc4j.net.discovery.JoinRefusal;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -28,27 +24,26 @@ import java.util.*;
  * account. The initiator (the participant with the lower key, of one account the lower connection number, or the participant that joins a
  * room of the other) sends a {@link ChannelOffer} through every registered node, again after the handshake resend time, until the answer
  * arrives; the other participant waits for the offer and answers through the node it came through (a room's host first checks the join and
- * may refuse it with a {@link ChannelRefusal}). Offer and answer carry each side's ephemeral X25519 key inside node signals signed by the
- * side's identity key, and both sides derive the per-direction ChaCha20-Poly1305 keys from them ({@link ChannelKeys}); every channel datagram
- * is sealed ({@link ChannelCipher}), and one that does not open is dropped.
+ * may refuse it with a {@link ChannelRefusal}); {@link ChannelHandshake} sends these signals. Offer and answer carry each side's ephemeral
+ * X25519 key inside node signals signed by the side's identity key, and both sides derive the per-direction ChaCha20-Poly1305 keys from them
+ * ({@link ChannelKeys}); every channel datagram is sealed ({@link ChannelCipher}), and one that does not open is dropped.
  * <p>
  * Both sides then punch: from a common start time (the responder after the punch delay, the initiator after the punch delay less half the
  * measured signal round trip), each sends a probe to every address candidate of the other and to every address a probe of the other came
  * from, every probe interval, on the client's one socket. A probe is acknowledged on the path it came from; the first acknowledgement opens
  * the channel on that path.
  * <p>
- * Without a direct path after the punch time, the channel looks for a relay: it asks every participant it has a direct open channel to
- * whether that participant has a direct open channel to the other side, and takes the one with the lowest sum of the two measured delays.
- * Through the relay it sends its sealed datagrams inside relay frames of its own channel to the relay; the relay passes them on inside its
- * channel to the other side and cannot open them. Probes through the relay open the channel as before. Without any relay the channel fails
- * with {@link ChannelFailure#PAIR_CANNOT_CONNECT}; nodes never relay. When the relay's channel closes, the channel looks for another relay
- * and fails the same way if there is none; its state stays open meanwhile.
+ * Without a direct path after the punch time, the channel looks for a relay ({@link RelaySearch}). Through the relay it sends its sealed
+ * datagrams inside relay frames of its own channel to the relay; the relay passes them on inside its channel to the other side and cannot open
+ * them. Probes through the relay open the channel as before. Without any relay the channel fails with
+ * {@link ChannelFailure#PAIR_CANNOT_CONNECT}; nodes never relay. When the relay's channel closes, the channel looks for another relay and fails
+ * the same way if there is none; its state stays open meanwhile.
  * <p>
  * An open channel pings the other side every keepalive interval (which keeps the NAT mappings open and measures the delay) and fails with
  * {@link ChannelFailure#CONNECTION_LOST} when nothing authenticated arrived for the idle time. A newer authenticated datagram from another
  * address moves the direct path there (a NAT that mapped the other side anew). Closing sends a close frame.
  */
-final class PeerChannel implements ParticipantChannel, RequestOwner {
+final class PeerChannel implements ParticipantChannel {
     /**
      * The time between two sends of an unanswered offer, in milliseconds.
      */
@@ -97,7 +92,6 @@ final class PeerChannel implements ParticipantChannel, RequestOwner {
     private static final int TIME_LENGTH = Long.BYTES;
     private static final int RELAY_STATUS_LENGTH = LinkParticipant.LENGTH + 1 + Integer.BYTES;
     private static final long HALF = 2L;
-    private static final long NO_RELAY_DELAY = Long.MAX_VALUE;
     /**
      * The signal time of a channel that took no signal of the other participant yet: every signal is newer.
      */
@@ -143,50 +137,40 @@ final class PeerChannel implements ParticipantChannel, RequestOwner {
     private final @NotNull IdentityKey peer;
     private final long peerConnection;
     private final @NotNull LinkParticipant participant;
+
     private final long receiveNumber;
     private final @NotNull EphemeralKeyPair ephemeral;
 
-    private long roomNumber;
-    private @Nullable ModFingerprint joinIdentity;
-    private byte @Nullable [] joinProof;
+    private final @NotNull ChannelHandshake handshake;
+    private final @NotNull RelaySearch relays;
+
     private @Nullable ClientHostedRoom room;
 
     private @NotNull Phase phase;
     private boolean opened;
     private @Nullable ChannelFailure failure;
     private @Nullable JoinRefusal joinRefusal;
+
     private long remoteReceiveNumber;
     /**
      * The signed time of the other participant's offer or answer the channel took, or {@link #NO_SIGNAL_MILLIS}.
      */
     private long remoteSignalMillis;
     private @Nullable ChannelCipher cipher;
+
     private final @NotNull Set<@NotNull InetSocketAddress> probeTargets;
     private @Nullable InetSocketAddress directAddress;
     private @Nullable PeerChannel relay;
-    private int remoteCandidateCount;
-    private boolean mappedCandidateSent;
-
-    private int offersLeft;
-    private long nextOfferMillis;
-    private long offerSentMillis;
-    private boolean delivered;
-    private @Nullable ChannelAnswer answer;
-    private long awaitEndMillis;
 
     private long punchStartMillis;
     private long punchEndMillis;
     private long nextProbeMillis;
-    private long relaySearchEndMillis;
-    private @Nullable PeerChannel bestRelay;
-    private long bestRelayDelayMillis;
 
     private final @NotNull Deque<byte @NotNull []> payloads;
+
     private long lastReceivedMillis;
     private long nextPingMillis;
     private long delayMillis;
-
-    private final @NotNull Map<@NotNull LinkParticipant, @NotNull RelayBudget> relayBudgets;
 
     /**
      * Creates a {@link PeerChannel} instance: an initiator sends its first offer with the next maintenance, a responder waits for the offer.
@@ -204,47 +188,37 @@ final class PeerChannel implements ParticipantChannel, RequestOwner {
         this.peer           = IdentityKey.of(participant.getPlayer().getKey());
         this.peerConnection = participant.getConnection();
         this.participant    = participant;
-        this.receiveNumber  = receiveNumber;
-        this.ephemeral      = ephemeral;
 
-        this.roomNumber   = ChannelOffer.NO_ROOM;
-        this.joinIdentity = null;
-        this.joinProof    = null;
-        this.room         = null;
+        this.receiveNumber = receiveNumber;
+        this.ephemeral     = ephemeral;
 
-        this.phase                = initiator ? Phase.OFFERING : Phase.AWAITING_OFFER;
-        this.opened               = false;
-        this.failure              = null;
-        this.joinRefusal          = null;
-        this.remoteReceiveNumber  = 0L;
-        this.remoteSignalMillis   = NO_SIGNAL_MILLIS;
-        this.cipher               = null;
-        this.probeTargets         = new LinkedHashSet<>();
-        this.directAddress        = null;
-        this.relay                = null;
-        this.remoteCandidateCount = 0;
-        this.mappedCandidateSent  = false;
+        this.handshake = new ChannelHandshake(client, this.peer, this.peerConnection, receiveNumber, ephemeral, nowMillis);
+        this.relays    = new RelaySearch(nowMillis);
 
-        this.offersLeft      = HANDSHAKE_ATTEMPTS;
-        this.nextOfferMillis = nowMillis;
-        this.offerSentMillis = nowMillis;
-        this.delivered       = false;
-        this.answer          = null;
-        this.awaitEndMillis  = nowMillis + HANDSHAKE_RESEND_MILLIS * (HANDSHAKE_ATTEMPTS + 1);
+        this.room = null;
 
-        this.punchStartMillis     = nowMillis;
-        this.punchEndMillis       = nowMillis;
-        this.nextProbeMillis      = nowMillis;
-        this.relaySearchEndMillis = nowMillis;
-        this.bestRelay            = null;
-        this.bestRelayDelayMillis = NO_RELAY_DELAY;
+        this.phase       = initiator ? Phase.OFFERING : Phase.AWAITING_OFFER;
+        this.opened      = false;
+        this.failure     = null;
+        this.joinRefusal = null;
 
-        this.payloads           = new ArrayDeque<>();
+        this.remoteReceiveNumber = 0L;
+        this.remoteSignalMillis  = NO_SIGNAL_MILLIS;
+        this.cipher              = null;
+
+        this.probeTargets  = new LinkedHashSet<>();
+        this.directAddress = null;
+        this.relay         = null;
+
+        this.punchStartMillis = nowMillis;
+        this.punchEndMillis   = nowMillis;
+        this.nextProbeMillis  = nowMillis;
+
+        this.payloads = new ArrayDeque<>();
+
         this.lastReceivedMillis = nowMillis;
         this.nextPingMillis     = nowMillis;
         this.delayMillis        = UNKNOWN_DELAY;
-
-        this.relayBudgets = new HashMap<>();
     }
 
     /**
@@ -305,15 +279,12 @@ final class PeerChannel implements ParticipantChannel, RequestOwner {
      * carries the proof of the password, made with this side's ephemeral key and the room's join key ({@link JoinProofUtils}).
      *
      * @param roomNumber the room number
-     * @param identity   this side's mod identity in its wire form
+     * @param identity   this side's session identity in its wire form
      * @param joinKey    the private room's join key, or {@code null} for a public room
      * @param password   the password of a private room
      */
     void setJoin(long roomNumber, @NotNull ModFingerprint identity, byte @Nullable [] joinKey, @NotNull String password) {
-        this.roomNumber   = roomNumber;
-        this.joinIdentity = identity;
-        this.joinProof    = joinKey == null ? null
-                                            : JoinProofUtils.create(this.ephemeral, joinKey, this.peer, roomNumber, this.client.getKey(), password);
+        this.handshake.setJoin(roomNumber, identity, joinKey, password);
     }
 
     /**
@@ -383,7 +354,7 @@ final class PeerChannel implements ParticipantChannel, RequestOwner {
      * @return {@code true} if the datagram may be passed on, {@code false} otherwise (it is dropped)
      */
     boolean takeRelayBudget(@NotNull LinkParticipant target, long nowMillis) {
-        return this.relayBudgets.computeIfAbsent(target, key -> new RelayBudget(nowMillis)).take(nowMillis);
+        return this.relays.takeBudget(target, nowMillis);
     }
 
     /**
@@ -454,12 +425,11 @@ final class PeerChannel implements ParticipantChannel, RequestOwner {
         this.remoteReceiveNumber = offer.getReceiveNumber();
         this.remoteSignalMillis  = signalMillis;
         this.cipher              = new ChannelCipher(keys, offer.getReceiveNumber());
-        this.answer              = new ChannelAnswer(this.client.getConnection(), offer.getReceiveNumber(), this.receiveNumber,
-                                                     this.ephemeral.getPublicKey(), this.listCandidates());
 
+        this.handshake.createAnswer(offer.getReceiveNumber());
         this.addProbeTargets(offer.getCandidates());
-        this.remoteCandidateCount = offer.getCandidates().size();
-        this.sendAnswer(node);
+        this.handshake.noteRemoteCandidates(offer.getCandidates());
+        this.handshake.sendAnswer(node);
         this.startPunching(nowMillis + PUNCH_DELAY_MILLIS);
 
         return true;
@@ -473,12 +443,12 @@ final class PeerChannel implements ParticipantChannel, RequestOwner {
      * @return {@code true} if the offer is the one this channel answered, {@code false} otherwise (it belongs to another channel)
      */
     boolean repeatAnswer(@NotNull ChannelOffer offer, @NotNull NodeSession node) {
-        if (this.answer == null || offer.getReceiveNumber() != this.remoteReceiveNumber) {
+        if (!this.handshake.hasAnswer() || offer.getReceiveNumber() != this.remoteReceiveNumber) {
             return false;
         }
 
         if (!this.opened) {
-            this.sendAnswer(node);
+            this.handshake.sendAnswer(node);
         }
 
         return true;
@@ -508,10 +478,10 @@ final class PeerChannel implements ParticipantChannel, RequestOwner {
         this.remoteSignalMillis  = signalMillis;
         this.cipher              = new ChannelCipher(keys, answer.getReceiveNumber());
 
-        this.client.cancelRequests(this);
+        this.client.getRequests().cancel(this.handshake);
         this.addProbeTargets(answer.getCandidates());
-        this.remoteCandidateCount = answer.getCandidates().size();
-        this.startPunching(nowMillis + Math.max(0L, PUNCH_DELAY_MILLIS - (nowMillis - this.offerSentMillis) / HALF));
+        this.handshake.noteRemoteCandidates(answer.getCandidates());
+        this.startPunching(nowMillis + Math.max(0L, PUNCH_DELAY_MILLIS - (nowMillis - this.handshake.getOfferSentMillis()) / HALF));
 
         return true;
     }
@@ -523,7 +493,7 @@ final class PeerChannel implements ParticipantChannel, RequestOwner {
      * @return {@code true} if the refusal belongs to this channel's join offer, {@code false} otherwise
      */
     boolean acceptRefusal(@NotNull ChannelRefusal refusal) {
-        if (this.phase != Phase.OFFERING || this.joinIdentity == null || refusal.getOfferNumber() != this.receiveNumber) {
+        if (this.phase != Phase.OFFERING || !this.handshake.isJoin() || refusal.getOfferNumber() != this.receiveNumber) {
             return false;
         }
 
@@ -582,11 +552,8 @@ final class PeerChannel implements ParticipantChannel, RequestOwner {
      * @param relayDelay the delay the relay measured to the other side, in milliseconds
      */
     void offerRelay(@NotNull PeerChannel candidate, long relayDelay) {
-        long total = candidate.delayMillis + relayDelay;
-
-        if (this.phase == Phase.SEARCHING_RELAY && candidate.isDirectlyOpen() && total < this.bestRelayDelayMillis) {
-            this.bestRelay            = candidate;
-            this.bestRelayDelayMillis = total;
+        if (this.phase == Phase.SEARCHING_RELAY && candidate.isDirectlyOpen()) {
+            this.relays.offer(candidate, candidate.delayMillis + relayDelay);
         }
     }
 
@@ -597,10 +564,7 @@ final class PeerChannel implements ParticipantChannel, RequestOwner {
      * @param nowMillis the protocol clock time
      */
     void onChannelClosed(@NotNull PeerChannel closed, long nowMillis) {
-        if (this.bestRelay == closed) {
-            this.bestRelay            = null;
-            this.bestRelayDelayMillis = NO_RELAY_DELAY;
-        }
+        this.relays.forget(closed);
 
         if (this.relay == closed) {
             this.relay = null;
@@ -621,16 +585,16 @@ final class PeerChannel implements ParticipantChannel, RequestOwner {
     void maintain(long nowMillis) {
         switch (this.phase) {
             case OFFERING -> {
-                if (nowMillis >= this.nextOfferMillis) {
-                    if (this.offersLeft == 0) {
-                        this.fail(this.delivered ? ChannelFailure.NO_ANSWER : ChannelFailure.PEER_NOT_FOUND);
+                if (this.handshake.isOfferDue(nowMillis)) {
+                    if (!this.handshake.hasOffersLeft()) {
+                        this.fail(this.handshake.isDelivered() ? ChannelFailure.NO_ANSWER : ChannelFailure.PEER_NOT_FOUND);
                     } else {
-                        this.sendOffers(nowMillis);
+                        this.handshake.sendOffers(nowMillis);
                     }
                 }
             }
             case AWAITING_OFFER -> {
-                if (nowMillis >= this.awaitEndMillis) {
+                if (nowMillis >= this.handshake.getAwaitEndMillis()) {
                     this.fail(ChannelFailure.NO_ANSWER);
                 }
             }
@@ -646,9 +610,9 @@ final class PeerChannel implements ParticipantChannel, RequestOwner {
                 }
             }
             case SEARCHING_RELAY -> {
-                PeerChannel chosen = this.bestRelay;
+                PeerChannel chosen = this.relays.getBest();
 
-                if (nowMillis < this.relaySearchEndMillis) {
+                if (!this.relays.isOver(nowMillis)) {
                     return;
                 }
 
@@ -656,7 +620,7 @@ final class PeerChannel implements ParticipantChannel, RequestOwner {
                     this.fail(ChannelFailure.PAIR_CANNOT_CONNECT);
                 } else {
                     LOGGER.info("BEACON.LINK: channel to {0} tries the relay {1} ({2} ms)", this.participant, chosen.participant,
-                                this.bestRelayDelayMillis);
+                                this.relays.getBestDelayMillis());
                     this.startRelayProbing(chosen, nowMillis);
                 }
             }
@@ -701,33 +665,6 @@ final class PeerChannel implements ParticipantChannel, RequestOwner {
         return this.sendFrame(frame, target, through);
     }
 
-    /**
-     * Called when a node answered a request: the reply came from the node's address, with the node's key, inside the replay window and with
-     * a valid signature.
-     *
-     * @param node      the node
-     * @param reply     the reply; its request number is the request's
-     * @param nowMillis the protocol clock time
-     */
-    @Override
-    public void onReply(@NotNull NodeSession node, @NotNull Envelope reply, long nowMillis) {
-        if (reply.getBody() instanceof ResultMessage result && result.getStatus() == ResultStatus.DELIVERED) {
-            this.delivered = true;
-        }
-    }
-
-    /**
-     * Called when a node did not answer a request after every attempt, or answered with another key than the expected one.
-     *
-     * @param node          the node
-     * @param requestNumber the request number
-     * @param nowMillis     the protocol clock time
-     */
-    @Override
-    public void onNoAnswer(@NotNull NodeSession node, long requestNumber, long nowMillis) {
-        // The offer is sent again after the handshake resend time; the timeout decides.
-    }
-
     private @Nullable ChannelFrame open(byte @NotNull [] data, int offset, int length) {
         ChannelCipher current = this.cipher;
 
@@ -757,7 +694,7 @@ final class PeerChannel implements ParticipantChannel, RequestOwner {
             case PONG -> this.measureDelay(frame, nowMillis);
             case CLOSE -> this.fail(ChannelFailure.CLOSED_BY_PEER);
             case RELAY_QUERY, RELAY_STATUS, RELAY_FORWARD, RELAY_DELIVER -> {
-                return via == null && this.isDirectlyOpen() && this.client.handleRelayFrame(this, frame, nowMillis);
+                return via == null && this.isDirectlyOpen() && this.client.getChannels().handleRelayFrame(this, frame, nowMillis);
             }
         }
 
@@ -802,11 +739,10 @@ final class PeerChannel implements ParticipantChannel, RequestOwner {
     }
 
     private void startRelaySearch(long nowMillis) {
-        List<PeerChannel> candidates = this.client.findRelayCandidates(this);
+        List<PeerChannel> candidates = this.client.getChannels().findRelayCandidates(this);
 
-        this.relay                = null;
-        this.bestRelay            = null;
-        this.bestRelayDelayMillis = NO_RELAY_DELAY;
+        this.relay = null;
+        this.relays.clear();
 
         if (candidates.isEmpty()) {
             this.fail(ChannelFailure.PAIR_CANNOT_CONNECT);
@@ -814,14 +750,8 @@ final class PeerChannel implements ParticipantChannel, RequestOwner {
             return;
         }
 
-        byte[] body = this.participant.getBytes();
-
-        for (PeerChannel candidate : candidates) {
-            candidate.sendOnPath(new ChannelFrame(ChannelFrameType.RELAY_QUERY, body));
-        }
-
-        this.phase                = Phase.SEARCHING_RELAY;
-        this.relaySearchEndMillis = nowMillis + RELAY_SEARCH_MILLIS;
+        this.relays.start(candidates, this.participant, nowMillis);
+        this.phase = Phase.SEARCHING_RELAY;
     }
 
     private void startRelayProbing(@NotNull PeerChannel through, long nowMillis) {
@@ -870,42 +800,6 @@ final class PeerChannel implements ParticipantChannel, RequestOwner {
         }
     }
 
-    private void sendOffers(long nowMillis) {
-        ChannelOffer offer = new ChannelOffer(this.client.getConnection(), this.receiveNumber, this.ephemeral.getPublicKey(), this.roomNumber,
-                                              this.joinIdentity, this.joinProof, this.listCandidates());
-        byte[] payload = offer.write();
-
-        for (NodeSession node : this.client.getNodeSessions()) {
-            if (node.isRegistered()) {
-                this.client.sendRequest(node, new SignalMessage(this.peer, this.peerConnection, payload), false, this);
-            }
-        }
-
-        this.offersLeft--;
-        this.nextOfferMillis = nowMillis + HANDSHAKE_RESEND_MILLIS;
-        this.offerSentMillis = nowMillis;
-    }
-
-    /**
-     * Lists the session's address candidates for an offer or an answer, and notes whether they hold the session's mapped address.
-     */
-    private @NotNull List<@NotNull InetSocketAddress> listCandidates() {
-        List<InetSocketAddress> candidates = this.client.getCandidates();
-        InetSocketAddress mapped = this.client.getMappedAddress();
-
-        this.mappedCandidateSent |= mapped != null && candidates.contains(mapped);
-
-        return candidates;
-    }
-
-    private void sendAnswer(@NotNull NodeSession node) {
-        ChannelAnswer current = this.answer;
-
-        if (current != null && node.isRegistered()) {
-            this.client.sendRequest(node, new SignalMessage(this.peer, this.peerConnection, current.write()), false, this);
-        }
-    }
-
     private void startPunching(long startMillis) {
         this.phase            = Phase.PUNCHING;
         this.punchStartMillis = startMillis;
@@ -935,13 +829,12 @@ final class PeerChannel implements ParticipantChannel, RequestOwner {
             return true;
         }
 
-        return through != null && through.sendOnPath(BeaconLinkClient.createRelayFrame(ChannelFrameType.RELAY_FORWARD, this.participant, datagram));
+        return through != null && through.sendOnPath(ClientChannels.createRelayFrame(ChannelFrameType.RELAY_FORWARD, this.participant, datagram));
     }
 
     private void fail(@NotNull ChannelFailure reason) {
         if (reason == ChannelFailure.PAIR_CANNOT_CONNECT) {
-            LOGGER.info("BEACON.LINK: channel to {0} failed: {1} ({2} candidates of the other, own mapped address {3})", this.participant, reason,
-                        this.remoteCandidateCount, this.mappedCandidateSent ? "sent" : "none");
+            LOGGER.info("BEACON.LINK: channel to {0} failed: {1} ({2})", this.participant, reason, this.handshake.describeCandidates());
         } else {
             LOGGER.info("BEACON.LINK: channel to {0} failed: {1}", this.participant, reason);
         }
@@ -953,8 +846,9 @@ final class PeerChannel implements ParticipantChannel, RequestOwner {
     private void finish() {
         this.phase = Phase.CLOSED;
         this.relay = null;
-        this.client.cancelRequests(this);
-        this.client.onChannelClosed(this);
+
+        this.client.getRequests().cancel(this.handshake);
+        this.client.getChannels().onChannelClosed(this);
     }
 
     /**

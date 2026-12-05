@@ -3,24 +3,27 @@ package org.fogofwarlabs.sc4j.demo.client;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.demo.game.DemoGames;
-import org.fogofwarlabs.sc4j.engine.client.app.ClientScene;
-import org.fogofwarlabs.sc4j.engine.client.app.SceneClient;
+import org.fogofwarlabs.sc4j.engine.app.ClientScene;
+import org.fogofwarlabs.sc4j.engine.app.FrameContext;
+import org.fogofwarlabs.sc4j.engine.app.SceneClient;
 import org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommand;
-import org.fogofwarlabs.sc4j.engine.client.game.GameSession;
-import org.fogofwarlabs.sc4j.engine.client.game.GameSessionFactory;
-import org.fogofwarlabs.sc4j.engine.client.game.GameTimeUtils;
+import org.fogofwarlabs.sc4j.engine.client.game.SessionCommands;
 import org.fogofwarlabs.sc4j.engine.client.hud.ReplayPanel;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
-import org.fogofwarlabs.sc4j.engine.content.faction.Faction;
+import org.fogofwarlabs.sc4j.engine.content.type.Faction;
+import org.fogofwarlabs.sc4j.engine.file.GameFileFormat;
+import org.fogofwarlabs.sc4j.engine.file.GameFileSummary;
+import org.fogofwarlabs.sc4j.engine.file.GamePlayback;
 import org.fogofwarlabs.sc4j.engine.game.Game;
+import org.fogofwarlabs.sc4j.engine.game.GameTimeUtils;
 import org.fogofwarlabs.sc4j.engine.game.PlayerSlot;
+import org.fogofwarlabs.sc4j.engine.game.TickRate;
 import org.fogofwarlabs.sc4j.engine.map.MapModel;
 import org.fogofwarlabs.sc4j.engine.player.Player;
-import org.fogofwarlabs.sc4j.engine.replay.EngineReplay;
-import org.fogofwarlabs.sc4j.engine.replay.ReplayController;
-import org.fogofwarlabs.sc4j.engine.replay.ReplaySummary;
-import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshot;
+import org.fogofwarlabs.sc4j.engine.session.GameSession;
+import org.fogofwarlabs.sc4j.engine.session.ReplayPlayer;
+import org.fogofwarlabs.sc4j.engine.session.SessionFactory;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -29,34 +32,24 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
-import java.util.TreeMap;
 
 /**
- * Plays a replay of the engine format back on the {@link DemoGameScreen}: the replay's game in a replay session without local player (every
- * unit shown), at a speed of up to {@value #MAXIMUM_SPEED} times normal, pausable and seekable. A seek forward runs the game loops at once; a
- * seek back restores the nearest state snapshot taken while playing (one every {@value #SNAPSHOT_INTERVAL} game loops) and plays on from
- * there with a new replay controller in a new replay session of the same game (the screen keeps showing the game through its view). The
- * console's queue region holds the engine {@link ReplayPanel}: the game time reached and the replay's game time, the speed, a bar to seek
- * and buttons to pause, change the speed and follow the next player; the top bar shows the followed player's resources and supply, named by
- * its faction. The status line names the checkpoints the playback missed.
+ * Plays a replay back on the {@link DemoGameScreen} through the replay format of the run that recognizes it ({@link GameFileFormat#find},
+ * {@link GameFileFormat#readPlayback}): the replay's game in a replay session without local player (every unit shown), driven by the engine
+ * {@link ReplayPlayer} of the playback ({@link GamePlayback#createPlayer}) at the speed steps of its pacer, pausable and seekable; the player
+ * keeps a state snapshot every {@value #SNAPSHOT_INTERVAL} ticks for the seeks back. The console's queue region holds the engine
+ * {@link ReplayPanel}: the game time reached and the replay's end time, the speed, a bar to seek and buttons to pause, change the speed and
+ * follow the next player; the top bar shows the followed player's resources and supply, named by its faction. The status line names the
+ * checkpoints the playback missed.
  * <p>
- * Slash commands, besides the camera commands: {@code /speed}, {@code /pause}, {@code /resume}, {@code /seek} (a game time) and {@code /leave}
- * (return to the main menu); {@code /help} lists them all.
+ * Slash commands, besides the camera commands: the engine session commands ({@link SessionCommands}: {@code /speed}, {@code /pause},
+ * {@code /resume}, {@code /leave}) and {@code /seek} (a game time); {@code /help} lists them all.
  */
-public final class ReplayViewerScene implements ClientScene, ReplayPanel.Playback {
+public final class ReplayViewerScene implements ClientScene, ReplayPanel.Viewer {
     /**
-     * The game loops between two state snapshots of the playback.
+     * The ticks between two state snapshots of the playback.
      */
     public static final int SNAPSHOT_INTERVAL = 1000;
-    /**
-     * The highest playback speed.
-     */
-    public static final int MAXIMUM_SPEED = 16;
-    /**
-     * The playback speeds {@code /speed} takes.
-     */
-    public static final @NotNull List<@NotNull Integer> SPEEDS = List.of(1, 2, 4, 8, MAXIMUM_SPEED);
     /**
      * The width of the replay panel's region in the console in logical units.
      */
@@ -66,23 +59,16 @@ public final class ReplayViewerScene implements ClientScene, ReplayPanel.Playbac
 
     private final @NotNull DemoClient demo;
     private final @NotNull MainMenuScene menu;
+
     private final @NotNull Path file;
 
-    private @Nullable EngineReplay replay;
-    private @Nullable Game game;
-    private @Nullable GameSessionFactory sessions;
-    private @Nullable GameSession session;
-    private @Nullable ReplayController controller;
+    private @Nullable ReplayPlayer player;
     private @Nullable DemoGameScreen screen;
 
-    private final @NotNull TreeMap<@NotNull Long, @NotNull StateSnapshot> snapshots;
     private final @NotNull List<@NotNull Player> players;
     private int viewedPlayer;
 
     private long lastTime;
-    private long pendingMilliseconds;
-    private int speed;
-    private boolean paused;
 
     /**
      * Creates a {@link ReplayViewerScene} instance; it reads the replay when it opens.
@@ -94,67 +80,30 @@ public final class ReplayViewerScene implements ClientScene, ReplayPanel.Playbac
     public ReplayViewerScene(@NotNull DemoClient demo, @NotNull MainMenuScene menu, @NotNull Path file) {
         this.demo = demo;
         this.menu = menu;
+
         this.file = file;
 
-        this.replay     = null;
-        this.game       = null;
-        this.sessions   = null;
-        this.session    = null;
-        this.controller = null;
-        this.screen     = null;
+        this.player = null;
+        this.screen = null;
 
-        this.snapshots    = new TreeMap<>();
         this.players      = new ArrayList<>();
         this.viewedPlayer = 0;
 
-        this.lastTime            = -1;
-        this.pendingMilliseconds = 0;
-        this.speed               = 1;
-        this.paused              = false;
+        this.lastTime = -1;
     }
 
     /**
-     * @return the game loop the playback reached
+     * @return the player of the replay
      * @throws IllegalStateException if the scene is not open
      */
-    @Override
-    public long getLoop() {
-        return this.requireController().getLoop();
-    }
+    public @NotNull ReplayPlayer getPlayer() {
+        ReplayPlayer current = this.player;
 
-    /**
-     * @return the game loops of the replay
-     * @throws IllegalStateException if the scene is not open
-     */
-    @Override
-    public long getLoopCount() {
-        return this.requireReplay().getLoopCount();
-    }
+        if (current == null) {
+            throw Exceptions.newIllegalStateException("The replay viewer is not open.");
+        }
 
-    /**
-     * @return how many game loops play in the time of one at normal speed, one of {@link #SPEEDS}
-     */
-    @Override
-    public int getSpeed() {
-        return this.speed;
-    }
-
-    /**
-     * @return {@code true} if the playback is paused, {@code false} otherwise
-     */
-    @Override
-    public boolean isPaused() {
-        return this.paused;
-    }
-
-    /**
-     * Pauses or resumes the playback.
-     *
-     * @param paused whether the playback pauses
-     */
-    @Override
-    public void setPaused(boolean paused) {
-        this.paused = paused;
+        return current;
     }
 
     /**
@@ -166,7 +115,7 @@ public final class ReplayViewerScene implements ClientScene, ReplayPanel.Playbac
             return "";
         }
 
-        Faction faction = this.requireScreen().getView().getFaction(this.players.get(this.viewedPlayer));
+        Faction faction = this.requireScreen().getView().getPlayerView(this.players.get(this.viewedPlayer)).getFaction();
 
         return faction != null ? DemoClient.getName(faction) : this.players.get(this.viewedPlayer).toString();
     }
@@ -179,49 +128,57 @@ public final class ReplayViewerScene implements ClientScene, ReplayPanel.Playbac
     }
 
     /**
-     * Opens the scene: loads what it shows. Called once, before the first {@link #update}.
+     * Returns what the scene shows, which chooses the frame limit of the run's engine settings while it is current.
+     *
+     * @return {@link FrameContext#GAME}: the scene shows a replay
+     */
+    @Override
+    public @NotNull FrameContext getFrameContext() {
+        return FrameContext.GAME;
+    }
+
+    /**
+     * Opens the scene: loads what it shows. Called each time a switcher switches to the scene or covers a scene with it, before its next
+     * {@link #update}, also while the scene is open: the retained scene that comes back or the current scene switched to again.
      * <p>
-     * Reads the replay, creates its game in a replay session and the screen with the playback commands, and plays the game music.
+     * Reads the replay through the replay format that recognizes it, creates its player at the replay's start of a new game in a replay
+     * session, the screen with the playback commands, and plays the game music.
      *
      * @param context the client's shared services
-     * @throws IOException if the replay or the map's tileset cannot be read, or the demo has no map of the replay
+     * @throws IOException if the replay or the map's tileset cannot be read, the run has no replay format that plays it, the demo has no map of the replay or its start does not restore
      */
     @Override
     public void open(@NotNull SceneClient context) throws IOException {
-        EngineReplay read = this.demo.getReplayFormat().read(Files.readAllBytes(this.file));
-        Game created;
+        GamePlayback read = this.readPlayback(context);
+        ReplayPlayer playing;
         MapModel map;
 
         try {
-            created = this.demo.getGames().createGame(read.getSetup());
             map     = this.demo.getMaps().require(read.getSetup());
+            playing = read.createPlayer(this.demo.getGames()::createGame, SNAPSHOT_INTERVAL);
         } catch (IllegalArgumentException exception) {
             throw Exceptions.newIOException(exception, "The replay {0} is of a map the demo does not have.", this.file);
         }
 
-        GameSessionFactory factory = DemoClient.createSessionFactory(this.demo.getContent(), created, map);
-        ReplayController started = read.createController(null);
-        GameSession session = factory.createReplay(created, List.of(started));
+        Game created = playing.getSimulation().getGame();
+        GameSession session = SessionFactory.createReplay(playing, this.demo.getGames().getCommands());
         DemoGameScreen shown = new DemoGameScreen(this.demo, session, map, created.getPlayer(DemoGames.FIRST_SLOT));
 
-        this.replay     = read;
-        this.game       = created;
-        this.sessions   = factory;
-        this.session    = session;
-        this.controller = started;
-        this.screen     = shown;
+        this.player = playing;
+        this.screen = shown;
 
         this.players.clear();
 
-        for (PlayerSlot slot : ReplaySummary.findPlayingSlots(read.getSetup().getPlayers())) {
+        for (PlayerSlot slot : GameFileSummary.findPlayingSlots(read.getSetup().getPlayers())) {
             this.players.add(created.getPlayer(slot.getSlotIndex()));
         }
 
         this.viewedPlayer = 0;
         this.showViewedPlayer();
-        shown.getScreen().setQueuePanel(new ReplayPanel(this, this.demo.getFont(), DemoGameScene.LOOP_MILLISECONDS), REPLAY_PANEL_WIDTH);
+
+        shown.getScreen().setThemes(this.demo.getSkin().createHudThemes(REPLAY_PANEL_WIDTH));
+        shown.getScreen().getHud().setReplayControls(new ReplayPanel(playing, this, this.demo.getFont(), shown.getScreen().getTexts()));
         this.registerCommands(shown);
-        this.snapshots.put(0L, StateSnapshot.capture(created));
         shown.addMessage("Replay of " + this.demo.describe(read.getSetup()) + ".");
         this.demo.playMusic(DemoClient.GAME_MUSIC);
     }
@@ -229,30 +186,17 @@ public final class ReplayViewerScene implements ClientScene, ReplayPanel.Playbac
     /**
      * Updates the scene at the supplied time.
      * <p>
-     * Plays the game loops the time since the last update allows at the playback speed, at most
-     * {@value DemoGameScene#MAXIMUM_LOOPS_PER_UPDATE} times the speed.
+     * Plays the ticks the time since the last update allows at the playback speed through the replay player.
      *
      * @param time the client time in milliseconds
      */
     @Override
     public void update(long time) {
         long elapsed = this.lastTime < 0 ? 0 : Math.max(0, time - this.lastTime);
-        ReplayController playing = this.requireController();
-        int limit = DemoGameScene.MAXIMUM_LOOPS_PER_UPDATE * this.speed;
 
         this.lastTime = time;
 
-        if (!this.paused) {
-            this.pendingMilliseconds += elapsed * this.speed;
-
-            for (int loop = 0; loop < limit && this.pendingMilliseconds >= DemoGameScene.LOOP_MILLISECONDS && !playing.isFinished(); loop++) {
-                this.runLoop();
-                this.pendingMilliseconds -= DemoGameScene.LOOP_MILLISECONDS;
-            }
-
-            this.pendingMilliseconds = Math.min(this.pendingMilliseconds, DemoGameScene.LOOP_MILLISECONDS);
-        }
-
+        this.getPlayer().update(elapsed);
         this.requireScreen().update(elapsed);
     }
 
@@ -264,8 +208,8 @@ public final class ReplayViewerScene implements ClientScene, ReplayPanel.Playbac
      */
     @Override
     public void draw(@NotNull Canvas surface) throws IOException {
-        ReplayController playing = this.requireController();
-        String status = playing.getMismatchCount() > 0 ? STATUS + "  " + playing.getMismatchCount() + " checkpoints missed" : STATUS;
+        int mismatches = this.getPlayer().getMismatchCount();
+        String status = mismatches > 0 ? STATUS + "  " + mismatches + " checkpoints missed" : STATUS;
 
         this.requireScreen().draw(surface, status);
     }
@@ -282,22 +226,6 @@ public final class ReplayViewerScene implements ClientScene, ReplayPanel.Playbac
     }
 
     /**
-     * Plays faster: the next of {@link #SPEEDS}, up to {@value #MAXIMUM_SPEED}.
-     */
-    @Override
-    public void increaseSpeed() {
-        this.speed = SPEEDS.get(Math.min(SPEEDS.indexOf(this.speed) + 1, SPEEDS.size() - 1));
-    }
-
-    /**
-     * Plays slower: the previous of {@link #SPEEDS}, down to normal speed.
-     */
-    @Override
-    public void decreaseSpeed() {
-        this.speed = SPEEDS.get(Math.max(SPEEDS.indexOf(this.speed) - 1, 0));
-    }
-
-    /**
      * Follows the next player who played: the top bar shows its resources and supply.
      */
     @Override
@@ -311,64 +239,19 @@ public final class ReplayViewerScene implements ClientScene, ReplayPanel.Playbac
     }
 
     /**
-     * Seeks the playback to a game loop, as the replay panel's bar asks; a snapshot that cannot be restored leaves the playback where it is.
+     * Seeks the playback to a tick, at once ({@link ReplayPlayer#seek}) or over the next updates ({@link ReplayPlayer#requestSeek}), and
+     * reports a failed seek.
+     * <p>
+     * Seeks over the next updates, as the replay panel's bar asks; a failed seek is reported in the console.
      *
-     * @param loop the game loop, within the replay
+     * @param tick the tick, within the replay
      */
     @Override
-    public void seek(long loop) {
+    public void seek(int tick) {
         try {
-            this.seekTo(loop);
+            this.getPlayer().requestSeek(tick);
         } catch (IOException | IllegalStateException exception) {
             this.requireScreen().addMessage("The seek failed: " + exception.getMessage());
-        }
-    }
-
-    /**
-     * Seeks the playback to a game loop: forward by playing on, back from the nearest earlier state snapshot.
-     *
-     * @param target the game loop, limited to the replay
-     * @throws IOException if a snapshot cannot be restored
-     */
-    public void seekTo(long target) throws IOException {
-        long loop = Math.clamp(target, 0, this.requireReplay().getLoopCount());
-
-        if (loop < this.requireController().getLoop()) {
-            Map.Entry<Long, StateSnapshot> snapshot = this.snapshots.floorEntry(loop);
-            Game current = this.requireGame();
-            GameSessionFactory factory = this.sessions;
-
-            if (snapshot == null || factory == null) {
-                throw Exceptions.newIllegalStateException("The replay viewer has no snapshot before game loop {0}.", loop);
-            }
-
-            snapshot.getValue().restore(current);
-
-            ReplayController restarted = this.requireReplay().createController(null, snapshot.getKey());
-
-            this.session    = factory.createReplay(current, List.of(restarted));
-            this.controller = restarted;
-        }
-
-        while (this.requireController().getLoop() < loop && !this.requireController().isFinished()) {
-            this.runLoop();
-        }
-    }
-
-    private void runLoop() {
-        Game current = this.requireGame();
-        GameSession playing = this.session;
-
-        if (playing == null) {
-            throw Exceptions.newIllegalStateException("The replay viewer is not open.");
-        }
-
-        playing.runFrame();
-
-        long loop = this.requireController().getLoop();
-
-        if (loop % SNAPSHOT_INTERVAL == 0 && !this.snapshots.containsKey(loop)) {
-            this.snapshots.put(loop, StateSnapshot.capture(current));
         }
     }
 
@@ -381,68 +264,38 @@ public final class ReplayViewerScene implements ClientScene, ReplayPanel.Playbac
     }
 
     private void registerCommands(@NotNull DemoGameScreen target) {
-        target.getCommands().register(ConsoleCommand.of("/speed", "[1|2|4|8|16]", "show or set the playback speed")
-                                                    .describe("Sets how many game loops play in the time of one at normal speed.")
-                                                    .whenEmpty("show the playback speed", arguments -> "Speed x" + this.speed + ".")
-                                                    .otherwise("<speed>", "set the playback speed", this::answerSpeed)
-                                                    .availability("in the replay viewer.")
-                                                    .example("/speed 8"));
-        target.getCommands().register(ConsoleCommand.of("/pause", "", "pause the playback")
-                                                    .whenEmpty("pause the playback", arguments -> this.answerPause(true))
-                                                    .availability("in the replay viewer."));
-        target.getCommands().register(ConsoleCommand.of("/resume", "", "resume the paused playback")
-                                                    .whenEmpty("resume the playback", arguments -> this.answerPause(false))
-                                                    .availability("in the replay viewer."));
+        new SessionCommands(this.getPlayer().getPacer(), this.getPlayer()::setPaused, this::leave).register(target.getCommands());
         target.getCommands().register(ConsoleCommand.of("/seek", "<time>", "jump to a game time of the replay")
-                                                    .describe("Plays forward to the game time at once, or goes back to it from the nearest " +
-                                                              "earlier snapshot of the playback. The time is minutes and seconds, or seconds.")
+                                                    .describe("Plays forward to the game time over the next frames, or goes back to it from " +
+                                                              "the nearest earlier snapshot of the playback. The time is minutes and seconds, " +
+                                                              "or seconds.")
                                                     .otherwise("<time>", "jump to the game time", this::answerSeek)
                                                     .availability("in the replay viewer.")
                                                     .example("/seek 2:30"));
-        target.getCommands().register(ConsoleCommand.of("/leave", "", "return to the main menu")
-                                                    .whenEmpty("leave the replay", arguments -> this.leave())
-                                                    .availability("in the replay viewer."));
-    }
-
-    private @NotNull String answerSpeed(@NotNull String @NotNull [] arguments) {
-        int chosen;
-
-        try {
-            chosen = arguments.length == 1 ? Integer.parseInt(arguments[0]) : 0;
-        } catch (NumberFormatException exception) {
-            chosen = 0;
-        }
-
-        if (!SPEEDS.contains(chosen)) {
-            return "Use /speed with one of " + SPEEDS + ".";
-        }
-
-        this.speed = chosen;
-
-        return "Speed x" + this.speed + ".";
-    }
-
-    private @NotNull String answerPause(boolean paused) {
-        this.setPaused(paused);
-
-        return paused ? "Paused." : "Resumed.";
     }
 
     private @NotNull String answerSeek(@NotNull String @NotNull [] arguments) {
-        long target = arguments.length == 1 ? GameTimeUtils.parse(arguments[0], DemoGameScene.LOOP_MILLISECONDS) : -1;
+        ReplayPlayer playing = this.getPlayer();
+        TickRate tickRate = playing.getSimulation().getGame().getDefinition().getTickRate();
+        int target = arguments.length == 1 ? GameTimeUtils.parse(arguments[0], tickRate) : -1;
 
         if (target < 0) {
             return "Use /seek with a game time, for example /seek 2:30.";
         }
 
         try {
-            this.seekTo(target);
+            playing.requestSeek(target);
         } catch (IOException exception) {
             return "The seek failed: " + exception.getMessage();
         }
 
-        return "At " + GameTimeUtils.format(this.requireController().getLoop(), DemoGameScene.LOOP_MILLISECONDS) + " of " +
-               GameTimeUtils.format(this.requireReplay().getLoopCount(), DemoGameScene.LOOP_MILLISECONDS) + ".";
+        String endTime = GameTimeUtils.format(playing.getEndTick(), tickRate);
+
+        if (playing.isSeeking()) {
+            return "Seeking to " + GameTimeUtils.format(playing.getSeekTarget(), tickRate) + " of " + endTime + ".";
+        }
+
+        return "At " + GameTimeUtils.format(playing.getTick(), tickRate) + " of " + endTime + ".";
     }
 
     private @NotNull String leave() {
@@ -451,34 +304,19 @@ public final class ReplayViewerScene implements ClientScene, ReplayPanel.Playbac
         return "Left the replay.";
     }
 
-    private @NotNull EngineReplay requireReplay() {
-        EngineReplay current = this.replay;
+    /**
+     * Reads the replay for playback through the replay format of the run that recognizes its contents.
+     */
+    private @NotNull GamePlayback readPlayback(@NotNull SceneClient context) throws IOException {
+        byte[] contents = Files.readAllBytes(this.file);
+        GameFileFormat<?> format = GameFileFormat.find(context.getRun().getReplayFormats(), contents);
+        GamePlayback playback = format != null ? format.readPlayback(contents) : null;
 
-        if (current == null) {
-            throw Exceptions.newIllegalStateException("The replay viewer is not open.");
+        if (playback == null) {
+            throw Exceptions.newIOException("The demo has no replay format that plays {0}.", this.file);
         }
 
-        return current;
-    }
-
-    private @NotNull Game requireGame() {
-        Game current = this.game;
-
-        if (current == null) {
-            throw Exceptions.newIllegalStateException("The replay viewer is not open.");
-        }
-
-        return current;
-    }
-
-    private @NotNull ReplayController requireController() {
-        ReplayController current = this.controller;
-
-        if (current == null) {
-            throw Exceptions.newIllegalStateException("The replay viewer is not open.");
-        }
-
-        return current;
+        return playback;
     }
 
     private @NotNull DemoGameScreen requireScreen() {
@@ -492,14 +330,18 @@ public final class ReplayViewerScene implements ClientScene, ReplayPanel.Playbac
     }
 
     /**
-     * Closes the scene: releases what it holds, the screen's pictures.
+     * Closes the scene: releases what it holds. A switcher closes a scene it opened when the scene is left or the switcher closes, and the
+     * retained scene ({@link org.fogofwarlabs.sc4j.engine.client.scene.SceneSwitcher#setRetainedScene}) only when the switcher closes,
+     * also if it never opened it. It closes no other scene it never opened, such as a requested scene it never switched to or a scene that
+     * failed to open.
+     * <p>
+     * Releases the screen's pictures.
      */
     @Override
     public void close() {
         DemoGameScreen shown = this.screen;
 
         this.screen = null;
-        this.snapshots.clear();
 
         if (shown != null) {
             IgnoreException.execute(

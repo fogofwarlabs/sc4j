@@ -3,23 +3,26 @@
   "version": 1,
   "name": "Ashen Ford",
   "tileset": "ashen-meadow",
-  "tileSize": 32,
-  "walkCellSize": 8,
-  "width": 64,
-  "height": 64,
+  "grid": {
+    "shape": "square",
+    "cellWidth": 32,
+    "cellHeight": 32,
+    "columns": 64,
+    "rows": 64,
+    "walkDivisions": 4
+  },
   "terrain": {
     "legend": {
       ".": {
-        "walkable": true,
+        "passable": ["sc4j:ground"],
         "buildable": true,
         "elevation": 0
       },
       ",": {
-        "walkable": true,
+        "passable": ["sc4j:ground"],
         "buildable": false
       },
       "#": {
-        "walkable": false,
         "buildable": false,
         "elevation": 1
       }
@@ -106,43 +109,43 @@
   ],
   "resources": [
     {
-      "type": "gold-mine",
-      "kind": "gold",
+      "type": "demo:gold-mine",
+      "kind": "demo:gold",
       "amount": 3000,
       "x": 112,
       "y": 96
     },
     {
-      "type": "gold-mine",
-      "kind": "gold",
+      "type": "demo:gold-mine",
+      "kind": "demo:gold",
       "amount": 3000,
       "x": 272,
       "y": 64
     },
     {
-      "type": "gold-mine",
-      "kind": "gold",
+      "type": "demo:gold-mine",
+      "kind": "demo:gold",
       "amount": 3000,
       "x": 432,
       "y": 96
     },
     {
-      "type": "gold-mine",
-      "kind": "gold",
+      "type": "demo:gold-mine",
+      "kind": "demo:gold",
       "amount": 3000,
       "x": 1936,
       "y": 1952
     },
     {
-      "type": "gold-mine",
-      "kind": "gold",
+      "type": "demo:gold-mine",
+      "kind": "demo:gold",
       "amount": 3000,
       "x": 1776,
       "y": 1984
     },
     {
-      "type": "gold-mine",
-      "kind": "gold",
+      "type": "demo:gold-mine",
+      "kind": "demo:gold",
       "amount": 3000,
       "x": 1616,
       "y": 1952
@@ -170,7 +173,7 @@
       "players": "all",
       "conditions": [
         {
-          "type": "elapsed-frames",
+          "type": "elapsed-ticks",
           "amount": 1
         }
       ],

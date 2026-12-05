@@ -1,185 +1,181 @@
 package org.fogofwarlabs.sc4j.engine.pack;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.content.definition.MotionProfileDefinition;
-import org.fogofwarlabs.sc4j.engine.content.definition.UnitDefinition;
-import org.fogofwarlabs.sc4j.engine.content.definition.WeaponDefinition;
-import org.fogofwarlabs.sc4j.engine.content.economy.ResourceKind;
-import org.fogofwarlabs.sc4j.engine.content.faction.Faction;
-import org.fogofwarlabs.sc4j.engine.content.faction.FactionDefinition;
+import org.fogofwarlabs.sc4j.engine.animation.AnimationLibrary;
+import org.fogofwarlabs.sc4j.engine.content.definition.TypeDefinition;
 import org.fogofwarlabs.sc4j.engine.content.registry.ContentRegistry;
-import org.fogofwarlabs.sc4j.engine.content.requirement.declarative.DeclarativeRequirements;
+import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
+import org.fogofwarlabs.sc4j.engine.content.type.ContentKind;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentType;
-import org.fogofwarlabs.sc4j.engine.content.type.MotionProfile;
-import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
-import org.fogofwarlabs.sc4j.engine.content.type.WeaponType;
+import org.fogofwarlabs.sc4j.engine.rules.requirement.declarative.DeclarativeRequirements;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
-import java.util.Map;
 
 /**
- * Holds the content definitions of a standard pack ({@link StandardPack#readContent}): the resource kinds, motion profiles, weapon types, factions
- * and unit types with their definitions, each named by its pack id (also its debug name, which maps name unit types and resource kinds by),
- * and the declarative requirements of the unit types. The types are new identities, not yet registered; {@link #register} registers them
- * with their definitions in a content registry.
+ * Holds the content definitions of a standard pack ({@link PackContentReader#read}): the types the content file declares, kind by kind in
+ * the order of the schema it was read with, each with its definition and named by its content id in the pack's namespace, the declarative
+ * requirements of the unit types and the animation library of the file's animation kinds and sets. The types are new identities, not yet
+ * registered; {@link #register} registers them with their definitions, and the library, in a content registry.
  */
 public final class PackContent {
-    private static <T extends ContentType> @NotNull T requireType(@NotNull Map<@NotNull String, @NotNull T> types, @NotNull String kind,
-                                                                  @NotNull String id) {
-        T type = types.get(id);
+    /**
+     * Holds the types of one kind the content file declares, in file order, with their definitions.
+     *
+     * @param <T> the identity type
+     */
+    static final class KindContent<T extends ContentType> {
+        private final @NotNull ContentKind<T> kind;
+        private final @NotNull List<@NotNull T> types;
+        private final @NotNull List<@NotNull TypeDefinition<T>> definitions;
 
-        if (type == null) {
-            throw Exceptions.newIllegalArgumentException("The pack content has no {0} {1}.", kind, id);
+        /**
+         * Creates a {@link KindContent} instance.
+         *
+         * @param kind        the kind
+         * @param types       the types in file order
+         * @param definitions the definitions, at the positions of their types
+         */
+        KindContent(@NotNull ContentKind<T> kind, @NotNull List<@NotNull T> types, @NotNull List<@NotNull TypeDefinition<T>> definitions) {
+            this.kind        = kind;
+            this.types       = List.copyOf(types);
+            this.definitions = List.copyOf(definitions);
         }
 
-        return type;
+        /**
+         * Registers the types with their definitions.
+         *
+         * @param content the content registry
+         */
+        void register(@NotNull ContentRegistry content) {
+            for (int index = 0; index < this.types.size(); index++) {
+                content.register(this.types.get(index), this.definitions.get(index));
+            }
+        }
     }
 
+    private final @NotNull String namespace;
 
-    private final @NotNull Map<@NotNull String, @NotNull ResourceKind> resourceKinds;
-    private final @NotNull Map<@NotNull String, @NotNull MotionProfile> motionProfiles;
-    private final @NotNull Map<@NotNull String, @NotNull WeaponType> weaponTypes;
-    private final @NotNull Map<@NotNull String, @NotNull Faction> factions;
-    private final @NotNull Map<@NotNull String, @NotNull UnitType> unitTypes;
-
-    private final @NotNull List<@NotNull MotionProfileDefinition> motionProfileDefinitions;
-    private final @NotNull List<@NotNull WeaponDefinition> weaponDefinitions;
-    private final @NotNull List<@NotNull FactionDefinition> factionDefinitions;
-    private final @NotNull List<@NotNull UnitDefinition> unitDefinitions;
-
+    private final @NotNull List<@NotNull KindContent<?>> kinds;
     private final @NotNull DeclarativeRequirements requirements;
+    private final @Nullable AnimationLibrary animations;
 
     /**
-     * Creates a {@link PackContent} instance from read types and definitions; the definitions are in the order of their types.
+     * Creates a {@link PackContent} instance.
      *
-     * @param resourceKinds            the resource kinds by id, in file order
-     * @param motionProfiles           the motion profiles by id, in file order
-     * @param weaponTypes              the weapon types by id, in file order
-     * @param factions                 the factions by id, in file order
-     * @param unitTypes                the unit types by id, in file order
-     * @param motionProfileDefinitions the definitions of the motion profiles
-     * @param weaponDefinitions        the definitions of the weapon types
-     * @param factionDefinitions       the definitions of the factions
-     * @param unitDefinitions          the definitions of the unit types
-     * @param requirements             the declarative requirements of the unit types
+     * @param namespace    the namespace of the pack, the namespace of the declared types
+     * @param kinds        the types of each kind, in schema order
+     * @param requirements the declarative requirements of the unit types
+     * @param animations   the animation library of the file, or {@code null} if the file declares no animation kinds and sets
      */
-    PackContent(@NotNull Map<@NotNull String, @NotNull ResourceKind> resourceKinds,
-                @NotNull Map<@NotNull String, @NotNull MotionProfile> motionProfiles, @NotNull Map<@NotNull String, @NotNull WeaponType> weaponTypes,
-                @NotNull Map<@NotNull String, @NotNull Faction> factions, @NotNull Map<@NotNull String, @NotNull UnitType> unitTypes,
-                @NotNull List<@NotNull MotionProfileDefinition> motionProfileDefinitions, @NotNull List<@NotNull WeaponDefinition> weaponDefinitions,
-                @NotNull List<@NotNull FactionDefinition> factionDefinitions, @NotNull List<@NotNull UnitDefinition> unitDefinitions,
-                @NotNull DeclarativeRequirements requirements) {
-        this.resourceKinds  = resourceKinds;
-        this.motionProfiles = motionProfiles;
-        this.weaponTypes    = weaponTypes;
-        this.factions       = factions;
-        this.unitTypes      = unitTypes;
+    PackContent(@NotNull String namespace, @NotNull List<@NotNull KindContent<?>> kinds, @NotNull DeclarativeRequirements requirements,
+                @Nullable AnimationLibrary animations) {
+        this.namespace = namespace;
 
-        this.motionProfileDefinitions = List.copyOf(motionProfileDefinitions);
-        this.weaponDefinitions        = List.copyOf(weaponDefinitions);
-        this.factionDefinitions       = List.copyOf(factionDefinitions);
-        this.unitDefinitions          = List.copyOf(unitDefinitions);
-
+        this.kinds        = List.copyOf(kinds);
         this.requirements = requirements;
+        this.animations   = animations;
     }
 
     /**
-     * @return the resource kinds in file order
+     * @return the content namespace of the pack: every type the content file declares has a content id in it
      */
-    public @NotNull List<@NotNull ResourceKind> getResourceKinds() {
-        return List.copyOf(this.resourceKinds.values());
+    public @NotNull String getNamespace() {
+        return this.namespace;
     }
 
     /**
-     * @return the factions in file order
+     * Returns the types of a kind the content file declares.
+     *
+     * @param <T>  the identity type
+     * @param kind the kind
+     * @return the types in file order, empty if the file declares none
      */
-    public @NotNull List<@NotNull Faction> getFactions() {
-        return List.copyOf(this.factions.values());
+    @SuppressWarnings("unchecked")
+    public <T extends ContentType> @NotNull List<@NotNull T> getTypes(@NotNull ContentKind<T> kind) {
+        for (KindContent<?> content : this.kinds) {
+            if (content.kind == kind) {
+                // The content of a kind holds identities of the kind.
+                return (List<T>) content.types;
+            }
+        }
+
+        return List.of();
     }
 
     /**
-     * @return the unit types in file order
+     * Returns the definition of a type the content file declares.
+     *
+     * @param <T>  the identity type
+     * @param type the type
+     * @return the definition
+     * @throws IllegalArgumentException if the content file does not declare the type
      */
-    public @NotNull List<@NotNull UnitType> getUnitTypes() {
-        return List.copyOf(this.unitTypes.values());
+    @SuppressWarnings("unchecked")
+    public <T extends ContentType> @NotNull TypeDefinition<T> getDefinition(@NotNull T type) {
+        for (KindContent<?> content : this.kinds) {
+            int index = content.types.indexOf(type);
+
+            if (index >= 0) {
+                // The content of a kind holds definitions of the kind's identities.
+                return (TypeDefinition<T>) content.definitions.get(index);
+            }
+        }
+
+        throw Exceptions.newIllegalArgumentException("The pack content has no {0}.", type);
     }
 
     /**
-     * @return the declarative requirements of the unit types, for the engine default requirement system
+     * @return the declarative requirements of the pack content
      */
     public @NotNull DeclarativeRequirements getRequirements() {
         return this.requirements;
     }
 
+    /**
+     * @return the animation library of the content file: its animation kinds and sets with their programs, or {@code null} if the file declares no animation kinds and sets
+     */
+    public @Nullable AnimationLibrary getAnimations() {
+        return this.animations;
+    }
+
 
     /**
-     * Returns a resource kind of the content.
+     * Returns a type the content file declares.
      *
-     * @param id the pack id
-     * @return the resource kind
-     * @throws IllegalArgumentException if the content has no resource kind of the id
+     * @param <T>  the identity type
+     * @param kind the kind
+     * @param id   the content id
+     * @return the type
+     * @throws IllegalArgumentException if the content file declares no type of the kind with the id
      */
-    public @NotNull ResourceKind requireResourceKind(@NotNull String id) {
-        return requireType(this.resourceKinds, "resource kind", id);
+    public <T extends ContentType> @NotNull T require(@NotNull ContentKind<T> kind, @NotNull ContentId id) {
+        for (T type : this.getTypes(kind)) {
+            if (type.getId().equals(id)) {
+                return type;
+            }
+        }
+
+        throw Exceptions.newIllegalArgumentException("The pack content has no {0} {1}.", kind, id);
     }
 
     /**
-     * Returns a faction of the content.
-     *
-     * @param id the pack id
-     * @return the faction
-     * @throws IllegalArgumentException if the content has no faction of the id
-     */
-    public @NotNull Faction requireFaction(@NotNull String id) {
-        return requireType(this.factions, "faction", id);
-    }
-
-    /**
-     * Returns a unit type of the content.
-     *
-     * @param id the pack id
-     * @return the unit type
-     * @throws IllegalArgumentException if the content has no unit type of the id
-     */
-    public @NotNull UnitType requireUnitType(@NotNull String id) {
-        return requireType(this.unitTypes, "unit type", id);
-    }
-
-    /**
-     * Registers every type of the content with its definition, in this order: the resource kinds, motion profiles, weapon types, factions and unit
-     * types, each in file order. The order types the content names must be registered in the same registry, before or after.
+     * Registers the content in a content registry: the animation library of the file, if it declares one, as the library of the content, then
+     * every type with its definition, kind by kind in schema order and within a kind in file order. A mod calls it once, while it registers its
+     * content.
      *
      * @param content the content registry of the mod's games
-     * @throws IllegalStateException if the registry is frozen or a type is already registered
+     * @throws IllegalArgumentException if a kind is not registered or a type is already registered
+     * @throws IllegalStateException    if the registry is closed
      */
     public void register(@NotNull ContentRegistry content) {
-        for (ResourceKind kind : this.resourceKinds.values()) {
-            content.getResourceKinds().register(kind);
+        if (this.animations != null) {
+            content.setAnimations(this.animations);
         }
 
-        int index = 0;
-
-        for (MotionProfile type : this.motionProfiles.values()) {
-            content.getMotionProfiles().register(type, this.motionProfileDefinitions.get(index++));
-        }
-
-        index = 0;
-
-        for (WeaponType type : this.weaponTypes.values()) {
-            content.getWeaponTypes().register(type, this.weaponDefinitions.get(index++));
-        }
-
-        index = 0;
-
-        for (Faction faction : this.factions.values()) {
-            content.getFactions().register(faction, this.factionDefinitions.get(index++));
-        }
-
-        index = 0;
-
-        for (UnitType type : this.unitTypes.values()) {
-            content.getUnitTypes().register(type, this.unitDefinitions.get(index++));
+        for (KindContent<?> kind : this.kinds) {
+            kind.register(content);
         }
     }
 }

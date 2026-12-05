@@ -1,9 +1,11 @@
 package org.fogofwarlabs.sc4j.launcher.launch;
 
-import org.fogofwarlabs.sc4j.beaconlink.peer.bootstrap.PeerStore;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.file.NodeListFile;
-import org.fogofwarlabs.sc4j.launcher.link.LauncherLinkAddress;
-import org.fogofwarlabs.sc4j.manifest.install.InstallLayout;
+import org.fogofwarlabs.sc4j.install.BeaconLinkFiles;
+import org.fogofwarlabs.sc4j.install.InstallLayout;
+import org.fogofwarlabs.sc4j.install.ModFiles;
+import org.fogofwarlabs.sc4j.runtime.link.LauncherLinkAddress;
+import org.fogofwarlabs.sc4j.runtime.link.RuntimeArguments;
 import org.fogofwarlabs.sc4j.translate.service.model.TranslationDevice;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -20,14 +22,15 @@ import java.util.Map;
 
 /**
  * Builds the command line that starts the runtime for one mod: the Java program, the arguments of the runtime's {@link #LAUNCH_FILE} and
- * the runtime's options:
+ * the runtime's options ({@link RuntimeArguments}):
  * {@snippet lang = "text":
  * <java home>/bin/java <the lines of <install>/runtime/bin/sc4j-runtime.launch, ${APP_HOME} being <install>/runtime>
  *     --install <install>
  *     --mod <install>/mods/<jar>
- *     --settings <install>/userdata/settings/<modId>.json
+ *     --settings <install>/userdata/mods/<modId>/settings.json
  *     --storage <install>/userdata/mods/<modId>
  *     --log <install>/userdata/logs/<modId>
+ *     --language <the language tag of the language the launcher shows>
  *     --account <install>/userdata/beaconlink/accounts/<account id>
  *     --seeds <install>/userdata/beaconlink/nodes.json, or <install>/launcher/seeds.json until the user saved a node list
  *     --peers <install>/userdata/beaconlink/peers.json
@@ -58,18 +61,6 @@ public final class RuntimeCommandLine {
     private static final @NotNull String JAVA_HOME_PROPERTY = "java.home";
     private static final @NotNull String TEMPORARY_DIRECTORY_OPTION = "-Djava.io.tmpdir=";
 
-    private static final @NotNull String INSTALL_OPTION = "--install";
-    private static final @NotNull String MOD_OPTION = "--mod";
-    private static final @NotNull String SETTINGS_OPTION = "--settings";
-    private static final @NotNull String STORAGE_OPTION = "--storage";
-    private static final @NotNull String LOG_OPTION = "--log";
-    private static final @NotNull String ACCOUNT_OPTION = "--account";
-    private static final @NotNull String SEEDS_OPTION = "--seeds";
-    private static final @NotNull String PEERS_OPTION = "--peers";
-    private static final @NotNull String NO_PORT_MAPPING_OPTION = "--no-port-mapping";
-    private static final @NotNull String LAUNCHER_LINK_OPTION = "--launcher-link";
-    private static final @NotNull String TRANSLATION_PRESET_OPTION = "--translation-preset";
-    private static final @NotNull String TRANSLATION_DEVICE_OPTION = "--translation-device";
     private static final @NotNull String QUOTE = "\"";
     private static final @NotNull String ARGUMENT_SEPARATOR = " ";
     private static final @NotNull String WINDOWS_NAME_PREFIX = "windows";
@@ -86,6 +77,7 @@ public final class RuntimeCommandLine {
      * @param launcherLink      the address of the launcher's link, or {@code null} when the launcher has no link
      * @param translationPreset the id of the installed preset the launcher translates with, or {@code null} for none
      * @param translationDevice the device the launcher's translation model runs on
+     * @param language          the language the launcher shows, the player's language of the game
      * @param javaHome          the Java runtime that runs the runtime
      * @param windows           whether the runtime runs on Windows (Java program {@value #WINDOWS_JAVA})
      * @return the created {@link RuntimeCommandLine} instance
@@ -93,13 +85,48 @@ public final class RuntimeCommandLine {
     public static @NotNull RuntimeCommandLine create(@NotNull InstallLayout install, @NotNull String modId, @NotNull Path modJar,
                                                      @NotNull Path accountDirectory, boolean portMapping, @Nullable LauncherLinkAddress launcherLink,
                                                      @Nullable String translationPreset, @NotNull TranslationDevice translationDevice,
+                                                     @NotNull Locale language,
                                                      @NotNull Path javaHome, boolean windows) {
         List<String> arguments = new ArrayList<>();
-        Path settingsFile = install.getSettingsFile(modId);
-        Path seedsFile = new NodeListFile(install.getNodesFile()).selectExistingOr(new NodeListFile(install.getSeedsFile())).getPath();
+        ModFiles files = install.getModFiles(modId);
+        BeaconLinkFiles beaconLinkFiles = install.getBeaconLinkFiles();
+        Path settingsFile = files.getSettingsFile();
+        NodeListFile nodesFile = new NodeListFile(beaconLinkFiles.getNodesFile());
+        Path seedsFile = nodesFile.selectExistingOr(new NodeListFile(beaconLinkFiles.getSeedsFile())).getPath();
         Path java = getJavaProgram(javaHome, windows);
+        Path missingProgram = addProgram(arguments, install, java);
+
+        RuntimeArguments.Builder runtimeArguments = createModArguments(install, files, modJar);
+
+        runtimeArguments.setLanguage(language)
+                        .setAccount(accountDirectory)
+                        .setSeedsFile(Files.exists(seedsFile) ? seedsFile : null)
+                        .setPeersFile(beaconLinkFiles.getPeersFile())
+                        .setPortMapping(portMapping)
+                        .setLauncherLink(launcherLink == null ? null : launcherLink.getSocket())
+                        .setTranslationPreset(translationPreset)
+                        .setTranslationDevice(translationPreset != null && translationDevice != TranslationDevice.AUTOMATIC
+                                              ? translationDevice.name().toLowerCase(Locale.ROOT)
+                                              : null);
+
+        arguments.addAll(runtimeArguments.build().toArguments());
+
+        Map<String, String> environment = launcherLink == null ? Map.of()
+                                                               : Map.of(LauncherLinkAddress.TOKEN_ENVIRONMENT_VARIABLE, launcherLink.getTokenText());
+
+        return new RuntimeCommandLine(arguments, environment, install.getRoot(), settingsFile, files.getLogDirectory(), missingProgram);
+    }
+
+    /**
+     * Adds the Java program and the arguments of the runtime's {@link #LAUNCH_FILE} that start the runtime.
+     *
+     * @param arguments receives the arguments
+     * @param install   the install
+     * @param java      the Java program
+     * @return the program file the install lacks, or {@code null} when it has them all ({@link #findMissingProgram})
+     */
+    static @Nullable Path addProgram(@NotNull List<@NotNull String> arguments, @NotNull InstallLayout install, @NotNull Path java) {
         List<String> launchArguments = readLaunchArguments(install);
-        Path missingProgram = findMissingProgram(install, java, launchArguments != null);
 
         arguments.add(java.toString());
 
@@ -107,50 +134,23 @@ public final class RuntimeCommandLine {
             arguments.addAll(launchArguments);
         }
 
-        arguments.add(INSTALL_OPTION);
-        arguments.add(install.getRoot().toString());
-        arguments.add(MOD_OPTION);
-        arguments.add(modJar.toAbsolutePath().normalize().toString());
-        arguments.add(SETTINGS_OPTION);
-        arguments.add(settingsFile.toString());
-        arguments.add(STORAGE_OPTION);
-        arguments.add(install.getStorageDirectory(modId).toString());
-        arguments.add(LOG_OPTION);
-        arguments.add(install.getLogDirectory(modId).toString());
-        arguments.add(ACCOUNT_OPTION);
-        arguments.add(accountDirectory.toAbsolutePath().normalize().toString());
+        return findMissingProgram(install, java, launchArguments != null);
+    }
 
-        if (Files.exists(seedsFile)) {
-            arguments.add(SEEDS_OPTION);
-            arguments.add(seedsFile.toString());
-        }
-
-        arguments.add(PEERS_OPTION);
-        arguments.add(install.getBeaconLinkDirectory().resolve(PeerStore.FILE_NAME).toString());
-
-        if (!portMapping) {
-            arguments.add(NO_PORT_MAPPING_OPTION);
-        }
-
-        if (launcherLink != null) {
-            arguments.add(LAUNCHER_LINK_OPTION);
-            arguments.add(launcherLink.getSocket().toString());
-        }
-
-        if (translationPreset != null) {
-            arguments.add(TRANSLATION_PRESET_OPTION);
-            arguments.add(translationPreset);
-        }
-
-        if (translationPreset != null && translationDevice != TranslationDevice.AUTOMATIC) {
-            arguments.add(TRANSLATION_DEVICE_OPTION);
-            arguments.add(translationDevice.name().toLowerCase(Locale.ROOT));
-        }
-
-        Map<String, String> environment = launcherLink == null ? Map.of()
-                                                               : Map.of(LauncherLinkAddress.TOKEN_ENVIRONMENT_VARIABLE, launcherLink.getTokenText());
-
-        return new RuntimeCommandLine(arguments, environment, install.getRoot(), settingsFile, install.getLogDirectory(modId), missingProgram);
+    /**
+     * Creates the runtime options that name the install, the mod jar and the mod's settings file, storage and log folders.
+     *
+     * @param install the install
+     * @param files   the files of the mod
+     * @param modJar  the mod jar
+     * @return the created {@link RuntimeArguments.Builder} instance with these options
+     */
+    static @NotNull RuntimeArguments.Builder createModArguments(@NotNull InstallLayout install, @NotNull ModFiles files, @NotNull Path modJar) {
+        return new RuntimeArguments.Builder().setInstall(install.getRoot())
+                                             .setMod(modJar)
+                                             .setSettings(files.getSettingsFile())
+                                             .setStorage(files.getStorageDirectory())
+                                             .setLog(files.getLogDirectory());
     }
 
     /**
@@ -243,8 +243,10 @@ public final class RuntimeCommandLine {
     private final @NotNull List<@NotNull String> arguments;
     private final @NotNull Map<@NotNull String, @NotNull String> environment;
     private final @NotNull Path workingDirectory;
+
     private final @NotNull Path settingsFile;
     private final @NotNull Path logDirectory;
+
     private final @Nullable Path missingProgram;
 
     /**
@@ -263,9 +265,11 @@ public final class RuntimeCommandLine {
         this.arguments        = List.copyOf(arguments);
         this.environment      = Map.copyOf(environment);
         this.workingDirectory = workingDirectory;
-        this.settingsFile     = settingsFile;
-        this.logDirectory     = logDirectory;
-        this.missingProgram   = missingProgram;
+
+        this.settingsFile = settingsFile;
+        this.logDirectory = logDirectory;
+
+        this.missingProgram = missingProgram;
     }
 
     /**

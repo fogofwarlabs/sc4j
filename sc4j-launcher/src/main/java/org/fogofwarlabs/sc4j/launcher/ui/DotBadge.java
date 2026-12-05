@@ -4,6 +4,7 @@ import javafx.beans.InvalidationListener;
 import javafx.geometry.Bounds;
 import javafx.scene.Node;
 import javafx.scene.Parent;
+import javafx.scene.control.ContentDisplay;
 import javafx.scene.control.Labeled;
 import javafx.scene.layout.Region;
 import javafx.scene.text.Text;
@@ -11,16 +12,41 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Shows the dot of a dot badge ({@link ComponentUtils#addDotBadge}) as the graphic of a labeled control. The graphic has no size and lies
- * over the control's text, so the text keeps its place whether the dot shows or not; the dot sits over the top right corner of the text.
+ * Shows the dot of a dot badge ({@link #attach}) as the graphic of a labeled control. The graphic has no size and lies over the control's
+ * text, so the text keeps its place whether the dot shows or not; the dot sits over the top right corner of the text.
  */
 final class DotBadge extends Region {
     private static final @NotNull String DOT_STYLE_CLASS = "dot-badge";
 
+    /**
+     * Puts a dot badge on a navigation entry or a button: a small dot in the danger colour over the top right corner of its text, which marks
+     * something new there. The dot stays hidden until {@link #setShown} shows it; shown or hidden, it takes no room, so the text keeps its
+     * place.
+     *
+     * @param labeled the navigation entry or button, which has no graphic of its own
+     */
+    static void attach(@NotNull Labeled labeled) {
+        labeled.setGraphic(new DotBadge(labeled));
+        labeled.setContentDisplay(ContentDisplay.CENTER);
+    }
+
+    /**
+     * Shows or hides the dot badge of a navigation entry or a button ({@link #attach}).
+     *
+     * @param labeled the navigation entry or button
+     * @param shown   whether the dot is shown
+     */
+    static void setShown(@NotNull Labeled labeled, boolean shown) {
+        if (labeled.getGraphic() instanceof DotBadge badge) {
+            badge.setDotShown(shown);
+        }
+    }
+
+
     private final @NotNull Region dot;
 
     /**
-     * Creates a {@link DotBadge} instance for the graphic of a labeled control shown over its text ({@link javafx.scene.control.ContentDisplay#CENTER}).
+     * Creates a {@link DotBadge} instance for the graphic of a labeled control shown over its text ({@link ContentDisplay#CENTER}).
      *
      * @param labeled the labeled control, whose text the dot follows
      */

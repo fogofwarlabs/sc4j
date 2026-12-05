@@ -1,0 +1,91 @@
+package org.fogofwarlabs.sc4j.engine.app.scene;
+
+import org.fogofwarlabs.sc4j.engine.client.hud.CommandHotkeys;
+import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
+import org.fogofwarlabs.sc4j.engine.client.text.Font;
+import org.fogofwarlabs.sc4j.engine.client.ui.Widget;
+import org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme;
+import org.fogofwarlabs.sc4j.engine.client.view.ContentNames;
+import org.fogofwarlabs.sc4j.engine.client.view.GameView;
+import org.fogofwarlabs.sc4j.engine.game.Game;
+import org.fogofwarlabs.sc4j.engine.mod.ModGames;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.Locale;
+
+/**
+ * Holds how the engine's default scenes look and sound for a mod: the font and theme of the menus, the shown names of the content, the world of
+ * a game screen ({@link GameWorld}) and its command card ({@link CommandCardSetup}), and the sounds of the menus and the game. The engine default is
+ * {@link StandardLook}; a mod that keeps the default scenes but has its own look implements this contract.
+ */
+public interface ClientLook extends AutoCloseable {
+    /**
+     * @return the font of the menus and the HUD texts
+     */
+    @NotNull Font getFont();
+
+    /**
+     * Returns the theme of the menus and popups. The default is a theme of the font alone.
+     *
+     * @return the theme
+     */
+    default @NotNull Theme getTheme() {
+        return Theme.builder().set(Widget.FONT, this.getFont()).build();
+    }
+
+    /**
+     * Returns the shown names of the content. The default is the name of each content id.
+     *
+     * @return the shown names
+     */
+    default @NotNull ContentNames getNames() {
+        return type -> type.getId().getName();
+    }
+
+    /**
+     * Creates how a game screen shows a game's world. The default is the {@link StandardGameWorld} without pictures.
+     *
+     * @param canvas the canvas the world draws on
+     * @param view   the view of the shown game
+     * @return the created {@link GameWorld} instance, closed by the screen
+     */
+    default @NotNull GameWorld createWorld(@NotNull Canvas canvas, @NotNull GameView view) {
+        return new StandardGameWorld(canvas, view);
+    }
+
+    /**
+     * Creates how a game screen commands. The default is the engine command card of a game of the standard ruleset ({@link CommandCardUtils}).
+     *
+     * @param game   the game
+     * @param games  the mod's games, with their command types
+     * @param locale the run's locale
+     * @return the created {@link CommandCardSetup} instance, or {@code null} for a game without command card
+     */
+    default @Nullable CommandCardSetup createCommandCard(@NotNull Game game, @NotNull ModGames games, @NotNull Locale locale) {
+        return CommandCardUtils.create(game, games.getCommands(), this.getNames(), locale, this.createHotkeys());
+    }
+
+    /**
+     * Creates the hotkeys of the default command card. The default has the rally key only.
+     *
+     * @return the created {@link CommandHotkeys} instance
+     */
+    default @NotNull CommandHotkeys createHotkeys() {
+        return CommandCardUtils.createHotkeys();
+    }
+
+    /**
+     * Plays a sound of the scenes. The default plays nothing.
+     *
+     * @param sound the sound
+     */
+    default void play(@NotNull ClientSound sound) {
+    }
+
+    /**
+     * Disposes resources: releases the font and the pictures of the look.
+     */
+    @Override
+    void close();
+}

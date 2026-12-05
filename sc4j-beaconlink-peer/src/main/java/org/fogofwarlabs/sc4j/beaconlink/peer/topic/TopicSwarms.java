@@ -84,15 +84,19 @@ public final class TopicSwarms {
     private static final class TopicRequest {
         private final @NotNull Swarm swarm;
         private final @NotNull RequestKind kind;
+
         private final @NotNull PeerContact contact;
         private final boolean reachable;
+
         private final long sentMillis;
 
         private TopicRequest(@NotNull Swarm swarm, @NotNull RequestKind kind, @NotNull PeerContact contact, boolean reachable, long sentMillis) {
-            this.swarm      = swarm;
-            this.kind       = kind;
-            this.contact    = contact;
-            this.reachable  = reachable;
+            this.swarm = swarm;
+            this.kind  = kind;
+
+            this.contact   = contact;
+            this.reachable = reachable;
+
             this.sentMillis = sentMillis;
         }
     }
@@ -101,20 +105,25 @@ public final class TopicSwarms {
     private final @NotNull PeerConfiguration configuration;
     private final @NotNull MessageEncoder encoder;
     private final @NotNull ProtocolClock clock;
+
     private final @NotNull PeerRouting routing;
     private final @NotNull AddressTokens addressTokens;
     private final @NotNull Graylist graylist;
+
     private final @NotNull DatagramSink sink;
     private final @NotNull RandomGenerator random;
+
     private final @NotNull Consumer<@NotNull DropReason> drops;
     private final @NotNull Consumer<@NotNull SignOutRecord> signOuts;
 
     private final @NotNull TopicDirectory directory;
+
     private final @NotNull RateLimiter<@NotNull IdentityKey> roomAuthorLimits;
     private final @NotNull RateLimiter<@NotNull IdentityKey> chatAuthorLimits;
     private final @NotNull RateLimiter<@NotNull IdentityKey> chatHistoryLimits;
     private final long chatHistoryAgeMillis;
     private final @NotNull RateLimiter<@NotNull IdentityKey> presenceAuthorLimits;
+
     private final @NotNull LinkedHashMap<@NotNull TopicKey, @NotNull Swarm> swarms;
     private final @NotNull Map<@NotNull Long, @NotNull TopicRequest> requests;
 
@@ -142,16 +151,20 @@ public final class TopicSwarms {
         this.configuration = configuration;
         this.encoder       = encoder;
         this.clock         = clock;
+
         this.routing       = routing;
         this.addressTokens = addressTokens;
         this.graylist      = graylist;
-        this.sink          = sink;
-        this.random        = random;
-        this.drops         = drops;
-        this.signOuts      = signOuts;
 
-        this.directory            = new TopicDirectory(configuration.getMaximumTopics(), configuration.getMaximumTopicMembers(),
-                                                       configuration.getTopicLifetimeMillis(), random);
+        this.sink   = sink;
+        this.random = random;
+
+        this.drops    = drops;
+        this.signOuts = signOuts;
+
+        this.directory = new TopicDirectory(configuration.getMaximumTopics(), configuration.getMaximumTopicMembers(),
+                                            configuration.getTopicLifetimeMillis(), random);
+
         this.roomAuthorLimits     = new RateLimiter<>(configuration.getRateLimiterCapacity(), configuration.getAuthorBurst(),
                                                       configuration.getAuthorRate());
         this.chatAuthorLimits     = new RateLimiter<>(configuration.getRateLimiterCapacity(), configuration.getChatBurst(),
@@ -161,8 +174,9 @@ public final class TopicSwarms {
         this.chatHistoryAgeMillis = configuration.getChatBurst() * MILLIS_PER_SECOND / configuration.getChatRate();
         this.presenceAuthorLimits = new RateLimiter<>(configuration.getRateLimiterCapacity(), configuration.getPresenceBurst(), 1,
                                                       configuration.getPresenceIntervalMillis());
-        this.swarms               = new LinkedHashMap<>();
-        this.requests             = new HashMap<>();
+
+        this.swarms   = new LinkedHashMap<>();
+        this.requests = new HashMap<>();
 
         this.nextRequestNumber = random.nextLong() & REQUEST_NUMBER_MASK;
         this.nextAdvanceMillis = Long.MIN_VALUE;

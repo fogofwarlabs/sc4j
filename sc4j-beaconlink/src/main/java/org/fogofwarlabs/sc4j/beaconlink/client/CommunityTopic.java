@@ -264,7 +264,9 @@ final class CommunityTopic {
 
     private final @NotNull Map<@NotNull IdentityKey, @NotNull Map<@NotNull Long, @NotNull PresenceRecord>> presences;
     private final @NotNull List<@NotNull ChatLineRecord> lines;
+
     private final @NotNull Map<@NotNull NodeSession, @NotNull NodeState> nodes;
+
     private @Nullable PresenceRecord ownPresence;
 
     /**
@@ -279,9 +281,11 @@ final class CommunityTopic {
         this.role        = role;
         this.channelName = channelName;
 
-        this.presences   = new LinkedHashMap<>();
-        this.lines       = new ArrayList<>();
-        this.nodes       = new LinkedHashMap<>();
+        this.presences = new LinkedHashMap<>();
+        this.lines     = new ArrayList<>();
+
+        this.nodes = new LinkedHashMap<>();
+
         this.ownPresence = null;
     }
 

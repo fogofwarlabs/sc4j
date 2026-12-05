@@ -4,25 +4,15 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.List;
 import java.util.Objects;
 
 /**
  * Holds how many physical pixels one logical unit of a client's interface covers: the content scale the operating system gives the
  * window's monitor (for example {@code 1.5} at a display scale of 150%) times the user's own interface scale of the mod.
  * <p>
- * The user scale is the mod's choice setting {@value #SETTING_KEY}, whose options are percentages of the operating system's scale
- * ({@link #USER_SCALE_OPTIONS}); a mod that declares it in its manifest gets it in the launcher form and stored with its other settings.
+ * The user scale is the engine setting of the interface scale, in percent of the operating system's scale ({@link #toUserScale}).
  */
 public final class DisplayScale {
-    /**
-     * The key of the mod setting that holds the user's interface scale.
-     */
-    public static final @NotNull String SETTING_KEY = "uiScale";
-    /**
-     * The options of the user's interface scale setting, in percent of the operating system's scale.
-     */
-    public static final @NotNull List<@NotNull String> USER_SCALE_OPTIONS = List.of("100", "125", "150", "175", "200");
     /**
      * The scale of one physical pixel per logical unit, for example of an offscreen run.
      */
@@ -47,18 +37,18 @@ public final class DisplayScale {
     }
 
     /**
-     * Reads the value of the user's interface scale setting.
+     * Converts an interface scale in percent of the operating system's scale to the user scale.
      *
-     * @param option one of {@link #USER_SCALE_OPTIONS}
-     * @return the user scale, for example {@code 1.25} for {@code "125"}
-     * @throws IllegalArgumentException if the option is not one of {@link #USER_SCALE_OPTIONS}
+     * @param percent the interface scale in percent, such as {@code 125}
+     * @return the user scale, for example {@code 1.25} for {@code 125}
+     * @throws IllegalArgumentException if the percentage is not positive
      */
-    public static float parseUserScale(@NotNull String option) {
-        if (!USER_SCALE_OPTIONS.contains(option)) {
-            throw Exceptions.newIllegalArgumentException("Invalid interface scale {0}, expected one of {1}", option, USER_SCALE_OPTIONS);
+    public static float toUserScale(int percent) {
+        if (percent <= 0) {
+            throw Exceptions.newIllegalArgumentException("Invalid interface scale {0}%", percent);
         }
 
-        return Integer.parseInt(option) / PERCENT;
+        return percent / PERCENT;
     }
 
 

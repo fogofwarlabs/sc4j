@@ -91,6 +91,7 @@ final class SentencePieceNormalizer {
 
     private final int @NotNull [] trie;
     private final byte @NotNull [] pool;
+
     private final boolean addDummyPrefix;
     private final boolean removeExtraWhitespaces;
     private final boolean escapeWhitespaces;

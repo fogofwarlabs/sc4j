@@ -1,10 +1,10 @@
 package org.fogofwarlabs.sc4j.launcher.update;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.version.SemanticVersion;
 import org.fogofwarlabs.sc4j.catalog.ReleaseCheck;
-import org.fogofwarlabs.sc4j.catalog.ReleaseVersion;
 import org.fogofwarlabs.sc4j.catalog.github.*;
-import org.fogofwarlabs.sc4j.manifest.install.InstallLayout;
+import org.fogofwarlabs.sc4j.install.InstallLayout;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -27,11 +27,11 @@ import java.util.function.DoubleConsumer;
  * {@code SC4J-<version>-<platform>.zip} ({@link PackagePlatform}), each with its checksum file {@code SC4J-<version>-<platform>.zip.sha256}; the
  * updater takes only the package of the platform it runs on, and unpacks only a package that names that platform.
  * <p>
- * {@link #findUpdate} reads the latest release and tells whether it is newer than the running launcher. {@link #download} keeps the package
- * in the update folder ({@link UpdateFolder}) only when its checksum matches, and {@link #unpack} unpacks it there and checks that it holds
- * every item an update replaces ({@link PackageSwap#ITEMS}). {@link #startUpdater} starts the updater ({@link UpdaterMain}) from the unpacked
- * package with the package's own Java runtime, so that it uses no file it replaces; the launcher exits then, as the updater waits for the
- * launcher's process to end.
+ * {@link #readLatestRelease} reads the latest release and {@link #findUpdate} tells whether it is newer than the running launcher and gives its
+ * package of this platform. {@link #download} keeps the package in the update folder ({@link UpdateFolder}) only when its checksum matches,
+ * and {@link #unpack} unpacks it there and checks that it holds every item an update replaces ({@link PackageSwap#ITEMS}).
+ * {@link #startUpdater} starts the updater ({@link UpdaterMain}) from the unpacked package with the package's own Java runtime, so that it
+ * uses no file it replaces; the launcher exits then, as the updater waits for the launcher's process to end.
  */
 public final class LauncherUpdater {
     private static final @NotNull String PACKAGE_PREFIX = "SC4J-";
@@ -59,7 +59,7 @@ public final class LauncherUpdater {
      * @param running the running launcher's version, or {@code null} when it is not a semantic version
      * @return {@code true} if the version is a release version, {@code false} otherwise
      */
-    public static boolean isAutomaticCheckAllowed(@Nullable ReleaseVersion running) {
+    public static boolean isAutomaticCheckAllowed(@Nullable SemanticVersion running) {
         return running != null && !running.isSnapshot();
     }
 
@@ -68,7 +68,7 @@ public final class LauncherUpdater {
             return;
         }
 
-        for (String item : List.of(PackageSwap.JAVA_FOLDER, InstallLayout.LAUNCHER_FOLDER, InstallLayout.RUNTIME_FOLDER)) {
+        for (String item : List.of(InstallLayout.JAVA_FOLDER, InstallLayout.LAUNCHER_FOLDER, InstallLayout.RUNTIME_FOLDER)) {
             Path binaries = packageRoot.resolve(item).resolve(BINARY_FOLDER);
 
             if (Files.isDirectory(binaries)) {
@@ -80,7 +80,7 @@ public final class LauncherUpdater {
             }
         }
 
-        Path spawnHelper = packageRoot.resolve(PackageSwap.JAVA_FOLDER).resolve(LIBRARY_FOLDER).resolve(JAVA_SPAWN_HELPER);
+        Path spawnHelper = packageRoot.resolve(InstallLayout.JAVA_FOLDER).resolve(LIBRARY_FOLDER).resolve(JAVA_SPAWN_HELPER);
 
         if (Files.isRegularFile(spawnHelper)) {
             Files.setPosixFilePermissions(spawnHelper, EXECUTABLE);
@@ -113,7 +113,9 @@ public final class LauncherUpdater {
 
     private final @NotNull InstallLayout install;
     private final @NotNull UpdateFolder folder;
+
     private final @NotNull ReleaseClient client;
+
     private final @Nullable PackagePlatform platform;
 
     /**
@@ -134,10 +136,25 @@ public final class LauncherUpdater {
      * @param platform the platform whose packages the install takes, or {@code null} when no package is built for the install's platform
      */
     public LauncherUpdater(@NotNull InstallLayout install, @NotNull ReleaseClient client, @Nullable PackagePlatform platform) {
-        this.install  = install;
-        this.folder   = UpdateFolder.of(install);
-        this.client   = client;
+        this.install = install;
+        this.folder  = UpdateFolder.of(install);
+
+        this.client = client;
+
         this.platform = platform;
+    }
+
+    /**
+     * Reads the latest release of the update repository and compares its version with the running launcher's. A missing running version
+     * counts as older than every release.
+     *
+     * @param repository the update repository
+     * @param running    the running launcher's version, or {@code null} when it is not a semantic version
+     * @return the created {@link ReleaseCheck} instance
+     * @throws ReleaseException if the release cannot be read or its tag is not a version
+     */
+    public @NotNull ReleaseCheck readLatestRelease(@NotNull ReleaseRepository repository, @Nullable SemanticVersion running) throws ReleaseException {
+        return ReleaseCheck.read(this.client, repository, running);
     }
 
     /**
@@ -147,13 +164,22 @@ public final class LauncherUpdater {
      * @param repository the update repository
      * @param running    the running launcher's version, or {@code null} when it is not a semantic version
      * @return the newer release, or {@code null} when the running launcher is up to date
-     * @throws ReleaseException if the release cannot be read, its tag is not a version, it lacks the package of this platform
-     *                          ({@link ReleaseProblem#PLATFORM_MISSING}) or the package's checksum file
+     * @throws ReleaseException if the release cannot be read, its tag is not a version, it lacks the package of this platform ({@link ReleaseProblem#PLATFORM_MISSING}) or the package's checksum file
      */
-    public @Nullable LauncherRelease findUpdate(@NotNull ReleaseRepository repository, @Nullable ReleaseVersion running) throws ReleaseException {
-        ReleaseCheck check = ReleaseCheck.read(this.client, repository, running);
+    public @Nullable LauncherRelease findUpdate(@NotNull ReleaseRepository repository, @Nullable SemanticVersion running) throws ReleaseException {
+        return this.findUpdate(this.readLatestRelease(repository, running));
+    }
+
+    /**
+     * Returns the latest release of a check when it is newer than the running launcher, with its package of this platform.
+     *
+     * @param check the check of the latest release ({@link #readLatestRelease})
+     * @return the newer release, or {@code null} when the running launcher is up to date
+     * @throws ReleaseException if the release lacks the package of this platform ({@link ReleaseProblem#PLATFORM_MISSING}) or the package's checksum file
+     */
+    public @Nullable LauncherRelease findUpdate(@NotNull ReleaseCheck check) throws ReleaseException {
         Release release = check.getRelease();
-        ReleaseVersion latest = check.getLatestVersion();
+        SemanticVersion latest = check.getLatestVersion();
 
         if (!check.isNewer()) {
             return null;
@@ -253,7 +279,7 @@ public final class LauncherUpdater {
      * @throws IOException if the updater cannot be started
      */
     public @NotNull Process startUpdater(@NotNull Path packageRoot, long launcherProcessId, boolean windows) throws IOException {
-        Path binaries = packageRoot.resolve(PackageSwap.JAVA_FOLDER).resolve(BINARY_FOLDER);
+        Path binaries = packageRoot.resolve(InstallLayout.JAVA_FOLDER).resolve(BINARY_FOLDER);
         Path java = binaries.resolve(windows ? WINDOWS_JAVA : UNIX_JAVA);
         Path libraries = packageRoot.resolve(InstallLayout.LAUNCHER_FOLDER).resolve(LIBRARY_FOLDER);
         Path temporary = this.folder.getTemporaryDirectory();

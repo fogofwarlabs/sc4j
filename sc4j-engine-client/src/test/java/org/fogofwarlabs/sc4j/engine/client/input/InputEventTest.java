@@ -1,7 +1,11 @@
 package org.fogofwarlabs.sc4j.engine.client.input;
 
+import org.fogofwarlabs.sc4j.engine.client.host.TextComposition;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+
+import java.nio.file.Path;
+import java.util.List;
 
 /**
  * Tests the input event factories, their neutral values and the modifier masks.
@@ -62,6 +66,59 @@ final class InputEventTest {
         Assertions.assertTrue(moved.isDoublePress());
         Assertions.assertEquals(POINTER_Y, moved.getX());
         Assertions.assertEquals(POINTER_X, moved.getY());
+    }
+
+    @Test
+    void key_events_carry_the_character_of_their_key() {
+        InputEvent plain = InputEvent.createKey(InputEvent.Type.KEY_PRESSED, Key.Q, 0);
+        InputEvent layout = InputEvent.createKey(InputEvent.Type.KEY_PRESSED, Key.Q, 'a', 0);
+
+        Assertions.assertEquals('q', plain.getKeyCharacter());
+        Assertions.assertEquals('a', layout.getKeyCharacter());
+        Assertions.assertEquals(0, InputEvent.createKey(InputEvent.Type.KEY_PRESSED, Key.F5, 0).getKeyCharacter());
+        Assertions.assertEquals('a', layout.createAt(POINTER_X, POINTER_Y).getKeyCharacter());
+        Assertions.assertEquals(0, InputEvent.createCharacterTyped(CODE_POINT).getKeyCharacter());
+    }
+
+    @Test
+    void composition_events_hold_their_composition_or_text_and_have_no_position() {
+        TextComposition composition = new TextComposition("\uD55C", 0, 1, 1);
+        InputEvent changed = InputEvent.createCompositionChanged(composition);
+        InputEvent committed = InputEvent.createCompositionCommitted("\uD55C\uAE00");
+        InputEvent canceled = InputEvent.createCompositionCanceled();
+
+        Assertions.assertSame(composition, changed.getComposition());
+        Assertions.assertEquals("", changed.getText());
+        Assertions.assertNull(committed.getComposition());
+        Assertions.assertEquals("\uD55C\uAE00", committed.getText());
+        Assertions.assertEquals(InputEvent.Type.COMPOSITION_CANCELED, canceled.getType());
+
+        for (InputEvent event : List.of(changed, committed, canceled)) {
+            Assertions.assertTrue(event.isCompositionEvent());
+            Assertions.assertFalse(event.hasPosition());
+            Assertions.assertFalse(event.isKeyEvent());
+            Assertions.assertEquals(Key.UNKNOWN, event.getKey());
+        }
+
+        Assertions.assertFalse(InputEvent.createCharacterTyped(CODE_POINT).isCompositionEvent());
+    }
+
+    @Test
+    void file_drop_events_hold_a_copy_of_the_files_at_the_pointer() {
+        List<Path> files = List.of(Path.of("first.rep"), Path.of("second.rep"));
+        InputEvent dropped = InputEvent.createFilesDropped(files, POINTER_X, POINTER_Y);
+        InputEvent moved = dropped.createAt(POINTER_Y, POINTER_X);
+
+        Assertions.assertEquals(InputEvent.Type.FILES_DROPPED, dropped.getType());
+        Assertions.assertEquals(files, dropped.getFiles());
+        Assertions.assertEquals(POINTER_X, dropped.getX());
+        Assertions.assertTrue(dropped.hasPosition());
+        Assertions.assertFalse(dropped.isPointerEvent());
+        Assertions.assertEquals(files, moved.getFiles());
+        Assertions.assertEquals(POINTER_Y, moved.getX());
+        Assertions.assertThrows(UnsupportedOperationException.class, () -> dropped.getFiles().clear());
+        Assertions.assertThrows(IllegalArgumentException.class, () -> InputEvent.createFilesDropped(List.of(), POINTER_X, POINTER_Y));
+        Assertions.assertTrue(InputEvent.createPointerMoved(POINTER_X, POINTER_Y).getFiles().isEmpty());
     }
 
     @Test

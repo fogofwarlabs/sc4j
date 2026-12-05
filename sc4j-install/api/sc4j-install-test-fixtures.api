@@ -1,0 +1,5 @@
+public final class org.fogofwarlabs.sc4j.install.test.FakeInstallationRecords implements org.fogofwarlabs.sc4j.install.records.InstallationRecords {
+  public java.util.List<java.nio.file.Path> findUninstallLocations(java.lang.String);
+  public java.util.List<java.nio.file.Path> getProgramDirectories();
+  public org.fogofwarlabs.sc4j.install.test.FakeInstallationRecords(java.util.Map<java.lang.String, java.util.List<java.nio.file.Path>>, java.util.List<java.nio.file.Path>);
+}

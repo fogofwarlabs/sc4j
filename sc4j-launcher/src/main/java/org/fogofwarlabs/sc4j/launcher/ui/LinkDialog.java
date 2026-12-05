@@ -36,15 +36,15 @@ public final class LinkDialog {
 
         Text addressText = new Text(address);
         TextFlow addressFlow = new TextFlow(addressText);
-        Button cancel = ComponentUtils.createButton(texts.get("link.cancel"), ButtonRole.SECONDARY);
-        Button open = ComponentUtils.createButton(texts.get("link.open"), ButtonRole.PRIMARY);
+        Button cancel = ButtonUtils.createButton(texts.get("link.cancel"), ButtonRole.SECONDARY);
+        Button open = ButtonUtils.createButton(texts.get("link.open"), ButtonRole.PRIMARY);
 
         this.shell  = shell;
         this.dialog = new ModalDialog(texts.get("link.title"));
 
         addressText.getStyleClass().add("text-mono");
         addressFlow.getStyleClass().add(ADDRESS_STYLE_CLASS);
-        this.dialog.addContent(ComponentUtils.createParagraph(texts.get("link.text"), "text-body"), addressFlow);
+        this.dialog.addContent(LabelUtils.createParagraph(texts.get("link.text"), "text-body"), addressFlow);
         this.dialog.setButtons(cancel, open);
         cancel.setOnAction(event -> this.shell.closeDialog(this.dialog));
         open.setOnAction(event -> {

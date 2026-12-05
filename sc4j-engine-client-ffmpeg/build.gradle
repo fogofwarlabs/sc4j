@@ -1,0 +1,16 @@
+plugins {
+    id 'java-library'
+    id 'org.fogofwarlabs.sc4j.java'
+    id 'org.fogofwarlabs.sc4j.natives'
+}
+
+// The FFmpeg video decoder of the engine client: FFmpeg 7.1 through the bytedeco JavaCPP presets, LGPL build, with the JavaCPP version of the
+// whole build.
+dependencies {
+    api project(':sc4j-engine-client')
+
+    implementation "org.bytedeco:javacpp:$JAVACPP_VERSION"
+    implementation 'org.bytedeco:ffmpeg:7.1-1.5.11'
+    nativeLibraries "org.bytedeco:javacpp:$JAVACPP_VERSION:$JAVACPP_PLATFORM"
+    nativeLibraries "org.bytedeco:ffmpeg:7.1-1.5.11:$JAVACPP_PLATFORM"
+}

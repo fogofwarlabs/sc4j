@@ -90,12 +90,15 @@ public final class PresenceContent {
 
 
     private final @NotNull String displayName;
+
     private final @NotNull String modId;
     private final @NotNull String modVersion;
     private final byte @NotNull [] identityDigest;
+
     private final @NotNull PresenceStatus status;
     private final @NotNull String awayText;
     private final @NotNull String channel;
+
     private final byte @NotNull [] whisperKey;
     private final @NotNull List<@NotNull NodeEndpoint> homePeers;
     private final @Nullable NetworkCoordinate coordinate;
@@ -150,16 +153,19 @@ public final class PresenceContent {
                                                          identityDigest.length, IDENTITY_DIGEST_LENGTH, whisperKey.length, WHISPER_KEY_LENGTH);
         }
 
-        this.displayName    = displayName;
+        this.displayName = displayName;
+
         this.modId          = modId;
         this.modVersion     = modVersion;
         this.identityDigest = identityDigest.clone();
-        this.status         = status;
-        this.awayText       = awayText;
-        this.channel        = channel;
-        this.whisperKey     = whisperKey.clone();
-        this.homePeers      = HomePeerListUtils.copy(homePeers);
-        this.coordinate     = coordinate;
+
+        this.status   = status;
+        this.awayText = awayText;
+        this.channel  = channel;
+
+        this.whisperKey = whisperKey.clone();
+        this.homePeers  = HomePeerListUtils.copy(homePeers);
+        this.coordinate = coordinate;
     }
 
     /**

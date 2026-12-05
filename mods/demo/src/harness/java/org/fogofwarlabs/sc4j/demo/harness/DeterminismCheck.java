@@ -22,21 +22,26 @@ import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 
 /**
- * Checks the determinism of the demo across JVMs (the build's {@code determinismCheck}): it starts runtime JVMs with the demo jar headless and
- * compares what they wrote.
+ * Checks the determinism of the demo across JVMs (the build's {@code determinismCheck}): it starts runtime JVMs with headless tasks of the
+ * demo jar and compares what they wrote: the engine's {@code simulate} for the local games, the engine's {@code play-replay} for the replays and
+ * the demo's own {@code network-game} for the network games.
  * <ul>
- *     <li>Two local runs: two JVMs play the same computer game (the same seed and map) at the same time; their per-loop state hash files
+ *     <li>Two local runs: two JVMs play the same computer game (the same seed and map) at the same time; their per-tick state hash files
  *     and outcomes must be equal.</li>
  *     <li>A network run: a host JVM opens a room on 127.0.0.1 and writes its lobby port to a file, a joiner JVM joins it; both play the
- *     network game, in which the person at each machine orders a worker, and their per-loop state hash files, outcomes and replay files
- *     must be equal. The people's orders must change the game: the network game's hashes differ from the local game's from a game loop
+ *     network game, in which the person at each machine orders a worker, and their per-tick state hash files, outcomes and replay files
+ *     must be equal. The people's orders must change the game: the network game's hashes differ from the local game's from a tick
  *     after its start on.</li>
- *     <li>A replay run: a JVM plays the host's replay back; its per-loop state hashes and outcome must equal the network game's.</li>
+ *     <li>A replay run: a JVM plays the host's replay back; its per-tick state hashes and outcome must equal the network game's.</li>
  *     <li>A Beacon.Link run: the check opens a Beacon.Link node on 127.0.0.1 in its own JVM; a host JVM publishes a room at that node, a
- *     joiner JVM finds it and joins it, and both play the same network game over the overlay's channels. Their per-loop state hashes,
+ *     joiner JVM finds it and joins it, and both play the same network game over the overlay's channels. Their per-tick state hashes,
  *     outcomes and replay files must be equal, and the hashes and outcome must equal those of the network run (the same seed, map and
  *     orders on another network).</li>
+ *     <li>A rollback run: a host and a joiner JVM play a tick-stamped network game that allows rollback on 127.0.0.1, over a game link with
+ *     {@value #JITTER_MILLIS} ms of jitter, half of it as latency, and some loss; their per-tick hashes of the confirmed ticks, outcomes and
+ *     replay files must be equal, and a JVM that plays the host's replay back must reach the same hashes and outcome.</li>
  * </ul>
+ * <p>
  * Each JVM gets its own install folder under the work folder with the demo jar in {@code mods/}. The check starts every JVM itself with a
  * known command line, records its process id in the report, and stops only those processes when one fails or runs too long; the node
  * stops with the check. Arguments: the class path of the runtime, the demo jar, the work folder, the seed and the map name.
@@ -45,18 +50,26 @@ public final class DeterminismCheck {
     private static final @NotNull String RUNTIME_MAIN = "org.fogofwarlabs.sc4j.runtime.RuntimeMain";
     private static final @NotNull String MOD_FILE = "demo.jar";
     private static final @NotNull String MODS_FOLDER = "mods";
-    private static final @NotNull String FRAME_HASHES_FILE = "frame-hashes.txt";
+
+    private static final @NotNull String SIMULATE_TASK = "simulate";
+    private static final @NotNull String PLAY_REPLAY_TASK = "play-replay";
+    private static final @NotNull String NETWORK_GAME_TASK = "network-game";
+
+    private static final @NotNull String TICK_HASHES_FILE = "tick-hashes.txt";
     private static final @NotNull String OUTCOME_FILE = "outcome.txt";
     private static final @NotNull String PORT_FILE = "lobby-port.txt";
     private static final @NotNull String NETWORK_REPLAY_FILE = "last-network-game.sc4r";
     private static final @NotNull String REPORT_FILE = "determinism-report.txt";
+
     private static final @NotNull String LOOPBACK = "127.0.0.1";
+    private static final int ANY_PORT = 0;
+
     private static final long RUN_TIMEOUT_SECONDS = 300L;
     private static final long PORT_TIMEOUT_SECONDS = 60L;
     private static final long PORT_POLL_MILLIS = 50L;
     private static final long NODE_POLL_MILLIS = 20L;
     private static final long NODE_STOP_MILLIS = 5000L;
-    private static final int ANY_PORT = 0;
+
     private static final int ARGUMENT_COUNT = 5;
     /**
      * The argument positions of the runtime class path, the demo jar, the work folder, the seed and the map name.
@@ -67,6 +80,11 @@ public final class DeterminismCheck {
     private static final int SEED_INDEX = 3;
     private static final int MAP_INDEX = 4;
     private static final int FAILURE_EXIT = 1;
+
+    /**
+     * The jitter of the rollback run's game link in milliseconds.
+     */
+    private static final int JITTER_MILLIS = 40;
 
     /**
      * Holds one started runtime JVM: its name, install folder and process.
@@ -153,6 +171,7 @@ public final class DeterminismCheck {
     private final @NotNull String runtimeClassPath;
     private final @NotNull Path modJar;
     private final @NotNull Path workFolder;
+
     private final @NotNull String seed;
     private final @NotNull String map;
 
@@ -164,8 +183,9 @@ public final class DeterminismCheck {
         this.runtimeClassPath = runtimeClassPath;
         this.modJar           = modJar;
         this.workFolder       = workFolder;
-        this.seed             = seed;
-        this.map              = map;
+
+        this.seed = seed;
+        this.map  = map;
 
         this.runs   = new ArrayList<>();
         this.report = new ArrayList<>();
@@ -178,18 +198,22 @@ public final class DeterminismCheck {
         Files.createDirectories(this.workFolder);
         this.report.add("Determinism check of the demo: seed " + this.seed + ", map " + this.map);
 
-        Run first = this.start("local-a", List.of(), List.of("--seed", this.seed, "--map", this.map));
-        Run second = this.start("local-b", List.of(), List.of("--seed", this.seed, "--map", this.map));
+        Run first = this.start("local-a", SIMULATE_TASK, List.of(), List.of("--seed", this.seed, "--map", this.map));
+        Run second = this.start("local-b", SIMULATE_TASK, List.of(), List.of("--seed", this.seed, "--map", this.map));
         boolean localPassed = this.await(first) & this.await(second) && this.compare("local", first, second, null);
-        Run host = this.start("network-host", List.of(), List.of("--host", this.workFolder.resolve("network-host").resolve(PORT_FILE).toString(),
-                                                                 "--seed", this.seed, "--map", this.map));
+
+        Run host = this.start("network-host", NETWORK_GAME_TASK, List.of(),
+                              List.of("--host", this.workFolder.resolve("network-host").resolve(PORT_FILE).toString(),
+                                      "--seed", this.seed, "--map", this.map));
         String port = this.readPort(host);
-        Run joiner = this.start("network-joiner", List.of("--join", LOOPBACK + ':' + port), List.of());
+        Run joiner = this.start("network-joiner", NETWORK_GAME_TASK, List.of("--join", LOOPBACK + ':' + port), List.of());
         boolean networkPassed = this.await(host) & this.await(joiner) && this.compare("network", host, joiner, NETWORK_REPLAY_FILE) &&
                                 localPassed && this.compareChanged(first, host);
+
         boolean replayPassed = networkPassed && this.compareReplay(host);
         boolean linkPassed = networkPassed && this.compareBeaconLink(host);
-        boolean passed = localPassed && networkPassed && replayPassed && linkPassed;
+        boolean rollbackPassed = this.compareRollback();
+        boolean passed = localPassed && networkPassed && replayPassed && linkPassed && rollbackPassed;
 
         this.report.add("Time: " + TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start) + " ms");
         this.report.add(passed ? "PASSED" : "FAILED");
@@ -198,20 +222,22 @@ public final class DeterminismCheck {
     }
 
     /**
-     * Starts a runtime JVM with the demo headless in its own install folder; its output goes to {@code output.txt} there.
+     * Starts a runtime JVM with a headless task of the demo in its own install folder; its output goes to {@code output.txt} there.
      */
-    private @NotNull Run start(@NotNull String name, @NotNull List<@NotNull String> runtimeOptions, @NotNull List<@NotNull String> demoArguments) throws IOException {
+    private @NotNull Run start(@NotNull String name, @NotNull String task,
+                               @NotNull List<@NotNull String> runtimeOptions, @NotNull List<@NotNull String> demoArguments) throws IOException {
         Path install = this.workFolder.resolve(name);
         Path mod = install.resolve(MODS_FOLDER).resolve(MOD_FILE);
         List<String> command = new ArrayList<>(List.of(findJava().toString(), "-cp", this.runtimeClassPath, RUNTIME_MAIN,
-                                                       "--install", install.toString(), "--mod", mod.toString(), "--headless"));
+                                                       "--install", install.toString(), "--mod", mod.toString(), "--task", task));
 
         Files.createDirectories(mod.getParent());
         Files.copy(this.modJar, mod, StandardCopyOption.REPLACE_EXISTING);
+
         command.addAll(runtimeOptions);
         command.add("--");
         command.addAll(demoArguments);
-        command.addAll(List.of("--frame-hashes", install.resolve(FRAME_HASHES_FILE).toString(),
+        command.addAll(List.of("--tick-hashes", install.resolve(TICK_HASHES_FILE).toString(),
                                "--outcome", install.resolve(OUTCOME_FILE).toString()));
 
         Process process = new ProcessBuilder(command).redirectErrorStream(true).redirectOutput(install.resolve("output.txt").toFile()).start();
@@ -250,15 +276,15 @@ public final class DeterminismCheck {
     }
 
     private boolean compare(@NotNull String kind, @NotNull Run first, @NotNull Run second, @Nullable String replayFile) throws IOException {
-        List<String> firstHashes = Files.readAllLines(first.install.resolve(FRAME_HASHES_FILE));
-        List<String> secondHashes = Files.readAllLines(second.install.resolve(FRAME_HASHES_FILE));
+        List<String> firstHashes = Files.readAllLines(first.install.resolve(TICK_HASHES_FILE));
+        List<String> secondHashes = Files.readAllLines(second.install.resolve(TICK_HASHES_FILE));
         String firstOutcome = Files.readString(first.install.resolve(OUTCOME_FILE)).trim();
         String secondOutcome = Files.readString(second.install.resolve(OUTCOME_FILE)).trim();
         boolean hashesEqual = !firstHashes.isEmpty() && firstHashes.equals(secondHashes);
         boolean outcomesEqual = firstOutcome.equals(secondOutcome);
         boolean replaysEqual = true;
 
-        this.report.add(kind + ": " + firstHashes.size() + " and " + secondHashes.size() + " per-loop state hashes, " +
+        this.report.add(kind + ": " + firstHashes.size() + " and " + secondHashes.size() + " per-tick state hashes, " +
                         (hashesEqual ? "equal" : "different"));
         this.report.add(kind + ": outcome [" + firstOutcome.replace('\n', ' ') + "] and [" + secondOutcome.replace('\n', ' ') + "], " +
                         (outcomesEqual ? "equal" : "different"));
@@ -276,12 +302,12 @@ public final class DeterminismCheck {
     }
 
     /**
-     * Compares the per-loop state hashes of the local game and of the network game of the same seed and map: the people's orders of the
-     * network game must make them differ from a game loop after the start on.
+     * Compares the per-tick state hashes of the local game and of the network game of the same seed and map: the people's orders of the
+     * network game must make them differ from a tick after the start on.
      */
     private boolean compareChanged(@NotNull Run local, @NotNull Run network) throws IOException {
-        List<String> localHashes = Files.readAllLines(local.install.resolve(FRAME_HASHES_FILE));
-        List<String> networkHashes = Files.readAllLines(network.install.resolve(FRAME_HASHES_FILE));
+        List<String> localHashes = Files.readAllLines(local.install.resolve(TICK_HASHES_FILE));
+        List<String> networkHashes = Files.readAllLines(network.install.resolve(TICK_HASHES_FILE));
         int firstDifference = 0;
 
         while (firstDifference < localHashes.size() && firstDifference < networkHashes.size() &&
@@ -292,27 +318,47 @@ public final class DeterminismCheck {
         boolean changed = firstDifference > 0 && !localHashes.equals(networkHashes);
 
         this.report.add("orders: the network game's state hashes " +
-                        (changed ? "leave the local game's after game loop " + (firstDifference + 1)
+                        (changed ? "leave the local game's after tick " + (firstDifference + 1)
                                  : "do not leave the local game's after its start"));
 
         return changed;
     }
 
     /**
-     * Plays the host's replay of the network game back in a new JVM and compares its per-loop state hashes and outcome with the host's.
+     * Plays the host's replay of the network game back in a new JVM and compares its per-tick state hashes and outcome with the host's.
      */
     private boolean compareReplay(@NotNull Run host) throws IOException, InterruptedException {
+        return this.compareReplay(host, "network-replay", "replay");
+    }
+
+    private boolean compareReplay(@NotNull Run host, @NotNull String name, @NotNull String kind) throws IOException, InterruptedException {
         Path replay = findFile(host.install, NETWORK_REPLAY_FILE);
 
         if (replay == null) {
-            this.report.add("replay: the host wrote no replay");
+            this.report.add(kind + ": the host wrote no replay");
 
             return false;
         }
 
-        Run playback = this.start("network-replay", List.of("--replay", replay.toString()), List.of());
+        Run playback = this.start(name, PLAY_REPLAY_TASK, List.of("--replay", replay.toString()), List.of());
 
-        return this.await(playback) && this.compare("replay", host, playback, null);
+        return this.await(playback) && this.compare(kind, host, playback, null);
+    }
+
+    /**
+     * Plays a tick-stamped network game that allows rollback over a jittery game link on 127.0.0.1, compares the host's and the joiner's
+     * hashes, outcomes and replays, and plays the host's replay back.
+     */
+    private boolean compareRollback() throws IOException, InterruptedException {
+        String jitter = Integer.toString(JITTER_MILLIS);
+        Run host = this.start("rollback-host", NETWORK_GAME_TASK, List.of(),
+                              List.of("--host", this.workFolder.resolve("rollback-host").resolve(PORT_FILE).toString(),
+                                      "--rollback", "--jitter", jitter, "--seed", this.seed, "--map", this.map));
+        String port = this.readPort(host);
+        Run joiner = this.start("rollback-joiner", NETWORK_GAME_TASK, List.of("--join", LOOPBACK + ':' + port), List.of("--jitter", jitter));
+
+        return this.await(host) & this.await(joiner) && this.compare("rollback", host, joiner, NETWORK_REPLAY_FILE) &&
+               this.compareReplay(host, "rollback-replay", "rollback replay");
     }
 
     /**
@@ -339,9 +385,9 @@ public final class DeterminismCheck {
 
         try {
             // The runtime's --seed names the node; the demo's --seed after -- is the game's random seed.
-            Run host = this.start("beaconlink-host", List.of("--seed", address),
+            Run host = this.start("beaconlink-host", NETWORK_GAME_TASK, List.of("--seed", address),
                                   List.of("--beaconlink-host", "--seed", this.seed, "--map", this.map));
-            Run joiner = this.start("beaconlink-joiner", List.of("--seed", address),
+            Run joiner = this.start("beaconlink-joiner", NETWORK_GAME_TASK, List.of("--seed", address),
                                     List.of("--beaconlink-join", "--seed", this.seed, "--map", this.map));
 
             return this.await(host) & this.await(joiner) && this.compare("beaconlink", host, joiner, NETWORK_REPLAY_FILE) &&

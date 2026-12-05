@@ -8,6 +8,7 @@ import org.fogofwarlabs.sc4j.engine.client.render.Texture;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceKey;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceNotFoundException;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceProvider;
+import org.fogofwarlabs.sc4j.engine.resource.ResourceTypes;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.PixelFormat;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.PixelLayer;
 import org.fogofwarlabs.sc4j.engine.resource.text.FontFace;
@@ -59,12 +60,12 @@ public final class BitmapFont implements Font, AutoCloseable {
      */
     public static @NotNull BitmapFont load(@NotNull Canvas canvas, @NotNull ResourceProvider provider, @NotNull ResourceKey key,
                                            @NotNull TextColorHook colors) throws IOException {
-        FontFace face = provider.loadFont(key);
+        FontFace face = provider.load(ResourceTypes.FONT, key);
         List<FontFace> details = new ArrayList<>();
 
         for (int multiple = DetailUtils.MINIMUM_MULTIPLE; multiple <= DetailUtils.MAXIMUM_MULTIPLE; multiple++) {
             try {
-                details.add(provider.loadFont(DetailUtils.createKey(key, multiple)));
+                details.add(provider.load(ResourceTypes.FONT, DetailUtils.createKey(key, multiple)));
             } catch (ResourceNotFoundException exception) {
                 // The provider has no detail face of this multiple.
             }
@@ -99,6 +100,7 @@ public final class BitmapFont implements Font, AutoCloseable {
     private final @NotNull FontFace face;
     private final @NotNull FontFace @NotNull [] detailFaces;
     private final int @NotNull [] detailMultiples;
+
     private final int kerning;
     private final @NotNull TextStyle defaultStyle;
 
@@ -160,8 +162,9 @@ public final class BitmapFont implements Font, AutoCloseable {
         this.face            = face;
         this.detailFaces     = sorted.toArray(new FontFace[0]);
         this.detailMultiples = multiples;
-        this.kerning         = kerning;
-        this.defaultStyle    = defaultStyle;
+
+        this.kerning      = kerning;
+        this.defaultStyle = defaultStyle;
 
         this.atlas         = canvas.uploadTexture(face.getImageWidth(), face.getImageHeight(), createAtlasColors(face));
         this.detailAtlases = new Texture[this.detailFaces.length];

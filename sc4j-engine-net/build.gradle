@@ -1,17 +1,16 @@
 plugins {
     id 'java-library'
-    // The Beacon.Link session and community part played by hand (engine.net.beaconlink.community: RecordingBeaconLink,
-    // RecordingCommunitySession) that the tests of the channel chat and of the community screens of the engine and the mods share.
-    id 'java-test-fixtures'
     id 'org.fogofwarlabs.sc4j.java'
 }
 
-// The engine network layer: datagram links and the lockstep transport over them, LAN room discovery, the network lobby, the Beacon.Link
-// interface that the runtime gives a mod (engine.net.beaconlink) and the channel chat over it (engine.net.beaconlink.community), which the
-// launcher uses too. No client and no mod API.
+// The game layer of the engine network over the network layer (sc4j-net): the lockstep transport of a game's turns, the room model and the
+// lobby that builds a game setup, and the headless network game. No client and no mod API.
 dependencies {
     api project(':sc4j-engine-sim')
+    api project(':sc4j-net')
 
     // The lockstep game of the lobby and transport tests (LockstepGameScenario).
     testImplementation testFixtures(project(':sc4j-engine-sim'))
+    // The manual network clock and the lossy datagram endpoint (org.fogofwarlabs.sc4j.net.test).
+    testImplementation testFixtures(project(':sc4j-net'))
 }

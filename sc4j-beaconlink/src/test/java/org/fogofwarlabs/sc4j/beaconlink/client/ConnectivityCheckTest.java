@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.beaconlink.client;
 
-import org.fogofwarlabs.sc4j.beaconlink.client.mapping.PortMappingState;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.LinkConnectivity;
+import org.fogofwarlabs.sc4j.beaconlink.api.LinkConnectivity;
+import org.fogofwarlabs.sc4j.net.nat.mapping.PortMappingState;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;

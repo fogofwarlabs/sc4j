@@ -2,27 +2,35 @@ package org.fogofwarlabs.sc4j.demo.client;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
+import org.fogofwarlabs.sc4j.beaconlink.api.BeaconLink;
+import org.fogofwarlabs.sc4j.beaconlink.api.LinkAccount;
 import org.fogofwarlabs.sc4j.demo.content.DemoContent;
 import org.fogofwarlabs.sc4j.demo.game.DemoGames;
 import org.fogofwarlabs.sc4j.demo.map.DemoMaps;
-import org.fogofwarlabs.sc4j.engine.client.app.SceneClient;
-import org.fogofwarlabs.sc4j.engine.client.dialog.*;
-import org.fogofwarlabs.sc4j.engine.client.game.GameSessionFactory;
+import org.fogofwarlabs.sc4j.engine.app.SceneClient;
 import org.fogofwarlabs.sc4j.engine.client.text.BitmapFont;
 import org.fogofwarlabs.sc4j.engine.client.text.TextColorHook;
-import org.fogofwarlabs.sc4j.engine.combat.StandardCombatSystem;
-import org.fogofwarlabs.sc4j.engine.content.faction.Faction;
+import org.fogofwarlabs.sc4j.engine.client.ui.Button;
+import org.fogofwarlabs.sc4j.engine.client.ui.UiLayer;
+import org.fogofwarlabs.sc4j.engine.client.ui.Widget;
+import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlKindRegistry;
+import org.fogofwarlabs.sc4j.engine.client.ui.definition.DialogBuilder;
+import org.fogofwarlabs.sc4j.engine.client.ui.definition.DialogDefinition;
+import org.fogofwarlabs.sc4j.engine.client.ui.definition.DialogFormatRegistry;
+import org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme;
+import org.fogofwarlabs.sc4j.engine.client.view.GameView;
+import org.fogofwarlabs.sc4j.engine.client.view.StandardGameView;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentType;
+import org.fogofwarlabs.sc4j.engine.content.type.Faction;
+import org.fogofwarlabs.sc4j.engine.file.GameFileFormat;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
 import org.fogofwarlabs.sc4j.engine.game.PlayerSlot;
-import org.fogofwarlabs.sc4j.engine.map.MapModel;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.BeaconLink;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.LinkAccount;
-import org.fogofwarlabs.sc4j.engine.replay.EngineReplayFormat;
-import org.fogofwarlabs.sc4j.engine.replay.ReplayFormat;
+import org.fogofwarlabs.sc4j.engine.mod.ModRun;
+import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.engine.resource.RawFile;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceKey;
-import org.fogofwarlabs.sc4j.engine.spatial.TableUnitBounds;
+import org.fogofwarlabs.sc4j.engine.resource.ResourceTypes;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -31,21 +39,17 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Holds the shared services of the demo's scenes on one client: the client, the demo's content, maps and games, the pack font, the unit sprites, the
- * notification sounds, the demo's look made of the pack's pictures ({@link DemoSkin}: screens, emblems, dialog look, HUD skins and cursors), the
- * dialogs of the pack, the shown names of the content, the music of the menus and the games ({@link #playMusic}) and the options
- * ({@link DemoOptions}, read from the demo's settings file and applied to the client when it opens). The main menu owns it and closes it when the
- * client ends.
+ * Holds the shared services of the demo's scenes on one client: the client, the demo's content, maps and games, the pack font, the visual sprites, the
+ * notification sounds, the demo's look made of the pack's pictures ({@link DemoSkin}: screens, emblems, the menu theme, the HUD themes and the
+ * cursors), the dialogs of the pack, the shown names of the content, the music of the menus and the games ({@link #playMusic}) and the options
+ * ({@link DemoOptions}, over the run's settings and options). The main menu owns it and closes it when the client ends.
  */
 public final class DemoClient implements AutoCloseable {
     /**
      * The id of the pack font of the demo's texts; the pack also has its detail face at twice the size ({@code body-2x}) for scaled displays.
      */
     public static final @NotNull String FONT = "body";
-    /**
-     * The storage folder of the demo's replays.
-     */
-    public static final @NotNull String REPLAY_FOLDER = "replays";
+
     /**
      * The music of the menus: the pack ids of its pieces.
      */
@@ -54,70 +58,19 @@ public final class DemoClient implements AutoCloseable {
      * The music of a game and a replay, the pieces in turn.
      */
     public static final @NotNull List<@NotNull ResourceKey> GAME_MUSIC = List.of(ResourceKey.of("music-ford"), ResourceKey.of("music-ridge"));
+
     /**
      * The team colours by colour index, packed {@code 0xRRGGBB}: the first player's blue, the second player's red and the neutral grey.
      */
-    private static final int @NotNull [] TEAM_COLORS = {0x3C78D8, 0xD8503C, 0xC8C8C8};
+    private static final @NotNull List<@NotNull Integer> TEAM_COLORS = List.of(0x3C78D8, 0xD8503C, 0xC8C8C8);
+
     private static final char WORD_SEPARATOR = '-';
     private static final @NotNull String SLOT_PREFIX = "Player ";
 
     /**
-     * Plays the click sound of an activated button before it hands the activation to the dialog's listener, and the hover sound of an enabled
-     * button the pointer moves onto.
+     * The folder of the dialog files among the pack's files: dialog {@code id} is the file {@code dialogs/id}.
      */
-    private static final class SoundingListener implements DialogListener {
-        private final @NotNull DemoSounds sounds;
-        private final @NotNull DialogListener listener;
-
-        private SoundingListener(@NotNull DemoSounds sounds, @NotNull DialogListener listener) {
-            this.sounds   = sounds;
-            this.listener = listener;
-        }
-
-        /**
-         * Called when a control is activated: a released press, Enter, Escape or a hotkey.
-         * <p>
-         * A button plays the click sound first.
-         *
-         * @param dialog  the dialog
-         * @param control the activated control
-         */
-        @Override
-        public void onActivated(@NotNull Dialog dialog, @NotNull Control control) {
-            if (control instanceof Button) {
-                this.sounds.play(DemoSounds.CLICK);
-            }
-
-            this.listener.onActivated(dialog, control);
-        }
-
-        /**
-         * Called when the pointer moves onto a control that takes it, for example to play a hover sound. The default does nothing.
-         * <p>
-         * An enabled button that is not selected plays the hover sound.
-         *
-         * @param dialog  the dialog
-         * @param control the hovered control
-         */
-        @Override
-        public void onHovered(@NotNull Dialog dialog, @NotNull Control control) {
-            if (control instanceof Button button && button.isEnabled() && !button.isSelected()) {
-                this.sounds.play(DemoSounds.HOVER);
-            }
-
-            this.listener.onHovered(dialog, control);
-        }
-
-        /**
-         * Called when Escape reaches a dialog without a cancel control.
-         *
-         * @param dialog the dialog
-         */
-        @Override
-        public void onCancelled(@NotNull Dialog dialog) {
-            this.listener.onCancelled(dialog);
-        }
-    }
+    private static final @NotNull String DIALOG_FOLDER = "dialogs/";
 
     /**
      * Opens the shared services of the demo's scenes.
@@ -129,8 +82,8 @@ public final class DemoClient implements AutoCloseable {
      * @throws IOException if the font, a sprite sheet, a sound or a picture of the pack cannot be read
      */
     public static @NotNull DemoClient open(@NotNull SceneClient client, @NotNull DemoContent content, @NotNull DemoMaps maps) throws IOException {
-        DemoGames games = new DemoGames(client.getLaunch().getGameDefinition(), content, maps);
-        DemoSprites sprites = DemoSprites.load(content, client.getLaunch().getGameDefinition().getContent());
+        DemoGames games = new DemoGames(client.getRun().getGameDefinition(), content, maps);
+        DemoSprites sprites = DemoSprites.load(content, client.getRun().getGameDefinition().getContentDefinition());
         BitmapFont font = BitmapFont.load(client.getCanvas(), content.getPack(), ResourceKey.of(FONT), TextColorHook.NONE);
         DemoSounds sounds;
 
@@ -144,9 +97,7 @@ public final class DemoClient implements AutoCloseable {
             throw exception;
         }
 
-        DemoOptions options = DemoOptions.read(client.getStorage().getSettingsFile());
-
-        options.apply(client);
+        DemoOptions options = new DemoOptions(client.getRun());
 
         try {
             return new DemoClient(client, content, maps, games, font, sprites, sounds, DemoSkin.open(client, content, font), options);
@@ -161,17 +112,19 @@ public final class DemoClient implements AutoCloseable {
     }
 
     /**
-     * Creates the factory of a game's sessions: the engine default view with the demo's team colours, and the game's frame runner applying
-     * the commands. The client's games and replays and the headless runner's network games use it.
+     * Creates the read-only view of a game: the engine default view with the demo's team colours. The client's games and replays show their
+     * game through it.
      *
-     * @param content the demo content
-     * @param game    the game
-     * @param map     the game's map
-     * @return the created {@link GameSessionFactory} instance
+     * @param content     the demo content
+     * @param game        the game, played on one of the demo's maps
+     * @param localPlayer the player of the person at this machine, or {@code null} for a replay or an observer
+     * @return the created {@link GameView} instance
      */
-    public static @NotNull GameSessionFactory createSessionFactory(@NotNull DemoContent content, @NotNull Game game, @NotNull MapModel map) {
-        return new GameSessionFactory(map.getTerrain(), game.getModSystem(TableUnitBounds.KEY), StandardCombatSystem.FRACTION_BITS,
-                                      content.getResourceKinds(), TEAM_COLORS);
+    public static @NotNull GameView createView(@NotNull DemoContent content, @NotNull Game game, @Nullable Player localPlayer) {
+        return new StandardGameView.Builder(game).setLocalPlayer(localPlayer)
+                                                 .setResourceKinds(content.getResourceKinds())
+                                                 .setTeamColors(TEAM_COLORS)
+                                                 .build();
     }
 
     /**
@@ -196,7 +149,7 @@ public final class DemoClient implements AutoCloseable {
     public static @NotNull String getName(@NotNull ContentType type) {
         StringBuilder name = new StringBuilder();
 
-        for (String word : type.getDebugName().split(String.valueOf(WORD_SEPARATOR))) {
+        for (String word : type.getId().getName().split(String.valueOf(WORD_SEPARATOR))) {
             if (word.isEmpty()) {
                 continue;
             }
@@ -212,6 +165,7 @@ public final class DemoClient implements AutoCloseable {
     }
 
     private final @NotNull SceneClient client;
+
     private final @NotNull DemoContent content;
     private final @NotNull DemoMaps maps;
     private final @NotNull DemoGames games;
@@ -220,12 +174,18 @@ public final class DemoClient implements AutoCloseable {
     private final @NotNull DemoSprites sprites;
     private final @NotNull DemoSounds sounds;
     private final @NotNull DemoSkin skin;
+
     private final @NotNull DemoOptions options;
+
+    private final @NotNull ControlKindRegistry controlKinds;
+    private final @NotNull DialogFormatRegistry dialogFormats;
+    private final @NotNull DialogBuilder dialogBuilder;
 
     private DemoClient(@NotNull SceneClient client, @NotNull DemoContent content, @NotNull DemoMaps maps, @NotNull DemoGames games,
                        @NotNull BitmapFont font, @NotNull DemoSprites sprites, @NotNull DemoSounds sounds, @NotNull DemoSkin skin,
                        @NotNull DemoOptions options) {
-        this.client  = client;
+        this.client = client;
+
         this.content = content;
         this.maps    = maps;
         this.games   = games;
@@ -234,7 +194,12 @@ public final class DemoClient implements AutoCloseable {
         this.sprites = sprites;
         this.sounds  = sounds;
         this.skin    = skin;
+
         this.options = options;
+
+        this.controlKinds  = ControlKindRegistry.createStandard();
+        this.dialogFormats = DialogFormatRegistry.createStandard();
+        this.dialogBuilder = new DialogBuilder();
     }
 
     /**
@@ -273,14 +238,14 @@ public final class DemoClient implements AutoCloseable {
     }
 
     /**
-     * @return the look of the demo's dialogs, the skin's dialog look
+     * @return the theme of the demo's menus and popups, the skin's menu theme
      */
-    public @NotNull DialogTheme getTheme() {
+    public @NotNull Theme getTheme() {
         return this.skin.getTheme();
     }
 
     /**
-     * @return the unit sprites
+     * @return the visual sprites and impacts
      */
     public @NotNull DemoSprites getSprites() {
         return this.sprites;
@@ -308,10 +273,17 @@ public final class DemoClient implements AutoCloseable {
     }
 
     /**
+     * @return the player's locale, the language of the texts the demo shows where it has them
+     */
+    public @NotNull Locale getLocale() {
+        return this.client.getRun().getContext().getLocale();
+    }
+
+    /**
      * @return the run's account, or {@code null} for a run without an account (a guest)
      */
     public @Nullable LinkAccount getAccount() {
-        BeaconLink beaconLink = this.client.getLaunch().getBeaconLink();
+        BeaconLink beaconLink = this.client.getRun().getServices().findBeaconLink();
 
         return beaconLink == null ? null : beaconLink.getAccount();
     }
@@ -335,17 +307,17 @@ public final class DemoClient implements AutoCloseable {
     }
 
     /**
-     * @return the format the demo records its replays in: the engine replay format, the first the demo registers
-     * @throws IllegalStateException if the launch has no engine replay format
+     * @return the format the demo records its replays in: the first replay format of the run ({@link ModRun#findRecordingFormat()})
+     * @throws IllegalStateException if the run has no replay format
      */
-    public @NotNull EngineReplayFormat getReplayFormat() {
-        for (ReplayFormat format : this.client.getLaunch().getReplayFormats()) {
-            if (format instanceof EngineReplayFormat engine) {
-                return engine;
-            }
+    public @NotNull GameFileFormat<?> getReplayFormat() {
+        GameFileFormat<?> format = this.client.getRun().findRecordingFormat();
+
+        if (format == null) {
+            throw Exceptions.newIllegalStateException("The demo run has no replay format.");
         }
 
-        throw Exceptions.newIllegalStateException("The demo launch has no engine replay format.");
+        return format;
     }
 
 
@@ -360,17 +332,47 @@ public final class DemoClient implements AutoCloseable {
     }
 
     /**
-     * Builds a dialog of the pack; an activated button plays the click sound before the listener hears it, and an enabled button the pointer
-     * moves onto plays the hover sound.
+     * Builds the layer of a dialog of the pack in the menus' theme, as {@link #fillDialog} fills it.
      *
-     * @param id       the dialog's pack id
-     * @param listener the receiver of its activations
-     * @return the dialog
+     * @param id the dialog's id, its file {@code dialogs/id} among the pack's files
+     * @return the layer
      * @throws IOException if the dialog cannot be read
      */
-    public @NotNull Dialog createDialog(@NotNull String id, @NotNull DialogListener listener) throws IOException {
-        return new Dialog(this.content.getPack().loadDialog(ResourceKey.of(id)), new DefaultControlFactory(this.font.getLineHeight()),
-                          new SoundingListener(this.sounds, listener), false);
+    public @NotNull UiLayer createDialog(@NotNull String id) throws IOException {
+        UiLayer layer = new UiLayer(id, this.getTheme(), false);
+
+        this.fillDialog(layer, id);
+
+        return layer;
+    }
+
+    /**
+     * Builds the widgets of a dialog of the pack into an empty layer, read in the format its file name chooses with the engine's control kinds,
+     * and binds the button sounds first in the layer's controller: an activated button plays the click sound before the owner's handlers run,
+     * and an enabled button the pointer moves onto plays the hover sound. The owner binds its handlers afterwards.
+     *
+     * @param layer the empty layer
+     * @param id    the dialog's id, its file {@code dialogs/id} among the pack's files
+     * @throws IOException if the dialog cannot be read
+     */
+    public void fillDialog(@NotNull UiLayer layer, @NotNull String id) throws IOException {
+        RawFile file = this.content.getPack().load(ResourceTypes.FILE, ResourceKey.of(DIALOG_FOLDER + id));
+        DialogDefinition definition = this.dialogFormats.read(file, id, this.controlKinds);
+
+        this.dialogBuilder.fill(layer, definition);
+        layer.getController().bindAll().onActivated(this::playClick).onHovered(this::playHover);
+    }
+
+    private void playClick(@NotNull Widget widget) {
+        if (widget instanceof Button) {
+            this.sounds.play(DemoSounds.CLICK);
+        }
+    }
+
+    private void playHover(@NotNull Widget widget) {
+        if (widget instanceof Button button && button.isEnabled() && !button.isSelected()) {
+            this.sounds.play(DemoSounds.HOVER);
+        }
     }
 
     /**

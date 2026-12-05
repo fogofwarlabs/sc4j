@@ -1,5 +1,7 @@
 plugins {
     id 'java-library'
+    // The preset played by hand of the service and link tests (org.fogofwarlabs.sc4j.translate.service.FakeTranslationPreset).
+    id 'java-test-fixtures'
     id 'org.fogofwarlabs.sc4j.java'
     id 'org.fogofwarlabs.sc4j.natives'
 }
@@ -7,11 +9,11 @@ plugins {
 // The translation service behind the contract: the model layer (tokenizer, sequence model, language identifier, translation model), the
 // presets and their installation, the NLLB preset (pure Java SentencePiece and fastText, CTranslate2 for the encoder and the decoder), the
 // Index-Translate preset (llama.cpp with the fastText identifier of NLLB) and the service with its worker, language decision, batches and
-// cache, and the adapters that carry requests over the launcher link. It knows no engine and no game.
+// cache. The adapters that carry requests over the launcher link are in sc4j-translate-link. It knows no engine and no game.
 dependencies {
     api project(':sc4j-translate')
-    // The launcher's translation service and the runtime's translator that sends to it.
-    api project(':sc4j-launcher-link')
+    // The translation files of an install (presets and cache).
+    api project(':sc4j-install')
 
     // The encoder and decoder inference of the model presets through the JavaCPP binding of CTranslate2. Its native libraries and those of
     // JavaCPP are those of this platform only, in lib/natives of the applications that use the service; CTranslate2 has none for the other
@@ -30,8 +32,6 @@ dependencies {
     if (JAVACPP_PLATFORM in LLAMA_PLATFORMS) {
         nativeLibraries "org.fogofwarlabs:llama-java:$LLAMA_VERSION:$JAVACPP_PLATFORM"
     }
-
-    testImplementation testFixtures(project(':sc4j-launcher-link'))
 }
 
 // The tests that need the files of a preset read them from <folder>/<preset id>/, the folder named by the Gradle property

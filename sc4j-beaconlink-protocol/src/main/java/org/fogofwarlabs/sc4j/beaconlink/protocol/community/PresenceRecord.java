@@ -112,20 +112,24 @@ public final class PresenceRecord extends TopicRecord {
     private final @NotNull TopicKey topic;
     private final @NotNull PlayerStamp stamp;
     private final long connection;
+
     private final long sequence;
     private final long expiryMillis;
+
     private final @NotNull PresenceContent content;
 
     private PresenceRecord(@NotNull TopicKey topic, @NotNull PlayerStamp stamp, long connection, long sequence, long expiryMillis,
                            @NotNull PresenceContent content, byte @NotNull [] unsigned, byte @NotNull [] signature) {
         super(unsigned, signature);
 
-        this.topic        = topic;
-        this.stamp        = stamp;
-        this.connection   = connection;
+        this.topic      = topic;
+        this.stamp      = stamp;
+        this.connection = connection;
+
         this.sequence     = sequence;
         this.expiryMillis = expiryMillis;
-        this.content      = content;
+
+        this.content = content;
     }
 
     /**

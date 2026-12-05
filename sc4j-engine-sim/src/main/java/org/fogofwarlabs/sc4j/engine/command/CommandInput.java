@@ -114,6 +114,16 @@ public final class CommandInput {
     }
 
     /**
+     * Reads a little-endian QWORD.
+     *
+     * @return the value as a signed {@code long}
+     * @throws IOException if fewer than eight bytes are left
+     */
+    public long readLong() throws IOException {
+        return this.readUnsigned(Long.BYTES);
+    }
+
+    /**
      * Reads an unsigned little-endian value of a given width.
      *
      * @param width the width in bytes, {@code 0} to {@code 8}

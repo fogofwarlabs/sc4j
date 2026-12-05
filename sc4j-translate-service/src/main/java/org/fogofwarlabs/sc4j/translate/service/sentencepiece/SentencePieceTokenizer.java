@@ -211,10 +211,11 @@ public final class SentencePieceTokenizer implements TextTokenizer {
         int unknownId = MISSING;
         int slotCount = Integer.highestOneBit(Math.max(1, types.length * SLOTS_PER_PIECE - 1)) << 1;
 
-        this.pieces   = pieces;
-        this.offsets  = offsets;
-        this.scores   = scores;
-        this.types    = types;
+        this.pieces  = pieces;
+        this.offsets = offsets;
+        this.scores  = scores;
+        this.types   = types;
+
         this.slots    = new int[slotCount];
         this.slotMask = slotCount - 1;
 
@@ -243,7 +244,8 @@ public final class SentencePieceTokenizer implements TextTokenizer {
             throw Exceptions.newIOException("The SentencePiece model has no unknown piece");
         }
 
-        this.unknownId  = unknownId;
+        this.unknownId = unknownId;
+
         this.normalizer = normalizer;
     }
 

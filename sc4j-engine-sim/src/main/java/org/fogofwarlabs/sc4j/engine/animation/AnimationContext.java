@@ -1,26 +1,22 @@
 package org.fogofwarlabs.sc4j.engine.animation;
 
-import org.fogofwarlabs.sc4j.engine.entity.Image;
 import org.fogofwarlabs.sc4j.engine.random.DeterministicRandom;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Gives an instruction the running animation of one object while it executes. The animation system reuses one context
- * for every instruction, so an instruction never keeps it.
+ * Gives an instruction the running animation of one entity while it executes. The animation system reuses one context for every instruction,
+ * so an instruction never keeps it.
  * <p>
- * The running state of an object is its program, its position, its wait timer and its call stack: up to
- * {@link #getCallStackCapacity()} return positions, entry {@code 0} the oldest. The engine instructions use
- * {@link #jump}, {@link #setWait}, {@link #pushCall} and {@link #popCall}; a mod instruction with other call semantics may
- * read and write the call stack directly ({@link #getCallDepth}, {@link #setCallDepth}, {@link #getCallEntry},
- * {@link #setCallEntry}). A jump and a wait take effect when the instruction returns; a call stack change takes effect at
- * once.
+ * The running state of an entity is its program, its position, its wait timer and its {@link CallStack}. The instruction acts on the entity
+ * through {@link #getAnimated()} and on the rest of the game through the effect services of the game ({@link #require}). A jump and a wait take
+ * effect when the instruction returns; a call stack change takes effect at once.
  */
 public interface AnimationContext {
     /**
-     * @return the animated image; the context holds it for the whole update, so an instruction reads no pool
+     * @return the animated entity; the context holds it for the whole update, so an instruction reads no pool
      */
-    @NotNull Image getImage();
+    @NotNull Animated getAnimated();
 
     /**
      * @return the running program
@@ -41,8 +37,8 @@ public interface AnimationContext {
     void jump(int position);
 
     /**
-     * Sets how long a {@link AnimationStep#WAIT} pauses the program: it goes on in the update {@code ticks} updates after
-     * this one, and the updates in between only count the wait timer down.
+     * Sets how long a {@link AnimationStep#WAIT} pauses the program: it goes on in the update {@code ticks} updates after this one, and the
+     * updates in between only count the wait timer down.
      *
      * @param ticks the number of updates, at least {@code 1}
      * @throws IllegalArgumentException if the ticks are below {@code 1}
@@ -50,79 +46,36 @@ public interface AnimationContext {
     void setWait(int ticks);
 
     /**
-     * Pushes a return position on the call stack.
-     *
-     * @param returnPosition the position a later {@link #popCall} returns
-     * @throws IllegalStateException if the call stack is full
+     * @return the call stack of the animated entity
      */
-    void pushCall(int returnPosition);
+    @NotNull CallStack getCallStack();
 
     /**
-     * Pops the newest return position from the call stack.
-     *
-     * @return the return position
-     * @throws IllegalStateException if the call stack is empty
+     * @return the budget of the update, shared with the nested updates the instruction starts; an instruction that hands a limit to another part of the game reads the remaining count
      */
-    int popCall();
+    @NotNull InstructionBudget getInstructionBudget();
 
     /**
-     * @return the number of return positions the call stack holds at most
-     */
-    int getCallStackCapacity();
-
-    /**
-     * @return the number of return positions on the call stack
-     */
-    int getCallDepth();
-
-    /**
-     * Sets the number of return positions on the call stack; the entries keep their values.
-     *
-     * @param depth the depth, {@code 0} up to {@link #getCallStackCapacity()}
-     * @throws IndexOutOfBoundsException if the depth is out of range
-     */
-    void setCallDepth(int depth);
-
-    /**
-     * Returns one entry of the call stack, in use or not.
-     *
-     * @param level the entry, {@code 0} (the oldest) up to {@link #getCallStackCapacity()} minus one
-     * @return the return position of the entry
-     * @throws IndexOutOfBoundsException if the level is out of range
-     */
-    int getCallEntry(int level);
-
-    /**
-     * Sets one entry of the call stack, in use or not.
-     *
-     * @param level    the entry, {@code 0} (the oldest) up to {@link #getCallStackCapacity()} minus one
-     * @param position the return position
-     * @throws IndexOutOfBoundsException if the level is out of range
-     */
-    void setCallEntry(int level, int position);
-
-    /**
-     * @return the budget of a bounded update, shared with the nested runs the instruction starts, or {@code null} for an update without a budget
-     */
-    @Nullable InstructionBudget getInstructionBudget();
-
-    /**
-     * @return the random generator of the game
+     * @return the random generator of the game, the stream every instruction draws from
      */
     @NotNull DeterministicRandom getRandom();
 
     /**
-     * @return the call source every animation draw uses
+     * Finds an effect service of the game.
+     *
+     * @param <S>  the service interface
+     * @param type the service interface
+     * @return the service, or {@code null} if the game has none of the interface
      */
-    int getRandomSource();
+    <S extends AnimationService> @Nullable S find(@NotNull Class<S> type);
 
     /**
-     * @return the owner of the animated objects
+     * Returns an effect service of the game.
+     *
+     * @param <S>  the service interface
+     * @param type the service interface
+     * @return the service
+     * @throws IllegalStateException if the game has no service of the interface
      */
-    @NotNull AnimationTarget getTarget();
-
-    /**
-     * @return the effects of the game
-     */
-    @NotNull AnimationEffects getEffects();
+    <S extends AnimationService> @NotNull S require(@NotNull Class<S> type);
 }

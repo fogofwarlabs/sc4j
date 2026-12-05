@@ -1,6 +1,8 @@
 package org.fogofwarlabs.sc4j.manifest.settings;
 
 import org.fogofwarlabs.sc4j.base.json.JsonReader;
+import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
+import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
 import org.fogofwarlabs.sc4j.manifest.validation.ProblemCode;
 import org.fogofwarlabs.sc4j.manifest.validation.ValidationProblem;
 import org.fogofwarlabs.sc4j.manifest.validation.ValidationResult;
@@ -15,10 +17,11 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 /**
- * Tests reading the settings schema of a manifest and validating saved values against its declarative checks.
+ * Tests reading the settings schema of a manifest, resolving it for a locale and validating saved values against its declarative checks.
  */
 final class SettingsSchemaTest {
     private static final @NotNull String SCHEMA = """
@@ -90,6 +93,8 @@ final class SettingsSchemaTest {
     @Test
     void read_should_report_inconsistent_definitions() throws IOException {
         Assertions.assertTrue(readInvalid("[{\"key\": \"a\", \"type\": \"color\", \"label\": {\"en\": \"A\"}}]")
+                                      .hasProblem(ProblemCode.SETTING_TYPE_UNKNOWN));
+        Assertions.assertTrue(readInvalid("[{\"key\": \"a\", \"type\": \"enum\", \"label\": {\"en\": \"A\"}}]")
                                       .hasProblem(ProblemCode.SETTING_TYPE_UNKNOWN));
         Assertions.assertTrue(readInvalid("[{\"key\": \"a\", \"type\": \"boolean\", \"label\": {\"en\": \"A\"}}," +
                                           " {\"key\": \"a\", \"type\": \"boolean\", \"label\": {\"en\": \"B\"}}]")
@@ -174,5 +179,47 @@ final class SettingsSchemaTest {
         ValidationResult result = schema.validate(Map.of("folder", directory.resolve("missing").toString()));
 
         Assertions.assertEquals(List.of(ProblemCode.VALUE_DIRECTORY), result.getProblems().stream().map(ValidationProblem::getCode).toList());
+    }
+
+    @Test
+    void read_should_refuse_the_key_of_an_engine_setting_and_merge_should_follow_with_the_engine_settings() throws IOException {
+        ValidationResult.Builder problems = new ValidationResult.Builder();
+        String json = """
+                      [{"key": "vsync", "type": "boolean", "label": {"en": "Sync"}}]
+                      """;
+        SettingsSchema refused = SettingsSchema.read((List<?>) JsonReader.parse(json.getBytes(StandardCharsets.UTF_8)), "settings", problems);
+        SettingsSchema merged = readValid(SCHEMA).merge(EngineSettings.SCHEMA);
+
+        Assertions.assertTrue(problems.build().hasProblem(ProblemCode.SETTING_DUPLICATE));
+        Assertions.assertTrue(refused.getDefinitions().isEmpty());
+        Assertions.assertEquals("folder", merged.getDefinitions().getFirst().getName());
+        Assertions.assertSame(EngineSettings.SCHEMA.findDefinition(EngineSettings.VSYNC), merged.findDefinition(EngineSettings.VSYNC));
+        Assertions.assertNull(merged.findDefinition(SettingKey.of("vsync", Boolean.class)));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> EngineSettings.SCHEMA.merge(EngineSettings.SCHEMA));
+    }
+
+    @Test
+    void with_locale_should_default_a_locale_choice_to_the_locales_option_and_not_save_it() throws IOException, SettingValuesException {
+        String json = """
+                      [{"key": "locale", "type": "choice", "label": {"en": "Text language"}, "options": ["en-US", "ko-KR"], "default": "en-US",
+                        "localeDefault": true},
+                       {"key": "music", "type": "boolean", "default": true, "label": {"en": "Music"}}]
+                      """;
+        SettingsSchema schema = readValid(json);
+        SettingsSchema korean = schema.withLocale(Locale.KOREA);
+        SettingKey<String> key = SettingKey.of("locale", String.class);
+        SettingValues values = SettingValues.resolve(korean, Map.of());
+
+        Assertions.assertEquals("en-US", SettingValues.resolve(schema, Map.of()).get(key), "an unresolved schema gives the declared default");
+        Assertions.assertEquals("ko-KR", values.get(key));
+        Assertions.assertSame(schema.getDefinitions().getLast(), korean.getDefinitions().getLast(), "the other settings stay");
+
+        values.set(key, "ko-KR");
+
+        Assertions.assertEquals(Map.of(), values.toSavedValues(), "the locale's option is the default, not a choice");
+
+        values.set(key, "en-US");
+
+        Assertions.assertEquals(Map.of("locale", "en-US"), values.toSavedValues());
     }
 }

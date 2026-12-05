@@ -61,6 +61,7 @@ final class PeerScenario implements AutoCloseable {
     final class Client implements AutoCloseable {
         private final @NotNull IdentityKeyPair keyPair;
         private final @NotNull MessageEncoder encoder;
+
         private final @NotNull DatagramChannel channel;
         private final @NotNull ByteBuffer buffer;
 
@@ -70,6 +71,7 @@ final class PeerScenario implements AutoCloseable {
         private Client(@NotNull IdentityKeyPair keyPair, @NotNull ProtocolClock clock) throws IOException {
             this.keyPair = keyPair;
             this.encoder = new MessageEncoder(keyPair, clock, PeerScenario.this.random.split());
+
             this.channel = DatagramChannel.open(StandardProtocolFamily.INET);
             this.buffer  = ByteBuffer.allocate(Envelope.MAXIMUM_DATAGRAM_LENGTH + 1);
 
@@ -261,12 +263,14 @@ final class PeerScenario implements AutoCloseable {
 
     private final @NotNull ManualProtocolClock clock;
     private final @NotNull SplittableRandom random;
+
     private final @NotNull List<@NotNull PeerSocket> nodes;
     private final @NotNull List<@NotNull Client> clients;
 
     PeerScenario() {
-        this.clock   = new ManualProtocolClock();
-        this.random  = new SplittableRandom(RANDOM_SEED);
+        this.clock  = new ManualProtocolClock();
+        this.random = new SplittableRandom(RANDOM_SEED);
+
         this.nodes   = new ArrayList<>();
         this.clients = new ArrayList<>();
     }

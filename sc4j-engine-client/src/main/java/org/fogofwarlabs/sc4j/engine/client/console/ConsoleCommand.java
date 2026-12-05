@@ -63,7 +63,7 @@ public final class ConsoleCommand {
      */
     private static final class Section {
         private final @NotNull String title;
-        private final @NotNull List<Entry> entries;
+        private final @NotNull List<@NotNull Entry> entries;
 
         private Section(@NotNull String title) {
             this.title   = title;
@@ -163,14 +163,15 @@ public final class ConsoleCommand {
     private final @NotNull String syntax;
     private final @NotNull String summary;
 
-    private final @NotNull List<String> description;
-    private final @NotNull List<Entry> forms;
-    private final @NotNull List<Section> sections;
-    private final @NotNull List<String> availability;
-    private final @NotNull List<String> examples;
+    private final @NotNull List<@NotNull String> description;
+    private final @NotNull List<@NotNull Entry> forms;
+    private final @NotNull List<@NotNull Section> sections;
+    private final @NotNull List<@NotNull String> availability;
+    private final @NotNull List<@NotNull String> examples;
 
-    private final @NotNull List<Requirement> requirements;
-    private final @NotNull Map<String, Handler> subcommands;
+    private final @NotNull List<@NotNull Requirement> requirements;
+
+    private final @NotNull Map<@NotNull String, @NotNull Handler> subcommands;
     private @Nullable Handler emptyHandler;
     private @Nullable Handler otherHandler;
 
@@ -193,6 +194,7 @@ public final class ConsoleCommand {
         this.examples     = new ArrayList<>();
 
         this.requirements = new ArrayList<>();
+
         this.subcommands  = new LinkedHashMap<>();
         this.emptyHandler = null;
         this.otherHandler = null;

@@ -1,20 +1,23 @@
 package org.fogofwarlabs.sc4j.engine.hook;
 
+import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
 import org.fogofwarlabs.sc4j.engine.game.MapReference;
-import org.fogofwarlabs.sc4j.engine.game.system.SystemContext;
-import org.fogofwarlabs.sc4j.engine.game.system.SystemRegistry;
+import org.fogofwarlabs.sc4j.engine.game.system.*;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
- * Tests the registration of hooks: their order per point, the at-most-one composition and the created hook types.
+ * Tests the registration of hooks: their order per point, the at-most-one composition, the created hook types and systems registered as hooks.
  */
 final class HookRegistryTest {
     private static final @NotNull HookPoint<Listener> EVENT = HookPoint.of("test.event", Listener.class, HookComposition.EVERY_IN_ORDER);
     private static final @NotNull HookPoint<Rule> RULE = HookPoint.of("test.rule", Rule.class, HookComposition.CHAINED);
     private static final @NotNull HookPoint<Rule> SINGLE_RULE = HookPoint.of("test.single-rule", Rule.class, HookComposition.AT_MOST_ONE);
+
+    private static final @NotNull SystemKey<DoublingSystem> DOUBLING = SystemKey.of("test.doubling", DoublingSystem.class);
+    private static final @NotNull SystemKey<GameSystem> PLAIN = SystemKey.of("test.plain", GameSystem.class);
 
     /**
      * A notification hook of the tests.
@@ -28,6 +31,20 @@ final class HookRegistryTest {
      */
     private interface Rule {
         int decide(int value);
+    }
+
+    /**
+     * A system of the tests that is a rule hook as well.
+     */
+    private static final class DoublingSystem implements GameSystem, Rule {
+        @Override
+        public void attach(@NotNull Game game) {
+        }
+
+        @Override
+        public int decide(int value) {
+            return value * 2;
+        }
     }
 
     @Test
@@ -86,6 +103,27 @@ final class HookRegistryTest {
     }
 
     @Test
+    void add_system_should_register_the_system_of_a_key_that_implements_the_hook() {
+        HookRegistry registry = new HookRegistry();
+        HookRegistry wrongRegistry = new HookRegistry();
+        SystemRegistry systems = new SystemRegistry();
+        GameSetup setup = new GameSetup.Builder(new MapReference("empty", new byte[0])).build();
+
+        systems.use(DOUBLING, context -> new DoublingSystem());
+        systems.use(PLAIN, context -> game -> {
+        });
+        registry.addSystem(RULE, DOUBLING);
+        wrongRegistry.addSystem(RULE, PLAIN);
+
+        SystemSet created = systems.createSystems(setup, null);
+        HookList<Rule> rules = registry.createHooks(created.createContext(setup, null)).get(RULE);
+
+        Assertions.assertSame(created.get(DOUBLING), rules.get(0));
+        Assertions.assertEquals(6, rules.get(0).decide(3));
+        Assertions.assertThrows(IllegalStateException.class, () -> wrongRegistry.createHooks(created.createContext(setup, null)));
+    }
+
+    @Test
     void a_copied_registry_keeps_the_registrations_and_stays_independent() {
         HookRegistry registry = new HookRegistry();
 
@@ -102,6 +140,6 @@ final class HookRegistryTest {
     private static @NotNull SystemContext createContext() {
         GameSetup setup = new GameSetup.Builder(new MapReference("empty", new byte[0])).build();
 
-        return new SystemRegistry().createSystems(setup).createContext(setup);
+        return new SystemRegistry().createSystems(setup, null).createContext(setup, null);
     }
 }

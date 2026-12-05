@@ -9,10 +9,7 @@ import org.fogofwarlabs.sc4j.launcher.i18n.LauncherTexts;
 import org.fogofwarlabs.sc4j.launcher.launch.RunReport;
 import org.fogofwarlabs.sc4j.launcher.launch.RuntimeProcess;
 import org.fogofwarlabs.sc4j.launcher.launch.RuntimeRun;
-import org.fogofwarlabs.sc4j.launcher.ui.ButtonRole;
-import org.fogofwarlabs.sc4j.launcher.ui.ComponentUtils;
-import org.fogofwarlabs.sc4j.launcher.ui.Spacing;
-import org.fogofwarlabs.sc4j.launcher.ui.Tone;
+import org.fogofwarlabs.sc4j.launcher.ui.*;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -74,10 +71,12 @@ public final class RunScreen {
 
 
     private final @Nullable RuntimeRun run;
+
     private final @NotNull LauncherTexts texts;
     private final @NotNull Actions actions;
 
     private final @NotNull VBox root;
+
     private final @NotNull VBox summarySlot;
     private final @NotNull VBox reportSlot;
     private final @NotNull TextArea log;
@@ -92,21 +91,23 @@ public final class RunScreen {
      * @param actions receives the actions
      */
     public RunScreen(@Nullable RuntimeRun run, @NotNull LauncherTexts texts, @NotNull Actions actions) {
-        this.run     = run;
+        this.run = run;
+
         this.texts   = texts;
         this.actions = actions;
 
-        this.root        = ComponentUtils.createColumn(Spacing.L);
-        this.summarySlot = ComponentUtils.createSlot();
-        this.reportSlot  = ComponentUtils.createSlot();
-        this.log         = ComponentUtils.createCodeArea(run == null ? "" : String.join(LINE_SEPARATOR, run.getOutput().getLines()), "log-area");
+        this.root = LayoutUtils.createColumn(Spacing.L);
+
+        this.summarySlot = new Slot();
+        this.reportSlot  = new Slot();
+        this.log         = TextAreaUtils.createCodeArea(run == null ? "" : String.join(LINE_SEPARATOR, run.getOutput().getLines()), "log-area");
 
         this.shownLineCount = run == null ? 0 : run.getOutput().getLines().size();
 
         if (run == null) {
-            HBox notice = ComponentUtils.createNotice(Tone.ACCENT, texts.get("run.none"));
+            HBox notice = new Notice(Tone.ACCENT, texts.get("run.none"));
 
-            this.root.getChildren().add(ComponentUtils.createPanel(ComponentUtils.createPanelBody(notice)));
+            this.root.getChildren().add(PanelUtils.createPanel(PanelUtils.createPanelBody(notice)));
 
             return;
         }
@@ -166,36 +167,36 @@ public final class RunScreen {
         String duration = String.format(Locale.ROOT, DURATION_FORMAT, shown.getDuration(Instant.now()).toMillis() / MILLISECONDS_PER_SECOND);
         String captionText = this.texts.format("run.caption", shown.getModId(), shown.getModVersion(), START_TIME_FORMAT.format(startTime), duration,
                                                processText);
-        Label caption = ComponentUtils.createLabel(captionText, "text-caption");
+        Label caption = LabelUtils.createLabel(captionText, "text-caption");
         Label badge;
-        Button openLog = ComponentUtils.createButton(this.texts.get("run.open.log"), ButtonRole.SECONDARY);
-        Button copy = ComponentUtils.createButton(this.texts.get("run.copy.report"), ButtonRole.SECONDARY);
+        Button openLog = ButtonUtils.createButton(this.texts.get("run.open.log"), ButtonRole.SECONDARY);
+        Button copy = ButtonUtils.createButton(this.texts.get("run.copy.report"), ButtonRole.SECONDARY);
         Button action;
 
         if (shown.isRunning()) {
-            badge  = ComponentUtils.createBadge(this.texts.get("run.state.running"), Tone.ACCENT);
-            action = ComponentUtils.createButton(this.texts.get("run.stop"), ButtonRole.DANGER);
+            badge  = LabelUtils.createBadge(this.texts.get("run.state.running"), Tone.ACCENT);
+            action = ButtonUtils.createButton(this.texts.get("run.stop"), ButtonRole.DANGER);
             action.setOnAction(event -> this.actions.onStop(shown));
         } else {
             if (report == null) {
-                badge = ComponentUtils.createBadge(this.texts.get("run.state.not.started"), Tone.DANGER);
+                badge = LabelUtils.createBadge(this.texts.get("run.state.not.started"), Tone.DANGER);
             } else if (report.isFailure()) {
-                badge = ComponentUtils.createBadge(this.texts.format("run.state.exit", report.getStatus()), Tone.DANGER);
+                badge = LabelUtils.createBadge(this.texts.format("run.state.exit", report.getStatus()), Tone.DANGER);
             } else {
-                badge = ComponentUtils.createBadge(this.texts.get("run.state.ended"), Tone.SUCCESS);
+                badge = LabelUtils.createBadge(this.texts.get("run.state.ended"), Tone.SUCCESS);
             }
 
-            action = ComponentUtils.createButton(this.texts.get("run.again"), ButtonRole.PRIMARY);
+            action = ButtonUtils.createButton(this.texts.get("run.again"), ButtonRole.PRIMARY);
             action.setOnAction(event -> this.actions.onRunAgain(shown));
         }
 
         openLog.setOnAction(event -> this.actions.onOpenLogFolder(shown));
         copy.setOnAction(event -> this.actions.onCopy(this.formatReport(shown)));
 
-        VBox heading = ComponentUtils.createColumn(Spacing.XS, ComponentUtils.createLabel(shown.getModName(), "text-title"), caption);
+        VBox heading = LayoutUtils.createColumn(Spacing.XS, LabelUtils.createLabel(shown.getModName(), "text-title"), caption);
 
-        return ComponentUtils.createPanel(ComponentUtils.createPanelBody(ComponentUtils.createRow(Spacing.L, heading, badge,
-                                                                                                  ComponentUtils.createGrowingSpacer(), openLog, copy, action)));
+        return PanelUtils.createPanel(PanelUtils.createPanelBody(LayoutUtils.createRow(Spacing.L, heading, badge,
+                                                                                       LayoutUtils.createGrowingSpacer(), openLog, copy, action)));
     }
 
     private @NotNull List<@NotNull Region> createReport(@NotNull RuntimeRun shown) {
@@ -203,10 +204,10 @@ public final class RunScreen {
         String startFailure = shown.getStartFailure();
 
         if (startFailure != null) {
-            HBox headline = ComponentUtils.createRow(Spacing.S, ComponentUtils.createStatusMarker(Tone.DANGER),
-                                                     ComponentUtils.createLabel(this.texts.get("run.start.failed"), "text-subtitle", "text-danger"));
+            HBox headline = LayoutUtils.createRow(Spacing.S, new StatusMarker(Tone.DANGER),
+                                                  LabelUtils.createLabel(this.texts.get("run.start.failed"), "text-subtitle", "text-danger"));
 
-            return List.of(ComponentUtils.createDangerPanel(headline, ComponentUtils.createParagraph(startFailure, "text-caption")));
+            return List.of(PanelUtils.createDangerPanel(headline, LabelUtils.createParagraph(startFailure, "text-caption")));
         }
 
         if (report == null) {
@@ -214,33 +215,35 @@ public final class RunScreen {
         }
 
         if (!report.isFailure()) {
-            return List.of(ComponentUtils.createNotice(Tone.SUCCESS, report.getHeadline(this.texts)));
+            return List.of(new Notice(Tone.SUCCESS, report.getHeadline(this.texts)));
         }
 
         VBox excerpt = new VBox();
-        HBox headline = ComponentUtils.createRow(Spacing.S, ComponentUtils.createStatusMarker(Tone.DANGER),
-                                                 ComponentUtils.createLabel(report.getHeadline(this.texts), "text-subtitle", "text-danger"));
-        VBox failure = ComponentUtils.createDangerPanel(headline, ComponentUtils.createParagraph(report.getExplanation(this.texts), "text-body"), excerpt);
+        HBox headline = LayoutUtils.createRow(Spacing.S, new StatusMarker(Tone.DANGER),
+                                              LabelUtils.createLabel(report.getHeadline(this.texts), "text-subtitle", "text-danger"));
+        VBox failure = PanelUtils.createDangerPanel(headline, LabelUtils.createParagraph(report.getExplanation(this.texts), "text-body"), excerpt);
 
         excerpt.getStyleClass().add("log-excerpt");
 
         for (String line : report.getLastLines()) {
-            excerpt.getChildren().add(ComponentUtils.createLabel(line));
+            excerpt.getChildren().add(LabelUtils.createLabel(line));
         }
 
         return List.of(failure);
     }
 
     private @NotNull VBox createOutputPanel(@NotNull RuntimeRun shown) {
-        TabPane tabs = new TabPane(new Tab(this.texts.get("run.tab.log"), this.log),
-                                   new Tab(this.texts.get("run.tab.command"), ComponentUtils.createCodeArea(shown.getCommandLine().describe(), "code-area")),
-                                   new Tab(this.texts.get("run.tab.settings"), ComponentUtils.createCodeArea(shown.getSettingsText(), "code-area")));
+        TabPane tabs = new TabPane(
+                new Tab(this.texts.get("run.tab.log"), this.log),
+                new Tab(this.texts.get("run.tab.command"), TextAreaUtils.createCodeArea(shown.getCommandLine().describe(), "code-area")),
+                new Tab(this.texts.get("run.tab.settings"), TextAreaUtils.createCodeArea(shown.getSettingsText(), "code-area"))
+        );
         VBox panel;
 
         tabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
         VBox.setVgrow(tabs, Priority.ALWAYS);
 
-        panel = ComponentUtils.createPanel(this.texts.get("run.output"), ComponentUtils.createPanelBody(tabs));
+        panel = PanelUtils.createPanel(this.texts.get("run.output"), PanelUtils.createPanelBody(tabs));
         VBox.setVgrow(panel, Priority.ALWAYS);
         HBox.setHgrow(panel, Priority.ALWAYS);
 

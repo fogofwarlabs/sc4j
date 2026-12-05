@@ -2,6 +2,8 @@ package org.fogofwarlabs.sc4j.beaconlink.protocol.file;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.io.AtomicFileUtils;
+import org.fogofwarlabs.sc4j.base.json.JsonFieldException;
+import org.fogofwarlabs.sc4j.base.json.JsonObjectReader;
 import org.fogofwarlabs.sc4j.base.json.JsonReader;
 import org.fogofwarlabs.sc4j.base.json.JsonWriterUtils;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.identity.IdentityKey;
@@ -89,24 +91,16 @@ public final class NodeListFile {
         return false;
     }
 
-    private static @NotNull ConfiguredNode readEntry(@Nullable Object entry) {
+    private static @NotNull ConfiguredNode readEntry(@Nullable Object entry, @NotNull String location) throws JsonFieldException {
         if (entry instanceof String address) {
             return ConfiguredNode.parse(address, null);
         }
 
-        if (entry instanceof Map<?, ?> object && object.get(ADDRESS_KEY) instanceof String address) {
-            Object key = object.get(KEY_KEY);
+        JsonObjectReader object = JsonObjectReader.of(entry, location);
+        String address = object.getText(ADDRESS_KEY);
+        String key = object.findText(KEY_KEY);
 
-            if (key == null) {
-                return ConfiguredNode.parse(address, null);
-            }
-
-            if (key instanceof String hex) {
-                return ConfiguredNode.parse(address, IdentityKey.of(HexFormat.of().parseHex(hex)));
-            }
-        }
-
-        throw Exceptions.newIllegalArgumentException("Invalid node entry: {0}", entry);
+        return ConfiguredNode.parse(address, key == null ? null : IdentityKey.of(HexFormat.of().parseHex(key)));
     }
 
 
@@ -175,8 +169,17 @@ public final class NodeListFile {
             return failed(NodeListProblemKind.NOT_JSON, NodeListProblem.NO_ENTRY, String.valueOf(exception.getMessage()));
         }
 
-        if (!(root instanceof Map<?, ?> object) || !(object.get(FORMAT_KEY) instanceof Long format) ||
-            !(object.get(NODES_KEY) instanceof List<?> entries)) {
+        String location;
+        long format;
+        List<?> entries;
+
+        try {
+            JsonObjectReader file = JsonObjectReader.of(root, this.path.toString());
+
+            location = file.getLocation(NODES_KEY);
+            format   = file.getLong(FORMAT_KEY);
+            entries  = JsonObjectReader.toArray(file.get(NODES_KEY), location);
+        } catch (JsonFieldException exception) {
             return failed(NodeListProblemKind.NOT_A_NODE_LIST, NodeListProblem.NO_ENTRY, "expected {\"format\": 1, \"nodes\": [...]}");
         }
 
@@ -189,8 +192,8 @@ public final class NodeListFile {
 
         for (int index = 0; index < entries.size(); index++) {
             try {
-                nodes.add(readEntry(entries.get(index)));
-            } catch (IllegalArgumentException exception) {
+                nodes.add(readEntry(entries.get(index), JsonObjectReader.getElementLocation(location, index)));
+            } catch (JsonFieldException | IllegalArgumentException exception) {
                 return failed(NodeListProblemKind.INVALID_ENTRY, index, String.valueOf(exception.getMessage()));
             }
         }

@@ -56,12 +56,14 @@ public final class ChannelCipher {
 
 
     private final long remoteReceiveNumber;
+
     private final @NotNull SecretKeySpec sendKey;
     private final @NotNull SecretKeySpec receiveKey;
+
     private final @NotNull Cipher sealer;
     private final @NotNull Cipher opener;
-    private final @NotNull ReplayWindow window;
 
+    private final @NotNull ReplayWindow window;
     private long sendCounter;
     private boolean lastOpenedNewest;
 
@@ -73,8 +75,9 @@ public final class ChannelCipher {
      */
     public ChannelCipher(@NotNull ChannelKeys keys, long remoteReceiveNumber) {
         this.remoteReceiveNumber = remoteReceiveNumber;
-        this.sendKey             = new SecretKeySpec(keys.getSendKey(), KEY_ALGORITHM);
-        this.receiveKey          = new SecretKeySpec(keys.getReceiveKey(), KEY_ALGORITHM);
+
+        this.sendKey    = new SecretKeySpec(keys.getSendKey(), KEY_ALGORITHM);
+        this.receiveKey = new SecretKeySpec(keys.getReceiveKey(), KEY_ALGORITHM);
 
         try {
             this.sealer = Cipher.getInstance(ALGORITHM);
@@ -83,8 +86,7 @@ public final class ChannelCipher {
             throw Exceptions.newIllegalStateException(exception, "The JDK has no {0} cipher.", ALGORITHM);
         }
 
-        this.window = new ReplayWindow();
-
+        this.window           = new ReplayWindow();
         this.sendCounter      = 0L;
         this.lastOpenedNewest = false;
     }

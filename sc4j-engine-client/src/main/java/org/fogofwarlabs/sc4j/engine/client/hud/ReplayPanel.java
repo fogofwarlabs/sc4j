@@ -1,47 +1,43 @@
 package org.fogofwarlabs.sc4j.engine.client.hud;
 
-import org.fogofwarlabs.sc4j.engine.client.game.GameTimeUtils;
-import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
-import org.fogofwarlabs.sc4j.engine.client.input.PointerButton;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
-import org.fogofwarlabs.sc4j.engine.client.skin.HudSkin;
 import org.fogofwarlabs.sc4j.engine.client.text.Font;
-import org.fogofwarlabs.sc4j.engine.client.world.StatusBarUtils;
+import org.fogofwarlabs.sc4j.engine.client.ui.Button;
+import org.fogofwarlabs.sc4j.engine.client.ui.Container;
+import org.fogofwarlabs.sc4j.engine.client.ui.TextAlignment;
+import org.fogofwarlabs.sc4j.engine.client.ui.Widget;
+import org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme;
+import org.fogofwarlabs.sc4j.engine.game.GameTimeUtils;
+import org.fogofwarlabs.sc4j.engine.game.TickRate;
+import org.fogofwarlabs.sc4j.engine.session.ReplayEnd;
+import org.fogofwarlabs.sc4j.engine.session.ReplayPlayer;
+import org.fogofwarlabs.sc4j.engine.session.SimulationPacer;
 import org.jetbrains.annotations.NotNull;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /**
- * Shows the playback of a replay in a HUD rectangle and controls it: the engine default replay panel, which a replay viewer hosts in the
- * console's queue region ({@link org.fogofwarlabs.sc4j.engine.client.game.GameScreen#setQueuePanel}). Its top line shows the game time
- * reached and the replay's game time ({@link GameTimeUtils}) at the left and the speed (or that the playback is paused or at its end) at the
- * right; below it a bar shows how far the playback is, and a left press on the bar seeks there. A row of buttons below pauses or plays,
- * slows down ({@code -} on a narrow panel), speeds up ({@code +}) and follows the next player, whose name the last button shows. The mod's
- * {@link Playback} does what the panel asks.
+ * Shows the playback of a replay in a HUD rectangle and controls it: the engine default replay controls ({@link ReplayControls}), which a replay
+ * viewer hosts in the console's queue region ({@link HudLayer#setReplayControls}). It reads and pauses the engine {@link ReplayPlayer}. Its top line
+ * shows the game time reached and the replay's end time ({@link GameTimeUtils}, at the replayed game's {@link TickRate}) at the left and the speed
+ * (or that the playback is paused or at its end) at the right; below it a bar shows how far the playback is, and a left press on the bar seeks there
+ * (not before the playback's tick when it plays forward only). A replay whose inputs decide its end shows the time reached as its end time until it
+ * ends. A row of buttons below pauses or plays, slows down ({@code -} on a narrow panel), speeds up ({@code +}) through the speed steps of the
+ * playback's {@link SimulationPacer} and follows the next player, whose name the last button shows. The hosting {@link Viewer} chooses the followed
+ * player and how a seek reports a failure. The texts are the engine texts of the run's locale ({@link HudTexts}), in the theme's
+ * {@link HudStyles#TEXT_COLOR} and {@link HudStyles#STAT_COLOR}; the bar is drawn in the theme's {@link HudStyles#PROGRESS_COLOR}.
  * <p>
- * The panel draws no box of its own: its host draws the skin's queue panel box under it. The buttons draw in the skin's command button boxes.
+ * The panel draws no box of its own: its host draws the theme's queue panel box under it. The buttons are toolkit {@link Button}s in the
+ * theme's {@link HudStyles#BUTTON} boxes. Positions are positions of its layer, which for the HUD is the screen.
  */
-public final class ReplayPanel extends HudBlock {
+public final class ReplayPanel extends Container implements ReplayControls {
     /**
-     * The label of the pause button while the playback plays.
-     */
-    public static final @NotNull String PAUSE_LABEL = "Pause";
-    /**
-     * The label of the pause button while the playback is paused.
-     */
-    public static final @NotNull String PLAY_LABEL = "Play";
-    /**
-     * The label of the slower button.
-     */
-    public static final @NotNull String SLOWER_LABEL = "Slower";
-    /**
-     * The label of the faster button.
-     */
-    public static final @NotNull String FASTER_LABEL = "Faster";
-    /**
-     * The label of the slower button when {@link #SLOWER_LABEL} does not fit it.
+     * The label of the slower button when its text ({@link HudText#REPLAY_SLOWER}) does not fit it.
      */
     public static final @NotNull String SLOWER_SHORT_LABEL = "-";
     /**
-     * The label of the faster button when {@link #FASTER_LABEL} does not fit it.
+     * The label of the faster button when its text ({@link HudText#REPLAY_FASTER}) does not fit it.
      */
     public static final @NotNull String FASTER_SHORT_LABEL = "+";
     /**
@@ -69,66 +65,23 @@ public final class ReplayPanel extends HudBlock {
      */
     public static final int NO_BUTTON = -1;
 
-    private static final int TEXT_COLOR = 0xFFFFFFFF;
-    private static final int STATUS_COLOR = 0xC8D2DCFF;
-    private static final int PROGRESS_COLOR = 0xE0B040FF;
     private static final float PADDING = 6;
     private static final float GAP = 4;
     private static final float BAR_HEIGHT = 8;
     private static final float BUTTON_MARGIN = 4;
-    private static final float HALF_DIVISOR = 2;
     private static final @NotNull String TIME_SEPARATOR = " / ";
-    private static final @NotNull String SPEED_PREFIX = "x";
-    private static final @NotNull String PAUSED = "Paused";
-    private static final @NotNull String END = "End";
 
     /**
-     * Plays a replay back for a {@link ReplayPanel}.
+     * Does what a {@link ReplayPanel} asks of the replay viewer that hosts it.
      */
-    public interface Playback {
+    public interface Viewer {
         /**
-         * @return the game loop the playback reached
-         */
-        long getLoop();
-
-        /**
-         * @return the game loops of the replay
-         */
-        long getLoopCount();
-
-        /**
-         * @return how many game loops play in the time of one at normal speed
-         */
-        int getSpeed();
-
-        /**
-         * @return {@code true} if the playback is paused, {@code false} otherwise
-         */
-        boolean isPaused();
-
-        /**
-         * Pauses or resumes the playback.
+         * Seeks the playback to a tick, at once ({@link ReplayPlayer#seek}) or over the next updates ({@link ReplayPlayer#requestSeek}), and
+         * reports a failed seek.
          *
-         * @param paused whether the playback pauses
+         * @param tick the tick, within the replay
          */
-        void setPaused(boolean paused);
-
-        /**
-         * Plays faster, up to the highest speed.
-         */
-        void increaseSpeed();
-
-        /**
-         * Plays slower, down to normal speed.
-         */
-        void decreaseSpeed();
-
-        /**
-         * Seeks the playback to a game loop.
-         *
-         * @param loop the game loop, within the replay
-         */
-        void seek(long loop);
+        void seek(int tick);
 
         /**
          * @return the shown name of the player the viewer follows
@@ -142,51 +95,103 @@ public final class ReplayPanel extends HudBlock {
     }
 
 
-    private final @NotNull Playback playback;
+    private final @NotNull ReplayPlayer player;
+    private final @NotNull Viewer viewer;
     private final @NotNull Font font;
-    private final long loopMilliseconds;
+    private final @NotNull HudTexts texts;
+    private final @NotNull TickRate tickRate;
+
     private final @NotNull StringBuilder text;
 
-    private float pointerX;
-    private float pointerY;
+    private final @NotNull List<@NotNull Button> buttons;
+
+    private int shownSpeed;
+    private @NotNull String speedText;
 
     /**
-     * Creates a {@link ReplayPanel} instance.
+     * Creates a {@link ReplayPanel} instance with its row of buttons.
      *
-     * @param playback         the playback it shows and controls
-     * @param font             the font of its texts
-     * @param loopMilliseconds the client time of one game loop at normal speed in milliseconds, for the game time
+     * @param player the player of the replay the panel shows, pauses and speeds up or slows down
+     * @param viewer the viewer that hosts the panel
+     * @param font   the font of the texts
+     * @param texts  the engine texts of the run's locale
      */
-    public ReplayPanel(@NotNull Playback playback, @NotNull Font font, long loopMilliseconds) {
-        this.playback         = playback;
-        this.font             = font;
-        this.loopMilliseconds = loopMilliseconds;
-        this.text             = new StringBuilder();
+    // The buttons' listeners call back into the panel only on input, after construction.
+    @SuppressWarnings("this-escape")
+    public ReplayPanel(@NotNull ReplayPlayer player, @NotNull Viewer viewer, @NotNull Font font, @NotNull HudTexts texts) {
+        this.player   = player;
+        this.viewer   = viewer;
+        this.font     = font;
+        this.texts    = texts;
+        this.tickRate = player.getSimulation().getGame().getDefinition().getTickRate();
 
-        this.pointerX = -1;
-        this.pointerY = -1;
+        this.text = new StringBuilder();
+
+        this.buttons = new ArrayList<>(BUTTON_COUNT);
+
+        this.shownSpeed = 0;
+        this.speedText  = "";
+
+        for (int index = 0; index < BUTTON_COUNT; index++) {
+            Button button = new Button("");
+            int pressed = index;
+
+            button.setStyleKey(HudStyles.BUTTON);
+            button.setTextAlignment(TextAlignment.CENTER);
+            button.setPressActivated(true);
+            button.setListener((ignored, modifiers) -> this.press(pressed));
+            this.buttons.add(button);
+            this.add(button);
+        }
     }
 
     /**
-     * Finds the button at a logical position.
+     * @return the widget that shows the part in the HUD layer: the panel itself
+     */
+    @Override
+    public @NotNull Widget getWidget() {
+        return this;
+    }
+
+    /**
+     * @return the replay player the panel shows and controls
+     */
+    @Override
+    public @NotNull ReplayPlayer getPlayer() {
+        return this.player;
+    }
+
+    /**
+     * @return {@code true} always: every press on the panel belongs to the HUD
+     */
+    @Override
+    public boolean isSolid() {
+        return true;
+    }
+
+    /**
+     * @return {@code true} always: a left press on the bar seeks
+     */
+    @Override
+    public boolean isPressable() {
+        return true;
+    }
+
+
+    /**
+     * Finds the button at a position of the layer.
      *
-     * @param x the logical column
-     * @param y the logical row
-     * @return the button's index in the row ({@link #PAUSE_BUTTON} to {@link #PLAYER_BUTTON}), or {@link #NO_BUTTON}
+     * @param x the x relative to the layer
+     * @param y the y relative to the layer
+     * @return the button's index ({@link #PAUSE_BUTTON} to {@link #PLAYER_BUTTON}), or {@link #NO_BUTTON}
      */
     public int findButtonAt(float x, float y) {
-        float top = this.getButtonTop();
+        List<Widget> buttons = this.getChildren();
 
-        if (!this.contains(x, y) || y < top || y >= top + this.getButtonHeight()) {
-            return NO_BUTTON;
-        }
+        this.placeButtons();
 
-        float width = this.getButtonWidth();
-
-        for (int index = 0; index < BUTTON_COUNT; index++) {
-            float left = this.getX() + PADDING + index * (width + GAP);
-
-            if (x >= left && x < left + width) {
+        for (int index = 0; index < buttons.size(); index++) {
+            if (buttons.get(index).isAt(x, y)) {
                 return index;
             }
         }
@@ -195,127 +200,166 @@ public final class ReplayPanel extends HudBlock {
     }
 
     /**
-     * Finds the game loop under a logical position of the progress bar.
+     * Finds the tick under a position of the layer on the progress bar.
      *
-     * @param x the logical column
-     * @param y the logical row
-     * @return the game loop, or {@code -1} if the position is not on the bar
+     * @param x the x relative to the layer
+     * @param y the y relative to the layer
+     * @return the tick the bar shows there, not before the playback's tick when it plays forward only, or {@code -1} if the position is off the bar
      */
-    public long findLoopAt(float x, float y) {
-        float left = this.getX() + PADDING;
+    public int findTickAt(float x, float y) {
+        float left = this.getLeft() + PADDING;
         float width = Math.max(this.getWidth() - 2 * PADDING, 1);
-        float top = this.getBarTop();
+        float top = this.getTop() + this.getBarTop();
 
         if (x < left || x >= left + width || y < top - GAP || y >= top + BAR_HEIGHT + GAP) {
             return -1;
         }
 
-        return Math.clamp(Math.round((x - left) / width * this.playback.getLoopCount()), 0, this.playback.getLoopCount());
+        int endTick = this.getShownEndTick();
+        int earliest = this.player.canSeekBack() ? 0 : this.player.getTick();
+
+        return Math.clamp(Math.round((x - left) / width * endTick), Math.min(earliest, endTick), endTick);
     }
 
     /**
-     * Draws the block: the time line, the progress bar and the button row.
-     *
-     * @param canvas the canvas, between its begin and end
+     * Called after the bounds changed: places the row of buttons.
      */
     @Override
-    public void draw(@NotNull Canvas canvas) {
-        HudSkin skin = this.getSkin();
-        long loop = this.playback.getLoop();
-        long loopCount = this.playback.getLoopCount();
-        float left = this.getX() + PADDING;
-        float right = this.getX() + this.getWidth() - PADDING;
-        float top = this.getY() + PADDING;
+    protected void onBoundsChanged() {
+        this.placeButtons();
+    }
 
-        canvas.setClip((int) this.getX(), (int) this.getY(), (int) Math.ceil(this.getWidth()), (int) Math.ceil(this.getHeight()));
-        this.text.setLength(0);
-        this.text.append(GameTimeUtils.format(loop, this.loopMilliseconds)).append(TIME_SEPARATOR)
-                 .append(GameTimeUtils.format(loopCount, this.loopMilliseconds));
-        this.font.draw(canvas, this.text, left, top, TEXT_COLOR);
+    /**
+     * Called when a left press goes to the panel beside its buttons: a press on the bar seeks there.
+     *
+     * @param x the x relative to the widget
+     * @param y the y relative to the widget
+     * @return {@code false} always: the press activates nothing
+     */
+    @Override
+    protected boolean onPressed(float x, float y) {
+        int tick = this.findTickAt(x + this.getLeft(), y + this.getTop());
 
-        this.text.setLength(0);
-
-        if (this.playback.isPaused()) {
-            this.text.append(PAUSED);
-        } else if (loop >= loopCount) {
-            this.text.append(END);
-        } else {
-            this.text.append(SPEED_PREFIX).append(this.playback.getSpeed());
+        if (tick >= 0) {
+            this.viewer.seek(tick);
         }
 
-        this.font.draw(canvas, this.text, right - this.font.measure(this.text), top, STATUS_COLOR);
-        StatusBarUtils.drawBar(canvas, left, this.getBarTop(), right - left, BAR_HEIGHT,
-                               (int) Math.min(loop, Integer.MAX_VALUE), (int) Math.min(Math.max(loopCount, 1), Integer.MAX_VALUE),
-                               PROGRESS_COLOR, StatusBarUtils.EMPTY_COLOR);
+        return false;
+    }
 
+    /**
+     * Called when the press of the widget is released, on the widget or elsewhere: the press acted already.
+     *
+     * @param x      the x relative to the widget
+     * @param y      the y relative to the widget
+     * @param inside {@code true} if the release lies on the widget (a press there would go to it), {@code false} if it lies elsewhere
+     * @return {@code false} always
+     */
+    @Override
+    protected boolean onReleased(float x, float y, boolean inside) {
+        return false;
+    }
+
+    /**
+     * Draws the widget itself: the time line and the progress bar, and sets the button labels; the buttons draw over it.
+     *
+     * @param canvas the canvas that draws
+     * @param theme  the theme
+     * @param x      the widget's left edge on the canvas
+     * @param y      the widget's top edge on the canvas
+     */
+    @Override
+    protected void drawWidget(@NotNull Canvas canvas, @NotNull Theme theme, float x, float y) {
+        SimulationPacer pacer = this.player.getPacer();
+        int tick = this.player.getTick();
+        int endTick = this.getShownEndTick();
+        float left = x + PADDING;
+        float right = x + this.getWidth() - PADDING;
+        float top = y + PADDING;
+
+        canvas.setClip((int) x, (int) y, (int) Math.ceil(this.getWidth()), (int) Math.ceil(this.getHeight()));
+        this.text.setLength(0);
+        this.text.append(GameTimeUtils.format(tick, this.tickRate)).append(TIME_SEPARATOR).append(GameTimeUtils.format(endTick, this.tickRate));
+        this.font.draw(canvas, this.text, left, top, theme.getColor(HudStyles.TEXT_COLOR));
+
+        String status;
+
+        if (this.player.isPaused()) {
+            status = this.texts.get(HudText.REPLAY_PAUSED);
+        } else if (this.player.isFinished()) {
+            status = this.texts.get(HudText.REPLAY_END);
+        } else {
+            status = this.findSpeedText(pacer.getSpeed());
+        }
+
+        this.font.draw(canvas, status, right - this.font.measure(status), top, theme.getColor(HudStyles.STAT_COLOR));
+        theme.get(HudStyles.STATUS_BAR).draw(canvas, left, y + this.getBarTop(), right - left, BAR_HEIGHT,
+                                             tick, Math.max(endTick, 1), theme.getColor(HudStyles.PROGRESS_COLOR));
+        canvas.setClip(0, 0, -1, -1);
+
+        this.placeButtons();
+        this.updateLabels();
+    }
+
+    /**
+     * Returns the text of a speed, formatted again only when the speed changed since the last call.
+     */
+    private @NotNull String findSpeedText(int speed) {
+        if (speed != this.shownSpeed) {
+            this.shownSpeed = speed;
+            this.speedText  = this.texts.format(HudText.REPLAY_SPEED, speed);
+        }
+
+        return this.speedText;
+    }
+
+    private void press(int button) {
+        SimulationPacer pacer = this.player.getPacer();
+
+        switch (button) {
+            case PAUSE_BUTTON -> this.player.setPaused(!this.player.isPaused());
+            case SLOWER_BUTTON -> pacer.decreaseSpeed();
+            case FASTER_BUTTON -> pacer.increaseSpeed();
+            default -> this.viewer.viewNextPlayer();
+        }
+    }
+
+    private void updateLabels() {
+        List<Button> shown = this.buttons;
+        float buttonWidth = this.getButtonWidth();
+        String slower = this.texts.get(HudText.REPLAY_SLOWER);
+        String faster = this.texts.get(HudText.REPLAY_FASTER);
+        boolean slowerWide = this.font.measure(slower) + 2 * BUTTON_MARGIN <= buttonWidth;
+        boolean fasterWide = this.font.measure(faster) + 2 * BUTTON_MARGIN <= buttonWidth;
+
+        shown.get(PAUSE_BUTTON).setText(this.texts.get(this.player.isPaused() ? HudText.REPLAY_PLAY : HudText.REPLAY_PAUSE));
+        shown.get(SLOWER_BUTTON).setText(slowerWide ? slower : SLOWER_SHORT_LABEL);
+        shown.get(FASTER_BUTTON).setText(fasterWide ? faster : FASTER_SHORT_LABEL);
+        shown.get(PLAYER_BUTTON).setText(this.viewer.getViewedPlayerName());
+    }
+
+    private void placeButtons() {
+        List<Widget> buttons = this.getChildren();
         float buttonTop = this.getButtonTop();
         float buttonWidth = this.getButtonWidth();
         float buttonHeight = this.getButtonHeight();
-        int hovered = this.findButtonAt(this.pointerX, this.pointerY);
 
-        for (int index = 0; index < BUTTON_COUNT; index++) {
-            float buttonLeft = left + index * (buttonWidth + GAP);
-            String label = switch (index) {
-                case PAUSE_BUTTON -> this.playback.isPaused() ? PLAY_LABEL : PAUSE_LABEL;
-                case SLOWER_BUTTON -> this.font.measure(SLOWER_LABEL) + 2 * BUTTON_MARGIN <= buttonWidth ? SLOWER_LABEL : SLOWER_SHORT_LABEL;
-                case FASTER_BUTTON -> this.font.measure(FASTER_LABEL) + 2 * BUTTON_MARGIN <= buttonWidth ? FASTER_LABEL : FASTER_SHORT_LABEL;
-                default -> this.playback.getViewedPlayerName();
-            };
-
-            skin.getCommandButton().findStyle(true, false, hovered == index).draw(canvas, buttonLeft, buttonTop, buttonWidth, buttonHeight);
-            canvas.setClip((int) buttonLeft, (int) buttonTop, (int) Math.ceil(buttonWidth), (int) Math.ceil(buttonHeight));
-            this.font.draw(canvas, label, buttonLeft + Math.max((buttonWidth - this.font.measure(label)) / HALF_DIVISOR, BUTTON_MARGIN),
-                           buttonTop + (buttonHeight - this.font.getLineHeight()) / HALF_DIVISOR, TEXT_COLOR);
-            canvas.setClip((int) this.getX(), (int) this.getY(), (int) Math.ceil(this.getWidth()), (int) Math.ceil(this.getHeight()));
+        for (int index = 0; index < buttons.size(); index++) {
+            buttons.get(index).setBounds(PADDING + index * (buttonWidth + GAP), buttonTop, buttonWidth, buttonHeight);
         }
-
-        canvas.setClip(0, 0, -1, -1);
     }
 
     /**
-     * Handles an input event: a left press on the bar seeks there, on a button runs it; other presses inside are taken. A pointer move is
-     * remembered for the hovered button and not taken.
-     *
-     * @param event the event
-     * @return {@code true} if the panel took the event, {@code false} otherwise
+     * Returns the end tick the panel shows: the replay's end tick, or the playback's tick while the inputs decide the end.
      */
-    @Override
-    public boolean handleInput(@NotNull InputEvent event) {
-        if (event.getType() == InputEvent.Type.POINTER_MOVED) {
-            this.pointerX = event.getX();
-            this.pointerY = event.getY();
+    private int getShownEndTick() {
+        int endTick = this.player.getEndTick();
 
-            return false;
-        }
-
-        if (event.getType() != InputEvent.Type.BUTTON_PRESSED || event.getButton() != PointerButton.LEFT ||
-            !this.contains(event.getX(), event.getY())) {
-            return super.handleInput(event);
-        }
-
-        long loop = this.findLoopAt(event.getX(), event.getY());
-
-        if (loop >= 0) {
-            this.playback.seek(loop);
-
-            return true;
-        }
-
-        switch (this.findButtonAt(event.getX(), event.getY())) {
-            case PAUSE_BUTTON -> this.playback.setPaused(!this.playback.isPaused());
-            case SLOWER_BUTTON -> this.playback.decreaseSpeed();
-            case FASTER_BUTTON -> this.playback.increaseSpeed();
-            case PLAYER_BUTTON -> this.playback.viewNextPlayer();
-            default -> {
-                // A press beside the bar and the buttons does nothing.
-            }
-        }
-
-        return true;
+        return endTick != ReplayEnd.UNKNOWN_TICK ? endTick : this.player.getTick();
     }
 
     private float getBarTop() {
-        return this.getY() + PADDING + this.font.getLineHeight() + GAP;
+        return PADDING + this.font.getLineHeight() + GAP;
     }
 
     private float getButtonTop() {
@@ -323,7 +367,7 @@ public final class ReplayPanel extends HudBlock {
     }
 
     private float getButtonHeight() {
-        return Math.max(Math.min(this.font.getLineHeight() + 2 * BUTTON_MARGIN, this.getY() + this.getHeight() - PADDING - this.getButtonTop()), 0);
+        return Math.max(Math.min(this.font.getLineHeight() + 2 * BUTTON_MARGIN, this.getHeight() - PADDING - this.getButtonTop()), 0);
     }
 
     private float getButtonWidth() {

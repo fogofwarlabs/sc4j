@@ -27,7 +27,7 @@ public final class TranslationRequest {
 
         /**
          * Creates a {@link Builder} instance for a text and a target language, with no protected span, the priority
-         * {@link TranslationPriority#CHAT} and no context.
+         * {@link TranslationPriority#INTERACTIVE} and no context.
          *
          * @param text   the text to translate
          * @param target the language to translate into
@@ -37,7 +37,7 @@ public final class TranslationRequest {
             this.target = target;
 
             this.protectedSpans = new ArrayList<>();
-            this.priority       = TranslationPriority.CHAT;
+            this.priority       = TranslationPriority.INTERACTIVE;
             this.context        = null;
         }
 
@@ -109,14 +109,16 @@ public final class TranslationRequest {
 
     private final @NotNull String text;
     private final @NotNull Locale target;
+
     private final @NotNull List<@NotNull ProtectedSpan> protectedSpans;
     private final @NotNull TranslationPriority priority;
     private final @Nullable TranslationContext context;
 
     private TranslationRequest(@NotNull String text, @NotNull Locale target, @NotNull List<@NotNull ProtectedSpan> protectedSpans,
                                @NotNull TranslationPriority priority, @Nullable TranslationContext context) {
-        this.text           = text;
-        this.target         = target;
+        this.text   = text;
+        this.target = target;
+
         this.protectedSpans = protectedSpans;
         this.priority       = priority;
         this.context        = context;

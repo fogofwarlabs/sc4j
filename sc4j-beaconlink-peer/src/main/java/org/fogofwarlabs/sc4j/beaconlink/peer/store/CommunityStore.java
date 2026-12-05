@@ -59,6 +59,7 @@ public final class CommunityStore {
     private final int presenceCapacity;
     private final int connectionsPerPlayer;
     private final int backlogCapacity;
+
     private final long maximumPresenceLifetimeMillis;
     private final long clockSkewMillis;
     private final int stampDifficulty;
@@ -88,9 +89,10 @@ public final class CommunityStore {
                                                          clockSkewMillis, stampDifficulty);
         }
 
-        this.presenceCapacity              = presenceCapacity;
-        this.connectionsPerPlayer          = connectionsPerPlayer;
-        this.backlogCapacity               = backlogCapacity;
+        this.presenceCapacity     = presenceCapacity;
+        this.connectionsPerPlayer = connectionsPerPlayer;
+        this.backlogCapacity      = backlogCapacity;
+
         this.maximumPresenceLifetimeMillis = maximumPresenceLifetimeMillis;
         this.clockSkewMillis               = clockSkewMillis;
         this.stampDifficulty               = stampDifficulty;

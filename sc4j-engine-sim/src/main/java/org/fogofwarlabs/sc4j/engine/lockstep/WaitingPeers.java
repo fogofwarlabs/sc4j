@@ -8,18 +8,15 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Tracks the participants a lockstep session waits for at its all-turns barrier: since when each one has been awaited, which ones are
- * overdue (a client shows them in its waiting dialog), the countdown until they are dropped, and the drops a person requested. The transport
- * that owns the state updates it at every receive that misses a turn, with the time of its clock in milliseconds, and drops the participants
- * that are due ({@link #takeDueDrops()}). The dialog shows the seconds left ({@link #getCountdownSeconds()}): the count of the
- * transport's {@link WaitCountdown} when it has one, otherwise the time until the first overdue participant is dropped.
+ * Tracks the participants a lockstep session waits for at its all-turns barrier: who is awaited and since when, which ones are overdue, the
+ * time until the first overdue one is dropped, and the drops a person requested. The transport that owns the state updates it at every receive
+ * that misses a turn, with the time of its clock in milliseconds, and drops the participants that are due ({@link #takeDueDrops()}). How a
+ * client presents the wait (a dialog, its countdown) is the client's.
  * <p>
  * The waiting state is not part of the simulation: a drop changes the game only through the transport's departure, which every machine takes
  * at the same turn step.
  */
 public final class WaitingPeers {
-    private static final long MILLISECONDS_PER_SECOND = 1000L;
-
     /**
      * Holds one awaited participant.
      */
@@ -39,39 +36,25 @@ public final class WaitingPeers {
 
     private final long overdueMillis;
     private final long dropMillis;
-    private final @Nullable WaitCountdown countdown;
 
     private final @NotNull List<@NotNull Waiting> waiting;
     private long updateTime;
-
-    /**
-     * Creates a {@link WaitingPeers} instance that awaits nobody, whose waiting dialog counts down to the drop time.
-     *
-     * @param overdueMillis the time after which an awaited participant is overdue, {@code 0} or more
-     * @param dropMillis    the time after which an awaited participant is dropped, at least the overdue time
-     * @throws IllegalArgumentException if a time is negative or the drop time is below the overdue time
-     */
-    public WaitingPeers(long overdueMillis, long dropMillis) {
-        this(overdueMillis, dropMillis, null);
-    }
 
     /**
      * Creates a {@link WaitingPeers} instance that awaits nobody.
      *
      * @param overdueMillis the time after which an awaited participant is overdue, {@code 0} or more
      * @param dropMillis    the time after which an awaited participant is dropped, at least the overdue time
-     * @param countdown     the countdown of the waiting dialog, which the transport advances and closes, or {@code null} for a dialog that counts down to the drop time
      * @throws IllegalArgumentException if a time is negative or the drop time is below the overdue time
      */
-    public WaitingPeers(long overdueMillis, long dropMillis, @Nullable WaitCountdown countdown) {
+    public WaitingPeers(long overdueMillis, long dropMillis) {
         if (overdueMillis < 0L || dropMillis < overdueMillis) {
-            throw Exceptions.newIllegalArgumentException("Invalid waiting times: overdue after {0} ms, dropped after {1} ms.", overdueMillis,
-                                                         dropMillis);
+            throw Exceptions.newIllegalArgumentException("Invalid waiting times: overdue after {0} ms, dropped after {1} ms.",
+                                                         overdueMillis, dropMillis);
         }
 
         this.overdueMillis = overdueMillis;
         this.dropMillis    = dropMillis;
-        this.countdown     = countdown;
 
         this.waiting    = new ArrayList<>();
         this.updateTime = 0L;
@@ -145,24 +128,6 @@ public final class WaitingPeers {
         return countdown;
     }
 
-    /**
-     * Returns the seconds the waiting dialog shows; without a {@link WaitCountdown}, the time from the latest update until the first overdue
-     * participant is dropped, rounded up to whole seconds.
-     *
-     * @return the seconds the waiting dialog shows, {@code 0} once the overdue participants may be dropped, {@link WaitCountdown#CLOSED} while no dialog shows
-     */
-    public int getCountdownSeconds() {
-        WaitCountdown dialog = this.countdown;
-
-        if (dialog != null) {
-            return dialog.getCount();
-        }
-
-        long countdownMillis = this.getCountdownMillis();
-
-        return countdownMillis < 0L ? WaitCountdown.CLOSED : (int) Math.ceilDiv(countdownMillis, MILLISECONDS_PER_SECOND);
-    }
-
 
     /**
      * Updates the awaited participants after a receive that missed a turn: a participant awaited before keeps its start, a new one starts
@@ -204,8 +169,7 @@ public final class WaitingPeers {
     }
 
     /**
-     * Requests the drop of an overdue participant before its countdown ends, for a person's drop button; the transport drops it at its next
-     * receive.
+     * Requests the drop of an overdue participant before its drop time, on a person's request; the transport drops it at its next receive.
      *
      * @param peer the participant
      * @return {@code true} if the participant is overdue and will be dropped, {@code false} otherwise

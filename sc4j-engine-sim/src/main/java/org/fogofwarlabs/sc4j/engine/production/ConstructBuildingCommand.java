@@ -1,37 +1,43 @@
 package org.fogofwarlabs.sc4j.engine.production;
 
+import org.fogofwarlabs.sc4j.engine.entity.EntityRef;
+import org.fogofwarlabs.sc4j.engine.entity.Unit;
+import org.jetbrains.annotations.NotNull;
+
 /**
- * Holds the decoded payload of one command of a {@link ConstructBuildingCommandType}: the handle of the worker, the index of the building type
- * in the game content and the site's center. A command carries the encoded identities, because it is read without a game;
- * {@link ConstructBuildingCommandType#create} encodes them from the objects and {@link ConstructBuildingCommandType#execute} decodes them
+ * Holds the decoded payload of one command of a {@link ConstructBuildingCommandType}: a reference to the worker, the index of the building type
+ * in the game content and the site's center. A command carries the reference and the index, because it is read without a game;
+ * {@link ConstructBuildingCommandType#create} makes them from the objects and {@link ConstructBuildingCommandType#execute} resolves them
  * against the game.
  */
 public final class ConstructBuildingCommand {
-    private final int workerHandle;
+    private final @NotNull EntityRef<Unit> worker;
     private final int buildingTypeIndex;
+
     private final int siteX;
     private final int siteY;
 
     /**
      * Creates a {@link ConstructBuildingCommand} instance.
      *
-     * @param workerHandle      the handle of the worker in the game's unit pool
+     * @param worker            the reference to the worker in the game's unit pool
      * @param buildingTypeIndex the index of the building type in the game content
-     * @param siteX             the x coordinate of the site's center in pixels
-     * @param siteY             the y coordinate of the site's center in pixels
+     * @param siteX             the x coordinate of the site's center in world units
+     * @param siteY             the y coordinate of the site's center in world units
      */
-    public ConstructBuildingCommand(int workerHandle, int buildingTypeIndex, int siteX, int siteY) {
-        this.workerHandle      = workerHandle;
+    public ConstructBuildingCommand(@NotNull EntityRef<Unit> worker, int buildingTypeIndex, int siteX, int siteY) {
+        this.worker            = worker;
         this.buildingTypeIndex = buildingTypeIndex;
-        this.siteX             = siteX;
-        this.siteY             = siteY;
+
+        this.siteX = siteX;
+        this.siteY = siteY;
     }
 
     /**
-     * @return the handle of the worker in the game's unit pool
+     * @return the reference to the worker in the game's unit pool
      */
-    public int getWorkerHandle() {
-        return this.workerHandle;
+    public @NotNull EntityRef<Unit> getWorker() {
+        return this.worker;
     }
 
     /**
@@ -42,14 +48,14 @@ public final class ConstructBuildingCommand {
     }
 
     /**
-     * @return the x coordinate of the site's center in pixels
+     * @return the x coordinate of the site's center in world units
      */
     public int getSiteX() {
         return this.siteX;
     }
 
     /**
-     * @return the y coordinate of the site's center in pixels
+     * @return the y coordinate of the site's center in world units
      */
     public int getSiteY() {
         return this.siteY;

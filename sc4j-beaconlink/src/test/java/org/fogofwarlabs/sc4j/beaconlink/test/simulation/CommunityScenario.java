@@ -1,11 +1,11 @@
 package org.fogofwarlabs.sc4j.beaconlink.test.simulation;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.beaconlink.api.ParticipantIdentity;
 import org.fogofwarlabs.sc4j.beaconlink.client.ClientConfiguration;
 import org.fogofwarlabs.sc4j.beaconlink.peer.configuration.PeerConfiguration;
 import org.fogofwarlabs.sc4j.beaconlink.test.client.ClientScenario;
 import org.fogofwarlabs.sc4j.beaconlink.test.nat.NatType;
-import org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -30,7 +30,7 @@ public final class CommunityScenario {
      */
     public static final int STAMP_DIFFICULTY = 8;
     /**
-     * The mod version of the clients that run the same mod identity.
+     * The mod version of the clients that run the same participant identity.
      */
     public static final @NotNull String MOD_VERSION = "1.0.0";
 
@@ -41,7 +41,8 @@ public final class CommunityScenario {
 
     private final @NotNull SimulatedNetwork network;
     private final @NotNull ClientConfiguration clientConfiguration;
-    private final @NotNull ModIdentity identity;
+    private final @NotNull ParticipantIdentity identity;
+
     private final @NotNull List<@NotNull SimulatedPeer> peers;
     private final @NotNull List<@NotNull SimulatedClient> clients;
 
@@ -59,9 +60,10 @@ public final class CommunityScenario {
 
         this.network             = new SimulatedNetwork(seed, REGIONS, lossRate);
         this.clientConfiguration = new ClientConfiguration.Builder().setStampDifficulty(STAMP_DIFFICULTY).build();
-        this.identity            = ClientScenario.createIdentity(MOD_VERSION);
-        this.peers               = new ArrayList<>();
-        this.clients             = new ArrayList<>();
+        this.identity            = ClientScenario.createParticipant(MOD_VERSION);
+
+        this.peers   = new ArrayList<>();
+        this.clients = new ArrayList<>();
 
         List<InetSocketAddress> seeds = new ArrayList<>();
 
@@ -97,9 +99,9 @@ public final class CommunityScenario {
     }
 
     /**
-     * @return the mod identity of the scenario's clients
+     * @return the participant identity of the scenario's clients
      */
-    public @NotNull ModIdentity getIdentity() {
+    public @NotNull ParticipantIdentity getIdentity() {
         return this.identity;
     }
 
@@ -119,7 +121,7 @@ public final class CommunityScenario {
 
 
     /**
-     * Adds a client of the scenario's mod identity that lists a number of different random full peers as its nodes.
+     * Adds a client of the scenario's participant identity that lists a number of different random full peers as its nodes.
      *
      * @param displayName the client's display name
      * @param nat         the client's NAT, or {@code null} for a public host
@@ -142,11 +144,11 @@ public final class CommunityScenario {
      *
      * @param displayName the client's display name
      * @param nat         the client's NAT, or {@code null} for a public host
-     * @param identity    the client's mod identity
+     * @param identity    the client's participant identity
      * @param nodes       the addresses of its nodes
      * @return the added client
      */
-    public @NotNull SimulatedClient addClient(@NotNull String displayName, @Nullable NatType nat, @NotNull ModIdentity identity,
+    public @NotNull SimulatedClient addClient(@NotNull String displayName, @Nullable NatType nat, @NotNull ParticipantIdentity identity,
                                               @NotNull List<@NotNull InetSocketAddress> nodes) {
         SimulatedClient client = this.network.addClient(this.clientConfiguration, nat, identity, displayName, nodes);
 

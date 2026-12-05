@@ -14,12 +14,12 @@ import java.util.List;
 /**
  * Asks another participant for a channel: the number under which the offering participant receives the channel's datagrams, its ephemeral
  * X25519 public key and its address candidates. An offer to a room's host also asks to join the room: it names the room number and carries
- * the joiner's mod identity in its wire form, which the host checks against its own, and for a private room the proof of its password
+ * the joiner's session identity in its wire form, which the host checks against its own, and for a private room the proof of its password
  * ({@link JoinProofUtils}). The offer is sent through every registered node and again until the answer arrives; every copy carries the same
  * fields.
  * <p>
  * Fields after the sender's connection: the initiator's receive number (eight bytes), the ephemeral public key ({@value EphemeralKeyPair#KEY_LENGTH}
- * bytes), the join flag (one byte); with the flag {@code 1} the room number (unsigned 32-bit), the mod identity (length byte and bytes) and the
+ * bytes), the join flag (one byte); with the flag {@code 1} the room number (unsigned 32-bit), the session identity (length byte and bytes) and the
  * password proof (a length byte, {@code 0} or {@value JoinProofUtils#PROOF_LENGTH}, and the bytes); then the address candidates.
  */
 public final class ChannelOffer extends ChannelSignal {
@@ -76,9 +76,11 @@ public final class ChannelOffer extends ChannelSignal {
 
     private final long receiveNumber;
     private final byte @NotNull [] ephemeralKey;
+
     private final long roomNumber;
     private final @Nullable ModFingerprint identity;
     private final byte @Nullable [] proof;
+
     private final @NotNull List<@NotNull InetSocketAddress> candidates;
 
     /**
@@ -103,7 +105,7 @@ public final class ChannelOffer extends ChannelSignal {
      * @param receiveNumber    the number under which the initiator receives the channel's datagrams
      * @param ephemeralKey     the initiator's ephemeral public key
      * @param roomNumber       the number of the room the initiator joins, or {@link #NO_ROOM}
-     * @param identity         the initiator's mod identity in its wire form when it joins a room, otherwise {@code null}
+     * @param identity         the initiator's session identity in its wire form when it joins a room, otherwise {@code null}
      * @param candidates       the initiator's address candidates
      * @throws IllegalArgumentException if the key length, the candidate count, or the room number and the identity are invalid
      */
@@ -121,7 +123,7 @@ public final class ChannelOffer extends ChannelSignal {
      * @param receiveNumber    the number under which the initiator receives the channel's datagrams
      * @param ephemeralKey     the initiator's ephemeral public key
      * @param roomNumber       the number of the room the initiator joins, or {@link #NO_ROOM}
-     * @param identity         the initiator's mod identity in its wire form when it joins a room, otherwise {@code null}
+     * @param identity         the initiator's session identity in its wire form when it joins a room, otherwise {@code null}
      * @param proof            the proof of a private room's password (copied) when the initiator joins a private room, otherwise {@code null}
      * @param candidates       the initiator's address candidates
      * @throws IllegalArgumentException if the key length, the candidate count, the room number and the identity, or the proof are invalid
@@ -140,10 +142,12 @@ public final class ChannelOffer extends ChannelSignal {
 
         this.receiveNumber = receiveNumber;
         this.ephemeralKey  = copyEphemeralKey(ephemeralKey);
-        this.roomNumber    = roomNumber;
-        this.identity      = identity;
-        this.proof         = proof == null ? null : proof.clone();
-        this.candidates    = copyCandidates(candidates);
+
+        this.roomNumber = roomNumber;
+        this.identity   = identity;
+        this.proof      = proof == null ? null : proof.clone();
+
+        this.candidates = copyCandidates(candidates);
     }
 
     /**
@@ -183,7 +187,7 @@ public final class ChannelOffer extends ChannelSignal {
     }
 
     /**
-     * @return the initiator's mod identity in its wire form when it joins a room, otherwise {@code null}
+     * @return the initiator's session identity in its wire form when it joins a room, otherwise {@code null}
      */
     public @Nullable ModFingerprint getIdentity() {
         return this.identity;

@@ -1,8 +1,8 @@
 package org.fogofwarlabs.sc4j.beaconlink.client;
 
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.community.ChatChannel;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.community.ChatLine;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.community.PlayerPresence;
+import org.fogofwarlabs.sc4j.beaconlink.api.community.ChatChannel;
+import org.fogofwarlabs.sc4j.beaconlink.api.community.ChatLine;
+import org.fogofwarlabs.sc4j.beaconlink.api.community.PlayerPresence;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.List;

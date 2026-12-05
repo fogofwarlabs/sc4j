@@ -168,7 +168,7 @@ enum StandardInstructionType implements PackInstructionType {
         }
     },
     /**
-     * {@code {"sound": id}}: {@link PlaySound} of a sound of the pack.
+     * {@code {"sound": id}}: {@link PlaySound} of a sound type by content id.
      */
     SOUND("sound") {
         /**
@@ -184,25 +184,7 @@ enum StandardInstructionType implements PackInstructionType {
         }
     },
     /**
-     * {@code {"spawnOverlay": id, "x": dx, "y": dy}}: {@link SpawnOverlay} of a sprite sheet of the pack; the offsets default to {@code 0}.
-     */
-    SPAWN_OVERLAY("spawnOverlay") {
-        /**
-         * Creates the instruction of one instruction object.
-         *
-         * @param reader the instruction object, its keyword value, arguments and the names the pack resolves
-         * @return the created instruction
-         * @throws IOException if the object is not a valid instruction of this type
-         */
-        @Override
-        public @NotNull AnimationInstruction read(@NotNull PackInstructionReader reader) throws IOException {
-            return new SpawnOverlay(reader.resolveSpriteSheet(reader.getTextValue()),
-                                    reader.getInt(OFFSET_X_FIELD, 0), reader.getInt(OFFSET_Y_FIELD, 0));
-        }
-    },
-    /**
-     * {@code {"attack": slot}}: {@link FireWeapon} of a weapon slot number, or of {@code "primary"} (slot {@code 0}) or
-     * {@code "secondary"} (slot {@code 1}).
+     * {@code {"attack": mount}}: {@link FireWeapon} of the weapon mount of an index among the unit's mounts.
      */
     ATTACK("attack") {
         /**
@@ -214,25 +196,17 @@ enum StandardInstructionType implements PackInstructionType {
          */
         @Override
         public @NotNull AnimationInstruction read(@NotNull PackInstructionReader reader) throws IOException {
-            if (!(reader.getValue() instanceof String slotName)) {
-                int slot = reader.getIntValue();
+            int mountIndex = reader.getIntValue();
 
-                if (slot < 0) {
-                    throw reader.createException("the weapon slot must not be negative: {0}", slot);
-                }
-
-                return new FireWeapon(slot);
+            if (mountIndex < 0) {
+                throw reader.createException("the weapon mount index must not be negative: {0}", mountIndex);
             }
 
-            return switch (slotName) {
-                case PRIMARY_SLOT_NAME -> new FireWeapon(PRIMARY_SLOT);
-                case SECONDARY_SLOT_NAME -> new FireWeapon(SECONDARY_SLOT);
-                default -> throw reader.createException("unknown weapon slot {0}", slotName);
-            };
+            return new FireWeapon(mountIndex);
         }
     },
     /**
-     * {@code {"move": d}}: {@link Move} of {@code d} pixels.
+     * {@code {"move": d}}: {@link Move} of {@code d} world units.
      */
     MOVE("move") {
         /**
@@ -256,30 +230,6 @@ enum StandardInstructionType implements PackInstructionType {
      * The field of the chance of a random jump.
      */
     private static final @NotNull String CHANCE_FIELD = "chance";
-    /**
-     * The field of the horizontal offset of an overlay.
-     */
-    private static final @NotNull String OFFSET_X_FIELD = "x";
-    /**
-     * The field of the vertical offset of an overlay.
-     */
-    private static final @NotNull String OFFSET_Y_FIELD = "y";
-    /**
-     * The name of the first weapon slot.
-     */
-    private static final @NotNull String PRIMARY_SLOT_NAME = "primary";
-    /**
-     * The name of the second weapon slot.
-     */
-    private static final @NotNull String SECONDARY_SLOT_NAME = "secondary";
-    /**
-     * The first weapon slot.
-     */
-    private static final int PRIMARY_SLOT = 0;
-    /**
-     * The second weapon slot.
-     */
-    private static final int SECONDARY_SLOT = 1;
 
     private final @NotNull String keyword;
 

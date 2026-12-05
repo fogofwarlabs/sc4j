@@ -21,12 +21,15 @@ public final class RuntimeRun {
     private final @NotNull String modName;
     private final @NotNull String modId;
     private final @NotNull String modVersion;
+
     private final @NotNull RuntimeCommandLine commandLine;
     private final @NotNull String settingsText;
     private final @NotNull Instant startTime;
+
     private final @NotNull LogTail output;
 
     private @Nullable RuntimeProcess process;
+
     private @Nullable Instant endTime;
     private @Nullable RunReport report;
     private @Nullable String startFailure;
@@ -43,15 +46,18 @@ public final class RuntimeRun {
      */
     public RuntimeRun(@NotNull String modName, @NotNull String modId, @NotNull String modVersion, @NotNull RuntimeCommandLine commandLine,
                       @NotNull String settingsText, @NotNull Instant startTime) {
-        this.modName      = modName;
-        this.modId        = modId;
-        this.modVersion   = modVersion;
+        this.modName    = modName;
+        this.modId      = modId;
+        this.modVersion = modVersion;
+
         this.commandLine  = commandLine;
         this.settingsText = settingsText;
         this.startTime    = startTime;
-        this.output       = new LogTail(OUTPUT_CAPACITY);
 
-        this.process      = null;
+        this.output = new LogTail(OUTPUT_CAPACITY);
+
+        this.process = null;
+
         this.endTime      = null;
         this.report       = null;
         this.startFailure = null;

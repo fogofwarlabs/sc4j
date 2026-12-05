@@ -1,0 +1,150 @@
+package org.fogofwarlabs.sc4j.engine.state.snapshot;
+
+import org.fogofwarlabs.sc4j.engine.game.*;
+import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
+import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
+import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
+import org.fogofwarlabs.sc4j.engine.simulation.TickListener;
+import org.fogofwarlabs.sc4j.engine.state.StateHash;
+import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
+import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+
+import java.io.*;
+import java.nio.ByteBuffer;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+
+/**
+ * Tests that the systems with local state rebuild it after every restore of a snapshot, once the read is checked and before the tick listeners
+ * hear the restore, and that a rebuild that changes the shared state fails the restore.
+ */
+final class LocalStateRebuilderTest {
+    private static final int CAPTURED_COUNT = 3;
+
+    private static final @NotNull SystemKey<TallySystem> KEY = SystemKey.of("tally", TallySystem.class);
+
+    /**
+     * Keeps a shared count and a local copy of it, which it rebuilds from the count after every read of a snapshot.
+     */
+    private static final class TallySystem implements GameSystem, StateHashContributor, SnapshotContributor, LocalStateRebuilder {
+        int count;
+
+        int localCopy;
+
+        int rebuilds;
+        boolean changingSharedState;
+
+        @Override
+        public void attach(@NotNull Game game) {
+        }
+
+        @Override
+        public void contributeStateHash(@NotNull StateHash hash) {
+            hash.mix(this.count);
+        }
+
+        @Override
+        public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+            writer.writeInt(this.count);
+        }
+
+        @Override
+        public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+            this.count = reader.readInt();
+        }
+
+        @Override
+        public void rebuildLocalState() {
+            this.localCopy = this.count;
+            this.rebuilds++;
+
+            if (this.changingSharedState) {
+                this.count++;
+            }
+        }
+    }
+
+    private static @NotNull Game createGame() {
+        GameDefinition definition = new GameDefinition.Builder().useSystem(KEY, context -> new TallySystem()).build();
+        GameSetup setup = new GameSetup.Builder(new MapReference("empty", new byte[0]))
+                .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
+                .build();
+
+        return Game.create(definition, setup);
+    }
+
+    @Test
+    void a_restore_rebuilds_the_local_state_before_the_tick_listeners_hear_it() throws IOException {
+        Game game = createGame();
+        TallySystem tally = game.getSystem(KEY);
+        Simulation simulation = new Simulation(game);
+        StateSnapshotBuffer buffer = new StateSnapshotBuffer();
+        List<String> log = new ArrayList<>();
+
+        simulation.addTickListener(new TickListener() {
+            @Override
+            public void onTick(@NotNull Game tickGame, int tick) {
+            }
+
+            @Override
+            public void onRestore(@NotNull Game restoredGame, int tick) {
+                log.add("restore " + tally.localCopy);
+            }
+        });
+
+        tally.count = CAPTURED_COUNT;
+        buffer.capture(game);
+        tally.count = CAPTURED_COUNT + 1;
+
+        Assertions.assertEquals(0, tally.rebuilds, "the creation of a game rebuilds nothing");
+
+        simulation.restore(buffer);
+
+        Assertions.assertEquals(List.of("restore " + CAPTURED_COUNT), log, "the listeners hear the rebuilt local state");
+        Assertions.assertEquals(1, tally.rebuilds);
+
+        Game loaded = createGame();
+
+        StateSnapshot.capture(game).restore(loaded);
+
+        Assertions.assertEquals(CAPTURED_COUNT, loaded.getSystem(KEY).localCopy, "a game read from a snapshot rebuilds its local state too");
+    }
+
+    @Test
+    void restore_should_rebuild_nothing_when_it_rejects_the_snapshot() throws IOException {
+        Game game = createGame();
+        Game loaded = createGame();
+        StateSnapshot snapshot = StateSnapshot.capture(game);
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+
+        snapshot.write(new DataOutputStream(bytes));
+
+        byte[] wire = bytes.toByteArray();
+        byte[] longer = Arrays.copyOf(wire, wire.length + 1);
+
+        // The wire form holds the tick, the state hash and the length of the values in front of the values.
+        ByteBuffer.wrap(longer).putInt(Integer.BYTES + Long.BYTES, snapshot.getSize() + 1);
+        ByteBuffer.wrap(wire).putLong(Integer.BYTES, snapshot.getStateHash() + 1);
+
+        StateSnapshot leftover = StateSnapshot.read(new DataInputStream(new ByteArrayInputStream(longer)));
+        StateSnapshot otherHash = StateSnapshot.read(new DataInputStream(new ByteArrayInputStream(wire)));
+
+        Assertions.assertThrows(IOException.class, () -> leftover.restore(loaded), "values are left over");
+        Assertions.assertThrows(IOException.class, () -> otherHash.restore(loaded), "the restored game does not reach the snapshot's hash");
+        Assertions.assertEquals(0, loaded.getSystem(KEY).rebuilds);
+    }
+
+    @Test
+    void restore_should_fail_when_a_rebuild_changes_the_shared_state() {
+        Game game = createGame();
+        StateSnapshotBuffer buffer = new StateSnapshotBuffer();
+
+        buffer.capture(game);
+        game.getSystem(KEY).changingSharedState = true;
+
+        Assertions.assertThrows(IllegalStateException.class, () -> buffer.restore(game));
+    }
+}

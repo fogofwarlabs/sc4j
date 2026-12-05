@@ -13,6 +13,7 @@ import java.net.InetSocketAddress;
 public final class Registration {
     private final @NotNull IdentityKey key;
     private final @NotNull InetSocketAddress address;
+
     private final long connection;
     private final long connectionStartMillis;
 
@@ -35,8 +36,9 @@ public final class Registration {
     public Registration(@NotNull IdentityKey key, @NotNull InetSocketAddress address, long connection, long connectionStartMillis,
                         @NotNull String displayName, @NotNull ModFingerprint fingerprint,
                         long expiryMillis) {
-        this.key                   = key;
-        this.address               = address;
+        this.key     = key;
+        this.address = address;
+
         this.connection            = connection;
         this.connectionStartMillis = connectionStartMillis;
 

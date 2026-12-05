@@ -82,25 +82,32 @@ public final class PeerRouting {
 
     private final @NotNull PeerConfiguration configuration;
     private final @NotNull MessageEncoder encoder;
+
     private final long proofNonce;
     private final @NotNull CoordinateEstimator coordinates;
     private final @NotNull PeerId ownId;
     private final @NotNull BooleanSupplier reachable;
+
     private final @NotNull DatagramSink sink;
     private final @NotNull RandomGenerator random;
+
     private final @NotNull String software;
+
     private final @NotNull Consumer<@NotNull DropReason> drops;
+
     private final int helloReplyLength;
 
     private final @NotNull RoutingTable table;
     private final @NotNull LinkedHashMap<@NotNull IdentityKey, @NotNull RoutingContact> leaves;
     private final @NotNull LinkedHashMap<@NotNull IdentityKey, @NotNull Candidate> candidates;
     private final @NotNull LinkedHashMap<@NotNull InetSocketAddress, @NotNull Long> seedHellos;
+
     private final @NotNull List<@NotNull PeerLookup> lookups;
     private final @NotNull Map<@NotNull Long, PeerLookup.@NotNull Query> pendingQueries;
 
     private boolean joined;
     private boolean announcedReachable;
+
     private long nextRefreshMillis;
     private long nextLookupAdvanceMillis;
 
@@ -120,27 +127,34 @@ public final class PeerRouting {
     public PeerRouting(@NotNull PeerConfiguration configuration, @NotNull MessageEncoder encoder, long proofNonce,
                        @NotNull CoordinateEstimator coordinates, @NotNull BooleanSupplier reachable, @NotNull DatagramSink sink,
                        @NotNull RandomGenerator random, @NotNull String software, @NotNull Consumer<@NotNull DropReason> drops) {
-        this.configuration    = configuration;
-        this.encoder          = encoder;
-        this.proofNonce       = proofNonce;
-        this.coordinates      = coordinates;
-        this.ownId            = PeerId.of(encoder.getSenderKey(), proofNonce);
-        this.reachable        = reachable;
-        this.sink             = sink;
-        this.random           = random;
-        this.software         = software;
-        this.drops            = drops;
+        this.configuration = configuration;
+        this.encoder       = encoder;
+
+        this.proofNonce  = proofNonce;
+        this.coordinates = coordinates;
+        this.ownId       = PeerId.of(encoder.getSenderKey(), proofNonce);
+        this.reachable   = reachable;
+
+        this.sink   = sink;
+        this.random = random;
+
+        this.software = software;
+
+        this.drops = drops;
+
         this.helloReplyLength = encoder.encodeReply(this.createHello(), 0L).length;
 
-        this.table          = new RoutingTable(this.ownId, configuration);
-        this.leaves         = new LinkedHashMap<>();
-        this.candidates     = new LinkedHashMap<>();
-        this.seedHellos     = new LinkedHashMap<>();
+        this.table      = new RoutingTable(this.ownId, configuration);
+        this.leaves     = new LinkedHashMap<>();
+        this.candidates = new LinkedHashMap<>();
+        this.seedHellos = new LinkedHashMap<>();
+
         this.lookups        = new ArrayList<>();
         this.pendingQueries = new HashMap<>();
 
-        this.joined                  = false;
-        this.announcedReachable      = false;
+        this.joined             = false;
+        this.announcedReachable = false;
+
         this.nextRefreshMillis       = Long.MIN_VALUE;
         this.nextLookupAdvanceMillis = Long.MIN_VALUE;
     }

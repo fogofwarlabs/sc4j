@@ -2,7 +2,7 @@ package org.fogofwarlabs.sc4j.manifest.settings.value;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.io.AtomicFileUtils;
-import org.fogofwarlabs.sc4j.base.json.JsonReader;
+import org.fogofwarlabs.sc4j.base.json.JsonObjectReader;
 import org.fogofwarlabs.sc4j.base.json.JsonWriterUtils;
 import org.fogofwarlabs.sc4j.manifest.validation.ProblemCode;
 import org.fogofwarlabs.sc4j.manifest.validation.ValidationResult;
@@ -17,7 +17,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * Represents a settings value file, a mod's {@code userdata/settings/<modId>.json} or the shared
+ * Represents a settings value file, a mod's {@code userdata/mods/<modId>/settings.json} or the shared
  * {@code userdata/shared-settings.json}: the launcher writes the values of the form, the runtime reads them before it validates
  * them against the mod's schema.
  * <p>
@@ -45,7 +45,7 @@ public final class SettingValuesFile {
     /**
      * Creates a {@link SettingValuesFile} instance.
      *
-     * @param path the file path, such as {@code <install>/userdata/settings/my-mod.json}
+     * @param path the file path, such as {@code <install>/userdata/mods/my-mod/settings.json}
      */
     public SettingValuesFile(@NotNull Path path) {
         this.path = path;
@@ -74,17 +74,16 @@ public final class SettingValuesFile {
             return Map.of();
         }
 
-        Object parsed;
+        long format;
+        JsonObjectReader values;
 
         try {
-            parsed = JsonReader.parse(contents);
+            JsonObjectReader file = JsonObjectReader.parse(contents, this.path.toString());
+
+            format = file.getLong(FORMAT_FIELD);
+            values = file.getObject(VALUES_FIELD);
         } catch (IOException exception) {
             throw createSyntaxException(this.path, exception.getMessage());
-        }
-
-        if (!(parsed instanceof Map<?, ?> object) || !(object.get(FORMAT_FIELD) instanceof Long format) ||
-            !(object.get(VALUES_FIELD) instanceof Map<?, ?> values)) {
-            throw createSyntaxException(this.path, Exceptions.format("expected {\"format\": {0}, \"values\": {...}}", FORMAT));
         }
 
         if (format != FORMAT) {
@@ -93,9 +92,12 @@ public final class SettingValuesFile {
 
         Map<String, Object> savedValues = new LinkedHashMap<>();
 
-        for (Map.Entry<?, ?> entry : values.entrySet()) {
-            if (entry.getValue() != null) {
-                savedValues.put(String.valueOf(entry.getKey()), entry.getValue());
+        for (Object name : values.getNames()) {
+            String key = String.valueOf(name);
+            Object value = values.get(key);
+
+            if (value != null) {
+                savedValues.put(key, value);
             }
         }
 

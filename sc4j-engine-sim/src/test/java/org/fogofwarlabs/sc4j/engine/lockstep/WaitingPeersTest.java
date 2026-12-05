@@ -7,13 +7,11 @@ import java.util.List;
 
 /**
  * Tests the waiting state of the all-turns barrier: awaited participants keep the time they were first awaited, become overdue, count down
- * to their drop, a person can drop an overdue participant early, and the waiting dialog shows the seconds to the drop or those of the
- * transport's own countdown.
+ * to their drop, and a person can drop an overdue participant early.
  */
 final class WaitingPeersTest {
     private static final long OVERDUE_MILLIS = 100L;
     private static final long DROP_MILLIS = 500L;
-    private static final int DIALOG_SECONDS = 45;
 
     @Test
     void awaited_peers_become_overdue_and_are_dropped_after_the_drop_time() {
@@ -78,30 +76,5 @@ final class WaitingPeersTest {
 
         Assertions.assertEquals(List.of(first), waiting.getOverduePeers());
         Assertions.assertEquals(DROP_MILLIS - OVERDUE_MILLIS, waiting.getCountdownMillis());
-    }
-
-    @Test
-    void get_countdown_seconds_should_round_the_drop_time_up_or_show_the_dialog_countdown() {
-        LockstepPeer peer = new LockstepPeer(0);
-        WaitingPeers waiting = new WaitingPeers(OVERDUE_MILLIS, DROP_MILLIS + 2000L);
-        WaitCountdown countdown = new WaitCountdown(DIALOG_SECONDS, DROP_MILLIS, 0L, 0);
-        WaitingPeers dialog = new WaitingPeers(OVERDUE_MILLIS, DROP_MILLIS, countdown);
-
-        waiting.update(List.of(peer), 0L, OVERDUE_MILLIS - 1L);
-
-        Assertions.assertEquals(WaitCountdown.CLOSED, waiting.getCountdownSeconds());
-
-        waiting.update(List.of(peer), 0L, OVERDUE_MILLIS);
-
-        // 2400 milliseconds left show as 3 seconds.
-        Assertions.assertEquals(3, waiting.getCountdownSeconds());
-
-        dialog.update(List.of(peer), 0L, OVERDUE_MILLIS);
-
-        Assertions.assertEquals(WaitCountdown.CLOSED, dialog.getCountdownSeconds());
-
-        countdown.advance(OVERDUE_MILLIS);
-
-        Assertions.assertEquals(DIALOG_SECONDS, dialog.getCountdownSeconds());
     }
 }

@@ -7,8 +7,7 @@ import org.fogofwarlabs.sc4j.engine.animation.AnimationStep;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Shows a frame on the animated object ({@link org.fogofwarlabs.sc4j.engine.animation.AnimationTarget#showFrame}) and
- * goes on.
+ * Shows a frame on the visual of the animated entity ({@link org.fogofwarlabs.sc4j.engine.animation.Animated#showFrame}) and goes on.
  */
 public final class ShowFrame extends AnimationInstruction {
     private final int frame;
@@ -45,7 +44,7 @@ public final class ShowFrame extends AnimationInstruction {
      */
     @Override
     public @NotNull AnimationStep execute(@NotNull AnimationContext context) {
-        context.getTarget().showFrame(context.getImage(), this.frame);
+        context.getAnimated().showFrame(this.frame);
 
         return AnimationStep.CONTINUE;
     }

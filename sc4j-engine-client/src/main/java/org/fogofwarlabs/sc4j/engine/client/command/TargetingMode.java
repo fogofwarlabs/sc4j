@@ -5,9 +5,9 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Holds the targeted action waiting for the player to point at its target: the targeting mode of an RTS interface. The
- * {@link CommandTranslator} starts it for a targeted action and issues it at the next target; the cursor and the command card read it. A
+ * {@link StandardCommandIssuer} starts it for a targeted action and issues it at the next target; the cursor and the command card read it. A
  * client whose interface enters a targeting mode by its own rules (for example its own command card) starts the action here, and the
- * translator issues it.
+ * issuer issues it.
  */
 public final class TargetingMode {
     private @Nullable CommandAction action;

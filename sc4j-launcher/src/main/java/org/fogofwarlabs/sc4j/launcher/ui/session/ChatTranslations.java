@@ -45,8 +45,10 @@ public final class ChatTranslations {
 
     private final @NotNull Map<@NotNull String, @NotNull Translation> answers;
     private final @NotNull Set<@NotNull String> pending;
-    private final @NotNull Set<@NotNull Object> originalsShown;
     private @Nullable String preset;
+
+    private final @NotNull Set<@NotNull Object> originalsShown;
+
     private int version;
     private @Nullable Runnable onChanged;
 
@@ -62,12 +64,14 @@ public final class ChatTranslations {
         this.activePreset = activePreset;
         this.publisher    = publisher;
 
-        this.answers        = createBoundedMap();
-        this.pending        = new HashSet<>();
+        this.answers = createBoundedMap();
+        this.pending = new HashSet<>();
+        this.preset  = null;
+
         this.originalsShown = Collections.newSetFromMap(createBoundedMap());
-        this.preset         = null;
-        this.version        = 0;
-        this.onChanged      = null;
+
+        this.version   = 0;
+        this.onChanged = null;
     }
 
     /**

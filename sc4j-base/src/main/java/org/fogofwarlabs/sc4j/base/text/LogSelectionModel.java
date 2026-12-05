@@ -23,6 +23,7 @@ public final class LogSelectionModel {
     private int anchorIndex;
     private int caretLine;
     private int caretIndex;
+
     /**
      * Whether a press holds the caret end (between {@link #press} and {@link #release}).
      */
@@ -36,7 +37,8 @@ public final class LogSelectionModel {
         this.anchorIndex = 0;
         this.caretLine   = NO_LINE;
         this.caretIndex  = 0;
-        this.dragging    = false;
+
+        this.dragging = false;
     }
 
     /**

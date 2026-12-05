@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.launcher.session;
 
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.community.CommunitySession;
+import org.fogofwarlabs.sc4j.beaconlink.api.community.ChatChannel;
+import org.fogofwarlabs.sc4j.beaconlink.api.community.CommunitySession;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -95,7 +96,7 @@ public interface LauncherSessionView {
      * Whispers to a player whose presence the session holds; the whisper shows in the whispers, with its outcome when it is known.
      *
      * @param player the player's friend code
-     * @param text   the text, at most {@value org.fogofwarlabs.sc4j.engine.net.beaconlink.community.ChatChannel#MAXIMUM_TEXT_LENGTH} UTF-8 bytes
+     * @param text   the text, at most {@value ChatChannel#MAXIMUM_TEXT_LENGTH} UTF-8 bytes
      */
     void whisper(@NotNull FriendCode player, @NotNull String text);
 

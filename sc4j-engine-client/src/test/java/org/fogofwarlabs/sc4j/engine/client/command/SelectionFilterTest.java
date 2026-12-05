@@ -18,7 +18,7 @@ import java.util.List;
  */
 final class SelectionFilterTest {
     private static final int CAPACITY = 24;
-    private static final int FRAMES = 4;
+    private static final int TICKS = 4;
 
     /**
      * Rules that take every unit and key each unit by its place in a list.
@@ -59,9 +59,9 @@ final class SelectionFilterTest {
     private static @NotNull GameView createView() throws IOException {
         SkirmishSessionScenario skirmish = new SkirmishSessionScenario();
 
-        skirmish.runFrames(FRAMES);
+        skirmish.runTicks(TICKS);
 
-        return skirmish.getSession().getView();
+        return skirmish.getView();
     }
 
     @Test

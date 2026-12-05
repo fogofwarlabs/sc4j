@@ -39,7 +39,7 @@ final class SystemRegistryTest {
 
         @Override
         public void attach(@NotNull Game game) {
-            this.first = game.getModSystem(FIRST);
+            this.first = game.getSystem(FIRST);
             this.log.add("attach " + this.name);
         }
     }
@@ -54,7 +54,7 @@ final class SystemRegistryTest {
         Game game = Game.create(definition, createSetup());
 
         Assertions.assertEquals(List.of("create first", "create second", "attach first", "attach second"), log);
-        Assertions.assertSame(game.getModSystem(FIRST), game.getModSystem(SECOND).first);
+        Assertions.assertSame(game.getSystem(FIRST), game.getSystem(SECOND).first);
         Assertions.assertTrue(game.getSystems().isAttached());
         Assertions.assertThrows(IllegalStateException.class, () -> game.getSystems().attach(game));
     }
@@ -68,7 +68,7 @@ final class SystemRegistryTest {
         registry.use(SECOND, context -> new RecordingSystem("second", log));
         registry.use(FIRST, context -> new RecordingSystem("replacement", log));
 
-        SystemSet systems = registry.createSystems(createSetup());
+        SystemSet systems = registry.createSystems(createSetup(), null);
 
         Assertions.assertEquals(2, registry.getCount());
         Assertions.assertSame(FIRST, systems.getKey(0));
@@ -82,7 +82,7 @@ final class SystemRegistryTest {
 
         registry.use(FIRST, context -> new RecordingSystem("first", new ArrayList<>()));
 
-        SystemSet systems = registry.createSystems(createSetup());
+        SystemSet systems = registry.createSystems(createSetup(), null);
 
         Assertions.assertTrue(registry.contains(FIRST));
         Assertions.assertFalse(registry.contains(UNREGISTERED));
@@ -106,17 +106,18 @@ final class SystemRegistryTest {
         });
         registry.use(UNREGISTERED, context -> context.require(UNREGISTERED));
 
-        Assertions.assertThrows(IllegalStateException.class, () -> registry.createSystems(setup));
+        Assertions.assertThrows(IllegalStateException.class, () -> registry.createSystems(setup, null));
         Assertions.assertEquals(List.of("create empty", "create second"), log);
 
         registry.use(UNREGISTERED, context -> new RecordingSystem("third", log));
 
-        SystemSet systems = registry.createSystems(setup);
-        SystemContext context = systems.createContext(setup);
+        SystemSet systems = registry.createSystems(setup, null);
+        SystemContext context = systems.createContext(setup, null);
 
         Assertions.assertSame(systems.get(FIRST), seen.getLast());
         Assertions.assertSame(systems.get(UNREGISTERED), context.require(UNREGISTERED));
         Assertions.assertSame(setup, context.getSetup());
+        Assertions.assertNull(context.findMap());
     }
 
     private static @NotNull GameSetup createSetup() {

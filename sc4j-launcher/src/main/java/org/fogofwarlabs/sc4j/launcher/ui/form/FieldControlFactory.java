@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.launcher.ui.form;
 
-import org.fogofwarlabs.sc4j.launcher.form.FormField;
 import org.fogofwarlabs.sc4j.launcher.i18n.LauncherTexts;
+import org.fogofwarlabs.sc4j.manifest.settings.form.FormField;
 import org.jetbrains.annotations.NotNull;
 
 /**

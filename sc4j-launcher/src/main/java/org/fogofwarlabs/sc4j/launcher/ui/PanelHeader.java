@@ -32,7 +32,7 @@ final class PanelHeader extends HBox {
      * @param trailing the controls at the right end
      */
     PanelHeader(@NotNull Label title, @NotNull Node @NotNull ... trailing) {
-        super(title, ComponentUtils.createGrowingSpacer());
+        super(title, LayoutUtils.createGrowingSpacer());
 
         title.getStyleClass().add(TITLE_STYLE_CLASS);
         this.getStyleClass().add(HEADER_STYLE_CLASS);

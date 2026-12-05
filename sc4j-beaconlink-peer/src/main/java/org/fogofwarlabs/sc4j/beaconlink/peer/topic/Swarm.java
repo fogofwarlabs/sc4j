@@ -111,12 +111,14 @@ final class Swarm {
         private final @NotNull IdentityKey key;
         private final long connection;
         private final @NotNull InetSocketAddress address;
+
         private final long expiryMillis;
 
         private Subscriber(@NotNull IdentityKey key, long connection, @NotNull InetSocketAddress address, long expiryMillis) {
-            this.key          = key;
-            this.connection   = connection;
-            this.address      = address;
+            this.key        = key;
+            this.connection = connection;
+            this.address    = address;
+
             this.expiryMillis = expiryMillis;
         }
     }
@@ -124,11 +126,14 @@ final class Swarm {
 
     private final @NotNull TopicSwarms owner;
     private final @NotNull PeerConfiguration configuration;
+
     private final @NotNull TopicKey topic;
+
     private final @NotNull RandomGenerator random;
 
     private final @NotNull RoomStore rooms;
     private final @NotNull CommunityStore community;
+
     private final @NotNull LinkedHashMap<@NotNull RecordId, @NotNull Long> seen;
     private final @NotNull List<@NotNull RecordId> recent;
     private final @NotNull List<@NotNull RecordId> previousRecent;
@@ -136,12 +141,15 @@ final class Swarm {
 
     private final @NotNull LinkedHashMap<@NotNull IdentityKey, @NotNull Member> members;
     private final @NotNull LinkedHashMap<@NotNull IdentityKey, byte @NotNull []> tokens;
+
     private final @NotNull LinkedHashMap<@NotNull IdentityKey, @NotNull Neighbour> mesh;
     private final @NotNull Map<@NotNull IdentityKey, @NotNull Long> lazyTargets;
+
     private final @NotNull LinkedHashMap<@NotNull InetSocketAddress, @NotNull Subscriber> subscribers;
 
     private long ownUntilMillis;
     private long usedMillis;
+
     private long joinStartedMillis;
     private long nextJoinMillis;
     private boolean lookupRunning;
@@ -161,27 +169,33 @@ final class Swarm {
           long nowMillis) {
         this.owner         = owner;
         this.configuration = configuration;
-        this.topic         = topic;
-        this.random        = random;
 
-        this.rooms          = new RoomStore(configuration.getMaximumRoomsPerTopic(), configuration.getMaximumRoomsPerHost(),
-                                            configuration.getMaximumRoomsPerConnection(), configuration.getMaximumRoomLifetimeMillis());
-        this.community      = new CommunityStore(configuration.getMaximumPresencesPerTopic(), configuration.getMaximumConnectionsPerKey(),
-                                                 configuration.getChatBacklog(), configuration.getMaximumPresenceLifetimeMillis(),
-                                                 configuration.getReplayWindowMillis(), configuration.getPlayerStampDifficulty());
+        this.topic = topic;
+
+        this.random = random;
+
+        this.rooms     = new RoomStore(configuration.getMaximumRoomsPerTopic(), configuration.getMaximumRoomsPerHost(),
+                                       configuration.getMaximumRoomsPerConnection(), configuration.getMaximumRoomLifetimeMillis());
+        this.community = new CommunityStore(configuration.getMaximumPresencesPerTopic(), configuration.getMaximumConnectionsPerKey(),
+                                            configuration.getChatBacklog(), configuration.getMaximumPresenceLifetimeMillis(),
+                                            configuration.getReplayWindowMillis(), configuration.getPlayerStampDifficulty());
+
         this.seen           = new LinkedHashMap<>();
         this.recent         = new ArrayList<>();
         this.previousRecent = new ArrayList<>();
         this.wanted         = new LinkedHashMap<>();
 
-        this.members     = new LinkedHashMap<>();
-        this.tokens      = new LinkedHashMap<>();
+        this.members = new LinkedHashMap<>();
+        this.tokens  = new LinkedHashMap<>();
+
         this.mesh        = new LinkedHashMap<>();
         this.lazyTargets = new HashMap<>();
+
         this.subscribers = new LinkedHashMap<>();
 
-        this.ownUntilMillis    = Long.MIN_VALUE;
-        this.usedMillis        = nowMillis;
+        this.ownUntilMillis = Long.MIN_VALUE;
+        this.usedMillis     = nowMillis;
+
         this.joinStartedMillis = nowMillis;
         this.nextJoinMillis    = nowMillis;
         this.lookupRunning     = false;

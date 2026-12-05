@@ -1,6 +1,9 @@
 package org.fogofwarlabs.sc4j.engine.client.projection;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.movement.Direction;
+import org.fogofwarlabs.sc4j.engine.movement.DirectionResolution;
+import org.jetbrains.annotations.NotNull;
 
 /**
  * Shows the world plane turned by an eighth turn and flattened, so that a square world cell shows as a diamond: the engine default isometric
@@ -127,20 +130,23 @@ public final class IsometricProjection implements WorldProjection {
     }
 
     /**
-     * Converts a world facing to the direction it shows on the screen, for example to pick the facing row of a sprite sheet.
+     * Converts a world facing to the direction it shows on the screen, for example to pick the facing row of a sprite sheet: the nearest
+     * direction of the facing's own resolution, so the screen shows as many facings as the simulation's motion model has.
      *
-     * @param worldDirection the world direction, {@code 0} up to {@value #DIRECTION_COUNT} excluded, {@code 0} facing up, clockwise
-     * @return the screen direction in the same units, {@code 0} facing up the screen, clockwise
+     * @param worldDirection the world direction, step {@code 0} facing up (world y decreasing), clockwise
+     * @return the world direction turned and flattened as the plane shows, rounded to the nearest direction of its resolution
      */
     @Override
-    public int toScreenDirection(int worldDirection) {
-        double angle = FULL_TURN * worldDirection / DIRECTION_COUNT;
+    public @NotNull Direction toScreenDirection(@NotNull Direction worldDirection) {
+        DirectionResolution resolution = worldDirection.getResolution();
+        int stepCount = resolution.getStepCount();
+        double angle = FULL_TURN * worldDirection.getStep() / stepCount;
         double worldX = Math.sin(angle);
         double worldY = -Math.cos(angle);
         double screenX = (worldX - worldY) * this.horizontalScale;
         double screenY = (worldX + worldY) * this.verticalScale;
         double screenAngle = Math.atan2(screenX, -screenY);
 
-        return Math.floorMod(Math.round(screenAngle * DIRECTION_COUNT / FULL_TURN), DIRECTION_COUNT);
+        return resolution.get((int) Math.round(screenAngle * stepCount / FULL_TURN));
     }
 }

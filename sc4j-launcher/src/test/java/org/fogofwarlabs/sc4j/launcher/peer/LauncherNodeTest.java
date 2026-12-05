@@ -2,11 +2,12 @@ package org.fogofwarlabs.sc4j.launcher.peer;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
+import org.fogofwarlabs.sc4j.beaconlink.api.*;
+import org.fogofwarlabs.sc4j.beaconlink.api.community.ChatChannel;
 import org.fogofwarlabs.sc4j.beaconlink.client.BeaconLinkClient;
 import org.fogofwarlabs.sc4j.beaconlink.client.ClientBeaconLink;
 import org.fogofwarlabs.sc4j.beaconlink.client.ClientConfiguration;
 import org.fogofwarlabs.sc4j.beaconlink.client.ClientSetup;
-import org.fogofwarlabs.sc4j.beaconlink.client.mapping.MappingProtocol;
 import org.fogofwarlabs.sc4j.beaconlink.peer.MeshPeer;
 import org.fogofwarlabs.sc4j.beaconlink.peer.account.Account;
 import org.fogofwarlabs.sc4j.beaconlink.peer.account.AccountStore;
@@ -23,12 +24,13 @@ import org.fogofwarlabs.sc4j.beaconlink.protocol.identity.PlayerStamp;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.message.Envelope;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.message.NodeEndpoint;
 import org.fogofwarlabs.sc4j.beaconlink.test.client.ClientScenario;
-import org.fogofwarlabs.sc4j.beaconlink.test.mapping.GatewayScenario;
-import org.fogofwarlabs.sc4j.engine.net.DatagramEndpoint;
-import org.fogofwarlabs.sc4j.engine.net.UdpDatagramEndpoint;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.*;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.community.ChatChannel;
-import org.fogofwarlabs.sc4j.manifest.install.InstallLayout;
+import org.fogofwarlabs.sc4j.install.InstallLayout;
+import org.fogofwarlabs.sc4j.net.discovery.FoundRoom;
+import org.fogofwarlabs.sc4j.net.discovery.RoomDescription;
+import org.fogofwarlabs.sc4j.net.nat.mapping.MappingProtocol;
+import org.fogofwarlabs.sc4j.net.nat.test.GatewayScenario;
+import org.fogofwarlabs.sc4j.net.udp.DatagramEndpoint;
+import org.fogofwarlabs.sc4j.net.udp.UdpDatagramEndpoint;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -76,7 +78,7 @@ final class LauncherNodeTest {
     private static final @NotNull InetAddress MAPPED_ADDRESS = InetAddress.ofLiteral("203.0.113.7");
     private static final int MAPPING_LEASE_SECONDS = 3_600;
     private static final long QUIET_MILLIS = 1_500L;
-    private static final @NotNull RoomSettings SETTINGS = new RoomSettings("Evening game", "Ashen Ford", 1, 4);
+    private static final @NotNull RoomDescription SETTINGS = new RoomDescription("Evening game", "Ashen Ford", 1, 4);
 
     /**
      * Runs a peer on its own 127.0.0.1 socket behind a firewall that drops everything it sends to one address: as a third peer it accepts
@@ -85,6 +87,7 @@ final class LauncherNodeTest {
     private static final class FirewalledPeer implements Closeable {
         private final @NotNull DatagramChannel channel;
         private final @NotNull InetSocketAddress blocked;
+
         private final @NotNull MeshPeer peer;
         private final @NotNull Thread thread;
 
@@ -93,9 +96,10 @@ final class LauncherNodeTest {
         private FirewalledPeer(@NotNull PeerConfiguration configuration, @NotNull InetSocketAddress seed, @NotNull InetSocketAddress blocked) throws IOException {
             this.channel = DatagramChannel.open(StandardProtocolFamily.INET);
             this.blocked = blocked;
-            this.peer    = new MeshPeer(configuration, IdentityKeyPair.generate(new SecureRandom()), ProtocolClock.SYSTEM, new SecureRandom(),
-                                        this::send);
-            this.thread  = new Thread(this::run, "firewalled-peer");
+
+            this.peer   = new MeshPeer(configuration, IdentityKeyPair.generate(new SecureRandom()), ProtocolClock.SYSTEM, new SecureRandom(),
+                                       this::send);
+            this.thread = new Thread(this::run, "firewalled-peer");
 
             this.stopped = false;
 
@@ -194,6 +198,7 @@ final class LauncherNodeTest {
 
 
         private final @NotNull AtomicLong epochMillis;
+
         private final @NotNull List<@NotNull LauncherNode> nodes;
 
         private final @NotNull DatagramEndpoint markEndpoint;
@@ -203,7 +208,8 @@ final class LauncherNodeTest {
 
         private SteppedClock() throws IOException {
             this.epochMillis = new AtomicLong(System.currentTimeMillis());
-            this.nodes       = new ArrayList<>();
+
+            this.nodes = new ArrayList<>();
 
             this.markEndpoint = UdpDatagramEndpoint.open(new InetSocketAddress(LOOPBACK, 0));
             this.markAddress  = this.markEndpoint.getLocalAddress();
@@ -400,7 +406,7 @@ final class LauncherNodeTest {
      */
     private static @NotNull LauncherNode startHelper(@NotNull InstallLayout install, @NotNull LauncherNode seed) throws IOException,
                                                                                                                         InterruptedException {
-        writeSeeds(install.getNodesFile(), seed.getLocalAddress());
+        writeSeeds(install.getBeaconLinkFiles().getNodesFile(), seed.getLocalAddress());
 
         LauncherNode helper = start(install, new NodeSettings(NodeRole.OFF, NodeSettings.DEFAULT_PORT), createSharedHostConfiguration());
         NodeEndpoint helperEndpoint = toEndpoint(helper);
@@ -441,7 +447,7 @@ final class LauncherNodeTest {
         ClientSetup setup = ClientSetup.of(account, seeds, folder.resolve(PeerStore.FILE_NAME));
         PeerConfiguration peerConfiguration = ClientScenario.createNodeBuilder().setLeafOnly(true).build();
 
-        return new ClientBeaconLink(setup, ClientScenario.createIdentity("1.0.0"), configuration, peerConfiguration,
+        return new ClientBeaconLink(setup, ClientScenario.createParticipant("1.0.0"), configuration, peerConfiguration,
                                     new InetSocketAddress(LOOPBACK, 0), clock);
     }
 
@@ -483,13 +489,14 @@ final class LauncherNodeTest {
 
         clock.advanceUntil(sessions, () -> room.getState() == HostedRoomState.PUBLISHED, "the host's room is published");
 
-        RoomSearch search = searcher.searchRooms();
+        LinkRoomSearch search = searcher.searchRooms();
 
         clock.advanceUntil(sessions, search::isComplete, "the other player's search completes");
 
-        List<LinkParticipant> hosts = search.getRooms().stream().map(FoundRoom::getHost).toList();
+        List<LinkParticipant> hosts = search.getRooms().stream().map(FoundRoom<LinkParticipant>::getHost).toList();
 
         Assertions.assertEquals(List.of(host.getParticipant()), hosts, "the other player lists the host's room");
+
         room.withdraw();
     }
 
@@ -502,7 +509,7 @@ final class LauncherNodeTest {
 
         try (LauncherNode seed = startAutomatic(InstallLayout.of(directory.resolve("seed")));
              LauncherNode helper = startHelper(InstallLayout.of(directory.resolve("helper")), seed)) {
-            writeSeeds(userInstall.getNodesFile(), seed.getLocalAddress());
+            writeSeeds(userInstall.getBeaconLinkFiles().getNodesFile(), seed.getLocalAddress());
 
             try (LauncherNode user = start(userInstall, settings, createSharedHostConfiguration())) {
                 Assertions.assertEquals(settings.getPort(), user.getLocalAddress().getPort(), "the automatic role listens on its port");
@@ -530,7 +537,8 @@ final class LauncherNodeTest {
             NodeEndpoint thirdEndpoint = third.getEndpoint();
 
             await(() -> seed.getLiveNodes().contains(thirdEndpoint), "the third peer joins the seed");
-            writeSeeds(userInstall.getNodesFile(), seed.getLocalAddress());
+
+            writeSeeds(userInstall.getBeaconLinkFiles().getNodesFile(), seed.getLocalAddress());
 
             try (LauncherNode user = start(userInstall, settings, createConfiguration())) {
                 Assertions.assertEquals(userAddress, user.getLocalAddress());
@@ -553,8 +561,8 @@ final class LauncherNodeTest {
 
         try (LauncherNode seed = startAutomatic(InstallLayout.of(directory.resolve("seed")));
              LauncherNode helper = startHelper(InstallLayout.of(directory.resolve("helper")), seed)) {
-            writeSeeds(controlInstall.getNodesFile(), seed.getLocalAddress());
-            writeSeeds(userInstall.getNodesFile(), seed.getLocalAddress());
+            writeSeeds(controlInstall.getBeaconLinkFiles().getNodesFile(), seed.getLocalAddress());
+            writeSeeds(userInstall.getBeaconLinkFiles().getNodesFile(), seed.getLocalAddress());
 
             // A node in the automatic role, started with the user's node in the same place, shows that the self-test would pass there.
             try (LauncherNode control = startAutomatic(controlInstall);
@@ -581,7 +589,7 @@ final class LauncherNodeTest {
         NodeSettings settings = new NodeSettings(NodeRole.AUTOMATIC, findFreePort());
         IdentityKey key;
 
-        Assertions.assertFalse(Files.exists(install.getBeaconLinkDirectory()));
+        Assertions.assertFalse(Files.exists(install.getBeaconLinkFiles().getDirectory()));
 
         try (LauncherNode first = start(install, settings, createConfiguration())) {
             key = first.getKey();
@@ -590,7 +598,7 @@ final class LauncherNodeTest {
                                   "a second launcher of the install does not take the node");
         }
 
-        Assertions.assertTrue(Files.isRegularFile(install.getBeaconLinkDirectory().resolve(LauncherNode.KEY_FILE_NAME)));
+        Assertions.assertTrue(Files.isRegularFile(install.getBeaconLinkFiles().getPeerKeyFile()));
 
         try (LauncherNode later = start(install, settings, createConfiguration())) {
             Assertions.assertEquals(key, later.getKey(), "the node keeps its key");
@@ -658,8 +666,8 @@ final class LauncherNodeTest {
             seedEndpoint = toEndpoint(seed);
 
             // The user lists the shipped seed once more in the node list.
-            writeSeeds(userInstall.getSeedsFile(), seed.getLocalAddress());
-            writeSeeds(userInstall.getNodesFile(), seed.getLocalAddress());
+            writeSeeds(userInstall.getBeaconLinkFiles().getSeedsFile(), seed.getLocalAddress());
+            writeSeeds(userInstall.getBeaconLinkFiles().getNodesFile(), seed.getLocalAddress());
 
             try (LauncherNode user = start(userInstall, new NodeSettings(NodeRole.OFF, NodeSettings.DEFAULT_PORT), createConfiguration())) {
                 await(() -> user.getStatus().getBootstrapState() == BootstrapState.CONNECTED && user.getLiveNodes().contains(seedEndpoint),
@@ -668,7 +676,7 @@ final class LauncherNodeTest {
             }
         }
 
-        List<NodeEndpoint> learned = PeerStore.open(userInstall.getBeaconLinkDirectory().resolve(PeerStore.FILE_NAME)).getPeers().stream()
+        List<NodeEndpoint> learned = PeerStore.open(userInstall.getBeaconLinkFiles().getPeersFile()).getPeers().stream()
                                               .map(LearnedPeer::getEndpoint).toList();
 
         Assertions.assertEquals(List.of(seedEndpoint), learned);
@@ -694,16 +702,17 @@ final class LauncherNodeTest {
         InstallLayout firstNodeInstall = InstallLayout.of(directory.resolve("first-node"));
         InstallLayout secondNodeInstall = InstallLayout.of(directory.resolve("second-node"));
         InstallLayout helperInstall = InstallLayout.of(directory.resolve("helper"));
-        Path aliceFolder = InstallLayout.of(directory.resolve("alice")).getBeaconLinkDirectory();
-        Path bobFolder = InstallLayout.of(directory.resolve("bob")).getBeaconLinkDirectory();
+        Path aliceFolder = InstallLayout.of(directory.resolve("alice")).getBeaconLinkFiles().getDirectory();
+        Path bobFolder = InstallLayout.of(directory.resolve("bob")).getBeaconLinkFiles().getDirectory();
+
         try (SteppedClock clock = new SteppedClock();
              LauncherNode seed = clock.track(start(InstallLayout.of(directory.resolve("seed")), new NodeSettings(NodeRole.AUTOMATIC, findFreePort()),
                                                    createSharedHostConfiguration(), clock))) {
             String seedAddress = "127.0.0.1:" + seed.getLocalAddress().getPort();
             List<ConfiguredNode> seeds = List.of(ConfiguredNode.parse(seedAddress, null));
 
-            for (Path nodesFile : List.of(firstNodeInstall.getNodesFile(), secondNodeInstall.getNodesFile(), helperInstall.getNodesFile())) {
-                writeSeeds(nodesFile, seed.getLocalAddress());
+            for (InstallLayout nodeInstall : List.of(firstNodeInstall, secondNodeInstall, helperInstall)) {
+                writeSeeds(nodeInstall.getBeaconLinkFiles().getNodesFile(), seed.getLocalAddress());
             }
 
             // The helper in the off role joins first: a leaf that serves the launcher nodes' self-tests as their third peer.

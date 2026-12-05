@@ -10,8 +10,10 @@ import java.util.Locale;
  * {@link TextCompositionListener} that shows it in the client's edit control, and the composed result arrives there too. While text input is
  * disabled (no edit control has the focus) the input method is detached from the window, so keys reach the client as plain keys.
  * <p>
- * A window's input method ({@link HostWindow#getTextInputMethod}) is the platform's on Windows and a {@link NoTextInputMethod} elsewhere. It is
- * used on the thread that owns the window.
+ * A window's input method ({@link HostWindow#getTextInputMethod}) is the platform's on Windows, a
+ * {@link org.fogofwarlabs.sc4j.engine.client.platform.HeadlessTextInputMethod} on a
+ * {@link org.fogofwarlabs.sc4j.engine.client.platform.HeadlessHostWindow}, and a {@link NoTextInputMethod} elsewhere. It is used on the thread
+ * that owns the window.
  */
 public interface TextInputMethod {
     /**

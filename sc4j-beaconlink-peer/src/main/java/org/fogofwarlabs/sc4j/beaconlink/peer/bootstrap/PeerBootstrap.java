@@ -42,6 +42,7 @@ public final class PeerBootstrap {
 
     private @NotNull BootstrapState state;
     private int knownCount;
+
     private long deadlineMillis;
     private long nextUpdateMillis;
 
@@ -57,8 +58,9 @@ public final class PeerBootstrap {
         this.knownNodes           = knownNodes;
         this.connectTimeoutMillis = connectTimeoutMillis;
 
-        this.state            = BootstrapState.NO_PEERS_KNOWN;
-        this.knownCount       = 0;
+        this.state      = BootstrapState.NO_PEERS_KNOWN;
+        this.knownCount = 0;
+
         this.deadlineMillis   = Long.MIN_VALUE;
         this.nextUpdateMillis = Long.MIN_VALUE;
     }

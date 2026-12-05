@@ -2,7 +2,7 @@ package org.fogofwarlabs.sc4j.beaconlink.channel;
 
 import org.fogofwarlabs.sc4j.beaconlink.protocol.message.SignalMessage;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.room.ModFingerprint;
-import org.fogofwarlabs.sc4j.engine.net.lobby.JoinRefusal;
+import org.fogofwarlabs.sc4j.net.discovery.JoinRefusal;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;

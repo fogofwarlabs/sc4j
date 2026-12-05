@@ -1,10 +1,8 @@
 package org.fogofwarlabs.sc4j.engine.game;
 
-import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.io.DigestUtils;
 import org.jetbrains.annotations.NotNull;
 
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.util.Arrays;
 
 /**
@@ -15,7 +13,7 @@ public final class MapReference {
     /**
      * The digest algorithm of {@link #create}.
      */
-    public static final @NotNull String DIGEST_ALGORITHM = "SHA-256";
+    public static final @NotNull String DIGEST_ALGORITHM = DigestUtils.SHA_256;
 
     /**
      * Creates the reference of a map file: its name and the {@value #DIGEST_ALGORITHM} digest of its contents.
@@ -25,11 +23,7 @@ public final class MapReference {
      * @return the created {@link MapReference} instance
      */
     public static @NotNull MapReference create(@NotNull String name, byte @NotNull [] contents) {
-        try {
-            return new MapReference(name, MessageDigest.getInstance(DIGEST_ALGORITHM).digest(contents));
-        } catch (NoSuchAlgorithmException exception) {
-            throw Exceptions.newIllegalStateException(exception, "The digest algorithm {0} is not available.", DIGEST_ALGORITHM);
-        }
+        return new MapReference(name, DigestUtils.sha256(contents));
     }
 
 

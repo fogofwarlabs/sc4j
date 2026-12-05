@@ -4,7 +4,6 @@ import javafx.beans.value.ObservableBooleanValue;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextArea;
-import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
@@ -40,14 +39,18 @@ public final class LauncherUpdateDialog {
 
     private final @NotNull LauncherShell shell;
     private final @NotNull LauncherTexts texts;
+
     private final @NotNull LauncherUpdater updater;
     private final @NotNull LauncherRelease release;
+
     private final @NotNull ObservableBooleanValue running;
+
     private final @NotNull Runnable skip;
     private final @NotNull Runnable close;
 
     private final @NotNull ModalDialog dialog;
     private final @NotNull Label note;
+
     private @NotNull AtomicBoolean cancelled;
     private @Nullable Thread work;
 
@@ -68,26 +71,30 @@ public final class LauncherUpdateDialog {
                                 @NotNull LauncherUpdater updater, @NotNull LauncherRelease release, @NotNull String runningVersion,
                                 @NotNull ObservableBooleanValue running, @NotNull Runnable skip, @NotNull Runnable close) {
         double logoSize = IconSize.L.getSize();
-        Label title = ComponentUtils.createLabel(texts.get("update.offer"), "text-title");
-        Label versions = ComponentUtils.createLabel(texts.format("update.versions", runningVersion, release.getVersion()), "text-subtitle");
-        HBox header = ComponentUtils.createRow(Spacing.L,
-                                               ComponentUtils.createImageView(ThemeUtils.loadImage(ThemeUtils.SC4J_LOGO, logoSize, imageScale), logoSize),
-                                               ComponentUtils.createColumn(Spacing.XS, title, versions));
-        GridPane facts = ComponentUtils.createMetaGrid();
+        Label title = LabelUtils.createLabel(texts.get("update.offer"), "text-title");
+        Label versions = LabelUtils.createLabel(texts.format("update.versions", runningVersion, release.getVersion()), "text-subtitle");
+        HBox header = LayoutUtils.createRow(Spacing.L,
+                                            new SquareImageView(ThemeUtils.loadImage(ThemeUtils.SC4J_LOGO, logoSize, imageScale), logoSize),
+                                            LayoutUtils.createColumn(Spacing.XS, title, versions));
+        MetaGrid facts = new MetaGrid();
         Instant publishedAt = release.getPublishedAt();
         long size = release.getPackageFile().getSize();
         String notes = ReleaseNotesUtils.toPlainText(release.getNotes());
 
-        this.shell   = shell;
-        this.texts   = texts;
+        this.shell = shell;
+        this.texts = texts;
+
         this.updater = updater;
         this.release = release;
-        this.running = running;
-        this.skip    = skip;
-        this.close   = close;
 
-        this.dialog    = new ModalDialog(texts.get("update.title"), ModalDialog.Width.WIDE);
-        this.note      = ComponentUtils.createParagraph(texts.get("update.note"), "text-caption");
+        this.running = running;
+
+        this.skip  = skip;
+        this.close = close;
+
+        this.dialog = new ModalDialog(texts.get("update.title"), ModalDialog.Width.WIDE);
+        this.note   = LabelUtils.createParagraph(texts.get("update.note"), "text-caption");
+
         this.cancelled = new AtomicBoolean(false);
         this.work      = null;
 
@@ -96,11 +103,11 @@ public final class LauncherUpdateDialog {
         if (publishedAt != null) {
             DateTimeFormatter dateFormat = DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG).withLocale(texts.getLocale());
 
-            ComponentUtils.addMetaRow(facts, texts.get("update.date"), dateFormat.format(publishedAt.atZone(ZoneId.systemDefault())));
+            facts.addEntry(texts.get("update.date"), dateFormat.format(publishedAt.atZone(ZoneId.systemDefault())));
         }
 
         if (size > 0) {
-            ComponentUtils.addMetaRow(facts, texts.get("update.size"), texts.formatSize(size));
+            facts.addEntry(texts.get("update.size"), texts.formatSize(size));
         }
 
         if (!facts.getChildren().isEmpty()) {
@@ -108,11 +115,11 @@ public final class LauncherUpdateDialog {
         }
 
         if (!notes.isEmpty()) {
-            TextArea notesArea = ComponentUtils.createTextArea(notes);
+            TextArea notesArea = TextAreaUtils.createTextArea(notes);
 
             VBox.setVgrow(notesArea, Priority.ALWAYS);
-            this.dialog.addGrowingContent(ComponentUtils.createColumn(Spacing.XS, ComponentUtils.createLabel(texts.get("update.notes"), "text-heading"),
-                                                                      notesArea));
+            this.dialog.addGrowingContent(LayoutUtils.createColumn(Spacing.XS, LabelUtils.createLabel(texts.get("update.notes"), "text-heading"),
+                                                                   notesArea));
         }
 
         this.dialog.addContent(this.note);
@@ -127,9 +134,9 @@ public final class LauncherUpdateDialog {
     }
 
     private void showOffer() {
-        Button skipButton = ComponentUtils.createButton(this.texts.get("update.skip"), ButtonRole.SECONDARY);
-        Button later = ComponentUtils.createButton(this.texts.get("update.later"), ButtonRole.SECONDARY);
-        Button update = ComponentUtils.createButton(this.texts.get("update.start"), ButtonRole.PRIMARY);
+        Button skipButton = ButtonUtils.createButton(this.texts.get("update.skip"), ButtonRole.SECONDARY);
+        Button later = ButtonUtils.createButton(this.texts.get("update.later"), ButtonRole.SECONDARY);
+        Button update = ButtonUtils.createButton(this.texts.get("update.start"), ButtonRole.PRIMARY);
 
         this.dialog.setButtons(List.of(skipButton), later, update);
         skipButton.setOnAction(event -> {
@@ -143,7 +150,7 @@ public final class LauncherUpdateDialog {
 
     private void download() {
         AtomicBoolean downloadCancelled = new AtomicBoolean(false);
-        Button cancel = ComponentUtils.createButton(this.texts.get("update.cancel"), ButtonRole.SECONDARY);
+        Button cancel = ButtonUtils.createButton(this.texts.get("update.cancel"), ButtonRole.SECONDARY);
         long size = this.release.getPackageFile().getSize();
 
         this.cancelled = downloadCancelled;
@@ -184,8 +191,8 @@ public final class LauncherUpdateDialog {
     }
 
     private void showRetry() {
-        Button later = ComponentUtils.createButton(this.texts.get("update.later"), ButtonRole.SECONDARY);
-        Button retry = ComponentUtils.createButton(this.texts.get("update.retry"), ButtonRole.PRIMARY);
+        Button later = ButtonUtils.createButton(this.texts.get("update.later"), ButtonRole.SECONDARY);
+        Button retry = ButtonUtils.createButton(this.texts.get("update.retry"), ButtonRole.PRIMARY);
 
         this.work = null;
         this.dialog.setButtons(later, retry);
@@ -195,8 +202,8 @@ public final class LauncherUpdateDialog {
     }
 
     private void showReady(@NotNull Path packageRoot) {
-        Button later = ComponentUtils.createButton(this.texts.get("update.later"), ButtonRole.SECONDARY);
-        Button restart = ComponentUtils.createButton(this.texts.get("update.restart"), ButtonRole.PRIMARY);
+        Button later = ButtonUtils.createButton(this.texts.get("update.later"), ButtonRole.SECONDARY);
+        Button restart = ButtonUtils.createButton(this.texts.get("update.restart"), ButtonRole.PRIMARY);
 
         this.work = null;
         this.note.setText(this.texts.format("update.ready", this.release.getVersion()));

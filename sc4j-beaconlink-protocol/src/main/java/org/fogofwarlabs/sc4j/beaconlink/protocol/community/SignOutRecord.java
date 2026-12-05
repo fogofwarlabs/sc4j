@@ -104,7 +104,9 @@ public final class SignOutRecord extends TopicRecord {
 
     private final @NotNull TopicKey topic;
     private final @NotNull IdentityKey author;
+
     private final long keptConnection;
+
     private final long sequence;
     private final long timestampMillis;
     private final long expiryMillis;
@@ -113,9 +115,11 @@ public final class SignOutRecord extends TopicRecord {
                           long expiryMillis, byte @NotNull [] unsigned, byte @NotNull [] signature) {
         super(unsigned, signature);
 
-        this.topic           = topic;
-        this.author          = author;
-        this.keptConnection  = keptConnection;
+        this.topic  = topic;
+        this.author = author;
+
+        this.keptConnection = keptConnection;
+
         this.sequence        = sequence;
         this.timestampMillis = timestampMillis;
         this.expiryMillis    = expiryMillis;

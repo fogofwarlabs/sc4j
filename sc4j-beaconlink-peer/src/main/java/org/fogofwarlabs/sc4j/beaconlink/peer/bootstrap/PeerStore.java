@@ -1,7 +1,8 @@
 package org.fogofwarlabs.sc4j.beaconlink.peer.bootstrap;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.base.json.JsonReader;
+import org.fogofwarlabs.sc4j.base.json.JsonFieldException;
+import org.fogofwarlabs.sc4j.base.json.JsonObjectReader;
 import org.fogofwarlabs.sc4j.base.json.JsonWriterUtils;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.beaconlink.peer.file.SharedFile;
@@ -120,20 +121,25 @@ public final class PeerStore {
         return store;
     }
 
-    private static @Nullable LearnedPeer readEntry(@Nullable Object entry) {
-        if (!(entry instanceof Map<?, ?> peer) || !(peer.get(KEY_KEY) instanceof String key) || !(peer.get(ADDRESS_KEY) instanceof String address) ||
-            !(peer.get(PORT_KEY) instanceof Long port) || port < 1L || port > MAXIMUM_PORT || !(peer.get(FIRST_SEEN_KEY) instanceof Long firstSeen) ||
-            !(peer.get(LAST_SUCCESS_KEY) instanceof Long lastSuccess) || !(peer.get(FAILURES_KEY) instanceof Long failures) || failures < 0L ||
-            failures >= MAXIMUM_FAILED_STARTS) {
-            return null;
-        }
-
+    private static @Nullable LearnedPeer readEntry(@Nullable Object entry, @NotNull String location) {
         try {
-            NodeEndpoint endpoint = new NodeEndpoint(IdentityKey.of(HexFormat.of().parseHex(key)),
-                                                     new InetSocketAddress(InetAddress.ofLiteral(address), port.intValue()));
+            JsonObjectReader peer = JsonObjectReader.of(entry, location);
+            String key = peer.getText(KEY_KEY);
+            String address = peer.getText(ADDRESS_KEY);
+            long port = peer.getLong(PORT_KEY);
+            long firstSeen = peer.getLong(FIRST_SEEN_KEY);
+            long lastSuccess = peer.getLong(LAST_SUCCESS_KEY);
+            long failures = peer.getLong(FAILURES_KEY);
 
-            return new LearnedPeer(endpoint, firstSeen, lastSuccess, failures.intValue());
-        } catch (IllegalArgumentException exception) {
+            if (port < 1L || port > MAXIMUM_PORT || failures < 0L || failures >= MAXIMUM_FAILED_STARTS) {
+                return null;
+            }
+
+            NodeEndpoint endpoint = new NodeEndpoint(IdentityKey.of(HexFormat.of().parseHex(key)),
+                                                     new InetSocketAddress(InetAddress.ofLiteral(address), (int) port));
+
+            return new LearnedPeer(endpoint, firstSeen, lastSuccess, (int) failures);
+        } catch (JsonFieldException | IllegalArgumentException exception) {
             return null;
         }
     }
@@ -167,6 +173,7 @@ public final class PeerStore {
 
     private final @NotNull LinkedHashMap<@NotNull IdentityKey, @NotNull LearnedPeer> peers;
     private final @NotNull Set<@NotNull IdentityKey> tried;
+
     private final @NotNull Set<@NotNull IdentityKey> changed;
     private boolean rebuild;
     private long nextMergeMillis;
@@ -175,8 +182,9 @@ public final class PeerStore {
         this.file         = file;
         this.maximumPeers = maximumPeers;
 
-        this.peers           = new LinkedHashMap<>();
-        this.tried           = new HashSet<>();
+        this.peers = new LinkedHashMap<>();
+        this.tried = new HashSet<>();
+
         this.changed         = new HashSet<>();
         this.rebuild         = false;
         this.nextMergeMillis = NOT_SCHEDULED;
@@ -490,15 +498,18 @@ public final class PeerStore {
         }
 
         try {
-            if (!(JsonReader.parse(contents) instanceof Map<?, ?> root) || !Long.valueOf(FORMAT).equals(root.get(FORMAT_KEY)) ||
-                !(root.get(PEERS_KEY) instanceof List<?> entries)) {
+            JsonObjectReader root = JsonObjectReader.parse(contents, this.file.getPath().toString());
+
+            if (root.getLong(FORMAT_KEY) != FORMAT || !root.has(PEERS_KEY)) {
                 throw Exceptions.newIOException("The file is not a format {0} peer list.", FORMAT);
             }
 
+            List<?> entries = root.getArray(PEERS_KEY);
+            String location = root.getLocation(PEERS_KEY);
             Map<IdentityKey, LearnedPeer> read = new HashMap<>();
 
-            for (Object entry : entries) {
-                LearnedPeer peer = readEntry(entry);
+            for (int index = 0; index < entries.size(); index++) {
+                LearnedPeer peer = readEntry(entries.get(index), JsonObjectReader.getElementLocation(location, index));
 
                 if (peer != null) {
                     read.merge(peer.getKey(), peer, PeerStore::combine);

@@ -8,6 +8,7 @@ import javafx.scene.control.*;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.Region;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.file.ConfiguredNode;
+import org.fogofwarlabs.sc4j.install.InstallLayout;
 import org.fogofwarlabs.sc4j.launcher.i18n.LauncherTexts;
 import org.fogofwarlabs.sc4j.launcher.i18n.UiLanguage;
 import org.fogofwarlabs.sc4j.launcher.nodes.NodePingResult;
@@ -17,9 +18,7 @@ import org.fogofwarlabs.sc4j.launcher.ui.LauncherFxScenario;
 import org.fogofwarlabs.sc4j.launcher.ui.LauncherShell;
 import org.fogofwarlabs.sc4j.launcher.ui.ThemeUtils;
 import org.fogofwarlabs.sc4j.launcher.ui.Tone;
-import org.fogofwarlabs.sc4j.manifest.install.InstallLayout;
 import org.fogofwarlabs.sc4j.translate.service.TranslationPresetUtils;
-import org.fogofwarlabs.sc4j.translate.service.TranslationStorage;
 import org.fogofwarlabs.sc4j.translate.service.model.*;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -222,7 +221,7 @@ final class OptionsScreenTest {
                                                        @NotNull PingActions actions, @NotNull UpdateView view,
                                                        @NotNull List<@NotNull TranslationPreset> presets) {
         InstallLayout install = InstallLayout.of(directory);
-        LauncherTranslation translation = new LauncherTranslation(TranslationStorage.of(install.getUserDataDirectory()), presets);
+        LauncherTranslation translation = new LauncherTranslation(install.getTranslationFiles(), presets);
 
         return new OptionsScreen(shell, texts, null, false, true, false, view, NODES, null, new LauncherNodeRunner(install), translation, actions);
     }
@@ -343,7 +342,7 @@ final class OptionsScreenTest {
     void high_performance_gpu_switch_shows_where_the_graphics_preference_exists_and_reports_changes(@TempDir @NotNull Path directory) throws Exception {
         LauncherTexts texts = LauncherTexts.of(UiLanguage.ENGLISH);
         InstallLayout install = InstallLayout.of(directory);
-        LauncherTranslation translation = new LauncherTranslation(TranslationStorage.of(install.getUserDataDirectory()), List.of());
+        LauncherTranslation translation = new LauncherTranslation(install.getTranslationFiles(), List.of());
 
         LauncherFxScenario.run(() -> {
             PingActions actions = new PingActions();
@@ -412,7 +411,7 @@ final class OptionsScreenTest {
             Assertions.assertNull(root.lookup(".modal-scrim"));
             Assertions.assertNull(screen.getRoot().lookupAll(".progress-bar").stream().filter(LauncherFxScenario::isShown).findFirst().orElse(null),
                                   "nothing downloads");
-            Assertions.assertFalse(Files.exists(TranslationStorage.of(InstallLayout.of(directory).getUserDataDirectory()).getPresetFolder(preset)));
+            Assertions.assertFalse(Files.exists(InstallLayout.of(directory).getTranslationFiles().getPresetDirectory(preset.getId())));
 
             // A preset that is not installed is not offered in the model choice.
             choice = findModelChoice(screen.getRoot(), texts);
@@ -458,7 +457,7 @@ final class OptionsScreenTest {
     void model_choice_offers_the_installed_presets_and_reports_the_chosen_one(@TempDir @NotNull Path directory) throws Exception {
         LauncherTexts texts = LauncherTexts.of(UiLanguage.ENGLISH);
         TranslationPreset preset = new SmallPreset();
-        Path folder = TranslationStorage.of(InstallLayout.of(directory).getUserDataDirectory()).getPresetFolder(preset);
+        Path folder = InstallLayout.of(directory).getTranslationFiles().getPresetDirectory(preset.getId());
         PingActions actions = new PingActions();
 
         Files.createDirectories(folder);

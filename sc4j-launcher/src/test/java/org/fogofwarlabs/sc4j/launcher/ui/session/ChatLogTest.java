@@ -17,13 +17,13 @@ import javafx.scene.shape.Path;
 import javafx.scene.text.Text;
 import javafx.scene.text.TextFlow;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.install.InstallLayout;
 import org.fogofwarlabs.sc4j.launcher.i18n.LauncherTexts;
 import org.fogofwarlabs.sc4j.launcher.i18n.UiLanguage;
 import org.fogofwarlabs.sc4j.launcher.session.FriendCode;
 import org.fogofwarlabs.sc4j.launcher.ui.LauncherFxScenario;
 import org.fogofwarlabs.sc4j.launcher.ui.LauncherShell;
 import org.fogofwarlabs.sc4j.launcher.ui.ThemeUtils;
-import org.fogofwarlabs.sc4j.manifest.install.InstallLayout;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
@@ -120,13 +120,15 @@ final class ChatLogTest {
     private static final class Shown {
         private final @NotNull LauncherShell shell;
         private final @NotNull ChatLog log;
+
         private final @NotNull RecordingActions actions;
         private final @NotNull List<@NotNull String> playerMenus;
 
         private Shown(@NotNull LauncherShell shell, @NotNull ChatLog log, @NotNull RecordingActions actions,
                       @NotNull List<@NotNull String> playerMenus) {
-            this.shell       = shell;
-            this.log         = log;
+            this.shell = shell;
+            this.log   = log;
+
             this.actions     = actions;
             this.playerMenus = playerMenus;
         }

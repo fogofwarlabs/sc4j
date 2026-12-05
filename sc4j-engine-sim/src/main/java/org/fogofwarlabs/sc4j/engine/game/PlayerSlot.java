@@ -1,8 +1,8 @@
 package org.fogofwarlabs.sc4j.engine.game;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.content.faction.Faction;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentType;
+import org.fogofwarlabs.sc4j.engine.content.type.Faction;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -101,7 +101,7 @@ public final class PlayerSlot {
         hash = HASH_MULTIPLIER * hash + this.controllerKind.ordinal();
         hash = HASH_MULTIPLIER * hash + this.team;
         hash = HASH_MULTIPLIER * hash + this.colorIndex;
-        hash = HASH_MULTIPLIER * hash + ContentType.indexOf(this.faction);
+        hash = HASH_MULTIPLIER * hash + ContentType.hashOf(this.faction);
 
         return hash;
     }

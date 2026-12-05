@@ -3,8 +3,8 @@
     {"id": 2, "kind": "label", "x": 20, "y": 20, "width": 480, "height": 28, "text": "", "align": "center"},
     {"id": 3, "kind": "label", "x": 20, "y": 64, "width": 480, "height": 28, "text": "", "align": "center"},
     {"id": 20, "kind": "button", "x": 90, "y": 116, "width": 160, "height": 44, "text": "OK", "align": "center",
-     "attributes": {"default": "true"}},
+     "properties": {"default": true}},
     {"id": 21, "kind": "button", "x": 270, "y": 116, "width": 160, "height": 44, "text": "Cancel", "align": "center",
-     "attributes": {"cancel": "true"}}
+     "properties": {"cancel": true}}
   ]}
 ]}

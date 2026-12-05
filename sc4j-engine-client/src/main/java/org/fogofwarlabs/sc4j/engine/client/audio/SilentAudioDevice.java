@@ -5,16 +5,16 @@ import org.fogofwarlabs.sc4j.engine.resource.audio.SoundClip;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.List;
+import java.util.ArrayDeque;
+import java.util.Deque;
 import java.util.function.LongSupplier;
 
 /**
  * Plays sound without output: a voice plays for the length of its samples on a supplied clock and then ends, exactly as an output device would
  * report it. For headless clients, servers and tests; nothing is audible.
  * <p>
- * A buffer plays for {@code frames * 1e9 / sampleRate} nanoseconds; a looping voice plays until it is stopped. A queue plays its buffers one
- * after the other from the time the voice started; a buffer queued after the queue ended does not restart it.
+ * A buffer plays for {@code frames * 1e9 / sampleRate} nanoseconds; a looping voice plays until it is stopped. A stream voice plays its
+ * clips one after the other from the time it started; a clip queued after the queue ran dry waits for the next start.
  */
 public final class SilentAudioDevice implements AudioDevice {
     private static final long NANOSECONDS_PER_SECOND = 1_000_000_000L;
@@ -77,7 +77,6 @@ public final class SilentAudioDevice implements AudioDevice {
      */
     private final class SilentVoice implements AudioVoice {
         private @Nullable SilentBuffer buffer;
-        private final @NotNull List<SilentBuffer> queue;
         private boolean looping;
 
         /**
@@ -88,22 +87,16 @@ public final class SilentAudioDevice implements AudioDevice {
          * The device time of the last start.
          */
         private long startTime;
-        /**
-         * The number of queued buffers that finished playing.
-         */
-        private int processed;
 
         /**
          * Creates a {@link SilentVoice} instance.
          */
         private SilentVoice() {
             this.buffer  = null;
-            this.queue   = new ArrayList<>();
             this.looping = false;
 
             this.playing   = false;
             this.startTime = 0L;
-            this.processed = 0;
         }
 
         /**
@@ -111,7 +104,11 @@ public final class SilentAudioDevice implements AudioDevice {
          */
         @Override
         public boolean isPlaying() {
-            this.update();
+            SilentBuffer current = this.buffer;
+
+            if (this.playing && current != null && !this.looping) {
+                this.playing = SilentAudioDevice.this.getTime() - this.startTime < getDuration(current);
+            }
 
             return this.playing;
         }
@@ -126,8 +123,6 @@ public final class SilentAudioDevice implements AudioDevice {
             SilentAudioDevice.this.requireOpen();
 
             this.buffer = buffer == null ? null : requireBuffer(buffer);
-            this.queue.clear();
-            this.processed = 0;
         }
 
         /**
@@ -164,79 +159,24 @@ public final class SilentAudioDevice implements AudioDevice {
 
 
         /**
-         * Starts playing the buffer or the queue from its first sample.
+         * Starts playing the buffer from its first sample.
          */
         @Override
         public void start() {
             SilentAudioDevice.this.requireOpen();
 
-            this.playing   = this.buffer != null || !this.queue.isEmpty();
+            this.playing   = this.buffer != null;
             this.startTime = SilentAudioDevice.this.getTime();
-            this.processed = 0;
         }
 
         /**
-         * Stops playing; every queued buffer counts as processed.
+         * Stops playing.
          */
         @Override
         public void stop() {
             SilentAudioDevice.this.requireOpen();
 
-            this.playing   = false;
-            this.processed = this.queue.size();
-        }
-
-
-        /**
-         * Appends a buffer to the voice's queue; a queue and a single buffer ({@link #setBuffer}) are not mixed.
-         *
-         * @param buffer the buffer, of the same format as the buffers already queued
-         */
-        @Override
-        public void queueBuffer(@NotNull AudioBuffer buffer) {
-            SilentAudioDevice.this.requireOpen();
-            this.update();
-
-            this.buffer = null;
-            this.queue.add(requireBuffer(buffer));
-        }
-
-        /**
-         * @return the number of buffers in the queue, processed ones included
-         */
-        @Override
-        public int getQueuedBufferCount() {
-            return this.queue.size();
-        }
-
-        /**
-         * @return the number of queued buffers that finished playing
-         */
-        @Override
-        public int getProcessedBufferCount() {
-            this.update();
-
-            return this.processed;
-        }
-
-        /**
-         * Removes the oldest processed buffer from the queue.
-         *
-         * @return the buffer, which the caller releases or queues again
-         * @throws IllegalStateException if no queued buffer is processed
-         */
-        @Override
-        public @NotNull AudioBuffer unqueueBuffer() {
-            this.update();
-
-            if (this.processed == 0) {
-                throw Exceptions.newIllegalStateException("No queued buffer of the voice is processed.");
-            }
-
-            this.processed--;
-            this.startTime += getDuration(this.queue.getFirst());
-
-            return this.queue.removeFirst();
+            this.playing = false;
         }
 
 
@@ -247,40 +187,138 @@ public final class SilentAudioDevice implements AudioDevice {
         public void release() {
             this.playing = false;
             this.buffer  = null;
-            this.queue.clear();
+        }
+    }
+
+    /**
+     * A stream voice timed by the device clock: its queued clips play one after the other from the time it started.
+     */
+    private final class SilentStreamVoice implements StreamVoice {
+        private final @NotNull Deque<SilentBuffer> pending;
+
+        /**
+         * Whether the voice was started and its queue has not run dry or been stopped.
+         */
+        private boolean playing;
+        /**
+         * The device time at which the first pending clip started.
+         */
+        private long startTime;
+
+        /**
+         * Creates a {@link SilentStreamVoice} instance.
+         */
+        private SilentStreamVoice() {
+            this.pending = new ArrayDeque<>();
+
+            this.playing   = false;
+            this.startTime = 0L;
         }
 
         /**
-         * Ends a single buffer that played its length, and counts the queued buffers that played; a queue that played every buffer ends.
+         * @return {@code true} if the voice is playing, {@code false} if it is stopped or its queued clips ended
+         */
+        @Override
+        public boolean isPlaying() {
+            this.update();
+
+            return this.playing;
+        }
+
+        /**
+         * @return the number of queued clips that have not finished playing
+         */
+        @Override
+        public int getPendingClipCount() {
+            this.update();
+
+            return this.pending.size();
+        }
+
+        /**
+         * Sets the gain the voice plays at.
+         *
+         * @param gain the linear gain, {@code 1} unattenuated
+         */
+        @Override
+        public void setGain(float gain) {
+            SilentAudioDevice.this.requireOpen();
+        }
+
+        /**
+         * Sets the stereo position of mono clips; stereo clips keep their own channels.
+         *
+         * @param pan the position from {@code -1} (left) through {@code 0} (centre) to {@code 1} (right)
+         */
+        @Override
+        public void setPan(float pan) {
+            SilentAudioDevice.this.requireOpen();
+        }
+
+
+        /**
+         * Appends a clip to the voice's queue; it plays after the clips queued before it. Finished clips are released.
+         *
+         * @param clip the samples, of the same format as the clips queued before
+         */
+        @Override
+        public void queue(@NotNull SoundClip clip) {
+            SilentAudioDevice.this.requireOpen();
+            this.update();
+
+            this.pending.addLast(new SilentBuffer(clip));
+        }
+
+        /**
+         * Starts playing the queued clips, or resumes after the queue ran dry.
+         */
+        @Override
+        public void start() {
+            SilentAudioDevice.this.requireOpen();
+            this.update();
+
+            if (!this.playing && !this.pending.isEmpty()) {
+                this.playing   = true;
+                this.startTime = SilentAudioDevice.this.getTime();
+            }
+        }
+
+        /**
+         * Stops playing and drops every queued clip.
+         */
+        @Override
+        public void stop() {
+            SilentAudioDevice.this.requireOpen();
+
+            this.playing = false;
+            this.pending.clear();
+        }
+
+
+        /**
+         * Releases the voice and its clips. A released voice must not be used again. Never throws.
+         */
+        @Override
+        public void release() {
+            this.playing = false;
+            this.pending.clear();
+        }
+
+        /**
+         * Drops the clips that played their length; a queue that played every clip ends.
          */
         private void update() {
             if (!this.playing) {
                 return;
             }
 
-            long elapsed = SilentAudioDevice.this.getTime() - this.startTime;
+            long now = SilentAudioDevice.this.getTime();
 
-            if (this.buffer != null) {
-                this.playing = this.looping || elapsed < getDuration(this.buffer);
-
-                return;
+            while (!this.pending.isEmpty() && now - this.startTime >= getDuration(this.pending.getFirst())) {
+                this.startTime += getDuration(this.pending.removeFirst());
             }
 
-            int played = 0;
-
-            for (SilentBuffer queued : this.queue) {
-                long duration = getDuration(queued);
-
-                if (elapsed < duration) {
-                    break;
-                }
-
-                elapsed -= duration;
-                played++;
-            }
-
-            this.processed = played;
-            this.playing   = played < this.queue.size();
+            this.playing = !this.pending.isEmpty();
         }
     }
 
@@ -360,6 +398,19 @@ public final class SilentAudioDevice implements AudioDevice {
         this.requireOpen();
 
         return new SilentVoice();
+    }
+
+    /**
+     * Creates a stopped stream voice without clips, at gain {@code 1} and centred.
+     *
+     * @return the created voice, which the caller releases
+     * @throws IllegalStateException if the device is closed or cannot create a voice
+     */
+    @Override
+    public @NotNull StreamVoice createStreamVoice() {
+        this.requireOpen();
+
+        return new SilentStreamVoice();
     }
 
     private void requireOpen() {

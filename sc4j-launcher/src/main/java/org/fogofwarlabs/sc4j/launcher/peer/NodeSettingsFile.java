@@ -2,10 +2,10 @@ package org.fogofwarlabs.sc4j.launcher.peer;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.io.AtomicFileUtils;
-import org.fogofwarlabs.sc4j.base.json.JsonReader;
+import org.fogofwarlabs.sc4j.base.json.JsonObjectReader;
 import org.fogofwarlabs.sc4j.base.json.JsonWriterUtils;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.file.ConfiguredNode;
-import org.fogofwarlabs.sc4j.manifest.install.InstallLayout;
+import org.fogofwarlabs.sc4j.install.InstallLayout;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
@@ -17,8 +17,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * Represents the node settings file of an install, {@code <install>/userdata/beaconlink/}{@value #FILE_NAME}, next to the other Beacon.Link
- * files:
+ * Represents the node settings file of an install, {@code <install>/userdata/beaconlink/node.json}, next to the other Beacon.Link files:
  * {@snippet lang = "json":
  * {
  *   "format": 1,
@@ -31,10 +30,6 @@ import java.util.Map;
  * holds {@link NodeSettings#DEFAULT}.
  */
 public final class NodeSettingsFile {
-    /**
-     * The name of the node settings file in the install's Beacon.Link folder.
-     */
-    public static final @NotNull String FILE_NAME = "node.json";
     /**
      * The format this release reads and writes.
      */
@@ -52,7 +47,7 @@ public final class NodeSettingsFile {
      * @return the created {@link NodeSettingsFile} instance
      */
     public static @NotNull NodeSettingsFile of(@NotNull InstallLayout install) {
-        return new NodeSettingsFile(install.getBeaconLinkDirectory().resolve(FILE_NAME));
+        return new NodeSettingsFile(install.getBeaconLinkFiles().getNodeSettingsFile());
     }
 
 
@@ -90,19 +85,17 @@ public final class NodeSettingsFile {
             return NodeSettings.DEFAULT;
         }
 
-        if (!(JsonReader.parse(contents) instanceof Map<?, ?> object) || !(object.get(FORMAT_FIELD) instanceof Long format) || format != FORMAT ||
-            !(object.get(ROLE_FIELD) instanceof String roleName) || !(NodeRole.fromName(roleName) instanceof NodeRole role) ||
-            !(object.get(PORT_FIELD) instanceof Long port) || port < ConfiguredNode.MINIMUM_PORT || port > ConfiguredNode.MAXIMUM_PORT) {
+        JsonObjectReader file = JsonObjectReader.parse(contents, this.path.toString());
+        long format = file.getLong(FORMAT_FIELD);
+        NodeRole role = NodeRole.fromName(file.getText(ROLE_FIELD));
+        int port = file.getInt(PORT_FIELD);
+        boolean portMapping = file.getBoolean(PORT_MAPPING_FIELD, true);
+
+        if (format != FORMAT || role == null || port < ConfiguredNode.MINIMUM_PORT || port > ConfiguredNode.MAXIMUM_PORT) {
             throw Exceptions.newIOException("Invalid node settings file {0}: expected format {1} with a role and a port", this.path, FORMAT);
         }
 
-        Object portMapping = object.get(PORT_MAPPING_FIELD);
-
-        if (portMapping != null && !(portMapping instanceof Boolean)) {
-            throw Exceptions.newIOException("Invalid node settings file {0}: portMapping must be true or false", this.path);
-        }
-
-        return new NodeSettings(role, port.intValue(), !Boolean.FALSE.equals(portMapping));
+        return new NodeSettings(role, port, portMapping);
     }
 
     /**

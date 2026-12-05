@@ -3,12 +3,13 @@ package org.fogofwarlabs.sc4j.launcher.ui;
 import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.control.Label;
+import org.fogofwarlabs.sc4j.install.InstallLayout;
 import org.fogofwarlabs.sc4j.launcher.i18n.LauncherTexts;
 import org.fogofwarlabs.sc4j.launcher.i18n.UiLanguage;
 import org.fogofwarlabs.sc4j.manifest.ManifestException;
 import org.fogofwarlabs.sc4j.manifest.ModManifest;
 import org.fogofwarlabs.sc4j.manifest.ModManifestReader;
-import org.fogofwarlabs.sc4j.manifest.install.InstallLayout;
+import org.fogofwarlabs.sc4j.manifest.version.EngineVersion;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeAll;
@@ -32,14 +33,14 @@ final class AboutDialogTest {
     private static final double SCENE_HEIGHT = 800;
     private static final @NotNull String DIALOG_SELECTOR = ".modal-scrim";
     private static final @NotNull String NOTICE_MOD = """
-                                                      {"format": 1, "id": "example-game", "name": {"en": "Example Game", "ko": "예제 게임"}, "version": "1.0.0", "engine": "0.1",
+                                                      {"format": 1, "id": "example-game", "name": {"en": "Example Game", "ko": "예제 게임"}, "version": "1.0.0", "engine": "%s",
                                                        "entry": "org.example.ExampleMod",
                                                        "notices": [{"en": "Example Game is a trademark of Example Company.", "ko": "Example Game은 Example Company의 상표입니다."},
                                                                    {"en": "Art: Example Artist, CC BY 4.0."}]}
-                                                      """;
+                                                      """.formatted(EngineVersion.CURRENT);
     private static final @NotNull String PLAIN_MOD = """
-                                                     {"format": 1, "id": "plain-mod", "name": {"en": "Plain Mod"}, "version": "1.0.0", "engine": "0.1", "entry": "org.example.PlainMod"}
-                                                     """;
+                                                     {"format": 1, "id": "plain-mod", "name": {"en": "Plain Mod"}, "version": "1.0.0", "engine": "%s", "entry": "org.example.PlainMod"}
+                                                     """.formatted(EngineVersion.CURRENT);
 
     @BeforeAll
     static void startToolkit() {

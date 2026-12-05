@@ -1,27 +1,27 @@
 package org.fogofwarlabs.sc4j.engine.computer;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.command.CommandSink;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
-import org.fogofwarlabs.sc4j.engine.controller.ControllerSource;
 import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
+import org.fogofwarlabs.sc4j.engine.simulation.TickRecorder;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.LongSupplier;
 
 /**
- * Tests the engine default computer player system without a mod: one controller per computer slot, run in slot order in its frame phase,
- * each running a small script through an instruction registry, and no commands from computer players.
+ * Tests the engine default computer player system without a mod: one controller per computer slot, run in slot order in its tick phase,
+ * each running a small script, and no commands from computer players.
  */
 final class StandardComputerPlayerSystemTest {
     private static final int OPCODE_LOG = 0;
     private static final int OPCODE_WAIT = 1;
     private static final int OPCODE_END = 2;
-    private static final int OPCODE_COUNT = 3;
 
     /**
      * The first value a player's script logs is its player index times this.
@@ -29,10 +29,9 @@ final class StandardComputerPlayerSystemTest {
     private static final int VALUES_PER_PLAYER = 10;
 
     /**
-     * The context of the test interpreter: the game, the player of the running script, its program and its position.
+     * Runs the script of one computer player: waits, then the instructions up to the first that stops the script.
      */
-    private static final class ScriptContext implements ComputerScriptContext {
-        private final @NotNull Game game;
+    private static final class ScriptController implements ComputerController {
         private final @NotNull Player player;
         private final @NotNull List<@NotNull String> log;
         private final int @NotNull [] program;
@@ -40,8 +39,7 @@ final class StandardComputerPlayerSystemTest {
         private int position;
         private int wait;
 
-        private ScriptContext(@NotNull Game game, @NotNull Player player, @NotNull List<@NotNull String> log, int @NotNull [] program) {
-            this.game    = game;
+        private ScriptController(@NotNull Player player, @NotNull List<@NotNull String> log, int @NotNull [] program) {
             this.player  = player;
             this.log     = log;
             this.program = program;
@@ -51,13 +49,50 @@ final class StandardComputerPlayerSystemTest {
         }
 
         @Override
-        public @NotNull Game getGame() {
-            return this.game;
+        public @NotNull Player getPlayer() {
+            return this.player;
         }
 
         @Override
-        public @NotNull Player getPlayer() {
-            return this.player;
+        public void update(@NotNull Game game) {
+            if (this.wait > 0) {
+                this.wait--;
+
+                return;
+            }
+
+            while (true) {
+                if (!this.execute(game)) {
+                    return;
+                }
+            }
+        }
+
+        /**
+         * Runs the instruction at the script position.
+         *
+         * @param game the game
+         * @return {@code true} if the script goes on with the next instruction, {@code false} otherwise
+         */
+        private boolean execute(@NotNull Game game) {
+            return switch (this.readOperand()) {
+                case OPCODE_LOG -> {
+                    this.log.add("player " + this.player.getIndex() + " says " + this.readOperand() + " at tick " + game.getClock().getGameTime());
+
+                    yield true;
+                }
+                case OPCODE_WAIT -> {
+                    this.wait = this.readOperand();
+
+                    yield false;
+                }
+                case OPCODE_END -> {
+                    this.position--;
+
+                    yield false;
+                }
+                default -> throw Exceptions.newIllegalStateException("Unknown opcode.");
+            };
         }
 
         private int readOperand() {
@@ -66,49 +101,13 @@ final class StandardComputerPlayerSystemTest {
     }
 
     /**
-     * Runs the script of one computer player: waits, then the instructions up to the first that stops the script.
+     * Fails on every command the simulation runs: computer players submit none.
      */
-    private static final class ScriptController implements ComputerController {
-        private final @NotNull ComputerInstructionRegistry<ComputerInstruction<ScriptContext>> instructions;
-        private final @NotNull ScriptContext context;
-
-        private ScriptController(@NotNull ComputerInstructionRegistry<ComputerInstruction<ScriptContext>> instructions,
-                                 @NotNull ScriptContext context) {
-            this.instructions = instructions;
-            this.context      = context;
-        }
-
+    private static final class FailingRecorder implements TickRecorder {
         @Override
-        public @NotNull Player getPlayer() {
-            return this.context.player;
+        public void recordTick(int tick, @NotNull LongSupplier tickHash) {
         }
 
-        @Override
-        public void update(@NotNull Game game) {
-            if (this.context.wait > 0) {
-                this.context.wait--;
-
-                return;
-            }
-
-            while (true) {
-                ComputerInstruction<ScriptContext> instruction = this.instructions.find(this.context.readOperand());
-
-                if (instruction == null) {
-                    throw Exceptions.newIllegalStateException("Unknown opcode.");
-                }
-
-                if (!instruction.execute(this.context)) {
-                    return;
-                }
-            }
-        }
-    }
-
-    /**
-     * Fails on every command: computer players submit none.
-     */
-    private static final class FailingSink implements CommandSink {
         @Override
         public <C> void submit(@NotNull Player player, @NotNull CommandType<C> type, @NotNull C command) {
             throw Exceptions.newIllegalStateException("A computer player submitted a command.");
@@ -119,15 +118,18 @@ final class StandardComputerPlayerSystemTest {
     void computer_players_run_their_scripts_in_slot_order_and_submit_no_commands() {
         List<String> log = new ArrayList<>();
         Game game = createGame(log, createSetup());
-        ComputerPlayerSystem system = game.getComputerPlayers();
+        Simulation simulation = new Simulation(game);
+        ComputerPlayerSystem system = game.getSystem(ComputerPlayerSystem.KEY);
 
-        for (int frame = 0; frame < 3; frame++) {
-            game.getFrameRunner().runFrame();
+        simulation.setRecorder(new FailingRecorder());
+
+        for (int tick = 0; tick < 3; tick++) {
+            simulation.tick();
         }
 
-        Assertions.assertEquals(List.of("player 1 says 10 at frame 1", "player 3 says 30 at frame 1",
-                                        "player 1 says 11 at frame 3", "player 3 says 31 at frame 3"), log);
-        Assertions.assertSame(game.getModSystem(ComputerPlayerSystem.KEY), system);
+        Assertions.assertEquals(List.of("player 1 says 10 at tick 1", "player 3 says 30 at tick 1",
+                                        "player 1 says 11 at tick 3", "player 3 says 31 at tick 3"), log);
+        Assertions.assertSame(game.getSystem(ComputerPlayerSystem.KEY), system);
         Assertions.assertNull(system.getController(game.getPlayer(0)));
         Assertions.assertNull(system.getController(game.getPlayer(2)));
 
@@ -135,8 +137,6 @@ final class StandardComputerPlayerSystemTest {
 
         Assertions.assertNotNull(controller);
         Assertions.assertSame(game.getPlayer(1), controller.getPlayer());
-        Assertions.assertEquals(ControllerSource.COMPUTER, controller.getSource());
-        Assertions.assertDoesNotThrow(() -> controller.collectCommands(game, new FailingSink()));
         Assertions.assertEquals(2, ((StandardComputerPlayerSystem) system).getControllers().size());
     }
 
@@ -144,7 +144,7 @@ final class StandardComputerPlayerSystemTest {
     void attach_should_reject_a_controller_of_another_player() {
         GameDefinition definition = new GameDefinition.Builder()
                 .useSystem(ComputerPlayerSystem.KEY, context -> new StandardComputerPlayerSystem((game, player) -> new ScriptController(
-                        new ComputerInstructionRegistry<>(0), new ScriptContext(game, game.getPlayer(0), new ArrayList<>(), new int[0])
+                        game.getPlayer(0), new ArrayList<>(), new int[0]
                 )))
                 .build();
 
@@ -152,42 +152,22 @@ final class StandardComputerPlayerSystemTest {
     }
 
     @Test
-    void get_computer_players_should_fail_without_a_registered_computer_player_system() {
+    void get_system_should_fail_without_a_registered_computer_player_system() {
         Game game = Game.create(new GameDefinition.Builder().build(), createSetup());
 
         Assertions.assertFalse(game.hasSystem(ComputerPlayerSystem.KEY));
-        Assertions.assertThrows(IllegalStateException.class, game::getComputerPlayers);
+        Assertions.assertThrows(IllegalStateException.class, () -> game.getSystem(ComputerPlayerSystem.KEY));
     }
 
     private static @NotNull Game createGame(@NotNull List<@NotNull String> log, @NotNull GameSetup setup) {
-        ComputerInstructionRegistry<ComputerInstruction<ScriptContext>> instructions = new ComputerInstructionRegistry<>(OPCODE_COUNT);
-
-        instructions.register(OPCODE_LOG, context -> {
-            context.log.add("player " + context.getPlayer().getIndex() + " says " + context.readOperand() + " at frame " +
-                            context.getGame().getClock().getFrame());
-
-            return true;
-        });
-        instructions.register(OPCODE_WAIT, context -> {
-            context.wait = context.readOperand();
-
-            return false;
-        });
-        instructions.register(OPCODE_END, context -> {
-            context.position--;
-
-            return false;
-        });
-        instructions.freeze();
-
         GameDefinition definition = new GameDefinition.Builder()
                 .useSystem(ComputerPlayerSystem.KEY, created -> new StandardComputerPlayerSystem((game, player) -> {
                     int base = player.getIndex() * VALUES_PER_PLAYER;
                     int[] program = {OPCODE_LOG, base, OPCODE_WAIT, 1, OPCODE_LOG, base + 1, OPCODE_END};
 
-                    return new ScriptController(instructions, new ScriptContext(game, player, log, program));
+                    return new ScriptController(player, log, program);
                 }))
-                .addFramePhase(ComputerPlayerSystem.KEY)
+                .addTickPhase(ComputerPlayerSystem.KEY)
                 .build();
 
         return Game.create(definition, setup);

@@ -130,22 +130,28 @@ public final class ChatLineRecord extends TopicRecord {
 
 
     private final boolean emote;
+
     private final @NotNull TopicKey topic;
     private final @NotNull PlayerStamp stamp;
+
     private final long sequence;
     private final long timestampMillis;
+
     private final @NotNull String text;
 
     private ChatLineRecord(boolean emote, @NotNull TopicKey topic, @NotNull PlayerStamp stamp, long sequence, long timestampMillis,
                            @NotNull String text, byte @NotNull [] unsigned, byte @NotNull [] signature) {
         super(unsigned, signature);
 
-        this.emote           = emote;
-        this.topic           = topic;
-        this.stamp           = stamp;
+        this.emote = emote;
+
+        this.topic = topic;
+        this.stamp = stamp;
+
         this.sequence        = sequence;
         this.timestampMillis = timestampMillis;
-        this.text            = text;
+
+        this.text = text;
     }
 
     /**

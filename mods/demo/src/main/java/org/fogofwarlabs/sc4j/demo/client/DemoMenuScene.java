@@ -1,15 +1,14 @@
 package org.fogofwarlabs.sc4j.demo.client;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.client.app.ClientScene;
-import org.fogofwarlabs.sc4j.engine.client.app.SceneClient;
+import org.fogofwarlabs.sc4j.engine.app.ClientScene;
+import org.fogofwarlabs.sc4j.engine.app.SceneClient;
 import org.fogofwarlabs.sc4j.engine.client.cursor.CursorContext;
-import org.fogofwarlabs.sc4j.engine.client.dialog.Control;
-import org.fogofwarlabs.sc4j.engine.client.dialog.Dialog;
-import org.fogofwarlabs.sc4j.engine.client.dialog.DialogListener;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
-import org.fogofwarlabs.sc4j.engine.content.faction.Faction;
+import org.fogofwarlabs.sc4j.engine.client.ui.LayerController;
+import org.fogofwarlabs.sc4j.engine.client.ui.UiLayer;
+import org.fogofwarlabs.sc4j.engine.content.type.Faction;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -18,11 +17,11 @@ import java.io.IOException;
 /**
  * Shows one dialog of the demo's pack as a screen: the dialog is built from the pack each time the scene opens, drawn centred over a screen picture
  * of the demo's skin (by default the menu background), and takes the input; the pointer shows the arrow cursor and the menu music plays. A subclass
- * fills the dialog's controls when it opens, acts on its activated controls, and may draw over the screen, for example the factions' emblems. The
- * scene needs the dialog's size with a margin ({@link #getMinimumWidth}, {@link #getMinimumHeight}), so the client draws a smaller window at a lower
- * scale instead of cutting the dialog.
+ * fills the dialog's controls and binds their handlers in the dialog's controller when it opens, and may draw over the screen, for example the
+ * factions' emblems. The scene needs the dialog's size with a margin ({@link #getMinimumWidth}, {@link #getMinimumHeight}), so the client draws a
+ * smaller window at a lower scale instead of cutting the dialog.
  */
-public abstract class DemoMenuScene implements ClientScene, DialogListener {
+public abstract class DemoMenuScene implements ClientScene {
     /**
      * The largest side of an emblem drawn beside the dialog.
      */
@@ -38,7 +37,7 @@ public abstract class DemoMenuScene implements ClientScene, DialogListener {
     private final @NotNull DemoClient demo;
     private final @NotNull String dialogId;
 
-    private @Nullable Dialog dialog;
+    private @Nullable UiLayer dialog;
 
     /**
      * Creates a {@link DemoMenuScene} instance; it reads its dialog when it opens.
@@ -66,8 +65,8 @@ public abstract class DemoMenuScene implements ClientScene, DialogListener {
      * @return the dialog
      * @throws IllegalStateException if the scene is not open
      */
-    public final @NotNull Dialog requireDialog() {
-        Dialog current = this.dialog;
+    public final @NotNull UiLayer requireLayer() {
+        UiLayer current = this.dialog;
 
         if (current == null) {
             throw Exceptions.newIllegalStateException("The {0} screen is not open.", this.dialogId);
@@ -77,20 +76,13 @@ public abstract class DemoMenuScene implements ClientScene, DialogListener {
     }
 
     /**
-     * Returns a control of the dialog.
+     * Returns the controller of the open scene's dialog: typed access to its controls and the handlers bound to them.
      *
-     * @param id the control id
-     * @return the control
-     * @throws IllegalStateException if the scene is not open or its dialog has no such control
+     * @return the controller
+     * @throws IllegalStateException if the scene is not open
      */
-    public final @NotNull Control requireControl(int id) {
-        Control control = this.requireDialog().findControl(id);
-
-        if (control == null) {
-            throw Exceptions.newIllegalStateException("The {0} dialog has no control {1}.", this.dialogId, id);
-        }
-
-        return control;
+    public final @NotNull LayerController getController() {
+        return this.requireLayer().getController();
     }
 
     /**
@@ -100,9 +92,9 @@ public abstract class DemoMenuScene implements ClientScene, DialogListener {
      */
     @Override
     public int getMinimumWidth() {
-        Dialog current = this.dialog;
+        UiLayer current = this.dialog;
 
-        return current != null ? current.getDefinition().getWidth() + 2 * DIALOG_MARGIN : 0;
+        return current != null ? (int) current.getWidth() + 2 * DIALOG_MARGIN : 0;
     }
 
     /**
@@ -112,29 +104,31 @@ public abstract class DemoMenuScene implements ClientScene, DialogListener {
      */
     @Override
     public int getMinimumHeight() {
-        Dialog current = this.dialog;
+        UiLayer current = this.dialog;
 
-        return current != null ? current.getDefinition().getHeight() + 2 * DIALOG_MARGIN : 0;
+        return current != null ? (int) current.getHeight() + 2 * DIALOG_MARGIN : 0;
     }
 
     /**
-     * Opens the scene: loads what it shows. Called once, before the first {@link #update}.
+     * Opens the scene: loads what it shows. Called each time a switcher switches to the scene or covers a scene with it, before its next
+     * {@link #update}, also while the scene is open: the retained scene that comes back or the current scene switched to again.
      * <p>
-     * Builds the dialog from the pack, lets the subclass fill it, shows the arrow cursor and plays the menu music.
+     * Builds the dialog from the pack, lets the subclass fill it and bind its handlers, shows the arrow cursor and plays the menu music.
      *
      * @param context the client's shared services
      * @throws IOException if the dialog cannot be read
      */
     @Override
     public final void open(@NotNull SceneClient context) throws IOException {
-        this.dialog = this.demo.createDialog(this.dialogId, this);
+        this.dialog = this.demo.createDialog(this.dialogId);
         this.onOpened();
-        this.demo.getSkin().getCursor().update(CursorContext.NORMAL, null);
+        this.demo.getSkin().getCursor().show(CursorContext.NORMAL, null);
         this.demo.playMusic(DemoClient.MENU_MUSIC);
     }
 
     /**
-     * Called when the scene opened and its dialog is built: fills the dialog's controls. The default fills nothing.
+     * Called when the scene opened and its dialog is built: fills the dialog's controls and binds their handlers in its controller
+     * ({@link #getController}). The default does nothing.
      */
     protected void onOpened() {
     }
@@ -156,15 +150,15 @@ public abstract class DemoMenuScene implements ClientScene, DialogListener {
      */
     @Override
     public final void draw(@NotNull Canvas surface) throws IOException {
-        Dialog current = this.requireDialog();
-        float width = current.getDefinition().getWidth();
-        float height = current.getDefinition().getHeight();
+        UiLayer current = this.requireLayer();
+        float width = current.getWidth();
+        float height = current.getHeight();
         float left = (surface.getWidth() - width) / HALF;
         float top = (surface.getHeight() - height) / HALF;
 
         this.demo.getSkin().drawScreen(surface, this.getScreenPicture());
         current.setPosition(left, top);
-        current.draw(surface, this.demo.getTheme());
+        current.draw(surface);
         this.drawOver(surface, left, top, width, height);
     }
 
@@ -220,31 +214,16 @@ public abstract class DemoMenuScene implements ClientScene, DialogListener {
      */
     @Override
     public final boolean handleInput(@NotNull InputEvent event) {
-        return this.requireDialog().handleInput(event);
+        return this.requireLayer().handleInput(event);
     }
 
     /**
-     * Called when a control is activated: a released press, Enter, Escape or a hotkey.
+     * Closes the scene: releases what it holds. A switcher closes a scene it opened when the scene is left or the switcher closes, and the
+     * retained scene ({@link org.fogofwarlabs.sc4j.engine.client.scene.SceneSwitcher#setRetainedScene}) only when the switcher closes,
+     * also if it never opened it. It closes no other scene it never opened, such as a requested scene it never switched to or a scene that
+     * failed to open.
      * <p>
-     * Hands the control's id to the subclass.
-     *
-     * @param dialog  the dialog
-     * @param control the activated control
-     */
-    @Override
-    public final void onActivated(@NotNull Dialog dialog, @NotNull Control control) {
-        this.onActivated(control.getDefinition().getId());
-    }
-
-    /**
-     * Called when a control of the dialog is activated.
-     *
-     * @param id the id of the activated control
-     */
-    protected abstract void onActivated(int id);
-
-    /**
-     * Closes the scene: releases what it holds. The dialog holds nothing to release.
+     * The dialog holds nothing to release.
      */
     @Override
     public void close() {

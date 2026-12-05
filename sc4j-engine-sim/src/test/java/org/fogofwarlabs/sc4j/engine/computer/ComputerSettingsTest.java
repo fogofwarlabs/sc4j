@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.computer;
 
+import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
 import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
@@ -15,8 +16,8 @@ final class ComputerSettingsTest {
     private final @NotNull OrderType attackMove;
 
     ComputerSettingsTest() {
-        this.gather     = new OrderType("gather");
-        this.attackMove = new OrderType("attack move");
+        this.gather     = new OrderType(ContentId.of("test", "gather"));
+        this.attackMove = new OrderType(ContentId.of("test", "attack-move"));
     }
 
     @Test
@@ -25,9 +26,8 @@ final class ComputerSettingsTest {
 
         Assertions.assertSame(this.gather, settings.getGatherOrder());
         Assertions.assertSame(this.attackMove, settings.getAttackMoveOrder());
-        Assertions.assertEquals(3, settings.getDecisionInterval());
         Assertions.assertEquals(4, settings.getWorkerTarget());
-        Assertions.assertEquals(5, settings.getSupplyMargin());
+        Assertions.assertEquals(5, settings.getCapacityMargin());
         Assertions.assertEquals(6, settings.getProductionBuildingTarget());
         Assertions.assertEquals(FIRST_WAVE_SIZE, settings.getFirstWaveSize());
         Assertions.assertEquals(8, settings.getWaveGrowth());
@@ -40,15 +40,14 @@ final class ComputerSettingsTest {
 
     @Test
     void build_should_reject_a_number_outside_its_range() {
-        Assertions.assertThrows(IllegalArgumentException.class, () -> this.createBuilder().setDecisionInterval(0).build());
+        Assertions.assertThrows(IllegalArgumentException.class, () -> this.createBuilder().setFirstWaveSize(0).build());
         Assertions.assertThrows(IllegalArgumentException.class, () -> this.createBuilder().setMaximumWaveSize(FIRST_WAVE_SIZE - 1).build());
         Assertions.assertThrows(IllegalArgumentException.class, () -> this.createBuilder().setResourceSearchRange(-1).build());
     }
 
     private ComputerSettings.@NotNull Builder createBuilder() {
-        return new ComputerSettings.Builder(this.gather, this.attackMove).setDecisionInterval(3)
-                                                                         .setWorkerTarget(4)
-                                                                         .setSupplyMargin(5)
+        return new ComputerSettings.Builder(this.gather, this.attackMove).setWorkerTarget(4)
+                                                                         .setCapacityMargin(5)
                                                                          .setProductionBuildingTarget(6)
                                                                          .setFirstWaveSize(FIRST_WAVE_SIZE)
                                                                          .setWaveGrowth(8)

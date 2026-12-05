@@ -39,8 +39,10 @@ public final class ChannelAnswer extends ChannelSignal {
 
 
     private final long offerNumber;
+
     private final long receiveNumber;
     private final byte @NotNull [] ephemeralKey;
+
     private final @NotNull List<@NotNull InetSocketAddress> candidates;
 
     /**
@@ -57,10 +59,12 @@ public final class ChannelAnswer extends ChannelSignal {
                          @NotNull List<@NotNull InetSocketAddress> candidates) {
         super(senderConnection);
 
-        this.offerNumber   = offerNumber;
+        this.offerNumber = offerNumber;
+
         this.receiveNumber = receiveNumber;
         this.ephemeralKey  = copyEphemeralKey(ephemeralKey);
-        this.candidates    = copyCandidates(candidates);
+
+        this.candidates = copyCandidates(candidates);
     }
 
     /**

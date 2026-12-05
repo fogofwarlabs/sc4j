@@ -1,19 +1,20 @@
 package org.fogofwarlabs.sc4j.engine.movement;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.entity.MovingEntity;
+import org.fogofwarlabs.sc4j.engine.entity.PositionedEntity;
+import org.fogofwarlabs.sc4j.engine.math.FixedPointUtils;
 import org.fogofwarlabs.sc4j.engine.math.IntegerMathUtils;
 import org.jetbrains.annotations.NotNull;
 
 /**
  * Moves objects by their motion profiles: the engine's general motion model, whose constants are the data of its {@link Builder}. The standard
- * movement and projectile systems move their units and projectiles with the model the mod gives them; a mod with its own motion algorithm moves
- * its objects over the same {@link MovingEntity} fields and {@link MotionStep} instead.
+ * movement and projectile systems move their units and projectiles with the model the mod gives them, over the motion state of their pools
+ * ({@link MotionState}); a mod with its own motion algorithm moves its objects over the same state and {@link MotionStep} instead.
  * <p>
- * Directions have {@link #getDirectionCount()} steps per full turn, growing clockwise from up; the direction toward a point is the nearest
- * step. Speeds, accelerations, exact positions and the components of a direction vector are fixed-point values with {@link #FRACTION_BITS}
- * fraction bits; positions are {@code int} pixels, so an exact position reaches {@code 2^(31 - FRACTION_BITS)} pixels on either side of
- * {@code 0}. Distances are Euclidean, rounded toward zero.
+ * Directions have the steps of {@link #getDirectionResolution()} per full turn, growing clockwise from up; the direction toward a point is the
+ * nearest step. Speeds, accelerations, exact positions and the components of a direction vector are fixed-point values of the engine's format
+ * ({@link FixedPointUtils#FRACTION_BITS} fraction bits); positions are {@code int} world units, so an exact position reaches
+ * {@code 2^(31 - FixedPointUtils.FRACTION_BITS)} world units on either side of {@code 0}. Distances are Euclidean, rounded toward zero.
  * <p>
  * One motion step ({@link #update}, the step's commit, then {@link #updateFacing}): the desired movement direction points at the waypoint, or at
  * the direction target when the object stands on its waypoint, and the movement direction turns toward it by the turn rate; the speed changes by
@@ -21,26 +22,14 @@ import org.jetbrains.annotations.NotNull;
  * then the heading turns toward the desired direction by the turn rate, and the turn rate of a motion profile with an accelerating turn grows by
  * one.
  * <p>
+ * The model is neutral: the speed follows the motion profile, or drops to {@code 0} at the destination with {@link MovementControl#INSTANT_STOP}.
+ * A game whose speed follows rules of its own, such as a speed its animations give or a stop before a sharp turn, keeps them in its own motion
+ * algorithm over {@link MotionState} and {@link MotionStep}.
+ * <p>
  * Determinism contract: the tables are computed once in integer arithmetic (a sine series in fixed point); every operation reads and writes
  * only the moved object and the step it is given, draws no random value and allocates nothing.
  */
 public final class MotionModel {
-    /**
-     * The movement control of an object that accelerates, brakes and turns by its motion profile.
-     */
-    public static final int CONTROL_MOTION_PROFILE = 0;
-    /**
-     * The movement control of an object that moves by its motion profile but stops at once at its destination.
-     */
-    public static final int CONTROL_INSTANT_STOP = 1;
-    /**
-     * The movement control of an object whose speed comes from its walking animation (its next speed).
-     */
-    public static final int CONTROL_ANIMATION = 2;
-    /**
-     * The fraction bits of the fixed-point speeds, accelerations, exact positions and direction vector components.
-     */
-    public static final int FRACTION_BITS = 8;
 
     /**
      * The number of half turns of a full turn.
@@ -50,10 +39,6 @@ public final class MotionModel {
      * The number of quarter turns of a full turn.
      */
     private static final int QUARTERS = 4;
-    /**
-     * The number of eighth turns of a full turn.
-     */
-    private static final int EIGHTHS = 8;
     /**
      * The fraction bits of the fixed-point angles and sines the tables are computed with.
      */
@@ -84,13 +69,12 @@ public final class MotionModel {
      */
     public static final class Builder {
         private final int directionCount;
-        private int instantStopSpeed;
+
         private int brakingCheckDistance;
         private int brakingMarginPercent;
 
         /**
-         * Creates a {@link Builder} instance with the neutral settings: no instant stop speed (an object brakes to a halt at its destination),
-         * no braking before a turn and a braking margin of the whole turn distance.
+         * Creates a {@link Builder} instance with the neutral settings: no braking before a turn and a braking margin of the whole turn distance.
          *
          * @param directionCount the number of direction steps of a full turn, a multiple of four, at least four
          * @throws IllegalArgumentException if the direction count is below four or not a multiple of four
@@ -100,30 +84,16 @@ public final class MotionModel {
                 throw Exceptions.newIllegalArgumentException("Invalid direction count: {0}", directionCount);
             }
 
-            this.directionCount       = directionCount;
-            this.instantStopSpeed     = 0;
+            this.directionCount = directionCount;
+
             this.brakingCheckDistance = 0;
             this.brakingMarginPercent = PERCENT;
         }
 
         /**
-         * Sets the speed below which an object with {@link #CONTROL_MOTION_PROFILE} stops at once at its destination, unless it follows a path
-         * step or passes through the destination.
-         *
-         * @param instantStopSpeed the speed, fixed-point, at least {@code 0}; {@code 0} lets every object brake to a halt
-         * @return this instance for chaining
-         * @throws IllegalArgumentException if the speed is negative
-         */
-        public @NotNull Builder setInstantStopSpeed(int instantStopSpeed) {
-            this.instantStopSpeed = requireNotNegative(instantStopSpeed);
-
-            return this;
-        }
-
-        /**
          * Sets the distance to its waypoint within which an object that must still turn brakes when the turn takes longer than the way left.
          *
-         * @param brakingCheckDistance the distance in pixels, at least {@code 0}; {@code 0} never brakes for a turn
+         * @param brakingCheckDistance the distance in world units, at least {@code 0}; {@code 0} never brakes for a turn
          * @return this instance for chaining
          * @throws IllegalArgumentException if the distance is negative
          */
@@ -176,10 +146,10 @@ public final class MotionModel {
     }
 
     /**
-     * Rounds a value with {@link #TABLE_FRACTION_BITS} fraction bits to {@link #FRACTION_BITS} fraction bits, halves away from zero.
+     * Rounds a value with {@link #TABLE_FRACTION_BITS} fraction bits to {@link FixedPointUtils#FRACTION_BITS} fraction bits, halves away from zero.
      */
     private static int roundComponent(long value) {
-        int shift = TABLE_FRACTION_BITS - FRACTION_BITS;
+        int shift = TABLE_FRACTION_BITS - FixedPointUtils.FRACTION_BITS;
         long half = 1L << (shift - 1);
 
         return (int) (value >= 0 ? value + half >> shift : -(-value + half >> shift));
@@ -193,8 +163,8 @@ public final class MotionModel {
         return value;
     }
 
-    private final int directionCount;
-    private final int instantStopSpeed;
+    private final @NotNull DirectionResolution directions;
+
     private final int brakingCheckDistance;
     private final int brakingMarginPercent;
 
@@ -210,8 +180,8 @@ public final class MotionModel {
             quarterSines[step] = sine(QUARTER_TURN_RADIANS * step / quarterTurn);
         }
 
-        this.directionCount       = builder.directionCount;
-        this.instantStopSpeed     = builder.instantStopSpeed;
+        this.directions = new DirectionResolution(builder.directionCount);
+
         this.brakingCheckDistance = builder.brakingCheckDistance;
         this.brakingMarginPercent = builder.brakingMarginPercent;
 
@@ -240,21 +210,14 @@ public final class MotionModel {
     }
 
     /**
-     * @return the number of direction steps of a full turn
+     * @return the resolution of the directions: the direction steps of a full turn
      */
-    public int getDirectionCount() {
-        return this.directionCount;
+    public @NotNull DirectionResolution getDirectionResolution() {
+        return this.directions;
     }
 
     /**
-     * @return the speed below which an object with {@link #CONTROL_MOTION_PROFILE} stops at once at its destination, fixed-point
-     */
-    public int getInstantStopSpeed() {
-        return this.instantStopSpeed;
-    }
-
-    /**
-     * @return the distance in pixels to its waypoint within which an object brakes for a turn
+     * @return the distance in world units to its waypoint within which an object brakes for a turn
      */
     public int getBrakingCheckDistance() {
         return this.brakingCheckDistance;
@@ -268,27 +231,18 @@ public final class MotionModel {
     }
 
     /**
-     * Normalizes a direction to one turn.
+     * Calculates the nearest direction of a delta in world units: up for a delta of {@code (0, 0)}.
      *
-     * @param direction the direction, any number of turns away
-     * @return the direction, {@code 0} up to the direction count less one
-     */
-    public int normalizeDirection(int direction) {
-        return Math.floorMod(direction, this.directionCount);
-    }
-
-    /**
-     * Calculates the nearest direction of a pixel delta: up for a delta of {@code (0, 0)}.
-     *
-     * @param horizontal the horizontal pixel delta
-     * @param vertical   the vertical pixel delta
+     * @param horizontal the horizontal delta in world units
+     * @param vertical   the vertical delta in world units
      * @return the direction, {@code 0} up to the direction count less one
      */
     public int calculateDirection(int horizontal, int vertical) {
-        int quarterTurn = this.directionCount / QUARTERS;
+        int directionCount = this.directions.getStepCount();
+        int quarterTurn = directionCount / QUARTERS;
 
         if (horizontal == 0) {
-            return vertical > 0 ? this.directionCount / HALVES : 0;
+            return vertical > 0 ? directionCount / HALVES : 0;
         }
 
         long slope = (Math.abs((long) vertical) << SLOPE_BITS) / Math.abs((long) horizontal);
@@ -308,7 +262,7 @@ public final class MotionModel {
         int base = horizontal > 0 ? quarterTurn : quarterTurn * (QUARTERS - 1);
         boolean clockwise = (horizontal > 0) == (vertical >= 0);
 
-        return this.normalizeDirection(clockwise ? base + lower : base - lower);
+        return this.directions.normalize(clockwise ? base + lower : base - lower);
     }
 
     /**
@@ -319,7 +273,7 @@ public final class MotionModel {
      * @return the horizontal component, in the unit of the distance
      */
     public int getVectorX(int direction, int distance) {
-        return (int) ((long) this.horizontalComponents[this.normalizeDirection(direction)] * distance >> FRACTION_BITS);
+        return (int) ((long) this.horizontalComponents[this.directions.normalize(direction)] * distance >> FixedPointUtils.FRACTION_BITS);
     }
 
     /**
@@ -330,83 +284,79 @@ public final class MotionModel {
      * @return the vertical component, in the unit of the distance
      */
     public int getVectorY(int direction, int distance) {
-        return (int) ((long) this.verticalComponents[this.normalizeDirection(direction)] * distance >> FRACTION_BITS);
+        return (int) ((long) this.verticalComponents[this.directions.normalize(direction)] * distance >> FixedPointUtils.FRACTION_BITS);
     }
 
     /**
      * Calculates the prospective motion of one movement step into a step: turns the object, updates its speed and computes the next position,
      * then restores the movement flags the calculation changed.
      *
-     * @param <E>        the object class
      * @param step       receives the prospective values
+     * @param motion     the motion state of the object
      * @param object     the moving object
      * @param properties reads the motion profile values of the object
      */
-    public <E extends MovingEntity> void update(@NotNull MotionStep step, @NotNull E object, @NotNull MotionProfileProperties<? super E> properties) {
-        int originalFlags = object.getMovementFlags();
+    public void update(@NotNull MotionStep step, @NotNull MotionState motion, @NotNull PositionedEntity object,
+                       @NotNull MotionProfileSource properties) {
+        MovementFlags originalFlags = motion.getMovementFlags(object);
 
         step.setPreMovementFlags(originalFlags);
-        this.updateDirection(object);
-        this.updateSpeed(object, properties);
-        this.calculateValues(step, object);
-        object.setMovementFlags(originalFlags);
+
+        this.updateDirection(motion, object);
+        this.updateSpeed(motion, object, properties);
+        this.calculateValues(step, motion, object);
+
+        motion.setMovementFlags(object, originalFlags);
     }
 
     /**
+     * @param motion the motion state of the object
      * @param object the moving object
      * @return {@code true} if the object stands on its movement destination, {@code false} otherwise
      */
-    public boolean isAtMovementDestination(@NotNull MovingEntity object) {
-        return object.getMovementDestinationX() == object.getPositionX() && object.getMovementDestinationY() == object.getPositionY();
+    public boolean isAtMovementDestination(@NotNull MotionState motion, @NotNull PositionedEntity object) {
+        return motion.getMovementDestinationX(object) == object.getPositionX() && motion.getMovementDestinationY(object) == object.getPositionY();
     }
 
     /**
      * Updates the accelerating flag and the animation requests of a step without moving the object: an object away from its destination starts
-     * to accelerate (an animation-controlled object not while an attack starts) and starts its walking animation, an object at its destination
-     * stops accelerating and stops its walking animation; neither request is made while an attack starts.
+     * to accelerate and starts its walking animation, an object at its destination stops accelerating and stops its walking animation.
      *
      * @param step   receives the animation requests
+     * @param motion the motion state of the object
      * @param object the moving object
      */
-    public void updateMovementFlags(@NotNull MotionStep step, @NotNull MovingEntity object) {
+    public void updateMovementFlags(@NotNull MotionStep step, @NotNull MotionState motion, @NotNull PositionedEntity object) {
         step.setStartingMovement(false);
         step.setStoppingMovement(false);
 
-        int flags = object.getMovementFlags();
+        MovementFlags flags = motion.getMovementFlags(object);
 
-        if (!this.isAtMovementDestination(object)) {
-            if ((flags & MovementFlags.ACCELERATING) == 0) {
-                if (object.getMovementControl() != CONTROL_ANIMATION || (flags & MovementFlags.STARTING_ATTACK) == 0) {
-                    object.setMovementFlags(flags | MovementFlags.ACCELERATING);
-                }
-
-                if ((flags & MovementFlags.STARTING_ATTACK) == 0) {
-                    step.setStartingMovement(true);
-                }
+        if (!this.isAtMovementDestination(motion, object)) {
+            if (!flags.contains(MovementFlag.ACCELERATING)) {
+                motion.setMovementFlags(object, flags.with(MovementFlag.ACCELERATING));
+                step.setStartingMovement(true);
             }
-        } else if ((flags & MovementFlags.ACCELERATING) != 0) {
-            object.setMovementFlags(flags & ~MovementFlags.ACCELERATING);
-
-            if ((flags & MovementFlags.STARTING_ATTACK) == 0) {
-                step.setStoppingMovement(true);
-            }
+        } else if (flags.contains(MovementFlag.ACCELERATING)) {
+            motion.setMovementFlags(object, flags.without(MovementFlag.ACCELERATING));
+            step.setStoppingMovement(true);
         }
     }
 
-    private void calculateValues(@NotNull MotionStep step, @NotNull MovingEntity object) {
-        this.updateMovementFlags(step, object);
+    private void calculateValues(@NotNull MotionStep step, @NotNull MotionState motion, @NotNull PositionedEntity object) {
+        this.updateMovementFlags(step, motion, object);
 
-        int speed = object.getCurrentSpeed();
-        int horizontal = object.getFixedPositionX();
-        int vertical = object.getFixedPositionY();
+        int speed = motion.getCurrentSpeed(object);
+        int horizontal = motion.getFixedPositionX(object);
+        int vertical = motion.getFixedPositionY(object);
         int positionX = object.getPositionX();
         int positionY = object.getPositionY();
 
         step.setSpeed(speed);
 
-        if ((object.getMovementFlags() & MovementFlags.ACCELERATING) != 0 && speed != 0) {
-            int targetX = object.getMovementWaypointX() << FRACTION_BITS;
-            int targetY = object.getMovementWaypointY() << FRACTION_BITS;
+        if (motion.getMovementFlags(object).contains(MovementFlag.ACCELERATING) && speed != 0) {
+            int targetX = motion.getMovementWaypointX(object) << FixedPointUtils.FRACTION_BITS;
+            int targetY = motion.getMovementWaypointY(object) << FixedPointUtils.FRACTION_BITS;
             int distance = IntegerMathUtils.getDistance(horizontal, vertical, targetX, targetY);
 
             if (speed >= distance) {
@@ -415,189 +365,158 @@ public final class MotionModel {
 
                 step.setSpeed(distance);
             } else {
-                horizontal += object.getVelocityX();
-                vertical += object.getVelocityY();
+                horizontal += motion.getVelocityX(object);
+                vertical += motion.getVelocityY(object);
             }
 
-            if (object.getMovementControl() == CONTROL_ANIMATION) {
-                this.setSpeed(object, 0);
-            }
-
-            positionX = horizontal >> FRACTION_BITS;
-            positionY = vertical >> FRACTION_BITS;
+            positionX = horizontal >> FixedPointUtils.FRACTION_BITS;
+            positionY = vertical >> FixedPointUtils.FRACTION_BITS;
         }
 
         step.setPositionX(positionX);
         step.setPositionY(positionY);
         step.setFixedPositionX(horizontal);
         step.setFixedPositionY(vertical);
-        step.setPostMovementFlags(object.getMovementFlags());
+        step.setPostMovementFlags(motion.getMovementFlags(object));
     }
 
     /**
      * Points the desired direction at the waypoint, or at the direction target when the object stands on its waypoint, and applies the turn of
-     * one frame.
+     * one tick.
      *
+     * @param motion the motion state of the object
      * @param object the moving object
      */
-    public void updateDirection(@NotNull MovingEntity object) {
-        int targetX = object.getMovementWaypointX();
-        int targetY = object.getMovementWaypointY();
+    public void updateDirection(@NotNull MotionState motion, @NotNull PositionedEntity object) {
+        int targetX = motion.getMovementWaypointX(object);
+        int targetY = motion.getMovementWaypointY(object);
 
         if (targetX == object.getPositionX() && targetY == object.getPositionY()) {
-            targetX = object.getDirectionTargetX();
-            targetY = object.getDirectionTargetY();
+            targetX = motion.getDirectionTargetX(object);
+            targetY = motion.getDirectionTargetY(object);
         }
 
         int horizontal = targetX - object.getPositionX();
         int vertical = targetY - object.getPositionY();
-        int direction = horizontal == 0 && vertical == 0 ? object.getHeading() : this.calculateDirection(horizontal, vertical);
+        int direction = horizontal == 0 && vertical == 0 ? motion.getHeadingStep(object) : this.calculateDirection(horizontal, vertical);
 
-        this.setDesiredDirection(object, direction);
+        this.setDesiredDirection(motion, object, direction);
     }
 
     /**
      * Sets the desired movement direction and turns the movement direction toward it by the turn rate, refreshing the velocity when it changes.
      *
+     * @param motion    the motion state of the object
      * @param object    the moving object
      * @param direction the desired direction
      */
-    public void setDesiredDirection(@NotNull MovingEntity object, int direction) {
-        int desired = this.normalizeDirection(direction);
-        int heading = object.getTargetHeading();
+    public void setDesiredDirection(@NotNull MotionState motion, @NotNull PositionedEntity object, int direction) {
+        int desired = this.directions.normalize(direction);
+        int heading = motion.getTargetHeadingStep(object);
 
-        object.setDesiredMovementDirection(desired);
+        motion.setDesiredMovementDirectionStep(object, desired);
 
         if (heading != desired) {
-            heading = this.turnToward(heading, desired, object.getTurnRate());
+            heading = this.directions.turnToward(heading, desired, motion.getTurnRate(object));
         }
 
-        if (heading != object.getMovementDirection()) {
-            object.setMovementDirection(heading);
-            this.writeVelocity(object, object.getCurrentSpeed());
+        if (heading != motion.getMovementDirectionStep(object)) {
+            motion.setMovementDirectionStep(object, heading);
+            this.writeVelocity(motion, object, motion.getCurrentSpeed(object));
         }
     }
 
     /**
      * Turns the heading toward the desired movement direction by the turn rate; the turn rate of a motion profile with an accelerating turn
-     * grows by one each frame, and the ordered flag clears once the object faces its direction.
+     * grows by one each tick, and the ordered flag clears once the object faces its direction.
      *
-     * @param <E>        the object class
+     * @param motion     the motion state of the object
      * @param object     the turning object
      * @param properties reads the motion profile values of the object
      */
-    public <E extends MovingEntity> void updateFacing(@NotNull E object, @NotNull MotionProfileProperties<? super E> properties) {
-        int movementFlags = object.getMovementFlags();
+    public void updateFacing(@NotNull MotionState motion, @NotNull PositionedEntity object, @NotNull MotionProfileSource properties) {
+        MovementFlags movementFlags = motion.getMovementFlags(object);
 
-        if ((movementFlags & MovementFlags.ACCELERATING) != 0 && (movementFlags & MovementFlags.ORDERED) == 0) {
+        if (movementFlags.contains(MovementFlag.ACCELERATING) && !movementFlags.contains(MovementFlag.ORDERED)) {
             return;
         }
 
-        int direction = object.getDesiredMovementDirection();
-        int turn = object.getTurnRate();
-        int heading = this.turnToward(object.getHeading(), direction, turn);
+        int direction = motion.getDesiredMovementDirectionStep(object);
+        int turn = motion.getTurnRate(object);
+        int heading = this.directions.turnToward(motion.getHeadingStep(object), direction, turn);
 
-        object.setHeading(heading);
+        motion.setHeadingStep(object, heading);
 
-        if (properties.isAcceleratingTurn(object)) {
-            object.setTurnRate(turn + 1);
+        if (properties.isAcceleratingTurn(motion, object)) {
+            motion.setTurnRate(object, turn + 1);
         }
 
-        if (object.getTargetHeading() == direction && heading == direction) {
-            object.setMovementFlags(movementFlags & ~MovementFlags.ORDERED);
+        if (motion.getTargetHeadingStep(object) == direction && heading == direction) {
+            motion.setMovementFlags(object, movementFlags.without(MovementFlag.ORDERED));
         }
     }
 
     /**
-     * Updates the speed of one frame by the movement control: stops at the destination, accelerates toward the top speed, or decelerates when
-     * the object must turn first or reaches its stopping distance.
+     * Updates the speed of one tick by the movement control: stops at once at the destination with {@link MovementControl#INSTANT_STOP}, else
+     * decelerates at the destination, when the object must turn first or when it reaches its stopping distance, and accelerates toward the top
+     * speed otherwise.
      *
-     * @param <E>        the object class
+     * @param motion     the motion state of the object
      * @param object     the moving object
      * @param properties reads the motion profile values of the object
      */
-    public <E extends MovingEntity> void updateSpeed(@NotNull E object, @NotNull MotionProfileProperties<? super E> properties) {
-        int control = object.getMovementControl();
-        boolean atTarget = this.isAtMovementDestination(object);
-        int flags = object.getMovementFlags();
+    public void updateSpeed(@NotNull MotionState motion, @NotNull PositionedEntity object, @NotNull MotionProfileSource properties) {
+        MovementControl control = motion.getMovementControl(object);
+        boolean atTarget = this.isAtMovementDestination(motion, object);
+        MovementFlags flags = motion.getMovementFlags(object);
 
-        if ((control == CONTROL_INSTANT_STOP || control == CONTROL_ANIMATION) && atTarget) {
-            object.setMovementFlags(flags & ~MovementFlags.BRAKING);
-            this.setSpeed(object, 0);
-
-            return;
-        }
-
-        if (control == CONTROL_ANIMATION) {
-            this.updateAnimationSpeed(object, flags);
+        if (control == MovementControl.INSTANT_STOP && atTarget) {
+            motion.setMovementFlags(object, flags.without(MovementFlag.BRAKING));
+            this.setSpeed(motion, object, 0);
 
             return;
         }
 
-        if (control == CONTROL_MOTION_PROFILE && atTarget && object.getNextSpeed() < this.instantStopSpeed &&
-            (flags & (MovementFlags.MOVING | MovementFlags.PASSING_THROUGH)) == 0) {
-            object.setMovementFlags(flags & ~MovementFlags.BRAKING);
-            this.setSpeed(object, 0);
+        this.setSpeed(motion, object, motion.getNextSpeed(object));
 
-            return;
+        boolean decelerate = atTarget || this.mustBrakeForTurn(motion, object);
+
+        if (!decelerate && control == MovementControl.MOTION_PROFILE && !flags.contains(MovementFlag.MOVING)) {
+            int remaining = IntegerMathUtils.getDistance(motion.getFixedPositionX(object), motion.getFixedPositionY(object),
+                                                         motion.getMovementWaypointX(object) << FixedPointUtils.FRACTION_BITS,
+                                                         motion.getMovementWaypointY(object) << FixedPointUtils.FRACTION_BITS);
+
+            decelerate = this.calculateStoppingDistance(properties, motion, object) >= remaining;
         }
 
-        this.setSpeed(object, object.getNextSpeed());
+        int acceleration = motion.getAcceleration(object);
+        long speed = (long) motion.getCurrentSpeed(object) + (decelerate ? -acceleration : acceleration);
 
-        boolean decelerate = this.mustBrakeForTurn(object);
-
-        if (!decelerate && control == CONTROL_MOTION_PROFILE &&
-            ((flags & MovementFlags.MOVING) == 0 || (flags & MovementFlags.BRAKE_ON_PATH_STEP) != 0) &&
-            ((flags & MovementFlags.PASSING_THROUGH) == 0 || object.getMovementWaypointX() != object.getMovementDestinationX() ||
-             object.getMovementWaypointY() != object.getMovementDestinationY())) {
-            int remaining = IntegerMathUtils.getDistance(object.getFixedPositionX(), object.getFixedPositionY(),
-                                                         object.getMovementWaypointX() << FRACTION_BITS,
-                                                         object.getMovementWaypointY() << FRACTION_BITS);
-
-            decelerate = this.calculateStoppingDistance(properties, object) >= remaining;
-        }
-
-        int acceleration = object.getAcceleration();
-        long speed = (long) object.getCurrentSpeed() + (decelerate ? -acceleration : acceleration);
-
-        this.setSpeed(object, speed > object.getTopSpeed() ? object.getTopSpeed() : (int) Math.max(speed, 0L));
-    }
-
-    private void updateAnimationSpeed(@NotNull MovingEntity object, int flags) {
-        if ((flags & MovementFlags.ORDERED) != 0 &&
-            Math.abs(this.getTurnDifference(object.getHeading(), object.getDesiredMovementDirection())) >= this.directionCount / EIGHTHS) {
-            if ((flags & MovementFlags.ACCELERATING) != 0) {
-                object.setMovementFlags(flags & ~(MovementFlags.ACCELERATING | MovementFlags.BRAKING));
-                this.setSpeed(object, 0);
-            }
-
-            return;
-        }
-
-        this.setSpeed(object, object.getNextSpeed());
+        this.setSpeed(motion, object, speed > motion.getTopSpeed(object) ? motion.getTopSpeed(object) : (int) Math.max(speed, 0L));
     }
 
     /**
      * Checks whether an object near its waypoint must brake because its turn toward the desired direction takes longer than the way left: the
-     * frames of the turn times the next speed, times the braking margin, against the distance to the waypoint.
+     * ticks of the turn times the next speed, times the braking margin, against the distance to the waypoint.
      */
-    private boolean mustBrakeForTurn(@NotNull MovingEntity object) {
-        int turn = object.getTurnRate();
-        int difference = Math.abs(this.getTurnDifference(object.getMovementDirection(), object.getDesiredMovementDirection()));
+    private boolean mustBrakeForTurn(@NotNull MotionState motion, @NotNull PositionedEntity object) {
+        int turn = motion.getTurnRate(object);
+        int difference = Math.abs(this.directions.getTurnDifference(motion.getMovementDirectionStep(object),
+                                                                    motion.getDesiredMovementDirectionStep(object)));
 
         if (difference == 0 || turn <= 0) {
             return false;
         }
 
-        int distance = IntegerMathUtils.getDistance(object.getPositionX(), object.getPositionY(), object.getMovementWaypointX(),
-                                                    object.getMovementWaypointY());
+        int distance = IntegerMathUtils.getDistance(object.getPositionX(), object.getPositionY(),
+                                                    motion.getMovementWaypointX(object), motion.getMovementWaypointY(object));
 
         if (distance >= this.brakingCheckDistance) {
             return false;
         }
 
-        long frames = (difference + turn - 1L) / turn;
-        long turnDistance = (frames * object.getNextSpeed() >> FRACTION_BITS) * this.brakingMarginPercent / PERCENT;
+        long ticks = (difference + turn - 1L) / turn;
+        long turnDistance = (ticks * motion.getNextSpeed(object) >> FixedPointUtils.FRACTION_BITS) * this.brakingMarginPercent / PERCENT;
 
         return turnDistance > distance;
     }
@@ -605,74 +524,60 @@ public final class MotionModel {
     /**
      * Sets the current speed and refreshes the velocity when the speed changes.
      *
+     * @param motion the motion state of the object
      * @param object the moving object
      * @param speed  the new current speed, fixed-point
      */
-    public void setSpeed(@NotNull MovingEntity object, int speed) {
-        if (object.getCurrentSpeed() != speed) {
-            object.setCurrentSpeed(speed);
-            this.writeVelocity(object, speed);
+    public void setSpeed(@NotNull MotionState motion, @NotNull PositionedEntity object, int speed) {
+        if (motion.getCurrentSpeed(object) != speed) {
+            motion.setCurrentSpeed(object, speed);
+            this.writeVelocity(motion, object, speed);
         }
     }
 
     /**
      * Sets the movement direction and refreshes the velocity when the direction changes.
      *
+     * @param motion    the motion state of the object
      * @param object    the moving object
      * @param direction the new movement direction, read modulo the direction count
      */
-    public void setDirection(@NotNull MovingEntity object, int direction) {
-        int normalized = this.normalizeDirection(direction);
+    public void setDirection(@NotNull MotionState motion, @NotNull PositionedEntity object, int direction) {
+        int normalized = this.directions.normalize(direction);
 
-        if (object.getMovementDirection() != normalized) {
-            object.setMovementDirection(normalized);
-            this.writeVelocity(object, object.getCurrentSpeed());
+        if (motion.getMovementDirectionStep(object) != normalized) {
+            motion.setMovementDirectionStep(object, normalized);
+            this.writeVelocity(motion, object, motion.getCurrentSpeed(object));
         }
     }
 
     /**
      * Calculates the stopping distance of a moving object: {@code 0} at rest, without acceleration or with a movement control other than
-     * {@link #CONTROL_MOTION_PROFILE}, the motion profile's stopping distance at its top speed and acceleration, else the squared next speed
+     * {@link MovementControl#MOTION_PROFILE}, the motion profile's stopping distance at its top speed and acceleration, else the squared next speed
      * divided by twice the acceleration. The motion profile values are read only as far as the rule needs them.
      *
-     * @param <E>        the object class
      * @param properties reads the motion profile values of the object
+     * @param motion     the motion state of the object
      * @param object     the moving object
      * @return the stopping distance, fixed-point
      */
-    public <E extends MovingEntity> int calculateStoppingDistance(@NotNull MotionProfileProperties<? super E> properties, @NotNull E object) {
-        int speed = object.getNextSpeed();
-        int acceleration = object.getAcceleration();
+    public int calculateStoppingDistance(@NotNull MotionProfileSource properties, @NotNull MotionState motion, @NotNull PositionedEntity object) {
+        int speed = motion.getNextSpeed(object);
+        int acceleration = motion.getAcceleration(object);
 
-        if (speed == 0 || acceleration <= 0 || object.getMovementControl() != CONTROL_MOTION_PROFILE) {
+        if (speed == 0 || acceleration <= 0 || motion.getMovementControl(object) != MovementControl.MOTION_PROFILE) {
             return 0;
         }
 
-        if (speed == properties.getTopSpeed(object) && acceleration == properties.getAcceleration(object)) {
-            return properties.getStoppingDistance(object);
+        if (speed == properties.getTopSpeed(motion, object) && acceleration == properties.getAcceleration(motion, object)) {
+            return properties.getStoppingDistance(motion, object);
         }
 
         return (int) Math.min((long) speed * speed / (acceleration * STOPPING_DISTANCE_ACCELERATION_FACTOR), Integer.MAX_VALUE);
     }
 
-    /**
-     * Turns a direction toward another by at most a turn rate, the shorter way.
-     */
-    private int turnToward(int from, int to, int turnRate) {
-        return this.normalizeDirection(from + Math.max(-turnRate, Math.min(turnRate, this.getTurnDifference(from, to))));
-    }
-
-    /**
-     * Returns the shortest turn from one direction to another: positive clockwise, from minus half a turn up to less than half a turn.
-     */
-    private int getTurnDifference(int from, int to) {
-        int difference = this.normalizeDirection(to - from);
-
-        return difference >= this.directionCount / HALVES ? difference - this.directionCount : difference;
-    }
-
-    private void writeVelocity(@NotNull MovingEntity object, int speed) {
-        object.setVelocityX(this.getVectorX(object.getMovementDirection(), speed));
-        object.setVelocityY(this.getVectorY(object.getMovementDirection(), speed));
+    private void writeVelocity(@NotNull MotionState motion, @NotNull PositionedEntity object, int speed) {
+        motion.setVelocityX(object, this.getVectorX(motion.getMovementDirectionStep(object), speed));
+        motion.setVelocityY(object, this.getVectorY(motion.getMovementDirectionStep(object), speed));
     }
 }

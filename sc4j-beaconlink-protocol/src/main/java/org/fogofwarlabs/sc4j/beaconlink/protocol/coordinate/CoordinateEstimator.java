@@ -85,9 +85,11 @@ public final class CoordinateEstimator {
     private final @NotNull RandomGenerator random;
 
     private final @NotNull LinkedHashMap<@NotNull IdentityKey, @NotNull Long> sampleTimes;
+
     private final double @NotNull [] components;
     private double height;
     private double error;
+
     private int sampleCount;
     private int outlierRun;
 
@@ -100,9 +102,11 @@ public final class CoordinateEstimator {
         this.random = random;
 
         this.sampleTimes = new LinkedHashMap<>();
-        this.components  = new double[NetworkCoordinate.DIMENSIONS];
-        this.height      = MINIMUM_HEIGHT_MILLIS;
-        this.error       = CoordinateReport.MAXIMUM_ERROR;
+
+        this.components = new double[NetworkCoordinate.DIMENSIONS];
+        this.height     = MINIMUM_HEIGHT_MILLIS;
+        this.error      = CoordinateReport.MAXIMUM_ERROR;
+
         this.sampleCount = 0;
         this.outlierRun  = 0;
     }

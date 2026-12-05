@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.catalog.test;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.io.DigestUtils;
 import org.fogofwarlabs.sc4j.base.json.JsonWriterUtils;
 import org.fogofwarlabs.sc4j.catalog.github.ReleaseClient;
 import org.jetbrains.annotations.NotNull;
@@ -14,10 +15,11 @@ import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -69,24 +71,14 @@ public final class ReleaseServerScenario implements AutoCloseable {
      * @return the checksum line
      */
     public static byte @NotNull [] createChecksum(byte @NotNull [] contents, @NotNull String fileName) {
-        try {
-            String checksum = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(contents));
-
-            return (checksum + "  " + fileName + "\n").getBytes(StandardCharsets.US_ASCII);
-        } catch (NoSuchAlgorithmException exception) {
-            throw Exceptions.newIllegalStateException(exception, "The Java runtime has no SHA-256.");
-        }
+        return (DigestUtils.sha256Hex(contents) + "  " + fileName + "\n").getBytes(StandardCharsets.US_ASCII);
     }
 
     /**
      * Gives the entity tag of an API answer: its quoted SHA-256 checksum, so it changes exactly when the answer does.
      */
     private static @NotNull String createEntityTag(byte @NotNull [] contents) {
-        try {
-            return '"' + HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(contents)) + '"';
-        } catch (NoSuchAlgorithmException exception) {
-            throw Exceptions.newIllegalStateException(exception, "The Java runtime has no SHA-256.");
-        }
+        return '"' + DigestUtils.sha256Hex(contents) + '"';
     }
 
     private static void awaitResume(@NotNull CountDownLatch resume) throws IOException {
@@ -103,10 +95,12 @@ public final class ReleaseServerScenario implements AutoCloseable {
 
 
     private final @NotNull HttpServer server;
+
     private final @NotNull Map<@NotNull String, byte @NotNull []> files;
     private final @NotNull Map<@NotNull String, @NotNull String> redirects;
     private final @NotNull Map<@NotNull String, @NotNull CountDownLatch> pauses;
     private final @NotNull Map<@NotNull String, @NotNull List<@NotNull Object>> releases;
+
     private final @NotNull AtomicInteger notModifiedAnswers;
 
     /**
@@ -115,11 +109,13 @@ public final class ReleaseServerScenario implements AutoCloseable {
      * @param server the bound server
      */
     private ReleaseServerScenario(@NotNull HttpServer server) {
-        this.server             = server;
-        this.files              = new ConcurrentHashMap<>();
-        this.redirects          = new ConcurrentHashMap<>();
-        this.pauses             = new ConcurrentHashMap<>();
-        this.releases           = new ConcurrentHashMap<>();
+        this.server = server;
+
+        this.files     = new ConcurrentHashMap<>();
+        this.redirects = new ConcurrentHashMap<>();
+        this.pauses    = new ConcurrentHashMap<>();
+        this.releases  = new ConcurrentHashMap<>();
+
         this.notModifiedAnswers = new AtomicInteger();
 
         this.server.createContext("/", this::answer);

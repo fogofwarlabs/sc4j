@@ -2,38 +2,53 @@ package org.fogofwarlabs.sc4j.engine.client.hud;
 
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.render.PictureRenderer;
-import org.fogofwarlabs.sc4j.engine.client.skin.HudSkin;
 import org.fogofwarlabs.sc4j.engine.client.text.Font;
+import org.fogofwarlabs.sc4j.engine.client.ui.Widget;
+import org.fogofwarlabs.sc4j.engine.client.ui.theme.*;
+import org.fogofwarlabs.sc4j.engine.client.view.ContentNames;
 import org.fogofwarlabs.sc4j.engine.client.view.GameView;
-import org.fogofwarlabs.sc4j.engine.content.economy.ResourceKind;
-import org.fogofwarlabs.sc4j.engine.content.faction.Faction;
+import org.fogofwarlabs.sc4j.engine.content.type.CapacityKind;
+import org.fogofwarlabs.sc4j.engine.content.type.ResourceKind;
 import org.fogofwarlabs.sc4j.engine.player.Player;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.Picture;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
-import java.util.function.Function;
 
 /**
- * Shows the local player's resources in a HUD rectangle: the engine default resource bar. From the right edge leftwards it draws the supply
- * of the player's faction as {@code used/provided} and then each resource kind as {@code name amount}, in the game's resource order, in the box
- * of its {@link HudSkin}; the mod names the kinds and the supply. Where the skin has an icon of the supply or of a kind, the icon stands
- * before the numbers instead of the name. A session without local player (a replay or an observer) shows the entries of the viewed player
- * ({@link #setViewedPlayer}), with that player's name in its team colour at the left edge; without one the bar is empty.
+ * Shows the local player's resources in a HUD rectangle: the engine default resource display ({@link ResourceDisplay}). From the right edge leftwards
+ * it draws each capacity kind as {@code used/provided} and then each resource kind as {@code name amount}, in the game's order of the kinds, in the
+ * theme's {@link HudStyles#RESOURCE_BAR} box; the mod names the kinds. Where the theme's icon catalog ({@link HudStyles#ICONS}) has an icon of a
+ * capacity kind or of a resource kind ({@link HudIcons#CAPACITY}, {@link HudIcons#RESOURCE}), the icon stands before the numbers instead of the name;
+ * a faction's theme holds its faction's icons. A session without local player (a replay or an observer) shows the entries of the viewed player
+ * ({@link #setViewedPlayer}), with that player's name in its team colour at the left edge; without one the bar is empty. The amounts are the game
+ * economy's ({@link GameView#getCapacityUsed}, {@link GameView#getCapacityProvided}, {@link GameView#getResourceAmount}).
+ * <p>
+ * Its look is the theme's {@link #SKIN}; the plain skin draws what this description says.
  */
-public final class ResourceBar extends HudBlock {
-    private static final int TEXT_COLOR = 0xFFFFFFFF;
+public final class ResourceBar extends Widget implements ResourceDisplay {
+    /**
+     * The skin of the resource bar: what it draws for the shown player's resources and capacities.
+     */
+    public static final @NotNull StyleKey<WidgetSkin<ResourceBar>> SKIN = StyleKey.of("hud-resource-bar-skin", ResourceBar::drawPlain);
+
     private static final float PADDING = 6;
     private static final float ENTRY_GAP = 16;
     private static final float ICON_INSET = 2;
     private static final float ICON_GAP = 4;
     private static final int OPAQUE_ALPHA = 0xFF;
 
+    /**
+     * Draws a resource bar in the engine's plain look.
+     */
+    private static void drawPlain(@NotNull Canvas canvas, @NotNull Theme theme, @NotNull ResourceBar bar, float x, float y) {
+        bar.drawContent(canvas, theme, x, y);
+    }
+
+
     private final @NotNull GameView view;
     private final @NotNull Font font;
-    private final @NotNull Function<ResourceKind, String> resourceNames;
-    private final @NotNull String supplyName;
+    private final @NotNull ContentNames names;
 
     private final @NotNull StringBuilder text;
 
@@ -43,17 +58,14 @@ public final class ResourceBar extends HudBlock {
     /**
      * Creates a {@link ResourceBar} instance.
      *
-     * @param view          the game view
-     * @param font          the font of the entries
-     * @param resourceNames the shown name of each resource kind
-     * @param supplyName    the shown name of the supply
+     * @param view  the game view
+     * @param font  the font of the entries
+     * @param names the shown names of the content
      */
-    public ResourceBar(@NotNull GameView view, @NotNull Font font,
-                       @NotNull Function<ResourceKind, String> resourceNames, @NotNull String supplyName) {
-        this.view          = view;
-        this.font          = font;
-        this.resourceNames = resourceNames;
-        this.supplyName    = supplyName;
+    public ResourceBar(@NotNull GameView view, @NotNull Font font, @NotNull ContentNames names) {
+        this.view  = view;
+        this.font  = font;
+        this.names = names;
 
         this.text = new StringBuilder();
 
@@ -62,8 +74,24 @@ public final class ResourceBar extends HudBlock {
     }
 
     /**
+     * @return the widget that shows the part in the HUD layer: the bar itself
+     */
+    @Override
+    public @NotNull Widget getWidget() {
+        return this;
+    }
+
+    /**
+     * @return the game view the bar shows
+     */
+    public @NotNull GameView getView() {
+        return this.view;
+    }
+
+    /**
      * @return the player whose entries a session without local player shows, or {@code null} for none
      */
+    @Override
     public @Nullable Player getViewedPlayer() {
         return this.viewedPlayer;
     }
@@ -74,21 +102,42 @@ public final class ResourceBar extends HudBlock {
      * @param player the player, or {@code null} for an empty bar
      * @param name   the player's shown name, drawn at the bar's left edge
      */
+    @Override
     public void setViewedPlayer(@Nullable Player player, @NotNull String name) {
         this.viewedPlayer = player;
         this.viewedName   = name;
     }
 
     /**
-     * Draws the block: the background and the entries of the local player, or of the viewed player with its name.
-     *
-     * @param canvas the canvas, between its begin and end
+     * @return {@code true} always: every press on the bar belongs to the HUD
      */
     @Override
-    public void draw(@NotNull Canvas canvas) {
-        HudSkin skin = this.getSkin();
+    public boolean isSolid() {
+        return true;
+    }
 
-        skin.getResourceBarBackground().draw(canvas, this.getX(), this.getY(), this.getWidth(), this.getHeight());
+
+    /**
+     * Draws the widget itself through the theme's {@link #SKIN}.
+     *
+     * @param canvas the canvas that draws
+     * @param theme  the theme
+     * @param x      the widget's left edge on the canvas
+     * @param y      the widget's top edge on the canvas
+     */
+    @Override
+    protected void drawWidget(@NotNull Canvas canvas, @NotNull Theme theme, float x, float y) {
+        theme.get(SKIN).draw(canvas, theme, this, x, y);
+    }
+
+    /**
+     * Draws the plain look: the background and the entries of the local player, or of the viewed player with its name.
+     */
+    private void drawContent(@NotNull Canvas canvas, @NotNull Theme theme, float x, float y) {
+        int color = theme.getColor(HudStyles.TEXT_COLOR);
+        IconCatalog icons = theme.get(HudStyles.ICONS);
+
+        theme.get(HudStyles.RESOURCE_BAR).draw(canvas, x, y, this.getWidth(), this.getHeight());
 
         Player localPlayer = this.view.getLocalPlayer();
         Player player = localPlayer != null ? localPlayer : this.viewedPlayer;
@@ -97,42 +146,43 @@ public final class ResourceBar extends HudBlock {
             return;
         }
 
-        float textY = this.getY() + (this.getHeight() - this.font.getLineHeight()) / 2;
+        float textY = y + (this.getHeight() - this.font.getLineHeight()) / 2;
 
         if (localPlayer == null) {
-            this.font.draw(canvas, this.viewedName, this.getX() + PADDING, textY, this.view.getTeamColor(player) << Byte.SIZE | OPAQUE_ALPHA);
+            this.font.draw(canvas, this.viewedName, x + PADDING, textY, this.view.getPlayerView(player).getColor() << Byte.SIZE | OPAQUE_ALPHA);
         }
 
-        float right = this.getX() + this.getWidth() - PADDING;
-        Faction faction = this.view.getFaction(player);
+        float right = x + this.getWidth() - PADDING;
+        List<CapacityKind> capacities = this.view.getCapacityKinds();
 
-        if (faction != null) {
-            Picture icon = skin.findSupplyIcon(faction);
+        for (int index = capacities.size() - 1; index >= 0; index--) {
+            CapacityKind kind = capacities.get(index);
+            Icon icon = icons.find(HudIcons.CAPACITY, kind);
 
             this.text.setLength(0);
 
             if (icon == null) {
-                this.text.append(this.supplyName).append(' ');
+                this.text.append(this.names.getName(kind)).append(' ');
             }
 
-            this.text.append(this.view.getSupplyUsed(player, faction)).append('/').append(this.view.getSupplyProvided(player, faction));
-            right = this.drawEntry(canvas, right, textY, icon);
+            this.text.append(this.view.getCapacityUsed(player, kind)).append('/').append(this.view.getCapacityProvided(player, kind));
+            right = this.drawEntry(canvas, right, y, textY, icon, color);
         }
 
         List<ResourceKind> kinds = this.view.getResourceKinds();
 
         for (int index = kinds.size() - 1; index >= 0; index--) {
             ResourceKind kind = kinds.get(index);
-            Picture icon = skin.findResourceIcon(kind);
+            Icon icon = icons.find(HudIcons.RESOURCE, kind);
 
             this.text.setLength(0);
 
             if (icon == null) {
-                this.text.append(this.resourceNames.apply(kind)).append(' ');
+                this.text.append(this.names.getName(kind)).append(' ');
             }
 
             this.text.append(this.view.getResourceAmount(player, kind));
-            right = this.drawEntry(canvas, right, textY, icon);
+            right = this.drawEntry(canvas, right, y, textY, icon, color);
         }
     }
 
@@ -141,21 +191,22 @@ public final class ResourceBar extends HudBlock {
      *
      * @param canvas the canvas
      * @param right  the right edge of the entry
+     * @param top    the top edge of the bar on the canvas
      * @param textY  the top of the text line
      * @param icon   the icon of the entry, or {@code null} for none
+     * @param color  the packed text colour
      * @return the right edge of the next entry to the left
      */
-    private float drawEntry(@NotNull Canvas canvas, float right, float textY, @Nullable Picture icon) {
+    private float drawEntry(@NotNull Canvas canvas, float right, float top, float textY, @Nullable Icon icon, int color) {
         float left = right - this.font.measure(this.text);
 
-        this.font.draw(canvas, this.text, left, textY, TEXT_COLOR);
+        this.font.draw(canvas, this.text, left, textY, color);
 
         if (icon != null) {
             float iconSize = Math.max(this.getHeight() - 2 * ICON_INSET, 0);
 
             left -= ICON_GAP + iconSize;
-            this.getSkin().drawPicture(canvas, icon, left, this.getY() + ICON_INSET, iconSize, iconSize,
-                                       PictureRenderer.NO_TEAM_COLOR, PictureRenderer.OPAQUE_WHITE);
+            icon.draw(canvas, left, top + ICON_INSET, iconSize, iconSize, PictureRenderer.NO_TEAM_COLOR, PictureRenderer.OPAQUE_WHITE);
         }
 
         return left - ENTRY_GAP;

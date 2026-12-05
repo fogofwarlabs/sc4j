@@ -45,7 +45,7 @@ public final class Call extends AnimationInstruction implements BranchInstructio
      */
     @Override
     public @NotNull AnimationStep execute(@NotNull AnimationContext context) {
-        context.pushCall(context.getProgram().getNextPosition(context.getPosition()));
+        context.getCallStack().push(context.getProgram().getNextPosition(context.getPosition()));
         context.jump(this.targetPosition);
 
         return AnimationStep.CONTINUE;

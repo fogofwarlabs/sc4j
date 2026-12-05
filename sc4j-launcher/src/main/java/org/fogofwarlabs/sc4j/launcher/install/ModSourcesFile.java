@@ -2,7 +2,7 @@ package org.fogofwarlabs.sc4j.launcher.install;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.io.AtomicFileUtils;
-import org.fogofwarlabs.sc4j.base.json.JsonReader;
+import org.fogofwarlabs.sc4j.base.json.JsonObjectReader;
 import org.fogofwarlabs.sc4j.base.json.JsonWriterUtils;
 import org.fogofwarlabs.sc4j.catalog.github.ReleaseRepository;
 import org.jetbrains.annotations.NotNull;
@@ -74,19 +74,21 @@ public final class ModSourcesFile {
             return List.of();
         }
 
-        if (!(JsonReader.parse(contents) instanceof Map<?, ?> object) || !(object.get(FORMAT_FIELD) instanceof Long format) || format != FORMAT ||
-            !(object.get(MODS_FIELD) instanceof List<?> mods)) {
-            throw Exceptions.newIOException("Invalid mod sources file {0}: expected format {1}", this.path, FORMAT);
+        JsonObjectReader file = JsonObjectReader.parse(contents, this.path.toString());
+        long format = file.getLong(FORMAT_FIELD);
+
+        if (format != FORMAT) {
+            throw Exceptions.newIOException("Invalid mod sources file {0}: expected format {1}, found {2}", this.path, FORMAT, format);
         }
 
+        List<?> mods = JsonObjectReader.toArray(file.get(MODS_FIELD), file.getLocation(MODS_FIELD));
         List<ModSource> sources = new ArrayList<>(mods.size());
 
-        for (Object mod : mods) {
-            if (!(mod instanceof Map<?, ?> entry) || !(entry.get(JAR_FIELD) instanceof String jarName) ||
-                !(entry.get(REPOSITORY_FIELD) instanceof String repositoryText) || !(entry.get(RELEASE_FIELD) instanceof String release)) {
-                throw Exceptions.newIOException("Invalid mod sources file {0}: expected entries {jar, repository, release}", this.path);
-            }
-
+        for (int index = 0; index < mods.size(); index++) {
+            JsonObjectReader entry = JsonObjectReader.of(mods.get(index), JsonObjectReader.getElementLocation(file.getLocation(MODS_FIELD), index));
+            String jarName = entry.getText(JAR_FIELD);
+            String repositoryText = entry.getText(REPOSITORY_FIELD);
+            String release = entry.getText(RELEASE_FIELD);
             ReleaseRepository repository = ReleaseRepository.parse(repositoryText);
 
             if (repository == null) {

@@ -1,19 +1,63 @@
 package org.fogofwarlabs.sc4j.engine.client.audio;
 
 import org.fogofwarlabs.sc4j.engine.resource.audio.SoundClip;
+import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /**
- * Tests the engine music player on the silent device: the bus gain from volume, ducking and fades, and playback state.
+ * Tests the engine music player on the silent device: the bus gain from volume, ducking and fades, the volume it follows, and playback state.
  */
 final class MusicPlayerTest {
     private static final float DELTA = 1e-4f;
     private static final int SAMPLE_RATE = 22_050;
     private static final int FRAMES = 22_050;
     private static final float VOLUME = 0.8f;
+    private static final float CHANGED_VOLUME = 0.5f;
     private static final long FADE_PERIOD = MusicPlayer.DEFAULT_FADE_PERIOD_MILLISECONDS;
     private static final long START = 1000;
+
+    /**
+     * Gives a volume the test sets.
+     */
+    private static final class TestVolume implements VolumeSource {
+        private final @NotNull List<@NotNull Listener> listeners;
+
+        private float gain;
+
+        private TestVolume(float gain) {
+            this.listeners = new ArrayList<>();
+
+            this.gain = gain;
+        }
+
+        @Override
+        public float getGain() {
+            return this.gain;
+        }
+
+        private void setGain(float gain) {
+            this.gain = gain;
+
+            for (Listener listener : List.copyOf(this.listeners)) {
+                listener.onGainChanged(this);
+            }
+        }
+
+
+        @Override
+        public void addListener(@NotNull Listener listener) {
+            this.listeners.add(listener);
+        }
+
+        @Override
+        public void removeListener(@NotNull Listener listener) {
+            this.listeners.remove(listener);
+        }
+    }
 
     @Test
     void gain_combines_volume_ducking_and_fade_in() {
@@ -46,6 +90,51 @@ final class MusicPlayerTest {
             Assertions.assertEquals(VOLUME, bus.getGain(), DELTA);
 
             player.close();
+        }
+    }
+
+    @Test
+    void a_followed_volume_sets_the_gain_with_the_ducking_and_the_fades_and_a_silent_one_stops_the_track() {
+        long[] time = {0};
+        TestVolume volume = new TestVolume(VOLUME);
+
+        try (AudioMixer mixer = new AudioMixer(new SilentAudioDevice(() -> time[0]))) {
+            AudioBus bus = mixer.createBus();
+            MusicPlayer player = new MusicPlayer(mixer.createMusicChannel(bus), bus);
+
+            player.setVolumeSource(volume);
+            player.setDucked(true);
+
+            Assertions.assertSame(volume, player.getVolumeSource());
+            Assertions.assertEquals(VOLUME * MusicPlayer.DEFAULT_DUCKED_LEVEL, bus.getGain(), DELTA, "the ducking multiplies the volume");
+
+            volume.setGain(CHANGED_VOLUME);
+
+            Assertions.assertEquals(CHANGED_VOLUME * MusicPlayer.DEFAULT_DUCKED_LEVEL, bus.getGain(), DELTA, "the player follows the volume");
+
+            player.clearDucking();
+            player.startFadeIn();
+            player.update(START);
+            player.update(START + 2 * FADE_PERIOD);
+
+            Assertions.assertEquals(CHANGED_VOLUME * 2 * MusicPlayer.DEFAULT_FADE_IN_STEP, bus.getGain(), DELTA, "the fade multiplies the volume");
+
+            player.play(mixer.createBuffer(new SoundClip(SAMPLE_RATE, 1, new short[FRAMES])), true);
+            volume.setGain(0);
+
+            Assertions.assertEquals(0, bus.getGain(), DELTA);
+            Assertions.assertFalse(player.isActive(), "a silent volume stops the track");
+
+            player.setVolumeSource(null);
+            volume.setGain(VOLUME);
+
+            Assertions.assertNull(player.getVolumeSource());
+            Assertions.assertEquals(0, bus.getGain(), DELTA, "a player that follows no volume keeps its last one");
+
+            player.setVolumeSource(volume);
+            player.close();
+
+            Assertions.assertTrue(volume.listeners.isEmpty(), "the closed player follows no volume");
         }
     }
 

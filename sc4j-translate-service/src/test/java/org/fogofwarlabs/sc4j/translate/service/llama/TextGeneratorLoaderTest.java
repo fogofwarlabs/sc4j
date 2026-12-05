@@ -23,14 +23,16 @@ final class TextGeneratorLoaderTest {
     private static final class StandInFactory implements TextGeneratorFactory {
         private final boolean gpuPresent;
         private final boolean gpuFailing;
+
         private final @NotNull List<@NotNull Boolean> requests;
         private int gpuChecks;
 
         private StandInFactory(boolean gpuPresent, boolean gpuFailing) {
             this.gpuPresent = gpuPresent;
             this.gpuFailing = gpuFailing;
-            this.requests   = new ArrayList<>();
-            this.gpuChecks  = 0;
+
+            this.requests  = new ArrayList<>();
+            this.gpuChecks = 0;
         }
 
         @Override

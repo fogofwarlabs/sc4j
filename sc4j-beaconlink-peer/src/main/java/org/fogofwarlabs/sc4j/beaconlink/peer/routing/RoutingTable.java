@@ -77,6 +77,7 @@ final class RoutingTable {
 
     private final @Nullable Bucket @NotNull [] buckets;
     private final @NotNull Map<@NotNull IdentityKey, @NotNull RoutingContact> contacts;
+
     private final @NotNull Map<@NotNull Long, @NotNull Integer> networkCounts;
     private final @NotNull Map<@NotNull Long, @NotNull Integer> wideNetworkCounts;
 
@@ -90,8 +91,9 @@ final class RoutingTable {
         this.ownId         = ownId;
         this.configuration = configuration;
 
-        this.buckets           = new Bucket[PeerId.BIT_LENGTH];
-        this.contacts          = new HashMap<>();
+        this.buckets  = new Bucket[PeerId.BIT_LENGTH];
+        this.contacts = new HashMap<>();
+
         this.networkCounts     = new HashMap<>();
         this.wideNetworkCounts = new HashMap<>();
     }

@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.client.hud;
 
+import org.fogofwarlabs.sc4j.engine.client.camera.Camera;
 import org.fogofwarlabs.sc4j.engine.client.command.CommandTarget;
 import org.fogofwarlabs.sc4j.engine.client.command.TargetPicker;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
@@ -10,11 +11,14 @@ import org.fogofwarlabs.sc4j.engine.client.projection.WorldProjection;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.render.QuadrilateralUtils;
 import org.fogofwarlabs.sc4j.engine.client.render.Texture;
-import org.fogofwarlabs.sc4j.engine.client.skin.HudSkin;
+import org.fogofwarlabs.sc4j.engine.client.ui.UiLayer;
+import org.fogofwarlabs.sc4j.engine.client.ui.Widget;
+import org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey;
+import org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme;
+import org.fogofwarlabs.sc4j.engine.client.ui.theme.WidgetSkin;
 import org.fogofwarlabs.sc4j.engine.client.view.GameView;
 import org.fogofwarlabs.sc4j.engine.client.view.UnitView;
-import org.fogofwarlabs.sc4j.engine.client.world.Camera;
-import org.fogofwarlabs.sc4j.engine.client.world.TerrainColors;
+import org.fogofwarlabs.sc4j.engine.client.world.layer.TerrainColors;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.map.grid.GridTopology;
 import org.fogofwarlabs.sc4j.engine.player.Player;
@@ -24,35 +28,45 @@ import org.jetbrains.annotations.Nullable;
 import java.util.List;
 
 /**
- * Shows the whole map in a HUD rectangle: the engine default minimap. The rectangle shows the map's bounds on the projected plane of the camera's
- * {@link WorldProjection} at their own aspect, as large as the rectangle allows and centred in it (the map area, {@link #getMapAreaLeft}), so the map
- * looks as in the world view (a square from above, a diamond twice as wide as high in the usual isometric projection); the rest of the rectangle
- * shows the skin's minimap background. It draws the terrain image of {@link TerrainColors} through the projection at the map area's size in
- * framebuffer pixels (uploaded at the first draw and again when the size changes), over it the local player's fog by tile as an image of the same
- * pixels (each pixel takes the fog of the tile under it, so explored ground shows dimmed and seen ground clear up to the tile's edge; uploaded again
- * when a tile's fog changes), the units the player sees as dots in their team colours, and the camera's shown area as an outline: the part of the
- * screen between the HUD's top and bottom rows ({@link #setViewInsets}), cut at the minimap's edges. A left press inside moves the camera's
- * centre to the pointed place and begins a drag in the client's {@link PointerCapture} that keeps moving it with the pointer until the left
- * release; as a {@link TargetPicker} it gives the map position under a framebuffer position, so that a right press on the minimap
- * issues commands there. The skin's minimap background is drawn under the terrain and its border over everything ({@link HudSkin}).
+ * Shows the whole map in a HUD rectangle: the engine default minimap ({@link MinimapDisplay}). Its positions are positions of its layer, which for
+ * the HUD is the screen. The rectangle shows the map's bounds on the projected plane of the camera's {@link WorldProjection} at their own aspect, as
+ * large as the rectangle allows and centred in it (the map area, {@link #getMapAreaLeft}), so the map looks as in the world view (a square from
+ * above, a diamond twice as wide as high in the usual isometric projection); the rest of the rectangle shows the theme's minimap background. It draws
+ * the terrain image of {@link TerrainColors} through the projection at the map area's size in framebuffer pixels (uploaded at the first draw and
+ * again when the size changes), over it the local player's fog by tile as an image of the same pixels (each pixel takes the fog of the tile under it,
+ * so explored ground shows dimmed and seen ground clear up to the tile's edge; uploaded again when a tile's fog changes), the units the player sees
+ * as dots in their team colours, and the camera's shown area as an outline: the part of the screen free of the camera's view insets
+ * ({@link Camera#getShownX}), cut at the minimap's edges. A left press inside moves the camera's centre to the pointed place and begins a drag in the
+ * client's {@link PointerCapture} that keeps moving it with the pointer until the left release; as a {@link TargetPicker} it gives the map position
+ * under a layer position, so that a right press on the minimap issues commands there. The theme's minimap background
+ * ({@link HudStyles#MINIMAP_BACKGROUND}) is drawn under the terrain and its border ({@link HudStyles#MINIMAP_BORDER}) over everything.
  * <p>
- * Pings ({@link #addPing}) mark world positions for {@link #PING_FRAMES} frames of {@link #PING_FRAME_INTERVAL} milliseconds each
- * ({@link #update}), drawn as squares over the units. The colours of the dots, the fog and the camera outline and the size of a ping come
- * from the minimap's {@link MinimapStyle} ({@link #setStyle}), by default {@link StandardMinimapStyle}.
+ * Pings ({@link #addPing}) mark world positions for a number of frames of a frame interval each ({@link #update}), at most a number of pings at
+ * once, all three set at construction ({@link #DEFAULT_PING_SLOTS}, {@link #DEFAULT_PING_FRAMES} and {@link #DEFAULT_PING_FRAME_INTERVAL} by
+ * default); they are drawn as squares over the units, in the colour of their {@link MinimapPingKind} or in a player's team colour. The colours of
+ * the dots, the fog and the camera outline and the size of a ping come from the theme's {@link MinimapStyle} ({@link HudStyles#MINIMAP}), by
+ * default {@link StandardMinimapStyle}.
+ * <p>
+ * Its look is the theme's {@link #SKIN}; the plain skin draws the terrain, fog, units, pings and camera outline this description names. A game's
+ * skin draws its own terrain picture, for example from its tileset, into the same map area.
  */
-public final class Minimap extends HudBlock implements TargetPicker, AutoCloseable {
+public final class Minimap extends Widget implements MinimapDisplay, AutoCloseable {
     /**
-     * The number of pings shown at once; a further ping is dropped.
+     * The skin of the minimap: what it draws in its map area (terrain, fog, units, pings, camera outline).
      */
-    public static final int PING_SLOTS = 8;
+    public static final @NotNull StyleKey<WidgetSkin<Minimap>> SKIN = StyleKey.of("hud-minimap-skin", Minimap::drawPlain);
     /**
-     * The number of frames a ping shows.
+     * The default number of pings shown at once; a further ping is dropped.
      */
-    public static final int PING_FRAMES = 16;
+    public static final int DEFAULT_PING_SLOTS = 8;
     /**
-     * The duration of a ping frame in milliseconds.
+     * The default number of frames a ping shows.
      */
-    public static final long PING_FRAME_INTERVAL = 100;
+    public static final int DEFAULT_PING_FRAMES = 16;
+    /**
+     * The default duration of a ping frame in milliseconds.
+     */
+    public static final long DEFAULT_PING_FRAME_INTERVAL = 100;
 
     private static final int OPAQUE_WHITE = 0xFFFFFFFF;
     private static final int OPAQUE_ALPHA = 0xFF;
@@ -98,27 +112,38 @@ public final class Minimap extends HudBlock implements TargetPicker, AutoCloseab
         }
     }
 
+    /**
+     * Draws a minimap in the engine's plain look.
+     */
+    private static void drawPlain(@NotNull Canvas canvas, @NotNull Theme theme, @NotNull Minimap minimap, float x, float y) {
+        minimap.drawContent(canvas, theme, x, y);
+    }
+
 
     private final @NotNull GameView view;
     private final @NotNull Camera camera;
     private final @NotNull TerrainColors colors;
+
     private final @NotNull PointerCapture capture;
     private final @NotNull CameraDrag drag;
-    private @NotNull MinimapStyle style;
 
     private final float @NotNull [] corners;
+
     private final @NotNull MinimapPings pings;
+    private final long pingFrameInterval;
     private long pingTime;
-    private float topInset;
-    private float bottomInset;
 
     private @Nullable Texture image;
     private @Nullable Texture fogImage;
+
     private int imageWidth;
     private int imageHeight;
     private int @NotNull [] pixelTiles;
+
     private int @NotNull [] tileFog;
     private int @NotNull [] nextTileFog;
+
+    private @NotNull MinimapStyle style;
 
     private float areaLeft;
     private float areaTop;
@@ -126,7 +151,7 @@ public final class Minimap extends HudBlock implements TargetPicker, AutoCloseab
     private float areaHeight;
 
     /**
-     * Creates a {@link Minimap} instance; it uploads nothing until it draws.
+     * Creates a {@link Minimap} instance with the default pings; it uploads nothing until it draws.
      *
      * @param view    the game view
      * @param camera  the camera it shows and moves, whose projection it shows the map in
@@ -134,26 +159,46 @@ public final class Minimap extends HudBlock implements TargetPicker, AutoCloseab
      * @param capture the client's pointer capture, which holds the minimap's drag
      */
     public Minimap(@NotNull GameView view, @NotNull Camera camera, @NotNull TerrainColors colors, @NotNull PointerCapture capture) {
-        this.view    = view;
-        this.camera  = camera;
-        this.colors  = colors;
+        this(view, camera, colors, capture, DEFAULT_PING_SLOTS, DEFAULT_PING_FRAMES, DEFAULT_PING_FRAME_INTERVAL);
+    }
+
+    /**
+     * Creates a {@link Minimap} instance; it uploads nothing until it draws.
+     *
+     * @param view              the game view
+     * @param camera            the camera it shows and moves, whose projection it shows the map in
+     * @param colors            the terrain colours
+     * @param capture           the client's pointer capture, which holds the minimap's drag
+     * @param pingSlots         the number of pings shown at once
+     * @param pingFrames        the number of frames a ping shows
+     * @param pingFrameInterval the duration of a ping frame in milliseconds, positive
+     */
+    public Minimap(@NotNull GameView view, @NotNull Camera camera, @NotNull TerrainColors colors, @NotNull PointerCapture capture,
+                   int pingSlots, int pingFrames, long pingFrameInterval) {
+        this.view   = view;
+        this.camera = camera;
+        this.colors = colors;
+
         this.capture = capture;
         this.drag    = new CameraDrag();
-        this.style   = new StandardMinimapStyle();
 
-        this.corners     = new float[WorldProjection.OUTLINE_LENGTH];
-        this.pings       = new MinimapPings(PING_SLOTS, PING_FRAMES);
-        this.pingTime    = 0;
-        this.topInset    = 0;
-        this.bottomInset = 0;
+        this.corners = new float[WorldProjection.OUTLINE_LENGTH];
 
-        this.image       = null;
-        this.fogImage    = null;
+        this.pings             = new MinimapPings(pingSlots, pingFrames);
+        this.pingFrameInterval = pingFrameInterval;
+        this.pingTime          = 0;
+
+        this.image    = null;
+        this.fogImage = null;
+
         this.imageWidth  = 0;
         this.imageHeight = 0;
         this.pixelTiles  = new int[0];
+
         this.tileFog     = new int[0];
         this.nextTileFog = new int[0];
+
+        this.style = new StandardMinimapStyle();
 
         this.areaLeft   = 0;
         this.areaTop    = 0;
@@ -162,30 +207,33 @@ public final class Minimap extends HudBlock implements TargetPicker, AutoCloseab
     }
 
     /**
-     * @return the style that decides the colours and the ping size
+     * @return the widget that shows the part in the HUD layer: the minimap itself
      */
-    public @NotNull MinimapStyle getStyle() {
-        return this.style;
+    @Override
+    public @NotNull Widget getWidget() {
+        return this;
     }
 
     /**
-     * Sets the style that decides the colours and the ping size.
-     *
-     * @param style the style
+     * @return the width-to-height ratio of the map's bounds on the projected plane of the camera's projection, which the map area keeps
      */
-    public void setStyle(@NotNull MinimapStyle style) {
-        this.style = style;
+    @Override
+    public float getMapAspect() {
+        return (this.camera.getBoundsRight() - this.camera.getBoundsLeft()) / (this.camera.getBoundsBottom() - this.camera.getBoundsTop());
     }
 
     /**
-     * Sets the rows at the top and the bottom of the screen that the HUD covers: the camera outline shows the part of the screen between them.
-     *
-     * @param topInset    the covered rows at the top of the screen, in screen units
-     * @param bottomInset the covered rows at the bottom of the screen, in screen units
+     * @return the game view the minimap shows
      */
-    public void setViewInsets(float topInset, float bottomInset) {
-        this.topInset    = topInset;
-        this.bottomInset = bottomInset;
+    public @NotNull GameView getView() {
+        return this.view;
+    }
+
+    /**
+     * @return the camera whose shown area the minimap outlines and moves
+     */
+    public @NotNull Camera getCamera() {
+        return this.camera;
     }
 
     /**
@@ -238,34 +286,54 @@ public final class Minimap extends HudBlock implements TargetPicker, AutoCloseab
         return this.capture.getDrag() == this.drag;
     }
 
-
     /**
-     * Adds a ping in a colour; without a free ping slot it is dropped.
-     *
-     * @param worldX the world x
-     * @param worldY the world y
-     * @param color  the packed colour {@code 0xRRGGBBAA}
+     * @return {@code true} always: every press on the minimap belongs to the HUD
      */
-    public void addPing(int worldX, int worldY, int color) {
-        this.pings.add(worldX, worldY, color, false);
+    @Override
+    public boolean isSolid() {
+        return true;
     }
 
     /**
-     * Adds a ping in a player's team colour; without a free ping slot it is dropped.
+     * @return {@code true} always: a left press moves the camera
+     */
+    @Override
+    public boolean isPressable() {
+        return true;
+    }
+
+
+    /**
+     * Marks a world position for a while with a ping of a kind, drawn in the kind's colour ({@link MinimapPingKind#getColor}); without a free
+     * ping slot it is dropped.
+     *
+     * @param worldX the world x
+     * @param worldY the world y
+     * @param kind   the kind of the ping, for example {@link MinimapPingKind#ALERT}
+     */
+    @Override
+    public void addPing(int worldX, int worldY, @NotNull MinimapPingKind kind) {
+        this.pings.add(worldX, worldY, kind);
+    }
+
+    /**
+     * Marks a world position for a while with a ping in a player's team colour; without a free ping slot it is dropped.
      *
      * @param worldX the world x
      * @param worldY the world y
      * @param player the player whose colour the ping shows
      */
+    @Override
     public void addPing(int worldX, int worldY, @NotNull Player player) {
-        this.pings.add(worldX, worldY, player.getIndex(), true);
+        this.pings.add(worldX, worldY, player);
     }
 
     /**
-     * Moves the pings on for the time since the last frame, one frame per {@link #PING_FRAME_INTERVAL} milliseconds.
+     * Moves the pings on for the time since the last frame, one frame per ping frame interval.
      *
      * @param milliseconds the time since the last frame
      */
+    @Override
     public void update(long milliseconds) {
         if (!this.pings.isAnyActive()) {
             this.pingTime = 0;
@@ -275,8 +343,8 @@ public final class Minimap extends HudBlock implements TargetPicker, AutoCloseab
 
         this.pingTime += Math.max(0, milliseconds);
 
-        while (this.pingTime >= PING_FRAME_INTERVAL) {
-            this.pingTime -= PING_FRAME_INTERVAL;
+        while (this.pingTime >= this.pingFrameInterval) {
+            this.pingTime -= this.pingFrameInterval;
             this.pings.advance();
         }
     }
@@ -316,16 +384,27 @@ public final class Minimap extends HudBlock implements TargetPicker, AutoCloseab
      */
     @Override
     public @Nullable CommandTarget pick(float x, float y) {
-        return this.contains(x, y) ? CommandTarget.at(this.toWorldX(x, y), this.toWorldY(x, y)) : null;
+        return this.contains(x - this.getLeft(), y - this.getTop()) ? CommandTarget.at(this.toWorldX(x, y), this.toWorldY(x, y)) : null;
     }
 
     /**
-     * Draws the block: terrain, fog, units, pings and the camera outline.
+     * Draws the widget itself through the theme's {@link #SKIN}.
      *
-     * @param canvas the canvas, between its begin and end
+     * @param canvas the canvas that draws
+     * @param theme  the theme
+     * @param x      the widget's left edge on the canvas
+     * @param y      the widget's top edge on the canvas
      */
     @Override
-    public void draw(@NotNull Canvas canvas) {
+    protected void drawWidget(@NotNull Canvas canvas, @NotNull Theme theme, float x, float y) {
+        theme.get(SKIN).draw(canvas, theme, this, x, y);
+    }
+
+    /**
+     * Draws the plain look: terrain, fog, units, pings and the camera outline.
+     */
+    private void drawContent(@NotNull Canvas canvas, @NotNull Theme theme, float x, float y) {
+        this.style = theme.get(HudStyles.MINIMAP);
         this.updateMapArea();
 
         int width = Math.max(1, Math.round(this.areaWidth * canvas.getPixelScale()));
@@ -347,24 +426,19 @@ public final class Minimap extends HudBlock implements TargetPicker, AutoCloseab
         float scaleX = this.areaWidth / (this.camera.getBoundsRight() - this.camera.getBoundsLeft());
         float scaleY = this.areaHeight / (this.camera.getBoundsBottom() - this.camera.getBoundsTop());
 
-        HudSkin skin = this.getSkin();
-
-        skin.getMinimapBackground().draw(canvas, this.getX(), this.getY(), this.getWidth(), this.getHeight());
+        theme.get(HudStyles.MINIMAP_BACKGROUND).draw(canvas, x, y, this.getWidth(), this.getHeight());
         canvas.drawTexture(texture, this.areaLeft, this.areaTop, this.areaWidth, this.areaHeight, OPAQUE_WHITE);
         this.drawFog(canvas);
         this.drawUnits(canvas);
         this.drawPings(canvas);
 
-        float zoom = this.camera.getZoom();
-        float shownTop = this.camera.getY() + this.topInset / zoom;
-        float shownHeight = Math.max(this.camera.getViewHeight() - (this.topInset + this.bottomInset) / zoom, 0);
-
-        canvas.setClip((int) this.getX(), (int) this.getY(), (int) Math.ceil(this.getWidth()), (int) Math.ceil(this.getHeight()));
-        canvas.drawRectangle(this.areaLeft + (this.camera.getX() - this.camera.getBoundsLeft()) * scaleX,
-                             this.areaTop + (shownTop - this.camera.getBoundsTop()) * scaleY,
-                             this.camera.getViewWidth() * scaleX, shownHeight * scaleY, LINE_THICKNESS, this.style.getCameraColor());
+        canvas.setClip((int) x, (int) y, (int) Math.ceil(this.getWidth()), (int) Math.ceil(this.getHeight()));
+        canvas.drawRectangle(this.areaLeft + (this.camera.getShownX() - this.camera.getBoundsLeft()) * scaleX,
+                             this.areaTop + (this.camera.getShownY() - this.camera.getBoundsTop()) * scaleY,
+                             this.camera.getShownWidth() * scaleX, this.camera.getShownHeight() * scaleY,
+                             LINE_THICKNESS, this.style.getCameraColor());
         canvas.setClip(0, 0, -1, -1);
-        skin.getMinimapBorder().draw(canvas, this.getX(), this.getY(), this.getWidth(), this.getHeight());
+        theme.get(HudStyles.MINIMAP_BORDER).draw(canvas, x, y, this.getWidth(), this.getHeight());
     }
 
     private float toProjectedX(float pointerX) {
@@ -391,8 +465,8 @@ public final class Minimap extends HudBlock implements TargetPicker, AutoCloseab
 
         this.areaWidth  = boundsWidth * scale;
         this.areaHeight = boundsHeight * scale;
-        this.areaLeft   = this.getX() + (this.getWidth() - this.areaWidth) / HALF_DIVISOR;
-        this.areaTop    = this.getY() + (this.getHeight() - this.areaHeight) / HALF_DIVISOR;
+        this.areaLeft   = this.getLeft() + (this.getWidth() - this.areaWidth) / HALF_DIVISOR;
+        this.areaTop    = this.getTop() + (this.getHeight() - this.areaHeight) / HALF_DIVISOR;
     }
 
     /**
@@ -491,20 +565,17 @@ public final class Minimap extends HudBlock implements TargetPicker, AutoCloseab
 
     private void drawPings(@NotNull Canvas canvas) {
         for (int slot = 0; slot < this.pings.getSlotCount(); slot++) {
-            if (!this.pings.isActive(slot)) {
+            MinimapPingKind kind = this.pings.findKind(slot);
+            Player player = this.pings.findPlayer(slot);
+            int color;
+
+            if (kind != null) {
+                color = kind.getColor();
+            } else if (player != null) {
+                color = this.view.getPlayerView(player).getColor() << Byte.SIZE | OPAQUE_ALPHA;
+            } else {
+                // A free slot holds neither a kind nor a player.
                 continue;
-            }
-
-            int color = this.pings.getColor(slot);
-
-            if (this.pings.isPlayerColor(slot)) {
-                Player player = this.findPlayer(color);
-
-                if (player == null) {
-                    continue;
-                }
-
-                color = this.view.getTeamColor(player) << Byte.SIZE | OPAQUE_ALPHA;
             }
 
             float size = this.style.getPingSize(this.pings.getFrame(slot), this.pings.getFrameCount());
@@ -514,36 +585,27 @@ public final class Minimap extends HudBlock implements TargetPicker, AutoCloseab
         }
     }
 
-    private @Nullable Player findPlayer(int index) {
-        List<Player> players = this.view.getPlayers();
-
-        for (int position = 0; position < players.size(); position++) {
-            if (players.get(position).getIndex() == index) {
-                return players.get(position);
-            }
-        }
-
-        return null;
-    }
-
     /**
-     * Handles an input event: a left press inside moves the camera there and begins the minimap's drag in the pointer capture, which follows
-     * the pointer until the left release; other presses and releases inside are taken without acting on them.
+     * Called when a left press goes to the widget: moves the camera's centre to the pointed place and begins the camera drag in the pointer
+     * capture, which takes over the press.
      *
-     * @param event the event
-     * @return {@code true} if the minimap took the event, {@code false} otherwise
+     * @param x the x relative to the widget
+     * @param y the y relative to the widget
+     * @return {@code false} always: the press activates nothing
      */
     @Override
-    public boolean handleInput(@NotNull InputEvent event) {
-        if (event.getType() == InputEvent.Type.BUTTON_PRESSED && event.getButton() == PointerButton.LEFT &&
-            this.contains(event.getX(), event.getY())) {
-            this.centerCamera(event.getX(), event.getY());
-            this.capture.begin(this.drag);
+    protected boolean onPressed(float x, float y) {
+        UiLayer layer = this.getLayer();
 
-            return true;
+        this.centerCamera(x + this.getLeft(), y + this.getTop());
+
+        if (layer != null) {
+            layer.cancelPress();
         }
 
-        return super.handleInput(event);
+        this.capture.begin(this.drag);
+
+        return false;
     }
 
     private void centerCamera(float pointerX, float pointerY) {

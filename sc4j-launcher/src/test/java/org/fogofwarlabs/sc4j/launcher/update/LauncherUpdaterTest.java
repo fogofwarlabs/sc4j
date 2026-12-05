@@ -1,12 +1,12 @@
 package org.fogofwarlabs.sc4j.launcher.update;
 
-import org.fogofwarlabs.sc4j.catalog.ReleaseVersion;
+import org.fogofwarlabs.sc4j.base.version.SemanticVersion;
 import org.fogofwarlabs.sc4j.catalog.github.ReleaseClient;
 import org.fogofwarlabs.sc4j.catalog.github.ReleaseException;
 import org.fogofwarlabs.sc4j.catalog.github.ReleaseProblem;
 import org.fogofwarlabs.sc4j.catalog.github.ReleaseRepository;
 import org.fogofwarlabs.sc4j.catalog.test.ReleaseServerScenario;
-import org.fogofwarlabs.sc4j.manifest.install.InstallLayout;
+import org.fogofwarlabs.sc4j.install.InstallLayout;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -34,9 +34,9 @@ final class LauncherUpdaterTest {
 
     @Test
     void is_automatic_check_allowed_should_hold_for_release_builds_only() {
-        Assertions.assertTrue(LauncherUpdater.isAutomaticCheckAllowed(ReleaseVersion.parse("1.0.0")));
-        Assertions.assertFalse(LauncherUpdater.isAutomaticCheckAllowed(ReleaseVersion.parse("1.1.0-SNAPSHOT")));
-        Assertions.assertFalse(LauncherUpdater.isAutomaticCheckAllowed(ReleaseVersion.parse("development")));
+        Assertions.assertTrue(LauncherUpdater.isAutomaticCheckAllowed(SemanticVersion.parseTag("1.0.0")));
+        Assertions.assertFalse(LauncherUpdater.isAutomaticCheckAllowed(SemanticVersion.parseTag("1.1.0-SNAPSHOT")));
+        Assertions.assertFalse(LauncherUpdater.isAutomaticCheckAllowed(SemanticVersion.parseTag("development")));
     }
 
     @Test
@@ -46,15 +46,15 @@ final class LauncherUpdaterTest {
             LauncherRelease release;
 
             server.addCheckedRelease(REPOSITORY, TAG, Map.of(PACKAGE_FILE, UserPackageScenario.createZip(PACKAGE, Map.of())));
-            release = updater.findUpdate(requireRepository(), ReleaseVersion.parse("1.1.0"));
+            release = updater.findUpdate(requireRepository(), SemanticVersion.parseTag("1.1.0"));
 
             Assertions.assertNotNull(release);
             Assertions.assertEquals("1.2.0", release.getVersion().toString());
             Assertions.assertEquals(PACKAGE_FILE, release.getPackageFile().getName());
-            Assertions.assertNull(updater.findUpdate(requireRepository(), ReleaseVersion.parse("1.2.0")));
-            Assertions.assertNull(updater.findUpdate(requireRepository(), ReleaseVersion.parse("1.3.0")));
-            Assertions.assertNotNull(updater.findUpdate(requireRepository(), ReleaseVersion.parse("1.2.0-SNAPSHOT")));
-            Assertions.assertNotNull(updater.findUpdate(requireRepository(), ReleaseVersion.parse("development")));
+            Assertions.assertNull(updater.findUpdate(requireRepository(), SemanticVersion.parseTag("1.2.0")));
+            Assertions.assertNull(updater.findUpdate(requireRepository(), SemanticVersion.parseTag("1.3.0")));
+            Assertions.assertNotNull(updater.findUpdate(requireRepository(), SemanticVersion.parseTag("1.2.0-SNAPSHOT")));
+            Assertions.assertNotNull(updater.findUpdate(requireRepository(), SemanticVersion.parseTag("development")));
         }
     }
 
@@ -71,9 +71,9 @@ final class LauncherUpdaterTest {
 
             server.addCheckedRelease(REPOSITORY, TAG, Map.of(otherPackage, UserPackageScenario.createZip(PACKAGE, Map.of())));
             missing    = Assertions.assertThrows(ReleaseException.class,
-                                                 () -> updater.findUpdate(requireRepository(), ReleaseVersion.parse("1.1.0")));
+                                                 () -> updater.findUpdate(requireRepository(), SemanticVersion.parseTag("1.1.0")));
             noPlatform = Assertions.assertThrows(ReleaseException.class,
-                                                 () -> unsupported.findUpdate(requireRepository(), ReleaseVersion.parse("1.1.0")));
+                                                 () -> unsupported.findUpdate(requireRepository(), SemanticVersion.parseTag("1.1.0")));
 
             Assertions.assertEquals(ReleaseProblem.PLATFORM_MISSING, missing.getProblem());
             Assertions.assertEquals(ReleaseProblem.PLATFORM_MISSING, noPlatform.getProblem());
@@ -87,7 +87,8 @@ final class LauncherUpdaterTest {
             ReleaseException exception;
 
             server.addRelease(REPOSITORY, TAG, Map.of(PACKAGE_FILE, UserPackageScenario.createZip(PACKAGE, Map.of())));
-            exception = Assertions.assertThrows(ReleaseException.class, () -> updater.findUpdate(requireRepository(), ReleaseVersion.parse("1.1.0")));
+            exception = Assertions.assertThrows(ReleaseException.class,
+                                                () -> updater.findUpdate(requireRepository(), SemanticVersion.parseTag("1.1.0")));
 
             Assertions.assertEquals(ReleaseProblem.ASSET_MISSING, exception.getProblem());
         }
@@ -194,7 +195,7 @@ final class LauncherUpdaterTest {
     }
 
     private static @NotNull LauncherRelease requireUpdate(@NotNull LauncherUpdater updater) throws ReleaseException {
-        LauncherRelease release = updater.findUpdate(requireRepository(), ReleaseVersion.parse("1.1.0"));
+        LauncherRelease release = updater.findUpdate(requireRepository(), SemanticVersion.parseTag("1.1.0"));
 
         Assertions.assertNotNull(release);
 

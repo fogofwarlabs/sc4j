@@ -77,6 +77,7 @@ public final class Graylist {
     private final long listedMillis;
 
     private final @NotNull LinkedHashMap<@NotNull NodeEndpoint, @NotNull Penalty> penalties;
+
     private final @NotNull LinkedHashMap<@NotNull IdentityKey, @NotNull Long> listedKeys;
     private final @NotNull LinkedHashMap<@NotNull InetSocketAddress, @NotNull Long> listedAddresses;
     private final @NotNull LinkedHashMap<@NotNull NodeEndpoint, @NotNull Long> listedPairs;
@@ -101,7 +102,8 @@ public final class Graylist {
         this.memoryMillis = memoryMillis;
         this.listedMillis = listedMillis;
 
-        this.penalties       = new LinkedHashMap<>();
+        this.penalties = new LinkedHashMap<>();
+
         this.listedKeys      = new LinkedHashMap<>();
         this.listedAddresses = new LinkedHashMap<>();
         this.listedPairs     = new LinkedHashMap<>();

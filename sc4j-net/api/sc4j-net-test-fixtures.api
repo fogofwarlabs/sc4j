@@ -1,0 +1,19 @@
+public final class org.fogofwarlabs.sc4j.net.test.LossyDatagramEndpoint implements org.fogofwarlabs.sc4j.net.udp.DatagramEndpoint {
+  public int getLostCount();
+  public int getMaximumDatagramLength();
+  public java.lang.Object receive(java.nio.ByteBuffer) throws java.io.IOException;
+  public java.net.InetSocketAddress getLocalAddress() throws java.io.IOException;
+  public java.net.InetSocketAddress receive(java.nio.ByteBuffer) throws java.io.IOException;
+  public org.fogofwarlabs.sc4j.net.test.LossyDatagramEndpoint(org.fogofwarlabs.sc4j.net.udp.DatagramEndpoint, long, int, int, int);
+  public void close() throws java.io.IOException;
+  public void send(java.nio.ByteBuffer, java.lang.Object) throws java.io.IOException;
+  public void send(java.nio.ByteBuffer, java.net.InetSocketAddress) throws java.io.IOException;
+  public void setBlocked(java.net.InetSocketAddress, boolean);
+  public void setLossRule(java.util.function.BiPredicate<byte[], java.net.InetSocketAddress>);
+}
+
+public final class org.fogofwarlabs.sc4j.net.test.ManualNetworkClock implements org.fogofwarlabs.sc4j.net.NetworkClock {
+  public long getMillis();
+  public org.fogofwarlabs.sc4j.net.test.ManualNetworkClock();
+  public void advance(long);
+}

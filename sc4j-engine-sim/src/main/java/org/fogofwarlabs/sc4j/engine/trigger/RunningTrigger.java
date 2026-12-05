@@ -1,171 +1,112 @@
 package org.fogofwarlabs.sc4j.engine.trigger;
 
 import org.fogofwarlabs.sc4j.engine.player.Player;
-import org.fogofwarlabs.sc4j.engine.state.StateHash;
-import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
-import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
-import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.jetbrains.annotations.NotNull;
 
-import java.io.IOException;
-
 /**
- * Holds the execution state of one trigger for one player in the standard trigger system: the action it resumes at, the frames a wait action
- * still waits, whether it repeats and whether it is done. An action that does not finish keeps its state here between runs.
+ * Holds the execution state of one trigger for one player: whether its actions run and the action the next run resumes at, whether a wait
+ * action of the trigger waits and the wait it waits for, whether the trigger repeats and whether it is done. A trigger system keeps one running
+ * trigger per trigger and player and hands it to the actions ({@link TriggerAction#execute}); an action that does not finish keeps its state here
+ * between runs. A trigger walk tests the conditions only while the actions do not run ({@link #isRunningActions()}), so a trigger whose action
+ * did not finish resumes at it, whichever action it is, without testing its conditions again.
+ * <p>
+ * The wait ({@link #getWait()}) belongs to an owner: the running trigger alone, or an owner wider than one running trigger, such as all triggers
+ * of a player, whose running triggers return the same wait. A wait action tells a wait it started ({@link #isWaiting()}) from a wait of the owner
+ * that another trigger started and that blocks it ({@link #canStartWait()}); the trigger system counts each wait down once per update.
+ * <p>
+ * The engine default is {@link StandardRunningTrigger}, which holds the state and a wait of its own in its own fields. A game that keeps the
+ * execution state of its triggers in its own memory, such as execution flags, an action cursor and the waits of its players that the game's
+ * memory writes change, implements this interface over that memory: the engine actions then run on the game's state, and the standard trigger
+ * system walks it when the game creates its running triggers ({@link StandardTriggerSystem.Builder#setRunningTriggerFactory}).
+ * <p>
+ * Determinism contract: the getters read only the state of the game; the setters change only that state and allocate nothing.
  */
-public final class RunningTrigger implements SnapshotContributor {
-    private final @NotNull TriggerDefinition definition;
-    private final @NotNull Player player;
-
-    private int actionIndex;
-    private int waitRemaining;
-    private boolean waiting;
-    private boolean repeating;
-    private boolean done;
-
-    /**
-     * Creates a {@link RunningTrigger} instance that has not run.
-     *
-     * @param definition the trigger
-     * @param player     the player it runs for
-     */
-    public RunningTrigger(@NotNull TriggerDefinition definition, @NotNull Player player) {
-        this.definition = definition;
-        this.player     = player;
-
-        this.actionIndex   = 0;
-        this.waitRemaining = 0;
-        this.waiting       = false;
-        this.repeating     = definition.isRepeating();
-        this.done          = false;
-    }
-
+public interface RunningTrigger {
     /**
      * @return the trigger
      */
-    public @NotNull TriggerDefinition getDefinition() {
-        return this.definition;
-    }
+    @NotNull Trigger getTrigger();
 
     /**
      * @return the player the trigger runs for
      */
-    public @NotNull Player getPlayer() {
-        return this.player;
-    }
+    @NotNull Player getPlayer();
 
     /**
-     * @return the index of the action the next run resumes at, {@code 0} when the trigger tests its conditions first
+     * @return {@code true} if the conditions of the trigger held and its actions run until the last one finished, so the next run resumes at the action index without testing the conditions, {@code false} if the next run tests the conditions first
      */
-    public int getActionIndex() {
-        return this.actionIndex;
-    }
+    boolean isRunningActions();
+
+    /**
+     * Sets whether the conditions of the trigger held and its actions run until the last one finished.
+     *
+     * @param runningActions whether the actions run
+     */
+    void setRunningActions(boolean runningActions);
+
+    /**
+     * @return the index of the action the next run resumes at, {@code 0} while the actions do not run
+     */
+    int getActionIndex();
 
     /**
      * Sets the index of the action the next run resumes at.
      *
-     * @param actionIndex the action index, {@code 0} to test the conditions first
+     * @param actionIndex the action index, {@code 0} while the actions do not run
      */
-    public void setActionIndex(int actionIndex) {
-        this.actionIndex = actionIndex;
-    }
+    void setActionIndex(int actionIndex);
 
     /**
-     * @return {@code true} if a wait action of the trigger is waiting, {@code false} otherwise
+     * @return {@code true} if a wait action of the trigger started a wait and waits for it to end, {@code false} otherwise
      */
-    public boolean isWaiting() {
-        return this.waiting;
-    }
+    boolean isWaiting();
 
     /**
-     * @return the frames the waiting action still waits
-     */
-    public int getWaitRemaining() {
-        return this.waitRemaining;
-    }
-
-    /**
-     * Sets the wait of a wait action.
+     * Sets whether a wait action of the trigger started a wait and waits for it to end.
      *
-     * @param waiting       whether the action waits
-     * @param waitRemaining the frames it still waits
+     * @param waiting whether the wait action waits
      */
-    public void setWait(boolean waiting, int waitRemaining) {
-        this.waiting       = waiting;
-        this.waitRemaining = waitRemaining;
+    void setWaiting(boolean waiting);
+
+    /**
+     * Returns the wait the wait actions of the trigger start and wait for: the trigger's own, or the wait of an owner wider than the trigger that
+     * the running triggers of the owner share. A running trigger returns the same wait from the time its trigger system takes it on.
+     *
+     * @return the wait
+     */
+    @NotNull TriggerWait getWait();
+
+    /**
+     * Checks whether a wait action of the trigger can start a wait now: the trigger does not wait and the wait of its owner does not run. While a
+     * wait that another running trigger of the owner started runs, a wait action of this trigger cannot start one.
+     *
+     * @return {@code true} if a wait can start, {@code false} otherwise
+     */
+    default boolean canStartWait() {
+        return !this.isWaiting() && !this.getWait().isRunning();
     }
 
     /**
      * @return {@code true} if the trigger runs again each time its conditions hold, {@code false} if it is done after one run
      */
-    public boolean isRepeating() {
-        return this.repeating;
-    }
+    boolean isRepeating();
 
     /**
      * Sets whether the trigger runs again each time its conditions hold.
      *
      * @param repeating whether the trigger repeats
      */
-    public void setRepeating(boolean repeating) {
-        this.repeating = repeating;
-    }
+    void setRepeating(boolean repeating);
 
     /**
      * @return {@code true} if the trigger ran and does not repeat, so it does not run again, {@code false} otherwise
      */
-    public boolean isDone() {
-        return this.done;
-    }
+    boolean isDone();
 
     /**
      * Sets whether the trigger is done.
      *
      * @param done whether the trigger is done
      */
-    public void setDone(boolean done) {
-        this.done = done;
-    }
-
-    /**
-     * Mixes the execution state into a state hash: the action index, the wait, the repeating and the done flag.
-     *
-     * @param hash the hash being computed
-     */
-    public void contributeStateHash(@NotNull StateHash hash) {
-        hash.mix(this.actionIndex);
-        hash.mix(this.waitRemaining);
-        hash.mixBoolean(this.waiting);
-        hash.mixBoolean(this.repeating);
-        hash.mixBoolean(this.done);
-    }
-
-    /**
-     * Writes this part of the simulation state: the action index, the remaining wait, the waiting, repeating and done flags.
-     *
-     * @param writer the writer of the snapshot
-     */
-    @Override
-    public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
-        writer.writeInt(this.actionIndex);
-        writer.writeInt(this.waitRemaining);
-        writer.writeBoolean(this.waiting);
-        writer.writeBoolean(this.repeating);
-        writer.writeBoolean(this.done);
-    }
-
-    /**
-     * Reads this part of the simulation state back, replacing the current values.
-     *
-     * @param reader the reader of the snapshot
-     * @throws IOException if the snapshot ends early
-     */
-    @Override
-    public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
-        this.actionIndex   = reader.readInt();
-        this.waitRemaining = reader.readInt();
-        this.waiting       = reader.readBoolean();
-        this.repeating     = reader.readBoolean();
-        this.done          = reader.readBoolean();
-    }
+    void setDone(boolean done);
 }

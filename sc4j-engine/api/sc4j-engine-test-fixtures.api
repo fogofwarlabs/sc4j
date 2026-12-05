@@ -1,0 +1,6 @@
+public final class org.fogofwarlabs.sc4j.engine.mod.test.TestModHost {
+  public static final java.util.Locale LOCALE;
+  public static org.fogofwarlabs.sc4j.engine.mod.host.ModHost open(org.fogofwarlabs.sc4j.manifest.ModManifest, org.fogofwarlabs.sc4j.engine.mod.Mod, java.nio.file.Path, java.lang.String...) throws org.fogofwarlabs.sc4j.engine.mod.ModException, java.io.IOException, org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
+  public static org.fogofwarlabs.sc4j.engine.mod.host.ModHostOptions$Builder createOptions(java.nio.file.Path);
+  public static org.fogofwarlabs.sc4j.manifest.ModManifest readManifest(java.lang.Class<? extends org.fogofwarlabs.sc4j.engine.mod.Mod>) throws java.io.IOException, org.fogofwarlabs.sc4j.manifest.ManifestException;
+}

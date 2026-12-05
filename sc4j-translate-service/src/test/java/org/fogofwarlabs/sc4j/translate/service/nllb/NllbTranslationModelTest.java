@@ -41,19 +41,23 @@ final class NllbTranslationModelTest {
      */
     private static final class RepeatingSequenceModel implements SequenceModel {
         private final int repeats;
+
         private final @NotNull List<@NotNull List<@NotNull String>> sources;
         private final @NotNull List<@NotNull List<@NotNull String>> targetPrefixes;
         private int maximumLength;
         private int calls;
+
         private boolean closed;
 
         private RepeatingSequenceModel(int repeats) {
-            this.repeats        = repeats;
+            this.repeats = repeats;
+
             this.sources        = new ArrayList<>();
             this.targetPrefixes = new ArrayList<>();
             this.maximumLength  = 0;
             this.calls          = 0;
-            this.closed         = false;
+
+            this.closed = false;
         }
 
         @Override

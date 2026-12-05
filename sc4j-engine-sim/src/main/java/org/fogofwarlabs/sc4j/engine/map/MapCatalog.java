@@ -11,21 +11,20 @@ import java.util.List;
 
 /**
  * Holds the loaded maps a mod offers, each under the {@link MapReference} of its file (name and digest) with the file contents, so that a game
- * setup finds its map: the system factories of a game definition that serves many games read the map's terrain through
- * {@link #require(GameSetup)}, and a replay or a network game finds the map its setup names, or learns that it is missing or different. A
- * network lobby sends the contents of a map ({@link #findContents}) to a member that misses it. Two maps may share a name if their digests
- * differ, for example a received version of a map next to the own one.
+ * setup finds its map: a game definition that serves many games takes the catalog as its {@link MapSource}, and a replay or a network game finds
+ * the map its setup names, or learns that it is missing or different. A network lobby sends the contents of a map ({@link #findContents}) to a
+ * member that misses it. Two maps may share a name if their digests differ, for example a received version of a map next to the own one.
  * <p>
  * A loaded map is shared by every game of it, so nothing may change it after loading; the engine map model and the engine default systems
  * only read it.
  */
-public final class MapCatalog {
+public final class MapCatalog implements MapSource {
     private final @NotNull List<@NotNull MapReference> references;
     private final @NotNull List<byte @NotNull []> contents;
     private final @NotNull List<@NotNull MapModel> maps;
 
     /**
-     * Creates an empty {@link MapCatalog} instance.
+     * Creates a {@link MapCatalog} instance without maps.
      */
     public MapCatalog() {
         this.references = new ArrayList<>();
@@ -97,12 +96,15 @@ public final class MapCatalog {
     }
 
     /**
-     * Returns the map of a game setup.
+     * Returns the map of a new game.
+     * <p>
+     * The catalog answers by the setup's map reference.
      *
-     * @param setup the game setup
+     * @param setup the setup of the game
      * @return the map of the setup's map reference
      * @throws IllegalArgumentException if the catalog has no map of the same name and digest
      */
+    @Override
     public @NotNull MapModel require(@NotNull GameSetup setup) {
         return this.require(setup.getMap());
     }
@@ -110,9 +112,9 @@ public final class MapCatalog {
     /**
      * Returns the map of a reference.
      *
-     * @param reference the reference
+     * @param reference the reference, for example of a game setup
      * @return the map of the same name and digest
-     * @throws IllegalArgumentException if the catalog has no map of the same name and digest
+     * @throws IllegalArgumentException if the catalog has no map of the reference's name and digest
      */
     public @NotNull MapModel require(@NotNull MapReference reference) {
         MapModel map = this.find(reference);

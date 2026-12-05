@@ -1,28 +1,30 @@
 package org.fogofwarlabs.sc4j.engine.computer;
 
-import org.fogofwarlabs.sc4j.engine.content.definition.UnitTrait;
-import org.fogofwarlabs.sc4j.engine.content.table.UnitTypeTable;
+import org.fogofwarlabs.sc4j.engine.content.definition.PlayerProperties;
+import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
+import org.fogofwarlabs.sc4j.engine.content.table.TypeTable;
+import org.fogofwarlabs.sc4j.engine.content.type.UnitTag;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.economy.HarvestSystem;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
-import org.fogofwarlabs.sc4j.engine.entity.pool.SlotList;
 import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.engine.math.MutablePoint;
 import org.fogofwarlabs.sc4j.engine.player.Player;
-import org.fogofwarlabs.sc4j.engine.production.StandardProductionSystem;
+import org.fogofwarlabs.sc4j.engine.rules.StandardRulesetSettings;
+import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
-import org.fogofwarlabs.sc4j.engine.terrain.ArrayTerrainGrid;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
  * Tests the engine default computer player on the skirmish content in an engine-only game: from a town hall and four workers it gathers,
  * trains workers, builds a supply and a production building away from its gold, trains fighting units of the requirement graph and sends them
- * off as an attack wave at the enemy's town hall; the larger next wave is part of the state hash.
+ * off as an attack wave at the enemy's town hall; the larger next wave is part of the state hash. A game replaces one of its strategies.
  */
 final class StandardComputerControllerTest {
     private static final int MAP_TILES = 40;
@@ -36,82 +38,102 @@ final class StandardComputerControllerTest {
 
     @Test
     void computer_players_build_an_economy_and_send_an_attack_wave() {
-        ArrayTerrainGrid terrain = new ArrayTerrainGrid(SkirmishScenario.TILE_SIZE, SkirmishScenario.WALK_CELL_SIZE, MAP_TILES, MAP_TILES);
-
-        for (int tileY = 0; tileY < MAP_TILES; tileY++) {
-            for (int tileX = 0; tileX < MAP_TILES; tileX++) {
-                terrain.setBuildable(tileX, tileY, true);
-            }
-        }
-
-        for (int walkY = 0; walkY < terrain.getWalkHeight(); walkY++) {
-            for (int walkX = 0; walkX < terrain.getWalkWidth(); walkX++) {
-                terrain.setWalkable(walkX, walkY, true);
-            }
-        }
-
         GameSetup setup = new GameSetup.Builder(new MapReference("open field", new byte[0]))
                 .addPlayer(new PlayerSlot(0, ControllerKind.COMPUTER, 0, 0, this.scenario.getWardens()))
                 .addPlayer(new PlayerSlot(1, ControllerKind.NEUTRAL, 1, 1, null))
                 .addPlayer(new PlayerSlot(2, ControllerKind.HUMAN, 2, 2, this.scenario.getRaiders()))
                 .build();
-        Game game = Game.create(this.scenario.createDefinition(terrain, List.of()).build(), setup);
-        StandardProductionSystem production = (StandardProductionSystem) game.getProduction();
+        Game game = Game.create(this.scenario.createDefinition(SkirmishScenario.createOpenMap(MAP_TILES, MAP_TILES)).build(), setup);
+        Simulation simulation = new Simulation(game);
         Player player = game.getPlayer(0);
 
-        this.scenario.prepare(game);
-
-        Unit hall = production.createUnit(player, this.scenario.getKeep(), 300, 300, 0);
-        Unit mine = production.createUnit(game.getPlayer(1), this.scenario.getGoldMine(), 300, 140, 0);
+        Unit hall = SkirmishScenario.spawnUnit(game, player, this.scenario.getKeep(), 300, 300);
+        Unit mine = SkirmishScenario.spawnUnit(game, game.getPlayer(1), this.scenario.getGoldMine(), 300, 140);
 
         Assertions.assertNotNull(hall);
         Assertions.assertNotNull(mine);
 
-        game.getModSystem(HarvestSystem.KEY).setResources(mine, this.scenario.getGold(), 5000);
-        Assertions.assertNotNull(production.createUnit(game.getPlayer(2), this.scenario.getLodge(), 1000, 1000, 0));
+        game.getSystem(HarvestSystem.KEY).setResources(mine, this.scenario.getGold(), 5000);
+
+        Assertions.assertNotNull(SkirmishScenario.spawnUnit(game, game.getPlayer(2), this.scenario.getLodge(), 1000, 1000));
 
         for (int count = 0; count < 4; count++) {
-            Assertions.assertNotNull(production.createUnit(player, this.scenario.getKeeper(), 300, 300, 0));
+            Assertions.assertNotNull(SkirmishScenario.spawnUnit(game, player, this.scenario.getKeeper(), 300, 300));
         }
 
-        StandardComputerController controller = (StandardComputerController) game.getComputerPlayers().getController(player);
+        StandardComputerController controller = (StandardComputerController) game.getSystem(ComputerPlayerSystem.KEY).getController(player);
 
         Assertions.assertNotNull(controller);
 
+        StandardBuildStrategy build = (StandardBuildStrategy) controller.getBuild();
+        StandardArmyStrategy army = (StandardArmyStrategy) controller.getArmy();
         MutablePoint site = new MutablePoint();
 
-        Assertions.assertTrue(controller.findBuildSite(this.scenario.getKeep(), hall, site));
+        Assertions.assertTrue(build.findBuildSite(controller.getContext(), this.scenario.getKeep(), hall, site));
         Assertions.assertTrue(site.getY() > hall.getPositionY());
 
-        int firstWave = controller.getWaveSize();
+        int firstWave = army.getWaveSize();
         StateHash firstWaveHash = new StateHash();
 
         controller.contributeStateHash(firstWaveHash);
 
-        for (int frame = 0; frame < FRAME_LIMIT && controller.getWaveSize() == firstWave; frame++) {
-            game.getFrameRunner().runFrame();
+        for (int tick = 0; tick < FRAME_LIMIT && army.getWaveSize() == firstWave; tick++) {
+            simulation.tick();
         }
 
-        UnitTypeTable table = game.getContent().getUnitTypes();
+        TypeTable<UnitType> table = game.getContent().getTable(UnitType.KIND);
         StateHash nextWaveHash = new StateHash();
 
         controller.contributeStateHash(nextWaveHash);
 
-        Assertions.assertTrue(controller.getWaveSize() > firstWave);
+        Assertions.assertTrue(army.getWaveSize() > firstWave);
         Assertions.assertNotEquals(firstWaveHash.getValue(), nextWaveHash.getValue());
-        Assertions.assertTrue(game.getContent().getProgress().getCompletedUnitCount(player, this.scenario.getKeeper()) > 4);
-        Assertions.assertTrue(this.countWithTrait(game, player, table, UnitTrait.BUILDING) >= 3);
+        Assertions.assertTrue(game.getContent().getPlayerTable(UnitType.KIND)
+                                  .get(PlayerProperties.COMPLETED_UNIT_COUNT, player, this.scenario.getKeeper()) > 4);
+        Assertions.assertTrue(this.countWithTag(game, player, table, UnitTag.STRUCTURE) >= 3);
     }
 
-    private int countWithTrait(@NotNull Game game, @NotNull Player player, @NotNull UnitTypeTable table, @NotNull UnitTrait trait) {
-        EntityPool<Unit> units = game.getUnits();
-        SlotList used = units.getUsedSlots();
+    @Test
+    void a_game_replaces_a_strategy_of_the_default_controller() {
+        GameSetup setup = new GameSetup.Builder(new MapReference("open field", new byte[0]))
+                .addPlayer(new PlayerSlot(0, ControllerKind.COMPUTER, 0, 0, this.scenario.getWardens()))
+                .addPlayer(new PlayerSlot(1, ControllerKind.HUMAN, 1, 1, this.scenario.getRaiders()))
+                .build();
+        List<Player> decisions = new ArrayList<>();
+        StandardRulesetSettings.Builder settings = this.scenario.createSettings();
+        ComputerSettings computerSettings = settings.build().getComputerSettings();
+        ArmyStrategy army = context -> decisions.add(context.getPlayer());
+        ComputerControllerFactory factory = StandardComputerController.createFactory(computerSettings,
+                                                                                     created -> new StandardEconomyStrategy(),
+                                                                                     created -> new StandardBuildStrategy(),
+                                                                                     StandardResearchStrategy::new,
+                                                                                     created -> army);
+        GameDefinition.Builder builder = this.scenario.createDefinition(SkirmishScenario.createOpenMap(MAP_TILES, MAP_TILES), settings.build());
+
+        builder.useSystem(ComputerPlayerSystem.KEY, context -> new StandardComputerPlayerSystem(factory, SkirmishScenario.DECISION_INTERVAL));
+
+        Game game = Game.create(builder.build(), setup);
+        Simulation simulation = new Simulation(game);
+
+        for (int tick = 0; tick < SkirmishScenario.DECISION_INTERVAL * 2; tick++) {
+            simulation.tick();
+        }
+
+        StandardComputerController controller = (StandardComputerController) game.getSystem(ComputerPlayerSystem.KEY).getController(game.getPlayer(0));
+
+        Assertions.assertNotNull(controller);
+        Assertions.assertFalse(controller.getArmy() instanceof StandardArmyStrategy);
+        Assertions.assertEquals(List.of(game.getPlayer(0), game.getPlayer(0)), decisions);
+    }
+
+    private int countWithTag(@NotNull Game game, @NotNull Player player, @NotNull TypeTable<UnitType> table, @NotNull UnitTag tag) {
+        EntityPool<Unit> units = game.getPool(Unit.KIND);
         int count = 0;
 
-        for (int index = used.getFirst(); index != SlotList.NONE; index = used.getNext(index)) {
-            UnitType type = units.get(index).getType();
+        for (Unit unit = units.getFirstUsed(); unit != null; unit = units.getNextUsed(unit)) {
+            UnitType type = unit.getType();
 
-            if (units.get(index).getOwner() == player && type != null && table.hasTrait(type, trait)) {
+            if (unit.getOwner() == player && type != null && table.has(UnitProperties.TAGS, type, tag)) {
                 count++;
             }
         }

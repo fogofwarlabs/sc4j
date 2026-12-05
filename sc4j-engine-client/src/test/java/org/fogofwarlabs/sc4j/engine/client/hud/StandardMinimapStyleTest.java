@@ -2,7 +2,7 @@ package org.fogofwarlabs.sc4j.engine.client.hud;
 
 import org.fogofwarlabs.sc4j.engine.client.SkirmishSessionScenario;
 import org.fogofwarlabs.sc4j.engine.client.view.GameView;
-import org.fogofwarlabs.sc4j.engine.client.world.FogLayer;
+import org.fogofwarlabs.sc4j.engine.client.world.layer.FogLayer;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.junit.jupiter.api.Assertions;
@@ -19,13 +19,13 @@ final class StandardMinimapStyleTest {
 
     @Test
     void standard_minimap_style_uses_team_colours_and_shrinks_pings() throws IOException {
-        GameView view = new SkirmishSessionScenario().getSession().getView();
+        GameView view = new SkirmishSessionScenario().getView();
         StandardMinimapStyle style = new StandardMinimapStyle();
         Unit unit = view.getUnits().stream().filter(candidate -> view.getUnitView(candidate).getOwner() != null).findFirst().orElseThrow();
         Player owner = view.getUnitView(unit).getOwner();
 
         Assertions.assertNotNull(owner);
-        Assertions.assertEquals(view.getTeamColor(owner) << Byte.SIZE | OPAQUE_ALPHA, style.getUnitColor(view, unit, owner));
+        Assertions.assertEquals(view.getPlayerView(owner).getColor() << Byte.SIZE | OPAQUE_ALPHA, style.getUnitColor(view, unit, owner));
         Assertions.assertEquals(FogLayer.DEFAULT_FOG_COLOR, style.getFogColor(true));
         Assertions.assertEquals(FogLayer.DEFAULT_UNEXPLORED_COLOR, style.getFogColor(false));
         Assertions.assertEquals(StandardMinimapStyle.CAMERA_COLOR, style.getCameraColor());

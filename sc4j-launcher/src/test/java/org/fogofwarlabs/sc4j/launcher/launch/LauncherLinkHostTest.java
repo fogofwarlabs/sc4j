@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.launcher.launch;
 
-import org.fogofwarlabs.sc4j.launcher.link.LauncherLinkAddress;
-import org.fogofwarlabs.sc4j.manifest.install.InstallLayout;
+import org.fogofwarlabs.sc4j.install.InstallLayout;
+import org.fogofwarlabs.sc4j.runtime.link.LauncherLinkAddress;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -29,7 +29,7 @@ final class LauncherLinkHostTest {
     @Test
     void remove_stale_sockets_should_delete_only_the_sockets_of_ended_launchers(@TempDir @NotNull Path directory) throws IOException {
         InstallLayout install = InstallLayout.of(directory);
-        Path runDirectory = LauncherLinkHost.getRunDirectory(install);
+        Path runDirectory = install.getLauncherFiles().getRunDirectory();
         Path ended = LauncherLinkHost.getSocket(install, ENDED_PID);
         Path running = LauncherLinkHost.getSocket(install, ProcessHandle.current().pid());
         Path other = runDirectory.resolve("launcher-notes.sock");

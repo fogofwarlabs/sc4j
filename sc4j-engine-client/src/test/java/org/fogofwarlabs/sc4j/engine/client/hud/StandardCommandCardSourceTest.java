@@ -1,30 +1,57 @@
 package org.fogofwarlabs.sc4j.engine.client.hud;
 
+import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
 import org.fogofwarlabs.sc4j.engine.client.SkirmishSessionScenario;
 import org.fogofwarlabs.sc4j.engine.client.command.*;
-import org.fogofwarlabs.sc4j.engine.client.game.GameSession;
+import org.fogofwarlabs.sc4j.engine.client.input.Hotkey;
+import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.engine.client.input.KeyBindingTable;
-import org.fogofwarlabs.sc4j.engine.content.type.ContentType;
+import org.fogofwarlabs.sc4j.engine.client.input.KeyModifier;
+import org.fogofwarlabs.sc4j.engine.client.render.PictureRenderer;
+import org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas;
+import org.fogofwarlabs.sc4j.engine.client.ui.theme.Icon;
+import org.fogofwarlabs.sc4j.engine.client.ui.theme.IconCatalog;
+import org.fogofwarlabs.sc4j.engine.client.view.RallyPointView;
+import org.fogofwarlabs.sc4j.engine.client.view.UnitFacets;
+import org.fogofwarlabs.sc4j.engine.content.definition.*;
+import org.fogofwarlabs.sc4j.engine.content.economy.ResourceCost;
+import org.fogofwarlabs.sc4j.engine.content.type.*;
+import org.fogofwarlabs.sc4j.engine.content.value.LevelCost;
+import org.fogofwarlabs.sc4j.engine.content.value.LevelCurve;
+import org.fogofwarlabs.sc4j.engine.economy.EconomySystem;
+import org.fogofwarlabs.sc4j.engine.economy.StandardEconomySystem;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
-import org.fogofwarlabs.sc4j.engine.game.Game;
-import org.fogofwarlabs.sc4j.engine.game.SkirmishScenario;
+import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.engine.order.IssueOrderCommandType;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.production.*;
+import org.fogofwarlabs.sc4j.engine.resource.graphics.Picture;
+import org.fogofwarlabs.sc4j.engine.resource.graphics.PixelLayer;
+import org.fogofwarlabs.sc4j.engine.resource.pack.PackAssets;
+import org.fogofwarlabs.sc4j.engine.rules.requirement.MissingUnitResult;
+import org.fogofwarlabs.sc4j.engine.session.GameSession;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Tests the engine default command card: a producer with queue entries shows the cancel button after its training buttons and it cancels the
  * last entry, a producer with an empty queue does not show it, and a building under construction shows only the cancel button, which cancels
  * its construction. A type whose requirement misses a unit shows refused with that unit named, and a type the player cannot pay for or whose
- * queue is full is refused with the reason; the translator runs no refused action and reports the refusal. A producer shows the rally button,
- * whose command sets the rally point the unit view reads; a worker shows none.
+ * queue is full is refused with the reason; the issuer runs no refused action and reports the refusal. A producer shows the rally button,
+ * whose command sets the rally point the unit view reads; a worker shows none. Order buttons find their icons by their order type and
+ * production buttons by the made unit type. A unit the rules let research shows a button per tech and upgrade, refused while the player cannot
+ * pay, and the upgrade's button costs its next level. A content button whose hotkey an earlier button uses as the game screen's bindings compare
+ * it (a character as its US key, Shift aside) shows without hotkey.
  */
 final class StandardCommandCardSourceTest {
     private static final int ORDER_ID = 0;
@@ -45,8 +72,19 @@ final class StandardCommandCardSourceTest {
     private static final @NotNull String CANCEL_LABEL = "Cancel";
     private static final @NotNull String BARRACKS_LABEL = "barracks";
     private static final @NotNull String KEEPER_LABEL = "keeper";
-    private static final @NotNull String SUPPLY_NAME = "supply";
+    private static final @NotNull String KEEP_LABEL = "keep";
+    private static final @NotNull String GRANARY_LABEL = "granary";
+    private static final @NotNull String MOVE_LABEL = "Move";
+    private static final @NotNull String PATROL_LABEL = "Patrol";
     private static final int QUEUE_CAPACITY = 5;
+    private static final int OPAQUE_YELLOW = 0xFFFFCC00;
+    private static final int TECH_ID = 5;
+    private static final int UPGRADE_ID = 6;
+    private static final int TECH_COST = 100;
+    private static final int UPGRADE_COST = 10;
+    private static final int UPGRADE_LEVELS = 3;
+    private static final int RESEARCH_TIME = 20;
+    private static final int UNIT_LIMIT = 4;
 
     private static @NotNull List<@NotNull String> getLabels(@NotNull List<@NotNull CommandButton> buttons) {
         return buttons.stream().map(CommandButton::getLabel).toList();
@@ -56,18 +94,30 @@ final class StandardCommandCardSourceTest {
         return buttons.stream().filter(button -> button.getLabel().equals(label)).findFirst().orElseThrow();
     }
 
-    private static @NotNull String describe(@NotNull CommandRefusal refusal) {
-        return refusal.describe(ContentType::getDebugName, ContentType::getDebugName, SUPPLY_NAME);
+    private static @NotNull String describe(@NotNull ActionVerdict refusal) {
+        return new HudTexts(Locale.ENGLISH).describe(refusal, type -> type.getId().getName());
+    }
+
+    private static @NotNull StandardCommandCardSource.Builder createBuilder(@NotNull Game game) {
+        StandardCommandCardSource.Builder builder = new StandardCommandCardSource.Builder(game, new IssueOrderCommandType(ORDER_ID),
+                                                                                          new CancelProductionCommandType(CANCEL_ID),
+                                                                                          type -> type.getId().getName());
+
+        return builder.setProduction(new TrainUnitCommandType(TRAIN_ID), new ConstructBuildingCommandType(CONSTRUCT_ID));
     }
 
     /**
      * Places a keep under construction on the first free site on a diagonal away from the worker.
+     *
+     * @param construction the construction system of the game
+     * @param worker       the worker that places the keep
+     * @param content      the skirmish content
+     * @return the placed keep
      */
-    private static @NotNull Unit placeBuilding(@NotNull StandardProductionSystem production, @NotNull Unit worker,
-                                               @NotNull SkirmishScenario content) {
+    private static @NotNull Unit placeBuilding(@NotNull ConstructionSystem construction, @NotNull Unit worker, @NotNull SkirmishScenario content) {
         for (int step = 1; step <= SITE_TRIES; step++) {
             int offset = step * SITE_STEP;
-            Unit building = production.placeBuilding(worker, content.getKeep(), KEEP_X + offset, KEEP_Y + offset, 0);
+            Unit building = construction.requireSteps().placeBuilding(worker, content.getKeep(), KEEP_X + offset, KEEP_Y + offset);
 
             if (building != null) {
                 return building;
@@ -78,72 +128,72 @@ final class StandardCommandCardSourceTest {
     }
 
     @Test
-    void refused_buttons_name_the_missing_unit_resource_or_full_queue_and_the_translator_does_not_run_them() throws IOException {
+    void refused_buttons_name_the_missing_unit_resource_or_full_queue_and_the_issuer_does_not_run_them() throws IOException {
         SkirmishSessionScenario skirmish = new SkirmishSessionScenario();
         SkirmishScenario content = skirmish.getScenario();
         GameSession session = skirmish.getSession();
         Game game = session.getGame();
         Player player = session.getLocalPlayer();
-        StandardProductionSystem production = (StandardProductionSystem) game.getProduction();
+        ProductionSystem production = game.getSystem(ProductionSystem.KEY);
 
         Assertions.assertNotNull(player);
         Assertions.assertNotNull(session.getCommandSink());
 
-        StandardCommandCardSource source = new StandardCommandCardSource(game, new IssueOrderCommandType(ORDER_ID, 0),
-                                                                         new TrainUnitCommandType(TRAIN_ID),
-                                                                         new ConstructBuildingCommandType(CONSTRUCT_ID, 0),
-                                                                         new CancelProductionCommandType(CANCEL_ID, 0), null, List.of(),
-                                                                         ContentType::getDebugName, CARD_CELLS);
+        StandardCommandCardSource source = createBuilder(game).build();
         OrderedSelection selection = new OrderedSelection(SELECTION_CAPACITY);
-        CommandTranslator translator = new CommandTranslator(player, session.getCommandSink(), selection, new KeyBindingTable<>(), (x, y) -> null);
-        List<CommandRefusal> refusals = new ArrayList<>();
-        Unit worker = production.createUnit(player, content.getKeeper(), KEEP_X, KEEP_Y, 0);
+        CommandIssuer issuer = new StandardCommandIssuer(player, session.getCommandSink(), selection, new KeyBindingTable<>(), (x, y) -> null);
+        List<ActionVerdict> refusals = new ArrayList<>();
+        Unit worker = SkirmishScenario.spawnUnit(game, player, content.getKeeper(), KEEP_X, KEEP_Y);
 
         Assertions.assertNotNull(worker);
 
-        translator.setRefusalListener(refusals::add);
-        game.getEconomy().setAmount(player, content.getGold(), GOLD);
+        issuer.setRefusalListener(refusals::add);
+        game.getSystem(EconomySystem.KEY).setAmount(player, content.getGold(), GOLD);
         selection.select(worker);
 
-        CommandButton barracks = findButton(source.createButtons(player, List.of(worker)), BARRACKS_LABEL);
-        CommandRefusal missingKeep = barracks.getAction().findRefusal(translator);
+        CommandButton barracks = findButton(source.createButtons(player, List.of(worker), CARD_CELLS), BARRACKS_LABEL);
+        ActionVerdict missingKeep = barracks.getAction().findRefusal(issuer);
 
         Assertions.assertNotNull(missingKeep, "the barracks needs a completed keep");
-        Assertions.assertSame(CommandRefusal.Reason.MISSING_REQUIREMENT, missingKeep.getReason());
-        Assertions.assertSame(content.getKeep(), missingKeep.getUnitType());
+        Assertions.assertSame(ActionVerdict.Reason.MISSING_REQUIREMENT, missingKeep.getReason());
+        Assertions.assertSame(content.getKeep(), Assertions.assertInstanceOf(MissingUnitResult.class, missingKeep.getRequirement()).getUnitType());
         Assertions.assertEquals("Needs keep", describe(missingKeep));
-        Assertions.assertTrue(translator.run(barracks.getAction(), false));
-        Assertions.assertNull(translator.getPendingAction(), "a refused construction does not wait for its site");
-        Assertions.assertEquals(List.of(missingKeep), refusals, "the translator reports the refusal");
+        Assertions.assertTrue(issuer.run(barracks.getAction(), false));
+        Assertions.assertNull(issuer.getPendingAction(), "a refused construction does not wait for its site");
+        Assertions.assertEquals(List.of(missingKeep), refusals, "the issuer reports the refusal");
 
-        Unit keep = production.createUnit(player, content.getKeep(), KEEP_X, KEEP_Y, 0);
+        Unit keep = SkirmishScenario.spawnUnit(game, player, content.getKeep(), KEEP_X, KEEP_Y);
 
         Assertions.assertNotNull(keep);
-        Assertions.assertNull(barracks.getAction().findRefusal(translator), "a completed keep meets the requirement");
+        Assertions.assertNull(barracks.getAction().findRefusal(issuer), "a completed keep meets the requirement");
 
-        game.getEconomy().setAmount(player, content.getGold(), 0);
+        game.getSystem(EconomySystem.KEY).setAmount(player, content.getGold(), 0);
 
-        CommandRefusal noGold = barracks.getAction().findRefusal(translator);
+        ActionVerdict noGold = barracks.getAction().findRefusal(issuer);
 
         Assertions.assertNotNull(noGold);
-        Assertions.assertSame(CommandRefusal.Reason.MISSING_RESOURCE, noGold.getReason());
+        Assertions.assertSame(ActionVerdict.Reason.MISSING_RESOURCE, noGold.getReason());
         Assertions.assertSame(content.getGold(), noGold.getResourceKind());
         Assertions.assertEquals("Not enough gold", describe(noGold));
         Assertions.assertTrue(barracks.getAction().getCost().getAmount(content.getGold()) > 0, "the button states the cost");
 
-        game.getEconomy().setAmount(player, content.getGold(), GOLD);
+        game.getSystem(EconomySystem.KEY).setAmount(player, content.getGold(), GOLD);
         selection.select(keep);
 
-        CommandButton keeper = findButton(source.createButtons(player, List.of(keep)), KEEPER_LABEL);
+        CommandButton keeper = findButton(source.createButtons(player, List.of(keep), CARD_CELLS), KEEPER_LABEL);
 
         for (int entry = 0; entry < QUEUE_CAPACITY; entry++) {
-            Assertions.assertNull(keeper.getAction().findRefusal(translator), "entry " + entry + " fits the queue");
+            Assertions.assertNull(keeper.getAction().findRefusal(issuer), "entry " + entry + " fits the queue");
+
             production.enqueueUnit(keep, content.getKeeper());
         }
 
-        Assertions.assertSame(CommandRefusal.QUEUE_FULL, keeper.getAction().findRefusal(translator));
-        Assertions.assertEquals("Queue is full", describe(CommandRefusal.QUEUE_FULL));
-        Assertions.assertEquals(1, keeper.getAction().getSupplyCost(), "the button states the supply");
+        ActionVerdict fullQueue = keeper.getAction().findRefusal(issuer);
+
+        Assertions.assertNotNull(fullQueue);
+        Assertions.assertSame(ActionVerdict.Reason.QUEUE_FULL, fullQueue.getReason());
+        Assertions.assertEquals("Queue is full", describe(fullQueue));
+        Assertions.assertEquals(1, keeper.getAction().getCapacityCost().getAmount(content.getSupply()), "the button states the supply");
     }
 
     @Test
@@ -153,26 +203,22 @@ final class StandardCommandCardSourceTest {
         GameSession session = skirmish.getSession();
         Game game = session.getGame();
         Player player = session.getLocalPlayer();
-        StandardProductionSystem production = (StandardProductionSystem) game.getProduction();
+        ProductionSystem production = game.getSystem(ProductionSystem.KEY);
 
         Assertions.assertNotNull(player);
         Assertions.assertNotNull(session.getCommandSink());
 
-        StandardCommandCardSource source = new StandardCommandCardSource(game, new IssueOrderCommandType(ORDER_ID, 0),
-                                                                         new TrainUnitCommandType(TRAIN_ID),
-                                                                         new ConstructBuildingCommandType(CONSTRUCT_ID, 0),
-                                                                         new CancelProductionCommandType(CANCEL_ID, 0), null, List.of(),
-                                                                         ContentType::getDebugName, CARD_CELLS);
+        StandardCommandCardSource source = createBuilder(game).build();
         OrderedSelection selection = new OrderedSelection(SELECTION_CAPACITY);
-        CommandTranslator translator = new CommandTranslator(player, session.getCommandSink(), selection, new KeyBindingTable<>(), (x, y) -> null);
-        Unit keep = production.createUnit(player, content.getKeep(), KEEP_X, KEEP_Y, 0);
+        CommandIssuer issuer = new StandardCommandIssuer(player, session.getCommandSink(), selection, new KeyBindingTable<>(), (x, y) -> null);
+        Unit keep = SkirmishScenario.spawnUnit(game, player, content.getKeep(), KEEP_X, KEEP_Y);
 
         Assertions.assertNotNull(keep);
 
-        game.getEconomy().setAmount(player, content.getGold(), GOLD);
+        game.getSystem(EconomySystem.KEY).setAmount(player, content.getGold(), GOLD);
         selection.select(keep);
 
-        List<CommandButton> idle = source.createButtons(player, List.of(keep));
+        List<CommandButton> idle = source.createButtons(player, List.of(keep), CARD_CELLS);
 
         Assertions.assertFalse(getLabels(idle).contains(CANCEL_LABEL), "an empty queue has nothing to cancel");
         Assertions.assertInstanceOf(TrainAction.class, idle.getFirst().getAction());
@@ -180,31 +226,31 @@ final class StandardCommandCardSourceTest {
         production.enqueueUnit(keep, content.getKeeper());
         production.enqueueUnit(keep, content.getKeeper());
 
-        List<CommandButton> training = source.createButtons(player, List.of(keep));
+        List<CommandButton> training = source.createButtons(player, List.of(keep), CARD_CELLS);
 
         Assertions.assertEquals(CANCEL_LABEL, training.getLast().getLabel());
         Assertions.assertNull(training.getLast().getHotkey());
         Assertions.assertSame(source.getCancelAction(), training.getLast().getAction());
 
-        translator.run(source.getCancelAction(), false);
-        session.runFrame();
+        issuer.run(source.getCancelAction(), false);
+        session.runTick();
 
         Assertions.assertEquals(1, production.getQueueLength(keep), "the last entry is cancelled");
 
-        Unit worker = production.createUnit(player, content.getKeeper(), KEEP_X, KEEP_Y, 0);
+        Unit worker = SkirmishScenario.spawnUnit(game, player, content.getKeeper(), KEEP_X, KEEP_Y);
 
         Assertions.assertNotNull(worker);
 
-        Unit building = placeBuilding(production, worker, content);
+        Unit building = placeBuilding(game.getSystem(ConstructionSystem.KEY), worker, content);
 
-        Assertions.assertEquals(List.of(CANCEL_LABEL), getLabels(source.createButtons(player, List.of(building))));
-        Assertions.assertInstanceOf(CancelAction.class, source.createButtons(player, List.of(building)).getFirst().getAction());
+        Assertions.assertEquals(List.of(CANCEL_LABEL), getLabels(source.createButtons(player, List.of(building), CARD_CELLS)));
+        Assertions.assertInstanceOf(CancelAction.class, source.createButtons(player, List.of(building), CARD_CELLS).getFirst().getAction());
 
         selection.select(building);
-        translator.run(source.getCancelAction(), false);
-        session.runFrame();
+        issuer.run(source.getCancelAction(), false);
+        session.runTick();
 
-        Assertions.assertFalse(game.getUnits().isAllocated(building.getIndex()), "the construction is cancelled");
+        Assertions.assertFalse(game.getPool(Unit.KIND).isAllocated(building.getIndex()), "the construction is cancelled");
     }
 
     @Test
@@ -214,42 +260,188 @@ final class StandardCommandCardSourceTest {
         GameSession session = skirmish.getSession();
         Game game = session.getGame();
         Player player = session.getLocalPlayer();
-        StandardProductionSystem production = (StandardProductionSystem) game.getProduction();
 
         Assertions.assertNotNull(player);
         Assertions.assertNotNull(session.getCommandSink());
 
-        StandardCommandCardSource source = new StandardCommandCardSource(game, new IssueOrderCommandType(ORDER_ID, 0),
-                                                                         new TrainUnitCommandType(TRAIN_ID),
-                                                                         new ConstructBuildingCommandType(CONSTRUCT_ID, 0),
-                                                                         new CancelProductionCommandType(CANCEL_ID, 0),
-                                                                         new SetRallyPointCommandType(RALLY_ID), List.of(),
-                                                                         ContentType::getDebugName, CARD_CELLS);
+        StandardCommandCardSource source = createBuilder(game).setRallying(new SetRallyPointCommandType(RALLY_ID)).build();
         OrderedSelection selection = new OrderedSelection(SELECTION_CAPACITY);
-        CommandTranslator translator = new CommandTranslator(player, session.getCommandSink(), selection, new KeyBindingTable<>(), (x, y) -> null);
-        Unit keep = production.createUnit(player, content.getKeep(), KEEP_X, KEEP_Y, 0);
-        Unit worker = production.createUnit(player, content.getKeeper(), KEEP_X, KEEP_Y, 0);
+        CommandIssuer issuer = new StandardCommandIssuer(player, session.getCommandSink(), selection, new KeyBindingTable<>(), (x, y) -> null);
+        Unit keep = SkirmishScenario.spawnUnit(game, player, content.getKeep(), KEEP_X, KEEP_Y);
+        Unit worker = SkirmishScenario.spawnUnit(game, player, content.getKeeper(), KEEP_X, KEEP_Y);
         RallyAction rally = source.getRallyAction();
 
         Assertions.assertNotNull(keep);
         Assertions.assertNotNull(worker);
         Assertions.assertNotNull(rally);
-        Assertions.assertTrue(getLabels(source.createButtons(player, List.of(keep))).contains(RALLY_LABEL), "a producer shows the rally button");
-        Assertions.assertFalse(getLabels(source.createButtons(player, List.of(worker))).contains(RALLY_LABEL), "a worker shows none");
-        Assertions.assertFalse(session.getView().getUnitView(keep).hasRallyPoint());
+        Assertions.assertTrue(getLabels(source.createButtons(player, List.of(keep), CARD_CELLS)).contains(RALLY_LABEL),
+                              "a producer shows the rally button");
+        Assertions.assertFalse(getLabels(source.createButtons(player, List.of(worker), CARD_CELLS)).contains(RALLY_LABEL), "a worker shows none");
+        Assertions.assertNull(skirmish.getView().getUnitView(keep).find(UnitFacets.RALLY_POINT));
 
         selection.select(keep);
 
-        Assertions.assertTrue(rally.issue(translator, CommandTarget.at(RALLY_X, RALLY_Y), false));
+        Assertions.assertTrue(rally.issue(issuer, CommandTarget.at(RALLY_X, RALLY_Y), false));
 
-        session.runFrame();
+        session.runTick();
 
-        Assertions.assertTrue(session.getView().getUnitView(keep).hasRallyPoint(), "the command sets the rally point");
-        Assertions.assertEquals(RALLY_X, session.getView().getUnitView(keep).getRallyPointX());
-        Assertions.assertEquals(RALLY_Y, session.getView().getUnitView(keep).getRallyPointY());
+        RallyPointView rallyPoint = skirmish.getView().getUnitView(keep).find(UnitFacets.RALLY_POINT);
+
+        Assertions.assertNotNull(rallyPoint, "the command sets the rally point");
+        Assertions.assertEquals(RALLY_X, rallyPoint.getX());
+        Assertions.assertEquals(RALLY_Y, rallyPoint.getY());
+        Assertions.assertTrue(rally.issue(issuer, CommandTarget.of(worker), false));
+
+        session.runTick();
+
+        RallyPointView unitRallyPoint = skirmish.getView().getUnitView(keep).find(UnitFacets.RALLY_POINT);
+
+        Assertions.assertNotNull(unitRallyPoint);
+        Assertions.assertSame(worker, game.getSystem(RallyPoints.KEY).findRallyTarget(keep), "a unit target sets the rally point on the unit");
+        Assertions.assertEquals(worker.getPositionX(), unitRallyPoint.getX());
+        Assertions.assertEquals(worker.getPositionY(), unitRallyPoint.getY());
 
         selection.select(worker);
 
-        Assertions.assertFalse(rally.issue(translator, CommandTarget.at(RALLY_X, RALLY_Y), false), "a worker takes no rally point");
+        Assertions.assertFalse(rally.issue(issuer, CommandTarget.at(RALLY_X, RALLY_Y), false), "a worker takes no rally point");
+    }
+
+    @Test
+    void create_buttons_should_map_orders_to_their_icons_and_production_to_the_unit_icon(@TempDir @NotNull Path folder) throws IOException {
+        SkirmishSessionScenario skirmish = new SkirmishSessionScenario();
+        SkirmishScenario content = skirmish.getScenario();
+        Game game = skirmish.getSession().getGame();
+        Player player = skirmish.getSession().getLocalPlayer();
+        Picture picture = new Picture(1, 1, PixelLayer.ofRgba(new int[]{OPAQUE_YELLOW}));
+        List<OrderButton> orderButtons = List.of(new OrderButton(content.getMove(), MOVE_LABEL, Hotkey.of(Key.M), true),
+                                                 new OrderButton(content.getPatrol(), PATROL_LABEL, Hotkey.of(Key.P), true));
+        StandardCommandCardSource source = createBuilder(game).setOrderButtons(orderButtons).build();
+
+        Assertions.assertNotNull(player);
+
+        Unit keep = SkirmishScenario.spawnUnit(game, player, content.getKeep(), KEEP_X, KEEP_Y);
+        Unit worker = SkirmishScenario.spawnUnit(game, player, content.getKeeper(), KEEP_X, KEEP_Y);
+
+        Assertions.assertNotNull(keep);
+        Assertions.assertNotNull(worker);
+
+        Files.writeString(folder.resolve("pack.json"), "{\"format\": 1, \"namespace\": \"test\"}", StandardCharsets.UTF_8);
+
+        try (PackAssets pack = PackAssets.open(folder);
+             PictureRenderer renderer = new PictureRenderer(new ImageCanvas(1, 1), pack)) {
+            IconCatalog icons = new IconCatalog(renderer);
+
+            icons.put(HudIcons.ORDER, content.getMove(), picture);
+            icons.put(HudIcons.UNIT, content.getKeeper(), picture);
+
+            List<CommandButton> workerButtons = source.createButtons(player, List.of(worker), CARD_CELLS);
+            Icon moveIcon = findButton(workerButtons, MOVE_LABEL).findIcon(icons);
+            Icon trainIcon = findButton(source.createButtons(player, List.of(keep), CARD_CELLS), KEEPER_LABEL).findIcon(icons);
+
+            Assertions.assertNotNull(moveIcon);
+            Assertions.assertSame(picture, moveIcon.getPicture());
+            Assertions.assertNull(findButton(workerButtons, PATROL_LABEL).findIcon(icons));
+            Assertions.assertNotNull(trainIcon);
+            Assertions.assertSame(picture, trainIcon.getPicture());
+            Assertions.assertThrows(IllegalStateException.class, () -> IconCatalog.createEmpty().put(HudIcons.UNIT, content.getKeeper(), picture),
+                                    "a catalog without renderer takes no pictures");
+        }
+    }
+
+    @Test
+    void a_content_button_drops_a_hotkey_an_earlier_button_binds_as_the_screen_compares_it() throws IOException {
+        SkirmishSessionScenario skirmish = new SkirmishSessionScenario();
+        SkirmishScenario content = skirmish.getScenario();
+        Game game = skirmish.getSession().getGame();
+        Player player = skirmish.getSession().getLocalPlayer();
+        Hotkey granaryHotkey = Hotkey.of(Key.G, KeyModifier.SHIFT.getMask());
+        CommandHotkeys hotkeys = new CommandHotkeys();
+        OrderButton move = new OrderButton(content.getMove(), MOVE_LABEL, Hotkey.of(Key.M), true);
+        StandardCommandCardSource source = createBuilder(game).setOrderButtons(List.of(move)).setHotkeys(hotkeys).build();
+
+        Assertions.assertNotNull(player);
+
+        Unit worker = SkirmishScenario.spawnUnit(game, player, content.getKeeper(), KEEP_X, KEEP_Y);
+
+        Assertions.assertNotNull(worker);
+
+        hotkeys.setHotkey(content.getKeep(), Hotkey.ofCharacter('m', 0));
+        hotkeys.setHotkey(content.getGranary(), granaryHotkey);
+        hotkeys.setHotkey(content.getBarracks(), Hotkey.of(Key.G));
+
+        List<CommandButton> buttons = source.createButtons(player, List.of(worker), CARD_CELLS);
+
+        Assertions.assertEquals(Hotkey.of(Key.M), findButton(buttons, MOVE_LABEL).getHotkey());
+        Assertions.assertNull(findButton(buttons, KEEP_LABEL).getHotkey(), "the character the move key types is taken");
+        Assertions.assertEquals(granaryHotkey, findButton(buttons, GRANARY_LABEL).getHotkey());
+        Assertions.assertNull(findButton(buttons, BARRACKS_LABEL).getHotkey(), "the screen's bindings ignore Shift");
+    }
+
+    @Test
+    void research_buttons_show_the_techs_and_upgrades_the_rules_let_the_unit_research() {
+        ResourceKind ore = new ResourceKind(ContentId.of("test", "ore"));
+        UnitType academy = new UnitType(ContentId.of("test", "academy"));
+        TechType shieldWall = new TechType(ContentId.of("test", "shield-wall"));
+        UpgradeType plating = new UpgradeType(ContentId.of("test", "plating"));
+        GameDefinition.Builder definition = new GameDefinition.Builder()
+                .setPoolCapacity(Unit.KIND, UNIT_LIMIT)
+                .useSystem(EconomySystem.KEY, context -> new StandardEconomySystem())
+                .useSystem(ResearchSystem.KEY, context -> new StandardResearchSystem(0));
+
+        definition.getContent().register(ore);
+        definition.getContent().register(academy, new TypeDefinition.Builder<>(UnitType.KIND)
+                .set(UnitProperties.HIT_POINTS, 100)
+                .set(UnitProperties.RESEARCHES, List.of(shieldWall))
+                .set(UnitProperties.UPGRADES, List.of(plating))
+                .build());
+        definition.getContent().register(shieldWall, new TypeDefinition.Builder<>(TechType.KIND)
+                .set(TechProperties.COST, ResourceCost.of(ore, TECH_COST))
+                .set(TechProperties.RESEARCH_TIME, RESEARCH_TIME)
+                .build());
+        definition.getContent().register(plating, new TypeDefinition.Builder<>(UpgradeType.KIND)
+                .set(UpgradeProperties.COST, new LevelCost.Builder().set(ore, LevelCurve.linear(UPGRADE_COST, UPGRADE_COST)).build())
+                .set(UpgradeProperties.TIME, LevelCurve.linear(RESEARCH_TIME, RESEARCH_TIME))
+                .set(UpgradeProperties.MAXIMUM_LEVEL, UPGRADE_LEVELS)
+                .build());
+
+        GameSetup setup = new GameSetup.Builder(new MapReference("empty", new byte[0]))
+                .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
+                .build();
+        Game game = Game.create(definition.build(), setup);
+        Player player = game.getPlayer(0);
+
+        game.getContent().getPlayerTable(TechType.KIND).set(PlayerProperties.TECH_AVAILABLE, player, shieldWall, true);
+        game.getContent().getPlayerTable(UpgradeType.KIND).set(PlayerProperties.MAXIMUM_UPGRADE_LEVEL, player, plating, UPGRADE_LEVELS);
+
+        Unit academyUnit = SkirmishScenario.spawnUnit(game, player, academy, KEEP_X, KEEP_Y);
+
+        Assertions.assertNotNull(academyUnit);
+
+        StandardCommandCardSource source = createBuilder(game)
+                .setResearch(new ResearchTechCommandType(TECH_ID), new ResearchUpgradeCommandType(UPGRADE_ID), null)
+                .build();
+        OrderedSelection selection = new OrderedSelection(SELECTION_CAPACITY);
+        CommandIssuer issuer = new StandardCommandIssuer(player, null, selection, new KeyBindingTable<>(), (x, y) -> null);
+        List<CommandButton> buttons = source.createButtons(player, List.of(academyUnit), CARD_CELLS);
+
+        selection.select(academyUnit);
+
+        Assertions.assertEquals(List.of("shield-wall", "plating"), getLabels(buttons));
+
+        ResearchAction tech = Assertions.assertInstanceOf(ResearchAction.class, buttons.get(0).getAction());
+        ResearchAction upgrade = Assertions.assertInstanceOf(ResearchAction.class, buttons.get(1).getAction());
+
+        Assertions.assertSame(shieldWall, tech.getResearchedType());
+        Assertions.assertEquals(TECH_COST, tech.getCost().getAmount(0));
+        Assertions.assertEquals(UPGRADE_COST, upgrade.getCost().getAmount(0), "the first level's cost");
+
+        ActionVerdict refusal = tech.findRefusal(issuer);
+
+        Assertions.assertNotNull(refusal);
+        Assertions.assertSame(ore, refusal.getResourceKind(), "the player cannot pay");
+
+        game.getSystem(EconomySystem.KEY).setAmount(player, ore, TECH_COST);
+
+        Assertions.assertNull(tech.findRefusal(issuer));
     }
 }

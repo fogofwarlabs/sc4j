@@ -1,0 +1,14 @@
+plugins {
+    id 'java-library'
+    // The Beacon.Link session and community part played by hand (beaconlink.api.community: RecordingBeaconLink, RecordingCommunitySession)
+    // that the tests of the channel chat, of the launcher and of the community screens of the engine and the mods share.
+    id 'java-test-fixtures'
+    id 'org.fogofwarlabs.sc4j.java'
+}
+
+// The Beacon.Link interfaces that the launcher, the runtime and a mod share: Beacon.Link and its sessions, rooms, participant channels and
+// the overlay, the Beacon.Link game network and room directory over them, and the community (presence, channels, whispers). The Beacon.Link
+// client (sc4j-beaconlink) implements them. No simulation.
+dependencies {
+    api project(':sc4j-net')
+}

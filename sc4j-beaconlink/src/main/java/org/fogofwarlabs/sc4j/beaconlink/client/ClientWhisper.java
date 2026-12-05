@@ -1,9 +1,9 @@
 package org.fogofwarlabs.sc4j.beaconlink.client;
 
+import org.fogofwarlabs.sc4j.beaconlink.api.community.Whisper;
+import org.fogofwarlabs.sc4j.beaconlink.api.community.WhisperResult;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.message.NodeEndpoint;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.message.SealedMessage;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.community.Whisper;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.community.WhisperResult;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -24,8 +24,8 @@ final class ClientWhisper {
     static final class Copy {
         private final @NotNull SealedMessage message;
         private final @NotNull List<@NotNull NodeEndpoint> homePeers;
-        private final @NotNull Set<@NotNull NodeEndpoint> refusals;
 
+        private final @NotNull Set<@NotNull NodeEndpoint> refusals;
         private boolean delivered;
 
         /**
@@ -37,8 +37,8 @@ final class ClientWhisper {
         Copy(@NotNull SealedMessage message, @NotNull List<@NotNull NodeEndpoint> homePeers) {
             this.message   = message;
             this.homePeers = List.copyOf(homePeers);
-            this.refusals  = new LinkedHashSet<>();
 
+            this.refusals  = new LinkedHashSet<>();
             this.delivered = false;
         }
 
@@ -63,11 +63,13 @@ final class ClientWhisper {
 
     private final @NotNull Whisper whisper;
     private final @NotNull List<@NotNull Copy> copies;
+
     private final @NotNull Map<@NotNull Long, @NotNull Request> requests;
 
     private int sendsLeft;
     private long nextSendMillis;
     private boolean exhausted;
+
     private @Nullable WhisperResult result;
     private boolean reported;
 
@@ -80,9 +82,8 @@ final class ClientWhisper {
      * @param nowMillis the protocol clock time
      */
     ClientWhisper(@NotNull Whisper whisper, @NotNull List<@NotNull Copy> copies, int attempts, long nowMillis) {
-        this.whisper  = whisper;
-        this.copies   = new ArrayList<>();
-        this.requests = new LinkedHashMap<>();
+        this.whisper = whisper;
+        this.copies  = new ArrayList<>();
 
         for (Copy copy : copies) {
             if (!copy.homePeers.isEmpty()) {
@@ -90,11 +91,14 @@ final class ClientWhisper {
             }
         }
 
+        this.requests = new LinkedHashMap<>();
+
         this.sendsLeft      = attempts;
         this.nextSendMillis = nowMillis;
         this.exhausted      = false;
-        this.result         = this.copies.isEmpty() ? WhisperResult.NOT_ONLINE : null;
-        this.reported       = false;
+
+        this.result   = this.copies.isEmpty() ? WhisperResult.NOT_ONLINE : null;
+        this.reported = false;
     }
 
     /**
@@ -174,7 +178,7 @@ final class ClientWhisper {
 
             for (NodeEndpoint homePeer : copy.homePeers) {
                 if (!copy.refusals.contains(homePeer)) {
-                    long number = client.sendDirect(copy.message, homePeer.getAddress());
+                    long number = client.getRequests().sendDirect(copy.message, homePeer.getAddress());
 
                     this.requests.put(number, new Request(copy, homePeer));
                 }

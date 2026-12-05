@@ -2,13 +2,13 @@ package org.fogofwarlabs.sc4j.beaconlink.channel;
 
 import org.fogofwarlabs.sc4j.beaconlink.protocol.wire.WireReader;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.wire.WireWriter;
-import org.fogofwarlabs.sc4j.engine.net.lobby.JoinRefusal;
+import org.fogofwarlabs.sc4j.net.discovery.JoinRefusal;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
  * Refuses an offer to join a room: the host does not hold the room, or its join check failed with a {@link JoinRefusal} (another engine
- * version, another mod identity, a full room). It repeats the initiator's receive number, so that the initiator knows which offer is refused.
+ * version, another session identity, a full room). It repeats the initiator's receive number, so that the initiator knows which offer is refused.
  * The refusal goes back through the node the offer came through.
  * <p>
  * Fields after the sender's connection: the initiator's receive number (eight bytes) and the reason (one byte): {@code 0} for a room the host does

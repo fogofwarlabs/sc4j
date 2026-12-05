@@ -88,9 +88,9 @@ allprojects {
 
 // Engine simulation determinism check: the simulation packages of the engine core and simulation modules use no source of
 // nondeterminism. Comments, string and character literals are blanked first, so only code is checked. "check" (and so "build") runs it.
-def simulationPackages = ['random', 'math', 'game', 'entity', 'state', 'animation', 'content', 'hook', 'movement', 'path', 'collision',
-                          'spatial', 'visibility', 'combat', 'economy', 'production', 'order', 'player', 'lifecycle', 'command', 'controller',
-                          'trigger', 'computer', 'terrain', 'map', 'projectile', 'lockstep', 'replay', 'save']
+def simulationPackages = ['random', 'math', 'pool', 'game', 'entity', 'column', 'state', 'animation', 'content', 'hook', 'movement', 'path', 'collision',
+                          'spatial', 'visibility', 'combat', 'economy', 'production', 'order', 'player', 'lifecycle', 'command', 'simulation',
+                          'trigger', 'computer', 'terrain', 'map', 'projectile', 'lockstep', 'replay', 'save', 'rules', 'action']
 def commentsAndLiterals = java.util.regex.Pattern.compile($/(?s)""".*?"""|/\*.*?\*/|//[^\n]*|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'/$)
 def forbiddenSimulationApis = [
     'Math.random'                 : ~/\b(Strict)?Math\s*\.\s*random\b/,
@@ -146,11 +146,15 @@ configure([project(':sc4j-engine-core'), project(':sc4j-engine-sim')]) { module 
 // Public API list (docs/api-policy.md): the API of an engine module is every public or protected class, constructor,
 // method and field of its main classes outside the internal elements: the packages and classes annotated ApiStatus.Internal, which stay
 // public for the engine's own modules and the runtime. apiDump writes it with the JDK's javap to api/<module>.api
-// (checked in); apiCheck, which "check" (and so "build") runs, fails when the compiled classes differ from that file. The base and the
-// manifest are listed too: mods compile against them through the engine. The catalog is the part of the mod API that a mod declares itself;
-// the translation contract is what the engine's mod context gives.
-def apiModules = ['sc4j-base', 'sc4j-mod-manifest', 'sc4j-engine-core', 'sc4j-engine-sim', 'sc4j-engine-net', 'sc4j-engine-client', 'sc4j-engine',
-                  'sc4j-catalog', 'sc4j-translate']
+// (checked in); apiCheck, which "check" (and so "build") runs, fails when the compiled classes differ from that file. The base, the install
+// layout and the manifest are listed too: mods compile against them through the engine. The catalog reaches mods through the engine's services;
+// the translation contract is what the engine's mod context gives. The network layer, the Beacon.Link interfaces and the channel chat reach mods
+// through the engine's network modules. Port mapping and the runtime link are published for the launcher, the runtime and the node, and are
+// listed as well.
+def apiModules = ['sc4j-base', 'sc4j-install', 'sc4j-mod-manifest', 'sc4j-engine-core', 'sc4j-net', 'sc4j-net-nat', 'sc4j-runtime-link',
+                  'sc4j-beaconlink-api', 'sc4j-beaconlink-chat', 'sc4j-engine-asset', 'sc4j-engine-sim', 'sc4j-engine-net', 'sc4j-engine-client',
+                  'sc4j-engine-client-lwjgl', 'sc4j-engine-client-ffmpeg',
+                  'sc4j-engine', 'sc4j-catalog', 'sc4j-translate']
 def apiToolMainClass = 'org.fogofwarlabs.sc4j.tools.api.ApiTool'
 def createApiToolConfiguration = { module ->
     def configuration = module.configurations.create('apiTool') {
@@ -163,7 +167,8 @@ def createApiToolConfiguration = { module ->
 
 // The modules whose test fixtures are published (the testFixtures variants of their component), with the API listing
 // api/<module>-test-fixtures.api of the tasks testFixturesApiDump and testFixturesApiCheck; check also builds their Javadoc.
-def publishedTestFixtureModules = ['sc4j-mod-manifest', 'sc4j-engine-net', 'sc4j-beaconlink-protocol', 'sc4j-beaconlink']
+def publishedTestFixtureModules = ['sc4j-install', 'sc4j-mod-manifest', 'sc4j-net', 'sc4j-net-nat', 'sc4j-beaconlink-api', 'sc4j-engine',
+                                   'sc4j-beaconlink-protocol', 'sc4j-beaconlink']
 // The listing file suffix, the task names and the report of each listed source set.
 def apiListings = [
     main        : [suffix: '', dump: 'apiDump', check: 'apiCheck', report: 'api-check'],
@@ -221,6 +226,31 @@ configure((apiModules + publishedTestFixtureModules).unique().collect { name -> 
                 dependsOn 'testFixturesJavadoc'
             }
         }
+    }
+}
+
+// The mod API packages: the root packages (org.fogofwarlabs.sc4j.<root>) of the API modules above, which mods compile against. The mod
+// class loader of sc4j-engine (engine.mod.host.ModClassLoader) takes them from the resource mod-api-packages.txt and loads them only
+// from the runtime, so a mod jar that ships a class of one of them cannot shadow it.
+def modApiPackages = apiModules.collectMany { name ->
+    def packageRoot = file(name + '/src/main/java/org/fogofwarlabs/sc4j')
+    (packageRoot.listFiles() ?: []).findAll { folder -> folder.isDirectory() }.collect { folder -> 'org.fogofwarlabs.sc4j.' + folder.name + '.' }
+}.unique().sort()
+project(':sc4j-engine') { module ->
+    def modApiResources = module.layout.buildDirectory.dir('generated/mod-api-packages')
+    def writeModApiPackages = module.tasks.register('writeModApiPackages') {
+        description = 'Writes the mod API packages into the resources of the engine module (mod-api-packages.txt of ModClassLoader).'
+        inputs.property('modApiPackages', modApiPackages)
+        outputs.dir(modApiResources)
+        doLast {
+            def folder = modApiResources.get().dir('org/fogofwarlabs/sc4j/engine/mod/host').asFile
+            modApiResources.get().asFile.deleteDir()
+            folder.mkdirs()
+            new File(folder, 'mod-api-packages.txt').setText(modApiPackages.collect { prefix -> prefix + '\n' }.join(''), 'UTF-8')
+        }
+    }
+    module.plugins.withId('java-library') {
+        module.sourceSets.main.resources.srcDir(writeModApiPackages)
     }
 }
 
@@ -707,24 +737,42 @@ tasks.register('distribution', Zip) {
 
 // The modules published to Maven Central as org.fogofwarlabs.sc4j:<module>:<version>, with their POM descriptions.
 def publishedModules = [
-    'sc4j-base'               : 'Generic base of the SC4J engine and its mods: exceptions, logging, binary and JSON helpers and small utilities.',
-    'sc4j-mod-manifest'       : 'SC4J mod manifest (sc4j-mod.json), its settings schema and the settings value files.',
-    'sc4j-engine-core'        : 'SC4J engine core: fixed-point math, the map grid, terrain, players, the state hash, content identities and ' +
-                                'resource models.',
-    'sc4j-engine-sim'         : 'SC4J engine simulation: games, units, default systems, content, orders, commands, computer players, triggers, ' +
-                                'maps, lockstep, replays and saves.',
-    'sc4j-engine-net'         : 'SC4J engine network layer: datagram links, the lockstep transport, LAN room discovery and the network lobby.',
-    'sc4j-engine-client'      : 'SC4J engine client framework: runtime host, scenes, input, renderer, text, HUD, dialogs, world view and audio.',
-    'sc4j-engine'             : 'SC4J engine that mods compile against: the mod API and the client application over the engine modules.',
-    'sc4j-beaconlink-protocol': 'Beacon.Link wire protocol of SC4J: identities, the wire reader and writer, signed rooms and messages.',
-    'sc4j-beaconlink-peer'    : 'Beacon.Link peer library of SC4J: the node roles that the launcher, the runtime and the node program run.',
-    'sc4j-beaconlink'         : 'Beacon.Link client of SC4J: node sessions, rooms, participant channels and the overlay that a mod plays over.',
-    'sc4j-catalog'            : 'SC4J catalog reader: GitHub releases, release versions, the check for a newer release and the mod catalog.',
-    'sc4j-launcher-link'      : 'SC4J launcher link: the local channel between the launcher and the runtimes it starts, with named services.',
-    'sc4j-translate'          : 'SC4J translation contract: the translator of texts shown to the player, its requests and its answers.',
-    'sc4j-translate-service'  : 'SC4J translation service: model presets and their download, the NLLB preset over CTranslate2, the worker with ' +
-                                'its batches and cache and the service on the launcher link.',
-    'sc4j-runtime'            : 'SC4J runtime: reads a mod jar, loads the mod in its own class loader and runs it in a window or headless.'
+    'sc4j-base'                : 'Generic base of the SC4J engine and its mods: exceptions, logging, binary and JSON helpers, the session identity ' +
+                                 'and small utilities.',
+    'sc4j-install'             : 'SC4J install layout: the programs, the mods, the user data, the files of each owner and the installation ' +
+                                 'records of the computer.',
+    'sc4j-mod-manifest'        : 'SC4J mod manifest (sc4j-mod.json), its settings schema and the settings value files.',
+    'sc4j-engine-core'         : 'SC4J engine core: fixed-point math, players and player sets.',
+    'sc4j-engine-asset'        : 'SC4J engine assets: resource models of pictures, sounds and text, the typed resource provider and the ' +
+                                 'standard data pack.',
+    'sc4j-engine-sim'          : 'SC4J engine simulation: games, units, player relations and outcome, default systems, state hash and snapshots, ' +
+                                 'terrain, map grid, content, orders, commands, computer players, triggers, content packs, maps, lockstep, replays ' +
+                                 'and saves.',
+    'sc4j-net'                 : 'SC4J network layer: datagram links and ports, the local network, the reliable stream, the transfer of ' +
+                                 'payloads and the room directory.',
+    'sc4j-net-nat'             : 'SC4J port mapping (PCP, NAT-PMP, UPnP IGD) and the read-only inbound firewall check.',
+    'sc4j-engine-net'          : 'SC4J engine network game layer: the lockstep transport, the room model and lobby, and the headless network ' +
+                                 'game.',
+    'sc4j-engine-client'       : 'SC4J engine client framework: platform contracts, headless platform, render API, scenes, input, text, HUD, ' +
+                                 'dialogs, world view and audio.',
+    'sc4j-engine-client-lwjgl' : 'SC4J engine client platform on LWJGL: GLFW windows and input, the OpenGL graphics device, OpenAL audio and ' +
+                                 'Ogg Vorbis decoding.',
+    'sc4j-engine-client-ffmpeg': 'SC4J engine client video decoder on FFmpeg: WebM clips with alpha planes and audio tracks.',
+    'sc4j-engine'              : 'SC4J engine that mods compile against: the mod API and the client application over the engine modules.',
+    'sc4j-beaconlink-protocol' : 'Beacon.Link wire protocol of SC4J: identities, the wire reader and writer, signed rooms and messages.',
+    'sc4j-beaconlink-peer'     : 'Beacon.Link peer library of SC4J: the node roles that the launcher, the runtime and the node program run.',
+    'sc4j-beaconlink-api'      : 'Beacon.Link interfaces of SC4J: sessions, rooms, participant channels, the overlay network and the community.',
+    'sc4j-beaconlink-chat'     : 'Beacon.Link channel chat of SC4J: the chat presenter and the community texts by translation key.',
+    'sc4j-beaconlink'          : 'Beacon.Link client of SC4J: node sessions, rooms, participant channels and the overlay that a mod plays over.',
+    'sc4j-catalog'             : 'SC4J catalog reader: GitHub releases, release versions, the check for a newer release and the mod catalog.',
+    'sc4j-runtime-link'        : 'SC4J runtime link: the runtime command line and exit codes, and the local channel between the launcher and ' +
+                                 'the runtimes it starts, with named services.',
+    'sc4j-translate'           : 'SC4J translation contract: the translator of texts shown to the player, its requests and its answers.',
+    'sc4j-translate-link'      : 'SC4J translation on the launcher link: the launcher\'s translation service for its runtimes and the runtime\'s ' +
+                                 'translator that sends to it.',
+    'sc4j-translate-service'   : 'SC4J translation service: model presets and their download, the NLLB preset over CTranslate2, the worker with ' +
+                                 'its batches and cache.',
+    'sc4j-runtime'             : 'SC4J runtime: reads a mod jar, loads the mod in its own class loader and runs its client in a window or a headless task.'
 ]
 // Inside this build the coordinates of the published modules (as the mod plugin names them) resolve to their projects.
 allprojects {

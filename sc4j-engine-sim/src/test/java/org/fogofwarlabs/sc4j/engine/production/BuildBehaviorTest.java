@@ -1,168 +1,373 @@
 package org.fogofwarlabs.sc4j.engine.production;
 
+import org.fogofwarlabs.sc4j.engine.action.ActionRequest;
+import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
+import org.fogofwarlabs.sc4j.engine.action.PlayerActions;
+import org.fogofwarlabs.sc4j.engine.combat.CombatSystem;
 import org.fogofwarlabs.sc4j.engine.combat.StandardCombatSystem;
-import org.fogofwarlabs.sc4j.engine.content.definition.MotionProfileDefinition;
-import org.fogofwarlabs.sc4j.engine.content.definition.OrderDefinition;
-import org.fogofwarlabs.sc4j.engine.content.definition.UnitDefinition;
-import org.fogofwarlabs.sc4j.engine.content.definition.UnitTrait;
+import org.fogofwarlabs.sc4j.engine.content.definition.*;
 import org.fogofwarlabs.sc4j.engine.content.economy.ResourceCost;
-import org.fogofwarlabs.sc4j.engine.content.economy.ResourceKind;
-import org.fogofwarlabs.sc4j.engine.content.faction.Faction;
-import org.fogofwarlabs.sc4j.engine.content.faction.FactionDefinition;
-import org.fogofwarlabs.sc4j.engine.content.table.PlayerProgressTable;
-import org.fogofwarlabs.sc4j.engine.content.type.MotionProfile;
-import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
-import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
+import org.fogofwarlabs.sc4j.engine.content.economy.TypeAmounts;
+import org.fogofwarlabs.sc4j.engine.content.type.*;
+import org.fogofwarlabs.sc4j.engine.content.value.CollisionShape;
+import org.fogofwarlabs.sc4j.engine.content.value.Footprint;
 import org.fogofwarlabs.sc4j.engine.economy.EconomySystem;
 import org.fogofwarlabs.sc4j.engine.economy.StandardEconomySystem;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
+import org.fogofwarlabs.sc4j.engine.entity.UnitLifecycleState;
 import org.fogofwarlabs.sc4j.engine.game.*;
-import org.fogofwarlabs.sc4j.engine.lifecycle.UnitAccountingUtils;
+import org.fogofwarlabs.sc4j.engine.lifecycle.RemovalCause;
+import org.fogofwarlabs.sc4j.engine.map.MapModel;
+import org.fogofwarlabs.sc4j.engine.map.grid.GridTopology;
+import org.fogofwarlabs.sc4j.engine.math.FixedPointUtils;
 import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
 import org.fogofwarlabs.sc4j.engine.movement.StandardMovementSystem;
 import org.fogofwarlabs.sc4j.engine.order.*;
 import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.engine.spatial.SpatialIndex;
 import org.fogofwarlabs.sc4j.engine.spatial.StandardSpatialIndex;
-import org.fogofwarlabs.sc4j.engine.spatial.TableUnitBounds;
-import org.fogofwarlabs.sc4j.engine.terrain.ArrayTerrainGrid;
+import org.fogofwarlabs.sc4j.engine.terrain.TerrainGrid;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
+import java.util.function.Function;
+
 /**
- * Tests the construction of the engine default production system with the build behavior in an engine-only game: the placement check on the
- * terrain and the units, a worker that walks to the site and places the building, the construction time with growing hit points and the
- * completed counts and supply, a cancelled construction refunding its share, and units changing their owner.
+ * Tests the construction of the engine default construction system with the build behavior in an engine-only game: the placement check on the
+ * terrain and the units, a builder that blocks its site only when it stays, the game's own placement rules and refusals, a worker that walks to
+ * the site and places the building, the build order a construction asks for, the construction time with growing hit points and the completed
+ * counts and supply, a cancelled construction refunding its share, units changing their owner, and a complete unit back under construction.
  */
 final class BuildBehaviorTest {
     private static final int UNIT_LIMIT = 8;
     private static final int ORDER_LIMIT = 8;
+
     private static final int TILE_SIZE = 32;
-    private static final int WALK_CELL_SIZE = 8;
     private static final int MAP_TILES = 16;
+
     private static final int FARM_COST = 100;
     private static final int FARM_TIME = 30;
     private static final int FARM_SUPPLY = 8;
     private static final int FARM_HIT_POINTS = 100;
+    private static final int FARM_TILES = 2;
+
     private static final int REFUND_PERCENT = 75;
     private static final int START_PERCENT = 10;
+
     private static final int FRAME_LIMIT = 600;
+    private static final int WORKER_SITE_X = 160;
+    private static final int WORKER_SITE_Y = 64;
 
-    private final @NotNull ResourceKind gold;
-    private final @NotNull Faction humans;
-    private final @NotNull MotionProfile walker;
-    private final @NotNull OrderType idle;
-    private final @NotNull OrderType build;
-    private final @NotNull UnitType hall;
-    private final @NotNull UnitType farm;
-    private final @NotNull UnitType peasant;
-    private final @NotNull TableUnitBounds bounds;
-    private final @NotNull ArrayTerrainGrid terrain;
+    /**
+     * The refusal of the placement rules of a test game.
+     */
+    private static final @NotNull PlacementVerdict TOO_CLOSE = PlacementVerdict.ofRefusal("test:too-close");
 
-    BuildBehaviorTest() {
-        this.gold    = new ResourceKind("gold");
-        this.humans  = new Faction("humans");
-        this.walker  = new MotionProfile("walker");
-        this.idle    = new OrderType("idle");
-        this.build   = new OrderType("build");
-        this.hall    = new UnitType("hall");
-        this.farm    = new UnitType("farm");
-        this.peasant = new UnitType("peasant");
-        this.bounds  = new TableUnitBounds();
-        this.terrain = new ArrayTerrainGrid(TILE_SIZE, WALK_CELL_SIZE, MAP_TILES, MAP_TILES);
+    /**
+     * Places buildings by the standard rules but refuses every site for a reason of the game's own.
+     */
+    private static final class RefusingRules implements PlacementRules {
+        private final @NotNull PlacementRules standard;
 
-        for (int tileY = 0; tileY < MAP_TILES; tileY++) {
-            for (int tileX = 0; tileX < MAP_TILES; tileX++) {
-                this.terrain.setBuildable(tileX, tileY, tileX < MAP_TILES / 2);
-            }
+        private RefusingRules(@NotNull Game game) {
+            this.standard = new StandardPlacementRules(game);
         }
 
-        for (int walkY = 0; walkY < this.terrain.getWalkHeight(); walkY++) {
-            for (int walkX = 0; walkX < this.terrain.getWalkWidth(); walkX++) {
-                this.terrain.setWalkable(walkX, walkY, true);
-            }
+        @Override
+        public int getFootprintWidth(@NotNull UnitType type) {
+            return this.standard.getFootprintWidth(type);
+        }
+
+        @Override
+        public int getFootprintHeight(@NotNull UnitType type) {
+            return this.standard.getFootprintHeight(type);
+        }
+
+        @Override
+        public int getSiteStep(@NotNull UnitType type) {
+            return this.standard.getSiteStep(type);
+        }
+
+        @Override
+        public boolean isPlacementBlocker(@NotNull Unit unit) {
+            return this.standard.isPlacementBlocker(unit);
+        }
+
+        @Override
+        public @Nullable GridTopology findSiteGrid() {
+            return this.standard.findSiteGrid();
+        }
+
+        @Override
+        public @NotNull PlacementVerdict checkSite(@Nullable Unit builder, @NotNull UnitType type, int x, int y, @Nullable Player viewer) {
+            return TOO_CLOSE;
+        }
+
+        @Override
+        public @NotNull PlacementVerdict checkCell(@Nullable Unit builder, @NotNull UnitType type, int x, int y, int column, int row,
+                                                   @Nullable Player viewer) {
+            return TOO_CLOSE;
         }
     }
 
+    private final @NotNull ResourceKind gold;
+    private final @NotNull Faction humans;
+    private final @NotNull CapacityKind supply;
+    private final @NotNull MotionProfile walker;
+    private final @NotNull OrderType idle;
+    private final @NotNull OrderType build;
+    private final @NotNull OrderType warp;
+    private final @NotNull UnitType hall;
+    private final @NotNull UnitType farm;
+    private final @NotNull UnitType peasant;
+
+    private final @NotNull MapModel map;
+
+    BuildBehaviorTest() {
+        this.gold    = new ResourceKind(ContentId.of("test", "gold"));
+        this.humans  = new Faction(ContentId.of("test", "humans"));
+        this.supply  = new CapacityKind(ContentId.of("test", "supply"));
+        this.walker  = new MotionProfile(ContentId.of("test", "walker"));
+        this.idle    = new OrderType(ContentId.of("test", "idle"));
+        this.build   = new OrderType(ContentId.of("test", "build"));
+        this.warp    = new OrderType(ContentId.of("test", "warp"));
+        this.hall    = new UnitType(ContentId.of("test", "hall"));
+        this.farm    = new UnitType(ContentId.of("test", "farm"));
+        this.peasant = new UnitType(ContentId.of("test", "peasant"));
+
+        TerrainGrid terrain = SkirmishScenario.createOpenTerrain(MAP_TILES, MAP_TILES);
+
+        for (int tileY = 0; tileY < MAP_TILES; tileY++) {
+            for (int tileX = 0; tileX < MAP_TILES; tileX++) {
+                terrain.setBuildable(tileX, tileY, tileX < MAP_TILES / 2);
+            }
+        }
+
+        this.map = new MapModel.Builder("half-buildable", terrain).build();
+    }
+
     @Test
-    void can_place_should_check_the_terrain_and_the_buildings() {
+    void check_site_should_check_the_terrain_and_the_buildings() {
         Game game = this.createGame();
-        StandardProductionSystem production = (StandardProductionSystem) game.getProduction();
+        PlacementRules rules = game.getSystem(ConstructionSystem.KEY).getPlacementRules();
 
         this.createUnit(game, this.hall, 100, 100);
         this.createUnit(game, this.peasant, 200, 200);
 
-        Assertions.assertEquals(2 * TILE_SIZE, production.getFootprintWidth(this.farm));
-        Assertions.assertTrue(production.canPlace(this.farm, 200, 200));
-        Assertions.assertFalse(production.canPlace(this.farm, 110, 110));
-        Assertions.assertFalse(production.canPlace(this.farm, MAP_TILES / 2 * TILE_SIZE, 200));
-        Assertions.assertFalse(production.canPlace(this.farm, 10, 200));
+        Assertions.assertEquals(FARM_TILES * TILE_SIZE, rules.getFootprintWidth(this.farm));
+        Assertions.assertSame(PlacementVerdict.PLACEABLE, rules.checkSite(this.farm, 200, 200));
+        Assertions.assertSame(PlacementVerdict.BLOCKED, rules.checkSite(this.farm, 110, 110));
+        Assertions.assertSame(PlacementVerdict.NOT_BUILDABLE, rules.checkSite(this.farm, MAP_TILES / 2 * TILE_SIZE, 200));
+        Assertions.assertSame(PlacementVerdict.NOT_BUILDABLE, rules.checkSite(this.farm, 10, 200));
+    }
+
+    @Test
+    void the_builder_of_a_site_blocks_it_only_when_it_stays_where_it_stands() {
+        Game game = this.createGame();
+        PlacementRules rules = game.getSystem(ConstructionSystem.KEY).getPlacementRules();
+        Unit worker = this.createUnit(game, this.peasant, WORKER_SITE_X, WORKER_SITE_Y);
+        Unit hall = this.createUnit(game, this.hall, 100, 100);
+        GridTopology grid = rules.findSiteGrid();
+
+        game.getSystem(MovementSystem.KEY).requireMotionState().setImmovable(worker, true);
+
+        Assertions.assertNotNull(grid);
+
+        int column = grid.findColumn(worker.getPositionX(), worker.getPositionY());
+        int row = grid.findRow(worker.getPositionX(), worker.getPositionY());
+
+        Assertions.assertSame(PlacementVerdict.BLOCKED, rules.checkSite(this.farm, WORKER_SITE_X, WORKER_SITE_Y), "an immovable worker blocks");
+        Assertions.assertSame(PlacementVerdict.PLACEABLE, rules.checkSite(worker, this.farm, WORKER_SITE_X, WORKER_SITE_Y, null),
+                              "a worker goes to its own site");
+        Assertions.assertSame(PlacementVerdict.BLOCKED, rules.checkCell(this.farm, WORKER_SITE_X, WORKER_SITE_Y, column, row, null));
+        Assertions.assertSame(PlacementVerdict.PLACEABLE, rules.checkCell(worker, this.farm, WORKER_SITE_X, WORKER_SITE_Y, column, row, null));
+        Assertions.assertSame(PlacementVerdict.BLOCKED, rules.checkSite(hall, this.farm, 110, 110, null), "a building stays on its place");
+        Assertions.assertNull(rules.findAttachedFootprint(hall, this.farm), "the engine rules attach no footprint");
+    }
+
+    @Test
+    void the_construction_checks_sites_by_the_placement_rules_of_the_game() {
+        Game game = this.createGame(RefusingRules::new);
+        ConstructionSystem construction = game.getSystem(ConstructionSystem.KEY);
+        Unit worker = this.createUnit(game, this.peasant, 60, 60);
+
+        game.getSystem(EconomySystem.KEY).setAmount(game.getPlayer(0), this.gold, FARM_COST);
+
+        ActionVerdict verdict = construction.checkConstruction(worker, this.farm, 160, 200);
+
+        Assertions.assertInstanceOf(RefusingRules.class, construction.getPlacementRules());
+        Assertions.assertSame(ActionVerdict.Reason.INVALID_SITE, verdict.getReason());
+        Assertions.assertSame(TOO_CLOSE, verdict.getPlacement(), "the game's own refusal reaches the check");
+        Assertions.assertSame(ActionVerdict.ofSite(TOO_CLOSE), verdict);
+    }
+
+    @Test
+    void an_order_checks_the_site_only_when_the_construction_system_says_so() {
+        Game checking = this.createGame(RefusingRules::new, true);
+        Game arriving = this.createGame(RefusingRules::new, false);
+        ConstructionSystem checkingConstruction = checking.getSystem(ConstructionSystem.KEY);
+        ConstructionSystem arrivingConstruction = arriving.getSystem(ConstructionSystem.KEY);
+        Unit checkingWorker = this.createUnit(checking, this.peasant, 60, 60);
+        Unit arrivingWorker = this.createUnit(arriving, this.peasant, 60, 60);
+        ActionRequest checkingRequest = checking.getPlayerActions().getRequest(checking.getPlayer(0));
+        ActionRequest arrivingRequest = arriving.getPlayerActions().getRequest(arriving.getPlayer(0));
+
+        checking.getSystem(EconomySystem.KEY).setAmount(checking.getPlayer(0), this.gold, FARM_COST);
+        arriving.getSystem(EconomySystem.KEY).setAmount(arriving.getPlayer(0), this.gold, FARM_COST);
+
+        ActionVerdict refused = checkingConstruction.orderConstruction(checkingRequest, checkingWorker, this.farm, 160, 200);
+
+        Assertions.assertTrue(checkingConstruction.isSiteCheckedOnOrder());
+        Assertions.assertSame(TOO_CLOSE, refused.getPlacement());
+        Assertions.assertNull(checkingConstruction.getConstructionType(checkingWorker));
+        Assertions.assertFalse(arrivingConstruction.isSiteCheckedOnOrder());
+        Assertions.assertSame(ActionVerdict.ALLOWED, arrivingConstruction.orderConstruction(arrivingRequest, arrivingWorker, this.farm, 160, 200));
+        Assertions.assertSame(this.farm, arrivingConstruction.getConstructionType(arrivingWorker));
+    }
+
+    @Test
+    void check_cell_should_give_the_verdict_of_each_cell_of_the_footprint() {
+        Game game = this.createGame();
+        PlacementRules rules = game.getSystem(ConstructionSystem.KEY).getPlacementRules();
+        GridTopology grid = rules.findSiteGrid();
+        int siteX = MAP_TILES / 2 * TILE_SIZE;
+        int siteY = 200;
+        int lastBuildableColumn = MAP_TILES / 2 - 1;
+        int row = (siteY - FARM_TILES * TILE_SIZE / 2) / TILE_SIZE;
+
+        this.createUnit(game, this.hall, 100, 100);
+
+        Assertions.assertNotNull(grid);
+        Assertions.assertEquals(TILE_SIZE, grid.getCellWidth());
+        Assertions.assertSame(PlacementVerdict.PLACEABLE, rules.checkCell(this.farm, siteX, siteY, lastBuildableColumn, row, null));
+        Assertions.assertSame(PlacementVerdict.NOT_BUILDABLE, rules.checkCell(this.farm, siteX, siteY, lastBuildableColumn + 1, row, null));
+        Assertions.assertSame(PlacementVerdict.NOT_BUILDABLE, rules.checkSite(this.farm, siteX, siteY, null));
+        Assertions.assertSame(PlacementVerdict.BLOCKED, rules.checkSite(this.farm, 110, 110, game.getPlayer(0)), "the player sees the hall");
+        Assertions.assertSame(PlacementVerdict.NOT_BUILDABLE, rules.checkCell(this.farm, siteX, siteY, MAP_TILES, row, null), "a cell off the map");
     }
 
     @Test
     void workers_place_buildings_that_complete_after_their_build_time() {
         Game game = this.createGame();
+        CombatSystem combat = game.getSystem(CombatSystem.KEY);
+        OrderSystem orders = game.getSystem(OrderSystem.KEY);
+        Simulation simulation = new Simulation(game);
         Player player = game.getPlayer(0);
-        StandardProductionSystem production = (StandardProductionSystem) game.getProduction();
-        PlayerProgressTable progress = game.getContent().getProgress();
+        ConstructionSystem construction = game.getSystem(ConstructionSystem.KEY);
+        ActionRequest request = game.getPlayerActions().getRequest(player);
         Unit worker = this.createUnit(game, this.peasant, 60, 60);
 
-        game.getEconomy().setAmount(player, this.gold, FARM_COST);
+        Assertions.assertSame(this.gold, construction.orderConstruction(request, worker, this.farm, 160, 200).getResourceKind());
 
-        Assertions.assertTrue(production.orderConstruction(worker, this.farm, 160, 200, 0));
-        Assertions.assertSame(this.farm, production.getConstructionType(worker));
+        game.getSystem(EconomySystem.KEY).setAmount(player, this.gold, FARM_COST);
+
+        Assertions.assertSame(ActionVerdict.ALLOWED, construction.orderConstruction(request.getPreview(), worker, this.farm, 160, 200));
+        Assertions.assertNull(construction.getConstructionType(worker), "a preview only checks");
+        Assertions.assertSame(ActionVerdict.ALLOWED, construction.orderConstruction(request, worker, this.farm, 160, 200));
+        Assertions.assertSame(this.farm, construction.getConstructionType(worker));
 
         Unit building = null;
 
-        for (int frame = 0; frame < FRAME_LIMIT && building == null; frame++) {
-            game.getFrameRunner().runFrame();
+        for (int tick = 0; tick < FRAME_LIMIT && building == null; tick++) {
+            simulation.tick();
 
-            building = production.getConstructedBuilding(worker);
+            building = construction.getConstructedBuilding(worker);
         }
 
         Assertions.assertNotNull(building);
-        Assertions.assertTrue(production.isUnderConstruction(building));
-        Assertions.assertEquals(0, game.getEconomy().getAmount(player, this.gold));
-        Assertions.assertEquals(1, progress.getUnitCount(player, this.farm));
-        Assertions.assertEquals(0, progress.getCompletedUnitCount(player, this.farm));
-        Assertions.assertEquals(0, game.getEconomy().getSupplyProvided(player, this.humans));
-        Assertions.assertTrue(building.getHitPoints() < FARM_HIT_POINTS << StandardCombatSystem.FRACTION_BITS);
-        Assertions.assertEquals(-1, production.enqueueUnit(building, this.peasant));
-        Assertions.assertSame(this.build, worker.getOrderType());
+        Assertions.assertSame(UnitLifecycleState.UNDER_CONSTRUCTION, building.getLifecycleState());
+        Assertions.assertEquals(0, game.getSystem(EconomySystem.KEY).getAmount(player, this.gold));
+        Assertions.assertEquals(1, game.getContent().getPlayerTable(UnitType.KIND).get(PlayerProperties.UNIT_COUNT, player, this.farm));
+        Assertions.assertEquals(0, game.getContent().getPlayerTable(UnitType.KIND).get(PlayerProperties.COMPLETED_UNIT_COUNT, player, this.farm));
+        Assertions.assertEquals(0, game.getSystem(EconomySystem.KEY).getCapacityProvided(player, this.supply, this.humans));
+        Assertions.assertTrue(combat.getHitPoints(building) < FARM_HIT_POINTS << FixedPointUtils.FRACTION_BITS);
+        Assertions.assertSame(ActionVerdict.NOT_COMPLETE, game.getSystem(ProductionSystem.KEY).enqueueUnit(building, this.peasant));
+        Assertions.assertEquals(FARM_TIME, construction.getConstructionTotalTime(building));
+        Assertions.assertSame(this.build, orders.getOrderType(worker));
 
-        int hitPoints = building.getHitPoints();
+        int hitPoints = combat.getHitPoints(building);
 
-        this.runFrames(game, FARM_TIME);
+        this.runTicks(game, FARM_TIME);
 
-        Assertions.assertFalse(production.isUnderConstruction(building));
-        Assertions.assertTrue(building.getHitPoints() > hitPoints);
-        Assertions.assertEquals(1, progress.getCompletedUnitCount(player, this.farm));
-        Assertions.assertEquals(FARM_SUPPLY, game.getEconomy().getSupplyProvided(player, this.humans));
-        Assertions.assertSame(this.idle, worker.getOrderType());
-        Assertions.assertNull(production.getConstructionType(worker));
+        Assertions.assertSame(UnitLifecycleState.COMPLETE, building.getLifecycleState());
+        Assertions.assertTrue(combat.getHitPoints(building) > hitPoints);
+        Assertions.assertEquals(1, game.getContent().getPlayerTable(UnitType.KIND).get(PlayerProperties.COMPLETED_UNIT_COUNT, player, this.farm));
+        Assertions.assertEquals(FARM_SUPPLY, game.getSystem(EconomySystem.KEY).getCapacityProvided(player, this.supply, this.humans));
+        Assertions.assertSame(this.idle, orders.getOrderType(worker));
+        Assertions.assertNull(construction.getConstructionType(worker));
+    }
+
+    @Test
+    void a_construction_gives_the_worker_the_build_order_its_request_asks_for() {
+        Game game = this.createGame();
+        Player player = game.getPlayer(0);
+        PlayerActions actions = game.getPlayerActions();
+        ActionRequest request = actions.getRequest(player);
+        OrderSystem orders = game.getSystem(OrderSystem.KEY);
+        ConstructionSystem construction = game.getSystem(ConstructionSystem.KEY);
+        Simulation simulation = new Simulation(game);
+        Unit worker = this.createUnit(game, this.peasant, 60, 60);
+
+        game.getSystem(EconomySystem.KEY).setAmount(player, this.gold, FARM_COST);
+
+        Assertions.assertSame(ActionVerdict.UNSUPPORTED, actions.build(request, worker, this.farm, 160, 200, this.idle), "no build order");
+        Assertions.assertSame(this.idle, orders.getOrderType(worker));
+        Assertions.assertNull(construction.getConstructionType(worker));
+        Assertions.assertSame(ActionVerdict.ALLOWED, actions.build(request, worker, this.farm, 160, 200, this.build));
+        Assertions.assertSame(this.build, orders.getOrderType(worker), "the build order of the settings may be asked for");
+        Assertions.assertSame(ActionVerdict.ALLOWED, actions.build(request, worker, this.farm, 160, 200, this.warp));
+        Assertions.assertSame(this.warp, orders.getOrderType(worker));
+        Assertions.assertSame(this.farm, orders.findOrderOperand(worker));
+        Assertions.assertSame(this.farm, construction.getConstructionType(worker));
+
+        for (int tick = 0; tick < FRAME_LIMIT && orders.getOrderType(worker) == this.warp; tick++) {
+            simulation.tick();
+        }
+
+        Assertions.assertEquals(1, game.getContent().getPlayerTable(UnitType.KIND).get(PlayerProperties.UNIT_COUNT, player, this.farm));
+        Assertions.assertEquals(0, game.getSystem(EconomySystem.KEY).getAmount(player, this.gold));
+        Assertions.assertSame(this.idle, orders.getOrderType(worker), "the warp order leaves its building once it is placed");
+        Assertions.assertNull(construction.getConstructionType(worker));
     }
 
     @Test
     void cancelled_constructions_refund_their_share() {
         Game game = this.createGame();
         Player player = game.getPlayer(0);
-        StandardProductionSystem production = (StandardProductionSystem) game.getProduction();
+        ConstructionSystem construction = game.getSystem(ConstructionSystem.KEY);
         Unit worker = this.createUnit(game, this.peasant, 160, 160);
 
-        game.getEconomy().setAmount(player, this.gold, FARM_COST);
+        game.getSystem(EconomySystem.KEY).setAmount(player, this.gold, FARM_COST);
 
-        Assertions.assertFalse(production.isNearSite(worker, this.farm, 160, 240, 4));
-        Assertions.assertTrue(production.isNearSite(worker, this.farm, 160, 192, 4));
+        Assertions.assertFalse(construction.isNearSite(worker, this.farm, 160, 240, 4));
+        Assertions.assertTrue(construction.isNearSite(worker, this.farm, 160, 192, 4));
 
-        Unit building = production.placeBuilding(worker, this.farm, 160, 192, 0);
+        Unit building = construction.requireSteps().placeBuilding(worker, this.farm, 160, 192);
 
         Assertions.assertNotNull(building);
-        Assertions.assertNull(production.placeBuilding(worker, this.farm, 160, 192, 0));
-        Assertions.assertTrue(production.cancelConstruction(building, 0));
-        Assertions.assertFalse(game.getUnits().isAllocated(building.getIndex()));
-        Assertions.assertEquals(FARM_COST * REFUND_PERCENT / 100, game.getEconomy().getAmount(player, this.gold));
-        Assertions.assertEquals(0, game.getContent().getProgress().getUnitCount(player, this.farm));
+        Assertions.assertNull(construction.requireSteps().placeBuilding(worker, this.farm, 160, 192));
+        Assertions.assertTrue(construction.cancelConstruction(building));
+        Assertions.assertFalse(construction.cancelConstruction(building));
+        Assertions.assertFalse(game.getPool(Unit.KIND).isAllocated(building.getIndex()));
+        Assertions.assertEquals(FARM_COST * REFUND_PERCENT / 100, game.getSystem(EconomySystem.KEY).getAmount(player, this.gold));
+        Assertions.assertEquals(0, game.getContent().getPlayerTable(UnitType.KIND).get(PlayerProperties.UNIT_COUNT, player, this.farm));
+    }
+
+    @Test
+    void the_build_order_needs_the_steps_of_the_construction_system() {
+        Game game = this.createGame();
+        ConstructionSystem construction = game.getSystem(ConstructionSystem.KEY);
+        ConstructionSystem view = new NoConstruction();
+
+        Assertions.assertSame(construction, construction.findSteps());
+        Assertions.assertSame(construction, construction.requireSteps());
+        Assertions.assertFalse(construction.isSiteCheckedOnOrder());
+        Assertions.assertNull(view.findSteps());
+        Assertions.assertThrows(IllegalStateException.class, view::requireSteps);
+        Assertions.assertThrows(IllegalStateException.class, () -> new BuildBehavior(view, 0, false));
     }
 
     @Test
@@ -170,31 +375,56 @@ final class BuildBehaviorTest {
         Game game = this.createGame();
         Player first = game.getPlayer(0);
         Player second = game.getPlayer(1);
-        PlayerProgressTable progress = game.getContent().getProgress();
         Unit hallUnit = this.createUnit(game, this.hall, 100, 100);
 
-        UnitAccountingUtils.transferUnit(game, hallUnit, second, 0);
+        game.getUnitLifecycle().transfer(hallUnit, second);
 
         Assertions.assertSame(second, hallUnit.getOwner());
-        Assertions.assertEquals(0, progress.getUnitCount(first, this.hall));
-        Assertions.assertEquals(1, progress.getCompletedUnitCount(second, this.hall));
-        Assertions.assertEquals(0, game.getEconomy().getSupplyProvided(first, this.humans));
-        Assertions.assertEquals(FARM_SUPPLY, game.getEconomy().getSupplyProvided(second, this.humans));
+        Assertions.assertEquals(0, game.getContent().getPlayerTable(UnitType.KIND).get(PlayerProperties.UNIT_COUNT, first, this.hall));
+        Assertions.assertEquals(1, game.getContent().getPlayerTable(UnitType.KIND).get(PlayerProperties.COMPLETED_UNIT_COUNT, second, this.hall));
+        Assertions.assertEquals(0, game.getSystem(EconomySystem.KEY).getCapacityProvided(first, this.supply, this.humans));
+        Assertions.assertEquals(FARM_SUPPLY, game.getSystem(EconomySystem.KEY).getCapacityProvided(second, this.supply, this.humans));
 
-        UnitAccountingUtils.removeUnit(game, hallUnit, false);
+        game.getUnitLifecycle().remove(hallUnit, RemovalCause.REMOVED);
 
-        Assertions.assertEquals(0, progress.getUnitCount(second, this.hall));
-        Assertions.assertEquals(0, game.getEconomy().getSupplyProvided(second, this.humans));
+        Assertions.assertEquals(0, game.getContent().getPlayerTable(UnitType.KIND).get(PlayerProperties.UNIT_COUNT, second, this.hall));
+        Assertions.assertEquals(0, game.getSystem(EconomySystem.KEY).getCapacityProvided(second, this.supply, this.humans));
     }
 
-    private void runFrames(@NotNull Game game, int count) {
-        for (int frame = 0; frame < count; frame++) {
-            game.getFrameRunner().runFrame();
+    @Test
+    void a_complete_unit_back_under_construction_provides_nothing_until_it_is_built_again() {
+        Game game = this.createGame();
+        Player player = game.getPlayer(0);
+        ConstructionSystem construction = game.getSystem(ConstructionSystem.KEY);
+        EconomySystem economy = game.getSystem(EconomySystem.KEY);
+        Unit farmUnit = this.createUnit(game, this.farm, 160, 192);
+
+        Assertions.assertEquals(FARM_SUPPLY, economy.getCapacityProvided(player, this.supply, this.humans));
+
+        game.getUnitLifecycle().restartConstruction(farmUnit);
+
+        Assertions.assertFalse(farmUnit.isComplete());
+        Assertions.assertEquals(FARM_TIME, construction.getConstructionRemainingTime(farmUnit));
+        Assertions.assertEquals(0, economy.getCapacityProvided(player, this.supply, this.humans));
+        Assertions.assertEquals(0, game.getContent().getPlayerTable(UnitType.KIND).get(PlayerProperties.COMPLETED_UNIT_COUNT, player, this.farm));
+
+        this.runTicks(game, FARM_TIME);
+
+        Assertions.assertTrue(farmUnit.isComplete());
+        Assertions.assertEquals(FARM_SUPPLY, economy.getCapacityProvided(player, this.supply, this.humans));
+        Assertions.assertEquals(1, game.getContent().getPlayerTable(UnitType.KIND).get(PlayerProperties.COMPLETED_UNIT_COUNT, player, this.farm));
+    }
+
+    private void runTicks(@NotNull Game game, int count) {
+        Simulation simulation = new Simulation(game);
+
+        for (int tick = 0; tick < count; tick++) {
+            simulation.tick();
         }
     }
 
     private @NotNull Unit createUnit(@NotNull Game game, @NotNull UnitType type, int x, int y) {
-        Unit unit = ((StandardProductionSystem) game.getProduction()).createUnit(game.getPlayer(0), type, x, y, 0);
+        Unit unit = SkirmishScenario.spawnUnit(game, game.getPlayer(0), type, x, y);
 
         Assertions.assertNotNull(unit);
 
@@ -202,53 +432,72 @@ final class BuildBehaviorTest {
     }
 
     private @NotNull Game createGame() {
+        return this.createGame(StandardPlacementRules::new);
+    }
+
+    private @NotNull Game createGame(@NotNull Function<@NotNull Game, @NotNull PlacementRules> placementRulesFactory) {
+        return this.createGame(placementRulesFactory, false);
+    }
+
+    private @NotNull Game createGame(@NotNull Function<@NotNull Game, @NotNull PlacementRules> placementRulesFactory, boolean siteCheckedOnOrder) {
         GameDefinition.Builder builder = new GameDefinition.Builder()
-                .setLimits(new EngineLimits.Builder().setUnits(UNIT_LIMIT).setOrders(ORDER_LIMIT).build())
-                .useSystem(TableUnitBounds.KEY, context -> this.bounds)
-                .useSystem(SpatialIndex.KEY, context -> new StandardSpatialIndex(this.bounds, 2 * TILE_SIZE + 1, 2 * TILE_SIZE + 1))
+                .setPoolCapacity(Unit.KIND, UNIT_LIMIT)
+                .setPoolCapacity(StandardOrderSystem.QUEUED_ORDERS, ORDER_LIMIT)
+                .setMaps(setup -> this.map)
+                .useSystem(SpatialIndex.KEY, context -> new StandardSpatialIndex())
                 .useSystem(MovementSystem.KEY, context -> new StandardMovementSystem(SkirmishScenario.MOTION_MODEL))
                 .useSystem(EconomySystem.KEY, context -> new StandardEconomySystem())
-                .useSystem(ProductionSystem.KEY, context -> new StandardProductionSystem.Builder(SkirmishScenario.QUEUE_CAPACITY)
-                        .setTerrain(this.terrain)
+                .useSystem(CombatSystem.KEY, context -> new StandardCombatSystem())
+                .useSystem(ProductionSystem.KEY, context -> new StandardProductionSystem.Builder(SkirmishScenario.QUEUE_CAPACITY).build())
+                .useSystem(ConstructionSystem.KEY, context -> new StandardConstructionSystem.Builder()
                         .setBuildOrder(this.build)
+                        .addBuildOrder(this.warp)
+                        .setSiteCheckedOnOrder(siteCheckedOnOrder)
                         .setConstructionRefundPercent(REFUND_PERCENT)
                         .setConstructionStartPercent(START_PERCENT)
+                        .setPlacementRulesFactory(placementRulesFactory)
                         .build())
                 .useSystem(OrderSystem.KEY, context -> new StandardOrderSystem(this::registerBehaviors))
-                .addFramePhase(OrderSystem.KEY, orders -> (StandardOrderSystem) orders)
-                .addFramePhase(ProductionSystem.KEY, production -> (StandardProductionSystem) production)
-                .addFramePhase(MovementSystem.KEY, movement -> (StandardMovementSystem) movement);
+                .addTickPhase(OrderSystem.KEY)
+                .addTickPhase(ConstructionSystem.KEY)
+                .addTickPhase(ProductionSystem.KEY)
+                .addTickPhase(MovementSystem.KEY);
 
-        StandardProductionSystem.addColumns(builder, SkirmishScenario.QUEUE_CAPACITY);
-        builder.getContent().getResourceKinds().register(this.gold);
-        builder.getContent().getFactions().register(this.humans, new FactionDefinition.Builder().build());
-        builder.getContent().getOrderTypes().register(this.idle, new OrderDefinition.Builder().build());
-        builder.getContent().getOrderTypes().register(this.build, new OrderDefinition.Builder().build());
-        builder.getContent().getMotionProfiles().register(this.walker, new MotionProfileDefinition.Builder().setTopSpeed(512)
-                                                                                                            .setAcceleration(64)
-                                                                                                            .setStoppingDistance(2048)
-                                                                                                            .setTurnRate(40)
-                                                                                                            .build());
-        builder.getContent().getUnitTypes().register(this.hall, this.createBox(16).setFaction(this.humans)
-                                                                    .addTrait(UnitTrait.BUILDING)
-                                                                    .setHitPoints(500)
-                                                                    .setSupplyProvided(FARM_SUPPLY)
-                                                                    .build());
-        builder.getContent().getUnitTypes().register(this.farm, this.createBox(TILE_SIZE - 1).setFaction(this.humans)
-                                                                    .addTrait(UnitTrait.BUILDING)
-                                                                    .setHitPoints(FARM_HIT_POINTS)
-                                                                    .setCost(ResourceCost.of(this.gold, FARM_COST))
-                                                                    .setBuildTime(FARM_TIME)
-                                                                    .setSupplyProvided(FARM_SUPPLY)
-                                                                    .setPlacementWidth(2 * TILE_SIZE)
-                                                                    .setPlacementHeight(2 * TILE_SIZE)
-                                                                    .build());
-        builder.getContent().getUnitTypes().register(this.peasant, this.createBox(4).setFaction(this.humans)
-                                                                       .addTrait(UnitTrait.WORKER)
-                                                                       .setMotionProfile(this.walker)
-                                                                       .setHitPoints(10)
-                                                                       .setIdleOrder(ControllerKind.HUMAN, this.idle)
-                                                                       .build());
+        builder.getContent().register(this.gold);
+        builder.getContent().register(this.humans);
+        builder.getContent().register(this.supply,
+                                      new TypeDefinition.Builder<>(CapacityKind.KIND).set(CapacityKindProperties.PER_FACTION, true).build());
+        builder.getContent().register(this.idle);
+        builder.getContent().register(this.build);
+        builder.getContent().register(this.warp);
+        builder.getContent().register(this.walker,
+                                      new TypeDefinition.Builder<>(MotionProfile.KIND).set(MotionProperties.TOP_SPEED, 512)
+                                                                                      .set(MotionProperties.ACCELERATION, 64)
+                                                                                      .set(MotionProperties.STOPPING_DISTANCE, 2048)
+                                                                                      .set(MotionProperties.TURN_RATE, 40)
+                                                                                      .build());
+        builder.getContent().register(this.hall,
+                                      this.createBox(16).set(UnitProperties.FACTION, this.humans)
+                                          .add(UnitProperties.TAGS, UnitTag.STRUCTURE)
+                                          .set(UnitProperties.HIT_POINTS, 500)
+                                          .set(UnitProperties.CAPACITY_PROVIDED, TypeAmounts.of(this.supply, FARM_SUPPLY))
+                                          .build());
+        builder.getContent().register(this.farm,
+                                      this.createBox(TILE_SIZE - 1).set(UnitProperties.FACTION, this.humans)
+                                          .add(UnitProperties.TAGS, UnitTag.STRUCTURE)
+                                          .set(UnitProperties.HIT_POINTS, FARM_HIT_POINTS)
+                                          .set(UnitProperties.COST, ResourceCost.of(this.gold, FARM_COST))
+                                          .set(UnitProperties.BUILD_TIME, FARM_TIME)
+                                          .set(UnitProperties.CAPACITY_PROVIDED, TypeAmounts.of(this.supply, FARM_SUPPLY))
+                                          .set(UnitProperties.FOOTPRINT, Footprint.of(FARM_TILES, FARM_TILES))
+                                          .build());
+        builder.getContent().register(this.peasant,
+                                      this.createBox(4).set(UnitProperties.FACTION, this.humans)
+                                          .add(UnitProperties.TAGS, UnitTag.WORKER)
+                                          .set(UnitProperties.MOTION_PROFILE, this.walker)
+                                          .set(UnitProperties.HIT_POINTS, 10)
+                                          .set(UnitProperties.IDLE_ORDER, this.idle)
+                                          .build());
 
         GameSetup setup = new GameSetup.Builder(new MapReference("empty", new byte[0])).addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
                                                                                        .addPlayer(new PlayerSlot(1, ControllerKind.HUMAN, 1, 1, null))
@@ -257,11 +506,12 @@ final class BuildBehaviorTest {
         return Game.create(builder.build(), setup);
     }
 
-    private @NotNull UnitDefinition.Builder createBox(int extent) {
-        return new UnitDefinition.Builder().setCollisionLeft(extent).setCollisionUp(extent).setCollisionRight(extent).setCollisionDown(extent);
+    private @NotNull TypeDefinition.Builder<UnitType> createBox(int extent) {
+        return new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.COLLISION, CollisionShape.box(extent));
     }
 
-    private void registerBehaviors(@NotNull Game game, @NotNull OrderRegistry<OrderBehavior<OrderContext, Unit>> behaviors) {
-        behaviors.register(this.build, new BuildBehavior((StandardProductionSystem) game.getProduction(), 4, true));
+    private void registerBehaviors(@NotNull Game game, @NotNull OrderRegistry<OrderBehavior<OrderContext>> behaviors) {
+        behaviors.register(this.build, new BuildBehavior(game.getSystem(ConstructionSystem.KEY), 4, true));
+        behaviors.register(this.warp, new BuildBehavior(game.getSystem(ConstructionSystem.KEY), 4, false));
     }
 }

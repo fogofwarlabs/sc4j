@@ -11,8 +11,8 @@
     {"id": 13, "kind": "combo-box", "x": 220, "y": 244, "width": 320, "height": 32},
     {"id": 7, "kind": "label", "x": 20, "y": 296, "width": 520, "height": 24, "text": "Win by destroying all enemy units."},
     {"id": 20, "kind": "button", "x": 220, "y": 352, "width": 150, "height": 44, "text": "Start", "align": "center",
-     "attributes": {"hotkey": "s", "default": "true"}},
+     "properties": {"hotkey": "s", "default": true}},
     {"id": 21, "kind": "button", "x": 390, "y": 352, "width": 150, "height": 44, "text": "Back", "align": "center",
-     "attributes": {"hotkey": "b", "cancel": "true"}}
+     "properties": {"hotkey": "b", "cancel": true}}
   ]}
 ]}

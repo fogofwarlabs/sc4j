@@ -7,13 +7,12 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Reports a problem of a mod's saved pre-run settings ({@code userdata/settings/<modId>.json}): a required value is
- * missing, a value fails its declarative checks, or the file cannot be read. The mod can be started once the settings
- * form has fixed it.
+ * Reports a problem of a mod's saved pre-run settings ({@code userdata/mods/<modId>/settings.json}): a required value is missing, a value fails its
+ * declarative checks, or the file cannot be read. The mod can be started once the settings form has fixed it.
  */
 public final class SettingsIssue implements ModIssue {
     private final @NotNull ValidationProblem problem;
-    private final @Nullable SettingDefinition definition;
+    private final @Nullable SettingDefinition<?> definition;
 
     /**
      * Creates a {@link SettingsIssue} instance.
@@ -21,7 +20,7 @@ public final class SettingsIssue implements ModIssue {
      * @param problem    the problem the settings schema or the settings value file reported
      * @param definition the setting the problem belongs to, or {@code null} for a problem of the whole file
      */
-    public SettingsIssue(@NotNull ValidationProblem problem, @Nullable SettingDefinition definition) {
+    public SettingsIssue(@NotNull ValidationProblem problem, @Nullable SettingDefinition<?> definition) {
         this.problem    = problem;
         this.definition = definition;
     }
@@ -44,7 +43,7 @@ public final class SettingsIssue implements ModIssue {
     /**
      * @return the setting the problem belongs to, or {@code null} for a problem of the whole file
      */
-    public @Nullable SettingDefinition getDefinition() {
+    public @Nullable SettingDefinition<?> getDefinition() {
         return this.definition;
     }
 

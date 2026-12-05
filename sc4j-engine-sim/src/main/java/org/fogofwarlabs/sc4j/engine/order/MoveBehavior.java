@@ -22,14 +22,14 @@ import org.jetbrains.annotations.Nullable;
  * <p>
  * Determinism contract: the behavior draws no random value and allocates nothing.
  */
-public final class MoveBehavior implements OrderBehavior<OrderContext, Unit> {
+public final class MoveBehavior implements OrderBehavior<OrderContext> {
     private final int arrivalDistance;
     private final @Nullable GroupArrival groupArrival;
 
     /**
      * Creates a {@link MoveBehavior} instance without group arrival.
      *
-     * @param arrivalDistance the distance in pixels from the target point within which the order ends, at least {@code 0}
+     * @param arrivalDistance the distance in world units from the target point within which the order ends, at least {@code 0}
      */
     public MoveBehavior(int arrivalDistance) {
         this(arrivalDistance, null);
@@ -38,7 +38,7 @@ public final class MoveBehavior implements OrderBehavior<OrderContext, Unit> {
     /**
      * Creates a {@link MoveBehavior} instance.
      *
-     * @param arrivalDistance the distance in pixels from the target point within which the order ends, at least {@code 0}
+     * @param arrivalDistance the distance in world units from the target point within which the order ends, at least {@code 0}
      * @param groupArrival    the rule of a unit that arrives with its group, or {@code null} for none
      */
     public MoveBehavior(int arrivalDistance, @Nullable GroupArrival groupArrival) {
@@ -56,26 +56,29 @@ public final class MoveBehavior implements OrderBehavior<OrderContext, Unit> {
      */
     @Override
     public void start(@NotNull OrderContext context, @NotNull Unit unit) {
-        context.getGame().getMovement().setDestination(unit, unit.getOrderTargetX(), unit.getOrderTargetY());
+        OrderSystem orders = context.getOrders();
+
+        context.getGame().getSystem(MovementSystem.KEY).setDestination(unit, orders.getOrderTargetX(unit), orders.getOrderTargetY(unit));
     }
 
     /**
-     * Runs the order of one unit for one frame.
+     * Runs the order of one unit for one tick.
      *
      * @param context the context of the dispatch
      * @param unit    the unit whose order runs
      */
     @Override
     public void update(@NotNull OrderContext context, @NotNull Unit unit) {
-        MovementSystem movement = context.getGame().getMovement();
+        MovementSystem movement = context.getGame().getSystem(MovementSystem.KEY);
         GroupArrival group = this.groupArrival;
-        boolean arrived = IntegerMathUtils.isWithinDistance(unit.getPositionX(), unit.getPositionY(), unit.getOrderTargetX(), unit.getOrderTargetY(),
-                                                            this.arrivalDistance) ||
-                          group != null && group.hasArrived(context.getGame(), unit, unit.getOrderTargetX(), unit.getOrderTargetY());
+        int targetX = context.getOrders().getOrderTargetX(unit);
+        int targetY = context.getOrders().getOrderTargetY(unit);
+        boolean arrived = IntegerMathUtils.isWithinDistance(unit.getPositionX(), unit.getPositionY(), targetX, targetY, this.arrivalDistance) ||
+                          group != null && group.hasArrived(context.getGame(), unit, targetX, targetY);
 
         if (arrived || movement.isAtDestination(unit)) {
             movement.stop(unit);
-            context.getGame().getOrders().finishOrder(unit, context.getInstructionLimit());
+            context.getOrders().finishOrder(unit);
         }
     }
 }

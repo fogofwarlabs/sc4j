@@ -5,20 +5,20 @@ import org.jetbrains.annotations.NotNull;
 import java.io.IOException;
 
 /**
- * Decodes a whole clip into a {@link VideoClip}, for short clips that play from memory (portraits, animated icons). A client takes the engine
- * default ({@link #getDefault}); tests give their own.
+ * Decodes a whole clip into a {@link VideoClip}, for short clips that play from memory (portraits, animated icons). A client reads clips
+ * through the platform's {@link VideoDecoder} ({@link #of}); tests give their own.
  */
 @FunctionalInterface
 public interface VideoClipDecoder {
     /**
-     * Returns the engine default decoder: it opens the clip with {@link VideoStream#open} without audio and reads it with
-     * {@link VideoClip#read}.
+     * Creates a {@link VideoClipDecoder} instance that opens a clip with a video decoder without audio and reads it with {@link VideoClip#read}.
      *
-     * @return the default decoder
+     * @param decoder the video decoder
+     * @return the created {@link VideoClipDecoder} instance
      */
-    static @NotNull VideoClipDecoder getDefault() {
+    static @NotNull VideoClipDecoder of(@NotNull VideoDecoder decoder) {
         return clip -> {
-            try (VideoStream stream = VideoStream.open(clip, false)) {
+            try (VideoStream stream = decoder.open(clip, false)) {
                 return VideoClip.read(stream);
             }
         };

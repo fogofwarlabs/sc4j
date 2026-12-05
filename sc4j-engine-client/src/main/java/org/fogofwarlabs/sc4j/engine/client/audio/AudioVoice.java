@@ -1,10 +1,9 @@
 package org.fogofwarlabs.sc4j.engine.client.audio;
 
-import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Plays one buffer, once or looping, or a queue of buffers (a stream), at a gain and a stereo position. A voice plays until its samples end or
+ * Plays one buffer, once or looping, at a gain and a stereo position. A voice plays until its samples end or
  * it is stopped; starting a voice restarts it from the first sample.
  * <p>
  * Every operation except {@link #release()} throws an {@link IllegalStateException} if the device fails.
@@ -45,40 +44,14 @@ public interface AudioVoice {
 
 
     /**
-     * Starts playing the buffer or the queue from its first sample.
+     * Starts playing the buffer from its first sample.
      */
     void start();
 
     /**
-     * Stops playing; every queued buffer counts as processed.
+     * Stops playing.
      */
     void stop();
-
-
-    /**
-     * Appends a buffer to the voice's queue; a queue and a single buffer ({@link #setBuffer}) are not mixed.
-     *
-     * @param buffer the buffer, of the same format as the buffers already queued
-     */
-    void queueBuffer(@NotNull AudioBuffer buffer);
-
-    /**
-     * @return the number of buffers in the queue, processed ones included
-     */
-    int getQueuedBufferCount();
-
-    /**
-     * @return the number of queued buffers that finished playing
-     */
-    int getProcessedBufferCount();
-
-    /**
-     * Removes the oldest processed buffer from the queue.
-     *
-     * @return the buffer, which the caller releases or queues again
-     * @throws IllegalStateException if no queued buffer is processed
-     */
-    @NotNull AudioBuffer unqueueBuffer();
 
 
     /**

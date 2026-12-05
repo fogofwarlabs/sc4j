@@ -76,6 +76,7 @@ public final class RegisterMessage extends Message {
 
     private final @NotNull String displayName;
     private final long stampNonce;
+
     private final @NotNull ModFingerprint fingerprint;
 
     private final long connection;
@@ -106,6 +107,7 @@ public final class RegisterMessage extends Message {
 
         this.displayName = displayName;
         this.stampNonce  = stampNonce;
+
         this.fingerprint = fingerprint;
 
         this.connection            = connection;

@@ -6,7 +6,6 @@ import org.fogofwarlabs.sc4j.engine.resource.graphics.Picture;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -23,7 +22,7 @@ public final class CursorSet {
      * Creates a {@link CursorSet} instance without pictures.
      */
     public CursorSet() {
-        this.cursors      = new EnumMap<>(CursorContext.class);
+        this.cursors      = new HashMap<>();
         this.orderCursors = new HashMap<>();
     }
 

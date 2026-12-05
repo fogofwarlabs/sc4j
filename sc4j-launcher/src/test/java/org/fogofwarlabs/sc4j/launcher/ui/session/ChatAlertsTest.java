@@ -1,9 +1,9 @@
 package org.fogofwarlabs.sc4j.launcher.ui.session;
 
-import org.fogofwarlabs.sc4j.beaconlink.client.firewall.FirewallState;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.LinkConnectivity;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.community.chat.ChatEntryKind;
+import org.fogofwarlabs.sc4j.beaconlink.api.LinkConnectivity;
+import org.fogofwarlabs.sc4j.beaconlink.chat.ChatEntryKind;
 import org.fogofwarlabs.sc4j.launcher.session.*;
+import org.fogofwarlabs.sc4j.net.nat.firewall.FirewallState;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;

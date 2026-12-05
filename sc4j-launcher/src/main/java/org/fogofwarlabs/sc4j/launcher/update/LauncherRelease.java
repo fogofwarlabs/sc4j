@@ -1,6 +1,6 @@
 package org.fogofwarlabs.sc4j.launcher.update;
 
-import org.fogofwarlabs.sc4j.catalog.ReleaseVersion;
+import org.fogofwarlabs.sc4j.base.version.SemanticVersion;
 import org.fogofwarlabs.sc4j.catalog.github.ReleaseAsset;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -12,9 +12,10 @@ import java.time.Instant;
  * its user package and the package's checksum file.
  */
 public final class LauncherRelease {
-    private final @NotNull ReleaseVersion version;
+    private final @NotNull SemanticVersion version;
     private final @Nullable Instant publishedAt;
     private final @NotNull String notes;
+
     private final @NotNull ReleaseAsset packageFile;
     private final @NotNull ReleaseAsset checksumFile;
 
@@ -27,11 +28,12 @@ public final class LauncherRelease {
      * @param packageFile  the user package {@code SC4J-<version>-<platform>.zip}
      * @param checksumFile the package's checksum file {@code SC4J-<version>-<platform>.zip.sha256}
      */
-    public LauncherRelease(@NotNull ReleaseVersion version, @Nullable Instant publishedAt, @NotNull String notes, @NotNull ReleaseAsset packageFile,
+    public LauncherRelease(@NotNull SemanticVersion version, @Nullable Instant publishedAt, @NotNull String notes, @NotNull ReleaseAsset packageFile,
                            @NotNull ReleaseAsset checksumFile) {
-        this.version      = version;
-        this.publishedAt  = publishedAt;
-        this.notes        = notes;
+        this.version     = version;
+        this.publishedAt = publishedAt;
+        this.notes       = notes;
+
         this.packageFile  = packageFile;
         this.checksumFile = checksumFile;
     }
@@ -39,7 +41,7 @@ public final class LauncherRelease {
     /**
      * @return the release version
      */
-    public @NotNull ReleaseVersion getVersion() {
+    public @NotNull SemanticVersion getVersion() {
         return this.version;
     }
 

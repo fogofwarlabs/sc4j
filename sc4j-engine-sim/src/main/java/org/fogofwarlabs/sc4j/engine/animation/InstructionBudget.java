@@ -3,13 +3,13 @@ package org.fogofwarlabs.sc4j.engine.animation;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 
 /**
- * Counts down the instructions a bounded run may still execute. The caller owns the budget and may share it with the
- * nested runs an instruction starts (an image that creates an image and runs its first animation at once), so that the
- * whole run, nested runs included, stays within one limit; an instruction that hands a limit to another part of the game
- * reads the remaining count ({@link AnimationContext#getInstructionBudget()}).
+ * Counts down the instructions an update may still execute. The runner owns the budget of an update and shares it with the nested updates
+ * an instruction starts (a unit that launches a projectile whose first animation runs at once), so that the whole update, nested updates
+ * included, stays within one limit; an instruction that hands a limit to another part of the game reads the remaining count
+ * ({@link AnimationContext#getInstructionBudget()}). No effect service takes a budget.
  * <p>
- * A budget is a mutable counter and allocates nothing while it runs; a caller that runs many bounded runs keeps budgets
- * and resets them ({@link #reset}).
+ * A budget is a mutable counter and allocates nothing while it runs; a caller that runs many bounded updates with its own budget keeps it and
+ * resets it ({@link #reset}).
  */
 public final class InstructionBudget {
     private int remaining;

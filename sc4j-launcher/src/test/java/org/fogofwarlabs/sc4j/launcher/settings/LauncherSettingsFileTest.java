@@ -1,6 +1,6 @@
 package org.fogofwarlabs.sc4j.launcher.settings;
 
-import org.fogofwarlabs.sc4j.catalog.ReleaseVersion;
+import org.fogofwarlabs.sc4j.base.version.SemanticVersion;
 import org.fogofwarlabs.sc4j.launcher.i18n.UiLanguage;
 import org.fogofwarlabs.sc4j.translate.service.model.TranslationDevice;
 import org.jetbrains.annotations.NotNull;
@@ -128,8 +128,8 @@ final class LauncherSettingsFileTest {
         Assertions.assertThrows(IOException.class, () -> new LauncherSettingsFile(path).read());
     }
 
-    private static @NotNull ReleaseVersion requireVersion(@NotNull String text) {
-        ReleaseVersion version = ReleaseVersion.parse(text);
+    private static @NotNull SemanticVersion requireVersion(@NotNull String text) {
+        SemanticVersion version = SemanticVersion.parseTag(text);
 
         Assertions.assertNotNull(version);
 

@@ -174,7 +174,9 @@ final class TopicSwarmsTest {
 
     private final @NotNull ManualProtocolClock clock;
     private final @NotNull SplittableRandom random;
+
     private final @NotNull List<@NotNull Sent> sent;
+
     private final @NotNull AddressTokens addressTokens;
     private final @NotNull Graylist graylist;
     private final @NotNull TopicSwarms topics;
@@ -189,7 +191,8 @@ final class TopicSwarmsTest {
 
         this.clock  = new ManualProtocolClock();
         this.random = new SplittableRandom(RANDOM_SEED);
-        this.sent   = new ArrayList<>();
+
+        this.sent = new ArrayList<>();
 
         this.random.nextBytes(secret);
 

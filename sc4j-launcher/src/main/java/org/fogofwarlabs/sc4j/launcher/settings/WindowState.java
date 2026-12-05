@@ -9,6 +9,7 @@ public final class WindowState {
     private final int y;
     private final int width;
     private final int height;
+
     private final boolean maximized;
 
     /**
@@ -21,10 +22,11 @@ public final class WindowState {
      * @param maximized whether the window is maximized; the bounds are then those it returns to
      */
     public WindowState(int x, int y, int width, int height, boolean maximized) {
-        this.x         = x;
-        this.y         = y;
-        this.width     = width;
-        this.height    = height;
+        this.x      = x;
+        this.y      = y;
+        this.width  = width;
+        this.height = height;
+
         this.maximized = maximized;
     }
 

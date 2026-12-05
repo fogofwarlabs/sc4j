@@ -1,0 +1,85 @@
+public final class org.fogofwarlabs.sc4j.install.BeaconLinkFiles {
+  public java.nio.file.Path getDirectory();
+  public java.nio.file.Path getNodeLockFile();
+  public java.nio.file.Path getNodeSettingsFile();
+  public java.nio.file.Path getNodesFile();
+  public java.nio.file.Path getPeerKeyFile();
+  public java.nio.file.Path getPeersFile();
+  public java.nio.file.Path getSeedsFile();
+}
+
+public final class org.fogofwarlabs.sc4j.install.DevelopmentInstall {
+  public static final java.lang.String FOLDER = "build/dev-install";
+  public static java.nio.file.Path find(java.nio.file.Path);
+}
+
+public final class org.fogofwarlabs.sc4j.install.FolderPathUtils {
+  public static java.nio.file.Path resolve(java.nio.file.Path, java.lang.String);
+}
+
+public final class org.fogofwarlabs.sc4j.install.InstallLayout {
+  public java.nio.file.Path getJavaDirectory();
+  public java.nio.file.Path getLauncherDirectory();
+  public java.nio.file.Path getModsDirectory();
+  public java.nio.file.Path getRoot();
+  public java.nio.file.Path getRuntimeDirectory();
+  public java.nio.file.Path getRuntimeScript(java.lang.String);
+  public java.nio.file.Path getSharedSettingsFile();
+  public java.nio.file.Path getUserDataDirectory();
+  public org.fogofwarlabs.sc4j.install.BeaconLinkFiles getBeaconLinkFiles();
+  public org.fogofwarlabs.sc4j.install.LauncherFiles getLauncherFiles();
+  public org.fogofwarlabs.sc4j.install.ModFiles getModFiles(java.lang.String);
+  public org.fogofwarlabs.sc4j.install.TranslationFiles getTranslationFiles();
+  public static final java.lang.String JAVA_FOLDER = "java";
+  public static final java.lang.String LAUNCHER_FOLDER = "launcher";
+  public static final java.lang.String MODS_FOLDER = "mods";
+  public static final java.lang.String RUNTIME_FOLDER = "runtime";
+  public static final java.lang.String USER_DATA_FOLDER = "userdata";
+  public static org.fogofwarlabs.sc4j.install.InstallLayout detect(java.lang.Class<?>, java.lang.String);
+  public static org.fogofwarlabs.sc4j.install.InstallLayout fromCodeLocation(java.nio.file.Path, java.lang.String);
+  public static org.fogofwarlabs.sc4j.install.InstallLayout of(java.nio.file.Path);
+}
+
+public final class org.fogofwarlabs.sc4j.install.LauncherFiles {
+  public java.nio.file.Path getModSourcesFile();
+  public java.nio.file.Path getRunDirectory();
+  public java.nio.file.Path getSettingsFile();
+  public java.nio.file.Path getUpdateDirectory();
+}
+
+public final class org.fogofwarlabs.sc4j.install.ModFiles {
+  public java.lang.String getModId();
+  public java.nio.file.Path getCacheDirectory();
+  public java.nio.file.Path getLogDirectory();
+  public java.nio.file.Path getMapsDirectory();
+  public java.nio.file.Path getOptionsFile();
+  public java.nio.file.Path getReplaysDirectory();
+  public java.nio.file.Path getSavesDirectory();
+  public java.nio.file.Path getSettingsFile();
+  public java.nio.file.Path getStorageDirectory();
+  public java.nio.file.Path resolve(java.lang.String);
+  public java.nio.file.Path resolveFolder(java.lang.String);
+  public org.fogofwarlabs.sc4j.install.ModFiles withLogDirectory(java.nio.file.Path);
+  public org.fogofwarlabs.sc4j.install.ModFiles withSettingsFile(java.nio.file.Path);
+  public org.fogofwarlabs.sc4j.install.ModFiles withStorageDirectory(java.nio.file.Path);
+  public static final java.lang.String CACHE_FOLDER = "cache";
+  public static final java.lang.String MAPS_FOLDER = "maps";
+  public static final java.lang.String OPTIONS_FILE = "options.json";
+  public static final java.lang.String REPLAYS_FOLDER = "replays";
+  public static final java.lang.String SAVES_FOLDER = "saves";
+  public static final java.lang.String SETTINGS_FILE = "settings.json";
+}
+
+public final class org.fogofwarlabs.sc4j.install.TranslationFiles {
+  public java.nio.file.Path getCacheDirectory();
+  public java.nio.file.Path getDirectory();
+  public java.nio.file.Path getPresetDirectory(java.lang.String);
+  public static org.fogofwarlabs.sc4j.install.TranslationFiles of(java.nio.file.Path);
+}
+
+public interface org.fogofwarlabs.sc4j.install.records.InstallationRecords {
+  public abstract java.util.List<java.nio.file.Path> findUninstallLocations(java.lang.String);
+  public abstract java.util.List<java.nio.file.Path> getProgramDirectories();
+  public static final org.fogofwarlabs.sc4j.install.records.InstallationRecords NONE;
+  public static org.fogofwarlabs.sc4j.install.records.InstallationRecords system();
+}

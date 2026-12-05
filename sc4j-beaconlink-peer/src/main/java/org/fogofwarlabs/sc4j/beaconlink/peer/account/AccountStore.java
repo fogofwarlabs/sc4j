@@ -2,7 +2,7 @@ package org.fogofwarlabs.sc4j.beaconlink.peer.account;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.io.AtomicFileUtils;
-import org.fogofwarlabs.sc4j.base.json.JsonReader;
+import org.fogofwarlabs.sc4j.base.json.JsonObjectReader;
 import org.fogofwarlabs.sc4j.base.json.JsonWriterUtils;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.identity.IdentityKeyFileUtils;
@@ -82,21 +82,27 @@ public final class AccountStore {
             throw Exceptions.newIOException("The folder name is not the id of its key {0}.", keyPair.getPublicKey());
         }
 
-        if (Files.size(accountFile) > MAXIMUM_ACCOUNT_FILE_LENGTH ||
-            !(JsonReader.parse(Files.readAllBytes(accountFile)) instanceof Map<?, ?> object) ||
-            !(object.get(FORMAT_FIELD) instanceof Long format) || format != FORMAT ||
-            !(object.get(NAME_FIELD) instanceof String accountName) || !(object.get(DIFFICULTY_FIELD) instanceof Long difficulty) ||
-            !(object.get(STAMP_FIELD) instanceof Long nonce) || !(object.get(LAST_USED_FIELD) instanceof Long lastUsed)) {
-            throw Exceptions.newIOException("The account file {0} is not of format {1} with a name, a stamp and the last use.", accountFile, FORMAT);
+        if (Files.size(accountFile) > MAXIMUM_ACCOUNT_FILE_LENGTH) {
+            throw Exceptions.newIOException("The account file {0} is longer than {1} bytes.", accountFile, MAXIMUM_ACCOUNT_FILE_LENGTH);
         }
 
+        JsonObjectReader file = JsonObjectReader.parse(Files.readAllBytes(accountFile), accountFile.toString());
+
+        if (file.getLong(FORMAT_FIELD) != FORMAT) {
+            throw Exceptions.newIOException("The account file {0} is not of format {1}.", accountFile, FORMAT);
+        }
+
+        String accountName = file.getText(NAME_FIELD);
+        long difficulty = file.getLong(DIFFICULTY_FIELD);
+        long nonce = file.getLong(STAMP_FIELD);
+        long lastUsed = file.getLong(LAST_USED_FIELD);
         PlayerStamp stamp = new PlayerStamp(keyPair.getPublicKey(), accountName, nonce);
 
-        if (difficulty < 0L || difficulty > MAXIMUM_DIFFICULTY || !stamp.isValid(difficulty.intValue())) {
+        if (difficulty < 0L || difficulty > MAXIMUM_DIFFICULTY || !stamp.isValid((int) difficulty)) {
             throw Exceptions.newIOException("The stamp of the account file {0} does not bind the name {1} to the key.", accountFile, accountName);
         }
 
-        return new Account(directory, stamp, difficulty.intValue(), lastUsed);
+        return new Account(directory, stamp, (int) difficulty, lastUsed);
     }
 
 

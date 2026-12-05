@@ -28,7 +28,7 @@ public final class Return extends AnimationInstruction {
      */
     @Override
     public @NotNull AnimationStep execute(@NotNull AnimationContext context) {
-        context.jump(context.popCall());
+        context.jump(context.getCallStack().pop());
 
         return AnimationStep.CONTINUE;
     }

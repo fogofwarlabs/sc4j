@@ -1,5 +1,7 @@
 package org.fogofwarlabs.sc4j.beaconlink.client;
 
+import org.fogofwarlabs.sc4j.base.identity.SessionIdentity;
+import org.fogofwarlabs.sc4j.beaconlink.api.*;
 import org.fogofwarlabs.sc4j.beaconlink.channel.ChannelOffer;
 import org.fogofwarlabs.sc4j.beaconlink.channel.EphemeralKeyPair;
 import org.fogofwarlabs.sc4j.beaconlink.peer.PeerSocket;
@@ -7,10 +9,9 @@ import org.fogofwarlabs.sc4j.beaconlink.peer.configuration.PeerConfiguration;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.room.ModFingerprint;
 import org.fogofwarlabs.sc4j.beaconlink.test.client.ClientScenario;
 import org.fogofwarlabs.sc4j.beaconlink.test.nat.NatType;
-import org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.*;
-import org.fogofwarlabs.sc4j.engine.net.lobby.JoinRefusal;
-import org.fogofwarlabs.sc4j.manifest.version.EngineVersion;
+import org.fogofwarlabs.sc4j.net.discovery.FoundRoom;
+import org.fogofwarlabs.sc4j.net.discovery.JoinRefusal;
+import org.fogofwarlabs.sc4j.net.discovery.RoomDescription;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
@@ -21,6 +22,7 @@ import java.nio.ByteBuffer;
 import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * Tests joining a Beacon.Link room through emulated NATs on 127.0.0.1: the host's check of the engine version and the mod identity with
@@ -29,18 +31,22 @@ import java.util.List;
  * which leaves its channel, and the two-person room whose pair cannot connect.
  */
 final class RoomJoinTest {
-    private static final @NotNull ModIdentity IDENTITY = ClientScenario.createIdentity("1.0.0");
-    private static final @NotNull RoomSettings SETTINGS = new RoomSettings("Evening game", "Ashen Ford", 1, 4);
+    private static final @NotNull SessionIdentity IDENTITY = ClientScenario.createIdentity("1.0.0");
+    private static final @NotNull RoomDescription SETTINGS = new RoomDescription("Evening game", "Ashen Ford", 1, 4);
     private static final @NotNull String OTHER_ENGINE = "0.2";
+
     private static final long CHANNEL_STEP_MILLIS = 100L;
     private static final long CONNECT_MILLIS = 20_000L;
+
     private static final long MISSING_ROOM_NUMBER = 7L;
+
     /**
      * The participants whose join offers never connect: more than the channels a session holds.
      */
     private static final int STRANGERS = 70;
     private static final int RELAXED_LIMIT = 65_536;
     private static final int SETTLE_POLLS = 20;
+
     /**
      * How long before the scenario's clock the standing join and the late copy of an older join are signed.
      */
@@ -50,8 +56,8 @@ final class RoomJoinTest {
     /**
      * Creates a raw participant's offer to join a room, with a fresh ephemeral key and no address candidates.
      */
-    private static byte @NotNull [] createJoinOffer(@NotNull FoundRoom target, @NotNull ModFingerprint fingerprint, long receiveNumber,
-                                                    @NotNull SecureRandom random) {
+    private static byte @NotNull [] createJoinOffer(@NotNull FoundRoom<LinkParticipant> target, @NotNull ModFingerprint fingerprint,
+                                                    long receiveNumber, @NotNull SecureRandom random) {
         return new ChannelOffer(RawClientScenario.CONNECTION, receiveNumber, EphemeralKeyPair.generate(random).getPublicKey(), target.getNumber(),
                                 fingerprint, List.of()).write();
     }
@@ -68,8 +74,8 @@ final class RoomJoinTest {
         this.scenario.close();
     }
 
-    private @NotNull BeaconLinkClient openClient(@NotNull PeerSocket node, @NotNull NatType type, @NotNull ModIdentity identity) throws IOException {
-        BeaconLinkClient client = this.scenario.openClient(identity, List.of(ClientScenario.listed(node)),
+    private @NotNull BeaconLinkClient openClient(@NotNull PeerSocket node, @NotNull NatType type, @NotNull SessionIdentity identity) throws IOException {
+        BeaconLinkClient client = this.scenario.openClient(ParticipantIdentity.of(identity), List.of(ClientScenario.listed(node)),
                                                            this.scenario.openNat(type).openEndpoint());
 
         this.scenario.await(() -> client.getObservedAddress() != null, "the client registers");
@@ -88,8 +94,8 @@ final class RoomJoinTest {
     /**
      * Finds the room a client hosts with a search of its own, which lists the rooms of its mod identity.
      */
-    private @NotNull FoundRoom findOwnRoom(@NotNull BeaconLinkClient host) throws IOException {
-        RoomSearch search = host.searchRooms();
+    private @NotNull FoundRoom<LinkParticipant> findOwnRoom(@NotNull BeaconLinkClient host) throws IOException {
+        LinkRoomSearch search = host.searchRooms();
 
         this.scenario.await(search::isComplete, "the search completes");
 
@@ -116,19 +122,19 @@ final class RoomJoinTest {
     void join_reaches_the_connection_that_holds_the_room_while_another_connection_of_the_host_is_online() throws IOException {
         PeerSocket node = this.scenario.openNode(ClientScenario.createNodeConfiguration());
         BeaconLinkClient host = this.openClient(node, NatType.ADDRESS_RESTRICTED, IDENTITY);
-        BeaconLinkClient hostElsewhere = this.scenario.openConnection(host, IDENTITY, List.of(ClientScenario.listed(node)));
+        BeaconLinkClient hostElsewhere = this.scenario.openConnection(host, ParticipantIdentity.of(IDENTITY), List.of(ClientScenario.listed(node)));
         BeaconLinkClient joiner = this.openClient(node, NatType.PORT_RESTRICTED, IDENTITY);
 
         this.scenario.await(() -> hostElsewhere.getObservedAddress() != null, "the host's other connection registers");
 
         HostedRoom room = this.publish(host);
         HostedRoom otherRoom = this.publish(hostElsewhere);
-        RoomSearch search = joiner.searchRooms();
+        LinkRoomSearch search = joiner.searchRooms();
 
         this.scenario.await(() -> search.isComplete() && search.getRooms().size() == 2, "the search finds both rooms of the account");
 
-        FoundRoom found = search.getRooms().stream().filter(candidate -> candidate.getHost().equals(host.getParticipant())).findFirst()
-                                .orElseThrow();
+        FoundRoom<LinkParticipant> found = search.getRooms().stream()
+                                                 .filter(candidate -> candidate.getHost().equals(host.getParticipant())).findFirst().orElseThrow();
 
         Assertions.assertEquals(hostElsewhere.getParticipant().getPlayer(), found.getHost().getPlayer(), "both rooms are of one account");
 
@@ -148,11 +154,11 @@ final class RoomJoinTest {
         BeaconLinkClient host = this.openClient(node, NatType.ADDRESS_RESTRICTED, IDENTITY);
         BeaconLinkClient joiner = this.openClient(node, NatType.SYMMETRIC, IDENTITY);
         HostedRoom room = this.publish(host);
-        RoomSearch search = joiner.searchRooms();
+        LinkRoomSearch search = joiner.searchRooms();
 
         this.scenario.await(search::isComplete, "the search completes");
 
-        FoundRoom found = search.getRooms().getFirst();
+        FoundRoom<LinkParticipant> found = search.getRooms().getFirst();
         ParticipantChannel channel = joiner.joinRoom(found);
 
         Assertions.assertNull(room.acceptChannel());
@@ -181,16 +187,16 @@ final class RoomJoinTest {
 
         this.scenario.await(() -> room.getState() == HostedRoomState.PUBLISHED, "the room is published");
 
-        RoomSearch search = guesser.searchRooms();
+        LinkRoomSearch search = guesser.searchRooms();
 
         this.scenario.await(search::isComplete, "the search completes");
 
-        FoundRoom found = search.getRooms().getFirst();
+        FoundRoom<LinkParticipant> found = search.getRooms().getFirst();
 
         Assertions.assertTrue(found.isPrivate());
         Assertions.assertTrue(found.isJoinable());
-        Assertions.assertEquals(IDENTITY.getModId(), found.getModId());
-        Assertions.assertEquals(IDENTITY.getModVersion().toString(), found.getModVersion());
+        Assertions.assertEquals(IDENTITY.getModId(), Objects.requireNonNull(found.getIdentity()).getModId());
+        Assertions.assertEquals(IDENTITY.getModVersion(), found.getIdentity().getModVersion());
 
         ParticipantChannel guessed = guesser.joinRoom(found, "open barley");
         ParticipantChannel withoutPassword = friend.joinRoom(found);
@@ -211,11 +217,11 @@ final class RoomJoinTest {
         Assertions.assertEquals(ChannelState.OPEN, channel.getState(), () -> "the joiner is refused: " + channel.getJoinRefusal());
         Assertions.assertEquals(joiner.getParticipant(), this.awaitAccepted(room).getPeer());
 
-        room.update(new RoomSettings(SETTINGS.getRoomName(), SETTINGS.getMapName(), 2, SETTINGS.getCapacity(), true, new byte[0]));
+        room.update(new RoomDescription(SETTINGS.getRoomName(), SETTINGS.getMapName(), 2, SETTINGS.getCapacity(), true, new byte[0]));
 
-        RoomSearch started = guesser.searchRooms();
+        LinkRoomSearch started = guesser.searchRooms();
 
-        this.scenario.await(() -> started.isComplete() && started.getRooms().getFirst().getSettings().isStarted(), "the started room is listed");
+        this.scenario.await(() -> started.isComplete() && started.getRooms().getFirst().getDescription().isStarted(), "the started room is listed");
 
         Assertions.assertTrue(started.getRooms().getFirst().isPrivate());
         Assertions.assertFalse(started.getRooms().getFirst().isJoinable());
@@ -226,9 +232,8 @@ final class RoomJoinTest {
         PeerSocket node = this.scenario.openNode(ClientScenario.createNodeConfiguration());
         BeaconLinkClient host = this.openClient(node, NatType.FULL_CONE, IDENTITY);
         HostedRoom room = this.publish(host);
-        FoundRoom target = this.findOwnRoom(host);
-        BeaconLinkClient otherEngine = this.openClient(node, NatType.FULL_CONE,
-                                                       ClientScenario.createIdentity(EngineVersion.parse(OTHER_ENGINE), "1.0.0"));
+        FoundRoom<LinkParticipant> target = this.findOwnRoom(host);
+        BeaconLinkClient otherEngine = this.openClient(node, NatType.FULL_CONE, ClientScenario.createIdentity(OTHER_ENGINE, "1.0.0"));
         BeaconLinkClient otherMod = this.openClient(node, NatType.FULL_CONE, ClientScenario.createIdentity("1.0.1"));
         ParticipantChannel engineChannel = otherEngine.joinRoom(target);
         ParticipantChannel modChannel = otherMod.joinRoom(target);
@@ -248,11 +253,12 @@ final class RoomJoinTest {
         PeerSocket node = this.scenario.openNode(ClientScenario.createNodeConfiguration());
         BeaconLinkClient host = this.openClient(node, NatType.FULL_CONE, IDENTITY);
         BeaconLinkClient joiner = this.openClient(node, NatType.FULL_CONE, IDENTITY);
+
         this.publish(host);
 
         long published = this.findOwnRoom(host).getNumber();
         long number = published == MISSING_ROOM_NUMBER ? MISSING_ROOM_NUMBER + 1L : MISSING_ROOM_NUMBER;
-        ParticipantChannel channel = joiner.joinRoom(new FoundRoom(host.getParticipant(), number, SETTINGS));
+        ParticipantChannel channel = joiner.joinRoom(new FoundRoom<>(host.getParticipant(), number, SETTINGS));
 
         this.awaitSettled(channel);
 
@@ -266,8 +272,8 @@ final class RoomJoinTest {
         PeerSocket node = this.scenario.openNode(relaxed);
         BeaconLinkClient host = this.openClient(node, NatType.FULL_CONE, IDENTITY);
         HostedRoom room = this.publish(host);
-        FoundRoom target = this.findOwnRoom(host);
-        ModFingerprint fingerprint = BeaconLinkClient.createFingerprint(IDENTITY);
+        FoundRoom<LinkParticipant> target = this.findOwnRoom(host);
+        ModFingerprint fingerprint = BeaconLinkClient.createFingerprint(ParticipantIdentity.of(IDENTITY));
         SecureRandom random = new SecureRandom();
         List<RawClientScenario> strangers = new ArrayList<>();
 
@@ -305,10 +311,11 @@ final class RoomJoinTest {
     void join_signed_before_the_standing_join_does_not_replace_its_channel() throws IOException {
         PeerSocket node = this.scenario.openNode(ClientScenario.createNodeConfiguration());
         BeaconLinkClient host = this.openClient(node, NatType.FULL_CONE, IDENTITY);
+
         this.publish(host);
 
-        FoundRoom target = this.findOwnRoom(host);
-        ModFingerprint fingerprint = BeaconLinkClient.createFingerprint(IDENTITY);
+        FoundRoom<LinkParticipant> target = this.findOwnRoom(host);
+        ModFingerprint fingerprint = BeaconLinkClient.createFingerprint(ParticipantIdentity.of(IDENTITY));
         SecureRandom random = new SecureRandom();
 
         try (RawClientScenario joiner = new RawClientScenario(this.scenario)) {

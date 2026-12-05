@@ -1,22 +1,26 @@
 package org.fogofwarlabs.sc4j.demo.client;
 
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.demo.content.DemoContent;
 import org.fogofwarlabs.sc4j.demo.map.DemoMaps;
 import org.fogofwarlabs.sc4j.demo.net.DemoLobby;
 import org.fogofwarlabs.sc4j.demo.net.DemoNetworkSettings;
-import org.fogofwarlabs.sc4j.engine.client.app.ClientScene;
-import org.fogofwarlabs.sc4j.engine.client.app.GameFileEntry;
-import org.fogofwarlabs.sc4j.engine.client.app.GameFileListScene;
-import org.fogofwarlabs.sc4j.engine.client.app.SceneClient;
+import org.fogofwarlabs.sc4j.demo.rules.DemoRules;
+import org.fogofwarlabs.sc4j.engine.app.*;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
-import org.fogofwarlabs.sc4j.engine.content.faction.Faction;
+import org.fogofwarlabs.sc4j.engine.client.scene.SceneSwitcher;
+import org.fogofwarlabs.sc4j.engine.client.ui.LayerController;
+import org.fogofwarlabs.sc4j.engine.content.type.Faction;
+import org.fogofwarlabs.sc4j.engine.mod.JoinTarget;
 import org.fogofwarlabs.sc4j.engine.mod.ModException;
+import org.fogofwarlabs.sc4j.engine.mod.ReplayRequest;
+import org.fogofwarlabs.sc4j.net.NetworkClock;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
-import java.nio.file.Path;
+import java.net.InetSocketAddress;
 import java.util.List;
 
 /**
@@ -75,15 +79,16 @@ public final class MainMenuScene extends DemoMenuScene implements GameFileListSc
         }
 
         MainMenuScene menu = new MainMenuScene(demo);
-        Path replay = client.getLaunch().getReplay();
-        String join = client.getLaunch().getJoin();
+        ReplayRequest replay = client.getLaunchRequest().getReplay();
+        JoinTarget join = client.getLaunchRequest().getJoin();
 
         client.getScenes().setRetainedScene(menu);
 
         if (join != null) {
             try {
-                DemoLobby lobby = DemoLobby.join(DemoNetworkSettings.DEFAULTS, client.getLaunch().getIdentity(), content.createSetupCodec(), maps,
-                                                 demo.getTaggedPlayerName(), DemoLobby.parseAddress(join));
+                DemoLobby<InetSocketAddress> lobby = DemoLobby.join(DemoNetworkSettings.DEFAULTS, client.getRun().getIdentity(), demo.getGames(),
+                                                                    demo.getTaggedPlayerName(), requireAddress(join), demo.getReplayFormat(),
+                                                                    NetworkClock.SYSTEM);
 
                 return new NetworkRoomScene(demo, menu, DemoNetworkSettings.DEFAULTS, lobby);
             } catch (IOException | IllegalArgumentException exception) {
@@ -95,7 +100,17 @@ public final class MainMenuScene extends DemoMenuScene implements GameFileListSc
             }
         }
 
-        return replay != null ? new ReplayViewerScene(demo, menu, replay) : menu;
+        return replay != null ? new ReplayViewerScene(demo, menu, replay.getFile()) : menu;
+    }
+
+    private static @NotNull InetSocketAddress requireAddress(@NotNull JoinTarget join) {
+        InetSocketAddress address = join.findAddress();
+
+        if (address == null) {
+            throw Exceptions.newIllegalArgumentException("The demo joins Beacon.Link rooms from its Beacon.Link screen, not {0}.", join);
+        }
+
+        return address;
     }
 
     /**
@@ -112,6 +127,25 @@ public final class MainMenuScene extends DemoMenuScene implements GameFileListSc
      */
     public void show() {
         this.getDemo().getClient().getScenes().replace(this);
+    }
+
+    /**
+     * Called when the scene opened and its dialog is built: fills the dialog's controls and binds their handlers in its controller
+     * ({@link #getController}). The default does nothing.
+     * <p>
+     * Binds each button to the screen it starts, the options popup or the end of the client.
+     */
+    @Override
+    protected void onOpened() {
+        DemoClient demo = this.getDemo();
+        SceneSwitcher<SceneClient, Canvas, ClientScene> scenes = demo.getClient().getScenes();
+        LayerController controller = this.getController();
+
+        controller.bind(START_ID).onActivated(button -> scenes.replace(new GameSetupScene(demo, this)));
+        controller.bind(REPLAYS_ID).onActivated(button -> this.showReplays());
+        controller.bind(NETWORK_ID).onActivated(button -> scenes.replace(new NetworkScene(demo, this, DemoNetworkSettings.DEFAULTS)));
+        controller.bind(OPTIONS_ID).onActivated(button -> this.openOptions());
+        controller.bind(QUIT_ID).onActivated(button -> demo.getClient().requestQuit());
     }
 
     /**
@@ -155,46 +189,31 @@ public final class MainMenuScene extends DemoMenuScene implements GameFileListSc
         this.show();
     }
 
-    /**
-     * Called when a control of the dialog is activated.
-     * <p>
-     * Starts the screen of the pressed button, or asks the client to end.
-     *
-     * @param id the id of the activated control
-     */
-    @Override
-    protected void onActivated(int id) {
+    private void showReplays() {
         DemoClient demo = this.getDemo();
+        GameFileListScene replays = GameFileListScene.createReplayList(demo.getTheme(), new AppTexts(demo.getLocale()), DemoRules.TICK_RATE, this);
 
-        switch (id) {
-            case START_ID -> demo.getClient().getScenes().replace(new GameSetupScene(demo, this));
-            case REPLAYS_ID -> {
-                GameFileListScene replays = GameFileListScene.createReplayList("Replays", demo.getTheme(), DemoClient.REPLAY_FOLDER,
-                                                                               DemoGameScene.LOOP_MILLISECONDS, this);
+        replays.setBackdrop(surface -> demo.getSkin().drawScreen(surface, DemoSkin.MENU_BACKGROUND));
+        replays.setPlayerNames(DemoClient::getSlotName);
+        demo.getClient().getScenes().replace(replays);
+    }
 
-                replays.setBackdrop(surface -> demo.getSkin().drawScreen(surface, DemoSkin.MENU_BACKGROUND));
-                replays.setPlayerNames(DemoClient::getSlotName);
-                demo.getClient().getScenes().replace(replays);
-            }
-            case NETWORK_ID -> demo.getClient().getScenes().replace(new NetworkScene(demo, this, DemoNetworkSettings.DEFAULTS));
-            case OPTIONS_ID -> {
-                try {
-                    OptionsPopup.open(demo, () -> {
-                        // The menu shows nothing that the options change.
-                    });
-                } catch (IOException exception) {
-                    LOGGER.warning("OPTIONS: {0}", exception.getMessage());
-                }
-            }
-            case QUIT_ID -> demo.getClient().requestQuit();
-            default -> {
-                // Labels and the panel do nothing.
-            }
+    private void openOptions() {
+        try {
+            OptionsPopup.open(this.getDemo(), () -> {
+                // The menu shows nothing that the options change.
+            });
+        } catch (IOException exception) {
+            LOGGER.warning("OPTIONS: {0}", exception.getMessage());
         }
     }
 
     /**
-     * Closes the scene: releases what it holds. The client closes the main menu when it ends; the demo's shared services close with it.
+     * Closes the scene: releases what it holds. A switcher closes a scene it opened when the scene is left or the switcher closes, and the
+     * retained scene ({@link SceneSwitcher#setRetainedScene}) only when the switcher closes, also if it never opened it. It closes no other
+     * scene it never opened, such as a requested scene it never switched to or a scene that failed to open.
+     * <p>
+     * The client closes the main menu when it ends; the demo's shared services close with it.
      */
     @Override
     public void close() {

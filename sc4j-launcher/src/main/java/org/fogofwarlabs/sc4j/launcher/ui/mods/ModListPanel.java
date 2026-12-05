@@ -24,6 +24,7 @@ public final class ModListPanel {
 
     private final @NotNull LauncherTexts texts;
     private final @NotNull ModArt art;
+
     private final @NotNull ListView<ModEntry> list;
     private final @NotNull VBox root;
 
@@ -40,17 +41,18 @@ public final class ModListPanel {
      */
     public ModListPanel(@NotNull ModCatalog catalog, @NotNull LauncherTexts texts, @NotNull ModArt art, @NotNull Consumer<@NotNull ModEntry> onSelect,
                         @NotNull Runnable onOpenFolder, @NotNull Runnable onRefresh, @NotNull Runnable onInstall) {
-        Button openFolder = ComponentUtils.createSmallButton(texts.get("mods.open.folder"), ButtonRole.SECONDARY);
-        Button refresh = ComponentUtils.createSmallButton(texts.get("mods.refresh"), ButtonRole.SECONDARY);
-        Button install = ComponentUtils.createSmallButton(texts.get("mods.install"), ButtonRole.SECONDARY);
+        Button openFolder = ButtonUtils.createSmallButton(texts.get("mods.open.folder"), ButtonRole.SECONDARY);
+        Button refresh = ButtonUtils.createSmallButton(texts.get("mods.refresh"), ButtonRole.SECONDARY);
+        Button install = ButtonUtils.createSmallButton(texts.get("mods.install"), ButtonRole.SECONDARY);
 
         this.texts = texts;
         this.art   = art;
-        this.list  = ComponentUtils.createListView(ListItemSize.REGULAR);
+
+        this.list = ListViewUtils.createListView(ListItemSize.REGULAR);
 
         this.list.getItems().setAll(catalog.getEntries());
         this.list.setCellFactory(view -> new ListItemCell<>(this::createItem));
-        this.list.setPlaceholder(ComponentUtils.createParagraph(texts.format("mods.empty", catalog.getModsDirectory()), "text-caption"));
+        this.list.setPlaceholder(LabelUtils.createParagraph(texts.format("mods.empty", catalog.getModsDirectory()), "text-caption"));
         this.list.getSelectionModel().selectedItemProperty().addListener((observable, previous, current) -> {
             if (current != null) {
                 onSelect.accept(current);
@@ -62,9 +64,10 @@ public final class ModListPanel {
         refresh.setOnAction(event -> onRefresh.run());
         install.setOnAction(event -> onInstall.run());
 
-        this.root = ComponentUtils.createPanelWithFooter(texts.get("mods.title"), ComponentUtils.createFlushPanelBody(this.list),
-                                                         ComponentUtils.createPanelFooter(openFolder, ComponentUtils.createGrowingSpacer(), refresh, install));
-        ComponentUtils.setColumnWidth(this.root, ColumnWidth.WIDE);
+        this.root = PanelUtils.createPanelWithFooter(texts.get("mods.title"), PanelUtils.createFlushPanelBody(this.list),
+                                                     PanelUtils.createPanelFooter(openFolder, LayoutUtils.createGrowingSpacer(), refresh, install));
+
+        ColumnWidth.WIDE.applyTo(this.root);
     }
 
     /**

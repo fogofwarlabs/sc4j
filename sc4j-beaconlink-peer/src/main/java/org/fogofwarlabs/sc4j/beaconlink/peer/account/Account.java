@@ -1,13 +1,12 @@
 package org.fogofwarlabs.sc4j.beaconlink.peer.account;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.io.DigestUtils;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.identity.*;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
 import java.nio.file.Path;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 
 /**
@@ -50,7 +49,6 @@ public final class Account {
     public static final @NotNull String LOCK_FILE = "account.lock";
 
     private static final int ID_BYTES = 8;
-    private static final @NotNull String ID_DIGEST = "SHA-256";
 
     /**
      * Creates the id of a player key: the first sixteen hexadecimal digits of the SHA-256 hash of the key, the name of its account folder.
@@ -60,11 +58,7 @@ public final class Account {
      * @return the id
      */
     public static @NotNull String createId(@NotNull IdentityKey key) {
-        try {
-            return HexFormat.of().formatHex(MessageDigest.getInstance(ID_DIGEST).digest(key.getBytes()), 0, ID_BYTES);
-        } catch (NoSuchAlgorithmException exception) {
-            throw Exceptions.newIllegalStateException(exception, "The JDK has no {0} digest.", ID_DIGEST);
-        }
+        return HexFormat.of().formatHex(DigestUtils.sha256(key.getBytes()), 0, ID_BYTES);
     }
 
 
@@ -74,6 +68,7 @@ public final class Account {
 
     private final @NotNull PlayerStamp stamp;
     private final int stampDifficulty;
+
     private final long lastUsedMillis;
 
     /**
@@ -91,7 +86,8 @@ public final class Account {
 
         this.stamp           = stamp;
         this.stampDifficulty = stampDifficulty;
-        this.lastUsedMillis  = lastUsedMillis;
+
+        this.lastUsedMillis = lastUsedMillis;
     }
 
     /**

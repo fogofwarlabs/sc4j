@@ -11,11 +11,13 @@ import org.jetbrains.annotations.Nullable;
  * the index when it is placed in the world, leaves it when it is hidden or removed, and is moved in it after every
  * position change.
  * <p>
- * Coordinates are pixels, rectangles are inclusive.
+ * Coordinates are world units, rectangles are inclusive.
  * <p>
  * Determinism contract: a query returns units in the index order the implementation documents (for example ascending
  * left edge, then insertion order), never in a hash order; queries change no simulation state, draw no random value and
  * collect into the caller's {@link UnitList} instead of allocating.
+ * <p>
+ * A game without spatial index gets {@link ScanningSpatialIndex}, which scans the unit pool.
  */
 public interface SpatialIndex extends GameSystem {
     /**

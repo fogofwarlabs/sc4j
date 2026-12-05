@@ -110,14 +110,19 @@ public final class PeerConfiguration {
         private long gossipIntervalMillis;
         private long deadNodeMillis;
         private int hellosPerRound;
+
         private int proofDifficulty;
+
         private int bucketSize;
         private int replacementCacheSize;
+
         private int maximumPerNetworkInBucket;
         private int maximumPerNetworkInTable;
         private int maximumPerWideNetworkInTable;
         private int maximumPerWideNetworkInLookup;
+
         private int maximumFailures;
+
         private int lookupParallelism;
         private int lookupPaths;
         private long lookupRequestTimeoutMillis;
@@ -129,27 +134,35 @@ public final class PeerConfiguration {
         private int maximumTopicMembers;
         private long topicLifetimeMillis;
         private long announceIntervalMillis;
+
         private int maximumSwarms;
         private int meshDegree;
         private int minimumMeshDegree;
         private int maximumMeshDegree;
         private int lazyFanout;
         private long meshKeepaliveMillis;
+
         private long topicIdleMillis;
         private long topicListWaitMillis;
+
         private int authorBurst;
         private int authorRate;
+
         private int penaltyLimit;
         private long penaltyMemoryMillis;
         private long graylistMillis;
+
         private int playerStampDifficulty;
+
         private int maximumPresencesPerTopic;
         private int chatBacklog;
         private long maximumPresenceLifetimeMillis;
+
         private int chatBurst;
         private int chatRate;
         private int presenceBurst;
         private long presenceIntervalMillis;
+
         private int maximumSubscribersPerTopic;
         private long subscriptionLifetimeMillis;
 
@@ -158,8 +171,10 @@ public final class PeerConfiguration {
         private long dialBackIntervalMillis;
         private long dialBackRetryMillis;
         private long probeTimeoutMillis;
+
         private int maximumContactedAddresses;
         private long contactMemoryMillis;
+
         private boolean leafOnly;
 
         /**
@@ -185,62 +200,77 @@ public final class PeerConfiguration {
             this.keyBurst            = DEFAULT_KEY_BURST;
             this.keyRate             = DEFAULT_KEY_RATE;
 
-            this.maximumLeafContacts           = DEFAULT_MAXIMUM_LEAF_CONTACTS;
-            this.maximumCandidates             = DEFAULT_MAXIMUM_CANDIDATES;
-            this.gossipIntervalMillis          = DEFAULT_GOSSIP_INTERVAL_MILLIS;
-            this.deadNodeMillis                = DEFAULT_DEAD_NODE_MILLIS;
-            this.hellosPerRound                = DEFAULT_HELLOS_PER_ROUND;
-            this.proofDifficulty               = DEFAULT_PROOF_DIFFICULTY;
-            this.bucketSize                    = DEFAULT_BUCKET_SIZE;
-            this.replacementCacheSize          = DEFAULT_REPLACEMENT_CACHE_SIZE;
+            this.maximumLeafContacts  = DEFAULT_MAXIMUM_LEAF_CONTACTS;
+            this.maximumCandidates    = DEFAULT_MAXIMUM_CANDIDATES;
+            this.gossipIntervalMillis = DEFAULT_GOSSIP_INTERVAL_MILLIS;
+            this.deadNodeMillis       = DEFAULT_DEAD_NODE_MILLIS;
+            this.hellosPerRound       = DEFAULT_HELLOS_PER_ROUND;
+
+            this.proofDifficulty = DEFAULT_PROOF_DIFFICULTY;
+
+            this.bucketSize           = DEFAULT_BUCKET_SIZE;
+            this.replacementCacheSize = DEFAULT_REPLACEMENT_CACHE_SIZE;
+
             this.maximumPerNetworkInBucket     = DEFAULT_MAXIMUM_PER_NETWORK_IN_BUCKET;
             this.maximumPerNetworkInTable      = DEFAULT_MAXIMUM_PER_NETWORK_IN_TABLE;
             this.maximumPerWideNetworkInTable  = DEFAULT_MAXIMUM_PER_WIDE_NETWORK_IN_TABLE;
             this.maximumPerWideNetworkInLookup = DEFAULT_MAXIMUM_PER_WIDE_NETWORK_IN_LOOKUP;
-            this.maximumFailures               = DEFAULT_MAXIMUM_FAILURES;
-            this.lookupParallelism             = DEFAULT_LOOKUP_PARALLELISM;
-            this.lookupPaths                   = DEFAULT_LOOKUP_PATHS;
-            this.lookupRequestTimeoutMillis    = DEFAULT_LOOKUP_REQUEST_TIMEOUT_MILLIS;
-            this.maximumLookupMillis           = DEFAULT_MAXIMUM_LOOKUP_MILLIS;
-            this.maximumLookups                = DEFAULT_MAXIMUM_LOOKUPS;
-            this.refreshIntervalMillis         = DEFAULT_REFRESH_INTERVAL_MILLIS;
 
-            this.maximumTopics                 = DEFAULT_MAXIMUM_TOPICS;
-            this.maximumTopicMembers           = DEFAULT_MAXIMUM_TOPIC_MEMBERS;
-            this.topicLifetimeMillis           = DEFAULT_TOPIC_LIFETIME_MILLIS;
-            this.announceIntervalMillis        = DEFAULT_ANNOUNCE_INTERVAL_MILLIS;
-            this.maximumSwarms                 = DEFAULT_MAXIMUM_SWARMS;
-            this.meshDegree                    = DEFAULT_MESH_DEGREE;
-            this.minimumMeshDegree             = DEFAULT_MINIMUM_MESH_DEGREE;
-            this.maximumMeshDegree             = DEFAULT_MAXIMUM_MESH_DEGREE;
-            this.lazyFanout                    = DEFAULT_LAZY_FANOUT;
-            this.meshKeepaliveMillis           = DEFAULT_MESH_KEEPALIVE_MILLIS;
-            this.topicIdleMillis               = DEFAULT_TOPIC_IDLE_MILLIS;
-            this.topicListWaitMillis           = DEFAULT_TOPIC_LIST_WAIT_MILLIS;
-            this.authorBurst                   = DEFAULT_AUTHOR_BURST;
-            this.authorRate                    = DEFAULT_AUTHOR_RATE;
-            this.penaltyLimit                  = DEFAULT_PENALTY_LIMIT;
-            this.penaltyMemoryMillis           = DEFAULT_PENALTY_MEMORY_MILLIS;
-            this.graylistMillis                = DEFAULT_GRAYLIST_MILLIS;
-            this.playerStampDifficulty         = DEFAULT_PLAYER_STAMP_DIFFICULTY;
+            this.maximumFailures = DEFAULT_MAXIMUM_FAILURES;
+
+            this.lookupParallelism          = DEFAULT_LOOKUP_PARALLELISM;
+            this.lookupPaths                = DEFAULT_LOOKUP_PATHS;
+            this.lookupRequestTimeoutMillis = DEFAULT_LOOKUP_REQUEST_TIMEOUT_MILLIS;
+            this.maximumLookupMillis        = DEFAULT_MAXIMUM_LOOKUP_MILLIS;
+            this.maximumLookups             = DEFAULT_MAXIMUM_LOOKUPS;
+            this.refreshIntervalMillis      = DEFAULT_REFRESH_INTERVAL_MILLIS;
+
+            this.maximumTopics          = DEFAULT_MAXIMUM_TOPICS;
+            this.maximumTopicMembers    = DEFAULT_MAXIMUM_TOPIC_MEMBERS;
+            this.topicLifetimeMillis    = DEFAULT_TOPIC_LIFETIME_MILLIS;
+            this.announceIntervalMillis = DEFAULT_ANNOUNCE_INTERVAL_MILLIS;
+
+            this.maximumSwarms       = DEFAULT_MAXIMUM_SWARMS;
+            this.meshDegree          = DEFAULT_MESH_DEGREE;
+            this.minimumMeshDegree   = DEFAULT_MINIMUM_MESH_DEGREE;
+            this.maximumMeshDegree   = DEFAULT_MAXIMUM_MESH_DEGREE;
+            this.lazyFanout          = DEFAULT_LAZY_FANOUT;
+            this.meshKeepaliveMillis = DEFAULT_MESH_KEEPALIVE_MILLIS;
+
+            this.topicIdleMillis     = DEFAULT_TOPIC_IDLE_MILLIS;
+            this.topicListWaitMillis = DEFAULT_TOPIC_LIST_WAIT_MILLIS;
+
+            this.authorBurst = DEFAULT_AUTHOR_BURST;
+            this.authorRate  = DEFAULT_AUTHOR_RATE;
+
+            this.penaltyLimit        = DEFAULT_PENALTY_LIMIT;
+            this.penaltyMemoryMillis = DEFAULT_PENALTY_MEMORY_MILLIS;
+            this.graylistMillis      = DEFAULT_GRAYLIST_MILLIS;
+
+            this.playerStampDifficulty = DEFAULT_PLAYER_STAMP_DIFFICULTY;
+
             this.maximumPresencesPerTopic      = DEFAULT_MAXIMUM_PRESENCES_PER_TOPIC;
             this.chatBacklog                   = DEFAULT_CHAT_BACKLOG;
             this.maximumPresenceLifetimeMillis = DEFAULT_MAXIMUM_PRESENCE_LIFETIME_MILLIS;
-            this.chatBurst                     = DEFAULT_CHAT_BURST;
-            this.chatRate                      = DEFAULT_CHAT_RATE;
-            this.presenceBurst                 = DEFAULT_PRESENCE_BURST;
-            this.presenceIntervalMillis        = DEFAULT_PRESENCE_INTERVAL_MILLIS;
-            this.maximumSubscribersPerTopic    = DEFAULT_MAXIMUM_SUBSCRIBERS_PER_TOPIC;
-            this.subscriptionLifetimeMillis    = DEFAULT_SUBSCRIPTION_LIFETIME_MILLIS;
+
+            this.chatBurst              = DEFAULT_CHAT_BURST;
+            this.chatRate               = DEFAULT_CHAT_RATE;
+            this.presenceBurst          = DEFAULT_PRESENCE_BURST;
+            this.presenceIntervalMillis = DEFAULT_PRESENCE_INTERVAL_MILLIS;
+
+            this.maximumSubscribersPerTopic = DEFAULT_MAXIMUM_SUBSCRIBERS_PER_TOPIC;
+            this.subscriptionLifetimeMillis = DEFAULT_SUBSCRIPTION_LIFETIME_MILLIS;
 
             this.maintenanceIntervalMillis = DEFAULT_MAINTENANCE_INTERVAL_MILLIS;
 
-            this.dialBackIntervalMillis    = DEFAULT_DIAL_BACK_INTERVAL_MILLIS;
-            this.dialBackRetryMillis       = DEFAULT_DIAL_BACK_RETRY_MILLIS;
-            this.probeTimeoutMillis        = DEFAULT_PROBE_TIMEOUT_MILLIS;
+            this.dialBackIntervalMillis = DEFAULT_DIAL_BACK_INTERVAL_MILLIS;
+            this.dialBackRetryMillis    = DEFAULT_DIAL_BACK_RETRY_MILLIS;
+            this.probeTimeoutMillis     = DEFAULT_PROBE_TIMEOUT_MILLIS;
+
             this.maximumContactedAddresses = DEFAULT_MAXIMUM_CONTACTED_ADDRESSES;
             this.contactMemoryMillis       = DEFAULT_CONTACT_MEMORY_MILLIS;
-            this.leafOnly                  = false;
+
+            this.leafOnly = false;
         }
 
         /**
@@ -1115,14 +1145,19 @@ public final class PeerConfiguration {
     private final long gossipIntervalMillis;
     private final long deadNodeMillis;
     private final int hellosPerRound;
+
     private final int proofDifficulty;
+
     private final int bucketSize;
     private final int replacementCacheSize;
+
     private final int maximumPerNetworkInBucket;
     private final int maximumPerNetworkInTable;
     private final int maximumPerWideNetworkInTable;
     private final int maximumPerWideNetworkInLookup;
+
     private final int maximumFailures;
+
     private final int lookupParallelism;
     private final int lookupPaths;
     private final long lookupRequestTimeoutMillis;
@@ -1134,27 +1169,35 @@ public final class PeerConfiguration {
     private final int maximumTopicMembers;
     private final long topicLifetimeMillis;
     private final long announceIntervalMillis;
+
     private final int maximumSwarms;
     private final int meshDegree;
     private final int minimumMeshDegree;
     private final int maximumMeshDegree;
     private final int lazyFanout;
     private final long meshKeepaliveMillis;
+
     private final long topicIdleMillis;
     private final long topicListWaitMillis;
+
     private final int authorBurst;
     private final int authorRate;
+
     private final int penaltyLimit;
     private final long penaltyMemoryMillis;
     private final long graylistMillis;
+
     private final int playerStampDifficulty;
+
     private final int maximumPresencesPerTopic;
     private final int chatBacklog;
     private final long maximumPresenceLifetimeMillis;
+
     private final int chatBurst;
     private final int chatRate;
     private final int presenceBurst;
     private final long presenceIntervalMillis;
+
     private final int maximumSubscribersPerTopic;
     private final long subscriptionLifetimeMillis;
 
@@ -1163,8 +1206,10 @@ public final class PeerConfiguration {
     private final long dialBackIntervalMillis;
     private final long dialBackRetryMillis;
     private final long probeTimeoutMillis;
+
     private final int maximumContactedAddresses;
     private final long contactMemoryMillis;
+
     private final boolean leafOnly;
 
     private PeerConfiguration(@NotNull Builder builder) {
@@ -1255,62 +1300,77 @@ public final class PeerConfiguration {
         this.keyBurst            = builder.keyBurst;
         this.keyRate             = builder.keyRate;
 
-        this.maximumLeafContacts           = builder.maximumLeafContacts;
-        this.maximumCandidates             = builder.maximumCandidates;
-        this.gossipIntervalMillis          = builder.gossipIntervalMillis;
-        this.deadNodeMillis                = builder.deadNodeMillis;
-        this.hellosPerRound                = builder.hellosPerRound;
-        this.proofDifficulty               = builder.proofDifficulty;
-        this.bucketSize                    = Math.min(builder.bucketSize, PeersMessage.MAXIMUM_COUNT);
-        this.replacementCacheSize          = builder.replacementCacheSize;
+        this.maximumLeafContacts  = builder.maximumLeafContacts;
+        this.maximumCandidates    = builder.maximumCandidates;
+        this.gossipIntervalMillis = builder.gossipIntervalMillis;
+        this.deadNodeMillis       = builder.deadNodeMillis;
+        this.hellosPerRound       = builder.hellosPerRound;
+
+        this.proofDifficulty = builder.proofDifficulty;
+
+        this.bucketSize           = Math.min(builder.bucketSize, PeersMessage.MAXIMUM_COUNT);
+        this.replacementCacheSize = builder.replacementCacheSize;
+
         this.maximumPerNetworkInBucket     = builder.maximumPerNetworkInBucket;
         this.maximumPerNetworkInTable      = builder.maximumPerNetworkInTable;
         this.maximumPerWideNetworkInTable  = builder.maximumPerWideNetworkInTable;
         this.maximumPerWideNetworkInLookup = builder.maximumPerWideNetworkInLookup;
-        this.maximumFailures               = builder.maximumFailures;
-        this.lookupParallelism             = builder.lookupParallelism;
-        this.lookupPaths                   = builder.lookupPaths;
-        this.lookupRequestTimeoutMillis    = builder.lookupRequestTimeoutMillis;
-        this.maximumLookupMillis           = builder.maximumLookupMillis;
-        this.maximumLookups                = builder.maximumLookups;
-        this.refreshIntervalMillis         = builder.refreshIntervalMillis;
 
-        this.maximumTopics                 = builder.maximumTopics;
-        this.maximumTopicMembers           = builder.maximumTopicMembers;
-        this.topicLifetimeMillis           = builder.topicLifetimeMillis;
-        this.announceIntervalMillis        = builder.announceIntervalMillis;
-        this.maximumSwarms                 = builder.maximumSwarms;
-        this.meshDegree                    = builder.meshDegree;
-        this.minimumMeshDegree             = builder.minimumMeshDegree;
-        this.maximumMeshDegree             = builder.maximumMeshDegree;
-        this.lazyFanout                    = builder.lazyFanout;
-        this.meshKeepaliveMillis           = builder.meshKeepaliveMillis;
-        this.topicIdleMillis               = builder.topicIdleMillis;
-        this.topicListWaitMillis           = builder.topicListWaitMillis;
-        this.authorBurst                   = builder.authorBurst;
-        this.authorRate                    = builder.authorRate;
-        this.penaltyLimit                  = builder.penaltyLimit;
-        this.penaltyMemoryMillis           = builder.penaltyMemoryMillis;
-        this.graylistMillis                = builder.graylistMillis;
-        this.playerStampDifficulty         = builder.playerStampDifficulty;
+        this.maximumFailures = builder.maximumFailures;
+
+        this.lookupParallelism          = builder.lookupParallelism;
+        this.lookupPaths                = builder.lookupPaths;
+        this.lookupRequestTimeoutMillis = builder.lookupRequestTimeoutMillis;
+        this.maximumLookupMillis        = builder.maximumLookupMillis;
+        this.maximumLookups             = builder.maximumLookups;
+        this.refreshIntervalMillis      = builder.refreshIntervalMillis;
+
+        this.maximumTopics          = builder.maximumTopics;
+        this.maximumTopicMembers    = builder.maximumTopicMembers;
+        this.topicLifetimeMillis    = builder.topicLifetimeMillis;
+        this.announceIntervalMillis = builder.announceIntervalMillis;
+
+        this.maximumSwarms       = builder.maximumSwarms;
+        this.meshDegree          = builder.meshDegree;
+        this.minimumMeshDegree   = builder.minimumMeshDegree;
+        this.maximumMeshDegree   = builder.maximumMeshDegree;
+        this.lazyFanout          = builder.lazyFanout;
+        this.meshKeepaliveMillis = builder.meshKeepaliveMillis;
+
+        this.topicIdleMillis     = builder.topicIdleMillis;
+        this.topicListWaitMillis = builder.topicListWaitMillis;
+
+        this.authorBurst = builder.authorBurst;
+        this.authorRate  = builder.authorRate;
+
+        this.penaltyLimit        = builder.penaltyLimit;
+        this.penaltyMemoryMillis = builder.penaltyMemoryMillis;
+        this.graylistMillis      = builder.graylistMillis;
+
+        this.playerStampDifficulty = builder.playerStampDifficulty;
+
         this.maximumPresencesPerTopic      = builder.maximumPresencesPerTopic;
         this.chatBacklog                   = builder.chatBacklog;
         this.maximumPresenceLifetimeMillis = builder.maximumPresenceLifetimeMillis;
-        this.chatBurst                     = builder.chatBurst;
-        this.chatRate                      = builder.chatRate;
-        this.presenceBurst                 = builder.presenceBurst;
-        this.presenceIntervalMillis        = builder.presenceIntervalMillis;
-        this.maximumSubscribersPerTopic    = builder.maximumSubscribersPerTopic;
-        this.subscriptionLifetimeMillis    = builder.subscriptionLifetimeMillis;
+
+        this.chatBurst              = builder.chatBurst;
+        this.chatRate               = builder.chatRate;
+        this.presenceBurst          = builder.presenceBurst;
+        this.presenceIntervalMillis = builder.presenceIntervalMillis;
+
+        this.maximumSubscribersPerTopic = builder.maximumSubscribersPerTopic;
+        this.subscriptionLifetimeMillis = builder.subscriptionLifetimeMillis;
 
         this.maintenanceIntervalMillis = builder.maintenanceIntervalMillis;
 
-        this.dialBackIntervalMillis    = builder.dialBackIntervalMillis;
-        this.dialBackRetryMillis       = builder.dialBackRetryMillis;
-        this.probeTimeoutMillis        = builder.probeTimeoutMillis;
+        this.dialBackIntervalMillis = builder.dialBackIntervalMillis;
+        this.dialBackRetryMillis    = builder.dialBackRetryMillis;
+        this.probeTimeoutMillis     = builder.probeTimeoutMillis;
+
         this.maximumContactedAddresses = builder.maximumContactedAddresses;
         this.contactMemoryMillis       = builder.contactMemoryMillis;
-        this.leafOnly                  = builder.leafOnly;
+
+        this.leafOnly = builder.leafOnly;
     }
 
     /**

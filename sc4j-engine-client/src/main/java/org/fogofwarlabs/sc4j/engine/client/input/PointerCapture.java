@@ -5,8 +5,9 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Holds the one running {@link PointerDrag} of a client: pointer moves and button releases go to it before any other input target, so the
- * drag gets its release wherever the pointer is, and {@link #cancel} drops it, for example when a modal scene or dialog opens over the
- * dragged one.
+ * drag gets its release wherever the pointer is, and {@link #cancel} drops it, for example when the client switches to another scene or a
+ * modal dialog opens over the dragged one. A scene that covers the dragged one keeps it
+ * ({@link org.fogofwarlabs.sc4j.engine.client.scene.SceneSwitcher#cover}).
  */
 public final class PointerCapture {
     private @Nullable PointerDrag drag;

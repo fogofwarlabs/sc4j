@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.command;
 
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.jetbrains.annotations.NotNull;
@@ -18,6 +19,8 @@ final class CommandRegistryTest {
     private static final int RALLY_ID = 2;
     private static final int RALLY_X = 0x1234;
     private static final int RALLY_Y = 70000;
+    private static final int LEVEL_ID = 3;
+    private static final int MAXIMUM_LEVEL = 9;
 
     /**
      * A test command: a rally point, a WORD x and a DWORD y.
@@ -63,6 +66,36 @@ final class CommandRegistryTest {
         @Override
         public void execute(@NotNull Game game, @NotNull Player player, @NotNull Rally command) {
             this.executed.add(player.getIndex() + ":" + command.x + "," + command.y);
+        }
+    }
+
+    /**
+     * A test command type whose command refuses a value above its limit when it is built, as a codec that relies on its command's own checks.
+     */
+    private static final class LevelType implements CommandType<Integer> {
+        @Override
+        public int getId() {
+            return LEVEL_ID;
+        }
+
+        @Override
+        public @NotNull Integer read(@NotNull CommandInput input) throws IOException {
+            int level = input.readUnsignedByte();
+
+            if (level > MAXIMUM_LEVEL) {
+                throw Exceptions.newIllegalArgumentException("Invalid level: {0}", level);
+            }
+
+            return level;
+        }
+
+        @Override
+        public void write(@NotNull Integer command, @NotNull CommandOutput output) {
+            output.writeByte(command);
+        }
+
+        @Override
+        public void execute(@NotNull Game game, @NotNull Player player, @NotNull Integer command) {
         }
     }
 
@@ -121,6 +154,21 @@ final class CommandRegistryTest {
         Assertions.assertNull(registry.find(ID_COUNT));
         Assertions.assertEquals(List.of("1:1,2"), type.executed);
         Assertions.assertThrows(IllegalStateException.class, () -> registry.register(new RallyType()));
+    }
+
+    @Test
+    void read_command_should_refuse_a_malformed_payload_with_an_io_exception() throws IOException {
+        LevelType type = new LevelType();
+
+        Assertions.assertEquals(MAXIMUM_LEVEL, CommandRegistry.readCommand(type, new CommandInput(new byte[]{MAXIMUM_LEVEL})));
+
+        IOException refused = Assertions.assertThrows(IOException.class,
+                                                      () -> CommandRegistry.readCommand(type, new CommandInput(new byte[]{MAXIMUM_LEVEL + 1})));
+
+        Assertions.assertInstanceOf(IllegalArgumentException.class, refused.getCause(), "a codec failure is refused as malformed");
+        Assertions.assertThrows(IOException.class, () -> CommandRegistry.readCommand(type, new CommandInput(new byte[]{1, 1})),
+                                "a payload with bytes left is refused");
+        Assertions.assertThrows(IOException.class, () -> CommandRegistry.readCommand(type, new CommandInput(new byte[0])));
     }
 
     @Test

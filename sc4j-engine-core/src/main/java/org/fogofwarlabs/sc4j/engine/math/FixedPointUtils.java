@@ -5,17 +5,20 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 /**
  * Computes with fixed-point numbers stored in an {@code int}: the low {@code fractionBits} bits hold the fraction.
  * <p>
- * Each caller chooses its format by the number of fraction bits ({@code 0} up to {@code 30}); a format is a property of
- * the value, so the operations take it as an argument instead of storing it. The operations do not check the format,
- * because they run on the hot path. Conversions to integers round toward negative infinity (arithmetic shift);
- * products are computed in {@code long} and then truncated to {@code int} with {@code 32}-bit overflow; quotients round
- * toward zero.
+ * The engine has one fixed-point format, {@link #FRACTION_BITS} fraction bits: exact positions, speeds, accelerations, hit points and damage
+ * use it. The operations take the format as an argument, so that a computation with more precision (such as a sine table) uses them too; they
+ * do not check the format, because they run on the hot path. Conversions to integers round toward negative infinity (arithmetic shift);
+ * products are computed in {@code long} and then truncated to {@code int} with {@code 32}-bit overflow; quotients round toward zero.
  */
 public final class FixedPointUtils {
     /**
-     * The common format of positions and speeds: {@code 8} fraction bits, so one unit is {@code 256}.
+     * The fraction bits of the engine's fixed-point format: {@code 8}, so one whole unit is {@link #ONE}.
      */
-    public static final int DEFAULT_FRACTION_BITS = 8;
+    public static final int FRACTION_BITS = 8;
+    /**
+     * One whole unit in the engine's fixed-point format.
+     */
+    public static final int ONE = 1 << FRACTION_BITS;
 
     /**
      * Converts an integer to fixed point.

@@ -1,11 +1,11 @@
 package org.fogofwarlabs.sc4j.beaconlink.protocol.identity;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.io.DigestUtils;
 import org.jetbrains.annotations.NotNull;
 
 import java.security.DigestException;
 import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 import java.util.function.DoublePredicate;
 
@@ -37,7 +37,6 @@ final class ProofOfWorkUtils {
      */
     private static final double MAXIMUM_SHARE = 0.99;
 
-    private static final @NotNull String DIGEST_ALGORITHM = "SHA-256";
     private static final int NONCE_LENGTH = Long.BYTES;
     private static final int BYTE_MASK = 0xff;
 
@@ -50,7 +49,7 @@ final class ProofOfWorkUtils {
      * @return the {@value #HASH_LENGTH} hash bytes
      */
     static byte @NotNull [] hash(byte @NotNull [] domain, byte @NotNull [] subject, long nonce) {
-        MessageDigest digest = createDigest();
+        MessageDigest digest = DigestUtils.newSha256();
         byte[] nonceBytes = new byte[NONCE_LENGTH];
 
         writeNonce(nonceBytes, nonce);
@@ -104,7 +103,7 @@ final class ProofOfWorkUtils {
             throw Exceptions.newIllegalArgumentException("The proof difficulty {0} is outside 0..{1}.", difficulty, HASH_BIT_LENGTH);
         }
 
-        MessageDigest prefix = createDigest();
+        MessageDigest prefix = DigestUtils.newSha256();
         byte[] nonceBytes = new byte[NONCE_LENGTH];
         byte[] hash = new byte[HASH_LENGTH];
         double expectedHashes = Math.scalb(1.0, difficulty);
@@ -160,19 +159,11 @@ final class ProofOfWorkUtils {
         return count;
     }
 
-    private static @NotNull MessageDigest createDigest() {
-        try {
-            return MessageDigest.getInstance(DIGEST_ALGORITHM);
-        } catch (NoSuchAlgorithmException exception) {
-            throw Exceptions.newIllegalStateException("The JDK has no {0} digest.", DIGEST_ALGORITHM);
-        }
-    }
-
     private static @NotNull MessageDigest cloneDigest(@NotNull MessageDigest digest) {
         try {
             return (MessageDigest) digest.clone();
         } catch (CloneNotSupportedException exception) {
-            throw Exceptions.newIllegalStateException("The {0} digest cannot be copied.", DIGEST_ALGORITHM);
+            throw Exceptions.newIllegalStateException("The {0} digest cannot be copied.", DigestUtils.SHA_256);
         }
     }
 

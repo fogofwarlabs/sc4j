@@ -52,10 +52,10 @@ final class RoomAdvertisementTest {
     @Test
     void advertisement_reads_back_unchanged_with_a_valid_host_signature() {
         IdentityKeyPair host = IdentityKeyPair.generate(new SecureRandom());
-        RoomDescription description = new RoomDescription(ModFingerprint.of(new byte[]{1, 2, 3}),
-                                                          "Duel at noon", "Ashen Ford",
-                                                          1, CAPACITY,
-                                                          MOD_DATA);
+        AdvertisedRoomBody description = new AdvertisedRoomBody(ModFingerprint.of(new byte[]{1, 2, 3}),
+                                                                "Duel at noon", "Ashen Ford",
+                                                                1, CAPACITY,
+                                                                MOD_DATA);
         NetworkCoordinate coordinate = new NetworkCoordinate(new double[]{-3.0, 15.0, 120.0}, 4.0);
         RoomAdvertisement advertisement = RoomAdvertisement.signPublication(host, CONNECTION, TOPIC, ROOM_NUMBER, SEQUENCE, EXPIRY_MILLIS,
                                                                             description, List.of(), coordinate);
@@ -89,19 +89,19 @@ final class RoomAdvertisementTest {
     @Test
     void private_started_room_reads_back_with_its_join_key() {
         IdentityKeyPair host = IdentityKeyPair.generate(new SecureRandom());
-        byte[] joinKey = new byte[RoomDescription.JOIN_KEY_LENGTH];
+        byte[] joinKey = new byte[AdvertisedRoomBody.JOIN_KEY_LENGTH];
 
         joinKey[0] = 5;
 
-        RoomDescription description = new RoomDescription(ModFingerprint.of(new byte[]{4}),
-                                                          "Private duel", "Ashen Ford",
-                                                          1, CAPACITY,
-                                                          true, joinKey,
-                                                          MOD_DATA);
+        AdvertisedRoomBody description = new AdvertisedRoomBody(ModFingerprint.of(new byte[]{4}),
+                                                                "Private duel", "Ashen Ford",
+                                                                1, CAPACITY,
+                                                                true, joinKey,
+                                                                MOD_DATA);
         byte[] bytes = write(RoomAdvertisement.signPublication(host, CONNECTION, TOPIC, ROOM_NUMBER, SEQUENCE, EXPIRY_MILLIS,
                                                                description, List.of(), null));
-        RoomDescription read = read(bytes).getDescription();
-        RoomDescription open = new RoomDescription(ModFingerprint.of(new byte[]{4}), "Open duel", "Ashen Ford", 1, CAPACITY, MOD_DATA);
+        AdvertisedRoomBody read = read(bytes).getDescription();
+        AdvertisedRoomBody open = new AdvertisedRoomBody(ModFingerprint.of(new byte[]{4}), "Open duel", "Ashen Ford", 1, CAPACITY, MOD_DATA);
 
         Assertions.assertTrue(read.isPrivate());
         Assertions.assertTrue(read.isStarted());
@@ -116,7 +116,7 @@ final class RoomAdvertisementTest {
     @Test
     void any_changed_byte_breaks_the_signature_or_the_decoding() {
         IdentityKeyPair host = IdentityKeyPair.generate(new SecureRandom());
-        RoomDescription description = new RoomDescription(ModFingerprint.of(new byte[]{9}), "Room", "Map", 0, 2);
+        AdvertisedRoomBody description = new AdvertisedRoomBody(ModFingerprint.of(new byte[]{9}), "Room", "Map", 0, 2);
         byte[] bytes = write(RoomAdvertisement.signPublication(host, CONNECTION, TOPIC, ROOM_NUMBER, SEQUENCE, EXPIRY_MILLIS,
                                                                description, List.of(), NetworkCoordinate.ORIGIN));
 
@@ -141,17 +141,16 @@ final class RoomAdvertisementTest {
     @Test
     void largest_advertisement_has_the_documented_length() {
         IdentityKeyPair host = IdentityKeyPair.generate(new SecureRandom());
-        String name = "n".repeat(RoomDescription.MAXIMUM_NAME_LENGTH);
-        RoomDescription description = new RoomDescription(ModFingerprint.of(new byte[ModFingerprint.MAXIMUM_LENGTH]),
-                                                          name, name,
-                                                          RoomDescription.MAXIMUM_CAPACITY, RoomDescription.MAXIMUM_CAPACITY,
-                                                          true, new byte[RoomDescription.JOIN_KEY_LENGTH],
-                                                          new byte[RoomDescription.MAXIMUM_MOD_DATA_LENGTH]);
+        String name = "n".repeat(AdvertisedRoomBody.MAXIMUM_NAME_LENGTH);
+        AdvertisedRoomBody description = new AdvertisedRoomBody(ModFingerprint.of(new byte[ModFingerprint.MAXIMUM_LENGTH]),
+                                                                name, name,
+                                                                AdvertisedRoomBody.MAXIMUM_CAPACITY, AdvertisedRoomBody.MAXIMUM_CAPACITY,
+                                                                true, new byte[AdvertisedRoomBody.JOIN_KEY_LENGTH],
+                                                                new byte[AdvertisedRoomBody.MAXIMUM_MOD_DATA_LENGTH]);
         NodeEndpoint homePeer = new NodeEndpoint(host.getPublicKey(), new InetSocketAddress(InetAddress.ofLiteral("2001:db8::1"), HOME_PEER_PORT));
-        RoomAdvertisement advertisement = RoomAdvertisement.signPublication(host, CONNECTION, TOPIC,
-                                                                            RoomKey.MAXIMUM_NUMBER, RoomAdvertisement.MAXIMUM_SEQUENCE,
-                                                                            Long.MAX_VALUE, description, List.of(homePeer, homePeer, homePeer),
-                                                                            NetworkCoordinate.ORIGIN);
+        RoomAdvertisement advertisement = RoomAdvertisement.signPublication(host, CONNECTION, TOPIC, RoomKey.MAXIMUM_NUMBER,
+                                                                            RoomAdvertisement.MAXIMUM_SEQUENCE, Long.MAX_VALUE, description,
+                                                                            List.of(homePeer, homePeer, homePeer), NetworkCoordinate.ORIGIN);
 
         Assertions.assertEquals(RoomAdvertisement.MAXIMUM_ENCODED_LENGTH, advertisement.getEncodedLength());
         Assertions.assertEquals(advertisement, read(write(advertisement)));
@@ -160,16 +159,17 @@ final class RoomAdvertisementTest {
     @Test
     void description_should_refuse_values_out_of_range() {
         ModFingerprint fingerprint = ModFingerprint.of(new byte[]{1});
-        String longName = "n".repeat(RoomDescription.MAXIMUM_NAME_LENGTH + 1);
+        String longName = "n".repeat(AdvertisedRoomBody.MAXIMUM_NAME_LENGTH + 1);
 
-        Assertions.assertThrows(IllegalArgumentException.class, () -> new RoomDescription(fingerprint, "", "Map", 0, 1));
-        Assertions.assertThrows(IllegalArgumentException.class, () -> new RoomDescription(fingerprint, longName, "Map", 0, 1));
-        Assertions.assertThrows(IllegalArgumentException.class, () -> new RoomDescription(fingerprint, "Room", "Map", 3, 2));
-        Assertions.assertThrows(IllegalArgumentException.class, () -> new RoomDescription(fingerprint, "Room", "Map", 0, 0));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> new AdvertisedRoomBody(fingerprint, "", "Map", 0, 1));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> new AdvertisedRoomBody(fingerprint, longName, "Map", 0, 1));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> new AdvertisedRoomBody(fingerprint, "Room", "Map", 3, 2));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> new AdvertisedRoomBody(fingerprint, "Room", "Map", 0, 0));
         Assertions.assertThrows(IllegalArgumentException.class,
-                                () -> new RoomDescription(fingerprint, "Room", "Map", 0, 1, new byte[RoomDescription.MAXIMUM_MOD_DATA_LENGTH + 1]));
+                                () -> new AdvertisedRoomBody(fingerprint, "Room", "Map", 0, 1,
+                                                             new byte[AdvertisedRoomBody.MAXIMUM_MOD_DATA_LENGTH + 1]));
         Assertions.assertThrows(IllegalArgumentException.class,
-                                () -> new RoomDescription(fingerprint, "Room", "Map", 0, 1, false, new byte[1], new byte[0]));
+                                () -> new AdvertisedRoomBody(fingerprint, "Room", "Map", 0, 1, false, new byte[1], new byte[0]));
         Assertions.assertThrows(IllegalArgumentException.class, () -> ModFingerprint.of(new byte[0]));
         Assertions.assertThrows(IllegalArgumentException.class, () -> ModFingerprint.of(new byte[ModFingerprint.MAXIMUM_LENGTH + 1]));
     }

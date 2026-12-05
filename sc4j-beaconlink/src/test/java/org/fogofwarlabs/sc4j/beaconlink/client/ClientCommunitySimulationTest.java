@@ -1,14 +1,14 @@
 package org.fogofwarlabs.sc4j.beaconlink.client;
 
 import org.fogofwarlabs.sc4j.base.log.Logger;
+import org.fogofwarlabs.sc4j.beaconlink.api.community.ChatChannel;
+import org.fogofwarlabs.sc4j.beaconlink.api.community.ChatLine;
+import org.fogofwarlabs.sc4j.beaconlink.api.community.CommunityListener;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.test.ManualProtocolClock;
 import org.fogofwarlabs.sc4j.beaconlink.test.nat.NatType;
 import org.fogofwarlabs.sc4j.beaconlink.test.simulation.CommunityScenario;
 import org.fogofwarlabs.sc4j.beaconlink.test.simulation.LargeSimulation;
 import org.fogofwarlabs.sc4j.beaconlink.test.simulation.SimulatedClient;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.community.ChatChannel;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.community.ChatLine;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.community.CommunityListener;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;

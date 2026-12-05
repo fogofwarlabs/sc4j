@@ -5,22 +5,18 @@ import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Holds the settings of the engine default computer player ({@link StandardComputerController}): the orders it gives and the numbers its
- * decisions follow.
+ * Holds the settings of the engine default computer player ({@link StandardComputerController}) and its default strategies: the orders it gives,
+ * the numbers its decisions follow and whether it sees the whole map.
  */
 public final class ComputerSettings {
-    /**
-     * The frames between two decisions when the mod sets none.
-     */
-    public static final int DEFAULT_DECISION_INTERVAL = 8;
     /**
      * The number of workers when the mod sets none.
      */
     public static final int DEFAULT_WORKER_TARGET = 10;
     /**
-     * The free supply below which a supply provider is built when the mod sets none.
+     * The free capacity below which the capacity provider is built when the mod sets none.
      */
-    public static final int DEFAULT_SUPPLY_MARGIN = 4;
+    public static final int DEFAULT_CAPACITY_MARGIN = 4;
     /**
      * The number of production buildings when the mod sets none.
      */
@@ -42,41 +38,44 @@ public final class ComputerSettings {
      */
     public static final int DEFAULT_BUILD_RADIUS = 12;
     /**
-     * The spacing in pixels between buildings when the mod sets none.
+     * The spacing in world units between buildings when the mod sets none.
      */
     public static final int DEFAULT_BUILDING_SPACING = 16;
     /**
-     * The distance in pixels between buildings and resource containers when the mod sets none.
+     * The distance in world units between buildings and resource containers when the mod sets none.
      */
     public static final int DEFAULT_RESOURCE_CLEARANCE = 96;
     /**
-     * The resource search range in pixels when the mod sets none.
+     * The resource search range in world units when the mod sets none.
      */
     public static final int DEFAULT_RESOURCE_SEARCH_RANGE = 640;
 
     /**
-     * Builds {@link ComputerSettings} instances. The defaults: a decision every {@value #DEFAULT_DECISION_INTERVAL} frames,
-     * {@value #DEFAULT_WORKER_TARGET} workers, a supply margin of {@value #DEFAULT_SUPPLY_MARGIN}, {@value #DEFAULT_PRODUCTION_BUILDING_TARGET}
-     * production buildings, a first wave of {@value #DEFAULT_FIRST_WAVE_SIZE} fighting units growing by {@value #DEFAULT_WAVE_GROWTH} per wave up
-     * to {@value #DEFAULT_MAXIMUM_WAVE_SIZE}, a building search radius of {@value #DEFAULT_BUILD_RADIUS} tiles, a spacing of
-     * {@value #DEFAULT_BUILDING_SPACING} pixels between buildings, a clearance of {@value #DEFAULT_RESOURCE_CLEARANCE} pixels from resource
-     * containers and a resource search range of {@value #DEFAULT_RESOURCE_SEARCH_RANGE} pixels.
+     * Builds {@link ComputerSettings} instances. The defaults: {@value #DEFAULT_WORKER_TARGET} workers, a capacity margin of
+     * {@value #DEFAULT_CAPACITY_MARGIN}, {@value #DEFAULT_PRODUCTION_BUILDING_TARGET} production buildings, a first wave of
+     * {@value #DEFAULT_FIRST_WAVE_SIZE} fighting units growing by {@value #DEFAULT_WAVE_GROWTH} per wave up to {@value #DEFAULT_MAXIMUM_WAVE_SIZE},
+     * a building search radius of {@value #DEFAULT_BUILD_RADIUS} tiles, a spacing of {@value #DEFAULT_BUILDING_SPACING} world units between
+     * buildings, a clearance of {@value #DEFAULT_RESOURCE_CLEARANCE} world units from resource containers, a resource search range of
+     * {@value #DEFAULT_RESOURCE_SEARCH_RANGE} world units, and a computer player that knows only what its player sees.
      */
     public static final class Builder {
         private final @NotNull OrderType gatherOrder;
         private final @NotNull OrderType attackMoveOrder;
 
-        private int decisionInterval;
         private int workerTarget;
-        private int supplyMargin;
+        private int capacityMargin;
         private int productionBuildingTarget;
+
         private int firstWaveSize;
         private int waveGrowth;
         private int maximumWaveSize;
+
         private int buildRadius;
         private int buildingSpacing;
         private int resourceClearance;
         private int resourceSearchRange;
+
+        private boolean omniscient;
 
         /**
          * Creates a {@link Builder} instance with the default numbers.
@@ -88,29 +87,20 @@ public final class ComputerSettings {
             this.gatherOrder     = gatherOrder;
             this.attackMoveOrder = attackMoveOrder;
 
-            this.decisionInterval         = DEFAULT_DECISION_INTERVAL;
             this.workerTarget             = DEFAULT_WORKER_TARGET;
-            this.supplyMargin             = DEFAULT_SUPPLY_MARGIN;
+            this.capacityMargin           = DEFAULT_CAPACITY_MARGIN;
             this.productionBuildingTarget = DEFAULT_PRODUCTION_BUILDING_TARGET;
-            this.firstWaveSize            = DEFAULT_FIRST_WAVE_SIZE;
-            this.waveGrowth               = DEFAULT_WAVE_GROWTH;
-            this.maximumWaveSize          = DEFAULT_MAXIMUM_WAVE_SIZE;
-            this.buildRadius              = DEFAULT_BUILD_RADIUS;
-            this.buildingSpacing          = DEFAULT_BUILDING_SPACING;
-            this.resourceClearance        = DEFAULT_RESOURCE_CLEARANCE;
-            this.resourceSearchRange      = DEFAULT_RESOURCE_SEARCH_RANGE;
-        }
 
-        /**
-         * Sets the number of frames between two decisions.
-         *
-         * @param decisionInterval the interval, at least {@code 1}
-         * @return this instance for chaining
-         */
-        public @NotNull Builder setDecisionInterval(int decisionInterval) {
-            this.decisionInterval = decisionInterval;
+            this.firstWaveSize   = DEFAULT_FIRST_WAVE_SIZE;
+            this.waveGrowth      = DEFAULT_WAVE_GROWTH;
+            this.maximumWaveSize = DEFAULT_MAXIMUM_WAVE_SIZE;
 
-            return this;
+            this.buildRadius         = DEFAULT_BUILD_RADIUS;
+            this.buildingSpacing     = DEFAULT_BUILDING_SPACING;
+            this.resourceClearance   = DEFAULT_RESOURCE_CLEARANCE;
+            this.resourceSearchRange = DEFAULT_RESOURCE_SEARCH_RANGE;
+
+            this.omniscient = false;
         }
 
         /**
@@ -126,13 +116,13 @@ public final class ComputerSettings {
         }
 
         /**
-         * Sets the free supply below which the computer player builds a supply provider.
+         * Sets the free capacity below which the computer player builds its capacity provider.
          *
-         * @param supplyMargin the free supply, at least {@code 0}
+         * @param capacityMargin the free capacity, at least {@code 0}
          * @return this instance for chaining
          */
-        public @NotNull Builder setSupplyMargin(int supplyMargin) {
-            this.supplyMargin = supplyMargin;
+        public @NotNull Builder setCapacityMargin(int capacityMargin) {
+            this.capacityMargin = capacityMargin;
 
             return this;
         }
@@ -198,7 +188,7 @@ public final class ComputerSettings {
         }
 
         /**
-         * Sets the free space in pixels the computer player leaves between the buildings it places.
+         * Sets the free space in world units the computer player leaves between the buildings it places.
          *
          * @param buildingSpacing the spacing, at least {@code 0}
          * @return this instance for chaining
@@ -210,7 +200,7 @@ public final class ComputerSettings {
         }
 
         /**
-         * Sets the distance in pixels the computer player keeps buildings away from resource containers.
+         * Sets the distance in world units the computer player keeps buildings away from resource containers.
          *
          * @param resourceClearance the distance, at least {@code 0}
          * @return this instance for chaining
@@ -222,7 +212,7 @@ public final class ComputerSettings {
         }
 
         /**
-         * Sets the distance in pixels from its town hall within which a worker of the computer player looks for resources.
+         * Sets the distance in world units from its town hall within which a worker of the computer player looks for resources.
          *
          * @param resourceSearchRange the range, at least {@code 0}
          * @return this instance for chaining
@@ -234,14 +224,26 @@ public final class ComputerSettings {
         }
 
         /**
+         * Sets whether the computer player knows every unit of the map, instead of the units its player sees ({@link ComputerContext#isKnown}).
+         *
+         * @param omniscient {@code true} to know every unit, {@code false} to know what the player sees
+         * @return this instance for chaining
+         */
+        public @NotNull Builder setOmniscient(boolean omniscient) {
+            this.omniscient = omniscient;
+
+            return this;
+        }
+
+        /**
          * Builds a {@link ComputerSettings} instance with these settings.
          *
          * @return the built {@link ComputerSettings} instance
          * @throws IllegalArgumentException if a number is outside its range
          */
         public @NotNull ComputerSettings build() {
-            if (this.decisionInterval < 1 || this.firstWaveSize < 1 || this.maximumWaveSize < this.firstWaveSize || this.buildRadius < 1 ||
-                this.workerTarget < 0 || this.supplyMargin < 0 || this.productionBuildingTarget < 0 || this.waveGrowth < 0 ||
+            if (this.firstWaveSize < 1 || this.maximumWaveSize < this.firstWaveSize || this.buildRadius < 1 ||
+                this.workerTarget < 0 || this.capacityMargin < 0 || this.productionBuildingTarget < 0 || this.waveGrowth < 0 ||
                 this.buildingSpacing < 0 || this.resourceClearance < 0 || this.resourceSearchRange < 0) {
                 throw Exceptions.newIllegalArgumentException("A computer player setting is out of its range.");
             }
@@ -253,33 +255,39 @@ public final class ComputerSettings {
     private final @NotNull OrderType gatherOrder;
     private final @NotNull OrderType attackMoveOrder;
 
-    private final int decisionInterval;
     private final int workerTarget;
-    private final int supplyMargin;
+    private final int capacityMargin;
     private final int productionBuildingTarget;
+
     private final int firstWaveSize;
     private final int waveGrowth;
     private final int maximumWaveSize;
+
     private final int buildRadius;
     private final int buildingSpacing;
     private final int resourceClearance;
     private final int resourceSearchRange;
 
+    private final boolean omniscient;
+
     private ComputerSettings(@NotNull Builder builder) {
         this.gatherOrder     = builder.gatherOrder;
         this.attackMoveOrder = builder.attackMoveOrder;
 
-        this.decisionInterval         = builder.decisionInterval;
         this.workerTarget             = builder.workerTarget;
-        this.supplyMargin             = builder.supplyMargin;
+        this.capacityMargin           = builder.capacityMargin;
         this.productionBuildingTarget = builder.productionBuildingTarget;
-        this.firstWaveSize            = builder.firstWaveSize;
-        this.waveGrowth               = builder.waveGrowth;
-        this.maximumWaveSize          = builder.maximumWaveSize;
-        this.buildRadius              = builder.buildRadius;
-        this.buildingSpacing          = builder.buildingSpacing;
-        this.resourceClearance        = builder.resourceClearance;
-        this.resourceSearchRange      = builder.resourceSearchRange;
+
+        this.firstWaveSize   = builder.firstWaveSize;
+        this.waveGrowth      = builder.waveGrowth;
+        this.maximumWaveSize = builder.maximumWaveSize;
+
+        this.buildRadius         = builder.buildRadius;
+        this.buildingSpacing     = builder.buildingSpacing;
+        this.resourceClearance   = builder.resourceClearance;
+        this.resourceSearchRange = builder.resourceSearchRange;
+
+        this.omniscient = builder.omniscient;
     }
 
     /**
@@ -297,13 +305,6 @@ public final class ComputerSettings {
     }
 
     /**
-     * @return the number of frames between two decisions
-     */
-    public int getDecisionInterval() {
-        return this.decisionInterval;
-    }
-
-    /**
      * @return the number of workers the computer player trains
      */
     public int getWorkerTarget() {
@@ -311,10 +312,10 @@ public final class ComputerSettings {
     }
 
     /**
-     * @return the free supply below which the computer player builds a supply provider
+     * @return the free capacity below which the computer player builds its capacity provider
      */
-    public int getSupplyMargin() {
-        return this.supplyMargin;
+    public int getCapacityMargin() {
+        return this.capacityMargin;
     }
 
     /**
@@ -353,23 +354,30 @@ public final class ComputerSettings {
     }
 
     /**
-     * @return the free space in pixels left between placed buildings
+     * @return the free space in world units left between placed buildings
      */
     public int getBuildingSpacing() {
         return this.buildingSpacing;
     }
 
     /**
-     * @return the distance in pixels buildings keep from resource containers
+     * @return the distance in world units buildings keep from resource containers
      */
     public int getResourceClearance() {
         return this.resourceClearance;
     }
 
     /**
-     * @return the distance in pixels from the town hall within which workers look for resources
+     * @return the distance in world units from the town hall within which workers look for resources
      */
     public int getResourceSearchRange() {
         return this.resourceSearchRange;
+    }
+
+    /**
+     * @return {@code true} if the computer player knows every unit of the map, {@code false} if it knows the units its player sees
+     */
+    public boolean isOmniscient() {
+        return this.omniscient;
     }
 }

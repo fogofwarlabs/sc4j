@@ -1,6 +1,8 @@
 package org.fogofwarlabs.sc4j.launcher;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.install.InstallLayout;
+import org.fogofwarlabs.sc4j.install.records.InstallationRecords;
 import org.fogofwarlabs.sc4j.launcher.catalog.ModCatalog;
 import org.fogofwarlabs.sc4j.launcher.catalog.ModEntry;
 import org.fogofwarlabs.sc4j.launcher.catalog.ModIssue;
@@ -8,9 +10,8 @@ import org.fogofwarlabs.sc4j.launcher.catalog.ModStatus;
 import org.fogofwarlabs.sc4j.launcher.launch.RuntimeCommandLine;
 import org.fogofwarlabs.sc4j.launcher.launch.ToolCommandLine;
 import org.fogofwarlabs.sc4j.manifest.ModManifest;
-import org.fogofwarlabs.sc4j.manifest.ModTool;
-import org.fogofwarlabs.sc4j.manifest.install.InstallLayout;
-import org.fogofwarlabs.sc4j.manifest.settings.InstallationRecords;
+import org.fogofwarlabs.sc4j.manifest.ModToolEntry;
+import org.fogofwarlabs.sc4j.manifest.text.LocalizedText;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -25,10 +26,10 @@ import java.util.Locale;
  * Runs the launcher command {@code tool [<mod id> [<tool id> [<arguments>...]]]}: the command line tools that installed mods declare in their
  * manifests ({@code tools}).
  * <p>
- * Without a mod id it lists the tools of every installed mod, with a mod id only the tools of that mod. With a tool id it runs the tool's
- * main class in a Java process of its own ({@link ToolCommandLine}) that shares the standard input, output and error of the launcher and
- * works in the caller's current folder, and returns the tool's exit status. A mod that is not installed, a mod with an error (such as an
- * unsupported engine version or an id that two jars declare) and an unknown tool are refused with a short message.
+ * Without a mod id it lists the tools of every installed mod, with their descriptions, with a mod id only the tools of that mod. With a tool
+ * id it runs the tool inside the mod's run in a runtime process of its own ({@link ToolCommandLine}) that shares the standard input, output
+ * and error of the launcher and works in the caller's current folder, and returns the tool's exit status. A mod that is not installed, a mod
+ * with an error (such as an unsupported engine version or an id that two jars declare) and an unknown tool are refused with a short message.
  */
 final class ToolCommand {
     /**
@@ -44,10 +45,13 @@ final class ToolCommand {
     private static final int MOD_ID_ARGUMENT = 0;
     private static final int TOOL_ID_ARGUMENT = 1;
     private static final int FIRST_TOOL_ARGUMENT = 2;
+
     private static final int SUCCESS_STATUS = 0;
     private static final int FAILURE_STATUS = 1;
     private static final int USAGE_STATUS = 2;
+
     private static final @NotNull String LIST_FORMAT = "%-20s %-20s %s";
+    private static final @NotNull String DESCRIPTION_LANGUAGE = "en";
 
     /**
      * Starts the Java process of a tool and waits for its end.
@@ -81,7 +85,7 @@ final class ToolCommand {
         ModCatalog catalog;
 
         try {
-            catalog = ModCatalog.scan(install, InstallationRecords.NONE);
+            catalog = ModCatalog.scan(install, InstallationRecords.NONE, LauncherMain.findDisplayLocale(install));
         } catch (IOException exception) {
             errors.println(Exceptions.format("The mods folder cannot be listed: {0}", exception.getMessage()));
 
@@ -111,7 +115,7 @@ final class ToolCommand {
         }
 
         String toolId = arguments.get(TOOL_ID_ARGUMENT);
-        ModTool tool = manifest.findTool(toolId);
+        ModToolEntry tool = manifest.findTool(toolId);
 
         if (tool == null) {
             errors.println(Exceptions.format("The mod {0} has no tool {1}.", modId, toolId));
@@ -130,7 +134,8 @@ final class ToolCommand {
             return FAILURE_STATUS;
         }
 
-        ToolCommandLine commandLine = ToolCommandLine.create(install, entry.getJar(), tool, arguments.subList(FIRST_TOOL_ARGUMENT, arguments.size()),
+        ToolCommandLine commandLine = ToolCommandLine.create(install, modId, entry.getJar(),
+                                                             tool, arguments.subList(FIRST_TOOL_ARGUMENT, arguments.size()),
                                                              RuntimeCommandLine.getLauncherJavaHome(), RuntimeCommandLine.isWindows());
         Path missingProgram = commandLine.getMissingProgram();
 
@@ -197,7 +202,7 @@ final class ToolCommand {
     }
 
     /**
-     * Prints one line per tool, with its mod id, its tool id and its main class, of every installed mod or of one.
+     * Prints one line per tool, with its mod id, its tool id and its English description, of every installed mod or of one.
      */
     private static void printTools(@NotNull ModCatalog catalog, @Nullable String modId, @NotNull PrintStream output) {
         boolean found = false;
@@ -209,8 +214,11 @@ final class ToolCommand {
                 continue;
             }
 
-            for (ModTool tool : manifest.getTools()) {
-                output.println(String.format(Locale.ROOT, LIST_FORMAT, manifest.getId(), tool.getId(), tool.getMain()));
+            for (ModToolEntry tool : manifest.getTools()) {
+                LocalizedText description = tool.getDescription();
+
+                output.println(String.format(Locale.ROOT, LIST_FORMAT, manifest.getId(), tool.getId(),
+                                             description == null ? "" : description.get(DESCRIPTION_LANGUAGE)).stripTrailing());
                 found = true;
             }
         }

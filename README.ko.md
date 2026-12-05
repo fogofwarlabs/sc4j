@@ -21,7 +21,7 @@ SC4J(Simulation Core for Java)는 실시간 전략 게임 엔진입니다. 게�
 
 ## 기능
 
-- 게임 루프마다 상태 해시를 내는 결정적 락스텝 시뮬레이션. 경로 탐색, 이동, 충돌, 시야, 경제, 채집, 전투, 투사체, 생산, 명령, 트리거, 컴퓨터 플레이어의 기본 시스템이 있고, 모드가 어느 것이든 바꿀 수 있습니다.
+- 틱마다 상태 해시를 내는 결정적 락스텝 시뮬레이션. 경로 탐색, 이동, 충돌, 시야, 경제, 채집, 전투, 투사체, 생산, 명령, 트리거, 컴퓨터 플레이어의 기본 시스템이 있고, 모드가 어느 것이든 바꿀 수 있습니다.
 - 표준 데이터 팩(JSON, PNG, WAV)과 파일 하나짜리 JSON 맵.
 - 클라이언트: 씬, 입력, OpenGL 렌더러, 정사각형과 아이소메트릭 투영, HUD가 있는 기본 게임 화면, 오디오, 동영상.
 - 리플레이와 저장 게임. 기록한 모드 정체성에서만 불러옵니다.
@@ -34,20 +34,28 @@ SC4J(Simulation Core for Java)는 실시간 전략 게임 엔진입니다. 게�
 
 | 경로 | 내용 |
 |---|---|
-| `sc4j-base` | 예외, 로깅, 바이너리, 파일, JSON, 텍스트 도우미 |
-| `sc4j-mod-manifest` | 모드 매니페스트 `sc4j-mod.json`, 설정, 버전, 설치 폴더 구조 |
-| `sc4j-engine-core` | 고정소수점 연산, 맵 격자, 지형, 플레이어, 상태 해시, 콘텐츠 타입, 모드 정체성 |
-| `sc4j-engine-sim` | 게임, 유닛, 기본 시스템, 명령, 커맨드, 데이터 팩, 맵, 리플레이, 저장 |
-| `sc4j-engine-net` | 데이터그램 링크, 락스텝 전송, LAN 탐색, 네트워크 로비, Beacon.Link와 커뮤니티 인터페이스, 채널 채팅 |
-| `sc4j-engine-client` | 호스트, 씬, 입력, 렌더러, 투영, HUD, 콘솔, 오디오, 동영상 |
+| `sc4j-base` | 예외, 로깅, 바이너리, 파일, JSON, 텍스트 도우미, 세션 정체성 |
+| `sc4j-install` | 설치 폴더 구조, 주인별 파일(모드, 런처, Beacon.Link, 번역), 설치 기록 |
+| `sc4j-mod-manifest` | 모드 매니페스트 `sc4j-mod.json`, 설정, 버전 |
+| `sc4j-engine-core` | 고정소수점 연산, 플레이어 |
+| `sc4j-engine-asset` | 리소스 모델, 타입 있는 리소스 제공자, 표준 데이터 팩 리소스 |
+| `sc4j-engine-sim` | 게임, 유닛, 상태 해시, 지형, 맵 격자, 콘텐츠, 기본 시스템, 명령, 커맨드, 팩 콘텐츠, 맵, 리플레이, 저장 |
+| `sc4j-net` | 시뮬레이션 없는 네트워크 계층: 데이터그램 링크와 포트, 로컬 네트워크, 방 키 태그, 신뢰 스트림, 페이로드 전송, 방 디렉터리 |
+| `sc4j-net-nat` | 포트 매핑(PCP, NAT-PMP, UPnP)과 읽기 전용 방화벽 확인 |
+| `sc4j-engine-net` | 네트워크 게임 계층: 락스텝 전송, 방과 로비, 헤드리스 네트워크 게임 |
+| `sc4j-engine-client` | 플랫폼 계약, 헤드리스 플랫폼, 호스트, 씬, 입력, 렌더 API, 투영, UI 툴킷, HUD, 콘솔, 카메라, 월드 뷰, 오디오, 동영상 |
+| `sc4j-engine-client-lwjgl` | 데스크톱 플랫폼: GLFW, OpenGL, OpenAL, Ogg Vorbis |
+| `sc4j-engine-client-ffmpeg` | FFmpeg 동영상 디코더 |
 | `sc4j-engine` | 모드가 컴파일할 때 쓰는 모드 API와 클라이언트 애플리케이션 |
 | `sc4j-runtime` | 모드 jar 하나를 창 모드 또는 헤드리스로 실행 |
 | `sc4j-launcher` | 런처(JavaFX) |
-| `sc4j-launcher-link` | 런처와 런처가 시작한 런타임 사이의 로컬 채널: 토큰, 프레임, 이름 붙은 서비스 |
+| `sc4j-runtime-link` | 런타임 프로세스 계약(`RuntimeArguments`, `RuntimeExitCode`)과 런처와 런처가 시작한 런타임 사이의 로컬 채널: 토큰, 프레임, 이름 붙은 서비스 |
 | `sc4j-translate` | 모드가 보는 번역 계약: 번역기, 요청과 그 맥락(텍스트 종류, 설명, 용어집), 번역, 상태 |
-| `sc4j-translate-service` | 채팅 번역: 모델 프리셋과 내려받기, Index-Translate-2B 프리셋(llama-java를 통한 llama.cpp, GPU 또는 CPU), NLLB 프리셋(SentencePiece, CTranslate2), fastText 언어 식별기, 서비스와 캐시, 런처 링크의 서비스 |
+| `sc4j-translate-service` | 채팅 번역: 모델 프리셋과 내려받기, Index-Translate-2B 프리셋(llama-java를 통한 llama.cpp, GPU 또는 CPU), NLLB 프리셋(SentencePiece, CTranslate2), fastText 언어 식별기, 서비스와 캐시 |
+| `sc4j-translate-link` | 런처 링크의 번역 서비스: 런타임을 위한 런처의 서비스, 그 서비스로 보내는 런타임의 번역기 |
 | `sc4j-catalog` | 공개된 정보: GitHub 릴리즈, 새 릴리즈 확인, 모드 목록. 런처가 사용하고 런타임이 모드용으로 포함 |
 | `sc4j-beaconlink-protocol`, `-peer`, `-node`, `sc4j-beaconlink` | Beacon.Link 와이어 프로토콜, 피어 라이브러리, 헤드리스 노드, 클라이언트 |
+| `sc4j-beaconlink-api`, `sc4j-beaconlink-chat` | Beacon.Link와 커뮤니티 인터페이스, 채널 채팅과 커뮤니티 텍스트(시뮬레이션 없음) |
 | [`mods/`](mods/) | 데모 모드 |
 | [`tools/`](tools/) | `api-check`(API 목록), `windows-manifest`(Windows 프로그램의 UTF-8 코드 페이지) |
 | [`docs/`](docs/README.ko.md) | 가이드. [`docs/branding/`](docs/branding/README.ko.md): 로고와 데모의 런처 그림 |

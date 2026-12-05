@@ -4,13 +4,13 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.demo.content.DemoContent;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
 import org.fogofwarlabs.sc4j.engine.game.MapReference;
-import org.fogofwarlabs.sc4j.engine.map.JsonMapLoader;
 import org.fogofwarlabs.sc4j.engine.map.MapCatalog;
 import org.fogofwarlabs.sc4j.engine.map.MapModel;
-import org.fogofwarlabs.sc4j.engine.map.StandardMapData;
+import org.fogofwarlabs.sc4j.engine.map.MapSource;
+import org.fogofwarlabs.sc4j.engine.map.format.json.JsonMapLoader;
+import org.fogofwarlabs.sc4j.engine.map.storage.MapFolders;
 import org.fogofwarlabs.sc4j.engine.net.lobby.FolderLobbyMaps;
 import org.fogofwarlabs.sc4j.engine.net.lobby.LobbyMaps;
-import org.fogofwarlabs.sc4j.engine.net.lobby.MapFolders;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -19,16 +19,16 @@ import java.io.InputStream;
 import java.util.List;
 
 /**
- * Holds the built-in maps of the demo, files of the engine map format in the demo's resources, in an engine {@link MapCatalog}: a game setup
- * names its map by {@link MapReference}, and the systems of each game read the terrain of that map. They are the maps of the demo's network
- * lobby ({@link LobbyMaps}) together with the map files of the demo's map folders, through the engine's {@link FolderLobbyMaps}: the host
- * sends a map's file to a member that misses it, and a member saves a received map in its map folders and keeps it next to the built-in ones.
- * A map file of the folders is loaded into the maps once a lobby names it.
+ * Holds the built-in maps of the demo, files of the engine map format in the demo's resources, in an engine {@link MapCatalog}: a game setup names
+ * its map by {@link MapReference}, and the game definition takes them as its {@link MapSource}: every game is played on its setup's map. They are the
+ * maps of the demo's network lobby ({@link LobbyMaps}) together with the map files of the demo's map folders, through the engine's
+ * {@link FolderLobbyMaps}: the host sends a map's file to a member that misses it, and a member saves a received map in its map folders and keeps it
+ * next to the built-in ones. A map file of the folders is loaded into the maps once a lobby names it.
  * <p>
  * Ashen Ford: 64 x 64 tiles, a base with three gold mines in the north-west and the south-east corner, a rocky ridge across the middle with a
  * ford in the west and one in the east, annihilation victory.
  */
-public final class DemoMaps implements LobbyMaps {
+public final class DemoMaps implements LobbyMaps, MapSource {
     /**
      * The resource folder of the maps.
      */
@@ -57,7 +57,7 @@ public final class DemoMaps implements LobbyMaps {
      * @throws IOException if a map is missing or not a valid map of the engine format
      */
     public static @NotNull DemoMaps load(@NotNull ClassLoader loader, @NotNull DemoContent content, @NotNull MapFolders folders) throws IOException {
-        JsonMapLoader mapLoader = new JsonMapLoader(content.getUnitTypes(), content.getResourceKinds());
+        JsonMapLoader mapLoader = new JsonMapLoader(content.getSchema());
         MapCatalog catalog = new MapCatalog();
 
         for (String file : MAP_FILES) {
@@ -74,7 +74,7 @@ public final class DemoMaps implements LobbyMaps {
 
             MapModel map = mapLoader.read(contents, resource);
 
-            catalog.add(map.requireModData(StandardMapData.class).getName(), contents, map);
+            catalog.add(map.getName(), contents, map);
         }
 
         return new DemoMaps(mapLoader, catalog, new FolderLobbyMaps(folders, MAP_FILE_EXTENSION));
@@ -178,12 +178,15 @@ public final class DemoMaps implements LobbyMaps {
     }
 
     /**
-     * Returns the map of a game setup.
+     * Returns the map of a new game.
+     * <p>
+     * The demo answers by the setup's map reference.
      *
-     * @param setup the game setup
+     * @param setup the setup of the game
      * @return the map of the setup's map reference
      * @throws IllegalArgumentException if no built-in map has the setup's name and digest
      */
+    @Override
     public @NotNull MapModel require(@NotNull GameSetup setup) {
         return this.catalog.require(setup);
     }
@@ -191,7 +194,7 @@ public final class DemoMaps implements LobbyMaps {
     /**
      * Returns the map of a reference.
      *
-     * @param reference the map reference
+     * @param reference the reference, for example of a game setup
      * @return the map of the same name and digest
      * @throws IllegalArgumentException if no built-in map has the reference's name and digest
      */

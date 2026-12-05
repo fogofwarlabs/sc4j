@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.beaconlink.client;
 
+import org.fogofwarlabs.sc4j.beaconlink.api.BeaconLink;
 import org.fogofwarlabs.sc4j.beaconlink.peer.account.Account;
 import org.fogofwarlabs.sc4j.beaconlink.peer.account.PlayerListStore;
 import org.fogofwarlabs.sc4j.beaconlink.peer.bootstrap.KnownNodes;
@@ -8,7 +9,6 @@ import org.fogofwarlabs.sc4j.beaconlink.protocol.file.ConfiguredNode;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.identity.IdentityKey;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.identity.IdentityKeyPair;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.identity.PlayerStamp;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.BeaconLink;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -60,8 +60,10 @@ public final class ClientSetup {
 
     private @Nullable PlayerListStore friends;
     private @Nullable PlayerListStore ignored;
+
     private @Nullable IdentityKeyPair guestKey;
     private @Nullable PlayerStamp guestStamp;
+
     private @NotNull List<@NotNull IdentityKey> guestFriends;
     private @NotNull List<@NotNull IdentityKey> guestIgnored;
 
@@ -70,10 +72,12 @@ public final class ClientSetup {
         this.seeds     = List.copyOf(seeds);
         this.peersFile = peersFile;
 
-        this.friends      = null;
-        this.ignored      = null;
-        this.guestKey     = null;
-        this.guestStamp   = null;
+        this.friends = null;
+        this.ignored = null;
+
+        this.guestKey   = null;
+        this.guestStamp = null;
+
         this.guestFriends = List.of();
         this.guestIgnored = List.of();
     }

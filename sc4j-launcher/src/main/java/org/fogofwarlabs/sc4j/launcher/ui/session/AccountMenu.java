@@ -4,9 +4,9 @@ import javafx.scene.control.*;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
+import org.fogofwarlabs.sc4j.beaconlink.api.community.CommunitySession;
+import org.fogofwarlabs.sc4j.beaconlink.chat.ChannelChat;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.community.PresenceContent;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.community.CommunitySession;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.community.chat.ChannelChat;
 import org.fogofwarlabs.sc4j.launcher.i18n.LauncherTexts;
 import org.fogofwarlabs.sc4j.launcher.session.*;
 import org.fogofwarlabs.sc4j.launcher.ui.*;
@@ -59,10 +59,12 @@ public final class AccountMenu {
      */
     private final class FriendsPanel {
         private final @NotNull ModalDialog dialog;
+
         private final @NotNull ListView<FriendView> list;
         private final @NotNull Button whisper;
         private final @NotNull Button ignore;
         private final @NotNull Button remove;
+
         private final @NotNull TextField added;
 
         /**
@@ -70,17 +72,19 @@ public final class AccountMenu {
          */
         private FriendsPanel() {
             LauncherTexts texts = AccountMenu.this.texts;
-            Label code = ComponentUtils.createParagraph(AccountMenu.this.session.getFriendCode().getGroupedText(), "text-mono");
-            Button copy = ComponentUtils.createButton(texts.get("session.friends.copy"), ButtonRole.SECONDARY);
-            Button add = ComponentUtils.createButton(texts.get("session.friends.add"), ButtonRole.SECONDARY);
-            Button close = ComponentUtils.createButton(texts.get("session.close"), ButtonRole.SECONDARY);
+            Label code = LabelUtils.createParagraph(AccountMenu.this.session.getFriendCode().getGroupedText(), "text-mono");
+            Button copy = ButtonUtils.createButton(texts.get("session.friends.copy"), ButtonRole.SECONDARY);
+            Button add = ButtonUtils.createButton(texts.get("session.friends.add"), ButtonRole.SECONDARY);
+            Button close = ButtonUtils.createButton(texts.get("session.close"), ButtonRole.SECONDARY);
 
-            this.dialog  = new ModalDialog(texts.get("session.friends.title"), ModalDialog.Height.TALL);
-            this.list    = ComponentUtils.createSunkenListView(ListItemSize.COMPACT);
-            this.whisper = ComponentUtils.createButton(texts.get("session.friends.whisper"), ButtonRole.SECONDARY);
-            this.ignore  = ComponentUtils.createButton(texts.get("session.friends.ignore"), ButtonRole.SECONDARY);
-            this.remove  = ComponentUtils.createButton(texts.get("session.friends.remove"), ButtonRole.SECONDARY);
-            this.added   = new TextField();
+            this.dialog = new ModalDialog(texts.get("session.friends.title"), ModalDialog.Height.TALL);
+
+            this.list    = ListViewUtils.createSunkenListView(ListItemSize.COMPACT);
+            this.whisper = ButtonUtils.createButton(texts.get("session.friends.whisper"), ButtonRole.SECONDARY);
+            this.ignore  = ButtonUtils.createButton(texts.get("session.friends.ignore"), ButtonRole.SECONDARY);
+            this.remove  = ButtonUtils.createButton(texts.get("session.friends.remove"), ButtonRole.SECONDARY);
+
+            this.added = new TextField();
 
             // The code wraps between its groups; Copy takes it whole.
             code.setMaxWidth(Double.MAX_VALUE);
@@ -88,7 +92,7 @@ public final class AccountMenu {
             copy.setOnAction(event -> AccountMenu.this.actions.onCopy(AccountMenu.this.session.getFriendCode().getText()));
 
             this.list.setCellFactory(view -> new ListItemCell<>(AccountMenu.this.playerTexts::createItem));
-            this.list.setPlaceholder(ComponentUtils.createParagraph(texts.get("session.friends.empty"), "text-caption"));
+            this.list.setPlaceholder(LabelUtils.createParagraph(texts.get("session.friends.empty"), "text-caption"));
             this.list.getSelectionModel().selectedItemProperty().addListener((observable, previous, current) -> this.updateButtons());
 
             this.whisper.setOnAction(event -> {
@@ -120,9 +124,9 @@ public final class AccountMenu {
             add.setOnAction(event -> this.add());
 
             AccountMenu.this.addConnectionNotice(this.dialog);
-            this.dialog.addContent(ComponentUtils.createField(texts.get("session.friends.code"), ComponentUtils.createRow(Spacing.S, code, copy)));
+            this.dialog.addContent(LayoutUtils.createField(texts.get("session.friends.code"), LayoutUtils.createRow(Spacing.S, code, copy)));
             this.dialog.addGrowingContent(this.list);
-            this.dialog.addContent(ComponentUtils.createField(texts.get("session.friends.add.code"), ComponentUtils.createRow(Spacing.S, this.added, add)));
+            this.dialog.addContent(LayoutUtils.createField(texts.get("session.friends.add.code"), LayoutUtils.createRow(Spacing.S, this.added, add)));
             this.dialog.setButtons(List.of(this.whisper, this.ignore, this.remove), close, null);
             close.setOnAction(event -> AccountMenu.this.closeDialog());
 
@@ -202,9 +206,11 @@ public final class AccountMenu {
 
     private final @NotNull LauncherShell shell;
     private final @NotNull LauncherTexts texts;
+    private final @NotNull PlayerTexts playerTexts;
+
     private final @NotNull String taggedName;
     private final @NotNull LauncherSessionView session;
-    private final @NotNull PlayerTexts playerTexts;
+
     private final @NotNull Actions actions;
 
     private @Nullable VBox menu;
@@ -216,19 +222,22 @@ public final class AccountMenu {
      *
      * @param shell      the shell whose app bar shows the account and which shows the menu and its dialogs
      * @param texts      the launcher texts of the display language
+     * @param modNames   finds the display name of a mod by its id, the id itself for a mod the install does not have
      * @param taggedName the account's name and tag ({@code Name#abcd12})
      * @param session    the account's session
-     * @param modNames   finds the display name of a mod by its id, the id itself for a mod the install does not have
      * @param actions    receives what the menu hands to the window
      */
-    public AccountMenu(@NotNull LauncherShell shell, @NotNull LauncherTexts texts, @NotNull String taggedName, @NotNull LauncherSessionView session,
-                       @NotNull Function<@NotNull String, @NotNull String> modNames, @NotNull Actions actions) {
+    public AccountMenu(@NotNull LauncherShell shell, @NotNull LauncherTexts texts, @NotNull Function<@NotNull String, @NotNull String> modNames,
+                       @NotNull String taggedName, @NotNull LauncherSessionView session,
+                       @NotNull Actions actions) {
         this.shell       = shell;
         this.texts       = texts;
-        this.taggedName  = taggedName;
-        this.session     = session;
         this.playerTexts = new PlayerTexts(texts, modNames);
-        this.actions     = actions;
+
+        this.taggedName = taggedName;
+        this.session    = session;
+
+        this.actions = actions;
 
         this.menu         = null;
         this.dialog       = null;
@@ -260,23 +269,23 @@ public final class AccountMenu {
     public void open() {
         SelfView self = this.session.getSelf();
         ListItem heading = new ListItem(this.taggedName).setMarker(PlayerTexts.getTone(self)).addCaption(this.playerTexts.describe(self));
-        Button friends = ComponentUtils.createMenuButton(this.texts.get("session.menu.friends"));
-        Button status = ComponentUtils.createMenuButton(this.texts.get("session.menu.status"));
-        Button signOut = ComponentUtils.createMenuButton(this.texts.get("session.menu.sign.out"));
-        Button logOutButton = ComponentUtils.createMenuButton(this.texts.get("session.menu.log.out"));
+        Button friends = ButtonUtils.createMenuButton(this.texts.get("session.menu.friends"));
+        Button status = ButtonUtils.createMenuButton(this.texts.get("session.menu.status"));
+        Button signOut = ButtonUtils.createMenuButton(this.texts.get("session.menu.sign.out"));
+        Button logOut = ButtonUtils.createMenuButton(this.texts.get("session.menu.log.out"));
         VBox opened;
 
         if (self.getState() == SessionState.CONNECTED && self.getDeviceCount() > 1) {
             heading.addCaption(this.texts.format("session.devices", self.getDeviceCount()));
         }
 
-        opened = ComponentUtils.createMenuPanel(heading.createNode(), new Separator(), friends, status, signOut, new Separator(), logOutButton);
+        opened = PanelUtils.createMenuPanel(heading.createNode(), new Separator(), friends, status, signOut, new Separator(), logOut);
 
         friends.setOnAction(event -> this.showDialog(new FriendsPanel()));
         status.setOnAction(event -> this.openStatus());
         signOut.setOnAction(event -> this.openSignOut());
         signOut.setDisable(self.getState() != SessionState.CONNECTED);
-        logOutButton.setOnAction(event -> {
+        logOut.setOnAction(event -> {
             this.closeMenu();
             this.actions.onLogOut();
         });
@@ -292,8 +301,8 @@ public final class AccountMenu {
         ToggleButton online = new ToggleButton(this.texts.get("session.status.online"));
         ToggleButton away = new ToggleButton(this.texts.get("session.status.away"));
         TextField awayText = new TextField(self.getAwayText());
-        Button cancel = ComponentUtils.createButton(this.texts.get("session.cancel"), ButtonRole.SECONDARY);
-        Button save = ComponentUtils.createButton(this.texts.get("session.save"), ButtonRole.PRIMARY);
+        Button cancel = ButtonUtils.createButton(this.texts.get("session.cancel"), ButtonRole.SECONDARY);
+        Button save = ButtonUtils.createButton(this.texts.get("session.save"), ButtonRole.PRIMARY);
 
         online.setToggleGroup(group);
         away.setToggleGroup(group);
@@ -308,8 +317,8 @@ public final class AccountMenu {
         awayText.textProperty().addListener((observable, previous, current) -> shown.showMessage(null));
 
         this.addConnectionNotice(shown);
-        shown.addContent(ComponentUtils.createRow(Spacing.S, online, away),
-                         ComponentUtils.createField(this.texts.get("session.status.away.text"), awayText));
+        shown.addContent(LayoutUtils.createRow(Spacing.S, online, away),
+                         LayoutUtils.createField(this.texts.get("session.status.away.text"), awayText));
         shown.setButtons(cancel, save);
         cancel.setOnAction(event -> this.closeDialog());
         save.setOnAction(event -> {
@@ -331,10 +340,10 @@ public final class AccountMenu {
 
     private void openSignOut() {
         ModalDialog shown = new ModalDialog(this.texts.get("session.sign.out.title"));
-        Button cancel = ComponentUtils.createButton(this.texts.get("session.cancel"), ButtonRole.SECONDARY);
-        Button signOut = ComponentUtils.createButton(this.texts.get("session.sign.out"), ButtonRole.DANGER);
+        Button cancel = ButtonUtils.createButton(this.texts.get("session.cancel"), ButtonRole.SECONDARY);
+        Button signOut = ButtonUtils.createButton(this.texts.get("session.sign.out"), ButtonRole.DANGER);
 
-        shown.addContent(ComponentUtils.createParagraph(this.texts.format("session.sign.out.text", this.taggedName), "text-body"));
+        shown.addContent(LabelUtils.createParagraph(this.texts.format("session.sign.out.text", this.taggedName), "text-body"));
         shown.setButtons(cancel, signOut);
         cancel.setOnAction(event -> this.closeDialog());
         signOut.setOnAction(event -> {
@@ -348,7 +357,7 @@ public final class AccountMenu {
 
     private void addConnectionNotice(@NotNull ModalDialog shown) {
         if (this.session.getSelf().getState() != SessionState.CONNECTED) {
-            shown.addContent(ComponentUtils.createNotice(Tone.NEUTRAL, this.texts.get("session.not.connected")));
+            shown.addContent(new Notice(Tone.NEUTRAL, this.texts.get("session.not.connected")));
         }
     }
 

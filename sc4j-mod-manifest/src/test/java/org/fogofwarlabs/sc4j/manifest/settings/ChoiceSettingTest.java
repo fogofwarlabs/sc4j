@@ -10,7 +10,7 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * Tests the locale options of a choice setting: the option of a locale and the default from the operating system's locale.
+ * Tests the locale options of a choice setting: the option of a locale and the default from the player's locale the setting is resolved for.
  */
 final class ChoiceSettingTest {
     private static final @NotNull List<@NotNull String> LOCALES = List.of("en-US", "de_DE", "es-ES", "esMX", "ko-KR", "zh-TW");
@@ -32,24 +32,20 @@ final class ChoiceSettingTest {
     }
 
     @Test
-    void get_default_value_should_follow_the_system_locale_and_fall_back_to_the_declared_default() {
-        ChoiceSetting system = new ChoiceSetting("locale", LABEL, null, false, "en-US", null, LOCALES, true);
+    void get_default_value_should_follow_the_resolved_locale_and_fall_back_to_the_declared_default() {
+        ChoiceSetting locale = new ChoiceSetting("locale", LABEL, null, false, "en-US", null, LOCALES, true);
         ChoiceSetting fixed = new ChoiceSetting("locale", LABEL, null, false, "en-US", null, LOCALES, false);
-        Locale previous = Locale.getDefault();
+        ChoiceSetting korean = locale.withLocale(Locale.KOREA);
 
-        try {
-            Locale.setDefault(Locale.KOREA);
-
-            Assertions.assertEquals("ko-KR", system.getDefaultValue());
-            Assertions.assertEquals("ko-KR", system.resolve(null));
-            Assertions.assertEquals("en-US", fixed.getDefaultValue());
-
-            Locale.setDefault(Locale.FRANCE);
-
-            Assertions.assertEquals("en-US", system.getDefaultValue());
-            Assertions.assertEquals("de_DE", system.resolve("de_DE"));
-        } finally {
-            Locale.setDefault(previous);
-        }
+        Assertions.assertEquals("en-US", locale.getDefaultValue(), "the declared default until the setting is resolved for a locale");
+        Assertions.assertNull(locale.getLocale());
+        Assertions.assertEquals(Locale.KOREA, korean.getLocale());
+        Assertions.assertEquals("ko-KR", korean.getDefaultValue());
+        Assertions.assertEquals("ko-KR", korean.resolve(null));
+        Assertions.assertEquals("de_DE", korean.resolve("de_DE"));
+        Assertions.assertEquals("en-US", locale.withLocale(Locale.FRANCE).getDefaultValue(), "no option names the locale's language");
+        Assertions.assertEquals("en-US", fixed.withLocale(Locale.KOREA).getDefaultValue());
+        Assertions.assertEquals("ko-KR", korean.withDefaultValue("de_DE").getDefaultValue(), "a new declared default keeps the locale");
+        Assertions.assertEquals("de_DE", korean.withDefaultValue("de_DE").withLocale(Locale.FRANCE).getDefaultValue());
     }
 }

@@ -1,6 +1,9 @@
 package org.fogofwarlabs.sc4j.catalog.github;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.io.DigestUtils;
+import org.fogofwarlabs.sc4j.base.json.JsonFieldException;
+import org.fogofwarlabs.sc4j.base.json.JsonObjectReader;
 import org.fogofwarlabs.sc4j.base.json.JsonReader;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -18,7 +21,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.format.DateTimeParseException;
@@ -50,8 +52,10 @@ public final class ReleaseClient {
      * The number of releases {@link #findReleases} reads: one page of the GitHub REST API at its largest size.
      */
     private static final int RELEASE_PAGE_SIZE = 100;
+
     private static final @NotNull Duration CONNECT_TIMEOUT = Duration.ofSeconds(15);
     private static final @NotNull Duration RESPONSE_TIMEOUT = Duration.ofSeconds(30);
+
     private static final @NotNull String USER_AGENT_HEADER = "User-Agent";
     private static final @NotNull String USER_AGENT = "SC4J";
     private static final @NotNull String ACCEPT_HEADER = "Accept";
@@ -59,9 +63,11 @@ public final class ReleaseClient {
     private static final @NotNull String GITHUB_JSON = "application/vnd.github+json";
     private static final @NotNull String ENTITY_TAG_HEADER = "ETag";
     private static final @NotNull String IF_NONE_MATCH_HEADER = "If-None-Match";
+
     private static final int OK_STATUS = 200;
     private static final int NOT_MODIFIED_STATUS = 304;
     private static final int NOT_FOUND_STATUS = 404;
+
     /**
      * The number of API answers kept for conditional requests, the least recently used one being dropped first.
      */
@@ -70,9 +76,12 @@ public final class ReleaseClient {
     private static final int MAXIMUM_RELEASE_LIST_SIZE = 16 * 1024 * 1024;
     private static final int MAXIMUM_CHECKSUM_SIZE = 4 * 1024;
     private static final int BUFFER_SIZE = 64 * 1024;
-    private static final @NotNull String DIGEST_ALGORITHM = "SHA-256";
+
     private static final @NotNull Pattern CHECKSUM_PATTERN = Pattern.compile("(?<![0-9A-Fa-f])[0-9A-Fa-f]{64}(?![0-9A-Fa-f])");
     private static final @NotNull String PARTIAL_SUFFIX = ".part";
+
+    private static final @NotNull String RELEASE_LOCATION = "release";
+    private static final @NotNull String RELEASES_LOCATION = "releases";
     private static final @NotNull String TAG_FIELD = "tag_name";
     private static final @NotNull String PUBLISHED_FIELD = "published_at";
     private static final @NotNull String NOTES_FIELD = "body";
@@ -91,30 +100,58 @@ public final class ReleaseClient {
         }
     }
 
-    private static @NotNull Release parseRelease(@NotNull ReleaseRepository repository, @Nullable Object parsed) throws ReleaseException {
-        if (!(parsed instanceof Map<?, ?> release) || !(release.get(TAG_FIELD) instanceof String tag) ||
-            !(release.get(ASSETS_FIELD) instanceof List<?> files)) {
-            throw new ReleaseException(ReleaseProblem.INVALID_RESPONSE, Exceptions.format("The answer for {0} is not a release", repository));
-        }
-
+    private static @NotNull Release parseRelease(@NotNull ReleaseRepository repository, @NotNull JsonObjectReader release) throws ReleaseException,
+                                                                                                                                  JsonFieldException {
+        String tag = release.getText(TAG_FIELD);
+        String assetsLocation = release.getLocation(ASSETS_FIELD);
+        List<?> files = JsonObjectReader.toArray(release.get(ASSETS_FIELD), assetsLocation);
         List<ReleaseAsset> assets = new ArrayList<>(files.size());
 
-        for (Object file : files) {
-            if (file instanceof Map<?, ?> asset && asset.get(NAME_FIELD) instanceof String name && asset.get(ADDRESS_FIELD) instanceof String address) {
-                try {
-                    assets.add(new ReleaseAsset(name, URI.create(address), asset.get(SIZE_FIELD) instanceof Long size ? size : 0));
-                } catch (IllegalArgumentException exception) {
-                    throw new ReleaseException(ReleaseProblem.INVALID_RESPONSE, Exceptions.format("Invalid address of {0}", name), exception);
-                }
+        for (int index = 0; index < files.size(); index++) {
+            ReleaseAsset asset = parseAsset(files.get(index), JsonObjectReader.getElementLocation(assetsLocation, index));
+
+            if (asset != null) {
+                assets.add(asset);
             }
         }
 
-        return new Release(repository, tag, parseTime(release.get(PUBLISHED_FIELD)), release.get(NOTES_FIELD) instanceof String notes ? notes : "",
-                           assets);
+        String notes = release.findText(NOTES_FIELD);
+
+        return new Release(repository, tag, parseTime(release.findText(PUBLISHED_FIELD)), notes != null ? notes : "", assets);
     }
 
-    private static @Nullable Instant parseTime(@Nullable Object value) {
-        if (!(value instanceof String text)) {
+    /**
+     * Reads a release file; a file without a name or an address, or with a size that is not an integer, is left out.
+     */
+    private static @Nullable ReleaseAsset parseAsset(@Nullable Object value, @NotNull String location) throws ReleaseException {
+        String name;
+        String address;
+        Long size;
+
+        try {
+            JsonObjectReader asset = JsonObjectReader.of(value, location);
+
+            name    = asset.getText(NAME_FIELD);
+            address = asset.getText(ADDRESS_FIELD);
+            size    = asset.findLong(SIZE_FIELD);
+        } catch (JsonFieldException exception) {
+            return null;
+        }
+
+        try {
+            return new ReleaseAsset(name, URI.create(address), size != null ? size : 0);
+        } catch (IllegalArgumentException exception) {
+            throw new ReleaseException(ReleaseProblem.INVALID_RESPONSE, Exceptions.format("Invalid address of {0}", name), exception);
+        }
+    }
+
+    private static @NotNull ReleaseException newNotReleaseException(@NotNull ReleaseRepository repository, @NotNull JsonFieldException cause) {
+        return new ReleaseException(ReleaseProblem.INVALID_RESPONSE,
+                                    Exceptions.format("The answer for {0} is not a release: {1}", repository, cause.getMessage()), cause);
+    }
+
+    private static @Nullable Instant parseTime(@Nullable String text) {
+        if (text == null) {
             return null;
         }
 
@@ -133,14 +170,6 @@ public final class ReleaseClient {
         }
 
         return matcher.group().toLowerCase(Locale.ROOT);
-    }
-
-    private static @NotNull MessageDigest createDigest() {
-        try {
-            return MessageDigest.getInstance(DIGEST_ALGORITHM);
-        } catch (NoSuchAlgorithmException exception) {
-            throw Exceptions.newIllegalStateException(exception, "The Java runtime has no {0}.", DIGEST_ALGORITHM);
-        }
     }
 
 
@@ -187,8 +216,13 @@ public final class ReleaseClient {
      */
     public @NotNull Release findLatestRelease(@NotNull ReleaseRepository repository) throws ReleaseException {
         URI address = this.api.resolve(Exceptions.format(LATEST_RELEASE_PATH, repository.getOwner(), repository.getName()));
+        Object parsed = parseJson(repository, this.read(address, GITHUB_JSON, MAXIMUM_RELEASE_SIZE));
 
-        return parseRelease(repository, parseJson(repository, this.read(address, GITHUB_JSON, MAXIMUM_RELEASE_SIZE)));
+        try {
+            return parseRelease(repository, JsonObjectReader.of(parsed, RELEASE_LOCATION));
+        } catch (JsonFieldException exception) {
+            throw newNotReleaseException(repository, exception);
+        }
     }
 
     /**
@@ -201,19 +235,30 @@ public final class ReleaseClient {
      */
     public @NotNull List<@NotNull Release> findReleases(@NotNull ReleaseRepository repository) throws ReleaseException {
         URI address = this.api.resolve(Exceptions.format(RELEASES_PATH, repository.getOwner(), repository.getName(), RELEASE_PAGE_SIZE));
+        Object parsed = parseJson(repository, this.read(address, GITHUB_JSON, MAXIMUM_RELEASE_LIST_SIZE));
+        List<?> listed;
 
-        if (!(parseJson(repository, this.read(address, GITHUB_JSON, MAXIMUM_RELEASE_LIST_SIZE)) instanceof List<?> listed)) {
-            throw new ReleaseException(ReleaseProblem.INVALID_RESPONSE, Exceptions.format("The answer for {0} is not a list of releases", repository));
+        try {
+            listed = JsonObjectReader.toArray(parsed, RELEASES_LOCATION);
+        } catch (JsonFieldException exception) {
+            throw new ReleaseException(ReleaseProblem.INVALID_RESPONSE, Exceptions.format("The answer for {0} is not a list of releases", repository),
+                                       exception);
         }
 
         List<Release> releases = new ArrayList<>(listed.size());
 
-        for (Object release : listed) {
-            if (release instanceof Map<?, ?> fields && (Boolean.TRUE.equals(fields.get(DRAFT_FIELD)) || Boolean.TRUE.equals(fields.get(PRE_RELEASE_FIELD)))) {
-                continue;
-            }
+        try {
+            for (int index = 0; index < listed.size(); index++) {
+                JsonObjectReader release = JsonObjectReader.of(listed.get(index), JsonObjectReader.getElementLocation(RELEASES_LOCATION, index));
 
-            releases.add(parseRelease(repository, release));
+                if (release.getBoolean(DRAFT_FIELD, false) || release.getBoolean(PRE_RELEASE_FIELD, false)) {
+                    continue;
+                }
+
+                releases.add(parseRelease(repository, release));
+            }
+        } catch (JsonFieldException exception) {
+            throw newNotReleaseException(repository, exception);
         }
 
         return releases;
@@ -252,7 +297,7 @@ public final class ReleaseClient {
 
         HttpResponse<InputStream> response = this.send(file.getAddress(), null, null, HttpResponse.BodyHandlers.ofInputStream());
         long total = file.getSize() > 0 ? file.getSize() : response.headers().firstValueAsLong(CONTENT_LENGTH_HEADER).orElse(0);
-        MessageDigest digest = createDigest();
+        MessageDigest digest = DigestUtils.newSha256();
         byte[] buffer = new byte[BUFFER_SIZE];
         long written = 0;
 

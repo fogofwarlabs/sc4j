@@ -1,26 +1,37 @@
 package org.fogofwarlabs.sc4j.engine.animation.system;
 
-import org.fogofwarlabs.sc4j.engine.animation.AnimationKind;
 import org.fogofwarlabs.sc4j.engine.animation.AnimationLibrary;
-import org.fogofwarlabs.sc4j.engine.entity.Image;
-import org.fogofwarlabs.sc4j.engine.game.frame.FramePhase;
+import org.fogofwarlabs.sc4j.engine.animation.AnimationService;
+import org.fogofwarlabs.sc4j.engine.content.type.AnimationKind;
+import org.fogofwarlabs.sc4j.engine.entity.Entity;
+import org.fogofwarlabs.sc4j.engine.entity.EntityKind;
 import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
 import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
+import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 /**
- * Runs the animation programs of the images of a game; the system is its own frame phase, which updates every image once.
- * The engine default is {@link StandardAnimationSystem}; a mod replaces the whole system by registering another
- * implementation under {@link #KEY}.
+ * Gives the entities of a game their visuals and runs the animation programs that show their frames; the system is its own tick phase, which
+ * updates every animated entity once. The engine default is {@link StandardAnimationSystem}; a game replaces the whole system by registering
+ * another implementation under {@link #KEY}.
  * <p>
- * The animation set of an image is the set of its image type: {@link AnimationLibrary#getSet} of the index of
- * {@link Image#getType()}.
+ * Every animated kind has the visual component ({@link VisualState}): the visual type an entity shows, its frame and its running animation.
+ * The animation set of an entity is the set its visual type names in the per-game visual type table, a set of the content's animation library
+ * ({@link AnimationLibrary}). The instructions reach the rest of the game through the effect services of the system ({@link #findService}).
  * <p>
- * Determinism contract: images are updated once per running frame, in pool order of the used image slots, after the
- * phases registered before the animation phase; random values come only from the game generator with the system's one
- * random source; starting and stopping an animation draws nothing and runs no instruction.
+ * The system owns the run budget of its programs ({@link #getInstructionLimit()}): no gameplay operation and no effect passes an instruction
+ * limit; an effect that an instruction starts runs inside the budget of the update that runs the instruction.
+ * <p>
+ * Determinism contract: entities are updated once per running tick, kind by kind in the order the system animates them and each kind in pool
+ * order of the used slots, after the phases registered before the animation phase; random values come only from the game generator; starting
+ * and stopping an animation draws nothing and runs no instruction.
+ * <p>
+ * The interface does not force a tick phase: the standard implementation is also a {@link TickPhase} that the mod lists by the system's key
+ * (the default), and a game that runs this step inside its own sequence of another system implements the interface alone and calls its own
+ * implementation where its sequence needs it.
  */
-public interface AnimationSystem extends GameSystem, FramePhase {
+public interface AnimationSystem extends GameSystem {
     /**
      * The key of the animation system.
      */
@@ -32,39 +43,62 @@ public interface AnimationSystem extends GameSystem, FramePhase {
     @NotNull AnimationLibrary getLibrary();
 
     /**
-     * @return the running animation of every image, indexed by the image index
+     * @return the number of instructions one update of an entity may run, the nested updates its instructions start included
      */
-    @NotNull AnimationState getState();
+    int getInstructionLimit();
 
     /**
-     * Starts an animation of an image's set; the first instruction runs in the next update of the image.
+     * Finds an effect service the system gives its instructions.
      *
-     * @param image the allocated image
-     * @param kind  the kind
-     * @return {@code true} if the image's set has the animation and it was started, {@code false} otherwise
+     * @param <S>  the service interface
+     * @param type the service interface
+     * @return the service, or {@code null} if the system has none of the interface
      */
-    boolean play(@NotNull Image image, @NotNull AnimationKind kind);
+    <S extends AnimationService> @Nullable S findService(@NotNull Class<S> type);
 
     /**
-     * Stops the animation of an image; it keeps the frame it shows.
+     * Finds the visual component of an entity kind, which the client draws from.
      *
-     * @param image the image
+     * @param kind the entity kind
+     * @return the visual state of the kind's pool, or {@code null} if the system does not animate the kind
      */
-    void stop(@NotNull Image image);
+    @Nullable VisualState findVisuals(@NotNull EntityKind<?> kind);
+
 
     /**
-     * Checks whether an image runs its animation program.
+     * Starts an animation of the set of an entity's visual; the first instruction runs in the next update of the entity.
      *
-     * @param image the image
+     * @param entity the allocated entity of an animated kind
+     * @param kind   the kind
+     * @return {@code true} if the entity's set has the animation and it was started, {@code false} otherwise
+     * @throws IllegalArgumentException if the system does not animate the entity's kind
+     */
+    boolean play(@NotNull Entity entity, @NotNull AnimationKind kind);
+
+    /**
+     * Stops the animation of an entity; it keeps the frame it shows.
+     *
+     * @param entity the entity of an animated kind
+     * @throws IllegalArgumentException if the system does not animate the entity's kind
+     */
+    void stop(@NotNull Entity entity);
+
+    /**
+     * Checks whether an entity runs its animation program.
+     *
+     * @param entity the entity of an animated kind
      * @return {@code true} if the program runs, {@code false} if it ended, was stopped or never started
+     * @throws IllegalArgumentException if the system does not animate the entity's kind
      */
-    boolean isPlaying(@NotNull Image image);
+    boolean isPlaying(@NotNull Entity entity);
 
     /**
-     * Updates the animation of one image outside the frame phase, for example right after it is started.
+     * Updates the animation of one entity outside the tick phase, for example right after it is started; an update that an instruction starts
+     * runs inside the budget of the instruction's update.
      *
-     * @param image the image
-     * @throws IllegalStateException if the update reaches the instruction limit or the end of the program, or an instruction fails
+     * @param entity the entity of an animated kind
+     * @throws IllegalArgumentException if the system does not animate the entity's kind
+     * @throws IllegalStateException    if the update uses up its budget or runs past the end of the program, or an instruction fails
      */
-    void update(@NotNull Image image);
+    void update(@NotNull Entity entity);
 }

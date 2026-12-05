@@ -74,12 +74,15 @@ final class BeaconLinkPanel {
     private final @NotNull CheckBox mapping;
     private final @NotNull TextField port;
     private final @NotNull Label message;
+
     private final @NotNull Label state;
     private final @NotNull Label reachability;
     private final @NotNull Label addresses;
     private final @NotNull Label peers;
+
     private final @NotNull Button advancedToggle;
     private final @NotNull VBox root;
+
     private final @NotNull Timeline refresh;
 
     /**
@@ -91,8 +94,8 @@ final class BeaconLinkPanel {
      */
     BeaconLinkPanel(@NotNull LauncherTexts texts, @NotNull LauncherNodeRunner runner, @NotNull Node advanced) {
         NodeSettings saved = runner.getSettings();
-        Button apply = ComponentUtils.createButton(texts.get("beaconlink.apply"), ButtonRole.PRIMARY);
-        Label help = ComponentUtils.createParagraph(texts.get("beaconlink.node.help"), "text-caption");
+        Button apply = ButtonUtils.createButton(texts.get("beaconlink.apply"), ButtonRole.PRIMARY);
+        Label help = LabelUtils.createParagraph(texts.get("beaconlink.node.help"), "text-caption");
         HBox portRow;
         VBox settings;
         VBox status;
@@ -101,32 +104,34 @@ final class BeaconLinkPanel {
         this.runner   = runner;
         this.advanced = advanced;
 
-        this.helping        = new CheckBox(texts.get("beaconlink.node"));
-        this.mapping        = new CheckBox(texts.get("beaconlink.port.mapping"));
-        this.port           = new TextField(Integer.toString(saved.getPort()));
-        this.message        = ComponentUtils.createParagraph("", "field-message");
-        this.state          = ComponentUtils.createParagraph("", "list-title");
-        this.reachability   = ComponentUtils.createParagraph("", "text-caption");
-        this.addresses      = ComponentUtils.createLabel("", "text-caption", "text-mono");
-        this.peers          = ComponentUtils.createLabel("", "text-caption");
-        this.advancedToggle = ComponentUtils.createSmallButton(texts.get("beaconlink.advanced.show"), ButtonRole.SECONDARY);
+        this.helping = new CheckBox(texts.get("beaconlink.node"));
+        this.mapping = new CheckBox(texts.get("beaconlink.port.mapping"));
+        this.port    = new TextField(Integer.toString(saved.getPort()));
+        this.message = LabelUtils.createParagraph("", "field-message");
+
+        this.state        = LabelUtils.createParagraph("", "list-title");
+        this.reachability = LabelUtils.createParagraph("", "text-caption");
+        this.addresses    = LabelUtils.createLabel("", "text-caption", "text-mono");
+        this.peers        = LabelUtils.createLabel("", "text-caption");
+
+        this.advancedToggle = ButtonUtils.createSmallButton(texts.get("beaconlink.advanced.show"), ButtonRole.SECONDARY);
 
         this.helping.setSelected(saved.getRole() == NodeRole.AUTOMATIC);
         this.mapping.setSelected(saved.isPortMapping());
-        ComponentUtils.setControlWidth(this.port, ControlWidth.S);
+        ControlWidth.S.applyTo(this.port);
         setShown(this.message, false);
         setShown(this.advanced, false);
         apply.setOnAction(event -> this.apply());
         this.advancedToggle.setOnAction(event -> this.toggleAdvanced());
 
-        portRow = ComponentUtils.createRow(Spacing.M, ComponentUtils.createLabel(texts.get("beaconlink.port"), "field-label"), this.port, apply);
+        portRow = LayoutUtils.createRow(Spacing.M, LabelUtils.createLabel(texts.get("beaconlink.port"), "field-label"), this.port, apply);
         portRow.setAlignment(Pos.CENTER_LEFT);
-        settings = ComponentUtils.createColumn(Spacing.S, this.helping, help, this.mapping, portRow);
-        status   = ComponentUtils.createColumn(Spacing.XS, this.state, this.reachability, this.addresses, this.peers);
+        settings = LayoutUtils.createColumn(Spacing.S, this.helping, help, this.mapping, portRow);
+        status   = LayoutUtils.createColumn(Spacing.XS, this.state, this.reachability, this.addresses, this.peers);
 
-        this.root = ComponentUtils.createPanel(texts.get("beaconlink.title"),
-                                               ComponentUtils.createPanelBody(settings, this.message, status),
-                                               this.advancedToggle);
+        this.root = PanelUtils.createPanel(texts.get("beaconlink.title"),
+                                           PanelUtils.createPanelBody(settings, this.message, status),
+                                           this.advancedToggle);
 
         this.refresh = new Timeline(new KeyFrame(REFRESH_INTERVAL, event -> this.showStatus()));
 

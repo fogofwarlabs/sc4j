@@ -1,20 +1,31 @@
 package org.fogofwarlabs.sc4j.engine.path;
 
+import org.fogofwarlabs.sc4j.engine.content.type.MovementLayer;
 import org.fogofwarlabs.sc4j.engine.map.grid.GridTopology;
-import org.fogofwarlabs.sc4j.engine.terrain.TerrainGrid;
+import org.fogofwarlabs.sc4j.engine.terrain.GameTerrain;
+import org.fogofwarlabs.sc4j.engine.terrain.TerrainLayerKey;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.Arrays;
 
 /**
- * Holds the clearance of the walk cells of a terrain for the {@link StandardPathfindingSystem}: which cells are blocked (unwalkable terrain or
- * the footprint of a structure), how many neighbour steps each free cell lies from the nearest blocked cell, and which free cells are connected.
- * It goes through the terrain's walk {@link GridTopology} only (cells, centres and neighbours), so it serves any grid layout.
+ * Holds the clearance of the walk cells of a terrain for the units of one movement layer for the {@link StandardPathfindingSystem}: which cells
+ * are blocked (terrain the layer does not pass or the footprint of a structure), how many neighbour steps each free cell lies from the nearest
+ * blocked cell, and which free cells are connected. It goes through the terrain's walk {@link GridTopology} only (cells, centres and
+ * neighbours), so it serves any grid layout.
  * <p>
  * The clearance of a blocked cell is {@code 0}; a free cell next to a blocked cell, or next to the edge of the map, has clearance {@code 1}, its
  * other neighbours {@code 2}, and so on up to {@value #MAXIMUM_CLEARANCE}. A step between two neighbouring free cells is allowed unless it cuts
- * through the corner where two blocked cells meet; the components join the free cells along allowed steps. Structures are counted per cell, so
- * overlapping footprints add and remove independently; the clearance and the components are recomputed in {@link #update()} after a change.
+ * through the corner where two blocked cells meet; the components join two neighbouring free cells when a step between them is allowed in
+ * either direction, and a component is named by its lowest cell index plus one. Structures are counted per cell, so overlapping footprints add
+ * and remove independently.
+ * <p>
+ * A terrain change reads the rectangle of cells it names ({@link #readTerrain(GameTerrain, TerrainLayerKey, int, int, int, int)}), and
+ * {@link #update()} recomputes what the cells whose blocked state changed since the last update reach: the clearance of the cells less than
+ * {@value #MAXIMUM_CLEARANCE} steps from them, then the components that hold a cell within {@value #JOIN_REACH} steps of a cell whose
+ * clearance changed. The result equals a recompute of every cell; a grid whose neighbours are not mutual, or a change of more than one cell in
+ * {@value #FULL_UPDATE_DIVISOR}, is recomputed whole, and an update without a changed cell recomputes nothing.
  * <p>
  * Determinism contract: the values depend only on the terrain and the structures added; every computation visits cells in index order or in
  * breadth-first order from them, draws no random value and allocates nothing after creation.
@@ -37,53 +48,85 @@ final class WalkClearance {
      * The divisor of the smaller cell side that gives the distance between the samples of a segment test.
      */
     private static final int SAMPLES_PER_CELL = 2;
+    /**
+     * The number of steps around a cell whose clearance changed within which a step between two cells may have changed.
+     */
+    private static final int JOIN_REACH = 2;
+    /**
+     * The divisor of the cell count that gives the number of changed cells above which an update recomputes every cell.
+     */
+    private static final int FULL_UPDATE_DIVISOR = 16;
+
+    private final @NotNull MovementLayer layer;
+    private final @Nullable TerrainLayerKey passabilityKey;
 
     private final @NotNull GridTopology cells;
     private final int columnCount;
+    private final int rowCount;
     private final int cellCount;
     private final int neighbourCount;
     private final int sampleDistance;
+    private final boolean mutualNeighbours;
 
     private final int @NotNull [] neighbourCells;
     private final int @NotNull [] centerX;
     private final int @NotNull [] centerY;
+
     private final boolean @NotNull [] terrainBlocked;
     private final int @NotNull [] structureCounts;
+
     private final byte @NotNull [] clearances;
     private final int @NotNull [] components;
-    private final int @NotNull [] queue;
-    private final int @NotNull [] marks;
 
+    private final int @NotNull [] changedCells;
+    private final boolean @NotNull [] pendingCells;
+    private int changedCount;
+    private boolean wholeUpdate;
+
+    private final int @NotNull [] queue;
+    private final int @NotNull [] work;
+    private final int @NotNull [] marks;
     private int mark;
-    private boolean changed;
 
     /**
      * Creates a {@link WalkClearance} instance over the walk cells of a terrain without structures.
      *
-     * @param terrain the terrain
+     * @param terrain the terrain of the game
+     * @param layer   the movement layer whose passability blocks the cells it does not pass
      */
-    WalkClearance(@NotNull TerrainGrid terrain) {
+    WalkClearance(@NotNull GameTerrain terrain, @NotNull MovementLayer layer) {
         GridTopology walkCells = terrain.getWalkGrid();
         int count = walkCells.getColumnCount() * walkCells.getRowCount();
 
+        this.layer          = layer;
+        this.passabilityKey = terrain.getMapTerrain().findPassabilityKey(layer);
+
         this.cells          = walkCells;
         this.columnCount    = walkCells.getColumnCount();
+        this.rowCount       = walkCells.getRowCount();
         this.cellCount      = count;
         this.neighbourCount = walkCells.getNeighbourCount();
         this.sampleDistance = Math.max(1, Math.min(walkCells.getCellWidth(), walkCells.getCellHeight()) / SAMPLES_PER_CELL);
 
-        this.neighbourCells  = new int[count * this.neighbourCount];
-        this.centerX         = new int[count];
-        this.centerY         = new int[count];
+        this.neighbourCells = new int[count * this.neighbourCount];
+        this.centerX        = new int[count];
+        this.centerY        = new int[count];
+
         this.terrainBlocked  = new boolean[count];
         this.structureCounts = new int[count];
-        this.clearances      = new byte[count];
-        this.components      = new int[count];
-        this.queue           = new int[count];
-        this.marks           = new int[count];
 
-        this.mark    = 0;
-        this.changed = true;
+        this.clearances = new byte[count];
+        this.components = new int[count];
+
+        this.changedCells = new int[count];
+        this.pendingCells = new boolean[count];
+        this.changedCount = 0;
+        this.wholeUpdate  = true;
+
+        this.queue = new int[count];
+        this.work  = new int[count];
+        this.marks = new int[count];
+        this.mark  = 0;
 
         for (int cell = 0; cell < count; cell++) {
             int column = this.getColumn(cell);
@@ -100,8 +143,10 @@ final class WalkClearance {
 
             this.centerX[cell]        = walkCells.getCenterX(column, row);
             this.centerY[cell]        = walkCells.getCenterY(column, row);
-            this.terrainBlocked[cell] = !terrain.isWalkable(column, row);
+            this.terrainBlocked[cell] = !terrain.isPassable(layer, column, row);
         }
+
+        this.mutualNeighbours = this.hasMutualNeighbours();
 
         this.update();
     }
@@ -178,7 +223,7 @@ final class WalkClearance {
 
     /**
      * @param cell the cell index
-     * @return {@code true} if the terrain of the cell is not walkable, {@code false} otherwise
+     * @return {@code true} if the terrain of the cell is not passable for the layer, {@code false} otherwise
      */
     boolean isTerrainBlocked(int cell) {
         return this.terrainBlocked[cell];
@@ -218,17 +263,55 @@ final class WalkClearance {
     }
 
     /**
-     * Recomputes the clearance and the components if a structure footprint changed which cells are blocked since the last update.
+     * Reads which cells of a rectangle the terrain blocks for the movement layer again after a change of a terrain layer; a change of another
+     * layer than the movement layer's passability reads nothing. The next {@link #update} recomputes what the cells whose blocked state changed
+     * reach.
+     *
+     * @param terrain     the terrain of the game
+     * @param key         the key of the changed layer
+     * @param firstColumn the first column of the rectangle
+     * @param firstRow    the first row of the rectangle
+     * @param lastColumn  the last column of the rectangle, inclusive
+     * @param lastRow     the last row of the rectangle, inclusive
      */
-    void update() {
-        if (!this.changed) {
+    void readTerrain(@NotNull GameTerrain terrain, @NotNull TerrainLayerKey key, int firstColumn, int firstRow, int lastColumn, int lastRow) {
+        if (key != this.passabilityKey) {
             return;
         }
 
-        this.changed = false;
+        int columnEnd = Math.min(lastColumn, this.columnCount - 1);
+        int rowEnd = Math.min(lastRow, this.rowCount - 1);
 
-        this.updateClearances();
-        this.updateComponents();
+        for (int row = Math.max(firstRow, 0); row <= rowEnd; row++) {
+            for (int column = Math.max(firstColumn, 0); column <= columnEnd; column++) {
+                int cell = row * this.columnCount + column;
+                boolean blocked = !terrain.isPassable(this.layer, column, row);
+
+                if (blocked != this.terrainBlocked[cell]) {
+                    this.terrainBlocked[cell] = blocked;
+
+                    if (this.structureCounts[cell] == 0) {
+                        this.markChanged(cell);
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * Recomputes the clearance and the components that the cells whose blocked state changed since the last update reach, as the class
+     * description says; without such a cell it recomputes nothing.
+     */
+    void update() {
+        if (!this.wholeUpdate && this.changedCount == 0) {
+            return;
+        }
+
+        if (this.wholeUpdate || !this.mutualNeighbours || this.changedCount > this.cellCount / FULL_UPDATE_DIVISOR) {
+            this.updateWhole();
+        } else {
+            this.updateChanged();
+        }
     }
 
     /**
@@ -389,7 +472,187 @@ final class WalkClearance {
         this.structureCounts[cell] = after;
 
         if (before == 0 != (after == 0) && !this.terrainBlocked[cell]) {
-            this.changed = true;
+            this.markChanged(cell);
+        }
+    }
+
+    private void markChanged(int cell) {
+        if (!this.pendingCells[cell]) {
+            this.pendingCells[cell]                = true;
+            this.changedCells[this.changedCount++] = cell;
+        }
+    }
+
+    private boolean isBlocked(int cell) {
+        return this.terrainBlocked[cell] || this.structureCounts[cell] > 0;
+    }
+
+    /**
+     * Checks whether every neighbour of every cell has the cell as a neighbour, so that a change reaches the same cells in both directions.
+     */
+    private boolean hasMutualNeighbours() {
+        for (int cell = 0; cell < this.cellCount; cell++) {
+            for (int neighbour = 0; neighbour < this.neighbourCount; neighbour++) {
+                int other = this.getNeighbour(cell, neighbour);
+
+                if (other != OUTSIDE && !this.isNeighbour(other, cell)) {
+                    return false;
+                }
+            }
+        }
+
+        return true;
+    }
+
+    private boolean isNeighbour(int cell, int other) {
+        for (int neighbour = 0; neighbour < this.neighbourCount; neighbour++) {
+            if (this.getNeighbour(cell, neighbour) == other) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Recomputes the clearance and the components of every cell.
+     */
+    private void updateWhole() {
+        for (int index = 0; index < this.changedCount; index++) {
+            this.pendingCells[this.changedCells[index]] = false;
+        }
+
+        this.changedCount = 0;
+        this.wholeUpdate  = false;
+
+        this.updateClearances();
+        this.updateComponents();
+    }
+
+    /**
+     * Recomputes the clearance of the cells less than {@value #MAXIMUM_CLEARANCE} steps from a changed cell, level by level from the values
+     * around them, then labels again the components that hold a cell within {@value #JOIN_REACH} steps of a cell whose clearance changed.
+     */
+    private void updateChanged() {
+        int regionMark = this.nextMark();
+        int regionCount = this.collectRegion(regionMark);
+
+        for (int index = 0; index < regionCount; index++) {
+            int cell = this.queue[index];
+
+            this.work[index]      = this.clearances[cell];
+            this.clearances[cell] = (byte) this.findStartClearance(cell, regionMark);
+        }
+
+        for (int level = 0; level < MAXIMUM_CLEARANCE - 1; level++) {
+            for (int index = 0; index < regionCount; index++) {
+                int cell = this.queue[index];
+
+                if (this.clearances[cell] == level) {
+                    this.lowerNeighbours(cell, level + 1, regionMark);
+                }
+            }
+        }
+
+        int changedClearances = 0;
+
+        for (int index = 0; index < regionCount; index++) {
+            int cell = this.queue[index];
+
+            if (this.clearances[cell] != this.work[index]) {
+                this.work[changedClearances++] = cell;
+            }
+        }
+
+        if (changedClearances > 0) {
+            this.updateComponents(changedClearances);
+        }
+    }
+
+    /**
+     * Lists the changed cells and every cell less than {@value #MAXIMUM_CLEARANCE} steps from one in the queue, marked with a mark, and empties
+     * the changed cells.
+     *
+     * @return the number of listed cells
+     */
+    private int collectRegion(int regionMark) {
+        int tail = 0;
+
+        for (int index = 0; index < this.changedCount; index++) {
+            int cell = this.changedCells[index];
+
+            this.pendingCells[cell] = false;
+            this.marks[cell]        = regionMark;
+            this.queue[tail++]      = cell;
+        }
+
+        this.changedCount = 0;
+
+        return this.expand(this.queue, 0, tail, MAXIMUM_CLEARANCE - 1, regionMark);
+    }
+
+    /**
+     * Appends to a list the cells up to a number of steps from its cells that the mark does not mark yet, breadth first, and marks them.
+     *
+     * @return the length of the list afterwards
+     */
+    private int expand(int @NotNull [] cellList, int start, int end, int steps, int listMark) {
+        int head = start;
+        int tail = end;
+
+        for (int step = 0; step < steps; step++) {
+            int levelEnd = tail;
+
+            for (; head < levelEnd; head++) {
+                int cell = cellList[head];
+
+                for (int neighbour = 0; neighbour < this.neighbourCount; neighbour++) {
+                    int other = this.getNeighbour(cell, neighbour);
+
+                    if (other != OUTSIDE && this.marks[other] != listMark) {
+                        this.marks[other] = listMark;
+                        cellList[tail++]  = other;
+                    }
+                }
+            }
+        }
+
+        return tail;
+    }
+
+    /**
+     * Returns the clearance a cell of the recomputed region starts with: {@code 0} if blocked, {@code 1} at the edge of the map, otherwise one more
+     * than its lowest neighbour outside the region, at most {@value #MAXIMUM_CLEARANCE}.
+     */
+    private int findStartClearance(int cell, int regionMark) {
+        if (this.isBlocked(cell)) {
+            return 0;
+        }
+
+        int clearance = MAXIMUM_CLEARANCE;
+
+        for (int neighbour = 0; neighbour < this.neighbourCount; neighbour++) {
+            int other = this.getNeighbour(cell, neighbour);
+
+            if (other == OUTSIDE) {
+                return 1;
+            }
+
+            if (this.marks[other] != regionMark) {
+                clearance = Math.min(clearance, this.clearances[other] + 1);
+            }
+        }
+
+        return clearance;
+    }
+
+    private void lowerNeighbours(int cell, int clearance, int regionMark) {
+        for (int neighbour = 0; neighbour < this.neighbourCount; neighbour++) {
+            int other = this.getNeighbour(cell, neighbour);
+
+            if (other != OUTSIDE && this.marks[other] == regionMark && this.clearances[other] > clearance) {
+                this.clearances[other] = (byte) clearance;
+            }
         }
     }
 
@@ -400,7 +663,7 @@ final class WalkClearance {
         int tail = 0;
 
         for (int cell = 0; cell < this.cellCount; cell++) {
-            boolean blocked = this.terrainBlocked[cell] || this.structureCounts[cell] > 0;
+            boolean blocked = this.isBlocked(cell);
 
             this.clearances[cell] = (byte) (blocked ? 0 : MAXIMUM_CLEARANCE);
 
@@ -446,38 +709,81 @@ final class WalkClearance {
     }
 
     /**
-     * Labels the components of the free cells in cell index order, each by a breadth-first search along the allowed steps.
+     * Labels the components of the free cells in cell index order.
      */
     private void updateComponents() {
-        int component = NO_COMPONENT;
+        int componentMark = this.nextMark();
 
         Arrays.fill(this.components, NO_COMPONENT);
 
         for (int seed = 0; seed < this.cellCount; seed++) {
-            if (this.clearances[seed] == 0 || this.components[seed] != NO_COMPONENT) {
-                continue;
+            if (this.clearances[seed] != 0 && this.marks[seed] != componentMark) {
+                this.labelComponent(seed, componentMark);
             }
+        }
+    }
 
-            int head = 0;
-            int tail = 0;
+    /**
+     * Labels again the components that hold a cell within {@value #JOIN_REACH} steps of a cell whose clearance changed; the work list holds those
+     * cells first.
+     */
+    private void updateComponents(int changedClearances) {
+        int areaMark = this.nextMark();
 
-            component++;
+        for (int index = 0; index < changedClearances; index++) {
+            this.marks[this.work[index]] = areaMark;
+        }
 
-            this.components[seed] = component;
-            this.queue[tail++]    = seed;
+        int areaCount = this.expand(this.work, 0, changedClearances, JOIN_REACH, areaMark);
+        int componentMark = this.nextMark();
 
-            while (head < tail) {
-                int cell = this.queue[head++];
+        for (int index = 0; index < areaCount; index++) {
+            int cell = this.work[index];
 
-                for (int neighbour = 0; neighbour < this.neighbourCount; neighbour++) {
-                    int other = this.getNeighbour(cell, neighbour);
+            if (this.clearances[cell] == 0) {
+                this.components[cell] = NO_COMPONENT;
+            } else if (this.marks[cell] != componentMark) {
+                this.labelComponent(cell, componentMark);
+            }
+        }
+    }
 
-                    if (other != OUTSIDE && this.components[other] == NO_COMPONENT && this.canStep(cell, other)) {
-                        this.components[other] = component;
-                        this.queue[tail++]     = other;
-                    }
+    /**
+     * Labels the component of a free cell by a breadth-first search along the joined neighbours, marking its cells: every cell gets the lowest
+     * cell index of the component plus one.
+     */
+    private void labelComponent(int seed, int componentMark) {
+        int head = 0;
+        int tail = 0;
+        int lowest = seed;
+
+        this.marks[seed]   = componentMark;
+        this.queue[tail++] = seed;
+
+        while (head < tail) {
+            int cell = this.queue[head++];
+
+            for (int neighbour = 0; neighbour < this.neighbourCount; neighbour++) {
+                int other = this.getNeighbour(cell, neighbour);
+
+                if (other != OUTSIDE && this.marks[other] != componentMark && this.isJoined(cell, other)) {
+                    this.marks[other]  = componentMark;
+                    this.queue[tail++] = other;
+                                         lowest = Math.min(lowest, other);
                 }
             }
         }
+
+        for (int index = 0; index < tail; index++) {
+            this.components[this.queue[index]] = lowest + 1;
+        }
+    }
+
+    /**
+     * Checks whether two neighbouring cells, the first free, join one component: the second is free and a step between them is allowed in either
+     * direction.
+     */
+    private boolean isJoined(int cell, int other) {
+        return this.clearances[other] != 0 && (this.canStep(cell, other) || this.canStep(other, cell));
     }
 }

@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "animationKinds": ["idle", "walk", "attack", "death", "construct"],
+  "namespace": "demo",
   "spriteSheets": {
     "tiller": "sprites/tiller.json",
     "pikeward": "sprites/pikeward.json",
@@ -18,9 +18,7 @@
     "arrow": "sprites/arrow.json",
     "hurled-stone": "sprites/hurled-stone.json",
     "spark": "sprites/spark.json",
-    "dust": "sprites/dust.json"
-  },
-  "spriteSheetDetails": {
+    "dust": "sprites/dust.json",
     "tiller-2x": "sprites/tiller-2x.json",
     "pikeward-2x": "sprites/pikeward-2x.json",
     "longeye-2x": "sprites/longeye-2x.json",
@@ -247,18 +245,18 @@
     "cursor-build": "pictures/cursors/build.json",
     "cursor-build-2x": "pictures/cursors/build-2x.json"
   },
-  "dialogs": {
-    "main-menu": "dialogs/main-menu.json",
-    "game-setup": "dialogs/game-setup.json",
-    "outcome": "dialogs/outcome.json",
-    "network": "dialogs/network.json",
-    "network-room": "dialogs/network-room.json",
-    "network-beaconlink": "dialogs/network-beaconlink.json",
-    "network-create": "dialogs/network-create.json",
-    "prompt": "dialogs/prompt.json",
-    "question": "dialogs/question.json",
-    "game-menu": "dialogs/game-menu.json",
-    "options": "dialogs/options.json"
+  "files": {
+    "dialogs/main-menu": "dialogs/main-menu.json",
+    "dialogs/game-setup": "dialogs/game-setup.json",
+    "dialogs/outcome": "dialogs/outcome.json",
+    "dialogs/network": "dialogs/network.json",
+    "dialogs/network-room": "dialogs/network-room.json",
+    "dialogs/network-beaconlink": "dialogs/network-beaconlink.json",
+    "dialogs/network-create": "dialogs/network-create.json",
+    "dialogs/prompt": "dialogs/prompt.json",
+    "dialogs/question": "dialogs/question.json",
+    "dialogs/game-menu": "dialogs/game-menu.json",
+    "dialogs/options": "dialogs/options.json"
   },
   "content": "content.json"
 }

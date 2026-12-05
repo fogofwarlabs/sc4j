@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.client.console;
 
+import org.fogofwarlabs.sc4j.engine.client.host.TextComposition;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
@@ -14,7 +15,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Tests the default console: typing, Backspace, Enter running commands or chat, Escape, the kept message lines and their fading.
+ * Tests the default console: typing, the composition of the input method, Backspace, Enter running commands or chat, Escape, the kept message
+ * lines and their fading.
  */
 final class ConsoleTest {
     private static final int PAGE_LINES = 4;
@@ -25,6 +27,10 @@ final class ConsoleTest {
     private static final int ALPHA_MASK = 0xFF;
     private static final long SHOWN_MILLISECONDS = 8000;
     private static final long FADE_MILLISECONDS = 2000;
+    /**
+     * A composed Hangul syllable.
+     */
+    private static final @NotNull String COMPOSED = "\uD55C";
 
     /**
      * Keeps every drawn line with its colour.
@@ -157,5 +163,33 @@ final class ConsoleTest {
         Assertions.assertEquals(List.of("line 2", "line 3", "line 4"), console.getLines());
         Assertions.assertThrows(IllegalArgumentException.class, () -> new Console(new ConsoleCommandRegistry(PAGE_LINES), line -> {
         }, 0));
+    }
+
+    @Test
+    void handle_input_should_show_the_composition_until_it_joins_the_line() {
+        List<String> chat = new ArrayList<>();
+        Console console = new Console(new ConsoleCommandRegistry(PAGE_LINES), chat::add, MAXIMUM_LINES);
+        InputEvent composed = InputEvent.createCompositionChanged(new TextComposition(COMPOSED, 0, 1, 1));
+
+        Assertions.assertFalse(console.handleInput(composed), "a closed console takes nothing");
+
+        console.open();
+        type(console, "gg ");
+
+        Assertions.assertTrue(console.handleInput(composed));
+        Assertions.assertEquals(COMPOSED, console.getComposition());
+        Assertions.assertEquals("gg ", console.getInput());
+        Assertions.assertTrue(console.handleInput(InputEvent.createCompositionCanceled()));
+        Assertions.assertEquals("", console.getComposition());
+
+        console.handleInput(composed);
+
+        Assertions.assertTrue(console.handleInput(InputEvent.createCompositionCommitted(COMPOSED)));
+        Assertions.assertEquals("", console.getComposition());
+        Assertions.assertEquals("gg " + COMPOSED, console.getInput());
+
+        press(console, Key.ENTER);
+
+        Assertions.assertEquals(List.of("gg " + COMPOSED), chat);
     }
 }

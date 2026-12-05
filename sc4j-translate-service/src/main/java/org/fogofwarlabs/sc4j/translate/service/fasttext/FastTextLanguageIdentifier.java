@@ -188,7 +188,9 @@ public final class FastTextLanguageIdentifier implements LanguageIdentifier {
     private final int wordCount;
     private final int @NotNull [] slots;
     private final int slotMask;
+
     private final @NotNull String @NotNull [] labels;
+
     private final long pruneSize;
     private final @NotNull Map<@NotNull Integer, @NotNull Integer> pruneIndex;
 
@@ -327,9 +329,11 @@ public final class FastTextLanguageIdentifier implements LanguageIdentifier {
         this.wordCount   = wordCount;
         this.slots       = new int[slotCount];
         this.slotMask    = slotCount - 1;
-        this.labels      = labels;
-        this.pruneSize   = pruneSize;
-        this.pruneIndex  = pruneIndex;
+
+        this.labels = labels;
+
+        this.pruneSize  = pruneSize;
+        this.pruneIndex = pruneIndex;
 
         this.inputOffset = inputOffset;
         this.output      = file.asSlice(position, outputRows * outputColumns * Float.BYTES).toArray(FLOAT_LAYOUT);

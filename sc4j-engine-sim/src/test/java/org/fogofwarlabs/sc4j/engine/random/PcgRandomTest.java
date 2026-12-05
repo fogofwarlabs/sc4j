@@ -9,9 +9,6 @@ import org.junit.jupiter.api.Test;
  * Tests the engine default generator: the PCG32 reference sequence, the active gate, ranges and saved states.
  */
 final class PcgRandomTest {
-    private static final int SOURCE = 3;
-    private static final int SOURCE_COUNT = 8;
-
     @Test
     void next_should_return_the_high_bits_of_the_pcg32_reference_sequence() {
         // The 32-bit outputs of the PCG32 reference generator for seed 42 and stream 54.
@@ -19,22 +16,20 @@ final class PcgRandomTest {
         PcgRandom random = createActive(42L, 54L);
 
         for (int expected : reference) {
-            Assertions.assertEquals(expected >>> 1, random.next(SOURCE));
+            Assertions.assertEquals(expected >>> 1, random.next());
         }
 
-        Assertions.assertEquals(reference.length, random.getCallCount(SOURCE));
-        Assertions.assertEquals(0, random.getCallCount(0));
         Assertions.assertEquals(31, random.getOutputBits());
     }
 
     @Test
-    void inactive_generator_returns_fixed_values_without_advancing() {
-        PcgRandom random = new PcgRandom(7L, PcgRandom.DEFAULT_STREAM, SOURCE_COUNT);
+    void inactive_generator_refuses_a_draw_without_advancing() {
+        PcgRandom random = new PcgRandom(7L, PcgRandom.DEFAULT_STREAM);
         RandomState before = random.saveState();
 
         Assertions.assertFalse(random.isActive());
-        Assertions.assertEquals(0, random.next(SOURCE));
-        Assertions.assertEquals(-5, random.nextRange(SOURCE, -5, 5));
+        Assertions.assertThrows(IllegalStateException.class, random::next);
+        Assertions.assertThrows(IllegalStateException.class, () -> random.nextRange(-5, 5));
         Assertions.assertEquals(before, random.saveState());
 
         Assertions.assertFalse(random.setActive(true));
@@ -47,9 +42,10 @@ final class PcgRandomTest {
         boolean[] seen = new boolean[4];
 
         for (int draw = 0; draw < 1000; draw++) {
-            int value = random.nextRange(SOURCE, 10, 13);
+            int value = random.nextRange(10, 13);
 
             Assertions.assertTrue(value >= 10 && value <= 13, () -> "out of range: " + value);
+
             seen[value - 10] = true;
         }
 
@@ -57,58 +53,68 @@ final class PcgRandomTest {
             Assertions.assertTrue(value);
         }
 
-        Assertions.assertEquals(Integer.MIN_VALUE, createActive(1L, 1L).nextRange(SOURCE, Integer.MIN_VALUE, Integer.MIN_VALUE));
-        Assertions.assertThrows(IllegalArgumentException.class, () -> random.nextRange(SOURCE, 2, 1));
+        Assertions.assertEquals(Integer.MIN_VALUE, createActive(1L, 1L).nextRange(Integer.MIN_VALUE, Integer.MIN_VALUE));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> random.nextRange(2, 1));
     }
 
     @Test
-    void restore_state_should_reproduce_the_draws_counters_and_gate() {
+    void restore_state_should_reproduce_the_draws_and_keep_the_gate() {
         PcgRandom random = createActive(99L, PcgRandom.DEFAULT_STREAM);
 
-        random.next(1);
+        random.next();
 
         RandomState saved = random.saveState();
         int[] expected = new int[16];
 
         for (int index = 0; index < expected.length; index++) {
-            expected[index] = random.next(index % SOURCE_COUNT);
+            expected[index] = random.next();
         }
 
         random.restoreState(saved);
 
         for (int index = 0; index < expected.length; index++) {
-            Assertions.assertEquals(expected[index], random.next(index % SOURCE_COUNT));
+            Assertions.assertEquals(expected[index], random.next());
         }
 
-        PcgRandom other = new PcgRandom(5L, 5L, SOURCE_COUNT);
+        PcgRandom other = new PcgRandom(5L, 5L);
 
         other.restoreState(saved);
 
         Assertions.assertEquals(saved, other.saveState());
-        Assertions.assertEquals(1, other.getCallCount(1));
-        Assertions.assertTrue(other.isActive());
+        Assertions.assertFalse(other.isActive());
         Assertions.assertEquals(computeHash(saved), computeHash(other.saveState()));
     }
 
     @Test
-    void restore_state_should_reject_a_state_of_another_source_count() {
-        PcgRandom random = new PcgRandom(1L, 1L, SOURCE_COUNT);
-        RandomState other = new PcgRandom(1L, 1L, SOURCE_COUNT + 1).saveState();
+    void active_flag_should_stay_out_of_the_saved_state_and_the_hash() {
+        PcgRandom random = new PcgRandom(3L, PcgRandom.DEFAULT_STREAM);
+        RandomState inactiveState = random.saveState();
+        long inactiveHash = computeHash(random);
 
-        Assertions.assertThrows(IllegalArgumentException.class, () -> random.restoreState(other));
+        random.setActive(true);
+
+        Assertions.assertEquals(inactiveState, random.saveState());
+        Assertions.assertEquals(inactiveHash, computeHash(random));
+    }
+
+    @Test
+    void restore_state_should_reject_a_state_of_another_generator() {
+        PcgRandom random = new PcgRandom(1L, 1L);
+
         Assertions.assertThrows(IllegalArgumentException.class, () -> random.restoreState(RandomState.of(1, 2, 3)));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> random.restoreState(RandomState.of(1, 2, 2, 0)));
     }
 
     @Test
     void factory_should_create_equal_generators_for_equal_seeds() {
-        RandomFactory factory = PcgRandom.factory(SOURCE_COUNT);
+        RandomFactory factory = PcgRandom.factory();
 
         Assertions.assertEquals(factory.create(123L).saveState(), factory.create(123L).saveState());
         Assertions.assertNotEquals(factory.create(123L).saveState(), factory.create(124L).saveState());
     }
 
     private static @NotNull PcgRandom createActive(long seed, long stream) {
-        PcgRandom random = new PcgRandom(seed, stream, SOURCE_COUNT);
+        PcgRandom random = new PcgRandom(seed, stream);
 
         random.setActive(true);
 
@@ -116,10 +122,16 @@ final class PcgRandomTest {
     }
 
     private static long computeHash(@NotNull RandomState state) {
-        PcgRandom random = new PcgRandom(0L, 0L, SOURCE_COUNT);
-        StateHash hash = new StateHash();
+        PcgRandom random = new PcgRandom(0L, 0L);
 
         random.restoreState(state);
+
+        return computeHash(random);
+    }
+
+    private static long computeHash(@NotNull PcgRandom random) {
+        StateHash hash = new StateHash();
+
         random.contributeStateHash(hash);
 
         return hash.getValue();

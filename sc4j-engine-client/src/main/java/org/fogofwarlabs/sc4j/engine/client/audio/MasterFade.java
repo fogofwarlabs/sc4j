@@ -1,9 +1,10 @@
 package org.fogofwarlabs.sc4j.engine.client.audio;
 
 /**
- * Fades the master sound gain when the window loses or regains the focus: out in the background unless sound plays in the background, back in
- * when the window is active again. The level progresses linearly over {@link #FADE_MILLISECONDS} of host time and is squared before it is
- * applied to the master bus ({@link AudioBus#setGain}).
+ * Fades the sound when the window loses or regains the focus: out in the background unless sound plays in the background, back in when the
+ * window is active again. The level progresses linearly over {@link #FADE_MILLISECONDS} of host time and is squared into the fade factor, from
+ * {@code 0} to {@code 1}, that a client sets as its audio fade (the scene client's {@code setAudioFade}); the client's master bus gain is the
+ * sound volume times that factor, so the factor is not a master bus gain of its own.
  */
 public final class MasterFade {
     /**
@@ -39,7 +40,7 @@ public final class MasterFade {
      * @param nowMilliseconds   the host clock in milliseconds
      * @param active            whether the window is active
      * @param soundInBackground whether sound keeps playing while the window is in the background
-     * @return the master bus gain ({@code level * level})
+     * @return the fade factor ({@code level * level}), from {@code 0} to {@code 1}
      */
     public float update(long nowMilliseconds, boolean active, boolean soundInBackground) {
         if (active != this.active) {

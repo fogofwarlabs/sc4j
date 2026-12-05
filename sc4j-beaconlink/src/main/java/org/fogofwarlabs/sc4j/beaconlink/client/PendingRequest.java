@@ -13,9 +13,10 @@ final class PendingRequest {
     private final @NotNull NodeSession node;
     private final @NotNull Message message;
     private final boolean padded;
-    private final @NotNull RequestOwner owner;
-    private final long sentMillis;
 
+    private final @NotNull RequestOwner owner;
+
+    private final long sentMillis;
     private boolean resent;
     private int sendsLeft;
     private long nextSendMillis;
@@ -34,13 +35,14 @@ final class PendingRequest {
      */
     PendingRequest(long number, @NotNull NodeSession node, @NotNull Message message, boolean padded, @NotNull RequestOwner owner, long sentMillis,
                    int sendsLeft, long nextSendMillis) {
-        this.number     = number;
-        this.node       = node;
-        this.message    = message;
-        this.padded     = padded;
-        this.owner      = owner;
-        this.sentMillis = sentMillis;
+        this.number  = number;
+        this.node    = node;
+        this.message = message;
+        this.padded  = padded;
 
+        this.owner = owner;
+
+        this.sentMillis     = sentMillis;
         this.resent         = false;
         this.sendsLeft      = sendsLeft;
         this.nextSendMillis = nextSendMillis;

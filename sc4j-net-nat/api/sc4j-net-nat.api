@@ -1,0 +1,80 @@
+public final class org.fogofwarlabs.sc4j.net.nat.firewall.FirewallState extends java.lang.Enum<org.fogofwarlabs.sc4j.net.nat.firewall.FirewallState> {
+  public static final org.fogofwarlabs.sc4j.net.nat.firewall.FirewallState ALLOWED;
+  public static final org.fogofwarlabs.sc4j.net.nat.firewall.FirewallState BLOCKED;
+  public static final org.fogofwarlabs.sc4j.net.nat.firewall.FirewallState CHECKING;
+  public static final org.fogofwarlabs.sc4j.net.nat.firewall.FirewallState NOT_NEEDED;
+  public static final org.fogofwarlabs.sc4j.net.nat.firewall.FirewallState NO_RULE;
+  public static final org.fogofwarlabs.sc4j.net.nat.firewall.FirewallState UNKNOWN;
+  public static org.fogofwarlabs.sc4j.net.nat.firewall.FirewallState valueOf(java.lang.String);
+  public static org.fogofwarlabs.sc4j.net.nat.firewall.FirewallState[] values();
+}
+
+public interface org.fogofwarlabs.sc4j.net.nat.firewall.InboundFirewall {
+  public abstract boolean requestAllow(java.util.List<java.nio.file.Path>);
+  public abstract org.fogofwarlabs.sc4j.net.nat.firewall.FirewallState check(java.nio.file.Path);
+  public static java.nio.file.Path findCurrentProgram();
+  public static org.fogofwarlabs.sc4j.net.nat.firewall.InboundFirewall createDefault();
+}
+
+public final class org.fogofwarlabs.sc4j.net.nat.mapping.MappingProtocol extends java.lang.Enum<org.fogofwarlabs.sc4j.net.nat.mapping.MappingProtocol> {
+  public java.lang.String getName();
+  public static final org.fogofwarlabs.sc4j.net.nat.mapping.MappingProtocol NAT_PMP;
+  public static final org.fogofwarlabs.sc4j.net.nat.mapping.MappingProtocol PCP;
+  public static final org.fogofwarlabs.sc4j.net.nat.mapping.MappingProtocol UPNP;
+  public static org.fogofwarlabs.sc4j.net.nat.mapping.MappingProtocol valueOf(java.lang.String);
+  public static org.fogofwarlabs.sc4j.net.nat.mapping.MappingProtocol[] values();
+}
+
+public final class org.fogofwarlabs.sc4j.net.nat.mapping.PortMapper implements java.io.Closeable {
+  public int getInternalPort();
+  public java.lang.String getProblem();
+  public org.fogofwarlabs.sc4j.net.nat.mapping.PortMapping getMapping();
+  public org.fogofwarlabs.sc4j.net.nat.mapping.PortMappingState getState();
+  public static boolean isPublicAddress(java.net.InetAddress);
+  public static org.fogofwarlabs.sc4j.net.nat.mapping.PortMapper start(int, org.fogofwarlabs.sc4j.net.nat.mapping.PortMappingConfiguration);
+  public void checkObservedAddress(java.net.InetAddress);
+  public void close();
+}
+
+public final class org.fogofwarlabs.sc4j.net.nat.mapping.PortMapping {
+  public boolean isPermanent();
+  public int getInternalPort();
+  public int getLeaseSeconds();
+  public java.lang.String toString();
+  public java.net.InetAddress getGateway();
+  public java.net.InetSocketAddress getExternalAddress();
+  public org.fogofwarlabs.sc4j.net.nat.mapping.MappingProtocol getProtocol();
+  public org.fogofwarlabs.sc4j.net.nat.mapping.PortMapping(org.fogofwarlabs.sc4j.net.nat.mapping.MappingProtocol, java.net.InetAddress, java.net.InetSocketAddress, int, int);
+}
+
+public final class org.fogofwarlabs.sc4j.net.nat.mapping.PortMappingConfiguration {
+  public int getLeaseSeconds();
+  public java.lang.String getDescription();
+  public java.net.InetSocketAddress getSearchAddress();
+  public java.util.List<java.net.InetSocketAddress> getGateways();
+  public long getAnswerMillis();
+  public static final int DEFAULT_GATEWAY_PORT = 5351;
+  public static final java.lang.String DEFAULT_DESCRIPTION = "SC4J Beacon.Link";
+  public static final java.net.InetSocketAddress DEFAULT_SEARCH_ADDRESS;
+  public static org.fogofwarlabs.sc4j.net.nat.mapping.PortMappingConfiguration createDefault();
+}
+
+public final class org.fogofwarlabs.sc4j.net.nat.mapping.PortMappingConfiguration$Builder {
+  public org.fogofwarlabs.sc4j.net.nat.mapping.PortMappingConfiguration build();
+  public org.fogofwarlabs.sc4j.net.nat.mapping.PortMappingConfiguration$Builder setAnswerMillis(long);
+  public org.fogofwarlabs.sc4j.net.nat.mapping.PortMappingConfiguration$Builder setDescription(java.lang.String);
+  public org.fogofwarlabs.sc4j.net.nat.mapping.PortMappingConfiguration$Builder setGateways(java.util.List<java.net.InetSocketAddress>);
+  public org.fogofwarlabs.sc4j.net.nat.mapping.PortMappingConfiguration$Builder setLeaseSeconds(int);
+  public org.fogofwarlabs.sc4j.net.nat.mapping.PortMappingConfiguration$Builder setSearchAddress(java.net.InetSocketAddress);
+  public org.fogofwarlabs.sc4j.net.nat.mapping.PortMappingConfiguration$Builder();
+}
+
+public final class org.fogofwarlabs.sc4j.net.nat.mapping.PortMappingState extends java.lang.Enum<org.fogofwarlabs.sc4j.net.nat.mapping.PortMappingState> {
+  public static final org.fogofwarlabs.sc4j.net.nat.mapping.PortMappingState CLOSED;
+  public static final org.fogofwarlabs.sc4j.net.nat.mapping.PortMappingState MAPPED;
+  public static final org.fogofwarlabs.sc4j.net.nat.mapping.PortMappingState NOT_AVAILABLE;
+  public static final org.fogofwarlabs.sc4j.net.nat.mapping.PortMappingState SKIPPED;
+  public static final org.fogofwarlabs.sc4j.net.nat.mapping.PortMappingState STARTING;
+  public static org.fogofwarlabs.sc4j.net.nat.mapping.PortMappingState valueOf(java.lang.String);
+  public static org.fogofwarlabs.sc4j.net.nat.mapping.PortMappingState[] values();
+}

@@ -121,6 +121,7 @@ final class DirectPeerScenario {
     private final @NotNull PeerConfiguration configuration;
     private final @NotNull ManualProtocolClock clock;
     private final @NotNull SplittableRandom random;
+
     private final @NotNull List<@NotNull Sent> sent;
     private final @NotNull MeshPeer peer;
 
@@ -130,9 +131,10 @@ final class DirectPeerScenario {
         this.configuration = configuration;
         this.clock         = new ManualProtocolClock();
         this.random        = new SplittableRandom(RANDOM_SEED);
-        this.sent          = new ArrayList<>();
-        this.peer          = new MeshPeer(configuration, IdentityKeyPair.generate(new SecureRandom()), this.clock, this.random.split(),
-                                          (datagram, target) -> this.sent.add(new Sent(datagram, target)));
+
+        this.sent = new ArrayList<>();
+        this.peer = new MeshPeer(configuration, IdentityKeyPair.generate(new SecureRandom()), this.clock, this.random.split(),
+                                 (datagram, target) -> this.sent.add(new Sent(datagram, target)));
 
         this.nextHost = 0;
     }

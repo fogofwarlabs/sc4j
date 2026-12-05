@@ -5,6 +5,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
+import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -17,9 +18,12 @@ import java.util.Map;
  * Objects become insertion-ordered {@link Map} instances, arrays {@link List} instances, numbers {@link Long} or
  * {@link Double} values, and {@code null} stays {@code null}. A leading UTF-8 byte order mark is skipped. The parser is a
  * data boundary for these files; it is not a general JSON library.
+ * <p>
+ * The UTF-8 bytes come in an array or in a buffer ({@link #parse(ByteBuffer)}), such as the read-only view of a file's contents, which is
+ * decoded where it is, without a copy of its bytes.
  */
 public final class JsonReader {
-    private static final @NotNull String BYTE_ORDER_MARK = "\uFEFF";
+    private static final char BYTE_ORDER_MARK = '\uFEFF';
     private static final int UNICODE_ESCAPE_DIGITS = 4;
     private static final int HEX_RADIX = 16;
     /**
@@ -35,8 +39,24 @@ public final class JsonReader {
      * @throws IOException if the contents are not valid JSON
      */
     public static @Nullable Object parse(byte @NotNull [] contents) throws IOException {
-        String text = new String(contents, StandardCharsets.UTF_8);
-        JsonReader reader = new JsonReader(text.startsWith(BYTE_ORDER_MARK) ? text.substring(BYTE_ORDER_MARK.length()) : text);
+        return parseText(new String(contents, StandardCharsets.UTF_8));
+    }
+
+    /**
+     * Parses UTF-8 JSON bytes from a buffer without copying them: the bytes from the buffer's position up to its limit. The buffer's position,
+     * limit and contents stay as they are, so a read-only view of a file's contents is parsed as it is.
+     *
+     * @param contents the buffer whose remaining bytes are the file contents
+     * @return the parsed value
+     * @throws IOException if the contents are not valid JSON
+     */
+    public static @Nullable Object parse(@NotNull ByteBuffer contents) throws IOException {
+        return parseText(StandardCharsets.UTF_8.decode(contents.duplicate()));
+    }
+
+    private static @Nullable Object parseText(@NotNull CharSequence text) throws IOException {
+        boolean marked = !text.isEmpty() && text.charAt(0) == BYTE_ORDER_MARK;
+        JsonReader reader = new JsonReader(marked ? text.subSequence(1, text.length()) : text);
         Object value = reader.readValue();
 
         reader.skipWhitespace();
@@ -49,11 +69,11 @@ public final class JsonReader {
     }
 
 
-    private final @NotNull String text;
+    private final @NotNull CharSequence text;
 
     private int position;
 
-    private JsonReader(@NotNull String text) {
+    private JsonReader(@NotNull CharSequence text) {
         this.text = text;
 
         this.position = 0;
@@ -195,7 +215,7 @@ public final class JsonReader {
                     }
 
                     try {
-                        builder.append((char) Integer.parseInt(this.text.substring(this.position, this.position + UNICODE_ESCAPE_DIGITS), HEX_RADIX));
+                        builder.append((char) Integer.parseInt(this.text, this.position, this.position + UNICODE_ESCAPE_DIGITS, HEX_RADIX));
                     } catch (NumberFormatException exception) {
                         throw this.createParseException("Invalid unicode escape");
                     }
@@ -208,11 +228,19 @@ public final class JsonReader {
     }
 
     private @Nullable Object readLiteral(@NotNull String literal, @Nullable Object value) throws IOException {
-        if (!this.text.startsWith(literal, this.position)) {
+        int end = this.position + literal.length();
+
+        if (end > this.text.length()) {
             throw this.createParseException("Invalid literal");
         }
 
-        this.position += literal.length();
+        for (int index = 0; index < literal.length(); index++) {
+            if (this.text.charAt(this.position + index) != literal.charAt(index)) {
+                throw this.createParseException("Invalid literal");
+            }
+        }
+
+        this.position = end;
 
         return value;
     }
@@ -224,7 +252,7 @@ public final class JsonReader {
             this.position++;
         }
 
-        String number = this.text.substring(start, this.position);
+        String number = this.text.subSequence(start, this.position).toString();
 
         if (number.isEmpty()) {
             throw this.createParseException("Unexpected character");

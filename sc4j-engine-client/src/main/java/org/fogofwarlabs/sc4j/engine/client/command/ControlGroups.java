@@ -5,13 +5,15 @@ import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
 import java.util.function.Predicate;
 
 /**
- * Holds the numbered control groups of a local player: each group remembers units of a {@link Selection} to recall later. A group number is a
- * plain value, {@code 0} to {@link #getCount} minus one (the digit keys of most clients).
+ * Holds the numbered control groups of a local player: each group remembers units, for example the ones of a {@link Selection}
+ * ({@link Selection#getUnits}), to recall into an {@link EditableSelection} later. A group number is a plain value, {@code 0} to {@link #getCount}
+ * minus one (the digit keys of most clients). The groups take units of any unit class, so a game passes lists of its own units.
  */
 public final class ControlGroups {
     private final @NotNull List<List<Unit>> groups;
@@ -53,34 +55,28 @@ public final class ControlGroups {
     }
 
     /**
-     * Makes a group hold the selected units.
+     * Makes a group hold units, in their order; a unit listed twice is held once.
      *
-     * @param group     the group number
-     * @param selection the selection
+     * @param group    the group number
+     * @param assigned the units, for example the selected ones
      * @throws IndexOutOfBoundsException if the group number is outside the groups
      */
-    public void assign(int group, @NotNull Selection selection) {
+    public void assign(int group, @NotNull Collection<? extends Unit> assigned) {
         List<Unit> units = this.groups.get(group);
 
         units.clear();
-        units.addAll(selection.getUnits());
+        this.addMissing(units, assigned);
     }
 
     /**
-     * Adds the selected units a group does not hold yet, after its units.
+     * Adds the units a group does not hold yet, after its units.
      *
-     * @param group     the group number
-     * @param selection the selection
+     * @param group the group number
+     * @param added the units, for example the selected ones
      * @throws IndexOutOfBoundsException if the group number is outside the groups
      */
-    public void add(int group, @NotNull Selection selection) {
-        List<Unit> units = this.groups.get(group);
-
-        for (Unit unit : selection.getUnits()) {
-            if (!units.contains(unit)) {
-                units.add(unit);
-            }
-        }
+    public void add(int group, @NotNull Collection<? extends Unit> added) {
+        this.addMissing(this.groups.get(group), added);
     }
 
     /**
@@ -91,7 +87,7 @@ public final class ControlGroups {
      * @return {@code true} if the group holds a unit, {@code false} otherwise (the group is empty and the selection stays unchanged)
      * @throws IndexOutOfBoundsException if the group number is outside the groups
      */
-    public boolean recall(int group, @NotNull OrderedSelection selection) {
+    public boolean recall(int group, @NotNull EditableSelection selection) {
         List<Unit> units = this.groups.get(group);
 
         if (units.isEmpty()) {
@@ -108,9 +104,23 @@ public final class ControlGroups {
      *
      * @param test the test
      */
-    public void retain(@NotNull Predicate<Unit> test) {
+    public void retain(@NotNull Predicate<? super Unit> test) {
         for (List<Unit> units : this.groups) {
             units.removeIf(test.negate());
+        }
+    }
+
+    /**
+     * Adds the units a group does not hold yet, after its units.
+     *
+     * @param units the units of the group
+     * @param added the units to add
+     */
+    private void addMissing(@NotNull List<Unit> units, @NotNull Collection<? extends Unit> added) {
+        for (Unit unit : added) {
+            if (!units.contains(unit)) {
+                units.add(unit);
+            }
         }
     }
 }

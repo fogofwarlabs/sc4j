@@ -1,25 +1,23 @@
 package org.fogofwarlabs.sc4j.engine.client.cursor;
 
 import org.fogofwarlabs.sc4j.engine.client.SkirmishSessionScenario;
+import org.fogofwarlabs.sc4j.engine.client.camera.Camera;
 import org.fogofwarlabs.sc4j.engine.client.command.OrderAction;
 import org.fogofwarlabs.sc4j.engine.client.display.DetailSet;
 import org.fogofwarlabs.sc4j.engine.client.display.DisplayScale;
 import org.fogofwarlabs.sc4j.engine.client.display.UiSurface;
 import org.fogofwarlabs.sc4j.engine.client.game.GameScreen;
-import org.fogofwarlabs.sc4j.engine.client.game.GameSession;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
-import org.fogofwarlabs.sc4j.engine.client.input.PointerCapture;
-import org.fogofwarlabs.sc4j.engine.client.projection.SquareProjection;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas;
 import org.fogofwarlabs.sc4j.engine.client.text.Font;
 import org.fogofwarlabs.sc4j.engine.client.text.TextStyle;
-import org.fogofwarlabs.sc4j.engine.client.world.TerrainColors;
-import org.fogofwarlabs.sc4j.engine.content.type.ContentType;
+import org.fogofwarlabs.sc4j.engine.client.ui.UiLayerStack;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.order.IssueOrderCommandType;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.Picture;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.PixelLayer;
+import org.fogofwarlabs.sc4j.engine.session.GameSession;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -36,7 +34,7 @@ final class CursorControllerTest {
     private static final int WIDTH = 800;
     private static final int HEIGHT = 600;
     private static final int LINE_HEIGHT = 6;
-    private static final int FRAMES = 8;
+    private static final int TICKS = 8;
     private static final int COMMAND_ID = 0;
     private static final int SCOUT_X = 400;
     private static final int SCOUT_Y = 144;
@@ -121,7 +119,7 @@ final class CursorControllerTest {
         screen.handleInput(InputEvent.createPointerMoved(x, y));
         screen.update(0);
 
-        return screen.findCursorContext();
+        return screen.getCursorResolver().findContext();
     }
 
     @Test
@@ -140,7 +138,7 @@ final class CursorControllerTest {
     }
 
     @Test
-    void update_should_show_a_picture_only_when_it_changes() {
+    void show_should_pass_a_picture_to_the_surface_only_when_it_changes() {
         DetailSet<Picture> arrow = createCursor(0);
         DetailSet<Picture> attack = createCursor(1);
         CursorSet cursors = new CursorSet();
@@ -149,12 +147,13 @@ final class CursorControllerTest {
 
         cursors.setCursor(CursorContext.NORMAL, arrow);
         cursors.setCursor(CursorContext.HOVER_ENEMY, attack);
-        controller.update(CursorContext.NORMAL, null);
+
+        controller.show(CursorContext.NORMAL, null);
         controller.setCursors(cursors);
-        controller.update(CursorContext.NORMAL, null);
-        controller.update(CursorContext.HOVER_FRIEND, null);
-        controller.update(CursorContext.HOVER_ENEMY, null);
-        controller.update(CursorContext.HOVER_ENEMY, null);
+        controller.show(CursorContext.NORMAL, null);
+        controller.show(CursorContext.HOVER_FRIEND, null);
+        controller.show(CursorContext.HOVER_ENEMY, null);
+        controller.show(CursorContext.HOVER_ENEMY, null);
 
         Assertions.assertEquals(List.of(DEFAULT_SHOWN, arrow, attack), surface.shown, "the friend falls back to the shown arrow");
         Assertions.assertSame(attack, controller.getShown());
@@ -166,10 +165,10 @@ final class CursorControllerTest {
         SkirmishSessionScenario skirmish = new SkirmishSessionScenario();
         GameSession session = skirmish.getSession();
 
-        skirmish.runFrames(FRAMES);
+        skirmish.runTicks(TICKS);
 
-        Unit scout = session.getView().findUnitAt(SCOUT_X, SCOUT_Y);
-        OrderAction move = new OrderAction(session.getGame(), new IssueOrderCommandType(COMMAND_ID, 0), skirmish.getScenario().getMove(), true);
+        Unit scout = skirmish.getView().findUnitAt(SCOUT_X, SCOUT_Y);
+        OrderAction move = new OrderAction(session.getGame(), new IssueOrderCommandType(COMMAND_ID), skirmish.getScenario().getMove(), true);
         DetailSet<Picture> moveCursor = createCursor(1);
         CursorSet cursors = new CursorSet();
         HeadlessCursorSurface surface = new HeadlessCursorSurface();
@@ -180,23 +179,27 @@ final class CursorControllerTest {
         cursors.setOrderCursor(skirmish.getScenario().getMove(), moveCursor);
         controller.setCursors(cursors);
 
-        try (GameScreen screen = new GameScreen(session, new ImageCanvas(WIDTH, HEIGHT), new PointerCapture(), new EmptyFont(),
-                                                new SquareProjection(), new TerrainColors(),
-                                                ContentType::getDebugName, "supply", ContentType::getDebugName)) {
-            Assertions.assertEquals(CursorContext.NORMAL, screen.findCursorContext(), "no pointer yet");
+        try (GameScreen screen = SkirmishSessionScenario.createScreen(session, skirmish.getView(), new ImageCanvas(WIDTH, HEIGHT),
+                                                                      new UiLayerStack(), new EmptyFont())) {
+            Assertions.assertEquals(CursorContext.NORMAL, screen.getCursorResolver().findContext(), "no pointer yet");
 
             screen.draw(UiSurface.of(WIDTH, HEIGHT, DisplayScale.ONE));
             screen.setCursor(controller);
 
             Assertions.assertEquals(CursorContext.NORMAL, pointAt(screen, GROUND_X, GROUND_Y));
             Assertions.assertEquals(CursorContext.HOVER_FRIEND, pointAt(screen, SCOUT_X, SCOUT_Y), "the local scout");
+
+            Camera camera = screen.getCamera();
+
+            camera.moveTo(camera.getMinimumX(), camera.getMinimumY());
+
             Assertions.assertEquals(CursorContext.NORMAL, pointAt(screen, 0, GROUND_Y), "no scroll past the map's left edge");
             Assertions.assertEquals(CursorContext.SCROLL_RIGHT, pointAt(screen, WIDTH - EDGE, 0), "no scroll past the map's top edge");
             Assertions.assertEquals(CursorContext.SCROLL_DOWN_RIGHT, pointAt(screen, WIDTH - EDGE, HEIGHT - EDGE));
             Assertions.assertEquals(CursorContext.NORMAL, pointAt(screen, PANEL_X, PANEL_Y), "the selection panel");
 
-            screen.getSelection().select(scout);
-            screen.getTranslator().run(move, false);
+            SkirmishSessionScenario.getOrderedSelection(screen).select(scout);
+            screen.getIssuer().run(move, false);
 
             Assertions.assertEquals(CursorContext.TARGET, pointAt(screen, MINIMAP_X, PANEL_Y), "the minimap takes targets");
             Assertions.assertEquals(CursorContext.NORMAL, pointAt(screen, PANEL_X, PANEL_Y));
@@ -207,7 +210,7 @@ final class CursorControllerTest {
             Assertions.assertSame(moveCursor, surface.getShown(), "the waiting move shows its order cursor");
             Assertions.assertEquals(CursorContext.TARGET, controller.getContext());
 
-            screen.getTranslator().cancel();
+            screen.getIssuer().cancel();
             screen.update(0);
 
             Assertions.assertNull(surface.getShown(), "the platform arrow without a normal cursor");

@@ -10,7 +10,7 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Describes one item of a list, the shared look of every list entry: a status marker or a thumbnail, the title over its captions, and a badge
- * at the right end. A list shows its items with {@link ListItemCell}; the item's size follows the list ({@link ComponentUtils#createListView}).
+ * at the right end. A list shows its items with {@link ListItemCell}; the item's size follows the list ({@link ListViewUtils#createListView}).
  */
 public final class ListItem {
     /**
@@ -36,13 +36,13 @@ public final class ListItem {
      * @param title the title
      */
     public ListItem(@NotNull String title) {
-        this.title = ComponentUtils.createLabel(title, TITLE_STYLE_CLASS);
+        this.title = LabelUtils.createLabel(title, TITLE_STYLE_CLASS);
         this.text  = new VBox(this.title);
-
-        this.text.getStyleClass().add(TEXT_STYLE_CLASS);
 
         this.leading = null;
         this.badge   = null;
+
+        this.text.getStyleClass().add(TEXT_STYLE_CLASS);
     }
 
     /**
@@ -52,19 +52,19 @@ public final class ListItem {
      * @return this instance for chaining
      */
     public @NotNull ListItem setMarker(@NotNull Tone tone) {
-        this.leading = ComponentUtils.createStatusMarker(tone);
+        this.leading = new StatusMarker(tone);
 
         return this;
     }
 
     /**
-     * Sets the thumbnail before the title ({@link ComponentUtils#createThumbnail}), {@link #THUMBNAIL_SIZE} wide and high.
+     * Sets the thumbnail before the title ({@link Thumbnail}), {@link #THUMBNAIL_SIZE} wide and high.
      *
      * @param image the image, or {@code null} for the placeholder
      * @return this instance for chaining
      */
     public @NotNull ListItem setThumbnail(@Nullable Image image) {
-        this.leading = ComponentUtils.createThumbnail(image, THUMBNAIL_SIZE.getSize(), THUMBNAIL_SIZE.getSize());
+        this.leading = new Thumbnail(image, THUMBNAIL_SIZE.getSize(), THUMBNAIL_SIZE.getSize());
 
         return this;
     }
@@ -88,7 +88,7 @@ public final class ListItem {
      * @return this instance for chaining
      */
     public @NotNull ListItem addCaption(@NotNull String caption, @NotNull String @NotNull ... styleClasses) {
-        Label label = ComponentUtils.createLabel(caption, CAPTION_STYLE_CLASS);
+        Label label = LabelUtils.createLabel(caption, CAPTION_STYLE_CLASS);
 
         label.getStyleClass().addAll(styleClasses);
         this.text.getChildren().add(label);
@@ -97,7 +97,7 @@ public final class ListItem {
     }
 
     /**
-     * Sets the badge at the right end ({@link ComponentUtils#createBadge}).
+     * Sets the badge at the right end ({@link LabelUtils#createBadge}).
      *
      * @param badge the badge
      * @return this instance for chaining
@@ -123,7 +123,7 @@ public final class ListItem {
         row.getChildren().add(this.text);
 
         if (this.badge != null) {
-            row.getChildren().addAll(ComponentUtils.createGrowingSpacer(), this.badge);
+            row.getChildren().addAll(LayoutUtils.createGrowingSpacer(), this.badge);
         }
 
         row.getStyleClass().add(ITEM_STYLE_CLASS);

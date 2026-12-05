@@ -12,6 +12,7 @@ import java.util.List;
 public final class Release {
     private final @NotNull ReleaseRepository repository;
     private final @NotNull String tag;
+
     private final @Nullable Instant publishedAt;
     private final @NotNull String notes;
     private final @NotNull List<@NotNull ReleaseAsset> assets;
@@ -27,8 +28,9 @@ public final class Release {
      */
     public Release(@NotNull ReleaseRepository repository, @NotNull String tag, @Nullable Instant publishedAt, @NotNull String notes,
                    @NotNull List<@NotNull ReleaseAsset> assets) {
-        this.repository  = repository;
-        this.tag         = tag;
+        this.repository = repository;
+        this.tag        = tag;
+
         this.publishedAt = publishedAt;
         this.notes       = notes;
         this.assets      = List.copyOf(assets);

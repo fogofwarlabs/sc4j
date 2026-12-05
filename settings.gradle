@@ -7,18 +7,31 @@ rootProject.name = "sc4j"
 
 // Engine-side modules: the repository root holds only these.
 include 'sc4j-base'
+// The folders of an install (programs, mods, user data and the files of each owner) and the computer's installation records.
+include 'sc4j-install'
 include 'sc4j-mod-manifest'
-// The engine modules: core (leaf models), sim (simulation), net (network layer), client (client framework), and sc4j-engine
-// (the mod API and the client application) that mods compile against.
+// The network layer below the game, without the simulation: datagram links and ports, the local network, the room key tag, the reliable
+// stream, the transfer of payloads and the room directory.
+include 'sc4j-net'
+// Port mapping (PCP, NAT-PMP, UPnP) and the read-only firewall check that the Beacon.Link client and the launcher's node use (no engine).
+include 'sc4j-net-nat'
+// The engine modules: core (stateless primitives), asset (resource models, the typed resource provider and the standard data pack), sim
+// (simulation), net (the game layer of the network: lockstep transport, lobby, network game),
+// client (client framework without native libraries), the client platform on LWJGL (GLFW, OpenGL, OpenAL, stb_vorbis), the FFmpeg video
+// decoder, and sc4j-engine (the mod API and the client application, which selects the platform) that mods compile against.
 include 'sc4j-engine-core'
+include 'sc4j-engine-asset'
 include 'sc4j-engine-sim'
 include 'sc4j-engine-net'
 include 'sc4j-engine-client'
+include 'sc4j-engine-client-lwjgl'
+include 'sc4j-engine-client-ffmpeg'
 include 'sc4j-engine'
 include 'sc4j-runtime'
 include 'sc4j-launcher'
-// The local channel between the launcher and the runtimes it starts: connection, token, frames and named services (no engine).
-include 'sc4j-launcher-link'
+// The runtime process contract (command line arguments and exit codes) and the local channel between the launcher and the runtimes it
+// starts: connection, token, frames and named services (no engine).
+include 'sc4j-runtime-link'
 // The reader of what is published (SC4J releases and the mod catalog) that the launcher and the runtime share (no engine).
 include 'sc4j-catalog'
 // Beacon.Link: the wire protocol shared by the peers and the client, the peer library that the launcher, the runtime and the
@@ -26,13 +39,18 @@ include 'sc4j-catalog'
 include 'sc4j-beaconlink-protocol'
 include 'sc4j-beaconlink-peer'
 include 'sc4j-beaconlink-node'
+// The Beacon.Link interfaces that the launcher, the runtime and a mod share, and the client side of the community: the channel chat and its
+// texts (no simulation).
+include 'sc4j-beaconlink-api'
+include 'sc4j-beaconlink-chat'
 // The Beacon.Link client that the runtime gives a mod, with the loopback NAT emulator of the network tests (test fixtures).
 include 'sc4j-beaconlink'
 // Chat translation: the contract that every side sees (no implementation), and the service behind it: model presets and their
 // installation, the SentencePiece tokenizer, the CTranslate2 sequence model, the llama.cpp text generator and the fastText language
-// identifier, the worker with its batches and cache (no engine).
+// identifier, the worker with its batches and cache (no engine), and the service on the launcher link (no engine).
 include 'sc4j-translate'
 include 'sc4j-translate-service'
+include 'sc4j-translate-link'
 
 // The demo, a mod made only of the engine: one module in mods/demo/ (project :mods:demo).
 include ':mods:demo'

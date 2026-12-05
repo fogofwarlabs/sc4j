@@ -1,23 +1,26 @@
 package org.fogofwarlabs.sc4j.engine.order;
 
+import org.fogofwarlabs.sc4j.engine.action.ActionRequest;
+import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
 import org.fogofwarlabs.sc4j.engine.collision.CollisionSystem;
 import org.fogofwarlabs.sc4j.engine.collision.StandardCollisionSystem;
-import org.fogofwarlabs.sc4j.engine.content.definition.MotionProfileDefinition;
-import org.fogofwarlabs.sc4j.engine.content.definition.OrderDefinition;
-import org.fogofwarlabs.sc4j.engine.content.definition.UnitDefinition;
+import org.fogofwarlabs.sc4j.engine.content.definition.MotionProperties;
+import org.fogofwarlabs.sc4j.engine.content.definition.TypeDefinition;
+import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
+import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
 import org.fogofwarlabs.sc4j.engine.content.type.MotionProfile;
 import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
+import org.fogofwarlabs.sc4j.engine.content.value.CollisionShape;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
-import org.fogofwarlabs.sc4j.engine.entity.pool.SlotList;
 import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
 import org.fogofwarlabs.sc4j.engine.movement.StandardMovementSystem;
 import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
 import org.fogofwarlabs.sc4j.engine.production.StandardProductionSystem;
+import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.engine.spatial.SpatialIndex;
 import org.fogofwarlabs.sc4j.engine.spatial.StandardSpatialIndex;
-import org.fogofwarlabs.sc4j.engine.spatial.TableUnitBounds;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -48,19 +51,20 @@ final class GroupArrivalTest {
     private final @NotNull OrderType idle;
     private final @NotNull OrderType move;
     private final @NotNull UnitType soldier;
-    private final @NotNull TableUnitBounds bounds;
 
     GroupArrivalTest() {
-        this.walker  = new MotionProfile("walker");
-        this.idle    = new OrderType("idle");
-        this.move    = new OrderType("move");
-        this.soldier = new UnitType("soldier");
-        this.bounds  = new TableUnitBounds();
+        this.walker  = new MotionProfile(ContentId.of("test", "walker"));
+        this.idle    = new OrderType(ContentId.of("test", "idle"));
+        this.move    = new OrderType(ContentId.of("test", "move"));
+        this.soldier = new UnitType(ContentId.of("test", "soldier"));
     }
 
     @Test
     void a_group_sent_to_one_point_stops_around_it() {
         Game game = this.createGame();
+        OrderSystem orders = game.getSystem(OrderSystem.KEY);
+        ActionRequest request = ActionRequest.of(game.getPlayer(0));
+        Simulation simulation = new Simulation(game);
         List<Unit> group = new ArrayList<>();
 
         for (int index = 0; index < GROUP_SIZE; index++) {
@@ -68,17 +72,17 @@ final class GroupArrivalTest {
         }
 
         for (Unit unit : group) {
-            game.getOrders().issue(unit, this.move, TARGET_X, TARGET_Y, null, 0);
+            Assertions.assertSame(ActionVerdict.ALLOWED, orders.issue(request, unit, this.move, OrderTarget.ofPoint(TARGET_X, TARGET_Y), false));
         }
 
-        int frame = 0;
+        int tick = 0;
 
-        while (frame < FRAME_LIMIT && group.stream().anyMatch(unit -> unit.getOrderType() != this.idle)) {
-            game.getFrameRunner().runFrame();
-            frame++;
+        while (tick < FRAME_LIMIT && group.stream().anyMatch(unit -> orders.getOrderType(unit) != this.idle)) {
+            simulation.tick();
+            tick++;
         }
 
-        Assertions.assertTrue(frame < FRAME_LIMIT, "every unit of the group arrived");
+        Assertions.assertTrue(tick < FRAME_LIMIT, "every unit of the group arrived");
 
         for (Unit unit : group) {
             Assertions.assertTrue(Math.abs(unit.getPositionX() - TARGET_X) <= GROUP_DISTANCE &&
@@ -90,7 +94,7 @@ final class GroupArrivalTest {
     @Test
     void has_arrived_should_need_a_standing_unit_nearer_to_the_point_within_the_distance() {
         Game game = this.createGame();
-        GroupArrival arrival = new GroupArrival(this.bounds, GROUP_DISTANCE);
+        GroupArrival arrival = new GroupArrival(GROUP_DISTANCE);
         Unit standing = this.createUnit(game, TARGET_X, TARGET_Y);
         Unit touching = this.createUnit(game, TARGET_X + 2 * UNIT_EXTENT + 1, TARGET_Y);
         Unit apart = this.createUnit(game, TARGET_X - 4 * UNIT_EXTENT, TARGET_Y);
@@ -103,7 +107,7 @@ final class GroupArrivalTest {
     }
 
     private @NotNull Unit createUnit(@NotNull Game game, int x, int y) {
-        Unit unit = ((StandardProductionSystem) game.getProduction()).createUnit(game.getPlayer(0), this.soldier, x, y, 0);
+        Unit unit = SkirmishScenario.spawnUnit(game, game.getPlayer(0), this.soldier, x, y);
 
         Assertions.assertNotNull(unit);
 
@@ -111,35 +115,32 @@ final class GroupArrivalTest {
     }
 
     private @NotNull Game createGame() {
-        int largestSize = 2 * UNIT_EXTENT + 1;
         GameDefinition.Builder builder = new GameDefinition.Builder()
-                .setLimits(new EngineLimits.Builder().setUnits(UNIT_LIMIT).setOrders(ORDER_LIMIT).build())
-                .useSystem(TableUnitBounds.KEY, context -> this.bounds)
-                .useSystem(SpatialIndex.KEY, context -> new StandardSpatialIndex(this.bounds, largestSize, largestSize))
+                .setPoolCapacity(Unit.KIND, UNIT_LIMIT)
+                .setPoolCapacity(StandardOrderSystem.QUEUED_ORDERS, ORDER_LIMIT)
+                .useSystem(SpatialIndex.KEY, context -> new StandardSpatialIndex())
                 .useSystem(MovementSystem.KEY, context -> new StandardMovementSystem(SkirmishScenario.MOTION_MODEL))
-                .useSystem(CollisionSystem.KEY, context -> new StandardCollisionSystem(this.bounds, SEARCH_DISTANCE))
+                .useSystem(CollisionSystem.KEY, context -> new StandardCollisionSystem(SEARCH_DISTANCE))
                 .useSystem(ProductionSystem.KEY, context -> new StandardProductionSystem.Builder(SkirmishScenario.QUEUE_CAPACITY).build())
                 .useSystem(OrderSystem.KEY, context -> new StandardOrderSystem(this::registerBehaviors))
-                .addFramePhase(GroupArrivalTest::updateOrders)
-                .addFramePhase(MovementSystem.KEY, movement -> (StandardMovementSystem) movement)
-                .addFramePhase(CollisionSystem.KEY, collision -> (StandardCollisionSystem) collision);
+                .addTickPhase(GroupArrivalTest::updateOrders)
+                .addTickPhase(MovementSystem.KEY)
+                .addTickPhase(CollisionSystem.KEY);
 
-        StandardProductionSystem.addColumns(builder, SkirmishScenario.QUEUE_CAPACITY);
-        builder.getContent().getOrderTypes().register(this.idle, new OrderDefinition.Builder().build());
-        builder.getContent().getOrderTypes().register(this.move, new OrderDefinition.Builder().build());
-        builder.getContent().getMotionProfiles().register(this.walker, new MotionProfileDefinition.Builder().setTopSpeed(320)
-                                                                                                            .setAcceleration(64)
-                                                                                                            .setStoppingDistance(1024)
-                                                                                                            .setTurnRate(40)
-                                                                                                            .build());
-        builder.getContent().getUnitTypes().register(this.soldier, new UnitDefinition.Builder().setMotionProfile(this.walker)
-                                                                                               .setHitPoints(10)
-                                                                                               .setCollisionLeft(UNIT_EXTENT)
-                                                                                               .setCollisionUp(UNIT_EXTENT)
-                                                                                               .setCollisionRight(UNIT_EXTENT)
-                                                                                               .setCollisionDown(UNIT_EXTENT)
-                                                                                               .setIdleOrder(ControllerKind.HUMAN, this.idle)
-                                                                                               .build());
+        builder.getContent().register(this.idle);
+        builder.getContent().register(this.move);
+        builder.getContent().register(this.walker,
+                                      new TypeDefinition.Builder<>(MotionProfile.KIND).set(MotionProperties.TOP_SPEED, 320)
+                                                                                      .set(MotionProperties.ACCELERATION, 64)
+                                                                                      .set(MotionProperties.STOPPING_DISTANCE, 1024)
+                                                                                      .set(MotionProperties.TURN_RATE, 40)
+                                                                                      .build());
+        builder.getContent().register(this.soldier,
+                                      new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.MOTION_PROFILE, this.walker)
+                                                                                 .set(UnitProperties.HIT_POINTS, 10)
+                                                                                 .set(UnitProperties.COLLISION, CollisionShape.box(UNIT_EXTENT))
+                                                                                 .set(UnitProperties.IDLE_ORDER, this.idle)
+                                                                                 .build());
 
         GameSetup setup = new GameSetup.Builder(new MapReference("empty", new byte[0])).addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
                                                                                        .build();
@@ -147,15 +148,13 @@ final class GroupArrivalTest {
         return Game.create(builder.build(), setup);
     }
 
-    private void registerBehaviors(@NotNull Game game, @NotNull OrderRegistry<OrderBehavior<OrderContext, Unit>> behaviors) {
-        behaviors.register(this.move, new MoveBehavior(ARRIVAL_DISTANCE, new GroupArrival(this.bounds, GROUP_DISTANCE)));
+    private void registerBehaviors(@NotNull Game game, @NotNull OrderRegistry<OrderBehavior<OrderContext>> behaviors) {
+        behaviors.register(this.move, new MoveBehavior(ARRIVAL_DISTANCE, new GroupArrival(GROUP_DISTANCE)));
     }
 
     private static void updateOrders(@NotNull Game game) {
-        SlotList used = game.getUnits().getUsedSlots();
-
-        for (int index = used.getFirst(); index != SlotList.NONE; index = used.getNext(index)) {
-            game.getOrders().update(game.getUnits().get(index), 0);
+        for (Unit unit = game.getPool(Unit.KIND).getFirstUsed(); unit != null; unit = game.getPool(Unit.KIND).getNextUsed(unit)) {
+            game.getSystem(OrderSystem.KEY).update(unit);
         }
     }
 }

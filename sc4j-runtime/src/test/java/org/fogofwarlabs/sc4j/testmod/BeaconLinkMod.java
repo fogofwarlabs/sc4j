@@ -1,10 +1,10 @@
 package org.fogofwarlabs.sc4j.testmod;
 
+import org.fogofwarlabs.sc4j.beaconlink.api.BeaconLink;
+import org.fogofwarlabs.sc4j.beaconlink.api.BeaconLinkSession;
+import org.fogofwarlabs.sc4j.beaconlink.api.LinkFailure;
+import org.fogofwarlabs.sc4j.beaconlink.api.LinkParticipant;
 import org.fogofwarlabs.sc4j.engine.mod.*;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.BeaconLink;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.BeaconLinkSession;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.LinkFailure;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.LinkParticipant;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -44,44 +44,27 @@ public final class BeaconLinkMod implements Mod {
     private static final long REGISTRATION_TIMEOUT_MILLIS = 60_000L;
     private static final long POLL_PAUSE_NANOS = TimeUnit.MILLISECONDS.toNanos(10L);
 
-    private @Nullable ModContext context;
-
     /**
      * Creates a {@link BeaconLinkMod} instance.
      */
     public BeaconLinkMod() {
-        this.context = null;
+        // The test mod has no state.
     }
 
     /**
-     * Opens and validates what the mod needs, such as external data and its version.
+     * Opens and validates what the mod needs, such as external data and its version, and registers what the mod adds to the engine. The
+     * registration is closed when this method returns; the context stays valid for the whole run ({@link ModRun#getContext()}).
      *
-     * @param context the settings, storage, logger and paths of the run
-     */
-    @Override
-    public void initialize(@NotNull ModContext context) {
-        this.context = context;
-    }
-
-    /**
-     * Registers what the mod adds to the engine. The registration is closed when this method returns.
-     *
+     * @param context      the manifest, settings, files, logger, translator, locale and arguments of the run
      * @param registration receives the mod's registrations
-     * @throws ModException if the mod was not initialized
      */
     @Override
-    public void register(@NotNull ModRegistration registration) throws ModException {
-        ModContext initialized = this.context;
-
-        if (initialized == null) {
-            throw ModException.create("The test mod was not initialized.");
-        }
-
-        registration.registerHeadlessRunner(launch -> this.openSession(initialized, launch));
+    public void load(@NotNull ModContext context, @NotNull ModRegistration registration) {
+        registration.registerHeadlessTask(new TestTask((run, request) -> openSession(run)));
     }
 
-    private void openSession(@NotNull ModContext initialized, @NotNull ModLaunch launch) throws ModException {
-        BeaconLink beaconLink = launch.getBeaconLink();
+    private static void openSession(@NotNull ModRun run) throws ModException {
+        BeaconLink beaconLink = run.getServices().findBeaconLink();
 
         if (beaconLink == null) {
             throw ModException.create("The run offers no Beacon.Link.");
@@ -98,7 +81,7 @@ public final class BeaconLinkMod implements Mod {
                 LinkFailure failure = session.getFailure();
 
                 if (failure != null) {
-                    throw ModException.create("Beacon.Link is not available: {0} ({1})", failure, failure.getDescription());
+                    throw ModException.create("Beacon.Link is not available: {0} ({1})", failure, failure.getTranslationKey());
                 }
 
                 if (System.nanoTime() > deadline) {
@@ -111,14 +94,14 @@ public final class BeaconLinkMod implements Mod {
 
             LinkParticipant participant = session.getParticipant();
 
-            Path runFile = initialized.getStorage().resolve(RUN_FILE);
+            Path runFile = run.getContext().getFiles().resolve(RUN_FILE);
             Path writtenFile = runFile.resolveSibling(RUN_FILE + WRITING_SUFFIX);
 
             Files.writeString(writtenFile, REGISTERED + ' ' + observed + ' ' + HexFormat.of().formatHex(participant.getPlayer().getKey()) + ' ' +
                                            Long.toHexString(participant.getConnection()), StandardCharsets.UTF_8);
             Files.move(writtenFile, runFile, StandardCopyOption.ATOMIC_MOVE);
 
-            Path release = findHoldFile(initialized.getArguments());
+            Path release = findHoldFile(run.getContext().getArguments());
             long holdDeadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(REGISTRATION_TIMEOUT_MILLIS);
 
             while (release != null && !Files.exists(release)) {
@@ -142,10 +125,10 @@ public final class BeaconLinkMod implements Mod {
     }
 
     /**
-     * Releases what {@link #initialize} opened, in reverse order.
+     * Releases what {@link #load} opened, in reverse order.
      */
     @Override
     public void close() {
-        this.context = null;
+        // The test mod opened nothing.
     }
 }

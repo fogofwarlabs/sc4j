@@ -5,6 +5,6 @@
     {"id": 4, "kind": "label", "x": 20, "y": 136, "width": 440, "height": 24, "align": "center"},
     {"id": 5, "kind": "label", "x": 20, "y": 172, "width": 440, "height": 24, "align": "center"},
     {"id": 10, "kind": "button", "x": 140, "y": 228, "width": 200, "height": 44, "text": "Continue", "align": "center",
-     "attributes": {"hotkey": "c", "default": "true", "cancel": "true"}}
+     "properties": {"hotkey": "c", "default": true, "cancel": true}}
   ]}
 ]}

@@ -45,8 +45,8 @@ public final class org.fogofwarlabs.sc4j.translate.TranslationContext$Builder {
 }
 
 public final class org.fogofwarlabs.sc4j.translate.TranslationPriority extends java.lang.Enum<org.fogofwarlabs.sc4j.translate.TranslationPriority> {
-  public static final org.fogofwarlabs.sc4j.translate.TranslationPriority BATCH;
-  public static final org.fogofwarlabs.sc4j.translate.TranslationPriority CHAT;
+  public static final org.fogofwarlabs.sc4j.translate.TranslationPriority BACKGROUND;
+  public static final org.fogofwarlabs.sc4j.translate.TranslationPriority INTERACTIVE;
   public static org.fogofwarlabs.sc4j.translate.TranslationPriority valueOf(java.lang.String);
   public static org.fogofwarlabs.sc4j.translate.TranslationPriority[] values();
 }

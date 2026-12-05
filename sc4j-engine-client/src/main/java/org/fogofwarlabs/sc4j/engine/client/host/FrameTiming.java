@@ -21,7 +21,7 @@ import java.util.List;
 /**
  * Records optional per-frame phase timing of a client loop, a host diagnostic: each rendered frame writes one CSV row with the CPU and GPU time of
  * every phase. The loop calls {@link #beginFrame()}, {@link #mark(int)} at the end of each phase (phases are numbered in call order, and each
- * mark closes the phase that started at the previous mark) and {@link #endFrame(long)}. The system property {@value #PROPERTY} or the
+ * mark closes the phase that started at the previous mark) and {@link #endFrame(int)}. The system property {@value #PROPERTY} or the
  * environment variable {@value #ENVIRONMENT_VARIABLE} names the output file ({@link #findConfiguredFile()}); a client without it opens no
  * timing, so disabled timing costs one null check per mark. Presentation only; it never touches simulation state.
  * <p>
@@ -32,8 +32,8 @@ import java.util.List;
  * timestamp) is a reliable measure. The mark of the last phase (the buffer swap of a usual loop) flushes the device, so that its timestamp is
  * not held back until the next frame's first flush.
  * <p>
- * The opened timing is the active one of the process until it closes: sound output and the simulation add to its current frame through
- * {@link #addSound(long)} and {@link #addSimulationStep()}.
+ * The client hands the opened timing to what adds to its current frame: sound output ({@link #addSound(long)}) and the simulation
+ * ({@link #addSimulationTick()}).
  */
 public final class FrameTiming implements AutoCloseable {
     /**
@@ -67,8 +67,6 @@ public final class FrameTiming implements AutoCloseable {
      */
     private static final int NO_PHASE = -1;
 
-    private static @Nullable FrameTiming active;
-
     /**
      * Finds the output file that the system property {@value #PROPERTY} or the environment variable {@value #ENVIRONMENT_VARIABLE} names.
      *
@@ -85,7 +83,7 @@ public final class FrameTiming implements AutoCloseable {
     }
 
     /**
-     * Creates a {@link FrameTiming} instance that writes its rows to a CSV file and makes it the active timing.
+     * Creates a {@link FrameTiming} instance that writes its rows to a CSV file.
      *
      * @param file       the CSV output file
      * @param phaseNames the names of the phases in mark order, the CSV column names
@@ -101,42 +99,13 @@ public final class FrameTiming implements AutoCloseable {
 
         FrameTiming timing = new FrameTiming(file, phaseNames.toArray(String[]::new), device);
 
-        active = timing;
         LOGGER.info("FRAME TIMING: " + file.toAbsolutePath());
 
         return timing;
     }
 
-    /**
-     * Adds time spent in sound output to the current frame (called from the playback path).
-     *
-     * @param nanoseconds the playback time to add
-     */
-    public static void addSound(long nanoseconds) {
-        FrameTiming timing = active;
-
-        if (timing != null) {
-            timing.soundNanoseconds += nanoseconds;
-        }
-    }
-
-    /**
-     * Counts one completed simulation step in the current frame.
-     */
-    public static void addSimulationStep() {
-        FrameTiming timing = active;
-
-        if (timing != null) {
-            timing.simulationSteps++;
-        }
-    }
-
     private final @NotNull String @NotNull [] names;
     private final @NotNull GraphicsDevice device;
-
-    private final @NotNull List<GarbageCollectorMXBean> collectors;
-    private final long @NotNull [] phaseNanoseconds;
-    private final long @NotNull [] totals;
 
     private final int @NotNull [] @NotNull [] gpuPhases;
     private final int @NotNull [] gpuCounts;
@@ -145,16 +114,22 @@ public final class FrameTiming implements AutoCloseable {
 
     private final @NotNull BufferedWriter writer;
 
+    private final @NotNull List<GarbageCollectorMXBean> collectors;
     private long garbageCollectionMilliseconds;
-    private int totalCount;
+
     private long frameStartNanoseconds;
     private long lastMarkNanoseconds;
+    private final long @NotNull [] phaseNanoseconds;
     private long soundNanoseconds;
-    private int simulationSteps;
+    private int simulationTicks;
+
     private long renderedFrames;
+    private final long @NotNull [] totals;
+    private int totalCount;
     private int spikes;
 
     private @Nullable GpuTimestamps gpuTimestampSlots;
+
     private int gpuSlot;
     private long gpuFrames;
     private long gpuTotalNanoseconds;
@@ -171,10 +146,6 @@ public final class FrameTiming implements AutoCloseable {
         this.names  = names;
         this.device = device;
 
-        this.collectors       = ManagementFactory.getGarbageCollectorMXBeans();
-        this.phaseNanoseconds = new long[names.length];
-        this.totals           = new long[MAXIMUM_RECORDED_FRAMES];
-
         this.gpuPhases           = new int[GPU_FRAMES][GPU_MARKS];
         this.gpuCounts           = new int[GPU_FRAMES];
         this.gpuPhaseNanoseconds = new long[names.length];
@@ -184,13 +155,13 @@ public final class FrameTiming implements AutoCloseable {
 
         // A header that cannot be written closes the file again.
         try {
-            this.writer.write("renderedFrame,gameFrame,totalMicroseconds");
+            this.writer.write("renderedFrame,gameTick,totalMicroseconds");
 
             for (String name : names) {
                 this.writer.write("," + name);
             }
 
-            this.writer.write(",simulationSteps,soundMicroseconds,garbageCollectionMilliseconds,gpuTotalMicroseconds");
+            this.writer.write(",simulationTicks,soundMicroseconds,garbageCollectionMilliseconds,gpuTotalMicroseconds");
 
             for (String name : names) {
                 this.writer.write(",gpu_" + name);
@@ -205,21 +176,43 @@ public final class FrameTiming implements AutoCloseable {
             throw exception;
         }
 
+        this.collectors                    = ManagementFactory.getGarbageCollectorMXBeans();
         this.garbageCollectionMilliseconds = this.readCollectionMilliseconds();
-        this.totalCount                    = 0;
-        this.frameStartNanoseconds         = 0;
-        this.lastMarkNanoseconds           = 0;
-        this.soundNanoseconds              = 0;
-        this.simulationSteps               = 0;
-        this.renderedFrames                = 0;
-        this.spikes                        = 0;
 
-        this.gpuTimestampSlots   = null;
+        this.frameStartNanoseconds = 0;
+        this.lastMarkNanoseconds   = 0;
+        this.phaseNanoseconds      = new long[names.length];
+        this.soundNanoseconds      = 0;
+        this.simulationTicks       = 0;
+
+        this.renderedFrames = 0;
+        this.totals         = new long[MAXIMUM_RECORDED_FRAMES];
+        this.totalCount     = 0;
+        this.spikes         = 0;
+
+        this.gpuTimestampSlots = null;
+
         this.gpuSlot             = 0;
         this.gpuFrames           = 0;
         this.gpuTotalNanoseconds = 0;
     }
 
+
+    /**
+     * Adds time spent in sound output to the current frame (called from the playback path).
+     *
+     * @param nanoseconds the playback time to add
+     */
+    public void addSound(long nanoseconds) {
+        this.soundNanoseconds += nanoseconds;
+    }
+
+    /**
+     * Counts one completed simulation tick in the current frame.
+     */
+    public void addSimulationTick() {
+        this.simulationTicks++;
+    }
 
     /**
      * Starts a frame; the device's rendering context must be current.
@@ -230,7 +223,7 @@ public final class FrameTiming implements AutoCloseable {
 
         Arrays.fill(this.phaseNanoseconds, 0);
         this.soundNanoseconds = 0;
-        this.simulationSteps  = 0;
+        this.simulationTicks  = 0;
 
         this.beginGpuFrame();
     }
@@ -306,9 +299,9 @@ public final class FrameTiming implements AutoCloseable {
     /**
      * Writes the frame timing row and records summary samples and slow-phase diagnostics.
      *
-     * @param gameFrame the game frame counter
+     * @param gameTick the game's tick
      */
-    public void endFrame(long gameFrame) {
+    public void endFrame(int gameTick) {
         long total = System.nanoTime() - this.frameStartNanoseconds;
         long collection = this.readCollectionMilliseconds();
         long collectionDelta = collection - this.garbageCollectionMilliseconds;
@@ -317,13 +310,13 @@ public final class FrameTiming implements AutoCloseable {
 
         StringBuilder line = new StringBuilder();
 
-        line.append(this.renderedFrames++).append(',').append(gameFrame).append(',').append(total / NANOSECONDS_PER_MICROSECOND);
+        line.append(this.renderedFrames++).append(',').append(gameTick).append(',').append(total / NANOSECONDS_PER_MICROSECOND);
 
         for (long value : this.phaseNanoseconds) {
             line.append(',').append(value / NANOSECONDS_PER_MICROSECOND);
         }
 
-        line.append(',').append(this.simulationSteps).append(',')
+        line.append(',').append(this.simulationTicks).append(',')
             .append(this.soundNanoseconds / NANOSECONDS_PER_MICROSECOND).append(',').append(collectionDelta);
         line.append(',').append(this.gpuTotalNanoseconds < 0 ? -1 : this.gpuTotalNanoseconds / NANOSECONDS_PER_MICROSECOND);
 
@@ -342,7 +335,7 @@ public final class FrameTiming implements AutoCloseable {
         }
 
         if (total >= SPIKE_NANOSECONDS && this.spikes++ < SPIKE_LIMIT) {
-            StringBuilder spike = new StringBuilder("FRAME SPIKE " + total / NANOSECONDS_PER_MILLISECOND + " ms at game frame " + gameFrame + ":");
+            StringBuilder spike = new StringBuilder("FRAME SPIKE " + total / NANOSECONDS_PER_MILLISECOND + " ms at tick " + gameTick + ":");
 
             for (int phase = 0; phase < this.names.length; phase++) {
                 if (this.phaseNanoseconds[phase] >= SPIKE_PHASE_NANOSECONDS) {
@@ -373,7 +366,7 @@ public final class FrameTiming implements AutoCloseable {
     }
 
     /**
-     * Disposes resources: logs the collected summary, deletes the GPU timestamps, clears the active timing and closes the writer.
+     * Disposes resources: logs the collected summary, deletes the GPU timestamps and closes the writer.
      */
     @Override
     public void close() {
@@ -398,10 +391,6 @@ public final class FrameTiming implements AutoCloseable {
                 );
 
                 this.gpuTimestampSlots = null;
-            }
-
-            if (active == this) {
-                active = null;
             }
 
             IgnoreException.execute(

@@ -2,17 +2,19 @@ package org.fogofwarlabs.sc4j.demo.client;
 
 import org.fogofwarlabs.sc4j.demo.order.DemoOrders;
 import org.fogofwarlabs.sc4j.engine.client.command.CommandAction;
+import org.fogofwarlabs.sc4j.engine.client.command.CommandIssuer;
 import org.fogofwarlabs.sc4j.engine.client.command.CommandTarget;
-import org.fogofwarlabs.sc4j.engine.client.command.CommandTranslator;
 import org.fogofwarlabs.sc4j.engine.client.command.RallyAction;
 import org.fogofwarlabs.sc4j.engine.combat.CombatSystem;
-import org.fogofwarlabs.sc4j.engine.content.definition.UnitTrait;
-import org.fogofwarlabs.sc4j.engine.content.table.UnitTypeTable;
+import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
+import org.fogofwarlabs.sc4j.engine.content.table.TypeTable;
 import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
+import org.fogofwarlabs.sc4j.engine.content.type.UnitTag;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.order.IssueOrderCommandType;
+import org.fogofwarlabs.sc4j.engine.order.OrderTarget;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -49,37 +51,37 @@ public final class DemoSmartAction implements CommandAction {
     }
 
     /**
-     * Submits the action's commands. A targeted action is still the waiting action of the translator's
+     * Submits the action's commands. A targeted action is still the waiting action of the issuer's
      * {@link org.fogofwarlabs.sc4j.engine.client.command.TargetingMode} while it is issued; it may refuse the target (for example a place a
      * building cannot stand on), and then it keeps waiting for another.
      * <p>
      * Submits one order command for each selected unit of the local player that is not a building, and one rally command for each selected
      * producer of the player.
      *
-     * @param translator the translator: the local player, the selection and the command sink
-     * @param target     the target the player pointed at, or {@code null} for an action without a target
-     * @param queued     whether the commands queue after the units' current orders (Shift held)
+     * @param issuer the issuer: the local player, the selection and the command sink
+     * @param target the target the player pointed at, or {@code null} for an action without a target
+     * @param queued whether the commands queue after the units' current orders (Shift held)
      * @return {@code true} if the action took the target (or ran without one), {@code false} if it refused the target: here without a target
      */
     @Override
-    public boolean issue(@NotNull CommandTranslator translator, @Nullable CommandTarget target, boolean queued) {
+    public boolean issue(@NotNull CommandIssuer issuer, @Nullable CommandTarget target, boolean queued) {
         if (target == null) {
             return false;
         }
 
-        Player player = translator.getPlayer();
+        Player player = issuer.requirePlayer();
         IssueOrderCommandType command = this.orders.getOrderCommand();
-        UnitTypeTable table = this.game.getContent().getUnitTypes();
+        TypeTable<UnitType> table = this.game.getContent().getTable(UnitType.KIND);
         boolean building = false;
 
-        for (Unit unit : translator.getSelection().getUnits()) {
+        for (Unit unit : issuer.getSelection().getUnits()) {
             UnitType type = unit.getType();
 
             if (unit.getOwner() != player || type == null) {
                 continue;
             }
 
-            if (table.hasTrait(type, UnitTrait.BUILDING)) {
+            if (table.has(UnitProperties.TAGS, type, UnitTag.STRUCTURE)) {
                 building = true;
 
                 continue;
@@ -87,13 +89,13 @@ public final class DemoSmartAction implements CommandAction {
 
             Unit targetUnit = target.getUnit();
             OrderType order = this.chooseOrder(unit, type, targetUnit);
+            Unit orderUnit = order == this.orders.getMove() ? null : targetUnit;
 
-            translator.getSink().submit(player, command, command.create(this.game, unit, order, target.getX(), target.getY(),
-                                                                        order == this.orders.getMove() ? null : targetUnit, queued));
+            issuer.submit(command, command.create(this.game, unit, order, OrderTarget.of(target.getX(), target.getY(), orderUnit), queued));
         }
 
         if (building) {
-            this.rally.issue(translator, target, queued);
+            this.rally.issue(issuer, target, queued);
         }
 
         return true;
@@ -106,14 +108,13 @@ public final class DemoSmartAction implements CommandAction {
             return this.orders.getMove();
         }
 
-        UnitTypeTable table = this.game.getContent().getUnitTypes();
+        TypeTable<UnitType> table = this.game.getContent().getTable(UnitType.KIND);
 
-        if (table.hasTrait(type, UnitTrait.WORKER) && table.hasTrait(targetType, UnitTrait.RESOURCE_CONTAINER)) {
+        if (table.has(UnitProperties.TAGS, type, UnitTag.WORKER) && table.has(UnitProperties.TAGS, targetType, UnitTag.RESOURCE_CONTAINER)) {
             return this.orders.getGather();
         }
 
-        if (this.game.hasSystem(CombatSystem.KEY) && this.game.getCombat().isEnemy(unit, targetUnit) &&
-            this.game.getCombat().canAttack(unit, targetUnit)) {
+        if (this.game.getSystem(CombatSystem.KEY).canAttack(unit, targetUnit)) {
             return this.orders.getAttack();
         }
 

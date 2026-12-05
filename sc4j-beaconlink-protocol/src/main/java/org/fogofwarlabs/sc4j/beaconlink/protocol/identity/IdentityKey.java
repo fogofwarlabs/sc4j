@@ -1,12 +1,16 @@
 package org.fogofwarlabs.sc4j.beaconlink.protocol.identity;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.io.DigestUtils;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.wire.WireReader;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.wire.WireWriter;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.security.*;
+import java.security.GeneralSecurityException;
+import java.security.KeyFactory;
+import java.security.PublicKey;
+import java.security.Signature;
 import java.security.spec.X509EncodedKeySpec;
 import java.util.Arrays;
 import java.util.HexFormat;
@@ -37,7 +41,6 @@ public final class IdentityKey implements Comparable<IdentityKey> {
 
     private static final int DISPLAY_BYTES = 8;
     private static final int TAG_BYTES = 3;
-    private static final @NotNull String TAG_DIGEST = "SHA-256";
 
     /**
      * Creates an {@link IdentityKey} instance from its wire bytes.
@@ -90,11 +93,7 @@ public final class IdentityKey implements Comparable<IdentityKey> {
      * @return the key's tag: the first six hexadecimal digits of the SHA-256 hash of the key, shown after a player's name ({@code Name#abcd12})
      */
     public @NotNull String getTag() {
-        try {
-            return HexFormat.of().formatHex(MessageDigest.getInstance(TAG_DIGEST).digest(this.bytes), 0, TAG_BYTES);
-        } catch (NoSuchAlgorithmException exception) {
-            throw Exceptions.newIllegalStateException(exception, "The JDK has no {0} digest.", TAG_DIGEST);
-        }
+        return HexFormat.of().formatHex(DigestUtils.sha256(this.bytes), 0, TAG_BYTES);
     }
 
 

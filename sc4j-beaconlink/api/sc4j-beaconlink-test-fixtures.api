@@ -1,23 +1,25 @@
 public final class org.fogofwarlabs.sc4j.beaconlink.test.client.ClientScenario implements java.lang.AutoCloseable {
-  public org.fogofwarlabs.sc4j.beaconlink.client.BeaconLinkClient openClient(org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity, java.util.List<org.fogofwarlabs.sc4j.beaconlink.protocol.file.ConfiguredNode>) throws java.io.IOException;
-  public org.fogofwarlabs.sc4j.beaconlink.client.BeaconLinkClient openClient(org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity, java.util.List<org.fogofwarlabs.sc4j.beaconlink.protocol.file.ConfiguredNode>, org.fogofwarlabs.sc4j.engine.net.DatagramEndpoint);
-  public org.fogofwarlabs.sc4j.beaconlink.client.BeaconLinkClient openConnection(org.fogofwarlabs.sc4j.beaconlink.client.BeaconLinkClient, org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity, java.util.List<org.fogofwarlabs.sc4j.beaconlink.protocol.file.ConfiguredNode>) throws java.io.IOException;
-  public org.fogofwarlabs.sc4j.beaconlink.client.BeaconLinkClient openConnection(org.fogofwarlabs.sc4j.beaconlink.client.BeaconLinkClient, org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity, java.util.List<org.fogofwarlabs.sc4j.beaconlink.protocol.file.ConfiguredNode>, org.fogofwarlabs.sc4j.beaconlink.protocol.ProtocolClock) throws java.io.IOException;
+  public org.fogofwarlabs.sc4j.beaconlink.client.BeaconLinkClient openClient(org.fogofwarlabs.sc4j.beaconlink.api.ParticipantIdentity, java.util.List<org.fogofwarlabs.sc4j.beaconlink.protocol.file.ConfiguredNode>) throws java.io.IOException;
+  public org.fogofwarlabs.sc4j.beaconlink.client.BeaconLinkClient openClient(org.fogofwarlabs.sc4j.beaconlink.api.ParticipantIdentity, java.util.List<org.fogofwarlabs.sc4j.beaconlink.protocol.file.ConfiguredNode>, org.fogofwarlabs.sc4j.net.udp.DatagramEndpoint);
+  public org.fogofwarlabs.sc4j.beaconlink.client.BeaconLinkClient openConnection(org.fogofwarlabs.sc4j.beaconlink.client.BeaconLinkClient, org.fogofwarlabs.sc4j.beaconlink.api.ParticipantIdentity, java.util.List<org.fogofwarlabs.sc4j.beaconlink.protocol.file.ConfiguredNode>) throws java.io.IOException;
+  public org.fogofwarlabs.sc4j.beaconlink.client.BeaconLinkClient openConnection(org.fogofwarlabs.sc4j.beaconlink.client.BeaconLinkClient, org.fogofwarlabs.sc4j.beaconlink.api.ParticipantIdentity, java.util.List<org.fogofwarlabs.sc4j.beaconlink.protocol.file.ConfiguredNode>, org.fogofwarlabs.sc4j.beaconlink.protocol.ProtocolClock) throws java.io.IOException;
   public org.fogofwarlabs.sc4j.beaconlink.client.ClientConfiguration getConfiguration();
   public org.fogofwarlabs.sc4j.beaconlink.peer.PeerSocket openNode(org.fogofwarlabs.sc4j.beaconlink.peer.configuration.PeerConfiguration) throws java.io.IOException;
   public org.fogofwarlabs.sc4j.beaconlink.protocol.test.ManualProtocolClock getClock();
   public org.fogofwarlabs.sc4j.beaconlink.test.client.ClientScenario();
   public org.fogofwarlabs.sc4j.beaconlink.test.nat.LoopbackNat openNat(org.fogofwarlabs.sc4j.beaconlink.test.nat.NatType);
   public static final int STAMP_DIFFICULTY = 16;
+  public static final java.lang.String ENGINE_VERSION = "0.1";
   public static final java.net.InetAddress LOOPBACK;
   public static final long RANDOM_SEED = 20261108l;
   public static final long STEP_MILLIS = 1000l;
+  public static org.fogofwarlabs.sc4j.base.identity.SessionIdentity createIdentity(java.lang.String);
+  public static org.fogofwarlabs.sc4j.base.identity.SessionIdentity createIdentity(java.lang.String, java.lang.String);
+  public static org.fogofwarlabs.sc4j.base.identity.SessionIdentity createIdentity(java.lang.String, java.lang.String, java.lang.String);
+  public static org.fogofwarlabs.sc4j.beaconlink.api.ParticipantIdentity createParticipant(java.lang.String);
   public static org.fogofwarlabs.sc4j.beaconlink.peer.configuration.PeerConfiguration createNodeConfiguration();
   public static org.fogofwarlabs.sc4j.beaconlink.peer.configuration.PeerConfiguration$Builder createNodeBuilder();
   public static org.fogofwarlabs.sc4j.beaconlink.protocol.file.ConfiguredNode listed(org.fogofwarlabs.sc4j.beaconlink.peer.PeerSocket) throws java.io.IOException;
-  public static org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity createIdentity(java.lang.String);
-  public static org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity createIdentity(org.fogofwarlabs.sc4j.manifest.version.EngineVersion, java.lang.String);
-  public static org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity createIdentity(org.fogofwarlabs.sc4j.manifest.version.EngineVersion, java.lang.String, java.lang.String);
   public void addPollAction(org.fogofwarlabs.sc4j.beaconlink.test.client.ClientScenario$PollAction);
   public void advance(long) throws java.io.IOException;
   public void advanceUntil(java.util.function.BooleanSupplier, long, java.lang.String) throws java.io.IOException;
@@ -31,38 +33,6 @@ public final class org.fogofwarlabs.sc4j.beaconlink.test.client.ClientScenario i
 
 public interface org.fogofwarlabs.sc4j.beaconlink.test.client.ClientScenario$PollAction {
   public abstract void poll() throws java.io.IOException;
-}
-
-public final class org.fogofwarlabs.sc4j.beaconlink.test.mapping.GatewayScenario implements java.io.Closeable {
-  public int getDatagramCount();
-  public java.net.InetSocketAddress getAddress();
-  public java.util.List<java.lang.Integer> getRequestedLifetimes(org.fogofwarlabs.sc4j.beaconlink.client.mapping.MappingProtocol);
-  public org.fogofwarlabs.sc4j.beaconlink.client.mapping.PortMappingConfiguration$Builder createConfiguration();
-  public static org.fogofwarlabs.sc4j.beaconlink.test.mapping.GatewayScenario open(java.net.InetAddress) throws java.io.IOException;
-  public void close();
-  public void setExternalAddress(java.net.InetAddress);
-  public void setMaximumLifetimeSeconds(int);
-  public void setNatPmpAnswer(org.fogofwarlabs.sc4j.beaconlink.test.mapping.GatewayScenario$NatPmpAnswer);
-  public void setPcpAnswer(org.fogofwarlabs.sc4j.beaconlink.test.mapping.GatewayScenario$PcpAnswer);
-  public void setPortOffset(int);
-  public void setResultCode(int);
-}
-
-public final class org.fogofwarlabs.sc4j.beaconlink.test.mapping.GatewayScenario$NatPmpAnswer extends java.lang.Enum<org.fogofwarlabs.sc4j.beaconlink.test.mapping.GatewayScenario$NatPmpAnswer> {
-  public static final org.fogofwarlabs.sc4j.beaconlink.test.mapping.GatewayScenario$NatPmpAnswer MAPPING;
-  public static final org.fogofwarlabs.sc4j.beaconlink.test.mapping.GatewayScenario$NatPmpAnswer PCP_ONLY;
-  public static final org.fogofwarlabs.sc4j.beaconlink.test.mapping.GatewayScenario$NatPmpAnswer SILENT;
-  public static org.fogofwarlabs.sc4j.beaconlink.test.mapping.GatewayScenario$NatPmpAnswer valueOf(java.lang.String);
-  public static org.fogofwarlabs.sc4j.beaconlink.test.mapping.GatewayScenario$NatPmpAnswer[] values();
-}
-
-public final class org.fogofwarlabs.sc4j.beaconlink.test.mapping.GatewayScenario$PcpAnswer extends java.lang.Enum<org.fogofwarlabs.sc4j.beaconlink.test.mapping.GatewayScenario$PcpAnswer> {
-  public static final org.fogofwarlabs.sc4j.beaconlink.test.mapping.GatewayScenario$PcpAnswer MAPPING;
-  public static final org.fogofwarlabs.sc4j.beaconlink.test.mapping.GatewayScenario$PcpAnswer NAT_PMP_ONLY;
-  public static final org.fogofwarlabs.sc4j.beaconlink.test.mapping.GatewayScenario$PcpAnswer OLD_VERSION;
-  public static final org.fogofwarlabs.sc4j.beaconlink.test.mapping.GatewayScenario$PcpAnswer SILENT;
-  public static org.fogofwarlabs.sc4j.beaconlink.test.mapping.GatewayScenario$PcpAnswer valueOf(java.lang.String);
-  public static org.fogofwarlabs.sc4j.beaconlink.test.mapping.GatewayScenario$PcpAnswer[] values();
 }
 
 public final class org.fogofwarlabs.sc4j.beaconlink.test.nat.LoopbackHosts {
@@ -88,7 +58,8 @@ public final class org.fogofwarlabs.sc4j.beaconlink.test.nat.LoopbackNat impleme
   public void setLossRate(double);
 }
 
-public final class org.fogofwarlabs.sc4j.beaconlink.test.nat.NatEndpoint implements org.fogofwarlabs.sc4j.engine.net.DatagramEndpoint {
+public final class org.fogofwarlabs.sc4j.beaconlink.test.nat.NatEndpoint implements org.fogofwarlabs.sc4j.net.udp.DatagramEndpoint {
+  public int getMaximumDatagramLength();
   public java.lang.Object receive(java.nio.ByteBuffer) throws java.io.IOException;
   public java.net.InetSocketAddress getLocalAddress();
   public java.net.InetSocketAddress receive(java.nio.ByteBuffer) throws java.io.IOException;

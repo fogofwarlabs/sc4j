@@ -1,0 +1,13 @@
+plugins {
+    id 'java-library'
+    // The loopback gateway of the port mapping tests (org.fogofwarlabs.sc4j.net.nat.test.GatewayScenario).
+    id 'java-test-fixtures'
+    id 'org.fogofwarlabs.sc4j.java'
+}
+
+// Port mapping and the firewall check: the clients of PCP, NAT-PMP and UPnP IGD behind one port mapper, and the read-only check of the
+// inbound firewall rules of a program (Windows Firewall). The Beacon.Link client and the launcher's node use them; they depend on the
+// generic base only: no engine, no Beacon.Link.
+dependencies {
+    api project(':sc4j-base')
+}

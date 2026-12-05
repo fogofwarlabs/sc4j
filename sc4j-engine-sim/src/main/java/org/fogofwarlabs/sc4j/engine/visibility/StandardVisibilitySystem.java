@@ -1,61 +1,77 @@
 package org.fogofwarlabs.sc4j.engine.visibility;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.content.definition.UnitTrait;
-import org.fogofwarlabs.sc4j.engine.content.modifier.Stat;
+import org.fogofwarlabs.sc4j.engine.column.BooleanColumn;
+import org.fogofwarlabs.sc4j.engine.column.ColumnKey;
+import org.fogofwarlabs.sc4j.engine.column.ColumnReset;
+import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
 import org.fogofwarlabs.sc4j.engine.content.table.GameContent;
+import org.fogofwarlabs.sc4j.engine.content.type.Stat;
+import org.fogofwarlabs.sc4j.engine.content.type.UnitTag;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
-import org.fogofwarlabs.sc4j.engine.entity.pool.SlotList;
-import org.fogofwarlabs.sc4j.engine.game.ControllerKind;
 import org.fogofwarlabs.sc4j.engine.game.Game;
-import org.fogofwarlabs.sc4j.engine.game.PlayerSlot;
-import org.fogofwarlabs.sc4j.engine.game.frame.FramePhase;
+import org.fogofwarlabs.sc4j.engine.game.PlayerRelations;
+import org.fogofwarlabs.sc4j.engine.game.system.ColumnRegistrar;
+import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
+import org.fogofwarlabs.sc4j.engine.map.MapModel;
 import org.fogofwarlabs.sc4j.engine.map.grid.GridTopology;
-import org.fogofwarlabs.sc4j.engine.map.grid.SquareGridTopology;
+import org.fogofwarlabs.sc4j.engine.math.IntegerMathUtils;
 import org.fogofwarlabs.sc4j.engine.player.Player;
-import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
+import org.fogofwarlabs.sc4j.engine.player.PlayerSet;
+import org.fogofwarlabs.sc4j.engine.rules.modifier.StatQuery;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
-import org.fogofwarlabs.sc4j.engine.terrain.TerrainGrid;
+import org.fogofwarlabs.sc4j.engine.terrain.GameTerrain;
+import org.fogofwarlabs.sc4j.engine.terrain.TerrainChangeListener;
+import org.fogofwarlabs.sc4j.engine.terrain.TerrainLayerKey;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
+import java.util.Arrays;
 
 /**
- * Decides what each player sees with the sight descriptors ({@link SightDescriptors}) over a {@link TileVisibilityGrid}: the engine default
- * {@link VisibilitySystem}. A mod registers it under {@link VisibilitySystem#KEY} with the map size, the tile size and the largest sight range,
- * and lists it as a frame phase.
+ * Decides what each player sees over the cells of the game's map: the engine default {@link VisibilitySystem}. A mod registers it under
+ * {@link VisibilitySystem#KEY} and lists it as a tick phase; it works on the map's topology ({@link MapModel#getTopology()}), square or isometric,
+ * and holds any number of players.
  * {@snippet :
- * builder.useSystem(VisibilitySystem.KEY, context -> new StandardVisibilitySystem(terrain, maximumSightRange))
- *        .addFramePhase(VisibilitySystem.KEY, visibility -> (StandardVisibilitySystem) visibility);
+ * builder.useSystem(VisibilitySystem.KEY, context -> new StandardVisibilitySystem())
+ *        .addTickPhase(VisibilitySystem.KEY);
  *}
  * <p>
- * The content's sight ranges are tiles: a unit reveals the unit type's sight range after the owner's {@link Stat#SIGHT_RANGE} modifiers, at
- * most the largest sight range; {@link #getSightRange} returns that range in tiles times the tile width, in pixels like every position.
- * Each running frame the phase hides every tile, then reveals the sight of every owned unit of the pool for its owner by a ground reveal; over a
- * terrain the tiles higher than the walk cell the unit stands on block its sight ({@link TileVisibilityGrid#getGroundBlockers}), without a
- * terrain nothing does. A cloaked unit is detected by its owner, by the allies of its owner (players whose setup slots that are not neutral
- * share a team) and, after each phase, by the allies of the owner of every complete detector (a unit whose type is a {@link UnitTrait#DETECTOR})
- * whose sight range in pixels (its sight range in tiles times the tile size) reaches the cloaked unit's position, the Euclidean distance
- * between the positions.
+ * The content's sight ranges are world units: a unit sees the unit type's sight range after the owner's {@link Stat#SIGHT_RANGE} modifiers.
+ * Each running tick the phase hides every cell, then reveals the sight of every owned unit of the pool, in slot order, to its owner and the
+ * players the owner shares its vision with ({@link PlayerRelations#getVisionRecipients}). A sight spreads from the unit's cell ring by ring
+ * ({@link GridTopology#getRingColumn}): a cell is revealed when its centre lies within the sight range of the unit's position, it lies no higher
+ * than the walk cell the unit stands on (the elevation of a cell is the highest elevation of the walk cells whose centres lie in it), and a
+ * neighbour of it on an inner ring was revealed by the same sight. So higher ground is not seen from below and hides what lies behind it. A
+ * change of the elevations recomputes the elevation of the cells over the rectangle of walk cells the system hears ({@link TerrainChangeListener}).
  * <p>
- * Determinism contract: the phase visits the units in slot order; the queries read the state of the last update. Nothing draws a random value or
- * allocates. The grid, the cloaked flags and the detection masks, in slot order, are mixed into the state hash.
+ * A cloaked unit is detected by its owner, by the players its owner shares its vision with and, after each phase, by the players the owner of
+ * every complete detector (a unit whose type has the tag {@link UnitTag#DETECTOR}) shares its vision with, when the detector's sight range
+ * reaches the cloaked unit's position, the Euclidean distance between the positions. The relations are read when they are used, so a change
+ * during the game counts at once.
+ * <p>
+ * Determinism contract: the phase visits the units in slot order and the cells of a sight ring by ring in the topology's ring order; the queries
+ * read the state of the last update. Nothing draws a random value or allocates. The cells each player sees and has seen and the players that
+ * detect each unit, one bit per player in the words of a {@link PlayerSet}, are mixed into the state hash and written to the snapshot; the
+ * detection words follow the capacity of the unit pool ({@link org.fogofwarlabs.sc4j.engine.entity.pool.PoolCapacityListener}). The cloaked flags
+ * are a unit column this system declares, part of the unit pool's hash and snapshot.
  */
-public final class StandardVisibilitySystem implements VisibilitySystem, FramePhase, StateHashContributor, SnapshotContributor {
-    private static @NotNull GridTopology createTiles(int mapWidth, int mapHeight, int tileSize) {
-        if (tileSize <= 0) {
-            throw Exceptions.newIllegalArgumentException("The standard visibility system requires a positive tile size: {0}", tileSize);
-        }
-
-        return new SquareGridTopology(tileSize, mapWidth, mapHeight);
-    }
+public final class StandardVisibilitySystem implements VisibilitySystem, StateHashContributor, SnapshotContributor, TickPhase, TerrainChangeListener {
+    /**
+     * The unit column of whether a unit is cloaked.
+     */
+    private static final @NotNull ColumnKey<BooleanColumn> CLOAKED = ColumnKey.ofBoolean("visibility.cloaked", false, ColumnReset.ON_ALLOCATE);
+    /**
+     * The walk cell that ends the walk cells of a cell.
+     */
+    private static final int NO_WALK_CELL = -1;
 
     private static <T> @NotNull T requireAttached(@Nullable T value) {
         if (value == null) {
@@ -65,97 +81,159 @@ public final class StandardVisibilitySystem implements VisibilitySystem, FramePh
         return value;
     }
 
-    private final int mapWidth;
-    private final @NotNull GridTopology tiles;
-    private final int maximumSightRange;
-    private final @Nullable TerrainGrid terrain;
-
-    private final @NotNull TileVisibilityGrid grid;
-    private final @NotNull SightDescriptors descriptors;
-
     private @Nullable EntityPool<Unit> units;
     private @Nullable GameContent content;
-    private boolean @NotNull [] cloaked;
-    private int @NotNull [] detections;
-    private int @NotNull [] allies;
-    private @Nullable Game game;
+    private @Nullable StatQuery<UnitType> statQuery;
+    private @NotNull BooleanColumn cloaked;
+    private @Nullable PlayerRelations relations;
+
+    private @Nullable GridTopology cells;
+    private @Nullable GameTerrain terrain;
+
+    private int wordCount;
+    private long @NotNull [] visible;
+    private long @NotNull [] explored;
+    private long @NotNull [] detections;
+
+    private int @NotNull [] cellElevations;
+    private int @NotNull [] firstWalkCells;
+    private int @NotNull [] nextWalkCells;
+
+    private int @NotNull [] elevationMarks;
+    private int elevationMark;
+
+    private int @NotNull [] reachMarks;
+    private int @NotNull [] reachRings;
+    private int reachMark;
 
     /**
-     * Creates a {@link StandardVisibilitySystem} instance without terrain in which no player sees any tile.
+     * Creates a {@link StandardVisibilitySystem} instance; it sees nothing until it is attached.
+     */
+    public StandardVisibilitySystem() {
+        this.units     = null;
+        this.content   = null;
+        this.statQuery = null;
+        this.cloaked   = CLOAKED.createColumn(1);
+        this.relations = null;
+
+        this.cells   = null;
+        this.terrain = null;
+
+        this.wordCount  = 0;
+        this.visible    = new long[0];
+        this.explored   = new long[0];
+        this.detections = new long[0];
+
+        this.cellElevations = new int[0];
+        this.firstWalkCells = new int[0];
+        this.nextWalkCells  = new int[0];
+
+        this.elevationMarks = new int[0];
+        this.elevationMark  = 0;
+
+        this.reachMarks = new int[0];
+        this.reachRings = new int[0];
+        this.reachMark  = 0;
+    }
+
+    /**
+     * Declares the columns this system keeps per entity, such as its per-unit state; the game creates them in its pools after the columns of
+     * the game definition, in system registration order. Called once per game, after every system is created and before the pools exist; the
+     * default declares nothing.
+     * <p>
+     * Declares the unit column of the cloaked flag.
      *
-     * @param mapWidth          the map width in tiles
-     * @param mapHeight         the map height in tiles
-     * @param tileSize          the size of a tile in pixels
-     * @param maximumSightRange the largest sight range in tiles
-     * @throws IllegalArgumentException if a value is not positive
+     * @param registrar receives the columns
      */
-    public StandardVisibilitySystem(int mapWidth, int mapHeight, int tileSize, int maximumSightRange) {
-        this(mapWidth, mapHeight, createTiles(mapWidth, mapHeight, tileSize), maximumSightRange, null);
+    @Override
+    public void declareColumns(@NotNull ColumnRegistrar registrar) {
+        registrar.addColumn(Unit.KIND, CLOAKED);
     }
-
-    /**
-     * Creates a {@link StandardVisibilitySystem} instance over a terrain in which no player sees any tile; the terrain's elevations block the
-     * sight of ground units.
-     *
-     * @param terrain           the terrain, whose tile elevations are read once
-     * @param maximumSightRange the largest sight range in tiles
-     * @throws IllegalArgumentException if a value is not positive
-     */
-    public StandardVisibilitySystem(@NotNull TerrainGrid terrain, int maximumSightRange) {
-        this(terrain.getWidth(), terrain.getHeight(), terrain.getTileGrid(), maximumSightRange, terrain);
-    }
-
-    private StandardVisibilitySystem(int mapWidth, int mapHeight, @NotNull GridTopology tiles, int maximumSightRange, @Nullable TerrainGrid terrain) {
-        this.mapWidth          = mapWidth;
-        this.tiles             = tiles;
-        this.maximumSightRange = maximumSightRange;
-        this.terrain           = terrain;
-
-        this.grid        = terrain != null ? new TileVisibilityGrid(terrain) : new TileVisibilityGrid(mapWidth, mapHeight);
-        this.descriptors = new SightDescriptors(mapWidth, maximumSightRange);
-
-        this.units      = null;
-        this.content    = null;
-        this.cloaked    = new boolean[0];
-        this.detections = new int[0];
-        this.allies     = new int[0];
-        this.game       = null;
-    }
-
-    /**
-     * @return the tile storage of the system
-     */
-    public @NotNull TileVisibilityGrid getGrid() {
-        return this.grid;
-    }
-
 
     /**
      * Resolves what this system uses from the game. Called once, after every system exists.
      * <p>
-     * Binds the unit pool and the content, holds one cloaked flag and one detection mask per pool slot, and reads the allies of each player from
-     * the setup.
+     * Binds the unit pool with the cloaked flag column, the content, the player relations and the map of the game, creates the words of the
+     * cells and the units for its player count, reads the elevation of every cell from the game's terrain and follows the capacity of the unit
+     * pool.
      *
      * @param game the game
+     * @throws IllegalStateException if the game has no map
      */
     @Override
     public void attach(@NotNull Game game) {
-        this.units      = game.getUnits();
-        this.content    = game.getContent();
-        this.cloaked    = new boolean[game.getUnits().getCapacity() + 1];
-        this.detections = new int[game.getUnits().getCapacity() + 1];
-        this.allies     = new int[game.getPlayerCount()];
-        this.game       = game;
+        GridTopology topology = game.getMap().getTopology();
+        GameTerrain gameTerrain = game.getTerrain();
+        GridTopology walkCells = gameTerrain.getWalkGrid();
+        int cellCount = topology.getColumnCount() * topology.getRowCount();
 
-        for (int index = 0; index < this.allies.length; index++) {
-            this.allies[index] = 1 << index;
+        this.units     = game.getPool(Unit.KIND);
+        this.content   = game.getContent();
+        this.statQuery = new StatQuery<>(game);
+        this.cloaked   = this.units.getColumn(CLOAKED);
+        this.relations = game.getRelations();
+
+        this.cells   = topology;
+        this.terrain = gameTerrain;
+
+        this.wordCount  = PlayerSet.getWordCount(game.getPlayerCount());
+        this.visible    = new long[cellCount * this.wordCount];
+        this.explored   = new long[cellCount * this.wordCount];
+        this.detections = new long[Math.multiplyExact(this.units.getCapacity() + 1, this.wordCount)];
+
+        this.cellElevations = new int[cellCount];
+        this.firstWalkCells = new int[cellCount];
+        this.nextWalkCells  = new int[walkCells.getColumnCount() * walkCells.getRowCount()];
+
+        this.elevationMarks = new int[cellCount];
+        this.elevationMark  = 0;
+
+        this.reachMarks = new int[cellCount];
+        this.reachRings = new int[cellCount];
+        this.reachMark  = 0;
+
+        this.linkWalkCells(walkCells, topology);
+
+        for (int cell = 0; cell < cellCount; cell++) {
+            this.cellElevations[cell] = this.findCellElevation(gameTerrain, cell);
         }
 
-        for (PlayerSlot slot : game.getPlayers()) {
-            for (PlayerSlot other : game.getPlayers()) {
-                if (slot.getSlotIndex() < this.allies.length && other.getSlotIndex() < this.allies.length && slot.getTeam() == other.getTeam() &&
-                    slot.getControllerKind() != ControllerKind.NEUTRAL && other.getControllerKind() != ControllerKind.NEUTRAL) {
-                    this.allies[slot.getSlotIndex()] |= 1 << other.getSlotIndex();
+        this.units.addCapacityListener(this::resizeDetections);
+    }
+
+    /**
+     * Called when cells of a layer of the terrain changed.
+     * <p>
+     * Recomputes the elevation of every cell that holds the centre of a walk cell of the rectangle when the elevations changed; a change before
+     * the system is attached reads nothing, since attaching reads every elevation.
+     *
+     * @param key         the key of the changed layer
+     * @param firstColumn the first column of the rectangle that holds the changed cells
+     * @param firstRow    the first row of the rectangle
+     * @param lastColumn  the last column of the rectangle, inclusive
+     * @param lastRow     the last row of the rectangle, inclusive
+     */
+    @Override
+    public void onTerrainChanged(@NotNull TerrainLayerKey key, int firstColumn, int firstRow, int lastColumn, int lastRow) {
+        GridTopology topology = this.cells;
+        GameTerrain attachedTerrain = this.terrain;
+
+        if (key != TerrainLayerKey.ELEVATION || topology == null || attachedTerrain == null) {
+            return;
+        }
+
+        GridTopology walkCells = attachedTerrain.getWalkGrid();
+        int columnEnd = Math.min(lastColumn, walkCells.getColumnCount() - 1);
+        int rowEnd = Math.min(lastRow, walkCells.getRowCount() - 1);
+        int mark = this.nextElevationMark();
+
+        for (int walkRow = Math.max(firstRow, 0); walkRow <= rowEnd; walkRow++) {
+            for (int walkColumn = Math.max(firstColumn, 0); walkColumn <= columnEnd; walkColumn++) {
+                int cell = this.findCell(walkCells.getCenterX(walkColumn, walkRow), walkCells.getCenterY(walkColumn, walkRow));
+
+                if (cell >= 0 && this.elevationMarks[cell] != mark) {
+                    this.elevationMarks[cell] = mark;
+                    this.cellElevations[cell] = this.findCellElevation(attachedTerrain, cell);
                 }
             }
         }
@@ -168,12 +246,13 @@ public final class StandardVisibilitySystem implements VisibilitySystem, FramePh
      * @param x      the x coordinate
      * @param y      the y coordinate
      * @return {@code true} if the point is in the player's sight, {@code false} otherwise
+     * @throws IllegalStateException if the system is not attached
      */
     @Override
     public boolean isVisible(@NotNull Player player, int x, int y) {
-        int tileIndex = this.findTileIndex(x, y);
+        int cell = this.findCell(x, y);
 
-        return tileIndex >= 0 && this.grid.isVisible(tileIndex, player.getIndex());
+        return cell >= 0 && this.hasBit(this.visible, cell, player);
     }
 
     /**
@@ -183,12 +262,13 @@ public final class StandardVisibilitySystem implements VisibilitySystem, FramePh
      * @param x      the x coordinate
      * @param y      the y coordinate
      * @return {@code true} if the point is explored by the player, {@code false} otherwise
+     * @throws IllegalStateException if the system is not attached
      */
     @Override
     public boolean isExplored(@NotNull Player player, int x, int y) {
-        int tileIndex = this.findTileIndex(x, y);
+        int cell = this.findCell(x, y);
 
-        return tileIndex >= 0 && this.grid.isExplored(tileIndex, player.getIndex());
+        return cell >= 0 && this.hasBit(this.explored, cell, player);
     }
 
     /**
@@ -197,6 +277,7 @@ public final class StandardVisibilitySystem implements VisibilitySystem, FramePh
      * @param player the player
      * @param unit   the unit
      * @return {@code true} if the player sees the unit, {@code false} otherwise
+     * @throws IllegalStateException if the system is not attached
      */
     @Override
     public boolean isUnitVisible(@NotNull Player player, @NotNull Unit unit) {
@@ -206,8 +287,8 @@ public final class StandardVisibilitySystem implements VisibilitySystem, FramePh
     /**
      * Checks whether a player detects a cloaked or burrowed unit.
      * <p>
-     * The standard system detects a cloaked unit for its owner, the owner's allies and the players the detectors of the last phase reached, as
-     * the class description says.
+     * The standard system detects a cloaked unit for its owner, the players its owner shares its vision with and the players the detectors of
+     * the last phase reached, as the class description says.
      *
      * @param player the player
      * @param unit   the unit
@@ -221,32 +302,25 @@ public final class StandardVisibilitySystem implements VisibilitySystem, FramePh
         int index = unit.getIndex();
         Player owner = unit.getOwner();
 
-        if (!this.cloaked[index] || owner == player || (this.detections[index] & 1 << player.getIndex()) != 0) {
+        if (!this.cloaked.get(index) || owner == player || this.hasBit(this.detections, index, player)) {
             return true;
         }
 
-        return owner != null && owner.getIndex() < this.allies.length && (this.allies[owner.getIndex()] & 1 << player.getIndex()) != 0;
+        return owner != null && requireAttached(this.relations).sharesVision(owner, player);
     }
 
     /**
      * Returns the current sight range of a unit, after its stat modifiers.
      * <p>
-     * The standard system reads the unit type's sight range in tiles and returns it times the tile width; a unit without a type sees nothing.
+     * The standard system reads the unit type's sight range after the owner's {@link Stat#SIGHT_RANGE} modifiers; a unit without a type sees
+     * nothing.
      *
      * @param unit the unit
-     * @return the sight range in pixels
+     * @return the sight range in world units
      * @throws IllegalStateException if the system is not attached
      */
     @Override
     public int getSightRange(@NotNull Unit unit) {
-        return this.findTileSightRange(unit) * this.tiles.getCellWidth();
-    }
-
-    /**
-     * Reads the sight range of a unit in tiles: the unit type's sight range after the owner's {@link Stat#SIGHT_RANGE} modifiers, {@code 0}
-     * for a unit without a type.
-     */
-    private int findTileSightRange(@NotNull Unit unit) {
         GameContent attachedContent = requireAttached(this.content);
         UnitType type = unit.getType();
 
@@ -254,45 +328,70 @@ public final class StandardVisibilitySystem implements VisibilitySystem, FramePh
             return 0;
         }
 
-        int sightRange = attachedContent.getUnitTypes().getSightRange(type);
+        int sightRange = attachedContent.getTable(UnitType.KIND).get(UnitProperties.SIGHT_RANGE, type);
         Player owner = unit.getOwner();
 
-        return owner != null ? attachedContent.applyModifiers(Stat.SIGHT_RANGE, owner, type, null, sightRange) : sightRange;
+        if (owner == null) {
+            return sightRange;
+        }
+
+        return attachedContent.getDefinition().getRules().apply(Stat.SIGHT_RANGE, requireAttached(this.statQuery).set(owner, type, type, unit),
+                                                                sightRange);
     }
 
     /**
      * Updates the sight a unit gives its owner after it moved, changed type or changed its sight range.
      * <p>
-     * The standard system reveals the unit's sight to its owner now, blocked by the tiles higher than the unit's walk cell; a unit without an
-     * owner or sight reveals nothing.
+     * The standard system reveals the unit's sight to its owner and the players the owner shares its vision with now, ring by ring from the
+     * unit's cell as the class description says; a unit without an owner or sight, or outside the map, reveals nothing.
      *
      * @param unit the unit
      * @throws IllegalStateException if the system is not attached
      */
     @Override
     public void updateSight(@NotNull Unit unit) {
+        GridTopology topology = requireAttached(this.cells);
+        GameTerrain attachedTerrain = requireAttached(this.terrain);
         Player owner = unit.getOwner();
-        int sightRange = this.findTileSightRange(unit);
+        int sightRange = this.getSightRange(unit);
+        int x = unit.getPositionX();
+        int y = unit.getPositionY();
+        int column = topology.findColumn(x, y);
+        int row = topology.findRow(x, y);
 
-        if (owner == null || sightRange <= 0) {
+        if (owner == null || sightRange <= 0 || !topology.contains(column, row)) {
             return;
         }
 
-        int playerMask = 1 << owner.getIndex();
-        int column = this.tiles.findColumn(unit.getPositionX(), unit.getPositionY());
-        int row = this.tiles.findRow(unit.getPositionX(), unit.getPositionY());
-        TerrainGrid attachedTerrain = this.terrain;
-        int elevation = 0;
+        PlayerSet recipients = requireAttached(this.relations).getVisionRecipients(owner);
+        GridTopology walkCells = attachedTerrain.getWalkGrid();
+        int elevation = attachedTerrain.getElevation(walkCells.findColumn(x, y), walkCells.findRow(x, y));
+        long rangeSquared = (long) sightRange * sightRange;
+        int offset = Math.abs(x - topology.getCenterX(column, row)) + Math.abs(y - topology.getCenterY(column, row));
+        int ringCount = topology.getRingCount(sightRange + offset);
+        int mark = this.nextReachMark();
 
-        if (attachedTerrain != null) {
-            GridTopology walkCells = attachedTerrain.getWalkGrid();
+        this.reach(row * topology.getColumnCount() + column, 0, mark, recipients);
 
-            elevation = attachedTerrain.getElevation(walkCells.findColumn(unit.getPositionX(), unit.getPositionY()),
-                                                     walkCells.findRow(unit.getPositionX(), unit.getPositionY()));
+        for (int distance = 1; distance <= ringCount; distance++) {
+            for (int index = 0; index < topology.getRingCellCount(distance); index++) {
+                int ringColumn = topology.getRingColumn(column, row, distance, index);
+                int ringRow = topology.getRingRow(column, row, distance, index);
+
+                if (!topology.contains(ringColumn, ringRow)) {
+                    continue;
+                }
+
+                int cell = ringRow * topology.getColumnCount() + ringColumn;
+                long distanceSquared = IntegerMathUtils.getSquaredDistance(x, y, topology.getCenterX(ringColumn, ringRow),
+                                                                           topology.getCenterY(ringColumn, ringRow));
+
+                if (distanceSquared <= rangeSquared && this.cellElevations[cell] <= elevation &&
+                    this.isReachedInside(topology, ringColumn, ringRow, distance, mark)) {
+                    this.reach(cell, distance, mark, recipients);
+                }
+            }
         }
-
-        this.descriptors.reveal(this.grid, column, row, false, playerMask, Math.min(sightRange, this.maximumSightRange) - 1,
-                                playerMask | this.grid.getGroundBlockers(elevation));
     }
 
     /**
@@ -306,13 +405,13 @@ public final class StandardVisibilitySystem implements VisibilitySystem, FramePh
     public void setCloaked(@NotNull Unit unit, boolean cloaked) {
         requireAttached(this.units);
 
-        this.cloaked[unit.getIndex()] = cloaked;
+        this.cloaked.set(unit.getIndex(), cloaked);
     }
 
     /**
-     * Runs this phase of the current frame.
+     * Runs this phase of the current tick.
      * <p>
-     * Hides every tile, then reveals the sight of every unit of the pool in slot order, then detects every cloaked unit in slot order with the
+     * Hides every cell, then reveals the sight of every unit of the pool in slot order, then detects every cloaked unit in slot order with the
      * detectors in slot order.
      *
      * @param game the game
@@ -321,80 +420,55 @@ public final class StandardVisibilitySystem implements VisibilitySystem, FramePh
     @Override
     public void run(@NotNull Game game) {
         EntityPool<Unit> pool = requireAttached(this.units);
-        SlotList used = pool.getUsedSlots();
 
-        this.grid.hideAll();
+        Arrays.fill(this.visible, 0L);
 
-        for (int index = used.getFirst(); index != SlotList.NONE; index = used.getNext(index)) {
-            this.updateSight(pool.get(index));
+        for (Unit unit = pool.getFirstUsed(); unit != null; unit = pool.getNextUsed(unit)) {
+            this.updateSight(unit);
         }
 
-        for (int index = used.getFirst(); index != SlotList.NONE; index = used.getNext(index)) {
-            this.detections[index] = this.cloaked[index] ? this.findDetectingPlayers(pool, pool.get(index)) : 0;
+        for (Unit unit = pool.getFirstUsed(); unit != null; unit = pool.getNextUsed(unit)) {
+            int start = unit.getIndex() * this.wordCount;
+
+            Arrays.fill(this.detections, start, start + this.wordCount, 0L);
+
+            if (this.cloaked.get(unit.getIndex())) {
+                this.detect(pool, unit);
+            }
         }
     }
 
     /**
-     * Collects the players that detect a cloaked unit through a detector: the allies of the owner of every complete detector whose sight range
-     * reaches the unit.
-     */
-    private int findDetectingPlayers(@NotNull EntityPool<Unit> pool, @NotNull Unit unit) {
-        GameContent attachedContent = requireAttached(this.content);
-        Game attachedGame = requireAttached(this.game);
-        ProductionSystem production = attachedGame.hasSystem(ProductionSystem.KEY) ? attachedGame.getProduction() : null;
-        SlotList used = pool.getUsedSlots();
-        int mask = 0;
-
-        for (int index = used.getFirst(); index != SlotList.NONE; index = used.getNext(index)) {
-            Unit detector = pool.get(index);
-            UnitType type = detector.getType();
-            Player owner = detector.getOwner();
-
-            if (type == null || owner == null || owner.getIndex() >= this.allies.length ||
-                !attachedContent.getUnitTypes().hasTrait(type, UnitTrait.DETECTOR) ||
-                production != null && production.isUnderConstruction(detector)) {
-                continue;
-            }
-
-            long range = this.getSightRange(detector);
-            long distanceX = unit.getPositionX() - detector.getPositionX();
-            long distanceY = unit.getPositionY() - detector.getPositionY();
-
-            if (distanceX * distanceX + distanceY * distanceY <= range * range) {
-                mask |= this.allies[owner.getIndex()];
-            }
-        }
-
-        return mask;
-    }
-
-    /**
-     * Mixes this part of the simulation state into the hash: the grid, then the cloaked flag and then the detection mask of every pool slot.
+     * Mixes this part of the simulation state into the hash: the visible words of every cell, the explored words of every cell, then the
+     * detection words of every unit slot.
      *
      * @param hash the hash being computed
      */
     @Override
     public void contributeStateHash(@NotNull StateHash hash) {
-        this.grid.contributeStateHash(hash);
-
-        for (boolean value : this.cloaked) {
-            hash.mixBoolean(value);
+        for (long word : this.visible) {
+            hash.mixLong(word);
         }
 
-        hash.mixArray(this.detections);
+        for (long word : this.explored) {
+            hash.mixLong(word);
+        }
+
+        for (long word : this.detections) {
+            hash.mixLong(word);
+        }
     }
 
     /**
-     * Writes this part of the simulation state: the sight grid ({@link TileVisibilityGrid#writeSnapshot}), the cloak flags and the detections of
-     * every unit slot.
+     * Writes this part of the simulation state: the visible and explored words of the cells and the detection words of the unit slots.
      *
      * @param writer the writer of the snapshot
      */
     @Override
     public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
-        this.grid.writeSnapshot(writer);
-        writer.writeBooleans(this.cloaked);
-        writer.writeInts(this.detections);
+        writer.writeLongs(this.visible);
+        writer.writeLongs(this.explored);
+        writer.writeLongs(this.detections);
     }
 
     /**
@@ -405,19 +479,154 @@ public final class StandardVisibilitySystem implements VisibilitySystem, FramePh
      */
     @Override
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
-        this.grid.readSnapshot(reader);
-        reader.readBooleans(this.cloaked);
-        reader.readInts(this.detections);
+        reader.readLongs(this.visible);
+        reader.readLongs(this.explored);
+        reader.readLongs(this.detections);
     }
 
-    private int findTileIndex(int x, int y) {
-        int column = this.tiles.findColumn(x, y);
-        int row = this.tiles.findRow(x, y);
+    /**
+     * Links the walk cells whose centres lie in each cell of the topology, in walk cell order.
+     */
+    private void linkWalkCells(@NotNull GridTopology walkCells, @NotNull GridTopology topology) {
+        int walkColumnCount = walkCells.getColumnCount();
 
-        if (!this.tiles.contains(column, row)) {
-            return -1;
+        Arrays.fill(this.firstWalkCells, NO_WALK_CELL);
+
+        for (int walkCell = this.nextWalkCells.length - 1; walkCell >= 0; walkCell--) {
+            int walkColumn = walkCell % walkColumnCount;
+            int walkRow = walkCell / walkColumnCount;
+            int cell = this.findCell(walkCells.getCenterX(walkColumn, walkRow), walkCells.getCenterY(walkColumn, walkRow));
+
+            if (cell >= 0) {
+                this.nextWalkCells[walkCell] = this.firstWalkCells[cell];
+                this.firstWalkCells[cell]    = walkCell;
+            } else {
+                this.nextWalkCells[walkCell] = NO_WALK_CELL;
+            }
+        }
+    }
+
+    /**
+     * Returns the elevation of a cell of the topology: the highest elevation of the walk cells whose centres lie in it, {@code 0} without one.
+     */
+    private int findCellElevation(@NotNull GameTerrain attachedTerrain, int cell) {
+        int walkColumnCount = attachedTerrain.getWalkGrid().getColumnCount();
+        int elevation = 0;
+
+        for (int walkCell = this.firstWalkCells[cell]; walkCell != NO_WALK_CELL; walkCell = this.nextWalkCells[walkCell]) {
+            elevation = Math.max(elevation, attachedTerrain.getElevation(walkCell % walkColumnCount, walkCell / walkColumnCount));
         }
 
-        return row * this.mapWidth + column;
+        return elevation;
+    }
+
+    private int nextElevationMark() {
+        this.elevationMark++;
+
+        if (this.elevationMark == Integer.MAX_VALUE) {
+            Arrays.fill(this.elevationMarks, 0);
+            this.elevationMark = 1;
+        }
+
+        return this.elevationMark;
+    }
+
+    /**
+     * Follows a change of the unit pool's capacity: the detection words of the slots above a smaller capacity are dropped, the added slots are
+     * detected by nobody.
+     */
+    private void resizeDetections(@NotNull EntityPool<?> pool, int previousCapacity) {
+        this.detections = Arrays.copyOf(this.detections, Math.multiplyExact(pool.getCapacity() + 1, this.wordCount));
+    }
+
+    /**
+     * Reveals a cell to the recipients of a sight and marks it reached on its ring.
+     */
+    private void reach(int cell, int distance, int mark, @NotNull PlayerSet recipients) {
+        int start = cell * this.wordCount;
+
+        this.reachMarks[cell] = mark;
+        this.reachRings[cell] = distance;
+
+        for (int word = 0; word < this.wordCount; word++) {
+            this.visible[start + word] |= recipients.getWord(word);
+            this.explored[start + word] |= recipients.getWord(word);
+        }
+    }
+
+    /**
+     * Checks whether a neighbour of a cell on an inner ring of the current sight was reached.
+     */
+    private boolean isReachedInside(@NotNull GridTopology topology, int column, int row, int distance, int mark) {
+        for (int neighbour = 0; neighbour < topology.getNeighbourCount(); neighbour++) {
+            int neighbourColumn = topology.getNeighbourColumn(column, row, neighbour);
+            int neighbourRow = topology.getNeighbourRow(column, row, neighbour);
+
+            if (!topology.contains(neighbourColumn, neighbourRow)) {
+                continue;
+            }
+
+            int cell = neighbourRow * topology.getColumnCount() + neighbourColumn;
+
+            if (this.reachMarks[cell] == mark && this.reachRings[cell] < distance) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private int nextReachMark() {
+        this.reachMark++;
+
+        if (this.reachMark == Integer.MAX_VALUE) {
+            Arrays.fill(this.reachMarks, 0);
+            this.reachMark = 1;
+        }
+
+        return this.reachMark;
+    }
+
+    /**
+     * Sets the detection words of a cloaked unit to the players that detect it through a detector: the players the owner of every complete
+     * detector whose sight range reaches the unit shares its vision with.
+     */
+    private void detect(@NotNull EntityPool<Unit> pool, @NotNull Unit unit) {
+        GameContent attachedContent = requireAttached(this.content);
+        PlayerRelations attachedRelations = requireAttached(this.relations);
+        int start = unit.getIndex() * this.wordCount;
+
+        for (Unit detector = pool.getFirstUsed(); detector != null; detector = pool.getNextUsed(detector)) {
+            UnitType type = detector.getType();
+            Player owner = detector.getOwner();
+
+            if (type == null || owner == null || !detector.isComplete() ||
+                !attachedContent.getTable(UnitType.KIND).has(UnitProperties.TAGS, type, UnitTag.DETECTOR)) {
+                continue;
+            }
+
+            if (IntegerMathUtils.isWithinDistance(unit.getPositionX(), unit.getPositionY(), detector.getPositionX(), detector.getPositionY(),
+                                                  this.getSightRange(detector))) {
+                PlayerSet recipients = attachedRelations.getVisionRecipients(owner);
+
+                for (int word = 0; word < this.wordCount; word++) {
+                    this.detections[start + word] |= recipients.getWord(word);
+                }
+            }
+        }
+    }
+
+    private boolean hasBit(long @NotNull [] words, int index, @NotNull Player player) {
+        int playerIndex = player.getIndex();
+
+        return (words[index * this.wordCount + playerIndex / PlayerSet.WORD_SIZE] & 1L << (playerIndex % PlayerSet.WORD_SIZE)) != 0L;
+    }
+
+    private int findCell(int x, int y) {
+        GridTopology topology = requireAttached(this.cells);
+        int column = topology.findColumn(x, y);
+        int row = topology.findRow(x, y);
+
+        return topology.contains(column, row) ? row * topology.getColumnCount() + column : -1;
     }
 }

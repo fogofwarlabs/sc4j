@@ -1,56 +1,84 @@
 package org.fogofwarlabs.sc4j.engine.projectile;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.column.BooleanColumn;
+import org.fogofwarlabs.sc4j.engine.column.ColumnKey;
+import org.fogofwarlabs.sc4j.engine.column.ColumnReset;
+import org.fogofwarlabs.sc4j.engine.column.IntColumn;
 import org.fogofwarlabs.sc4j.engine.combat.CombatSystem;
-import org.fogofwarlabs.sc4j.engine.content.table.MotionProfileTable;
-import org.fogofwarlabs.sc4j.engine.content.table.UnitTypeTable;
+import org.fogofwarlabs.sc4j.engine.content.definition.MotionProperties;
+import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
+import org.fogofwarlabs.sc4j.engine.content.definition.WeaponProperties;
+import org.fogofwarlabs.sc4j.engine.content.property.CollisionShapeProperty;
+import org.fogofwarlabs.sc4j.engine.content.table.TypeTable;
 import org.fogofwarlabs.sc4j.engine.content.type.MotionProfile;
 import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.content.type.WeaponType;
-import org.fogofwarlabs.sc4j.engine.entity.MovingEntity;
 import org.fogofwarlabs.sc4j.engine.entity.Projectile;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
+import org.fogofwarlabs.sc4j.engine.entity.pool.EntityAllocator;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
-import org.fogofwarlabs.sc4j.engine.entity.pool.SlotList;
+import org.fogofwarlabs.sc4j.engine.entity.pool.EntityRefColumn;
 import org.fogofwarlabs.sc4j.engine.game.Game;
-import org.fogofwarlabs.sc4j.engine.game.frame.FramePhase;
+import org.fogofwarlabs.sc4j.engine.game.system.ColumnRegistrar;
+import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
+import org.fogofwarlabs.sc4j.engine.hook.HookList;
+import org.fogofwarlabs.sc4j.engine.math.FixedPointUtils;
 import org.fogofwarlabs.sc4j.engine.movement.*;
-import org.fogofwarlabs.sc4j.engine.state.StateHash;
-import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
-import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
-import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
-import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.io.IOException;
+import java.util.List;
 
 /**
  * Flies weapon projectiles in the game's projectile pool by a motion model ({@link MotionModel}) the mod declares: the engine default
- * {@link ProjectileSystem}. A mod registers it under {@link ProjectileSystem#KEY}, lists it as a frame phase and sets the projectile limit of the
- * game ({@link org.fogofwarlabs.sc4j.engine.game.EngineLimits.Builder#setProjectiles}).
+ * {@link ProjectileSystem}. A mod registers it under {@link ProjectileSystem#KEY}, lists it as a tick phase and sets the pool capacity of the
+ * projectile kind ({@link Projectile#KIND}).
  * {@snippet :
- * builder.useSystem(ProjectileSystem.KEY, context -> new StandardProjectileSystem(255, motionModel))
- *        .addFramePhase(ProjectileSystem.KEY, projectiles -> (StandardProjectileSystem) projectiles);
+ * builder.setPoolCapacity(Projectile.KIND, 128)
+ *        .useSystem(ProjectileSystem.KEY, context -> new StandardProjectileSystem(255, motionModel))
+ *        .addTickPhase(ProjectileSystem.KEY);
  *}
  * <p>
  * A launched projectile starts at its source with the top speed, acceleration and turn rate of the weapon's projectile motion profile
- * ({@link org.fogofwarlabs.sc4j.engine.content.table.WeaponTypeTable#getProjectile}), facing its target. Each frame a homing projectile
- * ({@link org.fogofwarlabs.sc4j.engine.content.table.WeaponTypeTable#isHoming}) homes on its target while the target lives (its unit slot
- * still allocated in the generation of the launch, with hit points above {@code 0}): its destination, waypoint and direction target become the
- * target's position; a projectile that does not home keeps the target's position at the launch. Then it makes one motion step
- * ({@link StandardMotionStep}) and turns. A projectile standing on its destination hits: a homing projectile's living target takes the weapon hit
- * from the source ({@link CombatSystem#dealWeaponDamage}; the source only while it lives); a projectile that does not home lands at its
- * position ({@link CombatSystem#dealWeaponDamageAt}) and hits its target only if the target still lives and its collision bounds hold the
- * landing point. Then the projectile's slot is freed. A projectile whose motion profile cannot move hits at once; one that has flown the maximum
- * flight time vanishes without a hit.
+ * ({@link WeaponProperties#PROJECTILE}), facing its target; a projectile whose source stands on its target takes the source's heading, or faces up
+ * when the movement system keeps its own motion model and gives no engine heading ({@link MovementSystem#getMotionState()}). Each tick a homing
+ * projectile ({@link WeaponProperties#HOMING}) homes on its target while the target lives (its unit slot still allocated in the generation of the
+ * launch, with hit points above {@code 0} in a game with a combat system): its destination, waypoint and direction target become the target's
+ * position; a projectile that does not home keeps the target's position at the launch. Then it makes one motion step ({@link StandardMotionStep}) and
+ * turns. A projectile standing on its destination hits: a homing projectile's living target takes the weapon hit from the source
+ * ({@link CombatSystem#dealWeaponDamage}; the source only while it lives); a projectile that does not home lands at its position
+ * ({@link CombatSystem#dealWeaponDamageAt}) and hits its target only if the target still lives and its collision bounds hold the landing point. Then
+ * the projectile's slot is freed. A projectile whose motion profile cannot move hits at once; one that has flown the maximum flight time vanishes
+ * without a hit.
  * <p>
- * Determinism contract: the system draws no random value and allocates nothing after it is attached; the projectiles move in slot order. The
- * weapon, source, target, their generations, flight time and homing flag of each slot are mixed into the state hash in slot order; the motion
- * fields are part of the pool hash.
+ * The system declares the motion columns of the projectiles ({@link MotionState}) and the projectile columns of the weapon, the source and the
+ * target unit (references that read as {@code null} once the unit is freed), the flight time and the homing flag.
+ * <p>
+ * Determinism contract: the system draws no random value and allocates nothing after it is attached; the projectiles move in slot order. Its
+ * state is columns of the projectile pool, part of the pool's hash and snapshot.
  */
-public final class StandardProjectileSystem implements ProjectileSystem, FramePhase, StateHashContributor, SnapshotContributor {
+public final class StandardProjectileSystem implements ProjectileSystem, TickPhase {
+    /**
+     * The ticks a projectile flies at most in the standard ruleset.
+     */
+    public static final int DEFAULT_MAXIMUM_FLIGHT_TIME = 120;
+
+    /**
+     * The heading step of a projectile that starts on its target from a source without engine heading: up, the step a new motion state starts
+     * with.
+     */
+    private static final int UP_HEADING_STEP = 0;
+
+    private static final @NotNull ColumnKey<IntColumn> WEAPON = ColumnKey.ofInt("projectile.weapon", TypeRegistry.NO_INDEX, ColumnReset.ON_ALLOCATE);
+    private static final @NotNull ColumnKey<EntityRefColumn<Unit>> SOURCE_UNIT = EntityRefColumn.key("projectile.source-unit", Unit.KIND,
+                                                                                                     ColumnReset.ON_ALLOCATE);
+    private static final @NotNull ColumnKey<EntityRefColumn<Unit>> TARGET_UNIT = EntityRefColumn.key("projectile.target-unit", Unit.KIND,
+                                                                                                     ColumnReset.ON_ALLOCATE);
+    private static final @NotNull ColumnKey<IntColumn> FLIGHT_TIME = ColumnKey.ofInt("projectile.flight-time", 0, ColumnReset.ON_ALLOCATE);
+    private static final @NotNull ColumnKey<BooleanColumn> HOMING = ColumnKey.ofBoolean("projectile.homing", false, ColumnReset.ON_ALLOCATE);
+
     private static <T> @NotNull T requireAttached(@Nullable T value) {
         if (value == null) {
             throw Exceptions.newIllegalStateException("The standard projectile system is not attached.");
@@ -61,25 +89,30 @@ public final class StandardProjectileSystem implements ProjectileSystem, FramePh
 
     private final int maximumFlightTime;
     private final @NotNull MotionModel motionModel;
+
     private final @NotNull StandardMotionStep step;
 
     private @Nullable Game game;
-    private @Nullable EntityPool<Projectile> projectiles;
-    private @Nullable EntityPool<Unit> units;
-    private @Nullable MotionProfileProperties<MovingEntity> properties;
 
-    private @Nullable WeaponType @NotNull [] weapons;
-    private @Nullable Unit @NotNull [] sourceUnits;
-    private @Nullable Unit @NotNull [] targetUnits;
-    private int @NotNull [] sourceGenerations;
-    private int @NotNull [] targetGenerations;
-    private int @NotNull [] flightTimes;
-    private boolean @NotNull [] homing;
+    private @Nullable EntityAllocator<Projectile> projectiles;
+    private @Nullable MotionState motion;
+    private @Nullable MotionProfileSource properties;
+
+    private @Nullable CombatSystem combat;
+    private @Nullable MovementSystem movement;
+
+    private @Nullable HookList<ProjectileEndHook> endedHooks;
+
+    private @Nullable IntColumn weapons;
+    private @Nullable EntityRefColumn<Unit> sourceUnits;
+    private @Nullable EntityRefColumn<Unit> targetUnits;
+    private @Nullable IntColumn flightTimes;
+    private @Nullable BooleanColumn homing;
 
     /**
      * Creates a {@link StandardProjectileSystem} instance; it flies nothing until it is attached.
      *
-     * @param maximumFlightTime the number of frames a projectile flies at most before it vanishes, at least {@code 1}
+     * @param maximumFlightTime the number of ticks after which a projectile that has not hit vanishes, at least {@code 1}
      * @param motionModel       the motion model that moves the projectiles
      * @throws IllegalArgumentException if the maximum flight time is below {@code 1}
      */
@@ -90,20 +123,25 @@ public final class StandardProjectileSystem implements ProjectileSystem, FramePh
 
         this.maximumFlightTime = maximumFlightTime;
         this.motionModel       = motionModel;
-        this.step              = new StandardMotionStep();
 
-        this.game        = null;
+        this.step = new StandardMotionStep();
+
+        this.game = null;
+
         this.projectiles = null;
-        this.units       = null;
+        this.motion      = null;
         this.properties  = null;
 
-        this.weapons           = new WeaponType[0];
-        this.sourceUnits       = new Unit[0];
-        this.targetUnits       = new Unit[0];
-        this.sourceGenerations = new int[0];
-        this.targetGenerations = new int[0];
-        this.flightTimes       = new int[0];
-        this.homing            = new boolean[0];
+        this.combat   = null;
+        this.movement = null;
+
+        this.endedHooks = null;
+
+        this.weapons     = null;
+        this.sourceUnits = null;
+        this.targetUnits = null;
+        this.flightTimes = null;
+        this.homing      = null;
     }
 
     /**
@@ -112,58 +150,102 @@ public final class StandardProjectileSystem implements ProjectileSystem, FramePh
      */
     @Override
     public int getActiveCount() {
-        return requireAttached(this.projectiles).getAllocatedCount();
+        return requireAttached(this.projectiles).getPool().getAllocatedCount();
     }
 
     /**
-     * @return the number of direction steps of a full turn of the projectiles' headings, clockwise from up
+     * @return the motion state of the projectiles, with the direction resolution of this system
+     * @throws IllegalStateException if the system is not attached
      */
     @Override
-    public int getDirectionCount() {
-        return this.motionModel.getDirectionCount();
+    public @NotNull MotionState getMotionState() {
+        return requireAttached(this.motion);
     }
 
+    /**
+     * Returns the weapon that launched a projectile in flight.
+     *
+     * @param projectile the projectile
+     * @return the weapon, or {@code null} if the projectile is not in flight
+     * @throws IllegalStateException if the system is not attached
+     */
+    @Override
+    public @Nullable WeaponType getWeapon(@NotNull Projectile projectile) {
+        TypeRegistry<WeaponType> weaponTypes = requireAttached(this.game).getContent().getDefinition().getTypes(WeaponType.KIND);
+        int index = projectile.getIndex();
+
+        return requireAttached(this.projectiles).getPool().isAllocated(index) ? weaponTypes.resolve(requireAttached(this.weapons).get(index)) : null;
+    }
+
+
+    /**
+     * Declares the columns this system keeps per entity, such as its per-unit state; the game creates them in its pools after the columns of
+     * the game definition, in system registration order. Called once per game, after every system is created and before the pools exist; the
+     * default declares nothing.
+     * <p>
+     * Declares the motion columns of the projectiles and the projectile columns of the weapon, source, target, flight time and homing flag.
+     *
+     * @param registrar receives the columns
+     */
+    @Override
+    public void declareColumns(@NotNull ColumnRegistrar registrar) {
+        MotionState.declareColumns(registrar, Projectile.KIND);
+
+        for (ColumnKey<?> key : List.of(WEAPON, SOURCE_UNIT, TARGET_UNIT, FLIGHT_TIME, HOMING)) {
+            registrar.addColumn(Projectile.KIND, key);
+        }
+    }
 
     /**
      * Resolves what this system uses from the game. Called once, after every system exists.
      * <p>
-     * Binds the projectile and unit pools and the motion profile table, and sizes the weapon, source, target, flight time and homing flag of each
-     * pool slot.
+     * Claims the allocator of the projectile pool and binds the pool with its motion state and columns, the motion profile table, the combat and
+     * movement systems and the {@link ProjectileSystem#PROJECTILE_ENDED} hooks.
      *
      * @param game the game
+     * @throws IllegalStateException if the game has no combat system or no movement system
      */
     @Override
     public void attach(@NotNull Game game) {
-        int length = game.getProjectiles().getCapacity() + 1;
+        EntityAllocator<Projectile> allocator = game.claimAllocator(Projectile.KIND);
+        EntityPool<Projectile> pool = allocator.getPool();
 
-        this.game        = game;
-        this.projectiles = game.getProjectiles();
-        this.units       = game.getUnits();
-        this.properties  = new TableMotionProfileProperties(game.getContent().getMotionProfiles());
+        this.game = game;
 
-        this.weapons           = new WeaponType[length];
-        this.sourceUnits       = new Unit[length];
-        this.targetUnits       = new Unit[length];
-        this.sourceGenerations = new int[length];
-        this.targetGenerations = new int[length];
-        this.flightTimes       = new int[length];
-        this.homing            = new boolean[length];
+        this.projectiles = allocator;
+        this.motion      = new MotionState(pool, game.getContent().getDefinition().getTypes(MotionProfile.KIND),
+                                           this.motionModel.getDirectionResolution());
+        this.properties  = new TableMotionProfileSource(game.getContent().getTable(MotionProfile.KIND));
+
+        this.combat   = game.getSystem(CombatSystem.KEY);
+        this.movement = game.getSystem(MovementSystem.KEY);
+
+        this.endedHooks = game.getHooks(PROJECTILE_ENDED);
+
+        this.weapons     = pool.getColumn(WEAPON);
+        this.sourceUnits = pool.getColumn(SOURCE_UNIT);
+        this.targetUnits = pool.getColumn(TARGET_UNIT);
+        this.flightTimes = pool.getColumn(FLIGHT_TIME);
+        this.homing      = pool.getColumn(HOMING);
     }
 
     /**
      * Launches the projectile of a weapon from a unit at a target unit.
+     * <p>
+     * The projectile starts at the source facing the target (the source's heading when it stands on the target, or up for a source without
+     * engine heading), with the values of the weapon's projectile motion profile, heading for the target's position.
      *
-     * @param weapon           the weapon, which names the projectile's motion profile
-     * @param sourceUnit       the attacking unit, where the projectile starts
-     * @param targetUnit       the target unit
-     * @param instructionLimit the instruction limit of each animation program run the launch starts
+     * @param weapon     the weapon, which names the projectile's motion profile
+     * @param sourceUnit the attacking unit, where the projectile starts
+     * @param targetUnit the target unit
      * @return {@code true} if a projectile was launched, {@code false} if the weapon has no projectile or the projectile pool is full
      * @throws IllegalStateException if the system is not attached
      */
     @Override
-    public boolean launch(@NotNull WeaponType weapon, @NotNull Unit sourceUnit, @NotNull Unit targetUnit, int instructionLimit) {
+    public boolean launch(@NotNull WeaponType weapon, @NotNull Unit sourceUnit, @NotNull Unit targetUnit) {
         Game attachedGame = requireAttached(this.game);
-        MotionProfile motionProfile = attachedGame.getContent().getWeaponTypes().getProjectile(weapon);
+        TypeTable<WeaponType> weaponTypes = attachedGame.getContent().getTable(WeaponType.KIND);
+        MotionProfile motionProfile = weaponTypes.get(WeaponProperties.PROJECTILE, weapon);
 
         if (motionProfile == null) {
             return false;
@@ -175,207 +257,152 @@ public final class StandardProjectileSystem implements ProjectileSystem, FramePh
             return false;
         }
 
-        MotionProfileTable motionProfiles = attachedGame.getContent().getMotionProfiles();
+        MotionState state = requireAttached(this.motion);
+        TypeTable<MotionProfile> motionProfiles = attachedGame.getContent().getTable(MotionProfile.KIND);
         int x = sourceUnit.getPositionX();
         int y = sourceUnit.getPositionY();
-        int heading = x == targetUnit.getPositionX() && y == targetUnit.getPositionY()
-                      ? sourceUnit.getHeading()
-                      : this.motionModel.calculateDirection(targetUnit.getPositionX() - x, targetUnit.getPositionY() - y);
+        Direction heading = x == targetUnit.getPositionX() && y == targetUnit.getPositionY()
+                            ? this.getSourceHeading(sourceUnit)
+                            : state.getDirectionResolution().get(this.motionModel.calculateDirection(targetUnit.getPositionX() - x,
+                                                                                                     targetUnit.getPositionY() - y));
         int index = projectile.getIndex();
 
-        projectile.resetMotion();
-        projectile.setMotionProfile(motionProfile);
+        state.setMotionProfile(projectile, motionProfile);
         projectile.setPosition(x, y);
-        projectile.setFixedPositionX(x << MotionModel.FRACTION_BITS);
-        projectile.setFixedPositionY(y << MotionModel.FRACTION_BITS);
-        projectile.setTopSpeed(motionProfiles.getTopSpeed(motionProfile));
-        projectile.setAcceleration(motionProfiles.getAcceleration(motionProfile));
-        projectile.setTurnRate(motionProfiles.getTurnRate(motionProfile));
-        projectile.setHeading(heading);
-        projectile.setTargetHeading(heading);
-        this.motionModel.setDirection(projectile, heading);
-        this.aim(projectile, targetUnit);
+        state.setFixedPositionX(projectile, x << FixedPointUtils.FRACTION_BITS);
+        state.setFixedPositionY(projectile, y << FixedPointUtils.FRACTION_BITS);
+        state.setTopSpeed(projectile, motionProfiles.get(MotionProperties.TOP_SPEED, motionProfile));
+        state.setAcceleration(projectile, motionProfiles.get(MotionProperties.ACCELERATION, motionProfile));
+        state.setTurnRate(projectile, motionProfiles.get(MotionProperties.TURN_RATE, motionProfile));
+        state.setHeading(projectile, heading);
+        state.setTargetHeading(projectile, heading);
+        this.motionModel.setDirection(state, projectile, heading.getStep());
+        this.aim(state, projectile, targetUnit);
 
-        EntityPool<Unit> unitPool = requireAttached(this.units);
+        requireAttached(this.weapons).set(index, weaponTypes.indexOf(weapon));
+        requireAttached(this.sourceUnits).set(index, sourceUnit);
+        requireAttached(this.targetUnits).set(index, targetUnit);
+        requireAttached(this.flightTimes).set(index, 0);
+        requireAttached(this.homing).set(index, weaponTypes.get(WeaponProperties.HOMING, weapon));
 
-        this.weapons[index]           = weapon;
-        this.sourceUnits[index]       = sourceUnit;
-        this.targetUnits[index]       = targetUnit;
-        this.sourceGenerations[index] = unitPool.getGeneration(sourceUnit.getIndex());
-        this.targetGenerations[index] = unitPool.getGeneration(targetUnit.getIndex());
-        this.flightTimes[index]       = 0;
-        this.homing[index]            = attachedGame.getContent().getWeaponTypes().isHoming(weapon);
-
-        if (projectile.getTopSpeed() == 0) {
-            this.hit(projectile, instructionLimit);
+        if (state.getTopSpeed(projectile) == 0) {
+            this.hit(projectile);
         }
 
         return true;
     }
 
     /**
-     * Runs this phase of the current frame.
+     * Runs this phase of the current tick.
      * <p>
-     * Moves every projectile of the pool in slot order and lets the arrived ones hit.
+     * Homes, moves and turns every projectile in slot order, lets the projectiles on their destination hit and those that flew the maximum flight
+     * time vanish.
      *
      * @param game the game
      * @throws IllegalStateException if the system is not attached
      */
     @Override
     public void run(@NotNull Game game) {
-        EntityPool<Projectile> pool = requireAttached(this.projectiles);
-        MotionProfileProperties<MovingEntity> attachedProperties = requireAttached(this.properties);
-        SlotList used = pool.getUsedSlots();
-        int index = used.getFirst();
+        EntityPool<Projectile> pool = requireAttached(this.projectiles).getPool();
+        MotionState state = requireAttached(this.motion);
+        MotionProfileSource attachedProperties = requireAttached(this.properties);
+        IntColumn attachedFlightTimes = requireAttached(this.flightTimes);
+        Projectile projectile = pool.getFirstUsed();
 
-        while (index != SlotList.NONE) {
-            int next = used.getNext(index);
-            Projectile projectile = pool.get(index);
-            Unit target = this.findLiving(this.targetUnits[index], this.targetGenerations[index]);
+        while (projectile != null) {
+            Projectile next = pool.getNextUsed(projectile);
+            int index = projectile.getIndex();
+            Unit target = this.findLiving(requireAttached(this.targetUnits).get(index));
 
-            if (target != null && this.homing[index]) {
-                this.aim(projectile, target);
+            if (target != null && requireAttached(this.homing).get(index)) {
+                this.aim(state, projectile, target);
             }
 
-            this.motionModel.update(this.step, projectile, attachedProperties);
-            this.step.commit(projectile);
-            this.motionModel.updateFacing(projectile, attachedProperties);
+            this.motionModel.update(this.step, state, projectile, attachedProperties);
+            this.step.commit(state, projectile);
+            this.motionModel.updateFacing(state, projectile, attachedProperties);
 
-            this.flightTimes[index]++;
+            attachedFlightTimes.set(index, attachedFlightTimes.get(index) + 1);
 
-            if (this.motionModel.isAtMovementDestination(projectile)) {
-                this.hit(projectile, 0);
-            } else if (this.flightTimes[index] >= this.maximumFlightTime) {
-                this.release(projectile);
+            if (this.motionModel.isAtMovementDestination(state, projectile)) {
+                this.hit(projectile);
+            } else if (attachedFlightTimes.get(index) >= this.maximumFlightTime) {
+                this.end(projectile, false);
             }
 
-            index = next;
+            projectile = next;
         }
     }
 
     /**
-     * Mixes this part of the simulation state into the hash: for each pool slot in slot order the weapon index, the slot indices of the source
-     * and target units ({@code 0} for none), their generations, the flight time and the homing flag.
-     *
-     * @param hash the hash being computed
+     * Returns the heading of a projectile that starts on its target: the source's heading in the motion state of the movement system, or up if
+     * the movement system keeps its own motion model.
      */
-    @Override
-    public void contributeStateHash(@NotNull StateHash hash) {
-        for (int index = 0; index < this.weapons.length; index++) {
-            WeaponType weapon = this.weapons[index];
-            Unit source = this.sourceUnits[index];
-            Unit target = this.targetUnits[index];
+    private @NotNull Direction getSourceHeading(@NotNull Unit sourceUnit) {
+        DirectionResolution resolution = requireAttached(this.motion).getDirectionResolution();
+        MotionState sourceMotion = requireAttached(this.movement).getMotionState();
 
-            hash.mix(weapon != null ? weapon.getIndex() : -1);
-            hash.mix(source != null ? source.getIndex() : 0);
-            hash.mix(target != null ? target.getIndex() : 0);
-            hash.mix(this.sourceGenerations[index]);
-            hash.mix(this.targetGenerations[index]);
-            hash.mix(this.flightTimes[index]);
-            hash.mixBoolean(this.homing[index]);
+        if (sourceMotion == null) {
+            return resolution.get(UP_HEADING_STEP);
         }
+
+        return sourceMotion.getHeading(sourceUnit).toResolution(resolution);
     }
 
-    /**
-     * Writes this part of the simulation state: the number of projectile slots, then per slot the weapon, the source and target units with their
-     * generations, the flight time and the homing flag.
-     *
-     * @param writer the writer of the snapshot
-     */
-    @Override
-    public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
-        writer.writeInt(this.weapons.length);
-
-        for (int index = 0; index < this.weapons.length; index++) {
-            writer.writeType(this.weapons[index]);
-            writer.writeEntity(this.sourceUnits[index]);
-            writer.writeEntity(this.targetUnits[index]);
-            writer.writeInt(this.sourceGenerations[index]);
-            writer.writeInt(this.targetGenerations[index]);
-            writer.writeInt(this.flightTimes[index]);
-            writer.writeBoolean(this.homing[index]);
-        }
-    }
-
-    /**
-     * Reads this part of the simulation state back, replacing the current values.
-     *
-     * @param reader the reader of the snapshot
-     * @throws IOException if the snapshot ends early, holds another number of slots or names no weapon type or unit of the game
-     */
-    @Override
-    public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
-        TypeRegistry<WeaponType> weaponTypes = reader.getGame().getContent().getDefinition().getWeaponTypes().getTypes();
-        EntityPool<Unit> unitPool = reader.getGame().getUnits();
-
-        reader.readLength(this.weapons.length);
-
-        for (int index = 0; index < this.weapons.length; index++) {
-            this.weapons[index]           = reader.readType(weaponTypes);
-            this.sourceUnits[index]       = reader.readEntity(unitPool);
-            this.targetUnits[index]       = reader.readEntity(unitPool);
-            this.sourceGenerations[index] = reader.readInt();
-            this.targetGenerations[index] = reader.readInt();
-            this.flightTimes[index]       = reader.readInt();
-            this.homing[index]            = reader.readBoolean();
-        }
-    }
-
-    private void aim(@NotNull Projectile projectile, @NotNull Unit target) {
+    private void aim(@NotNull MotionState state, @NotNull Projectile projectile, @NotNull Unit target) {
         int x = target.getPositionX();
         int y = target.getPositionY();
 
-        if (projectile.getMovementDestinationX() == x && projectile.getMovementDestinationY() == y) {
+        if (state.getMovementDestinationX(projectile) == x && state.getMovementDestinationY(projectile) == y) {
             return;
         }
 
-        projectile.setMovementDestinationX(x);
-        projectile.setMovementDestinationY(y);
-        projectile.setMovementWaypointX(x);
-        projectile.setMovementWaypointY(y);
-        projectile.setDirectionTargetX(x);
-        projectile.setDirectionTargetY(y);
-        projectile.setMovementFlags((projectile.getMovementFlags() | MovementFlags.ORDERED) & ~MovementFlags.BRAKING);
+        state.setMovementDestinationX(projectile, x);
+        state.setMovementDestinationY(projectile, y);
+        state.setMovementWaypointX(projectile, x);
+        state.setMovementWaypointY(projectile, y);
+        state.setDirectionTargetX(projectile, x);
+        state.setDirectionTargetY(projectile, y);
+        state.setMovementFlags(projectile, state.getMovementFlags(projectile).with(MovementFlag.ORDERED).without(MovementFlag.BRAKING));
     }
 
-    private void hit(@NotNull Projectile projectile, int instructionLimit) {
+    private void hit(@NotNull Projectile projectile) {
         int index = projectile.getIndex();
-        WeaponType weapon = this.weapons[index];
-        Unit source = this.findLiving(this.sourceUnits[index], this.sourceGenerations[index]);
-        Unit target = this.findLiving(this.targetUnits[index], this.targetGenerations[index]);
+        Game attachedGame = requireAttached(this.game);
+        WeaponType weapon = attachedGame.getContent().getDefinition().getTypes(WeaponType.KIND).resolve(requireAttached(this.weapons).get(index));
+        Unit source = this.findLiving(requireAttached(this.sourceUnits).get(index));
+        Unit target = this.findLiving(requireAttached(this.targetUnits).get(index));
+        CombatSystem attachedCombat = requireAttached(this.combat);
 
-        if (weapon != null && this.homing[index]) {
+        if (weapon != null && requireAttached(this.homing).get(index)) {
             if (target != null) {
-                requireAttached(this.game).getCombat().dealWeaponDamage(weapon, source, target, instructionLimit);
+                attachedCombat.dealWeaponDamage(weapon, source, target);
             }
         } else if (weapon != null) {
             int x = projectile.getPositionX();
             int y = projectile.getPositionY();
             Unit landedOn = target != null && this.isInCollisionBounds(target, x, y) ? target : null;
 
-            requireAttached(this.game).getCombat().dealWeaponDamageAt(weapon, source, landedOn, x, y, instructionLimit);
+            attachedCombat.dealWeaponDamageAt(weapon, source, landedOn, x, y);
         }
 
-        this.release(projectile);
+        this.end(projectile, true);
     }
 
-    private void release(@NotNull Projectile projectile) {
-        int index = projectile.getIndex();
+    /**
+     * Announces the end of a projectile to the {@link ProjectileSystem#PROJECTILE_ENDED} hooks in registration order and frees its slot.
+     */
+    private void end(@NotNull Projectile projectile, boolean hit) {
+        HookList<ProjectileEndHook> hooks = requireAttached(this.endedHooks);
+        WeaponType weapon = this.getWeapon(projectile);
 
-        this.weapons[index]           = null;
-        this.sourceUnits[index]       = null;
-        this.targetUnits[index]       = null;
-        this.sourceGenerations[index] = 0;
-        this.targetGenerations[index] = 0;
-        this.flightTimes[index]       = 0;
-        this.homing[index]            = false;
+        for (int index = 0; index < hooks.size(); index++) {
+            hooks.get(index).onProjectileEnded(projectile, weapon, hit);
+        }
 
         requireAttached(this.projectiles).free(projectile);
     }
 
-    /**
-     * Checks whether the collision bounds of a unit's type hold a point.
-     */
     private boolean isInCollisionBounds(@NotNull Unit unit, int x, int y) {
         UnitType type = unit.getType();
 
@@ -383,23 +410,21 @@ public final class StandardProjectileSystem implements ProjectileSystem, FramePh
             return unit.getPositionX() == x && unit.getPositionY() == y;
         }
 
-        UnitTypeTable unitTypes = requireAttached(this.game).getContent().getUnitTypes();
+        TypeTable<UnitType> unitTypes = requireAttached(this.game).getContent().getTable(UnitType.KIND);
+        IntColumn shapes = unitTypes.getColumn(UnitProperties.COLLISION);
+        int offset = unitTypes.indexOf(type) * CollisionShapeProperty.VALUE_COUNT;
+        int left = unit.getPositionX() - shapes.get(offset + CollisionShapeProperty.LEFT_OFFSET);
+        int right = unit.getPositionX() + shapes.get(offset + CollisionShapeProperty.RIGHT_OFFSET);
+        int top = unit.getPositionY() - shapes.get(offset + CollisionShapeProperty.UP_OFFSET);
+        int bottom = unit.getPositionY() + shapes.get(offset + CollisionShapeProperty.DOWN_OFFSET);
 
-        return x >= unit.getPositionX() - unitTypes.getCollisionLeft(type) && x <= unit.getPositionX() + unitTypes.getCollisionRight(type) &&
-               y >= unit.getPositionY() - unitTypes.getCollisionUp(type) && y <= unit.getPositionY() + unitTypes.getCollisionDown(type);
+        return x >= left && x <= right && y >= top && y <= bottom;
     }
 
     /**
      * Returns a unit the projectile remembers if it still lives: its slot is allocated in the same generation and it has hit points left.
      */
-    private @Nullable Unit findLiving(@Nullable Unit unit, int generation) {
-        EntityPool<Unit> unitPool = requireAttached(this.units);
-
-        if (unit == null || !unitPool.isAllocated(unit.getIndex()) || unitPool.getGeneration(unit.getIndex()) != generation ||
-            unit.getHitPoints() <= 0) {
-            return null;
-        }
-
-        return unit;
+    private @Nullable Unit findLiving(@Nullable Unit unit) {
+        return unit != null && requireAttached(this.combat).getHitPoints(unit) > 0 ? unit : null;
     }
 }

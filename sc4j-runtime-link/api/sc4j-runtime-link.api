@@ -1,0 +1,101 @@
+public final class org.fogofwarlabs.sc4j.runtime.link.LauncherLinkAddress {
+  public java.lang.String getTokenText();
+  public java.lang.String toString();
+  public java.nio.file.Path getSocket();
+  public static boolean isSocketPathSupported(java.nio.file.Path);
+  public static final int MAXIMUM_SOCKET_PATH_LENGTH = 100;
+  public static final int TOKEN_LENGTH = 32;
+  public static final java.lang.String TOKEN_ENVIRONMENT_VARIABLE = "SC4J_LAUNCHER_LINK_TOKEN";
+  public static org.fogofwarlabs.sc4j.runtime.link.LauncherLinkAddress create(java.nio.file.Path);
+  public static org.fogofwarlabs.sc4j.runtime.link.LauncherLinkAddress of(java.nio.file.Path, java.lang.String);
+}
+
+public final class org.fogofwarlabs.sc4j.runtime.link.LauncherLinkClient implements java.io.Closeable {
+  public boolean isClosed();
+  public java.util.concurrent.CompletableFuture<byte[]> request(java.lang.String, byte[]);
+  public static final long HELLO_TIMEOUT_MILLIS = 10000l;
+  public static org.fogofwarlabs.sc4j.runtime.link.LauncherLinkClient connect(org.fogofwarlabs.sc4j.runtime.link.LauncherLinkAddress, java.lang.String) throws org.fogofwarlabs.sc4j.runtime.link.LauncherLinkException;
+  public void addCloseListener(java.lang.Runnable);
+  public void addEventListener(java.lang.String, java.util.function.Consumer<byte[]>);
+  public void close();
+}
+
+public final class org.fogofwarlabs.sc4j.runtime.link.LauncherLinkException extends java.io.IOException {
+  public static org.fogofwarlabs.sc4j.runtime.link.LauncherLinkException create(java.lang.String, java.lang.Object...);
+  public static org.fogofwarlabs.sc4j.runtime.link.LauncherLinkException create(java.lang.Throwable, java.lang.String, java.lang.Object...);
+}
+
+public final class org.fogofwarlabs.sc4j.runtime.link.LauncherLinkServer implements java.io.Closeable {
+  public org.fogofwarlabs.sc4j.runtime.link.LauncherLinkAddress getAddress();
+  public static org.fogofwarlabs.sc4j.runtime.link.LauncherLinkServer open(org.fogofwarlabs.sc4j.runtime.link.LauncherLinkAddress, java.lang.String) throws java.io.IOException;
+  public void close();
+  public void publish(java.lang.String, byte[]);
+  public void register(java.lang.String, org.fogofwarlabs.sc4j.runtime.link.LinkRequestHandler);
+}
+
+public interface org.fogofwarlabs.sc4j.runtime.link.LinkRequestHandler {
+  public abstract java.util.concurrent.CompletableFuture<byte[]> handle(byte[]);
+}
+
+public final class org.fogofwarlabs.sc4j.runtime.link.RuntimeArguments {
+  public boolean hasSeedSource();
+  public boolean isHelp();
+  public boolean isPortMapping();
+  public java.lang.String getJoin();
+  public java.lang.String getTask();
+  public java.lang.String getTool();
+  public java.lang.String getTranslationDevice();
+  public java.lang.String getTranslationPreset();
+  public java.nio.file.Path getAccount();
+  public java.nio.file.Path getInstall();
+  public java.nio.file.Path getLauncherLink();
+  public java.nio.file.Path getLog();
+  public java.nio.file.Path getMod();
+  public java.nio.file.Path getPeersFile();
+  public java.nio.file.Path getReplay();
+  public java.nio.file.Path getSeedsFile();
+  public java.nio.file.Path getSettings();
+  public java.nio.file.Path getStorage();
+  public java.util.List<java.lang.String> getModArguments();
+  public java.util.List<java.lang.String> getSeeds();
+  public java.util.List<java.lang.String> toArguments();
+  public java.util.Locale getLanguage();
+  public static final java.lang.String USAGE = "Usage: sc4j-runtime --mod <jar> [options] [-- <mod arguments>]\n  --mod <jar>                the mod jar to run (required)\n  --install <dir>            the SC4J install folder (default: found from the runtime location)\n  --settings <json>          the settings value file (default: <install>/userdata/mods/<modId>/settings.json)\n  --storage <dir>            the mod's storage folder (default: <install>/userdata/mods/<modId>)\n  --log <dir>                the log folder (default: <install>/userdata/logs/<modId>)\n  --account <dir>            the Beacon.Link account folder (default: a guest for this run only)\n  --seeds <file>             a Beacon.Link node list to contact first\n  --seed <host:port>         a Beacon.Link node to contact first (repeatable)\n  --peers <file>             the Beacon.Link peers file shared with the computer's other programs (default: none kept)\n  --no-port-mapping          do not ask the router to open the Beacon.Link port\n  --launcher-link <file>     the socket of the launcher that started the run (token in SC4J_LAUNCHER_LINK_TOKEN)\n  --translation-preset <id>  the installed translation preset used without the launcher\n  --translation-device <d>   the device of that preset's model: automatic (default) or cpu\n  --language <tag>           the player's language, such as en or ko (default: the system's)\n  --task <name>              run a headless task of the mod, such as simulate, play-replay or network-test\n  --replay <file>            play a replay (passed to the client or the task)\n  --join <target>            join a game at host:port or beaconlink:<room id> (passed to the client or the task)\n  --tool <id>                run a tool of the mod with the arguments after --, instead of the game\n  --help                     print this text\nBeacon.Link is offered only with --seeds, --seed or --peers.\nExit codes: 0 normal, 1 run failure, 2 command line or settings error, 3 mod load or validation failure;\na tool that runs to its end gives its own status.\n";
+  public static org.fogofwarlabs.sc4j.runtime.link.RuntimeArguments parse(java.lang.String[]);
+}
+
+public final class org.fogofwarlabs.sc4j.runtime.link.RuntimeArguments$Builder {
+  public org.fogofwarlabs.sc4j.runtime.link.RuntimeArguments build();
+  public org.fogofwarlabs.sc4j.runtime.link.RuntimeArguments$Builder addModArguments(java.util.List<java.lang.String>);
+  public org.fogofwarlabs.sc4j.runtime.link.RuntimeArguments$Builder addSeed(java.lang.String);
+  public org.fogofwarlabs.sc4j.runtime.link.RuntimeArguments$Builder setAccount(java.nio.file.Path);
+  public org.fogofwarlabs.sc4j.runtime.link.RuntimeArguments$Builder setHelp(boolean);
+  public org.fogofwarlabs.sc4j.runtime.link.RuntimeArguments$Builder setInstall(java.nio.file.Path);
+  public org.fogofwarlabs.sc4j.runtime.link.RuntimeArguments$Builder setJoin(java.lang.String);
+  public org.fogofwarlabs.sc4j.runtime.link.RuntimeArguments$Builder setLanguage(java.util.Locale);
+  public org.fogofwarlabs.sc4j.runtime.link.RuntimeArguments$Builder setLauncherLink(java.nio.file.Path);
+  public org.fogofwarlabs.sc4j.runtime.link.RuntimeArguments$Builder setLog(java.nio.file.Path);
+  public org.fogofwarlabs.sc4j.runtime.link.RuntimeArguments$Builder setMod(java.nio.file.Path);
+  public org.fogofwarlabs.sc4j.runtime.link.RuntimeArguments$Builder setPeersFile(java.nio.file.Path);
+  public org.fogofwarlabs.sc4j.runtime.link.RuntimeArguments$Builder setPortMapping(boolean);
+  public org.fogofwarlabs.sc4j.runtime.link.RuntimeArguments$Builder setReplay(java.nio.file.Path);
+  public org.fogofwarlabs.sc4j.runtime.link.RuntimeArguments$Builder setSeedsFile(java.nio.file.Path);
+  public org.fogofwarlabs.sc4j.runtime.link.RuntimeArguments$Builder setSettings(java.nio.file.Path);
+  public org.fogofwarlabs.sc4j.runtime.link.RuntimeArguments$Builder setStorage(java.nio.file.Path);
+  public org.fogofwarlabs.sc4j.runtime.link.RuntimeArguments$Builder setTask(java.lang.String);
+  public org.fogofwarlabs.sc4j.runtime.link.RuntimeArguments$Builder setTool(java.lang.String);
+  public org.fogofwarlabs.sc4j.runtime.link.RuntimeArguments$Builder setTranslationDevice(java.lang.String);
+  public org.fogofwarlabs.sc4j.runtime.link.RuntimeArguments$Builder setTranslationPreset(java.lang.String);
+  public org.fogofwarlabs.sc4j.runtime.link.RuntimeArguments$Builder();
+}
+
+public final class org.fogofwarlabs.sc4j.runtime.link.RuntimeExitCode extends java.lang.Enum<org.fogofwarlabs.sc4j.runtime.link.RuntimeExitCode> {
+  public int getStatus();
+  public static final org.fogofwarlabs.sc4j.runtime.link.RuntimeExitCode CONFIGURATION_ERROR;
+  public static final org.fogofwarlabs.sc4j.runtime.link.RuntimeExitCode MOD_FAILURE;
+  public static final org.fogofwarlabs.sc4j.runtime.link.RuntimeExitCode RUN_FAILURE;
+  public static final org.fogofwarlabs.sc4j.runtime.link.RuntimeExitCode SUCCESS;
+  public static org.fogofwarlabs.sc4j.runtime.link.RuntimeExitCode fromStatus(int);
+  public static org.fogofwarlabs.sc4j.runtime.link.RuntimeExitCode valueOf(java.lang.String);
+  public static org.fogofwarlabs.sc4j.runtime.link.RuntimeExitCode[] values();
+}

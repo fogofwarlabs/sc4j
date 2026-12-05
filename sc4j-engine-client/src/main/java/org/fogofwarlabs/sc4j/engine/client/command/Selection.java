@@ -7,7 +7,7 @@ import java.util.List;
 
 /**
  * Shows the units a local player has selected, in selection order, each unit once and at most {@link #getCapacity} of them. Commands of the
- * player's input go to the selected units ({@link CommandTranslator}); the HUD shows them.
+ * player's input go to the selected units ({@link CommandIssuer}); the HUD shows them.
  * <p>
  * This is what the input and the HUD read. Who changes the selection is the client's choice: the engine default {@link OrderedSelection}
  * is changed by the client's own input; a mod whose selection is synchronized game state (changed by selection commands) shows that state
@@ -38,6 +38,14 @@ public interface Selection {
      * @return {@code true} if the selection holds {@link #getCapacity} units, {@code false} otherwise
      */
     boolean isFull();
+
+    /**
+     * Returns how often the selection changed, for a part that notices a change by comparing it with an earlier count (the command card, the
+     * screen's selection notice); a change that left the units as they were may count as well.
+     *
+     * @return the number of changes since the selection was created
+     */
+    int getChangeCount();
 
     /**
      * Tells whether a unit is selected.

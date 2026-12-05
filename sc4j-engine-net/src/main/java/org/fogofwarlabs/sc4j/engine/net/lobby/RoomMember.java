@@ -1,0 +1,128 @@
+package org.fogofwarlabs.sc4j.engine.net.lobby;
+
+import org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
+/**
+ * Describes one member of a room: the participant it will be in the game (the host is peer {@code 0}), its name, whether it is ready to start
+ * and whether it has the room's map. The slot it plays is the room's ({@link RoomState#findSlot(RoomMember)}); a member without slot observes.
+ * A member is immutable; a change makes a new member.
+ */
+public final class RoomMember {
+    private static final int HASH_MULTIPLIER = 31;
+
+    private final @NotNull LockstepPeer peer;
+    private final @NotNull String name;
+
+    private final boolean ready;
+    private final @NotNull LobbyMapState mapState;
+
+    /**
+     * Creates a {@link RoomMember} instance that is not ready and has not answered for the map.
+     *
+     * @param peer the participant the member will be in the game
+     * @param name the member's name
+     */
+    public RoomMember(@NotNull LockstepPeer peer, @NotNull String name) {
+        this(peer, name, false, LobbyMapState.UNKNOWN);
+    }
+
+    /**
+     * Creates a {@link RoomMember} instance.
+     *
+     * @param peer     the participant the member will be in the game
+     * @param name     the member's name
+     * @param ready    {@code true} if the member is ready to start, {@code false} otherwise
+     * @param mapState whether the member has the room's map
+     */
+    public RoomMember(@NotNull LockstepPeer peer, @NotNull String name, boolean ready, @NotNull LobbyMapState mapState) {
+        this.peer = peer;
+        this.name = name;
+
+        this.ready    = ready;
+        this.mapState = mapState;
+    }
+
+    /**
+     * @return the participant the member will be in the game
+     */
+    public @NotNull LockstepPeer getPeer() {
+        return this.peer;
+    }
+
+    /**
+     * @return the member's name
+     */
+    public @NotNull String getName() {
+        return this.name;
+    }
+
+    /**
+     * @return {@code true} if the member is ready to start, {@code false} otherwise
+     */
+    public boolean isReady() {
+        return this.ready;
+    }
+
+    /**
+     * @return whether the member has the room's map
+     */
+    public @NotNull LobbyMapState getMapState() {
+        return this.mapState;
+    }
+
+
+    /**
+     * Returns this member with another ready flag.
+     *
+     * @param changed {@code true} if the member is ready to start, {@code false} otherwise
+     * @return this member if it has the flag, otherwise a copy with it
+     */
+    public @NotNull RoomMember withReady(boolean changed) {
+        return changed == this.ready ? this : new RoomMember(this.peer, this.name, changed, this.mapState);
+    }
+
+    /**
+     * Returns this member with another map state; a member that does not have the map is not ready.
+     *
+     * @param changed whether the member has the room's map
+     * @return this member if it has the state, otherwise a copy with it
+     */
+    public @NotNull RoomMember withMapState(@NotNull LobbyMapState changed) {
+        return changed == this.mapState ? this : new RoomMember(this.peer, this.name, this.ready && changed == LobbyMapState.PRESENT, changed);
+    }
+
+    /**
+     * Compares two members.
+     *
+     * @param other the other object
+     * @return {@code true} if the other object is a {@link RoomMember} of the same participant with the same values, {@code false} otherwise
+     */
+    @Override
+    public boolean equals(@Nullable Object other) {
+        return other instanceof RoomMember member && this.peer == member.peer && this.name.equals(member.name) && this.ready == member.ready &&
+               this.mapState == member.mapState;
+    }
+
+    /**
+     * @return the hash code of the values
+     */
+    @Override
+    public int hashCode() {
+        int hash = this.peer.hashCode();
+
+        hash = HASH_MULTIPLIER * hash + this.name.hashCode();
+        hash = HASH_MULTIPLIER * hash + Boolean.hashCode(this.ready);
+
+        return HASH_MULTIPLIER * hash + this.mapState.ordinal();
+    }
+
+    /**
+     * @return the name and the participant, for diagnostics
+     */
+    @Override
+    public @NotNull String toString() {
+        return this.name + " (" + this.peer + ")";
+    }
+}

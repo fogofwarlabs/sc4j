@@ -1,7 +1,8 @@
 package org.fogofwarlabs.sc4j.beaconlink.peer.account;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.base.json.JsonReader;
+import org.fogofwarlabs.sc4j.base.json.JsonFieldException;
+import org.fogofwarlabs.sc4j.base.json.JsonObjectReader;
 import org.fogofwarlabs.sc4j.base.json.JsonWriterUtils;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.beaconlink.peer.file.SharedFile;
@@ -103,17 +104,21 @@ public final class PlayerListStore {
     private final int maximumPlayers;
 
     private final @NotNull LinkedHashMap<@NotNull IdentityKey, @NotNull Change> entries;
+
     private final @NotNull Map<@NotNull IdentityKey, @NotNull Change> changes;
     private boolean rebuild;
+
     private long nextReloadMillis;
 
     private PlayerListStore(@NotNull SharedFile file, int maximumPlayers) {
         this.file           = file;
         this.maximumPlayers = maximumPlayers;
 
-        this.entries          = new LinkedHashMap<>();
-        this.changes          = new HashMap<>();
-        this.rebuild          = false;
+        this.entries = new LinkedHashMap<>();
+
+        this.changes = new HashMap<>();
+        this.rebuild = false;
+
         this.nextReloadMillis = NOT_SCHEDULED;
     }
 
@@ -301,21 +306,24 @@ public final class PlayerListStore {
         }
 
         try {
-            if (!(JsonReader.parse(contents) instanceof Map<?, ?> root) || !Long.valueOf(FORMAT).equals(root.get(FORMAT_KEY)) ||
-                !(root.get(PLAYERS_KEY) instanceof List<?> players)) {
+            JsonObjectReader root = JsonObjectReader.parse(contents, this.file.getPath().toString());
+
+            if (root.getLong(FORMAT_KEY) != FORMAT || !root.has(PLAYERS_KEY)) {
                 throw Exceptions.newIOException("The file is not a format {0} player list.", FORMAT);
             }
 
+            List<?> players = root.getArray(PLAYERS_KEY);
+            String location = root.getLocation(PLAYERS_KEY);
             Map<IdentityKey, Change> read = new HashMap<>();
 
-            for (Object player : players) {
-                if (player instanceof Map<?, ?> entry && entry.get(KEY_KEY) instanceof String key && entry.get(TIME_KEY) instanceof Long time &&
-                    entry.get(REMOVED_KEY) instanceof Boolean removed) {
-                    try {
-                        apply(read, IdentityKey.of(HexFormat.of().parseHex(key)), new Change(time, removed));
-                    } catch (IllegalArgumentException exception) {
-                        // An entry whose key is not a key is skipped.
-                    }
+            for (int index = 0; index < players.size(); index++) {
+                try {
+                    JsonObjectReader entry = JsonObjectReader.of(players.get(index), JsonObjectReader.getElementLocation(location, index));
+                    IdentityKey key = IdentityKey.of(HexFormat.of().parseHex(entry.getText(KEY_KEY)));
+
+                    apply(read, key, new Change(entry.getLong(TIME_KEY), entry.getBoolean(REMOVED_KEY)));
+                } catch (JsonFieldException | IllegalArgumentException exception) {
+                    // An entry that is not a player entry, or whose key is not a key, is skipped.
                 }
             }
 

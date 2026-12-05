@@ -1,0 +1,13 @@
+plugins {
+    id 'java-library'
+    // The stand-in for the computer's installation records in tests (org.fogofwarlabs.sc4j.install.test).
+    id 'java-test-fixtures'
+    id 'org.fogofwarlabs.sc4j.java'
+}
+
+// The folders of an SC4J install that the launcher, the runtime and the mods share: the install layout (programs, mods, user data), the
+// files of one mod, of the launcher, of Beacon.Link and of translation, the development install of the source tree, and the computer's
+// installation records (uninstall entries and program folders of each operating system). It depends on the generic base only.
+dependencies {
+    api project(':sc4j-base')
+}

@@ -8,7 +8,7 @@ import org.jetbrains.annotations.NotNull;
 
 /**
  * Pauses the program for a random number of ticks of an inclusive range, drawn with exactly one call of
- * {@link org.fogofwarlabs.sc4j.engine.random.DeterministicRandom#nextRange} from the animation source.
+ * {@link org.fogofwarlabs.sc4j.engine.random.DeterministicRandom#nextRange} from the game generator.
  */
 public final class WaitRandom extends AnimationInstruction {
     private final int minimum;
@@ -55,7 +55,7 @@ public final class WaitRandom extends AnimationInstruction {
      */
     @Override
     public @NotNull AnimationStep execute(@NotNull AnimationContext context) {
-        context.setWait(context.getRandom().nextRange(context.getRandomSource(), this.minimum, this.maximum));
+        context.setWait(context.getRandom().nextRange(this.minimum, this.maximum));
 
         return AnimationStep.WAIT;
     }

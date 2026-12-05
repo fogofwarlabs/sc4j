@@ -4,46 +4,34 @@ import org.fogofwarlabs.sc4j.engine.client.cursor.CursorSurface;
 import org.fogofwarlabs.sc4j.engine.client.input.DoublePressDetector;
 import org.fogofwarlabs.sc4j.engine.client.input.InputListener;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
+import org.fogofwarlabs.sc4j.engine.client.render.GraphicsDevice;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.function.LongSupplier;
 
 /**
- * Holds one window of a {@link ClientHost} with its OpenGL context: its size, display mode, swap interval, close request and
- * buffer swap, the window's input ({@link #createInput}) and pointer ({@link #createCursorSurface}), and the window services a client
- * needs besides: focus and minimized state, key state, pointer position and mode, clipboard, dropped files and the gamma ramp of a
- * fullscreen window. A window is created hidden ({@link ClientHost#createWindow}); {@link #show} shows it.
+ * Holds one window of a {@link ClientHost} with its {@link GraphicsDevice}: its size, display mode, vertical sync, close request and frame
+ * presentation, the window's input ({@link #createInput}) and pointer ({@link #createCursorSurface}), and the window services a client needs
+ * besides: focus and minimized state, key state, pointer position and mode, clipboard and dropped files. A window is created hidden
+ * ({@link ClientHost#createWindow}); {@link #show} shows it.
  * <p>
- * The display mode keeps the windowed bounds while the window is fullscreen or borderless, so returning to windowed mode
- * restores them. The swap interval is only passed on when it changes.
+ * The display mode keeps the windowed bounds while the window is fullscreen or borderless, so returning to windowed mode restores them. The
+ * vertical sync is only passed on when it changes.
  */
 public interface HostWindow extends AutoCloseable {
-    /**
-     * The swap interval that presents without waiting for the display.
-     */
-    int SWAP_INTERVAL_OFF = 0;
-    /**
-     * The swap interval that waits for every vertical blank.
-     */
-    int SWAP_INTERVAL_ON = 1;
-    /**
-     * The swap interval of adaptive vertical sync: wait for the vertical blank unless the frame is late.
-     */
-    int SWAP_INTERVAL_ADAPTIVE = -1;
-    /**
-     * The number of values of each color channel of a gamma ramp ({@link #applyGammaRamp}).
-     */
-    int GAMMA_RAMP_SIZE = 256;
-    /**
-     * The number of color channels of a gamma ramp: red, green and blue.
-     */
-    int GAMMA_RAMP_CHANNEL_COUNT = 3;
-
     /**
      * @return the settings the window was created with
      */
     @NotNull WindowSettings getSettings();
+
+    /**
+     * Returns the window's graphics device, readied for the calling thread on the first call; the thread that owns the window draws through it.
+     *
+     * @return the device; one instance per window
+     * @throws IllegalStateException if the device cannot be readied
+     */
+    @NotNull GraphicsDevice getGraphicsDevice();
 
     /**
      * @return the display mode last applied with {@link #setDisplayMode}, or {@code null} before the first
@@ -62,12 +50,22 @@ public interface HostWindow extends AutoCloseable {
     void setDisplayMode(@NotNull DisplayMode mode, int defaultWidth, int defaultHeight);
 
     /**
-     * Sets the swap interval of the window's context when it differs from the applied one. The context must be current. An
-     * adaptive request falls back to {@link #SWAP_INTERVAL_ON} when the driver offers no tear control extension.
+     * Sets the size of the window in windowed mode, in the units of the window's size ({@link WindowSettings#isScaledToMonitor}): a window in
+     * windowed mode takes it at once, a fullscreen or borderless window when it returns to windowed mode.
      *
-     * @param interval {@link #SWAP_INTERVAL_OFF}, {@link #SWAP_INTERVAL_ON}, {@link #SWAP_INTERVAL_ADAPTIVE} or a larger interval
+     * @param width  the width of the content area
+     * @param height the height of the content area
+     * @throws IllegalArgumentException if a size is not positive
      */
-    void setSwapInterval(int interval);
+    void setWindowedSize(int width, int height);
+
+    /**
+     * Sets how presented frames wait for the display when it differs from the applied mode. An adaptive request falls back to {@link VsyncMode#ON}
+     * when the platform cannot tear late frames.
+     *
+     * @param mode the vertical sync
+     */
+    void setVsync(@NotNull VsyncMode mode);
 
     /**
      * @return the width of the window's content area in window coordinates
@@ -180,33 +178,11 @@ public interface HostWindow extends AutoCloseable {
      */
     void setFileDropListener(@Nullable FileDropListener listener);
 
-    /**
-     * Applies a gamma ramp to the monitor of the fullscreen window while the window is focused, and gives the monitor its original ramp back
-     * otherwise: when the window is windowed or not focused, has moved to another monitor, or the ramp is {@code null}. A client calls it once
-     * per frame; a monitor is written only when the target monitor or the ramp changes. Closing the window gives the monitor its original ramp
-     * back. On a platform that does not let a program set gamma ramps nothing is applied.
-     *
-     * @param ramp the {@link #GAMMA_RAMP_SIZE} red, then green, then blue values (unsigned 16-bit), or {@code null} for the original ramp
-     * @throws IllegalArgumentException if the ramp does not hold {@link #GAMMA_RAMP_CHANNEL_COUNT} times {@link #GAMMA_RAMP_SIZE} values
-     */
-    void applyGammaRamp(short @Nullable [] ramp);
-
 
     /**
      * Asks the window to close; the host's frame loop ends before its next frame.
      */
     void requestClose();
-
-    /**
-     * Makes the window's OpenGL context current on the calling thread.
-     */
-    void makeContextCurrent();
-
-    /**
-     * Makes no context current on the calling thread when the window's context is current there, for a thread that is done with the
-     * context (for example a loader thread of a shared context window).
-     */
-    void releaseContext();
 
     /**
      * Centers the window, frame included, in the primary monitor's work area (the desktop without the task bar); a window larger
@@ -221,9 +197,9 @@ public interface HostWindow extends AutoCloseable {
     void show();
 
     /**
-     * Presents the drawn frame: swaps the window's buffers.
+     * Presents the frame drawn into the window's target ({@link GraphicsDevice#getWindowTarget}).
      */
-    void swapBuffers();
+    void present();
 
     /**
      * Creates a {@link WindowInput} instance with a {@link DoublePressDetector} of the default interval and the system's monotonic clock,
@@ -246,7 +222,7 @@ public interface HostWindow extends AutoCloseable {
     @NotNull WindowInput createInput(@NotNull InputListener listener, @NotNull DoublePressDetector doublePresses, @NotNull LongSupplier clock);
 
     /**
-     * Returns the window's input method, created on the first call: the platform's on Windows, a {@link NoTextInputMethod} elsewhere or when
+     * Returns the window's input method, created on the first call: the platform's where it has one, a {@link NoTextInputMethod} elsewhere or when
      * the platform's cannot be bound. It is used on the thread that owns the window.
      *
      * @return the input method; one instance per window
@@ -263,8 +239,8 @@ public interface HostWindow extends AutoCloseable {
 
 
     /**
-     * Disposes resources: gives a monitor whose gamma ramp the window set its original ramp back, frees the window's callbacks and destroys
-     * the window. Closing again does nothing.
+     * Disposes resources: releases the window's graphics device and extras, frees the window's callbacks and destroys the window.
+     * Closing again does nothing.
      */
     @Override
     void close();

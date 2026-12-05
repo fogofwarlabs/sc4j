@@ -1,28 +1,25 @@
 package org.fogofwarlabs.sc4j.engine.client.hud;
 
 import org.fogofwarlabs.sc4j.engine.client.SkirmishSessionScenario;
+import org.fogofwarlabs.sc4j.engine.client.camera.Camera;
 import org.fogofwarlabs.sc4j.engine.client.display.DisplayScale;
 import org.fogofwarlabs.sc4j.engine.client.display.UiSurface;
 import org.fogofwarlabs.sc4j.engine.client.game.GameScreen;
-import org.fogofwarlabs.sc4j.engine.client.game.GameSession;
-import org.fogofwarlabs.sc4j.engine.client.game.GameSessionFactory;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.PointerButton;
-import org.fogofwarlabs.sc4j.engine.client.input.PointerCapture;
-import org.fogofwarlabs.sc4j.engine.client.projection.SquareProjection;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas;
 import org.fogofwarlabs.sc4j.engine.client.text.Font;
 import org.fogofwarlabs.sc4j.engine.client.text.TextStyle;
-import org.fogofwarlabs.sc4j.engine.client.world.Camera;
-import org.fogofwarlabs.sc4j.engine.client.world.TerrainColors;
-import org.fogofwarlabs.sc4j.engine.combat.StandardCombatSystem;
+import org.fogofwarlabs.sc4j.engine.client.ui.UiLayerStack;
 import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
-import org.fogofwarlabs.sc4j.engine.content.type.ContentType;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.lockstep.*;
 import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.engine.session.GameSession;
+import org.fogofwarlabs.sc4j.engine.session.SessionFactory;
+import org.fogofwarlabs.sc4j.engine.session.SessionRoster;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
@@ -34,7 +31,8 @@ import java.util.List;
 /**
  * Tests the network waiting dialog of the engine game screen: a local session has none; a network session shows it at the world's centre
  * only while its barrier has overdue participants, with their names and the countdown, and a press on its drop button requests their drop at
- * the transport and counts as a button press. A minimap drag released over the dialog ends.
+ * the transport and counts as a button press. A minimap drag released over the dialog ends, and opening the dialog cancels the press the HUD
+ * holds.
  */
 final class WaitingDialogTest {
     private static final int WIDTH = 800;
@@ -97,6 +95,28 @@ final class WaitingDialogTest {
     }
 
     /**
+     * Counts the cancels of an area's presses.
+     */
+    private static final class CountingCancels implements HudPressHandler {
+        private int cancelCount;
+
+        private CountingCancels() {
+            this.cancelCount = 0;
+        }
+
+        /**
+         * Called when the layer drops the press of the area without a release: a new press of the HUD, the area hidden or leaving the HUD, the HUD
+         * closing, a modal layer opening over the game screen. The area no longer holds the press, and nothing activates.
+         *
+         * @param area the area whose press ended
+         */
+        @Override
+        public void onPressCanceled(@NotNull HudArea area) {
+            this.cancelCount++;
+        }
+    }
+
+    /**
      * Measures {@value #CHARACTER_WIDTH} per character and draws nothing.
      */
     private static final class FixedFont implements Font {
@@ -121,25 +141,32 @@ final class WaitingDialogTest {
         }
     }
 
-    private static @NotNull GameSession createNetworkSession(@NotNull SkirmishSessionScenario skirmish, @NotNull LockstepTransport transport) {
+    private static @NotNull GameSession createNetworkSession(@NotNull SkirmishSessionScenario skirmish, @NotNull LockstepTransport transport,
+                                                             @NotNull LockstepPeer remote) {
         Game game = skirmish.getSession().getGame();
-        GameSessionFactory factory = new GameSessionFactory(skirmish.getMap().getTerrain(), skirmish.getScenario().getBounds(),
-                                                            StandardCombatSystem.FRACTION_BITS, skirmish.getScenario().getResourceKinds(),
-                                                            SkirmishSessionScenario.TEAM_COLORS);
         CommandRegistry<CommandType<?>> commands = new CommandRegistry<>(1);
         Player localPlayer = game.getPlayer(SkirmishSessionScenario.LOCAL_SLOT);
 
         commands.freeze();
 
-        LockstepSession lockstep = new LockstepSession(transport, commands, new LockstepPeer(0), List.of(localPlayer, game.getPlayer(REMOTE_SLOT)),
-                                                       new TurnSchedule(1, 1), null, null);
+        LockstepPeer local = new LockstepPeer(0);
+        SessionRoster roster = SessionRoster.of(List.of(local, remote), List.of(localPlayer, game.getPlayer(REMOTE_SLOT)), local);
+        LockstepSession lockstep = new LockstepSession(game, transport, commands, roster, new TurnSchedule(1, 1), null, null);
 
-        return factory.createNetwork(game, localPlayer, lockstep, List.of());
+        return SessionFactory.createNetwork(lockstep, commands, localPlayer);
     }
 
-    private static void press(@NotNull GameScreen screen, float x, float y) {
-        screen.handleInput(InputEvent.createButtonPressed(PointerButton.LEFT, 0, x, y, false));
-        screen.handleInput(InputEvent.createButtonReleased(PointerButton.LEFT, 0, x, y));
+    private static void press(@NotNull UiLayerStack layers, @NotNull GameScreen screen, float x, float y) {
+        InputEvent press = InputEvent.createButtonPressed(PointerButton.LEFT, 0, x, y, false);
+        InputEvent release = InputEvent.createButtonReleased(PointerButton.LEFT, 0, x, y);
+
+        if (!layers.handleInput(press)) {
+            screen.handleInput(press);
+        }
+
+        if (!layers.handleInput(release)) {
+            screen.handleInput(release);
+        }
     }
 
     @Test
@@ -147,15 +174,14 @@ final class WaitingDialogTest {
         SkirmishSessionScenario skirmish = new SkirmishSessionScenario();
         LockstepPeer remote = new LockstepPeer(1);
         StalledTransport transport = new StalledTransport();
-        GameSession session = createNetworkSession(skirmish, transport);
+        GameSession session = createNetworkSession(skirmish, transport, remote);
         ImageCanvas canvas = new ImageCanvas(WIDTH, HEIGHT);
         PressListener listener = new PressListener();
+        UiLayerStack layers = new UiLayerStack();
 
-        try (GameScreen localScreen = new GameScreen(skirmish.getSession(), canvas, new PointerCapture(), new FixedFont(),
-                                                     new SquareProjection(), new TerrainColors(),
-                                                     ContentType::getDebugName, "supply", ContentType::getDebugName);
-             GameScreen screen = new GameScreen(session, canvas, new PointerCapture(), new FixedFont(), new SquareProjection(), new TerrainColors(),
-                                                ContentType::getDebugName, "supply", ContentType::getDebugName)) {
+        try (GameScreen localScreen = SkirmishSessionScenario.createScreen(skirmish.getSession(), skirmish.getView(), canvas,
+                                                                           new UiLayerStack(), new FixedFont());
+             GameScreen screen = SkirmishSessionScenario.createScreen(session, skirmish.getView(), canvas, layers, new FixedFont())) {
             WaitingDialog dialog = screen.getWaitingDialog();
 
             Assertions.assertNull(localScreen.getWaitingDialog(), "a local game has no waiting dialog");
@@ -166,35 +192,36 @@ final class WaitingDialogTest {
             transport.getWaitingPeers().update(List.of(remote), 0);
             screen.draw(UiSurface.of(WIDTH, HEIGHT, DisplayScale.ONE));
 
-            Assertions.assertFalse(dialog.isShown(), "an awaited player is not overdue at once");
+            Assertions.assertFalse(dialog.isWaiting(), "an awaited player is not overdue at once");
+            Assertions.assertFalse(layers.contains(dialog));
             Assertions.assertEquals(0, dialog.getWidth());
 
             transport.getWaitingPeers().update(List.of(remote), LATER_MILLISECONDS);
             screen.draw(UiSurface.of(WIDTH, HEIGHT, DisplayScale.ONE));
 
-            Assertions.assertTrue(dialog.isShown());
-            Assertions.assertEquals(COUNTDOWN_SECONDS, transport.getWaitingPeers().getCountdownSeconds());
+            Assertions.assertTrue(dialog.isWaiting());
+            Assertions.assertEquals(COUNTDOWN_SECONDS, dialog.getCountdownSeconds());
             Assertions.assertEquals(WIDTH / HALF_DIVISOR, dialog.getX() + dialog.getWidth() / HALF_DIVISOR,
                                     "the dialog stands at the world's centre");
-            Assertions.assertEquals((GameScreen.RESOURCE_BAR_HEIGHT + HEIGHT - GameScreen.PANEL_HEIGHT) / HALF_DIVISOR,
+            Assertions.assertEquals((StandardHudLayout.RESOURCE_BAR_HEIGHT + HEIGHT - StandardHudLayout.PANEL_HEIGHT) / HALF_DIVISOR,
                                     dialog.getY() + dialog.getHeight() / HALF_DIVISOR);
             Assertions.assertTrue(dialog.getWidth() >=
-                                  REMOTE_NAME.length() * CHARACTER_WIDTH + 2 * screen.getCommandCard().getSkin().getDialogPadding());
+                                  REMOTE_NAME.length() * CHARACTER_WIDTH + 2 * dialog.getTheme().getSize(HudStyles.DIALOG_PADDING));
 
-            float insideX = dialog.getX() + dialog.getSkin().getDialogPadding();
-            float insideY = dialog.getY() + dialog.getSkin().getDialogPadding();
+            float insideX = dialog.getX() + dialog.getTheme().getSize(HudStyles.DIALOG_PADDING);
+            float insideY = dialog.getY() + dialog.getTheme().getSize(HudStyles.DIALOG_PADDING);
 
-            press(screen, insideX, insideY);
+            press(layers, screen, insideX, insideY);
 
             Assertions.assertEquals(0, listener.pressCount, "a press beside the button presses nothing");
             Assertions.assertTrue(screen.getSelection().isEmpty(), "the press does not reach the world");
 
-            float buttonX = dialog.getX() + dialog.getWidth() - dialog.getSkin().getDialogPadding() - 2;
-            float buttonY = dialog.getY() + dialog.getHeight() - dialog.getSkin().getDialogPadding() - 2;
+            float buttonX = dialog.getX() + dialog.getWidth() - dialog.getTheme().getSize(HudStyles.DIALOG_PADDING) - 2;
+            float buttonY = dialog.getY() + dialog.getHeight() - dialog.getTheme().getSize(HudStyles.DIALOG_PADDING) - 2;
 
             Assertions.assertTrue(dialog.isDropButtonAt(buttonX, buttonY));
 
-            press(screen, buttonX, buttonY);
+            press(layers, screen, buttonX, buttonY);
 
             Assertions.assertEquals(1, listener.pressCount, "the drop button counts as a button press");
             Assertions.assertEquals(List.of(remote), transport.getWaitingPeers().takeDueDrops(), "the press requests the overdue player's drop");
@@ -202,7 +229,8 @@ final class WaitingDialogTest {
             transport.getWaitingPeers().clear();
             screen.draw(UiSurface.of(WIDTH, HEIGHT, DisplayScale.ONE));
 
-            Assertions.assertFalse(dialog.isShown(), "the dialog goes once nobody is awaited");
+            Assertions.assertFalse(dialog.isWaiting(), "the dialog goes once nobody is awaited");
+            Assertions.assertFalse(layers.contains(dialog));
         }
     }
 
@@ -211,13 +239,12 @@ final class WaitingDialogTest {
         SkirmishSessionScenario skirmish = new SkirmishSessionScenario();
         LockstepPeer remote = new LockstepPeer(1);
         StalledTransport transport = new StalledTransport();
-        GameSession session = createNetworkSession(skirmish, transport);
+        GameSession session = createNetworkSession(skirmish, transport, remote);
         ImageCanvas canvas = new ImageCanvas(WIDTH, HEIGHT);
 
-        try (GameScreen screen = new GameScreen(session, canvas, new PointerCapture(), new FixedFont(), new SquareProjection(), new TerrainColors(),
-                                                ContentType::getDebugName, "supply", ContentType::getDebugName)) {
+        try (GameScreen screen = SkirmishSessionScenario.createScreen(session, skirmish.getView(), canvas, new UiLayerStack(), new FixedFont())) {
             WaitingDialog dialog = screen.getWaitingDialog();
-            Minimap minimap = screen.getMinimap();
+            Minimap minimap = Assertions.assertInstanceOf(Minimap.class, screen.getHud().getMinimapDisplay());
             Camera camera = screen.getCamera();
 
             Assertions.assertNotNull(dialog);
@@ -226,10 +253,10 @@ final class WaitingDialogTest {
             transport.getWaitingPeers().update(List.of(remote), LATER_MILLISECONDS);
             screen.draw(UiSurface.of(WIDTH, HEIGHT, DisplayScale.ONE));
 
-            Assertions.assertTrue(dialog.isShown());
+            Assertions.assertTrue(dialog.isWaiting());
 
-            float insideX = dialog.getX() + dialog.getSkin().getDialogPadding();
-            float insideY = dialog.getY() + dialog.getSkin().getDialogPadding();
+            float insideX = dialog.getX() + dialog.getTheme().getSize(HudStyles.DIALOG_PADDING);
+            float insideY = dialog.getY() + dialog.getTheme().getSize(HudStyles.DIALOG_PADDING);
 
             screen.handleInput(InputEvent.createButtonPressed(PointerButton.LEFT, 0, minimap.getX() + minimap.getWidth() / HALF_DIVISOR,
                                                               minimap.getY() + minimap.getHeight() / HALF_DIVISOR, false));
@@ -254,6 +281,47 @@ final class WaitingDialogTest {
 
             Assertions.assertEquals(cameraX, camera.getX(), "a later move leaves the camera alone");
             Assertions.assertEquals(cameraY, camera.getY());
+        }
+    }
+
+    @Test
+    void waiting_dialog_cancels_the_press_the_hud_holds_when_it_opens() throws IOException {
+        SkirmishSessionScenario skirmish = new SkirmishSessionScenario();
+        LockstepPeer remote = new LockstepPeer(1);
+        StalledTransport transport = new StalledTransport();
+        GameSession session = createNetworkSession(skirmish, transport, remote);
+        UiLayerStack layers = new UiLayerStack();
+        CountingCancels presses = new CountingCancels();
+        HudArea area = new HudArea(HudHitShape.RECTANGLE, presses);
+
+        try (GameScreen screen = SkirmishSessionScenario.createScreen(session, skirmish.getView(), new ImageCanvas(WIDTH, HEIGHT),
+                                                                      layers, new FixedFont())) {
+            WaitingDialog dialog = screen.getWaitingDialog();
+            HudLayer hud = screen.getHud();
+
+            Assertions.assertNotNull(dialog);
+
+            hud.setConsolePlate(() -> area);
+            hud.setMinimapDisplay(null);
+            hud.setSelectionDisplay(null);
+            hud.setCommandDisplay(null);
+            screen.layOut(WIDTH, HEIGHT);
+
+            float x = area.getLeft() + area.getWidth() / HALF_DIVISOR;
+            float y = area.getTop() + area.getHeight() / HALF_DIVISOR;
+
+            screen.handleInput(InputEvent.createButtonPressed(PointerButton.LEFT, 0, x, y, false));
+
+            Assertions.assertTrue(area.isPressed());
+
+            transport.getWaitingPeers().update(List.of(remote), 0);
+            transport.getWaitingPeers().update(List.of(remote), LATER_MILLISECONDS);
+            screen.layOut(WIDTH, HEIGHT);
+
+            Assertions.assertTrue(layers.contains(dialog));
+            Assertions.assertFalse(area.isPressed(), "the HUD drops its press when the dialog opens");
+            Assertions.assertEquals(1, presses.cancelCount);
+            Assertions.assertTrue(layers.handleInput(InputEvent.createButtonReleased(PointerButton.LEFT, 0, x, y)), "the dialog takes the release");
         }
     }
 }

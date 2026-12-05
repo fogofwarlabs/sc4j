@@ -1,9 +1,9 @@
 package org.fogofwarlabs.sc4j.beaconlink.client;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.beaconlink.client.firewall.InboundFirewall;
-import org.fogofwarlabs.sc4j.beaconlink.client.mapping.PortMappingConfiguration;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.identity.PlayerStamp;
+import org.fogofwarlabs.sc4j.net.nat.firewall.InboundFirewall;
+import org.fogofwarlabs.sc4j.net.nat.mapping.PortMappingConfiguration;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -41,8 +41,10 @@ public final class ClientConfiguration {
         private long roomRefreshMillis;
 
         private int stampDifficulty;
+
         private long presenceLifetimeMillis;
         private long presenceRefreshMillis;
+
         private int chatBurst;
         private int chatRate;
 
@@ -61,11 +63,13 @@ public final class ClientConfiguration {
             this.roomLifetimeMillis = DEFAULT_ROOM_LIFETIME_MILLIS;
             this.roomRefreshMillis  = DEFAULT_ROOM_REFRESH_MILLIS;
 
-            this.stampDifficulty        = DEFAULT_STAMP_DIFFICULTY;
+            this.stampDifficulty = DEFAULT_STAMP_DIFFICULTY;
+
             this.presenceLifetimeMillis = DEFAULT_PRESENCE_LIFETIME_MILLIS;
             this.presenceRefreshMillis  = DEFAULT_PRESENCE_REFRESH_MILLIS;
-            this.chatBurst              = DEFAULT_CHAT_BURST;
-            this.chatRate               = DEFAULT_CHAT_RATE;
+
+            this.chatBurst = DEFAULT_CHAT_BURST;
+            this.chatRate  = DEFAULT_CHAT_RATE;
 
             this.portMapping = null;
             this.firewall    = null;
@@ -257,8 +261,10 @@ public final class ClientConfiguration {
     private final long roomRefreshMillis;
 
     private final int stampDifficulty;
+
     private final long presenceLifetimeMillis;
     private final long presenceRefreshMillis;
+
     private final int chatBurst;
     private final int chatRate;
 
@@ -297,11 +303,13 @@ public final class ClientConfiguration {
         this.roomLifetimeMillis = builder.roomLifetimeMillis;
         this.roomRefreshMillis  = builder.roomRefreshMillis;
 
-        this.stampDifficulty        = builder.stampDifficulty;
+        this.stampDifficulty = builder.stampDifficulty;
+
         this.presenceLifetimeMillis = builder.presenceLifetimeMillis;
         this.presenceRefreshMillis  = builder.presenceRefreshMillis;
-        this.chatBurst              = builder.chatBurst;
-        this.chatRate               = builder.chatRate;
+
+        this.chatBurst = builder.chatBurst;
+        this.chatRate  = builder.chatRate;
 
         this.portMapping = builder.portMapping;
         this.firewall    = builder.firewall;

@@ -35,7 +35,7 @@ public final class ConsoleCommandRegistry {
         return line.startsWith(PREFIX);
     }
 
-    private final @NotNull Map<String, ConsoleCommand> commands;
+    private final @NotNull Map<@NotNull String, @NotNull ConsoleCommand> commands;
     private final @NotNull ConsoleReplyPager pager;
 
     /**

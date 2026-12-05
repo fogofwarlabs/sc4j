@@ -26,10 +26,12 @@ public final class RoomStore {
     private final int capacity;
     private final int capacityPerHost;
     private final int capacityPerConnection;
+
     private final long maximumLifetimeMillis;
 
     private final @NotNull TreeMap<@NotNull RoomKey, @NotNull RoomAdvertisement> rooms;
     private final @NotNull HashMap<@NotNull RecordId, @NotNull RoomAdvertisement> records;
+
     private final @NotNull HashMap<@NotNull IdentityKey, @NotNull Integer> roomsPerHost;
 
     /**
@@ -51,10 +53,12 @@ public final class RoomStore {
         this.capacity              = capacity;
         this.capacityPerHost       = capacityPerHost;
         this.capacityPerConnection = capacityPerConnection;
+
         this.maximumLifetimeMillis = maximumLifetimeMillis;
 
-        this.rooms        = new TreeMap<>();
-        this.records      = new HashMap<>();
+        this.rooms   = new TreeMap<>();
+        this.records = new HashMap<>();
+
         this.roomsPerHost = new HashMap<>();
     }
 

@@ -22,6 +22,7 @@ public final class PresetDownload {
 
     private volatile long installedBytes;
     private volatile long totalBytes;
+
     private volatile boolean running;
     private volatile boolean cancelled;
     private volatile @Nullable String failure;
@@ -38,9 +39,10 @@ public final class PresetDownload {
 
         this.installedBytes = 0L;
         this.totalBytes     = installation.getTotalSize();
-        this.running        = false;
-        this.cancelled      = false;
-        this.failure        = null;
+
+        this.running   = false;
+        this.cancelled = false;
+        this.failure   = null;
     }
 
     /**

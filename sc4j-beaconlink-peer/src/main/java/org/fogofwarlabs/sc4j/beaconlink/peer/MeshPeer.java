@@ -85,24 +85,29 @@ public final class MeshPeer {
         private final long requestNumber;
         private final @NotNull ListRoomsMessage list;
         private final @NotNull InetSocketAddress source;
+
         private final long deadlineMillis;
 
         private WaitingListing(long requestNumber, @NotNull ListRoomsMessage list, @NotNull InetSocketAddress source, long deadlineMillis) {
-            this.requestNumber  = requestNumber;
-            this.list           = list;
-            this.source         = source;
+            this.requestNumber = requestNumber;
+            this.list          = list;
+            this.source        = source;
+
             this.deadlineMillis = deadlineMillis;
         }
     }
 
 
     private final @NotNull PeerConfiguration configuration;
+
     private final @NotNull IdentityKeyPair keyPair;
+
     private final @NotNull ProtocolClock clock;
     private final @NotNull DatagramSink sink;
     private final @NotNull CoordinateEstimator coordinates;
 
     private final @NotNull MessageEncoder encoder;
+
     private final @NotNull ReplayGuard<@NotNull InetAddress> replayGuard;
     private final @NotNull RateLimiter<@NotNull InetAddress> addressLimits;
     private final @NotNull RateLimiter<@NotNull IdentityKey> keyLimits;
@@ -114,6 +119,7 @@ public final class MeshPeer {
     private final @NotNull PeerStatistics statistics;
     private final @NotNull PeerRouting routing;
     private final @NotNull TopicSwarms topics;
+
     private final @NotNull List<@NotNull WaitingListing> waitingListings;
 
     private long nextMaintenanceMillis;
@@ -162,12 +168,15 @@ public final class MeshPeer {
         random.nextBytes(secret);
 
         this.configuration = configuration;
-        this.keyPair       = keyPair;
-        this.clock         = clock;
-        this.sink          = sink;
-        this.coordinates   = coordinates;
 
-        this.encoder       = new MessageEncoder(keyPair, clock, random);
+        this.keyPair = keyPair;
+
+        this.clock       = clock;
+        this.sink        = sink;
+        this.coordinates = coordinates;
+
+        this.encoder = new MessageEncoder(keyPair, clock, random);
+
         this.replayGuard   = new ReplayGuard<>(configuration.getReplayWindowMillis(), configuration.getReplayCapacity(),
                                                configuration.getReplaySourceCapacity());
         this.addressLimits = new RateLimiter<>(configuration.getRateLimiterCapacity(), configuration.getAddressBurst(),
@@ -177,14 +186,15 @@ public final class MeshPeer {
         this.graylist      = new Graylist(configuration.getRateLimiterCapacity(), configuration.getPenaltyLimit(),
                                           configuration.getPenaltyMemoryMillis(), configuration.getGraylistMillis());
 
-        this.registrations   = new RegistrationStore(configuration.getMaximumRegistrations(), configuration.getMaximumConnectionsPerKey());
-        this.reachability    = new ReachabilityCheck(configuration, this.encoder, proofNonce, coordinates, this::send, random);
-        this.statistics      = new PeerStatistics();
-        this.routing         = new PeerRouting(configuration, this.encoder, proofNonce, coordinates,
-                                               () -> this.reachability.getReachability().isFullPeer(), this::send, random, SOFTWARE,
-                                               this.statistics::countDropped);
-        this.topics          = new TopicSwarms(configuration, this.encoder, clock, this.routing, this.addressTokens, this.graylist, this::send,
-                                               random, this.statistics::countDropped, this::handleSignOut);
+        this.registrations = new RegistrationStore(configuration.getMaximumRegistrations(), configuration.getMaximumConnectionsPerKey());
+        this.reachability  = new ReachabilityCheck(configuration, this.encoder, proofNonce, coordinates, this::send, random);
+        this.statistics    = new PeerStatistics();
+        this.routing       = new PeerRouting(configuration, this.encoder, proofNonce, coordinates,
+                                             () -> this.reachability.getReachability().isFullPeer(), this::send, random, SOFTWARE,
+                                             this.statistics::countDropped);
+        this.topics        = new TopicSwarms(configuration, this.encoder, clock, this.routing, this.addressTokens, this.graylist, this::send,
+                                             random, this.statistics::countDropped, this::handleSignOut);
+
         this.waitingListings = new ArrayList<>();
 
         this.nextMaintenanceMillis = Long.MIN_VALUE;

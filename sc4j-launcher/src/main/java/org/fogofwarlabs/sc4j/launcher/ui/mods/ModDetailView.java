@@ -14,12 +14,12 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.launcher.catalog.ModEntry;
 import org.fogofwarlabs.sc4j.launcher.catalog.ModIssue;
 import org.fogofwarlabs.sc4j.launcher.catalog.SettingsIssue;
-import org.fogofwarlabs.sc4j.launcher.form.SettingsForm;
 import org.fogofwarlabs.sc4j.launcher.i18n.LauncherTexts;
 import org.fogofwarlabs.sc4j.launcher.ui.*;
 import org.fogofwarlabs.sc4j.launcher.ui.form.SettingsFormView;
 import org.fogofwarlabs.sc4j.manifest.ModFolder;
 import org.fogofwarlabs.sc4j.manifest.ModManifest;
+import org.fogofwarlabs.sc4j.manifest.settings.form.SettingsForm;
 import org.fogofwarlabs.sc4j.manifest.text.LocalizedText;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -101,10 +101,13 @@ public final class ModDetailView {
 
     private final @NotNull ModEntry entry;
     private final @Nullable String updateRelease;
+
     private final @NotNull LauncherTexts texts;
     private final @NotNull ModArt art;
+
     private final @NotNull Runnable onSettingsChanged;
     private final @NotNull Actions actions;
+
     private final @NotNull Region root;
 
     /**
@@ -121,13 +124,16 @@ public final class ModDetailView {
      */
     public ModDetailView(@NotNull ModEntry entry, @Nullable String updateRelease, @Nullable SettingsForm form, @NotNull LauncherTexts texts,
                          @NotNull ModArt art, @NotNull ObservableBooleanValue running, @NotNull Runnable onSettingsChanged, @NotNull Actions actions) {
-        this.entry             = entry;
-        this.updateRelease     = updateRelease;
-        this.texts             = texts;
-        this.art               = art;
+        this.entry         = entry;
+        this.updateRelease = updateRelease;
+
+        this.texts = texts;
+        this.art   = art;
+
         this.onSettingsChanged = onSettingsChanged;
         this.actions           = actions;
-        this.root              = form != null && entry.getStatus().isStartable() ? this.createUsableView(form, running) : this.createUnusableView();
+
+        this.root = form != null && entry.getStatus().isStartable() ? this.createUsableView(form, running) : this.createUnusableView();
     }
 
     /**
@@ -140,15 +146,14 @@ public final class ModDetailView {
     private @NotNull Region createUsableView(@NotNull SettingsForm form, @NotNull ObservableBooleanValue running) {
         VBox aboutPanel = this.createAboutPanel();
         VBox settingsPanel = this.createSettingsPanel(form, running);
-        HBox lower = ComponentUtils.createRow(Spacing.L, aboutPanel, settingsPanel);
-        VBox detail;
+        HBox lower = LayoutUtils.createRow(Spacing.L, aboutPanel, settingsPanel);
 
-        ComponentUtils.setColumnWidth(aboutPanel, ColumnWidth.WIDE);
+        ColumnWidth.WIDE.applyTo(aboutPanel);
         HBox.setHgrow(settingsPanel, Priority.ALWAYS);
         lower.setAlignment(Pos.TOP_LEFT);
         VBox.setVgrow(lower, Priority.ALWAYS);
 
-        detail = ComponentUtils.createColumn(Spacing.L, this.createBanner());
+        VBox detail = LayoutUtils.createColumn(Spacing.L, this.createBanner());
 
         if (this.updateRelease != null) {
             detail.getChildren().add(this.createUpdateNotice(this.updateRelease));
@@ -161,15 +166,15 @@ public final class ModDetailView {
     }
 
     private @NotNull HBox createUpdateNotice(@NotNull String release) {
-        Button update = ComponentUtils.createSmallButton(this.texts.get("mods.update.start"), ButtonRole.PRIMARY);
+        Button update = ButtonUtils.createSmallButton(this.texts.get("mods.update.start"), ButtonRole.PRIMARY);
 
         update.setOnAction(event -> this.actions.onUpdate(this.entry));
 
-        return ComponentUtils.createNotice(Tone.ACCENT, this.texts.format("mods.update.available", release), update);
+        return new Notice(Tone.ACCENT, this.texts.format("mods.update.available", release), update);
     }
 
     private @NotNull Button createVersionButton() {
-        Button version = ComponentUtils.createButton(this.texts.get("mods.version.change"), ButtonRole.SECONDARY);
+        Button version = ButtonUtils.createButton(this.texts.get("mods.version.change"), ButtonRole.SECONDARY);
 
         version.setOnAction(event -> this.actions.onChangeVersion(this.entry));
 
@@ -177,7 +182,7 @@ public final class ModDetailView {
     }
 
     private @NotNull Button createRemoveButton() {
-        Button remove = ComponentUtils.createButton(this.texts.get("mods.remove"), ButtonRole.DANGER);
+        Button remove = ButtonUtils.createButton(this.texts.get("mods.remove"), ButtonRole.DANGER);
 
         remove.setOnAction(event -> this.actions.onRemove(this.entry));
 
@@ -187,16 +192,16 @@ public final class ModDetailView {
     private @NotNull StackPane createBanner() {
         ModManifest manifest = this.requireManifest();
         Image bannerImage = this.art.getBanner(this.entry);
-        VBox heading = ComponentUtils.createColumn(Spacing.XS,
-                                                   ComponentUtils.createLabel(this.texts.localize(manifest.getName()), "text-display"),
-                                                   ComponentUtils.createLabel(this.texts.format("detail.version.line", manifest.getVersion(),
-                                                                                                String.join(", ", manifest.getAuthors())),
-                                                                              "text-subtitle", "text-muted"));
-        HBox caption = ComponentUtils.createRow(Spacing.L,
-                                                ComponentUtils.createThumbnail(this.art.getIcon(this.entry, BANNER_ICON_SIZE), BANNER_ICON_SIZE, BANNER_ICON_SIZE),
-                                                heading,
-                                                ComponentUtils.createGrowingSpacer(),
-                                                ModStatusUtils.createBadge(this.entry.getStatus(), this.texts));
+        VBox heading = LayoutUtils.createColumn(Spacing.XS,
+                                                LabelUtils.createLabel(this.texts.localize(manifest.getName()), "text-display"),
+                                                LabelUtils.createLabel(this.texts.format("detail.version.line", manifest.getVersion(),
+                                                                                         String.join(", ", manifest.getAuthors())),
+                                                                       "text-subtitle", "text-muted"));
+        HBox caption = LayoutUtils.createRow(Spacing.L,
+                                             new Thumbnail(this.art.getIcon(this.entry, BANNER_ICON_SIZE), BANNER_ICON_SIZE, BANNER_ICON_SIZE),
+                                             heading,
+                                             LayoutUtils.createGrowingSpacer(),
+                                             ModStatusUtils.createBadge(this.entry.getStatus(), this.texts));
         StackPane banner = new StackPane();
 
         heading.getStyleClass().add("banner-heading");
@@ -222,43 +227,41 @@ public final class ModDetailView {
 
     private @NotNull VBox createAboutPanel() {
         ModManifest manifest = this.requireManifest();
-        GridPane meta = ComponentUtils.createMetaGrid();
+        MetaGrid meta = new MetaGrid();
         LocalizedText description = manifest.getDescription();
         String website = manifest.getWebsite();
-        VBox body;
-        VBox panel;
 
-        ComponentUtils.addMetaRow(meta, this.texts.get("detail.id"), manifest.getId());
-        ComponentUtils.addMetaRow(meta, this.texts.get("detail.version"), manifest.getVersion().toString());
-        ComponentUtils.addMetaRow(meta, this.texts.get("detail.engine"), manifest.getEngine().toString());
-        ComponentUtils.addMetaRow(meta, this.texts.get("detail.authors"), String.join(", ", manifest.getAuthors()));
+        meta.addEntry(this.texts.get("detail.id"), manifest.getId());
+        meta.addEntry(this.texts.get("detail.version"), manifest.getVersion().toString());
+        meta.addEntry(this.texts.get("detail.engine"), manifest.getEngine().toString());
+        meta.addEntry(this.texts.get("detail.authors"), String.join(", ", manifest.getAuthors()));
 
         if (manifest.getLicense() != null) {
-            ComponentUtils.addMetaRow(meta, this.texts.get("detail.license"), manifest.getLicense());
+            meta.addEntry(this.texts.get("detail.license"), manifest.getLicense());
         }
 
-        ComponentUtils.addMetaRow(meta, this.texts.get("detail.file"), this.entry.getJarName());
+        meta.addEntry(this.texts.get("detail.file"), this.entry.getJarName());
 
         if (website != null) {
             Hyperlink link = new Hyperlink(website);
 
             link.setOnAction(event -> this.actions.onOpenWebsite(website));
-            ComponentUtils.addMetaRow(meta, this.texts.get("detail.website"), link);
+            meta.addEntry(this.texts.get("detail.website"), link);
         }
 
-        body = ComponentUtils.createPanelBody();
+        VBox body = PanelUtils.createPanelBody();
 
         if (description != null) {
-            body.getChildren().add(ComponentUtils.createParagraph(this.texts.localize(description), "text-body"));
+            body.getChildren().add(LabelUtils.createParagraph(this.texts.localize(description), "text-body"));
         }
 
         body.getChildren().add(meta);
 
         if (!manifest.getFolders().isEmpty()) {
-            VBox folders = ComponentUtils.createColumn(Spacing.S);
+            VBox folders = LayoutUtils.createColumn(Spacing.S);
 
             for (ModFolder folder : manifest.getFolders()) {
-                Button open = ComponentUtils.createSmallButton(this.texts.localize(folder.getLabel()), ButtonRole.SECONDARY);
+                Button open = ButtonUtils.createSmallButton(this.texts.localize(folder.getLabel()), ButtonRole.SECONDARY);
 
                 open.setOnAction(event -> this.actions.onOpenFolder(this.entry, folder));
                 folders.getChildren().add(open);
@@ -268,20 +271,21 @@ public final class ModDetailView {
         }
 
         if (!manifest.getImages().getScreenshots().isEmpty()) {
-            HBox screenshots = ComponentUtils.createRow(Spacing.S);
+            HBox screenshots = LayoutUtils.createRow(Spacing.S);
 
             for (String screenshot : manifest.getImages().getScreenshots()) {
-                screenshots.getChildren().add(ComponentUtils.createThumbnail(this.art.getImage(this.entry, screenshot, SCREENSHOT_WIDTH, SCREENSHOT_HEIGHT),
-                                                                             SCREENSHOT_WIDTH, SCREENSHOT_HEIGHT));
+                screenshots.getChildren().add(new Thumbnail(this.art.getImage(this.entry, screenshot, SCREENSHOT_WIDTH, SCREENSHOT_HEIGHT),
+                                                            SCREENSHOT_WIDTH, SCREENSHOT_HEIGHT));
             }
 
-            body.getChildren().addAll(ComponentUtils.createLabel(this.texts.get("detail.screenshots"), "text-heading"), screenshots);
+            body.getChildren().addAll(LabelUtils.createLabel(this.texts.get("detail.screenshots"), "text-heading"), screenshots);
         }
 
-        panel = ComponentUtils.createPanelWithFooter(this.texts.get("detail.about"), body,
-                                                     ComponentUtils.createPanelFooter(ComponentUtils.createGrowingSpacer(), this.createVersionButton(),
-                                                                                      this.createRemoveButton()));
-        ComponentUtils.fillHeight(panel);
+        VBox panel = PanelUtils.createPanelWithFooter(this.texts.get("detail.about"), body,
+                                                      PanelUtils.createPanelFooter(LayoutUtils.createGrowingSpacer(), this.createVersionButton(),
+                                                                                   this.createRemoveButton()));
+
+        LayoutUtils.fillHeight(panel);
 
         return panel;
     }
@@ -289,16 +293,15 @@ public final class ModDetailView {
     private @NotNull VBox createSettingsPanel(@NotNull SettingsForm form, @NotNull ObservableBooleanValue running) {
         SettingsFormView formView = new SettingsFormView(form, this.texts, this.onSettingsChanged);
         ScrollPane scroll = new ScrollPane(formView.getRoot());
-        VBox body = ComponentUtils.createPanelBody();
-        Button reset = ComponentUtils.createButton(this.texts.get("detail.reset"), ButtonRole.SECONDARY);
-        Button run = ComponentUtils.createButton(this.texts.get("detail.run"), ButtonRole.PRIMARY);
-        Label blocker = ComponentUtils.createLabel("");
+        VBox body = PanelUtils.createPanelBody();
+        Button reset = ButtonUtils.createButton(this.texts.get("detail.reset"), ButtonRole.SECONDARY);
+        Button run = ButtonUtils.createButton(this.texts.get("detail.run"), ButtonRole.PRIMARY);
+        Label blocker = LabelUtils.createLabel("");
         Region blockerIcon = new Region();
-        VBox panel;
 
         for (ModIssue issue : this.entry.getIssues()) {
             if (issue instanceof SettingsIssue settingsIssue && settingsIssue.getDefinition() == null) {
-                body.getChildren().add(ComponentUtils.createNotice(Tone.WARNING, issue.describe(this.texts)));
+                body.getChildren().add(new Notice(Tone.WARNING, issue.describe(this.texts)));
             }
         }
 
@@ -324,62 +327,63 @@ public final class ModDetailView {
                                                                  formView.invalidCountProperty()));
         blocker.visibleProperty().bind(formView.invalidCountProperty().greaterThan(0));
 
-        panel = ComponentUtils.createPanelWithFooter(this.texts.get("detail.settings"), body,
-                                                     ComponentUtils.createPanelFooter(blocker, ComponentUtils.createGrowingSpacer(), reset, run));
-        ComponentUtils.fillHeight(panel);
+        VBox panel = PanelUtils.createPanelWithFooter(this.texts.get("detail.settings"), body,
+                                                      PanelUtils.createPanelFooter(blocker, LayoutUtils.createGrowingSpacer(), reset, run));
+
+        LayoutUtils.fillHeight(panel);
 
         return panel;
     }
 
     private @NotNull Region createUnusableView() {
         ModManifest manifest = this.entry.getManifest();
-        VBox identityText = ComponentUtils.createColumn(Spacing.XS,
-                                                        ComponentUtils.createLabel(ModArt.getName(this.entry, this.texts), "text-title"),
-                                                        ComponentUtils.createLabel(this.entry.getJar().toString(), "text-mono", "text-muted"));
-        HBox badgeRow = ComponentUtils.createRow(Spacing.S, ModStatusUtils.createBadge(this.entry.getStatus(), this.texts));
-        HBox identity = ComponentUtils.createRow(Spacing.L,
-                                                 ComponentUtils.createThumbnail(this.art.getIcon(this.entry, ICON_SIZE), ICON_SIZE, ICON_SIZE),
-                                                 identityText);
-        VBox report = ComponentUtils.createDangerPanel(ComponentUtils.createLabel(this.texts.get("detail.error.title"), "text-subtitle", "text-danger"));
+        VBox identityText = LayoutUtils.createColumn(Spacing.XS,
+                                                     LabelUtils.createLabel(ModArt.getName(this.entry, this.texts), "text-title"),
+                                                     LabelUtils.createLabel(this.entry.getJar().toString(), "text-mono", "text-muted"));
+        HBox badgeRow = LayoutUtils.createRow(Spacing.S, ModStatusUtils.createBadge(this.entry.getStatus(), this.texts));
+        HBox identity = LayoutUtils.createRow(Spacing.L,
+                                              new Thumbnail(this.art.getIcon(this.entry, ICON_SIZE), ICON_SIZE, ICON_SIZE),
+                                              identityText);
+        VBox report = PanelUtils.createDangerPanel(LabelUtils.createLabel(this.texts.get("detail.error.title"), "text-subtitle", "text-danger"));
         List<String> details = new ArrayList<>();
-        Button copy = ComponentUtils.createButton(this.texts.get("detail.copy.problems"), ButtonRole.SECONDARY);
-        Button run = ComponentUtils.createButton(this.texts.get("detail.run"), ButtonRole.PRIMARY);
-        VBox body;
-        VBox panel;
+        Button copy = ButtonUtils.createButton(this.texts.get("detail.copy.problems"), ButtonRole.SECONDARY);
+        Button run = ButtonUtils.createButton(this.texts.get("detail.run"), ButtonRole.PRIMARY);
 
         if (manifest != null) {
             String identityLine = this.texts.format("detail.identity.line", manifest.getId(), manifest.getVersion(), manifest.getEngine());
 
-            badgeRow.getChildren().add(ComponentUtils.createLabel(identityLine, "text-caption"));
+            badgeRow.getChildren().add(LabelUtils.createLabel(identityLine, "text-caption"));
         }
 
         identityText.getChildren().add(badgeRow);
         details.add(this.entry.getJar().toString());
 
         for (ModIssue issue : this.entry.getIssues()) {
-            Node reason = ComponentUtils.createColumn(Spacing.XS, ComponentUtils.createParagraph(issue.describe(this.texts)),
-                                                      ComponentUtils.createParagraph(issue.describeDetail(), "text-caption", "text-mono"));
-            Node marker = ComponentUtils.createStatusMarker(ModStatusUtils.getTone(issue.getStatus()));
+            Node reason = LayoutUtils.createColumn(Spacing.XS, LabelUtils.createParagraph(issue.describe(this.texts)),
+                                                   LabelUtils.createParagraph(issue.describeDetail(), "text-caption", "text-mono"));
+            Node marker = new StatusMarker(ModStatusUtils.getTone(issue.getStatus()));
 
-            report.getChildren().add(ComponentUtils.createRow(Spacing.S, marker, reason));
+            report.getChildren().add(LayoutUtils.createRow(Spacing.S, marker, reason));
             details.add(issue.describeDetail());
         }
 
         copy.setOnAction(event -> this.actions.onCopy(String.join(LINE_SEPARATOR, details)));
         run.setDisable(true);
 
-        body = ComponentUtils.createPanelBody(identity);
+        VBox body = PanelUtils.createPanelBody(identity);
 
         if (this.updateRelease != null) {
             body.getChildren().add(this.createUpdateNotice(this.updateRelease));
         }
 
         body.getChildren().add(report);
-        panel = ComponentUtils.createPanelWithFooter(this.texts.get("detail.title"), body,
-                                                     ComponentUtils.createPanelFooter(copy, this.createRemoveButton(), ComponentUtils.createGrowingSpacer(),
-                                                                                      this.createVersionButton(), run));
+
+        VBox panel = PanelUtils.createPanelWithFooter(this.texts.get("detail.title"), body,
+                                                      PanelUtils.createPanelFooter(copy, this.createRemoveButton(), LayoutUtils.createGrowingSpacer(),
+                                                                                   this.createVersionButton(), run));
+
         HBox.setHgrow(panel, Priority.ALWAYS);
-        ComponentUtils.fillHeight(panel);
+        LayoutUtils.fillHeight(panel);
 
         return panel;
     }

@@ -33,16 +33,21 @@ public final class org.fogofwarlabs.sc4j.manifest.ModManifest {
   public java.lang.String getWebsite();
   public java.util.List<java.lang.String> getAuthors();
   public java.util.List<org.fogofwarlabs.sc4j.manifest.ModFolder> getFolders();
-  public java.util.List<org.fogofwarlabs.sc4j.manifest.ModTool> getTools();
+  public java.util.List<org.fogofwarlabs.sc4j.manifest.ModRequirement> getRequirements();
+  public java.util.List<org.fogofwarlabs.sc4j.manifest.ModToolEntry> getTools();
   public java.util.List<org.fogofwarlabs.sc4j.manifest.text.LocalizedText> getNotices();
+  public org.fogofwarlabs.sc4j.base.version.SemanticVersion getVersion();
   public org.fogofwarlabs.sc4j.manifest.ModImages getImages();
-  public org.fogofwarlabs.sc4j.manifest.ModTool findTool(java.lang.String);
+  public org.fogofwarlabs.sc4j.manifest.ModToolEntry findTool(java.lang.String);
+  public org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema getEngineSettings();
+  public org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema getLauncherSettings();
+  public org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema getRunSettings();
   public org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema getSettings();
+  public org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema getShownEngineSettings();
   public org.fogofwarlabs.sc4j.manifest.text.LocalizedText getDescription();
   public org.fogofwarlabs.sc4j.manifest.text.LocalizedText getName();
   public org.fogofwarlabs.sc4j.manifest.validation.ValidationResult checkEngine(org.fogofwarlabs.sc4j.manifest.version.EngineVersion);
   public org.fogofwarlabs.sc4j.manifest.version.EngineVersion getEngine();
-  public org.fogofwarlabs.sc4j.manifest.version.ModVersion getVersion();
 }
 
 public final class org.fogofwarlabs.sc4j.manifest.ModManifestReader {
@@ -54,108 +59,288 @@ public final class org.fogofwarlabs.sc4j.manifest.ModManifestReader {
   public static org.fogofwarlabs.sc4j.manifest.ModManifest parse(byte[]) throws org.fogofwarlabs.sc4j.manifest.ManifestException;
 }
 
-public final class org.fogofwarlabs.sc4j.manifest.ModTool {
+public final class org.fogofwarlabs.sc4j.manifest.ModRequirement {
+  public boolean isSatisfiedBy(org.fogofwarlabs.sc4j.base.version.SemanticVersion);
   public java.lang.String getId();
-  public java.lang.String getMain();
-  public org.fogofwarlabs.sc4j.manifest.ModTool(java.lang.String, java.lang.String);
+  public java.lang.String toString();
+  public org.fogofwarlabs.sc4j.base.version.SemanticVersion getVersion();
+  public org.fogofwarlabs.sc4j.manifest.ModRequirement(java.lang.String, org.fogofwarlabs.sc4j.base.version.SemanticVersion);
 }
 
-public final class org.fogofwarlabs.sc4j.manifest.install.InstallLayout {
-  public java.nio.file.Path getBeaconLinkDirectory();
-  public java.nio.file.Path getLauncherDirectory();
-  public java.nio.file.Path getLauncherSettingsFile();
-  public java.nio.file.Path getLogDirectory(java.lang.String);
-  public java.nio.file.Path getModsDirectory();
-  public java.nio.file.Path getNodesFile();
-  public java.nio.file.Path getRoot();
-  public java.nio.file.Path getRuntimeDirectory();
-  public java.nio.file.Path getRuntimeScript(java.lang.String);
-  public java.nio.file.Path getSeedsFile();
-  public java.nio.file.Path getSettingsFile(java.lang.String);
-  public java.nio.file.Path getSharedSettingsFile();
-  public java.nio.file.Path getStorageDirectory(java.lang.String);
-  public java.nio.file.Path getStorageFolder(java.lang.String, org.fogofwarlabs.sc4j.manifest.ModFolder);
-  public java.nio.file.Path getUserDataDirectory();
-  public static final java.lang.String DEVELOPMENT_INSTALL = "build/dev-install";
-  public static final java.lang.String INSTALL_PROPERTY = "sc4j.install";
-  public static final java.lang.String LAUNCHER_FOLDER = "launcher";
-  public static final java.lang.String MODS_FOLDER = "mods";
-  public static final java.lang.String RUNTIME_FOLDER = "runtime";
-  public static final java.lang.String USER_DATA_FOLDER = "userdata";
-  public static org.fogofwarlabs.sc4j.manifest.install.InstallLayout detect(java.lang.Class<?>, java.lang.String);
-  public static org.fogofwarlabs.sc4j.manifest.install.InstallLayout fromCodeLocation(java.nio.file.Path, java.lang.String);
-  public static org.fogofwarlabs.sc4j.manifest.install.InstallLayout of(java.nio.file.Path);
+public final class org.fogofwarlabs.sc4j.manifest.ModToolEntry {
+  public java.lang.String getId();
+  public org.fogofwarlabs.sc4j.manifest.ModToolEntry(java.lang.String, org.fogofwarlabs.sc4j.manifest.text.LocalizedText);
+  public org.fogofwarlabs.sc4j.manifest.text.LocalizedText getDescription();
 }
 
-public final class org.fogofwarlabs.sc4j.manifest.settings.BooleanSetting extends org.fogofwarlabs.sc4j.manifest.settings.SettingDefinition {
+public final class org.fogofwarlabs.sc4j.manifest.settings.BooleanSetting extends org.fogofwarlabs.sc4j.manifest.settings.SettingDefinition<java.lang.Boolean> {
+  public java.lang.Boolean convert(java.lang.Object);
+  public java.lang.Object convert(java.lang.Object);
+  public java.lang.Object toJson(java.lang.Boolean);
+  public java.lang.Object toJson(java.lang.Object);
   public org.fogofwarlabs.sc4j.manifest.settings.BooleanSetting(java.lang.String, org.fogofwarlabs.sc4j.manifest.text.LocalizedText, org.fogofwarlabs.sc4j.manifest.text.LocalizedText, boolean, java.lang.Boolean, org.fogofwarlabs.sc4j.manifest.text.LocalizedText);
   public org.fogofwarlabs.sc4j.manifest.settings.SettingType getType();
+  public void check(java.lang.Boolean, org.fogofwarlabs.sc4j.manifest.validation.ValidationResult$Builder);
+  public void check(java.lang.Object, org.fogofwarlabs.sc4j.manifest.validation.ValidationResult$Builder);
 }
 
-public final class org.fogofwarlabs.sc4j.manifest.settings.ChoiceSetting extends org.fogofwarlabs.sc4j.manifest.settings.SettingDefinition {
-  public boolean isSystemDefault();
+public final class org.fogofwarlabs.sc4j.manifest.settings.ChoiceSetting extends org.fogofwarlabs.sc4j.manifest.settings.SettingDefinition<java.lang.String> {
+  public boolean isLocaleDefault();
+  public java.lang.Object convert(java.lang.Object);
   public java.lang.Object getDefaultValue();
+  public java.lang.Object toJson(java.lang.Object);
+  public java.lang.Object toJson(java.lang.String);
+  public java.lang.String convert(java.lang.Object);
   public java.lang.String findOption(java.util.Locale);
+  public java.lang.String getDefaultValue();
   public java.util.List<java.lang.String> getOptions();
+  public java.util.Locale getLocale();
+  public org.fogofwarlabs.sc4j.manifest.settings.ChoiceSetting withLocale(java.util.Locale);
   public org.fogofwarlabs.sc4j.manifest.settings.ChoiceSetting(java.lang.String, org.fogofwarlabs.sc4j.manifest.text.LocalizedText, org.fogofwarlabs.sc4j.manifest.text.LocalizedText, boolean, java.lang.String, org.fogofwarlabs.sc4j.manifest.text.LocalizedText, java.util.List<java.lang.String>, boolean);
   public org.fogofwarlabs.sc4j.manifest.settings.SettingType getType();
+  public void check(java.lang.Object, org.fogofwarlabs.sc4j.manifest.validation.ValidationResult$Builder);
+  public void check(java.lang.String, org.fogofwarlabs.sc4j.manifest.validation.ValidationResult$Builder);
 }
 
-public final class org.fogofwarlabs.sc4j.manifest.settings.DirectorySetting extends org.fogofwarlabs.sc4j.manifest.settings.SettingDefinition {
+public final class org.fogofwarlabs.sc4j.manifest.settings.DecimalPair {
+  public boolean equals(java.lang.Object);
+  public double getFirst();
+  public double getSecond();
+  public int hashCode();
+  public java.lang.String toString();
+  public org.fogofwarlabs.sc4j.manifest.settings.DecimalPair(double, double);
+}
+
+public final class org.fogofwarlabs.sc4j.manifest.settings.DecimalPairSetting extends org.fogofwarlabs.sc4j.manifest.settings.SettingDefinition<org.fogofwarlabs.sc4j.manifest.settings.DecimalPair> {
+  public char getSeparator();
+  public java.lang.Object convert(java.lang.Object);
+  public java.lang.Object toJson(java.lang.Object);
+  public java.lang.Object toJson(org.fogofwarlabs.sc4j.manifest.settings.DecimalPair);
+  public java.lang.String format(org.fogofwarlabs.sc4j.manifest.settings.DecimalPair);
+  public org.fogofwarlabs.sc4j.manifest.settings.DecimalPair convert(java.lang.Object);
+  public org.fogofwarlabs.sc4j.manifest.settings.DecimalPair getMaximum();
+  public org.fogofwarlabs.sc4j.manifest.settings.DecimalPair getMinimum();
+  public org.fogofwarlabs.sc4j.manifest.settings.DecimalPair parse(java.lang.String);
+  public org.fogofwarlabs.sc4j.manifest.settings.DecimalPairSetting(java.lang.String, org.fogofwarlabs.sc4j.manifest.text.LocalizedText, org.fogofwarlabs.sc4j.manifest.text.LocalizedText, boolean, org.fogofwarlabs.sc4j.manifest.settings.DecimalPair, org.fogofwarlabs.sc4j.manifest.text.LocalizedText, char, org.fogofwarlabs.sc4j.manifest.settings.DecimalPair, org.fogofwarlabs.sc4j.manifest.settings.DecimalPair);
+  public org.fogofwarlabs.sc4j.manifest.settings.SettingType getType();
+  public void check(java.lang.Object, org.fogofwarlabs.sc4j.manifest.validation.ValidationResult$Builder);
+  public void check(org.fogofwarlabs.sc4j.manifest.settings.DecimalPair, org.fogofwarlabs.sc4j.manifest.validation.ValidationResult$Builder);
+}
+
+public final class org.fogofwarlabs.sc4j.manifest.settings.DecimalSetting extends org.fogofwarlabs.sc4j.manifest.settings.SettingDefinition<java.lang.Double> {
+  public java.lang.Double convert(java.lang.Object);
+  public java.lang.Double getMaximum();
+  public java.lang.Double getMinimum();
+  public java.lang.Double parse(java.lang.String);
+  public java.lang.Object convert(java.lang.Object);
+  public java.lang.Object toJson(java.lang.Double);
+  public java.lang.Object toJson(java.lang.Object);
+  public org.fogofwarlabs.sc4j.manifest.settings.DecimalSetting(java.lang.String, org.fogofwarlabs.sc4j.manifest.text.LocalizedText, org.fogofwarlabs.sc4j.manifest.text.LocalizedText, boolean, java.lang.Double, org.fogofwarlabs.sc4j.manifest.text.LocalizedText, java.lang.Double, java.lang.Double);
+  public org.fogofwarlabs.sc4j.manifest.settings.SettingType getType();
+  public void check(java.lang.Double, org.fogofwarlabs.sc4j.manifest.validation.ValidationResult$Builder);
+  public void check(java.lang.Object, org.fogofwarlabs.sc4j.manifest.validation.ValidationResult$Builder);
+}
+
+public final class org.fogofwarlabs.sc4j.manifest.settings.DirectorySetting extends org.fogofwarlabs.sc4j.manifest.settings.SettingDefinition<java.nio.file.Path> {
+  public java.lang.Object convert(java.lang.Object);
+  public java.lang.Object toJson(java.lang.Object);
+  public java.lang.Object toJson(java.nio.file.Path);
   public java.lang.String getSharedName();
-  public java.nio.file.Path detect(org.fogofwarlabs.sc4j.manifest.settings.InstallationRecords);
+  public java.nio.file.Path convert(java.lang.Object);
+  public java.nio.file.Path detect(org.fogofwarlabs.sc4j.install.records.InstallationRecords);
   public java.util.List<java.lang.String> getAnyContainedPaths();
   public java.util.List<java.lang.String> getContainedPaths();
   public java.util.List<java.lang.String> getProgramFolders();
   public java.util.List<java.lang.String> getUninstallEntries();
   public org.fogofwarlabs.sc4j.manifest.settings.DirectorySetting(java.lang.String, org.fogofwarlabs.sc4j.manifest.text.LocalizedText, org.fogofwarlabs.sc4j.manifest.text.LocalizedText, boolean, java.nio.file.Path, org.fogofwarlabs.sc4j.manifest.text.LocalizedText, java.util.List<java.lang.String>, java.util.List<java.lang.String>, java.util.List<java.lang.String>, java.util.List<java.lang.String>, java.lang.String);
   public org.fogofwarlabs.sc4j.manifest.settings.SettingType getType();
+  public void check(java.lang.Object, org.fogofwarlabs.sc4j.manifest.validation.ValidationResult$Builder);
+  public void check(java.nio.file.Path, org.fogofwarlabs.sc4j.manifest.validation.ValidationResult$Builder);
 }
 
-public final class org.fogofwarlabs.sc4j.manifest.settings.FileSetting extends org.fogofwarlabs.sc4j.manifest.settings.SettingDefinition {
+public final class org.fogofwarlabs.sc4j.manifest.settings.EngineSettings {
+  public static boolean isEngineSetting(java.lang.String);
+  public static final java.util.List<java.lang.String> VSYNC_OPTIONS;
+  public static final java.util.List<java.lang.String> WINDOW_MODE_OPTIONS;
+  public static final org.fogofwarlabs.sc4j.manifest.settings.SettingKey<java.lang.Integer> DOUBLE_PRESS_INTERVAL;
+  public static final org.fogofwarlabs.sc4j.manifest.settings.SettingKey<java.lang.Integer> GAME_FRAME_LIMIT;
+  public static final org.fogofwarlabs.sc4j.manifest.settings.SettingKey<java.lang.Integer> MENU_FRAME_LIMIT;
+  public static final org.fogofwarlabs.sc4j.manifest.settings.SettingKey<java.lang.Integer> MUSIC_VOLUME;
+  public static final org.fogofwarlabs.sc4j.manifest.settings.SettingKey<java.lang.Integer> SOUND_VOLUME;
+  public static final org.fogofwarlabs.sc4j.manifest.settings.SettingKey<java.lang.Integer> UI_SCALE;
+  public static final org.fogofwarlabs.sc4j.manifest.settings.SettingKey<java.lang.Integer> WINDOW_HEIGHT;
+  public static final org.fogofwarlabs.sc4j.manifest.settings.SettingKey<java.lang.Integer> WINDOW_WIDTH;
+  public static final org.fogofwarlabs.sc4j.manifest.settings.SettingKey<java.lang.String> VSYNC;
+  public static final org.fogofwarlabs.sc4j.manifest.settings.SettingKey<java.lang.String> WINDOW_MODE;
+  public static final org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema SCHEMA;
+}
+
+public final class org.fogofwarlabs.sc4j.manifest.settings.EnumSetting<E extends java.lang.Enum<E>> extends org.fogofwarlabs.sc4j.manifest.settings.SettingDefinition<E> {
+  public E convert(java.lang.Object);
+  public java.lang.Object convert(java.lang.Object);
+  public java.lang.Object toJson(E);
+  public java.lang.Object toJson(java.lang.Object);
+  public java.util.List<E> getOptions();
+  public java.util.List<java.lang.String> getOptionNames();
+  public org.fogofwarlabs.sc4j.manifest.settings.EnumSetting(java.lang.String, org.fogofwarlabs.sc4j.manifest.text.LocalizedText, org.fogofwarlabs.sc4j.manifest.text.LocalizedText, boolean, E, org.fogofwarlabs.sc4j.manifest.text.LocalizedText, java.lang.Class<E>);
+  public org.fogofwarlabs.sc4j.manifest.settings.EnumSetting(java.lang.String, org.fogofwarlabs.sc4j.manifest.text.LocalizedText, org.fogofwarlabs.sc4j.manifest.text.LocalizedText, boolean, E, org.fogofwarlabs.sc4j.manifest.text.LocalizedText, java.lang.Class<E>, java.util.List<E>);
+  public org.fogofwarlabs.sc4j.manifest.settings.SettingType getType();
+  public static java.lang.String getOptionName(java.lang.Enum<?>);
+  public void check(E, org.fogofwarlabs.sc4j.manifest.validation.ValidationResult$Builder);
+  public void check(java.lang.Object, org.fogofwarlabs.sc4j.manifest.validation.ValidationResult$Builder);
+}
+
+public final class org.fogofwarlabs.sc4j.manifest.settings.FileSetting extends org.fogofwarlabs.sc4j.manifest.settings.SettingDefinition<java.nio.file.Path> {
+  public java.lang.Object convert(java.lang.Object);
+  public java.lang.Object toJson(java.lang.Object);
+  public java.lang.Object toJson(java.nio.file.Path);
+  public java.nio.file.Path convert(java.lang.Object);
   public java.util.List<java.lang.String> getExtensions();
   public org.fogofwarlabs.sc4j.manifest.settings.FileSetting(java.lang.String, org.fogofwarlabs.sc4j.manifest.text.LocalizedText, org.fogofwarlabs.sc4j.manifest.text.LocalizedText, boolean, java.nio.file.Path, org.fogofwarlabs.sc4j.manifest.text.LocalizedText, java.util.List<java.lang.String>);
   public org.fogofwarlabs.sc4j.manifest.settings.SettingType getType();
   public static java.lang.String normalizeExtension(java.lang.String);
+  public void check(java.lang.Object, org.fogofwarlabs.sc4j.manifest.validation.ValidationResult$Builder);
+  public void check(java.nio.file.Path, org.fogofwarlabs.sc4j.manifest.validation.ValidationResult$Builder);
 }
 
-public interface org.fogofwarlabs.sc4j.manifest.settings.InstallationRecords {
-  public abstract java.util.List<java.nio.file.Path> findUninstallLocations(java.lang.String);
-  public abstract java.util.List<java.nio.file.Path> getProgramDirectories();
-  public static final org.fogofwarlabs.sc4j.manifest.settings.InstallationRecords NONE;
-  public static org.fogofwarlabs.sc4j.manifest.settings.InstallationRecords system();
+public final class org.fogofwarlabs.sc4j.manifest.settings.IntegerPair {
+  public boolean equals(java.lang.Object);
+  public int getFirst();
+  public int getSecond();
+  public int hashCode();
+  public java.lang.String toString();
+  public org.fogofwarlabs.sc4j.manifest.settings.IntegerPair(int, int);
 }
 
-public final class org.fogofwarlabs.sc4j.manifest.settings.IntegerSetting extends org.fogofwarlabs.sc4j.manifest.settings.SettingDefinition {
+public final class org.fogofwarlabs.sc4j.manifest.settings.IntegerSetting extends org.fogofwarlabs.sc4j.manifest.settings.SettingDefinition<java.lang.Integer> {
+  public java.lang.Integer convert(java.lang.Object);
   public java.lang.Integer getMaximum();
   public java.lang.Integer getMinimum();
+  public java.lang.Object convert(java.lang.Object);
+  public java.lang.Object toJson(java.lang.Integer);
+  public java.lang.Object toJson(java.lang.Object);
   public org.fogofwarlabs.sc4j.manifest.settings.IntegerSetting(java.lang.String, org.fogofwarlabs.sc4j.manifest.text.LocalizedText, org.fogofwarlabs.sc4j.manifest.text.LocalizedText, boolean, java.lang.Integer, org.fogofwarlabs.sc4j.manifest.text.LocalizedText, java.lang.Integer, java.lang.Integer);
   public org.fogofwarlabs.sc4j.manifest.settings.SettingType getType();
+  public void check(java.lang.Integer, org.fogofwarlabs.sc4j.manifest.validation.ValidationResult$Builder);
+  public void check(java.lang.Object, org.fogofwarlabs.sc4j.manifest.validation.ValidationResult$Builder);
 }
 
-public abstract class org.fogofwarlabs.sc4j.manifest.settings.SettingDefinition {
+public final class org.fogofwarlabs.sc4j.manifest.settings.KeyBindingSetting extends org.fogofwarlabs.sc4j.manifest.settings.SettingDefinition<org.fogofwarlabs.sc4j.manifest.settings.KeyBindings> {
+  public boolean isSharingStrokes();
+  public java.lang.Object convert(java.lang.Object);
+  public java.lang.Object toJson(java.lang.Object);
+  public java.lang.Object toJson(org.fogofwarlabs.sc4j.manifest.settings.KeyBindings);
+  public java.util.List<java.lang.String> getActions();
+  public org.fogofwarlabs.sc4j.manifest.settings.KeyBindingSetting(java.lang.String, org.fogofwarlabs.sc4j.manifest.text.LocalizedText, org.fogofwarlabs.sc4j.manifest.text.LocalizedText, boolean, org.fogofwarlabs.sc4j.manifest.settings.KeyBindings, org.fogofwarlabs.sc4j.manifest.text.LocalizedText, java.util.List<java.lang.String>, boolean);
+  public org.fogofwarlabs.sc4j.manifest.settings.KeyBindings convert(java.lang.Object);
+  public org.fogofwarlabs.sc4j.manifest.settings.SettingType getType();
+  public void check(java.lang.Object, org.fogofwarlabs.sc4j.manifest.validation.ValidationResult$Builder);
+  public void check(org.fogofwarlabs.sc4j.manifest.settings.KeyBindings, org.fogofwarlabs.sc4j.manifest.validation.ValidationResult$Builder);
+}
+
+public final class org.fogofwarlabs.sc4j.manifest.settings.KeyBindings {
+  public boolean equals(java.lang.Object);
+  public int hashCode();
+  public java.lang.String toString();
+  public java.util.Map<java.lang.String, org.fogofwarlabs.sc4j.manifest.settings.KeyStroke> getBindings();
+  public org.fogofwarlabs.sc4j.manifest.settings.KeyBindings withBinding(java.lang.String, org.fogofwarlabs.sc4j.manifest.settings.KeyStroke);
+  public org.fogofwarlabs.sc4j.manifest.settings.KeyStroke find(java.lang.String);
+  public static final org.fogofwarlabs.sc4j.manifest.settings.KeyBindings EMPTY;
+  public static org.fogofwarlabs.sc4j.manifest.settings.KeyBindings of(java.util.Map<java.lang.String, org.fogofwarlabs.sc4j.manifest.settings.KeyStroke>);
+}
+
+public final class org.fogofwarlabs.sc4j.manifest.settings.KeyStroke {
+  public boolean equals(java.lang.Object);
+  public boolean isCharacter();
+  public int getCharacter();
+  public int getModifiers();
+  public int hashCode();
+  public java.lang.String findKeyName();
+  public java.lang.String toString();
+  public static final int ALT = 4;
+  public static final int CONTROL = 2;
+  public static final int NO_CHARACTER = -1;
+  public static final int SHIFT = 1;
+  public static final int SUPER = 8;
+  public static org.fogofwarlabs.sc4j.manifest.settings.KeyStroke of(java.lang.String, int);
+  public static org.fogofwarlabs.sc4j.manifest.settings.KeyStroke ofCharacter(int, int);
+  public static org.fogofwarlabs.sc4j.manifest.settings.KeyStroke parse(java.lang.String);
+}
+
+public final class org.fogofwarlabs.sc4j.manifest.settings.ListSetting<E> extends org.fogofwarlabs.sc4j.manifest.settings.SettingDefinition<java.util.List<E>> {
+  public int getMaximumCount();
+  public int getMinimumCount();
+  public java.lang.Object convert(java.lang.Object);
+  public java.lang.Object toJson(java.lang.Object);
+  public java.lang.Object toJson(java.util.List<E>);
+  public java.util.List<E> convert(java.lang.Object);
+  public org.fogofwarlabs.sc4j.manifest.settings.ListSetting(java.lang.String, org.fogofwarlabs.sc4j.manifest.text.LocalizedText, org.fogofwarlabs.sc4j.manifest.text.LocalizedText, boolean, java.util.List<E>, org.fogofwarlabs.sc4j.manifest.text.LocalizedText, org.fogofwarlabs.sc4j.manifest.settings.SettingDefinition<E>, int, int);
+  public org.fogofwarlabs.sc4j.manifest.settings.SettingDefinition<E> getElement();
+  public org.fogofwarlabs.sc4j.manifest.settings.SettingType getType();
+  public void check(java.lang.Object, org.fogofwarlabs.sc4j.manifest.validation.ValidationResult$Builder);
+  public void check(java.util.List<E>, org.fogofwarlabs.sc4j.manifest.validation.ValidationResult$Builder);
+}
+
+public final class org.fogofwarlabs.sc4j.manifest.settings.PairSetting extends org.fogofwarlabs.sc4j.manifest.settings.SettingDefinition<org.fogofwarlabs.sc4j.manifest.settings.IntegerPair> {
+  public char getSeparator();
+  public java.lang.Object convert(java.lang.Object);
+  public java.lang.Object toJson(java.lang.Object);
+  public java.lang.Object toJson(org.fogofwarlabs.sc4j.manifest.settings.IntegerPair);
+  public java.lang.String format(org.fogofwarlabs.sc4j.manifest.settings.IntegerPair);
+  public org.fogofwarlabs.sc4j.manifest.settings.IntegerPair convert(java.lang.Object);
+  public org.fogofwarlabs.sc4j.manifest.settings.IntegerPair getMaximum();
+  public org.fogofwarlabs.sc4j.manifest.settings.IntegerPair getMinimum();
+  public org.fogofwarlabs.sc4j.manifest.settings.IntegerPair parse(java.lang.String);
+  public org.fogofwarlabs.sc4j.manifest.settings.PairSetting(java.lang.String, org.fogofwarlabs.sc4j.manifest.text.LocalizedText, org.fogofwarlabs.sc4j.manifest.text.LocalizedText, boolean, org.fogofwarlabs.sc4j.manifest.settings.IntegerPair, org.fogofwarlabs.sc4j.manifest.text.LocalizedText, char, org.fogofwarlabs.sc4j.manifest.settings.IntegerPair, org.fogofwarlabs.sc4j.manifest.settings.IntegerPair);
+  public org.fogofwarlabs.sc4j.manifest.settings.SettingType getType();
+  public void check(java.lang.Object, org.fogofwarlabs.sc4j.manifest.validation.ValidationResult$Builder);
+  public void check(org.fogofwarlabs.sc4j.manifest.settings.IntegerPair, org.fogofwarlabs.sc4j.manifest.validation.ValidationResult$Builder);
+}
+
+public abstract class org.fogofwarlabs.sc4j.manifest.settings.SettingDefinition<T> {
+  public T cast(java.lang.Object);
+  public T getDefaultValue();
+  public T resolve(java.lang.Object);
+  public abstract T convert(java.lang.Object);
+  public abstract java.lang.Object toJson(T);
   public abstract org.fogofwarlabs.sc4j.manifest.settings.SettingType getType();
+  public abstract void check(T, org.fogofwarlabs.sc4j.manifest.validation.ValidationResult$Builder);
   public boolean isRequired();
   public final void validate(java.lang.Object, org.fogofwarlabs.sc4j.manifest.validation.ValidationResult$Builder);
-  public java.lang.Object getDefaultValue();
-  public java.lang.Object resolve(java.lang.Object);
-  public java.lang.String getKey();
+  public java.lang.String getName();
   public java.lang.String getSharedName();
+  public org.fogofwarlabs.sc4j.manifest.settings.SettingKey<T> getKey();
   public org.fogofwarlabs.sc4j.manifest.text.LocalizedText getDescription();
   public org.fogofwarlabs.sc4j.manifest.text.LocalizedText getLabel();
   public org.fogofwarlabs.sc4j.manifest.text.LocalizedText getMessage();
 }
 
+public final class org.fogofwarlabs.sc4j.manifest.settings.SettingKey<T> {
+  public boolean equals(java.lang.Object);
+  public int hashCode();
+  public java.lang.Class<?> getElementType();
+  public java.lang.Class<T> getValueType();
+  public java.lang.String getName();
+  public java.lang.String toString();
+  public static <E> org.fogofwarlabs.sc4j.manifest.settings.SettingKey<java.util.List<E>> ofList(java.lang.String, java.lang.Class<E>);
+  public static <T> org.fogofwarlabs.sc4j.manifest.settings.SettingKey<T> of(java.lang.String, java.lang.Class<T>);
+}
+
 public final class org.fogofwarlabs.sc4j.manifest.settings.SettingType extends java.lang.Enum<org.fogofwarlabs.sc4j.manifest.settings.SettingType> {
-  public java.lang.Object convert(java.lang.Object);
-  public java.lang.Object toJson(java.lang.Object);
+  public boolean isManifestType();
   public java.lang.String getExpectation();
   public java.lang.String getName();
   public static final org.fogofwarlabs.sc4j.manifest.settings.SettingType BOOLEAN;
   public static final org.fogofwarlabs.sc4j.manifest.settings.SettingType CHOICE;
+  public static final org.fogofwarlabs.sc4j.manifest.settings.SettingType DECIMAL;
+  public static final org.fogofwarlabs.sc4j.manifest.settings.SettingType DECIMAL_PAIR;
   public static final org.fogofwarlabs.sc4j.manifest.settings.SettingType DIRECTORY;
+  public static final org.fogofwarlabs.sc4j.manifest.settings.SettingType ENUM;
   public static final org.fogofwarlabs.sc4j.manifest.settings.SettingType FILE;
   public static final org.fogofwarlabs.sc4j.manifest.settings.SettingType INTEGER;
+  public static final org.fogofwarlabs.sc4j.manifest.settings.SettingType KEY_BINDINGS;
+  public static final org.fogofwarlabs.sc4j.manifest.settings.SettingType LIST;
+  public static final org.fogofwarlabs.sc4j.manifest.settings.SettingType PAIR;
   public static final org.fogofwarlabs.sc4j.manifest.settings.SettingType STRING;
   public static org.fogofwarlabs.sc4j.manifest.settings.SettingType fromName(java.lang.String);
   public static org.fogofwarlabs.sc4j.manifest.settings.SettingType valueOf(java.lang.String);
@@ -163,41 +348,98 @@ public final class org.fogofwarlabs.sc4j.manifest.settings.SettingType extends j
 }
 
 public final class org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema {
-  public java.util.List<org.fogofwarlabs.sc4j.manifest.settings.SettingDefinition> getDefinitions();
-  public org.fogofwarlabs.sc4j.manifest.settings.SettingDefinition findDefinition(java.lang.String);
+  public <T> org.fogofwarlabs.sc4j.manifest.settings.SettingDefinition<T> findDefinition(org.fogofwarlabs.sc4j.manifest.settings.SettingKey<T>);
+  public java.util.List<org.fogofwarlabs.sc4j.manifest.settings.SettingDefinition<?>> getDefinitions();
+  public org.fogofwarlabs.sc4j.manifest.settings.SettingDefinition<?> findDefinition(java.lang.String);
+  public org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema merge(org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema);
+  public org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema readDefaults(org.fogofwarlabs.sc4j.manifest.validation.JsonFieldReader);
+  public org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema withLocale(java.util.Locale);
   public org.fogofwarlabs.sc4j.manifest.validation.ValidationResult validate(java.util.Map<java.lang.String, ?>);
   public static final org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema EMPTY;
-  public static org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema of(java.util.List<org.fogofwarlabs.sc4j.manifest.settings.SettingDefinition>);
+  public static org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema of(java.util.List<? extends org.fogofwarlabs.sc4j.manifest.settings.SettingDefinition<?>>);
   public static org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema read(java.util.List<?>, java.lang.String, org.fogofwarlabs.sc4j.manifest.validation.ValidationResult$Builder);
 }
 
-public final class org.fogofwarlabs.sc4j.manifest.settings.StringSetting extends org.fogofwarlabs.sc4j.manifest.settings.SettingDefinition {
+public final class org.fogofwarlabs.sc4j.manifest.settings.StringSetting extends org.fogofwarlabs.sc4j.manifest.settings.SettingDefinition<java.lang.String> {
+  public java.lang.Object convert(java.lang.Object);
+  public java.lang.Object toJson(java.lang.Object);
+  public java.lang.Object toJson(java.lang.String);
+  public java.lang.String convert(java.lang.Object);
   public java.util.regex.Pattern getPattern();
   public org.fogofwarlabs.sc4j.manifest.settings.SettingType getType();
   public org.fogofwarlabs.sc4j.manifest.settings.StringSetting(java.lang.String, org.fogofwarlabs.sc4j.manifest.text.LocalizedText, org.fogofwarlabs.sc4j.manifest.text.LocalizedText, boolean, java.lang.String, org.fogofwarlabs.sc4j.manifest.text.LocalizedText, java.util.regex.Pattern);
+  public void check(java.lang.Object, org.fogofwarlabs.sc4j.manifest.validation.ValidationResult$Builder);
+  public void check(java.lang.String, org.fogofwarlabs.sc4j.manifest.validation.ValidationResult$Builder);
+}
+
+public final class org.fogofwarlabs.sc4j.manifest.settings.form.FormField {
+  public boolean isDefault();
+  public boolean isValid();
+  public boolean setInput(java.lang.Object);
+  public java.lang.Object getValue();
+  public java.lang.Object resolveValue();
+  public java.lang.Object toJson(java.lang.Object);
+  public java.lang.String getText();
+  public org.fogofwarlabs.sc4j.manifest.settings.SettingDefinition<?> getDefinition();
+  public org.fogofwarlabs.sc4j.manifest.settings.form.FormField(org.fogofwarlabs.sc4j.manifest.settings.SettingDefinition<?>, java.lang.Object);
+  public org.fogofwarlabs.sc4j.manifest.validation.ValidationProblem findProblem();
+  public org.fogofwarlabs.sc4j.manifest.validation.ValidationResult getResult();
+  public void validate();
+}
+
+public final class org.fogofwarlabs.sc4j.manifest.settings.form.SettingsForm {
+  public boolean isValid();
+  public int getInvalidCount();
+  public java.util.List<org.fogofwarlabs.sc4j.manifest.settings.form.FormField> getFields();
+  public java.util.Map<java.lang.String, java.lang.Object> toSavedValues();
+  public org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema getSchema();
+  public org.fogofwarlabs.sc4j.manifest.settings.form.FormField findField(java.lang.String);
+  public org.fogofwarlabs.sc4j.manifest.settings.form.FormField getField(org.fogofwarlabs.sc4j.manifest.settings.SettingKey<?>);
+  public static org.fogofwarlabs.sc4j.manifest.settings.form.SettingsForm create(org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema, java.util.Map<java.lang.String, ?>);
+  public static org.fogofwarlabs.sc4j.manifest.settings.form.SettingsForm create(org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema, java.util.Map<java.lang.String, ?>, java.util.Map<java.lang.String, org.fogofwarlabs.sc4j.manifest.settings.form.FormField>);
+  public static org.fogofwarlabs.sc4j.manifest.settings.form.SettingsForm create(org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues);
+  public static org.fogofwarlabs.sc4j.manifest.settings.form.SettingsForm create(org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues, java.util.List<org.fogofwarlabs.sc4j.manifest.settings.SettingKey<?>>);
+  public void applyTo(org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues);
+  public void resetToDefaults();
+  public void save(org.fogofwarlabs.sc4j.manifest.settings.value.SettingValueStore) throws java.io.IOException, org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
+  public void validate();
+}
+
+public final class org.fogofwarlabs.sc4j.manifest.settings.value.SettingArgumentsUtils {
+  public static java.util.List<java.lang.String> toArguments(org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema, java.util.Map<java.lang.String, ?>);
+  public static java.util.Map<java.lang.String, java.lang.Object> parse(org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema, java.util.List<java.lang.String>) throws org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
+  public static java.util.Map<java.lang.String, java.lang.Object> parse(org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema, java.util.Map<java.lang.String, java.lang.String>, java.util.List<java.lang.String>) throws org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
+  public static void checkAliases(org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema, java.util.Map<java.lang.String, java.lang.String>);
 }
 
 public final class org.fogofwarlabs.sc4j.manifest.settings.value.SettingValueStore {
   public java.util.Map<java.lang.String, java.lang.Object> read() throws java.io.IOException, org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
-  public java.util.Map<java.lang.String, java.lang.Object> resolve(org.fogofwarlabs.sc4j.manifest.settings.InstallationRecords) throws java.io.IOException, org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
+  public java.util.Map<java.lang.String, java.lang.Object> resolve(org.fogofwarlabs.sc4j.install.records.InstallationRecords) throws java.io.IOException, org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
+  public org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema getSchema();
   public org.fogofwarlabs.sc4j.manifest.settings.value.SettingValueStore(org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema, org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesFile, org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesFile);
   public org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesFile getModFile();
   public org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesFile getSharedFile();
-  public static org.fogofwarlabs.sc4j.manifest.settings.value.SettingValueStore of(org.fogofwarlabs.sc4j.manifest.install.InstallLayout, org.fogofwarlabs.sc4j.manifest.ModManifest);
   public void write(java.util.Map<java.lang.String, ?>) throws java.io.IOException, org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
+  public void write(org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema, java.util.Map<java.lang.String, ?>) throws java.io.IOException, org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
 }
 
 public final class org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues {
-  public boolean getBoolean(java.lang.String);
-  public boolean hasValue(java.lang.String);
-  public int getInteger(java.lang.String);
-  public java.lang.String getChoice(java.lang.String);
-  public java.lang.String getString(java.lang.String);
-  public java.nio.file.Path getDirectory(java.lang.String);
-  public java.nio.file.Path getFile(java.lang.String);
+  public <T> T find(org.fogofwarlabs.sc4j.manifest.settings.SettingKey<T>);
+  public <T> T get(org.fogofwarlabs.sc4j.manifest.settings.SettingKey<T>);
+  public <T> void set(org.fogofwarlabs.sc4j.manifest.settings.SettingKey<T>, T);
+  public boolean hasValue(org.fogofwarlabs.sc4j.manifest.settings.SettingKey<?>);
   public java.util.Map<java.lang.String, java.lang.Object> toSavedValues();
+  public long getChangeCount();
   public org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema getSchema();
+  public static org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues createEmpty();
+  public static org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues ofDefaults(org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema) throws org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
   public static org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues resolve(org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema, java.util.Map<java.lang.String, ?>) throws org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
+  public void addListener(org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues$Listener);
+  public void removeListener(org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues$Listener);
+}
+
+public interface org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues$Listener {
+  public abstract void onChanged(org.fogofwarlabs.sc4j.manifest.settings.SettingKey<?>);
 }
 
 public final class org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException extends java.lang.Exception {
@@ -231,6 +473,7 @@ public final class org.fogofwarlabs.sc4j.manifest.validation.JsonFieldReader {
   public java.lang.String readOptionalString(java.lang.String);
   public java.lang.String readRequiredString(java.lang.String);
   public java.util.List<?> readOptionalList(java.lang.String);
+  public java.util.List<java.lang.String> getNames();
   public java.util.List<java.lang.String> readOptionalStringList(java.lang.String);
   public java.util.List<org.fogofwarlabs.sc4j.manifest.text.LocalizedText> readOptionalLocalizedTextList(java.lang.String);
   public org.fogofwarlabs.sc4j.manifest.text.LocalizedText readOptionalLocalizedText(java.lang.String);
@@ -308,18 +551,7 @@ public final class org.fogofwarlabs.sc4j.manifest.version.EngineVersion {
   public int getMinor();
   public int hashCode();
   public java.lang.String toString();
-  public static final java.lang.String SC4J_VERSION;
   public static final org.fogofwarlabs.sc4j.manifest.version.EngineVersion CURRENT;
+  public static org.fogofwarlabs.sc4j.manifest.version.EngineVersion of(org.fogofwarlabs.sc4j.base.version.SemanticVersion);
   public static org.fogofwarlabs.sc4j.manifest.version.EngineVersion parse(java.lang.String);
-}
-
-public final class org.fogofwarlabs.sc4j.manifest.version.ModVersion {
-  public boolean equals(java.lang.Object);
-  public int getMajor();
-  public int getMinor();
-  public int getPatch();
-  public int hashCode();
-  public java.lang.String getPreRelease();
-  public java.lang.String toString();
-  public static org.fogofwarlabs.sc4j.manifest.version.ModVersion parse(java.lang.String);
 }

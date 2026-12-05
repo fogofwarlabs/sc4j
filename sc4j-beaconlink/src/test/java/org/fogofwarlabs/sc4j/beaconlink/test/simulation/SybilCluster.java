@@ -34,18 +34,22 @@ public final class SybilCluster {
         private final @NotNull PeerContact contact;
         private final @NotNull PeerCard card;
         private final @NotNull MessageEncoder encoder;
+
         private final @NotNull PeerContact forged;
 
         private @Nullable DatagramSink sink;
+
         private long nextRequestNumber;
 
         private Sybil(@NotNull IdentityKeyPair keyPair, long proofNonce, @NotNull InetSocketAddress address, @NotNull PeerContact forged) {
             this.contact = new PeerContact(keyPair.getPublicKey(), proofNonce, address);
             this.card    = new PeerCard(proofNonce, true, CoordinateReport.UNKNOWN);
             this.encoder = new MessageEncoder(keyPair, SybilCluster.this.network.getClock(), SybilCluster.this.network.getRandom().split());
-            this.forged  = forged;
 
-            this.sink              = null;
+            this.forged = forged;
+
+            this.sink = null;
+
             this.nextRequestNumber = 1L;
         }
 
@@ -93,6 +97,7 @@ public final class SybilCluster {
 
 
     private final @NotNull SimulatedNetwork network;
+
     private final @NotNull List<@NotNull Sybil> sybils;
     private final @NotNull Set<@NotNull IdentityKey> keys;
 
@@ -107,8 +112,9 @@ public final class SybilCluster {
      */
     public SybilCluster(@NotNull SimulatedNetwork network, int count, int first, int second, int difficulty) {
         this.network = network;
-        this.sybils  = new ArrayList<>(count);
-        this.keys    = new HashSet<>();
+
+        this.sybils = new ArrayList<>(count);
+        this.keys   = new HashSet<>();
 
         for (int index = 0; index < count; index++) {
             IdentityKeyPair keyPair = network.createKeyPair();

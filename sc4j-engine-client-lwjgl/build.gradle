@@ -1,0 +1,31 @@
+plugins {
+    id 'java-library'
+    id 'org.fogofwarlabs.sc4j.java'
+    id 'org.fogofwarlabs.sc4j.natives'
+}
+
+// The LWJGL platform of the engine client: the GLFW host with its windows, input, cursors and input method, the OpenGL graphics device
+// with its canvas, the OpenAL audio device, the Ogg Vorbis sound decoder (stb_vorbis) and the Windows extras (tick count, pointer speed, cursor
+// clip).
+tasks.withType(Test).configureEach {
+    // The OpenGL and GLFW checks open a hidden window; false turns them off. On macOS GLFW runs only on the process's first thread, which no
+    // test runs on, so they are off there.
+    systemProperty 'sc4j.render.smoke', OS == 'macos' ? 'false' : providers.gradleProperty('sc4j.render.smoke').getOrElse('false')
+}
+
+dependencies {
+    api project(':sc4j-engine-client')
+
+    implementation platform("org.lwjgl:lwjgl-bom:$LWJGL_VERSION")
+    implementation 'org.lwjgl:lwjgl'
+    implementation 'org.lwjgl:lwjgl-glfw'
+    implementation 'org.lwjgl:lwjgl-opengl'
+    implementation 'org.lwjgl:lwjgl-openal'
+    implementation 'org.lwjgl:lwjgl-stb'
+
+    nativeLibraries "org.lwjgl:lwjgl:$LWJGL_VERSION:$LWJGL_NATIVES"
+    nativeLibraries "org.lwjgl:lwjgl-glfw:$LWJGL_VERSION:$LWJGL_NATIVES"
+    nativeLibraries "org.lwjgl:lwjgl-opengl:$LWJGL_VERSION:$LWJGL_NATIVES"
+    nativeLibraries "org.lwjgl:lwjgl-openal:$LWJGL_VERSION:$LWJGL_NATIVES"
+    nativeLibraries "org.lwjgl:lwjgl-stb:$LWJGL_VERSION:$LWJGL_NATIVES"
+}

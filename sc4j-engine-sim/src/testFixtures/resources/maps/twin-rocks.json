@@ -3,23 +3,26 @@
   "version": 1,
   "name": "Twin Rocks",
   "tileset": "meadow",
-  "tileSize": 32,
-  "walkCellSize": 8,
-  "width": 48,
-  "height": 48,
+  "grid": {
+    "shape": "square",
+    "cellWidth": 32,
+    "cellHeight": 32,
+    "columns": 48,
+    "rows": 48,
+    "walkDivisions": 4
+  },
   "terrain": {
     "legend": {
       ".": {
-        "walkable": true,
+        "passable": ["sc4j:ground"],
         "buildable": true,
         "elevation": 0
       },
       ",": {
-        "walkable": true,
+        "passable": ["sc4j:ground"],
         "buildable": false
       },
       "#": {
-        "walkable": false,
         "buildable": false,
         "elevation": 1
       }
@@ -90,7 +93,7 @@
   ],
   "units": [
     {
-      "type": "scout",
+      "type": "test:scout",
       "slot": 3,
       "x": 400,
       "y": 144
@@ -98,29 +101,29 @@
   ],
   "resources": [
     {
-      "type": "gold mine",
-      "kind": "gold",
+      "type": "test:gold-mine",
+      "kind": "test:gold",
       "amount": 3000,
       "x": 128,
       "y": 48
     },
     {
-      "type": "gold mine",
-      "kind": "gold",
+      "type": "test:gold-mine",
+      "kind": "test:gold",
       "amount": 3000,
       "x": 1408,
       "y": 1488
     },
     {
-      "type": "gold mine",
-      "kind": "gold",
+      "type": "test:gold-mine",
+      "kind": "test:gold",
       "amount": 3000,
       "x": 288,
       "y": 48
     },
     {
-      "type": "gold mine",
-      "kind": "gold",
+      "type": "test:gold-mine",
+      "kind": "test:gold",
       "amount": 3000,
       "x": 1248,
       "y": 1488
@@ -141,7 +144,7 @@
       "players": "all",
       "conditions": [
         {
-          "type": "elapsed-frames",
+          "type": "elapsed-ticks",
           "amount": 1
         }
       ],

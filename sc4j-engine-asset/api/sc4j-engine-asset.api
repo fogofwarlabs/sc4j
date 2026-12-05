@@ -1,0 +1,274 @@
+public final class org.fogofwarlabs.sc4j.engine.resource.RawFile {
+  public byte[] getContents();
+  public int getLength();
+  public java.io.InputStream openStream();
+  public java.lang.String getLocation();
+  public java.lang.String getText();
+  public java.nio.ByteBuffer getContentBuffer();
+  public org.fogofwarlabs.sc4j.engine.resource.RawFile(java.lang.String, byte[]);
+  public static org.fogofwarlabs.sc4j.engine.resource.RawFile ofOwnedContents(java.lang.String, byte[]);
+}
+
+public interface org.fogofwarlabs.sc4j.engine.resource.ResourceFiles {
+  public abstract byte[] read(java.lang.String) throws java.io.IOException;
+  public abstract java.lang.String getLocation();
+}
+
+public final class org.fogofwarlabs.sc4j.engine.resource.ResourceKey {
+  public boolean equals(java.lang.Object);
+  public int hashCode();
+  public java.lang.String getName();
+  public java.lang.String toString();
+  public static final char SEGMENT_SEPARATOR = '/';
+  public static org.fogofwarlabs.sc4j.engine.resource.ResourceKey of(java.lang.String);
+}
+
+public interface org.fogofwarlabs.sc4j.engine.resource.ResourceLoader<T> {
+  public abstract T load(org.fogofwarlabs.sc4j.engine.resource.ResourceFiles, java.lang.String) throws java.io.IOException;
+}
+
+public final class org.fogofwarlabs.sc4j.engine.resource.ResourceNotFoundException extends java.io.IOException {
+  public org.fogofwarlabs.sc4j.engine.resource.ResourceKey getKey();
+  public org.fogofwarlabs.sc4j.engine.resource.ResourceType<?> getType();
+  public static org.fogofwarlabs.sc4j.engine.resource.ResourceNotFoundException create(org.fogofwarlabs.sc4j.engine.resource.ResourceType<?>, org.fogofwarlabs.sc4j.engine.resource.ResourceKey);
+}
+
+public interface org.fogofwarlabs.sc4j.engine.resource.ResourceProvider {
+  public abstract <T> T load(org.fogofwarlabs.sc4j.engine.resource.ResourceType<T>, org.fogofwarlabs.sc4j.engine.resource.ResourceKey) throws java.io.IOException;
+  public default boolean contains(org.fogofwarlabs.sc4j.engine.resource.ResourceType<?>, org.fogofwarlabs.sc4j.engine.resource.ResourceKey) throws java.io.IOException;
+}
+
+public final class org.fogofwarlabs.sc4j.engine.resource.ResourceType<T> {
+  public T cast(java.lang.Object);
+  public java.lang.Class<T> getModelClass();
+  public java.lang.String getName();
+  public java.lang.String toString();
+  public org.fogofwarlabs.sc4j.engine.resource.ResourceType(java.lang.String, java.lang.Class<T>);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.resource.ResourceTypes {
+  public static final org.fogofwarlabs.sc4j.engine.resource.ResourceType<org.fogofwarlabs.sc4j.engine.resource.RawFile> FILE;
+  public static final org.fogofwarlabs.sc4j.engine.resource.ResourceType<org.fogofwarlabs.sc4j.engine.resource.audio.SoundClip> SOUND;
+  public static final org.fogofwarlabs.sc4j.engine.resource.ResourceType<org.fogofwarlabs.sc4j.engine.resource.graphics.Palette> PALETTE;
+  public static final org.fogofwarlabs.sc4j.engine.resource.ResourceType<org.fogofwarlabs.sc4j.engine.resource.graphics.Picture> PICTURE;
+  public static final org.fogofwarlabs.sc4j.engine.resource.ResourceType<org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet> SPRITE_SHEET;
+  public static final org.fogofwarlabs.sc4j.engine.resource.ResourceType<org.fogofwarlabs.sc4j.engine.resource.graphics.TextureSheet> TEXTURE_SHEET;
+  public static final org.fogofwarlabs.sc4j.engine.resource.ResourceType<org.fogofwarlabs.sc4j.engine.resource.graphics.TileGraphics> TILE_GRAPHICS;
+  public static final org.fogofwarlabs.sc4j.engine.resource.ResourceType<org.fogofwarlabs.sc4j.engine.resource.graphics.TilesetLegend> TILESET_LEGEND;
+  public static final org.fogofwarlabs.sc4j.engine.resource.ResourceType<org.fogofwarlabs.sc4j.engine.resource.text.FontFace> FONT;
+  public static final org.fogofwarlabs.sc4j.engine.resource.ResourceType<org.fogofwarlabs.sc4j.engine.resource.text.StringTable> STRING_TABLE;
+}
+
+public final class org.fogofwarlabs.sc4j.engine.resource.audio.SoundClip {
+  public int getChannelCount();
+  public int getFrameCount();
+  public int getSampleRate();
+  public org.fogofwarlabs.sc4j.engine.resource.audio.SoundClip(int, int, short[]);
+  public short getSample(int);
+  public void copySamples(int, short[], int, int);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.resource.graphics.CompressedTexture {
+  public int getHeight();
+  public int getLevelCount();
+  public int getLevelSize(int);
+  public int getWidth();
+  public org.fogofwarlabs.sc4j.engine.resource.graphics.CompressedTexture(org.fogofwarlabs.sc4j.engine.resource.graphics.CompressionFormat, int, int, java.util.List<byte[]>);
+  public org.fogofwarlabs.sc4j.engine.resource.graphics.CompressionFormat getFormat();
+  public void copyLevel(int, java.nio.ByteBuffer);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.resource.graphics.CompressionFormat extends java.lang.Enum<org.fogofwarlabs.sc4j.engine.resource.graphics.CompressionFormat> {
+  public int getBlockSize();
+  public long getStoredSize(int, int);
+  public static final int BLOCK_DIMENSION = 4;
+  public static final org.fogofwarlabs.sc4j.engine.resource.graphics.CompressionFormat BC1;
+  public static final org.fogofwarlabs.sc4j.engine.resource.graphics.CompressionFormat BC2;
+  public static final org.fogofwarlabs.sc4j.engine.resource.graphics.CompressionFormat BC3;
+  public static final org.fogofwarlabs.sc4j.engine.resource.graphics.CompressionFormat BC7;
+  public static org.fogofwarlabs.sc4j.engine.resource.graphics.CompressionFormat valueOf(java.lang.String);
+  public static org.fogofwarlabs.sc4j.engine.resource.graphics.CompressionFormat[] values();
+}
+
+public final class org.fogofwarlabs.sc4j.engine.resource.graphics.Palette {
+  public int getColor(int);
+  public int getSize();
+  public int[] copyColors();
+  public org.fogofwarlabs.sc4j.engine.resource.graphics.Palette(int[]);
+  public static final int MAXIMUM_SIZE = 256;
+}
+
+public final class org.fogofwarlabs.sc4j.engine.resource.graphics.Picture {
+  public int getAnchorX();
+  public int getAnchorY();
+  public int getBorderBottom();
+  public int getBorderLeft();
+  public int getBorderRight();
+  public int getBorderTop();
+  public int getHeight();
+  public int getWidth();
+  public org.fogofwarlabs.sc4j.engine.resource.graphics.Picture(int, int, org.fogofwarlabs.sc4j.engine.resource.graphics.PixelLayer);
+  public org.fogofwarlabs.sc4j.engine.resource.graphics.Picture(int, int, org.fogofwarlabs.sc4j.engine.resource.graphics.PixelLayer, org.fogofwarlabs.sc4j.engine.resource.graphics.PixelLayer, int, int, int, int, int, int);
+  public org.fogofwarlabs.sc4j.engine.resource.graphics.PixelLayer getColor();
+  public org.fogofwarlabs.sc4j.engine.resource.graphics.PixelLayer getTeamMask();
+}
+
+public final class org.fogofwarlabs.sc4j.engine.resource.graphics.PixelFormat extends java.lang.Enum<org.fogofwarlabs.sc4j.engine.resource.graphics.PixelFormat> {
+  public boolean isByteStored();
+  public static final org.fogofwarlabs.sc4j.engine.resource.graphics.PixelFormat ALPHA_8;
+  public static final org.fogofwarlabs.sc4j.engine.resource.graphics.PixelFormat INDEXED_8;
+  public static final org.fogofwarlabs.sc4j.engine.resource.graphics.PixelFormat RGBA_8888;
+  public static org.fogofwarlabs.sc4j.engine.resource.graphics.PixelFormat valueOf(java.lang.String);
+  public static org.fogofwarlabs.sc4j.engine.resource.graphics.PixelFormat[] values();
+}
+
+public final class org.fogofwarlabs.sc4j.engine.resource.graphics.PixelLayer {
+  public int getLength();
+  public int getValue(int);
+  public org.fogofwarlabs.sc4j.engine.resource.graphics.PixelFormat getFormat();
+  public static org.fogofwarlabs.sc4j.engine.resource.graphics.PixelLayer ofAlpha(byte[]);
+  public static org.fogofwarlabs.sc4j.engine.resource.graphics.PixelLayer ofIndexed(byte[]);
+  public static org.fogofwarlabs.sc4j.engine.resource.graphics.PixelLayer ofRgba(int[]);
+  public void copyBytes(int, byte[], int, int);
+  public void copyValues(int, int[], int, int);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteFrame {
+  public int getHeight();
+  public int getPixelOffset();
+  public int getWidth();
+  public int getX();
+  public int getY();
+  public org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteFrame(int, int, int, int, int);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet {
+  public int getAnchorX();
+  public int getAnchorY();
+  public int getFrameCount();
+  public int getHeight();
+  public int getWidth();
+  public org.fogofwarlabs.sc4j.engine.resource.graphics.PixelLayer getColor();
+  public org.fogofwarlabs.sc4j.engine.resource.graphics.PixelLayer getShadow();
+  public org.fogofwarlabs.sc4j.engine.resource.graphics.PixelLayer getTeamMask();
+  public org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteFrame getFrame(int);
+  public org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet(int, int, int, int, java.util.List<org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteFrame>, org.fogofwarlabs.sc4j.engine.resource.graphics.PixelLayer, org.fogofwarlabs.sc4j.engine.resource.graphics.PixelLayer, org.fogofwarlabs.sc4j.engine.resource.graphics.PixelLayer);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.resource.graphics.TextureFrame {
+  public int getFlags();
+  public int getHeight();
+  public int getTextureX();
+  public int getTextureY();
+  public int getWidth();
+  public int getX();
+  public int getY();
+  public org.fogofwarlabs.sc4j.engine.resource.graphics.TextureFrame(int, int, int, int, int, int, int);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.resource.graphics.TextureSheet {
+  public int getFrameCount();
+  public int getHeight();
+  public int getUnitsPerTexel();
+  public int getWidth();
+  public java.util.Set<java.lang.String> getLayerNames();
+  public org.fogofwarlabs.sc4j.engine.resource.graphics.CompressedTexture findLayer(java.lang.String);
+  public org.fogofwarlabs.sc4j.engine.resource.graphics.TextureFrame getFrame(int);
+  public org.fogofwarlabs.sc4j.engine.resource.graphics.TextureSheet(int, int, int, java.util.List<org.fogofwarlabs.sc4j.engine.resource.graphics.TextureFrame>, java.util.Map<java.lang.String, org.fogofwarlabs.sc4j.engine.resource.graphics.CompressedTexture>);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.resource.graphics.TileGraphics {
+  public int getTileCount();
+  public int getTileHeight();
+  public int getTileOffset(int);
+  public int getTileWidth();
+  public org.fogofwarlabs.sc4j.engine.resource.graphics.PixelLayer getPixels();
+  public org.fogofwarlabs.sc4j.engine.resource.graphics.TileGraphics(int, int, org.fogofwarlabs.sc4j.engine.resource.graphics.TileShape, org.fogofwarlabs.sc4j.engine.resource.graphics.PixelLayer);
+  public org.fogofwarlabs.sc4j.engine.resource.graphics.TileShape getShape();
+}
+
+public final class org.fogofwarlabs.sc4j.engine.resource.graphics.TileShape extends java.lang.Enum<org.fogofwarlabs.sc4j.engine.resource.graphics.TileShape> {
+  public static final org.fogofwarlabs.sc4j.engine.resource.graphics.TileShape DIAMOND;
+  public static final org.fogofwarlabs.sc4j.engine.resource.graphics.TileShape SQUARE;
+  public static org.fogofwarlabs.sc4j.engine.resource.graphics.TileShape valueOf(java.lang.String);
+  public static org.fogofwarlabs.sc4j.engine.resource.graphics.TileShape[] values();
+}
+
+public final class org.fogofwarlabs.sc4j.engine.resource.graphics.TilesetLegend {
+  public boolean hasCode(char);
+  public int getTile(char, int);
+  public int getVariantCount(char);
+  public int selectTile(char, int, int);
+  public java.lang.String getCodes();
+  public org.fogofwarlabs.sc4j.engine.resource.graphics.TilesetLegend(java.util.Map<java.lang.Character, int[]>);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.resource.pack.PackAssets implements org.fogofwarlabs.sc4j.engine.resource.ResourceProvider,java.io.Closeable {
+  public <T> T load(org.fogofwarlabs.sc4j.engine.resource.ResourceType<T>, org.fogofwarlabs.sc4j.engine.resource.ResourceKey) throws java.io.IOException;
+  public <T> void addType(org.fogofwarlabs.sc4j.engine.resource.ResourceType<T>, java.lang.String, org.fogofwarlabs.sc4j.engine.resource.ResourceLoader<T>);
+  public boolean contains(org.fogofwarlabs.sc4j.engine.resource.ResourceType<?>, org.fogofwarlabs.sc4j.engine.resource.ResourceKey);
+  public java.lang.String findPath(org.fogofwarlabs.sc4j.engine.resource.ResourceType<?>, org.fogofwarlabs.sc4j.engine.resource.ResourceKey);
+  public java.util.List<org.fogofwarlabs.sc4j.engine.resource.ResourceKey> getKeys(org.fogofwarlabs.sc4j.engine.resource.ResourceType<?>);
+  public org.fogofwarlabs.sc4j.engine.resource.pack.PackManifest getManifest();
+  public org.fogofwarlabs.sc4j.engine.resource.pack.PackSource getSource();
+  public static final java.lang.String FILES = "files";
+  public static final java.lang.String FONTS = "fonts";
+  public static final java.lang.String PALETTES = "palettes";
+  public static final java.lang.String PICTURES = "pictures";
+  public static final java.lang.String SOUNDS = "sounds";
+  public static final java.lang.String SPRITE_SHEETS = "spriteSheets";
+  public static final java.lang.String STRING_TABLES = "stringTables";
+  public static final java.lang.String TILESETS = "tilesets";
+  public static org.fogofwarlabs.sc4j.engine.resource.pack.PackAssets open(java.nio.file.Path) throws java.io.IOException;
+  public static org.fogofwarlabs.sc4j.engine.resource.pack.PackAssets open(org.fogofwarlabs.sc4j.engine.resource.pack.PackSource) throws java.io.IOException;
+  public static org.fogofwarlabs.sc4j.engine.resource.pack.PackAssets openResources(java.lang.ClassLoader, java.lang.String) throws java.io.IOException;
+  public void close() throws java.io.IOException;
+}
+
+public final class org.fogofwarlabs.sc4j.engine.resource.pack.PackManifest {
+  public java.lang.String findPath(java.lang.String, org.fogofwarlabs.sc4j.engine.resource.ResourceKey);
+  public java.lang.String getContent();
+  public java.lang.String getNamespace();
+  public java.util.List<org.fogofwarlabs.sc4j.engine.resource.ResourceKey> getKeys(java.lang.String);
+  public static final int FORMAT = 1;
+  public static final java.lang.String FILE_NAME = "pack.json";
+  public static org.fogofwarlabs.sc4j.engine.resource.pack.PackManifest read(org.fogofwarlabs.sc4j.engine.resource.pack.PackSource) throws java.io.IOException;
+}
+
+public interface org.fogofwarlabs.sc4j.engine.resource.pack.PackSource extends org.fogofwarlabs.sc4j.engine.resource.ResourceFiles,java.io.Closeable {
+  public abstract byte[] read(java.lang.String) throws java.io.IOException;
+  public abstract java.lang.String getLocation();
+  public static java.lang.String checkPath(java.lang.String) throws java.io.IOException;
+  public static java.lang.String resolveSibling(java.lang.String, java.lang.String) throws java.io.IOException;
+  public static org.fogofwarlabs.sc4j.engine.resource.pack.PackSource open(java.nio.file.Path) throws java.io.IOException;
+  public static org.fogofwarlabs.sc4j.engine.resource.pack.PackSource openResources(java.lang.ClassLoader, java.lang.String) throws java.io.IOException;
+}
+
+public final class org.fogofwarlabs.sc4j.engine.resource.text.FontFace {
+  public int getImageHeight();
+  public int getImageWidth();
+  public int getLineHeight();
+  public java.util.List<org.fogofwarlabs.sc4j.engine.resource.text.FontGlyph> getGlyphs();
+  public org.fogofwarlabs.sc4j.engine.resource.graphics.PixelLayer getPixels();
+  public org.fogofwarlabs.sc4j.engine.resource.text.FontFace(int, int, org.fogofwarlabs.sc4j.engine.resource.graphics.PixelLayer, java.util.List<org.fogofwarlabs.sc4j.engine.resource.text.FontGlyph>);
+  public org.fogofwarlabs.sc4j.engine.resource.text.FontGlyph findGlyph(int);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.resource.text.FontGlyph {
+  public int getAdvance();
+  public int getCodePoint();
+  public int getHeight();
+  public int getImageX();
+  public int getImageY();
+  public int getOffsetX();
+  public int getOffsetY();
+  public int getWidth();
+  public org.fogofwarlabs.sc4j.engine.resource.text.FontGlyph(int, int, int, int, int, int, int, int);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.resource.text.StringTable {
+  public int getSize();
+  public java.lang.String get(int);
+  public java.util.List<java.lang.String> getStrings();
+  public org.fogofwarlabs.sc4j.engine.resource.text.StringTable(java.util.List<java.lang.String>);
+}

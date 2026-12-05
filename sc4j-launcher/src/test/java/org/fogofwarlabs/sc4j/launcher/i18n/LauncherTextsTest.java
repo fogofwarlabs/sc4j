@@ -10,6 +10,12 @@ import org.fogofwarlabs.sc4j.launcher.nodes.NodeEntryProblem;
 import org.fogofwarlabs.sc4j.launcher.nodes.NodePingStatus;
 import org.fogofwarlabs.sc4j.launcher.session.FriendState;
 import org.fogofwarlabs.sc4j.launcher.session.SessionFailure;
+import org.fogofwarlabs.sc4j.manifest.settings.DecimalPair;
+import org.fogofwarlabs.sc4j.manifest.settings.DecimalPairSetting;
+import org.fogofwarlabs.sc4j.manifest.settings.IntegerSetting;
+import org.fogofwarlabs.sc4j.manifest.settings.StringSetting;
+import org.fogofwarlabs.sc4j.manifest.settings.form.FormField;
+import org.fogofwarlabs.sc4j.manifest.text.LocalizedText;
 import org.fogofwarlabs.sc4j.manifest.validation.ProblemCode;
 import org.fogofwarlabs.sc4j.manifest.validation.ValidationProblem;
 import org.jetbrains.annotations.NotNull;
@@ -25,9 +31,9 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Tests the launcher texts: every language has every text with the same {@code {index}} placeholders, every brace of a text belongs to a
- * placeholder, and problems (also those of the node list) and the states of the account's session and friends are described in the display
- * language.
+ * Tests the launcher texts: every language has every text with the same {@code {index}} placeholders, every brace of a text belongs to a placeholder,
+ * and problems (also those of the node list and of the settings form) and the states of the account's session and friends are described in the
+ * display language.
  */
 final class LauncherTextsTest {
     private static final @NotNull String BASE_BUNDLE = "messages.properties";
@@ -222,6 +228,37 @@ final class LauncherTextsTest {
 
         Assertions.assertEquals("1 mod", texts.formatCount("status.mods", 1));
         Assertions.assertEquals("3 mods", texts.formatCount("status.mods", 3));
+    }
+
+    @Test
+    void setting_problems_name_the_setting_message_or_the_generic_expectation() {
+        LauncherTexts english = LauncherTexts.of(UiLanguage.ENGLISH);
+        LauncherTexts korean = LauncherTexts.of(UiLanguage.KOREAN);
+        IntegerSetting frames = new IntegerSetting("frames", LocalizedText.of(Map.of("en", "Frame rate", "ko", "프레임")),
+                                                   null, false, null, null, 30, 240);
+        DecimalPairSetting scale = new DecimalPairSetting("scale", LocalizedText.of(Map.of("en", "Scale")), null, false, null, null, 'x',
+                                                          new DecimalPair(0.5, 0.5), new DecimalPair(4, 4));
+        StringSetting player = new StringSetting("player", LocalizedText.of(Map.of("en", "Player name")), null, true, null,
+                                                 LocalizedText.of(Map.of("en", "Use letters only.", "ko", "영문자만 쓰세요.")),
+                                                 Pattern.compile("[A-Za-z]+"));
+        FormField frameField = new FormField(frames, 500L);
+        FormField scaleField = new FormField(scale, "8x1");
+        FormField playerField = new FormField(player, "Player1");
+
+        Assertions.assertEquals("Frame rate: range 30 .. 240.", english.describeSettingProblem(requireProblem(frameField), frames));
+        Assertions.assertEquals("프레임: 범위 30 .. 240.", korean.describeSettingProblem(requireProblem(frameField), frames));
+        Assertions.assertEquals("Scale: range 0.5x0.5 .. 4.0x4.0.", english.describeSettingProblem(requireProblem(scaleField), scale));
+        Assertions.assertFalse(scaleField.setInput("1.5x"));
+        Assertions.assertEquals("Scale: wrong type.", english.describeSettingProblem(requireProblem(scaleField), scale));
+        Assertions.assertEquals("영문자만 쓰세요.", korean.describeSettingProblem(requireProblem(playerField), player));
+    }
+
+    private static @NotNull ValidationProblem requireProblem(@NotNull FormField field) {
+        ValidationProblem problem = field.findProblem();
+
+        Assertions.assertNotNull(problem, field.getDefinition().getName());
+
+        return problem;
     }
 
     private static @NotNull Set<@NotNull Integer> listArguments(@NotNull String text) {

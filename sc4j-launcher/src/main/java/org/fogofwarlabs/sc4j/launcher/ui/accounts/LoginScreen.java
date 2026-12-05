@@ -8,11 +8,11 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import org.fogofwarlabs.sc4j.base.io.AtomicFileUtils;
+import org.fogofwarlabs.sc4j.beaconlink.api.LinkPlayer;
 import org.fogofwarlabs.sc4j.beaconlink.peer.account.*;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.identity.IdentityKeyPair;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.identity.PlayerNameUtils;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.identity.PlayerStamp;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.LinkPlayer;
 import org.fogofwarlabs.sc4j.launcher.i18n.LauncherTexts;
 import org.fogofwarlabs.sc4j.launcher.ui.*;
 import org.jetbrains.annotations.NotNull;
@@ -81,18 +81,23 @@ public final class LoginScreen {
     private final @NotNull AccountStore store;
     private final @NotNull LauncherTexts texts;
     private final @NotNull Actions actions;
+
     private final @NotNull SecureRandom random;
     private final @NotNull DateTimeFormatter dateFormat;
 
     private final @NotNull ListView<Account> list;
+
     private final @NotNull VBox notices;
+
     private final @NotNull VBox detailBody;
     private final @NotNull Button exportButton;
     private final @NotNull Button deleteButton;
     private final @NotNull Button logInButton;
+
     private final @NotNull StackPane root;
 
     private final @NotNull Set<@NotNull String> inUse;
+
     private @Nullable ModalDialog dialog;
 
     /**
@@ -103,33 +108,33 @@ public final class LoginScreen {
      * @param actions receives the login and the file questions
      */
     public LoginScreen(@NotNull AccountStore store, @NotNull LauncherTexts texts, @NotNull Actions actions) {
-        Button create = ComponentUtils.createSmallButton(texts.get("accounts.new"), ButtonRole.SECONDARY);
-        Button importButton = ComponentUtils.createSmallButton(texts.get("accounts.import"), ButtonRole.SECONDARY);
-        VBox listPanel;
-        VBox detailPanel;
-        VBox detailColumn;
-        HBox content;
-        StackPane page;
+        Button create = ButtonUtils.createSmallButton(texts.get("accounts.new"), ButtonRole.SECONDARY);
+        Button importButton = ButtonUtils.createSmallButton(texts.get("accounts.import"), ButtonRole.SECONDARY);
 
-        this.store      = store;
-        this.texts      = texts;
-        this.actions    = actions;
+        this.store   = store;
+        this.texts   = texts;
+        this.actions = actions;
+
         this.random     = new SecureRandom();
         this.dateFormat = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(texts.getLocale()).withZone(ZoneId.systemDefault());
 
-        this.list         = ComponentUtils.createListView(ListItemSize.REGULAR);
-        this.notices      = ComponentUtils.createColumn(Spacing.S);
-        this.detailBody   = ComponentUtils.createPanelBody();
-        this.exportButton = ComponentUtils.createButton(texts.get("accounts.export"), ButtonRole.SECONDARY);
-        this.deleteButton = ComponentUtils.createButton(texts.get("accounts.delete"), ButtonRole.DANGER);
-        this.logInButton  = ComponentUtils.createButton(texts.get("accounts.log.in"), ButtonRole.PRIMARY);
-        this.root         = new StackPane();
+        this.list = ListViewUtils.createListView(ListItemSize.REGULAR);
 
-        this.inUse  = new HashSet<>();
+        this.notices = LayoutUtils.createColumn(Spacing.S);
+
+        this.detailBody   = PanelUtils.createPanelBody();
+        this.exportButton = ButtonUtils.createButton(texts.get("accounts.export"), ButtonRole.SECONDARY);
+        this.deleteButton = ButtonUtils.createButton(texts.get("accounts.delete"), ButtonRole.DANGER);
+        this.logInButton  = ButtonUtils.createButton(texts.get("accounts.log.in"), ButtonRole.PRIMARY);
+
+        this.root = new StackPane();
+
+        this.inUse = new HashSet<>();
+
         this.dialog = null;
 
         this.list.setCellFactory(view -> new ListItemCell<>(this::createAccountItem));
-        this.list.setPlaceholder(ComponentUtils.createParagraph(texts.get("accounts.empty"), "text-caption"));
+        this.list.setPlaceholder(LabelUtils.createParagraph(texts.get("accounts.empty"), "text-caption"));
         this.list.getSelectionModel().selectedItemProperty().addListener((observable, previous, current) -> this.showDetail(current));
         this.list.setOnMouseClicked(event -> {
             Account selected = this.list.getSelectionModel().getSelectedItem();
@@ -146,25 +151,31 @@ public final class LoginScreen {
         this.deleteButton.setOnAction(event -> this.withSelection(this::openDelete));
         this.logInButton.setOnAction(event -> this.withSelection(this::logIn));
 
-        listPanel = ComponentUtils.createPanelWithFooter(texts.get("accounts.title"), ComponentUtils.createFlushPanelBody(this.list),
-                                                         ComponentUtils.createPanelFooter(create, ComponentUtils.createGrowingSpacer(), importButton));
-        ComponentUtils.setColumnWidth(listPanel, ColumnWidth.WIDE);
+        VBox listPanel = PanelUtils.createPanelWithFooter(texts.get("accounts.title"), PanelUtils.createFlushPanelBody(this.list),
+                                                          PanelUtils.createPanelFooter(create, LayoutUtils.createGrowingSpacer(), importButton));
 
-        detailPanel = ComponentUtils.createPanelWithFooter(texts.get("accounts.detail"), this.detailBody,
-                                                           ComponentUtils.createPanelFooter(this.exportButton, this.deleteButton, ComponentUtils.createGrowingSpacer(),
-                                                                                            this.logInButton));
-        ComponentUtils.fillHeight(detailPanel);
+        ColumnWidth.WIDE.applyTo(listPanel);
+
+        VBox detailPanel = PanelUtils.createPanelWithFooter(texts.get("accounts.detail"), this.detailBody,
+                                                            PanelUtils.createPanelFooter(this.exportButton, this.deleteButton,
+                                                                                         LayoutUtils.createGrowingSpacer(), this.logInButton));
+
+        LayoutUtils.fillHeight(detailPanel);
         VBox.setVgrow(detailPanel, Priority.ALWAYS);
 
-        detailColumn = ComponentUtils.createColumn(Spacing.M, this.notices, detailPanel);
+        VBox detailColumn = LayoutUtils.createColumn(Spacing.M, this.notices, detailPanel);
+
         this.notices.setVisible(false);
         this.notices.setManaged(false);
         HBox.setHgrow(detailColumn, Priority.ALWAYS);
 
-        content = ComponentUtils.createRow(Spacing.L, listPanel, detailColumn);
+        HBox content = LayoutUtils.createRow(Spacing.L, listPanel, detailColumn);
+
         content.setAlignment(Pos.TOP_LEFT);
         content.setMaxSize(CONTENT_WIDTH, CONTENT_HEIGHT);
-        page = new StackPane(content);
+
+        StackPane page = new StackPane(content);
+
         page.getStyleClass().add(LauncherShell.CONTENT_MARGIN_STYLE_CLASS);
         this.root.getChildren().add(page);
 
@@ -194,12 +205,12 @@ public final class LoginScreen {
     public void openNewAccount() {
         ModalDialog shown = new ModalDialog(this.texts.get("accounts.new.title"));
         TextField name = new TextField();
-        Button cancel = ComponentUtils.createButton(this.texts.get("accounts.cancel"), ButtonRole.SECONDARY);
-        Button create = ComponentUtils.createButton(this.texts.get("accounts.create"), ButtonRole.PRIMARY);
+        Button cancel = ButtonUtils.createButton(this.texts.get("accounts.cancel"), ButtonRole.SECONDARY);
+        Button create = ButtonUtils.createButton(this.texts.get("accounts.create"), ButtonRole.PRIMARY);
         AtomicBoolean cancelled = new AtomicBoolean(false);
 
-        shown.addContent(ComponentUtils.createField(this.texts.get("accounts.name"), name),
-                         ComponentUtils.createParagraph(this.texts.get("accounts.name.fixed"), "text-caption"));
+        shown.addContent(LayoutUtils.createField(this.texts.get("accounts.name"), name),
+                         LabelUtils.createParagraph(this.texts.get("accounts.name.fixed"), "text-caption"));
         shown.setButtons(cancel, create);
         cancel.setOnAction(event -> {
             cancelled.set(true);
@@ -272,16 +283,16 @@ public final class LoginScreen {
     private void openImport(byte @NotNull [] contents, @Nullable AccountBackup plain) {
         ModalDialog shown = new ModalDialog(this.texts.get("accounts.import.title"));
         PasswordField password = new PasswordField();
-        Button cancel = ComponentUtils.createButton(this.texts.get("accounts.cancel"), ButtonRole.SECONDARY);
-        Button importButton = ComponentUtils.createButton(this.texts.get("accounts.import"), ButtonRole.PRIMARY);
+        Button cancel = ButtonUtils.createButton(this.texts.get("accounts.cancel"), ButtonRole.SECONDARY);
+        Button importButton = ButtonUtils.createButton(this.texts.get("accounts.import"), ButtonRole.PRIMARY);
         AtomicBoolean cancelled = new AtomicBoolean(false);
 
         if (plain == null) {
-            shown.addContent(ComponentUtils.createField(this.texts.get("accounts.password"), password));
+            shown.addContent(LayoutUtils.createField(this.texts.get("accounts.password"), password));
         } else {
             LinkPlayer player = LinkPlayer.of(plain.getKeyPair().getPublicKey().getBytes());
 
-            shown.addContent(ComponentUtils.createLabel(player.formatTaggedName(plain.getName()), "text-subtitle"));
+            shown.addContent(LabelUtils.createLabel(player.formatTaggedName(plain.getName()), "text-subtitle"));
         }
 
         shown.setButtons(cancel, importButton);
@@ -329,13 +340,13 @@ public final class LoginScreen {
         ModalDialog shown = new ModalDialog(this.texts.get("accounts.export.title"));
         PasswordField password = new PasswordField();
         PasswordField repeated = new PasswordField();
-        Button cancel = ComponentUtils.createButton(this.texts.get("accounts.cancel"), ButtonRole.SECONDARY);
-        Button export = ComponentUtils.createButton(this.texts.get("accounts.export"), ButtonRole.PRIMARY);
+        Button cancel = ButtonUtils.createButton(this.texts.get("accounts.cancel"), ButtonRole.SECONDARY);
+        Button export = ButtonUtils.createButton(this.texts.get("accounts.export"), ButtonRole.PRIMARY);
         AtomicBoolean cancelled = new AtomicBoolean(false);
 
-        shown.addContent(ComponentUtils.createLabel(account.getTaggedName(), "text-subtitle"),
-                         ComponentUtils.createField(this.texts.get("accounts.password.optional"), password),
-                         ComponentUtils.createField(this.texts.get("accounts.password.repeat"), repeated));
+        shown.addContent(LabelUtils.createLabel(account.getTaggedName(), "text-subtitle"),
+                         LayoutUtils.createField(this.texts.get("accounts.password.optional"), password),
+                         LayoutUtils.createField(this.texts.get("accounts.password.repeat"), repeated));
         shown.setButtons(cancel, export);
         cancel.setOnAction(event -> {
             cancelled.set(true);
@@ -385,10 +396,10 @@ public final class LoginScreen {
 
     private void openDelete(@NotNull Account account) {
         ModalDialog shown = new ModalDialog(this.texts.get("accounts.delete.title"));
-        Button cancel = ComponentUtils.createButton(this.texts.get("accounts.cancel"), ButtonRole.SECONDARY);
-        Button delete = ComponentUtils.createButton(this.texts.get("accounts.delete"), ButtonRole.DANGER);
+        Button cancel = ButtonUtils.createButton(this.texts.get("accounts.cancel"), ButtonRole.SECONDARY);
+        Button delete = ButtonUtils.createButton(this.texts.get("accounts.delete"), ButtonRole.DANGER);
 
-        shown.addContent(ComponentUtils.createParagraph(this.texts.format("accounts.delete.text", account.getTaggedName()), "text-body"));
+        shown.addContent(LabelUtils.createParagraph(this.texts.format("accounts.delete.text", account.getTaggedName()), "text-body"));
         shown.setButtons(cancel, delete);
         cancel.setOnAction(event -> this.closeDialog(shown));
         delete.setOnAction(event -> {
@@ -473,7 +484,7 @@ public final class LoginScreen {
 
     private void showDetail(@Nullable Account account) {
         if (account == null) {
-            this.detailBody.getChildren().setAll(ComponentUtils.createParagraph(this.texts.get("accounts.select"), "text-caption"));
+            this.detailBody.getChildren().setAll(LabelUtils.createParagraph(this.texts.get("accounts.select"), "text-caption"));
             this.exportButton.setDisable(true);
             this.deleteButton.setDisable(true);
             this.logInButton.setDisable(true);
@@ -482,15 +493,15 @@ public final class LoginScreen {
         }
 
         boolean inUse = this.inUse.contains(account.getId());
-        Label name = ComponentUtils.createLabel(account.getName(), "text-display");
-        Label tag = ComponentUtils.createLabel(LinkPlayer.of(account.getKey().getBytes()).getTagText(), "text-title", "text-muted");
-        HBox heading = ComponentUtils.createRow(Spacing.XS, name, tag);
+        Label name = LabelUtils.createLabel(account.getName(), "text-display");
+        Label tag = LabelUtils.createLabel(LinkPlayer.of(account.getKey().getBytes()).getTagText(), "text-title", "text-muted");
+        HBox heading = LayoutUtils.createRow(Spacing.XS, name, tag);
 
         heading.setAlignment(Pos.BASELINE_LEFT);
-        this.detailBody.getChildren().setAll(heading, ComponentUtils.createLabel(this.describeLastUse(account), "text-caption"));
+        this.detailBody.getChildren().setAll(heading, LabelUtils.createLabel(this.describeLastUse(account), "text-caption"));
 
         if (inUse) {
-            this.detailBody.getChildren().add(ComponentUtils.createNotice(Tone.WARNING, this.texts.get("accounts.in.use.notice")));
+            this.detailBody.getChildren().add(new Notice(Tone.WARNING, this.texts.get("accounts.in.use.notice")));
         }
 
         this.exportButton.setDisable(false);
@@ -504,11 +515,10 @@ public final class LoginScreen {
      */
     private @NotNull ListItem createAccountItem(@NotNull Account account) {
         boolean used = this.inUse.contains(account.getId());
-        ListItem item = new ListItem(account.getTaggedName()).setMarker(used ? Tone.WARNING : Tone.NEUTRAL)
-                                                             .addCaption(this.describeLastUse(account));
+        ListItem item = new ListItem(account.getTaggedName()).setMarker(used ? Tone.WARNING : Tone.NEUTRAL).addCaption(this.describeLastUse(account));
 
         if (used) {
-            item.setBadge(ComponentUtils.createBadge(this.texts.get("accounts.in.use"), Tone.WARNING));
+            item.setBadge(LabelUtils.createBadge(this.texts.get("accounts.in.use"), Tone.WARNING));
         }
 
         return item;
@@ -522,7 +532,7 @@ public final class LoginScreen {
     }
 
     private void showNotice(@NotNull Tone tone, @NotNull String text) {
-        this.notices.getChildren().setAll(ComponentUtils.createNotice(tone, text));
+        this.notices.getChildren().setAll(new Notice(tone, text));
         this.notices.setVisible(true);
         this.notices.setManaged(true);
     }

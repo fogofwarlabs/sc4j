@@ -1,108 +1,56 @@
 package org.fogofwarlabs.sc4j.manifest.version;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.version.Sc4jVersion;
+import org.fogofwarlabs.sc4j.base.version.SemanticVersion;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.io.IOException;
-import java.io.InputStream;
-import java.util.Properties;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
-
 /**
- * Represents an engine API version {@code major.minor}: the version a mod is built against (the manifest field
- * {@code engine}) or the version a runtime provides ({@link #CURRENT}).
+ * Represents an engine API version {@code major.minor}: the version a mod is built against (the manifest field {@code engine}) or the version a
+ * runtime provides ({@link #CURRENT}). Its numbers follow the {@link SemanticVersion} grammar.
  * <p>
- * A runtime supports a mod when both have the same major version and the mod requires no higher minor version than
- * the runtime provides ({@link #supports(EngineVersion)}).
+ * A runtime supports a mod ({@link #supports(EngineVersion)}) when both have the same major version and, at major version {@code 0}, where every
+ * minor version may break the API, the same minor version, or from {@code 1.0} on no higher minor version than the runtime provides.
  */
 public final class EngineVersion {
     /**
-     * The engine API version of this SC4J release: {@code major.minor} of the SC4J version that the build writes into this module. The
-     * launcher and the runtime check mods against it.
+     * The engine API version of this SC4J build: {@code major.minor} of {@link Sc4jVersion#CURRENT}. The launcher and the runtime check mods
+     * against it.
      */
-    public static final @NotNull EngineVersion CURRENT;
-    /**
-     * The SC4J version of this release, such as {@code 0.1.0-SNAPSHOT}: the version that the build writes into this module.
-     */
-    public static final @NotNull String SC4J_VERSION;
+    public static final @NotNull EngineVersion CURRENT = of(Sc4jVersion.CURRENT);
 
-    private static final @NotNull Pattern VERSION_PATTERN = Pattern.compile("(0|[1-9][0-9]{0,8})\\.(0|[1-9][0-9]{0,8})");
-    private static final @NotNull Pattern SC4J_VERSION_PATTERN = Pattern.compile("(0|[1-9][0-9]{0,8})\\.(0|[1-9][0-9]{0,8})\\.(0|[1-9][0-9]{0,8})" +
-                                                                                 "(?:-[0-9A-Za-z]+(?:\\.[0-9A-Za-z]+)*)?");
-    private static final int MAJOR_GROUP = 1;
-    private static final int MINOR_GROUP = 2;
+    private static final char SEPARATOR = '.';
     private static final int HASH_MULTIPLIER = 31;
-    private static final @NotNull String SC4J_VERSION_RESOURCE = "sc4j-version.properties";
-    private static final @NotNull String SC4J_VERSION_KEY = "version";
-
-    static {
-        SC4J_VERSION = readSc4jVersion();
-        CURRENT      = fromSc4jVersion(SC4J_VERSION);
-    }
+    private static final int UNSTABLE_MAJOR = 0;
 
     /**
-     * Creates a {@link EngineVersion} instance from its text form.
+     * Creates an {@link EngineVersion} instance from its text form.
      *
      * @param text the version text, such as {@code 1.0}
      * @return the created {@link EngineVersion} instance
-     * @throws IllegalArgumentException if the text is not {@code major.minor} with decimal numbers
+     * @throws IllegalArgumentException if the text is not {@code major.minor} with version numbers
      */
     public static @NotNull EngineVersion parse(@NotNull String text) {
-        Matcher matcher = VERSION_PATTERN.matcher(text);
+        int separator = text.indexOf(SEPARATOR);
+        String major = separator < 0 ? "" : text.substring(0, separator);
+        String minor = separator < 0 ? "" : text.substring(separator + 1);
 
-        if (!matcher.matches()) {
+        if (!SemanticVersion.isNumber(major) || !SemanticVersion.isNumber(minor)) {
             throw Exceptions.newIllegalArgumentException("Invalid engine version (expected major.minor): {0}", text);
         }
 
-        return new EngineVersion(Integer.parseInt(matcher.group(MAJOR_GROUP)), Integer.parseInt(matcher.group(MINOR_GROUP)));
+        return new EngineVersion(Integer.parseInt(major), Integer.parseInt(minor));
     }
 
     /**
-     * Creates the engine API version of an SC4J version: its major and minor version.
+     * Creates an {@link EngineVersion} instance of an SC4J version: its major and minor version.
      *
-     * @param sc4jVersion the SC4J version {@code major.minor.patch} with an optional pre-release label, such as {@code 0.1.0-SNAPSHOT}
+     * @param version the SC4J version, such as {@code 0.1.0-SNAPSHOT}
      * @return the created {@link EngineVersion} instance, such as {@code 0.1}
-     * @throws IllegalArgumentException if the text is not {@code major.minor.patch} with an optional pre-release label
      */
-    static @NotNull EngineVersion fromSc4jVersion(@NotNull String sc4jVersion) {
-        Matcher matcher = SC4J_VERSION_PATTERN.matcher(sc4jVersion);
-
-        if (!matcher.matches()) {
-            throw Exceptions.newIllegalArgumentException("Invalid SC4J version (expected major.minor.patch): {0}", sc4jVersion);
-        }
-
-        return new EngineVersion(Integer.parseInt(matcher.group(MAJOR_GROUP)), Integer.parseInt(matcher.group(MINOR_GROUP)));
-    }
-
-    /**
-     * Reads the SC4J version that the build writes into this module.
-     *
-     * @return the SC4J version, such as {@code 0.1.0-SNAPSHOT}
-     * @throws IllegalStateException if the resource is missing, unreadable or names no version
-     */
-    static @NotNull String readSc4jVersion() {
-        Properties properties = new Properties();
-
-        try (InputStream input = EngineVersion.class.getResourceAsStream(SC4J_VERSION_RESOURCE)) {
-            if (input == null) {
-                throw Exceptions.newIllegalStateException("Missing resource {0} of {1}", SC4J_VERSION_RESOURCE, EngineVersion.class.getName());
-            }
-
-            properties.load(input);
-        } catch (IOException exception) {
-            throw Exceptions.newIllegalStateException(exception, "Unreadable resource {0} of {1}", SC4J_VERSION_RESOURCE,
-                                                      EngineVersion.class.getName());
-        }
-
-        String version = properties.getProperty(SC4J_VERSION_KEY);
-
-        if (version == null) {
-            throw Exceptions.newIllegalStateException("The resource {0} names no {1}", SC4J_VERSION_RESOURCE, SC4J_VERSION_KEY);
-        }
-
-        return version;
+    public static @NotNull EngineVersion of(@NotNull SemanticVersion version) {
+        return new EngineVersion(version.getMajor(), version.getMinor());
     }
 
 
@@ -110,10 +58,10 @@ public final class EngineVersion {
     private final int minor;
 
     /**
-     * Creates a {@link EngineVersion} instance.
+     * Creates an {@link EngineVersion} instance.
      *
      * @param major the major version; a change breaks mods built for another major version
-     * @param minor the minor version; a change only adds to the API
+     * @param minor the minor version; from major version {@code 1} on a change only adds to the API
      */
     private EngineVersion(int major, int minor) {
         this.major = major;
@@ -135,13 +83,18 @@ public final class EngineVersion {
     }
 
     /**
-     * Checks whether a runtime of this version can run a mod built for a version.
+     * Checks whether a runtime of this version can run a mod built for a version: the major versions are equal and, at major version {@code 0},
+     * the minor versions are equal or, from {@code 1.0} on, the required minor version is not higher than this one.
      *
      * @param required the engine version the mod is built for
-     * @return {@code true} if the major versions are equal and the required minor version is not higher than this one, {@code false} otherwise
+     * @return {@code true} if a runtime of this version can run the mod, {@code false} otherwise
      */
     public boolean supports(@NotNull EngineVersion required) {
-        return this.major == required.major && required.minor <= this.minor;
+        if (this.major != required.major) {
+            return false;
+        }
+
+        return this.major == UNSTABLE_MAJOR ? required.minor == this.minor : required.minor <= this.minor;
     }
 
     /**

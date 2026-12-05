@@ -2,7 +2,9 @@ package org.fogofwarlabs.sc4j.engine.game.system;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
+import org.fogofwarlabs.sc4j.engine.map.MapModel;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -18,7 +20,7 @@ public final class SystemRegistry {
     private final @NotNull List<@NotNull SystemFactory<?>> factories;
 
     /**
-     * Creates an empty {@link SystemRegistry} instance.
+     * Creates a {@link SystemRegistry} instance without registrations.
      */
     public SystemRegistry() {
         this.keys      = new ArrayList<>();
@@ -82,17 +84,31 @@ public final class SystemRegistry {
     }
 
     /**
+     * Registers the factory of a system's default: appends the key unless it is registered, and keeps a registered factory as it is.
+     *
+     * @param <S>     the system type
+     * @param key     the key
+     * @param factory creates the default system
+     */
+    public <S extends GameSystem> void useDefault(@NotNull SystemKey<S> key, @NotNull SystemFactory<? extends S> factory) {
+        if (!this.contains(key)) {
+            this.use(key, factory);
+        }
+    }
+
+    /**
      * Creates every registered system for a new game, in registration order; each factory sees the systems created before it. The systems
      * are not attached yet.
      *
      * @param setup the game setup
+     * @param map   the map of the game, or {@code null} for none
      * @return the created systems
      * @throws IllegalStateException if a factory creates a system that is not of its key's type
      */
-    public @NotNull SystemSet createSystems(@NotNull GameSetup setup) {
+    public @NotNull SystemSet createSystems(@NotNull GameSetup setup, @Nullable MapModel map) {
         SystemKey<?>[] createdKeys = this.keys.toArray(new SystemKey<?>[0]);
         GameSystem[] systems = new GameSystem[createdKeys.length];
-        SystemCreationContext context = new SystemCreationContext(setup, createdKeys, systems, 0);
+        SystemCreationContext context = new SystemCreationContext(setup, map, createdKeys, systems, 0);
 
         for (int index = 0; index < createdKeys.length; index++) {
             GameSystem system = this.factories.get(index).create(context);

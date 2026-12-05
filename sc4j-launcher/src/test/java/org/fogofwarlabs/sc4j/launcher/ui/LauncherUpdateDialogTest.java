@@ -7,11 +7,12 @@ import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.ProgressBar;
 import javafx.scene.control.TextArea;
-import org.fogofwarlabs.sc4j.catalog.ReleaseVersion;
+import org.fogofwarlabs.sc4j.base.version.SemanticVersion;
 import org.fogofwarlabs.sc4j.catalog.github.ReleaseClient;
 import org.fogofwarlabs.sc4j.catalog.github.ReleaseProblem;
 import org.fogofwarlabs.sc4j.catalog.github.ReleaseRepository;
 import org.fogofwarlabs.sc4j.catalog.test.ReleaseServerScenario;
+import org.fogofwarlabs.sc4j.install.InstallLayout;
 import org.fogofwarlabs.sc4j.launcher.i18n.LauncherTexts;
 import org.fogofwarlabs.sc4j.launcher.i18n.UiLanguage;
 import org.fogofwarlabs.sc4j.launcher.release.ReleaseNotesUtils;
@@ -19,7 +20,6 @@ import org.fogofwarlabs.sc4j.launcher.update.LauncherRelease;
 import org.fogofwarlabs.sc4j.launcher.update.LauncherUpdater;
 import org.fogofwarlabs.sc4j.launcher.update.PackagePlatform;
 import org.fogofwarlabs.sc4j.launcher.update.PackageSwap;
-import org.fogofwarlabs.sc4j.manifest.install.InstallLayout;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
@@ -258,10 +258,11 @@ final class LauncherUpdateDialogTest {
 
     private static @NotNull LauncherRelease findUpdate(@NotNull LauncherUpdater updater) throws IOException {
         ReleaseRepository repository = ReleaseRepository.parse(REPOSITORY);
-        LauncherRelease release;
 
         Assertions.assertNotNull(repository);
-        release = updater.findUpdate(repository, ReleaseVersion.parse(RUNNING_VERSION));
+
+        LauncherRelease release = updater.findUpdate(repository, SemanticVersion.parseTag(RUNNING_VERSION));
+
         Assertions.assertNotNull(release);
 
         return release;

@@ -1,0 +1,14 @@
+plugins {
+    id 'java-library'
+    id 'org.fogofwarlabs.sc4j.java'
+}
+
+// The client side of the Beacon.Link community that the launcher and the community screens of the engine and the mods share: the channel
+// chat presenter (input prefix, slash commands, history, friends, blocks) and the community texts by translation key, with their catalog
+// (community.properties and its languages). No simulation and no client framework.
+dependencies {
+    api project(':sc4j-beaconlink-api')
+
+    // The Beacon.Link session and community part played by hand (RecordingBeaconLink, RecordingCommunitySession).
+    testImplementation testFixtures(project(':sc4j-beaconlink-api'))
+}

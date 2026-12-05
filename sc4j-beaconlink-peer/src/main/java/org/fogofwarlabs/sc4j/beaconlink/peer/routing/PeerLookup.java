@@ -113,11 +113,13 @@ final class PeerLookup {
 
 
     private final @NotNull PeerId target;
+
     private final int resultSize;
     private final int parallelism;
     private final int perNetwork;
     private final long requestTimeoutMillis;
     private final long deadlineMillis;
+
     private final @Nullable Consumer<@NotNull List<@NotNull PeerContact>> listener;
 
     private final @NotNull Map<@NotNull IdentityKey, @NotNull Query> queries;
@@ -138,13 +140,15 @@ final class PeerLookup {
                long deadlineMillis, @Nullable Consumer<@NotNull List<@NotNull PeerContact>> listener) {
         int disjointPathCount = Math.max(1, Math.min(pathCount, start.size()));
 
-        this.target               = target;
+        this.target = target;
+
         this.resultSize           = configuration.getBucketSize();
         this.parallelism          = configuration.getLookupParallelism();
         this.perNetwork           = configuration.getMaximumPerWideNetworkInLookup();
         this.requestTimeoutMillis = configuration.getLookupRequestTimeoutMillis();
         this.deadlineMillis       = deadlineMillis;
-        this.listener             = listener;
+
+        this.listener = listener;
 
         this.queries  = new HashMap<>();
         this.paths    = new ArrayList<>(disjointPathCount);

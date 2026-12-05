@@ -1,0 +1,339 @@
+public interface org.fogofwarlabs.sc4j.beaconlink.api.BeaconLink {
+  public abstract org.fogofwarlabs.sc4j.beaconlink.api.BeaconLinkSession open() throws java.io.IOException;
+  public abstract org.fogofwarlabs.sc4j.beaconlink.api.LinkAccount getAccount();
+  public static final java.lang.String GUEST_NAME = "Guest";
+}
+
+public interface org.fogofwarlabs.sc4j.beaconlink.api.BeaconLinkSession extends java.io.Closeable {
+  public abstract java.net.InetSocketAddress getObservedAddress();
+  public abstract java.util.List<org.fogofwarlabs.sc4j.beaconlink.api.LinkNode> getNodes();
+  public abstract org.fogofwarlabs.sc4j.beaconlink.api.HostedRoom publishRoom(org.fogofwarlabs.sc4j.net.discovery.RoomDescription, java.lang.String);
+  public abstract org.fogofwarlabs.sc4j.beaconlink.api.LinkConnectivity getConnectivity();
+  public abstract org.fogofwarlabs.sc4j.beaconlink.api.LinkFailure getFailure();
+  public abstract org.fogofwarlabs.sc4j.beaconlink.api.LinkOverlay getOverlay();
+  public abstract org.fogofwarlabs.sc4j.beaconlink.api.LinkParticipant getParticipant();
+  public abstract org.fogofwarlabs.sc4j.beaconlink.api.LinkRoomSearch searchRooms();
+  public abstract org.fogofwarlabs.sc4j.beaconlink.api.ParticipantChannel joinRoom(org.fogofwarlabs.sc4j.net.discovery.FoundRoom<org.fogofwarlabs.sc4j.beaconlink.api.LinkParticipant>, java.lang.String);
+  public abstract org.fogofwarlabs.sc4j.beaconlink.api.ParticipantChannel openChannel(org.fogofwarlabs.sc4j.beaconlink.api.LinkParticipant);
+  public abstract org.fogofwarlabs.sc4j.beaconlink.api.community.CommunitySession getCommunity();
+  public abstract void close();
+  public abstract void poll() throws java.io.IOException;
+  public abstract void signOutOtherDevices();
+  public default org.fogofwarlabs.sc4j.beaconlink.api.HostedRoom publishRoom(org.fogofwarlabs.sc4j.net.discovery.RoomDescription);
+  public default org.fogofwarlabs.sc4j.beaconlink.api.ParticipantChannel joinRoom(org.fogofwarlabs.sc4j.net.discovery.FoundRoom<org.fogofwarlabs.sc4j.beaconlink.api.LinkParticipant>);
+}
+
+public final class org.fogofwarlabs.sc4j.beaconlink.api.ChannelFailure extends java.lang.Enum<org.fogofwarlabs.sc4j.beaconlink.api.ChannelFailure> implements org.fogofwarlabs.sc4j.base.text.TranslatedText {
+  public java.lang.String get(java.util.Locale);
+  public java.lang.String getTranslationKey();
+  public static final org.fogofwarlabs.sc4j.beaconlink.api.ChannelFailure CLOSED_BY_PEER;
+  public static final org.fogofwarlabs.sc4j.beaconlink.api.ChannelFailure CONNECTION_LOST;
+  public static final org.fogofwarlabs.sc4j.beaconlink.api.ChannelFailure JOIN_REFUSED;
+  public static final org.fogofwarlabs.sc4j.beaconlink.api.ChannelFailure NO_ANSWER;
+  public static final org.fogofwarlabs.sc4j.beaconlink.api.ChannelFailure PAIR_CANNOT_CONNECT;
+  public static final org.fogofwarlabs.sc4j.beaconlink.api.ChannelFailure PEER_NOT_FOUND;
+  public static final org.fogofwarlabs.sc4j.beaconlink.api.ChannelFailure ROOM_NOT_FOUND;
+  public static org.fogofwarlabs.sc4j.beaconlink.api.ChannelFailure valueOf(java.lang.String);
+  public static org.fogofwarlabs.sc4j.beaconlink.api.ChannelFailure[] values();
+}
+
+public final class org.fogofwarlabs.sc4j.beaconlink.api.ChannelState extends java.lang.Enum<org.fogofwarlabs.sc4j.beaconlink.api.ChannelState> {
+  public static final org.fogofwarlabs.sc4j.beaconlink.api.ChannelState CLOSED;
+  public static final org.fogofwarlabs.sc4j.beaconlink.api.ChannelState CONNECTING;
+  public static final org.fogofwarlabs.sc4j.beaconlink.api.ChannelState OPEN;
+  public static org.fogofwarlabs.sc4j.beaconlink.api.ChannelState valueOf(java.lang.String);
+  public static org.fogofwarlabs.sc4j.beaconlink.api.ChannelState[] values();
+}
+
+public interface org.fogofwarlabs.sc4j.beaconlink.api.HostedRoom extends org.fogofwarlabs.sc4j.net.discovery.PublishedRoom {
+  public abstract org.fogofwarlabs.sc4j.beaconlink.api.HostedRoomState getState();
+  public abstract org.fogofwarlabs.sc4j.beaconlink.api.LinkFailure getFailure();
+  public abstract org.fogofwarlabs.sc4j.beaconlink.api.ParticipantChannel acceptChannel();
+  public abstract void update(org.fogofwarlabs.sc4j.net.discovery.RoomDescription);
+  public static final int MAXIMUM_NAME_LENGTH = 48;
+}
+
+public final class org.fogofwarlabs.sc4j.beaconlink.api.HostedRoomState extends java.lang.Enum<org.fogofwarlabs.sc4j.beaconlink.api.HostedRoomState> {
+  public static final org.fogofwarlabs.sc4j.beaconlink.api.HostedRoomState FAILED;
+  public static final org.fogofwarlabs.sc4j.beaconlink.api.HostedRoomState PUBLISHED;
+  public static final org.fogofwarlabs.sc4j.beaconlink.api.HostedRoomState PUBLISHING;
+  public static final org.fogofwarlabs.sc4j.beaconlink.api.HostedRoomState WITHDRAWN;
+  public static org.fogofwarlabs.sc4j.beaconlink.api.HostedRoomState valueOf(java.lang.String);
+  public static org.fogofwarlabs.sc4j.beaconlink.api.HostedRoomState[] values();
+}
+
+public final class org.fogofwarlabs.sc4j.beaconlink.api.LinkAccount {
+  public java.lang.String getId();
+  public java.lang.String getName();
+  public java.lang.String getTaggedName();
+  public org.fogofwarlabs.sc4j.beaconlink.api.LinkAccount(java.lang.String, java.lang.String, org.fogofwarlabs.sc4j.beaconlink.api.LinkPlayer);
+  public org.fogofwarlabs.sc4j.beaconlink.api.LinkPlayer getPlayer();
+}
+
+public interface org.fogofwarlabs.sc4j.beaconlink.api.LinkAdmission {
+  public abstract boolean admit(org.fogofwarlabs.sc4j.beaconlink.api.HostedRoom, org.fogofwarlabs.sc4j.beaconlink.api.ParticipantChannel);
+  public default void onAdmissionFailed(org.fogofwarlabs.sc4j.beaconlink.api.HostedRoom, org.fogofwarlabs.sc4j.beaconlink.api.ParticipantChannel, java.lang.RuntimeException);
+  public static final org.fogofwarlabs.sc4j.beaconlink.api.LinkAdmission ALL;
+}
+
+public final class org.fogofwarlabs.sc4j.beaconlink.api.LinkConnectivity extends java.lang.Enum<org.fogofwarlabs.sc4j.beaconlink.api.LinkConnectivity> {
+  public static final org.fogofwarlabs.sc4j.beaconlink.api.LinkConnectivity DIRECT;
+  public static final org.fogofwarlabs.sc4j.beaconlink.api.LinkConnectivity OPEN;
+  public static final org.fogofwarlabs.sc4j.beaconlink.api.LinkConnectivity RESTRICTED;
+  public static final org.fogofwarlabs.sc4j.beaconlink.api.LinkConnectivity UNKNOWN;
+  public static org.fogofwarlabs.sc4j.beaconlink.api.LinkConnectivity valueOf(java.lang.String);
+  public static org.fogofwarlabs.sc4j.beaconlink.api.LinkConnectivity[] values();
+}
+
+public final class org.fogofwarlabs.sc4j.beaconlink.api.LinkFailure extends java.lang.Enum<org.fogofwarlabs.sc4j.beaconlink.api.LinkFailure> implements org.fogofwarlabs.sc4j.base.text.TranslatedText {
+  public java.lang.String get(java.util.Locale);
+  public java.lang.String getTranslationKey();
+  public static final org.fogofwarlabs.sc4j.beaconlink.api.LinkFailure ALL_NODES_REFUSED;
+  public static final org.fogofwarlabs.sc4j.beaconlink.api.LinkFailure NO_NODES_CONFIGURED;
+  public static final org.fogofwarlabs.sc4j.beaconlink.api.LinkFailure NO_NODE_ANSWERED;
+  public static final org.fogofwarlabs.sc4j.beaconlink.api.LinkFailure ROOM_REFUSED;
+  public static final org.fogofwarlabs.sc4j.beaconlink.api.LinkFailure SIGNED_OUT;
+  public static final org.fogofwarlabs.sc4j.beaconlink.api.LinkFailure TOO_MANY_CONNECTIONS;
+  public static org.fogofwarlabs.sc4j.beaconlink.api.LinkFailure valueOf(java.lang.String);
+  public static org.fogofwarlabs.sc4j.beaconlink.api.LinkFailure[] values();
+}
+
+public final class org.fogofwarlabs.sc4j.beaconlink.api.LinkNetwork implements org.fogofwarlabs.sc4j.net.GameNetwork<org.fogofwarlabs.sc4j.beaconlink.api.LinkParticipant> {
+  public boolean isAuthenticated();
+  public int getMaximumDatagramLength();
+  public java.lang.Object getLocalAddress();
+  public org.fogofwarlabs.sc4j.beaconlink.api.BeaconLinkSession getSession();
+  public org.fogofwarlabs.sc4j.beaconlink.api.LinkNetwork(org.fogofwarlabs.sc4j.beaconlink.api.BeaconLinkSession);
+  public org.fogofwarlabs.sc4j.beaconlink.api.LinkParticipant getLocalAddress();
+  public org.fogofwarlabs.sc4j.net.AddressCodec<org.fogofwarlabs.sc4j.beaconlink.api.LinkParticipant> getAddressCodec();
+  public org.fogofwarlabs.sc4j.net.DatagramLink<org.fogofwarlabs.sc4j.beaconlink.api.LinkParticipant> openPort(int);
+  public org.fogofwarlabs.sc4j.net.PeerReachability<org.fogofwarlabs.sc4j.beaconlink.api.LinkParticipant> getReachability();
+  public static final int MAXIMUM_DATAGRAM_LENGTH = 1023;
+  public static final org.fogofwarlabs.sc4j.net.AddressCodec<org.fogofwarlabs.sc4j.beaconlink.api.LinkParticipant> ADDRESS_CODEC;
+  public void close();
+  public void poll() throws java.io.IOException;
+}
+
+public interface org.fogofwarlabs.sc4j.beaconlink.api.LinkNode {
+  public abstract java.lang.String getAddress();
+  public abstract java.net.InetSocketAddress getObservedAddress();
+  public abstract org.fogofwarlabs.sc4j.beaconlink.api.LinkNodeState getState();
+}
+
+public final class org.fogofwarlabs.sc4j.beaconlink.api.LinkNodeState extends java.lang.Enum<org.fogofwarlabs.sc4j.beaconlink.api.LinkNodeState> {
+  public static final org.fogofwarlabs.sc4j.beaconlink.api.LinkNodeState CONNECTING;
+  public static final org.fogofwarlabs.sc4j.beaconlink.api.LinkNodeState NOT_ANSWERING;
+  public static final org.fogofwarlabs.sc4j.beaconlink.api.LinkNodeState REFUSED;
+  public static final org.fogofwarlabs.sc4j.beaconlink.api.LinkNodeState REGISTERED;
+  public static final org.fogofwarlabs.sc4j.beaconlink.api.LinkNodeState SIGNED_OUT;
+  public static final org.fogofwarlabs.sc4j.beaconlink.api.LinkNodeState TOO_MANY_CONNECTIONS;
+  public static final org.fogofwarlabs.sc4j.beaconlink.api.LinkNodeState UNRESOLVED;
+  public static final org.fogofwarlabs.sc4j.beaconlink.api.LinkNodeState WRONG_KEY;
+  public static org.fogofwarlabs.sc4j.beaconlink.api.LinkNodeState valueOf(java.lang.String);
+  public static org.fogofwarlabs.sc4j.beaconlink.api.LinkNodeState[] values();
+}
+
+public interface org.fogofwarlabs.sc4j.beaconlink.api.LinkOverlay extends java.io.Closeable {
+  public abstract java.util.List<org.fogofwarlabs.sc4j.beaconlink.api.LinkParticipant> getParticipants();
+  public abstract org.fogofwarlabs.sc4j.beaconlink.api.LinkParticipant getParticipant();
+  public abstract org.fogofwarlabs.sc4j.beaconlink.api.ParticipantChannel addParticipant(org.fogofwarlabs.sc4j.beaconlink.api.LinkParticipant);
+  public abstract org.fogofwarlabs.sc4j.beaconlink.api.ParticipantChannel getChannel(org.fogofwarlabs.sc4j.beaconlink.api.LinkParticipant);
+  public abstract org.fogofwarlabs.sc4j.beaconlink.api.ParticipantChannel keepParticipant(org.fogofwarlabs.sc4j.beaconlink.api.LinkParticipant);
+  public abstract org.fogofwarlabs.sc4j.net.DatagramLink<org.fogofwarlabs.sc4j.beaconlink.api.LinkParticipant> openPort(int);
+  public abstract void close();
+  public abstract void releaseParticipant(org.fogofwarlabs.sc4j.beaconlink.api.LinkParticipant);
+  public abstract void removeParticipant(org.fogofwarlabs.sc4j.beaconlink.api.LinkParticipant);
+}
+
+public final class org.fogofwarlabs.sc4j.beaconlink.api.LinkParticipant {
+  public boolean equals(java.lang.Object);
+  public byte[] getBytes();
+  public int hashCode();
+  public java.lang.String toString();
+  public long getConnection();
+  public org.fogofwarlabs.sc4j.beaconlink.api.LinkPlayer getPlayer();
+  public static final int LENGTH = 40;
+  public static org.fogofwarlabs.sc4j.beaconlink.api.LinkParticipant of(byte[]);
+  public static org.fogofwarlabs.sc4j.beaconlink.api.LinkParticipant of(org.fogofwarlabs.sc4j.beaconlink.api.LinkPlayer, long);
+}
+
+public final class org.fogofwarlabs.sc4j.beaconlink.api.LinkPlayer {
+  public boolean equals(java.lang.Object);
+  public byte[] getKey();
+  public int hashCode();
+  public java.lang.String formatTaggedName(java.lang.String);
+  public java.lang.String getTag();
+  public java.lang.String getTagText();
+  public java.lang.String toString();
+  public static final char TAG_SEPARATOR = '#';
+  public static final int KEY_LENGTH = 32;
+  public static org.fogofwarlabs.sc4j.beaconlink.api.LinkPlayer of(byte[]);
+}
+
+public final class org.fogofwarlabs.sc4j.beaconlink.api.LinkRoomDirectory implements org.fogofwarlabs.sc4j.net.discovery.RoomDirectory<org.fogofwarlabs.sc4j.beaconlink.api.LinkParticipant> {
+  public org.fogofwarlabs.sc4j.beaconlink.api.HostedRoom publish(org.fogofwarlabs.sc4j.net.discovery.RoomDescription, java.lang.String);
+  public org.fogofwarlabs.sc4j.beaconlink.api.LinkRoomDirectory(org.fogofwarlabs.sc4j.beaconlink.api.LinkNetwork);
+  public org.fogofwarlabs.sc4j.beaconlink.api.LinkRoomDirectory(org.fogofwarlabs.sc4j.beaconlink.api.LinkNetwork, org.fogofwarlabs.sc4j.beaconlink.api.LinkAdmission);
+  public org.fogofwarlabs.sc4j.beaconlink.api.LinkRoomJoin join(org.fogofwarlabs.sc4j.net.discovery.FoundRoom<org.fogofwarlabs.sc4j.beaconlink.api.LinkParticipant>, java.lang.String);
+  public org.fogofwarlabs.sc4j.beaconlink.api.LinkRoomSearch search();
+  public org.fogofwarlabs.sc4j.net.discovery.PublishedRoom publish(org.fogofwarlabs.sc4j.net.discovery.RoomDescription, java.lang.String);
+  public org.fogofwarlabs.sc4j.net.discovery.RoomJoin join(org.fogofwarlabs.sc4j.net.discovery.FoundRoom, java.lang.String);
+  public org.fogofwarlabs.sc4j.net.discovery.RoomSearch search();
+  public void close();
+  public void poll();
+}
+
+public final class org.fogofwarlabs.sc4j.beaconlink.api.LinkRoomJoin implements org.fogofwarlabs.sc4j.net.discovery.RoomJoin<org.fogofwarlabs.sc4j.beaconlink.api.LinkParticipant> {
+  public java.lang.Object getHost();
+  public java.lang.String getPassword();
+  public org.fogofwarlabs.sc4j.beaconlink.api.ChannelFailure getFailure();
+  public org.fogofwarlabs.sc4j.beaconlink.api.ChannelState getState();
+  public org.fogofwarlabs.sc4j.beaconlink.api.LinkParticipant getHost();
+  public org.fogofwarlabs.sc4j.beaconlink.api.ParticipantChannel getChannel();
+  public org.fogofwarlabs.sc4j.net.discovery.JoinRefusal getRefusal();
+}
+
+public interface org.fogofwarlabs.sc4j.beaconlink.api.LinkRoomSearch extends org.fogofwarlabs.sc4j.net.discovery.RoomSearch<org.fogofwarlabs.sc4j.beaconlink.api.LinkParticipant> {
+  public abstract org.fogofwarlabs.sc4j.beaconlink.api.LinkFailure getFailure();
+  public default boolean isFailed();
+}
+
+public interface org.fogofwarlabs.sc4j.beaconlink.api.ParticipantChannel extends java.io.Closeable {
+  public abstract boolean isRelayed();
+  public abstract boolean send(java.nio.ByteBuffer);
+  public abstract int receive(java.nio.ByteBuffer);
+  public abstract long getDelayMillis();
+  public abstract org.fogofwarlabs.sc4j.beaconlink.api.ChannelFailure getFailure();
+  public abstract org.fogofwarlabs.sc4j.beaconlink.api.ChannelState getState();
+  public abstract org.fogofwarlabs.sc4j.beaconlink.api.LinkParticipant getPeer();
+  public abstract org.fogofwarlabs.sc4j.net.discovery.JoinRefusal getJoinRefusal();
+  public abstract void close();
+  public static final int MAXIMUM_PAYLOAD_LENGTH = 1024;
+  public static final int NO_DATAGRAM = -1;
+  public static final long UNKNOWN_DELAY = -1l;
+}
+
+public final class org.fogofwarlabs.sc4j.beaconlink.api.ParticipantIdentity {
+  public boolean isLauncher();
+  public java.lang.String describe();
+  public java.lang.String getId();
+  public java.lang.String toString();
+  public org.fogofwarlabs.sc4j.base.identity.SessionIdentity getSession();
+  public org.fogofwarlabs.sc4j.base.version.SemanticVersion getVersion();
+  public static boolean isLauncherId(java.lang.String);
+  public static org.fogofwarlabs.sc4j.beaconlink.api.ParticipantIdentity of(org.fogofwarlabs.sc4j.base.identity.SessionIdentity);
+  public static org.fogofwarlabs.sc4j.beaconlink.api.ParticipantIdentity ofLauncher(org.fogofwarlabs.sc4j.base.version.SemanticVersion);
+  public void write(java.io.DataOutput) throws java.io.IOException;
+}
+
+public final class org.fogofwarlabs.sc4j.beaconlink.api.community.ChannelSummary {
+  public int getMemberCount();
+  public java.lang.String getName();
+  public java.lang.String toString();
+  public org.fogofwarlabs.sc4j.beaconlink.api.community.ChannelSummary(java.lang.String, int);
+}
+
+public interface org.fogofwarlabs.sc4j.beaconlink.api.community.ChatChannel {
+  public abstract boolean emote(java.lang.String);
+  public abstract boolean isJoined();
+  public abstract boolean say(java.lang.String);
+  public abstract java.lang.String getName();
+  public abstract java.util.List<org.fogofwarlabs.sc4j.beaconlink.api.community.ChatLine> getLines();
+  public abstract java.util.List<org.fogofwarlabs.sc4j.beaconlink.api.community.PlayerPresence> getMembers();
+  public abstract void leave();
+  public static final int MAXIMUM_TEXT_LENGTH = 255;
+}
+
+public final class org.fogofwarlabs.sc4j.beaconlink.api.community.ChatLine {
+  public java.lang.String getAuthorName();
+  public java.lang.String getTaggedAuthorName();
+  public java.lang.String getText();
+  public java.lang.String toString();
+  public long getTimestampMillis();
+  public org.fogofwarlabs.sc4j.beaconlink.api.LinkPlayer getAuthor();
+  public org.fogofwarlabs.sc4j.beaconlink.api.community.ChatLine(org.fogofwarlabs.sc4j.beaconlink.api.LinkPlayer, java.lang.String, org.fogofwarlabs.sc4j.beaconlink.api.community.ChatLineKind, java.lang.String, long);
+  public org.fogofwarlabs.sc4j.beaconlink.api.community.ChatLineKind getKind();
+}
+
+public final class org.fogofwarlabs.sc4j.beaconlink.api.community.ChatLineKind extends java.lang.Enum<org.fogofwarlabs.sc4j.beaconlink.api.community.ChatLineKind> {
+  public static final org.fogofwarlabs.sc4j.beaconlink.api.community.ChatLineKind EMOTE;
+  public static final org.fogofwarlabs.sc4j.beaconlink.api.community.ChatLineKind SAY;
+  public static org.fogofwarlabs.sc4j.beaconlink.api.community.ChatLineKind valueOf(java.lang.String);
+  public static org.fogofwarlabs.sc4j.beaconlink.api.community.ChatLineKind[] values();
+}
+
+public interface org.fogofwarlabs.sc4j.beaconlink.api.community.CommunityListener {
+  public default void onChatLine(org.fogofwarlabs.sc4j.beaconlink.api.community.ChatChannel, org.fogofwarlabs.sc4j.beaconlink.api.community.ChatLine);
+  public default void onMembersChanged(org.fogofwarlabs.sc4j.beaconlink.api.community.ChatChannel);
+  public default void onWhisper(org.fogofwarlabs.sc4j.beaconlink.api.community.Whisper);
+  public default void onWhisperResult(org.fogofwarlabs.sc4j.beaconlink.api.community.Whisper, org.fogofwarlabs.sc4j.beaconlink.api.community.WhisperResult);
+}
+
+public interface org.fogofwarlabs.sc4j.beaconlink.api.community.CommunitySession {
+  public abstract boolean isIgnored(org.fogofwarlabs.sc4j.beaconlink.api.LinkPlayer);
+  public abstract java.util.List<org.fogofwarlabs.sc4j.beaconlink.api.LinkPlayer> getFriends();
+  public abstract java.util.List<org.fogofwarlabs.sc4j.beaconlink.api.LinkPlayer> getIgnored();
+  public abstract java.util.List<org.fogofwarlabs.sc4j.beaconlink.api.community.ChannelSummary> listChannels();
+  public abstract java.util.List<org.fogofwarlabs.sc4j.beaconlink.api.community.ChatChannel> getChannels();
+  public abstract org.fogofwarlabs.sc4j.beaconlink.api.community.ChatChannel joinChannel(java.lang.String);
+  public abstract org.fogofwarlabs.sc4j.beaconlink.api.community.PlayerPresence getPresence(org.fogofwarlabs.sc4j.beaconlink.api.LinkPlayer);
+  public abstract org.fogofwarlabs.sc4j.beaconlink.api.community.PlayerPresence getSelf();
+  public abstract org.fogofwarlabs.sc4j.beaconlink.api.community.Whisper whisper(org.fogofwarlabs.sc4j.beaconlink.api.LinkPlayer, java.lang.String);
+  public abstract void addFriend(org.fogofwarlabs.sc4j.beaconlink.api.LinkPlayer);
+  public abstract void addListener(org.fogofwarlabs.sc4j.beaconlink.api.community.CommunityListener);
+  public abstract void ignore(org.fogofwarlabs.sc4j.beaconlink.api.LinkPlayer);
+  public abstract void removeFriend(org.fogofwarlabs.sc4j.beaconlink.api.LinkPlayer);
+  public abstract void removeListener(org.fogofwarlabs.sc4j.beaconlink.api.community.CommunityListener);
+  public abstract void setAppearOffline(boolean);
+  public abstract void setAwayText(java.lang.String);
+  public abstract void setStatus(org.fogofwarlabs.sc4j.beaconlink.api.community.PlayerStatus);
+  public abstract void unignore(org.fogofwarlabs.sc4j.beaconlink.api.LinkPlayer);
+  public static final int MAXIMUM_AWAY_TEXT_LENGTH = 32;
+  public static final int MAXIMUM_CHANNELS = 4;
+  public static final int MAXIMUM_FRIENDS = 16;
+}
+
+public final class org.fogofwarlabs.sc4j.beaconlink.api.community.PlayerPresence {
+  public boolean canPlayTogether();
+  public boolean isInLauncher();
+  public int getDeviceCount();
+  public java.lang.String getAwayText();
+  public java.lang.String getChannel();
+  public java.lang.String getModId();
+  public java.lang.String getModVersion();
+  public java.lang.String getName();
+  public java.lang.String getTaggedName();
+  public java.lang.String toString();
+  public org.fogofwarlabs.sc4j.beaconlink.api.LinkPlayer getPlayer();
+  public org.fogofwarlabs.sc4j.beaconlink.api.community.PlayerPresence(org.fogofwarlabs.sc4j.beaconlink.api.LinkPlayer, java.lang.String, java.lang.String, java.lang.String, boolean, org.fogofwarlabs.sc4j.beaconlink.api.community.PlayerStatus, java.lang.String, java.lang.String, org.fogofwarlabs.sc4j.net.LatencyEstimate, int);
+  public org.fogofwarlabs.sc4j.beaconlink.api.community.PlayerPresence(org.fogofwarlabs.sc4j.beaconlink.api.LinkPlayer, java.lang.String, java.lang.String, java.lang.String, boolean, org.fogofwarlabs.sc4j.beaconlink.api.community.PlayerStatus, java.lang.String, org.fogofwarlabs.sc4j.net.LatencyEstimate);
+  public org.fogofwarlabs.sc4j.beaconlink.api.community.PlayerStatus getStatus();
+  public org.fogofwarlabs.sc4j.net.LatencyEstimate getLatencyEstimate();
+}
+
+public final class org.fogofwarlabs.sc4j.beaconlink.api.community.PlayerStatus extends java.lang.Enum<org.fogofwarlabs.sc4j.beaconlink.api.community.PlayerStatus> {
+  public static final org.fogofwarlabs.sc4j.beaconlink.api.community.PlayerStatus AVAILABLE;
+  public static final org.fogofwarlabs.sc4j.beaconlink.api.community.PlayerStatus AWAY;
+  public static final org.fogofwarlabs.sc4j.beaconlink.api.community.PlayerStatus IN_GAME;
+  public static final org.fogofwarlabs.sc4j.beaconlink.api.community.PlayerStatus IN_ROOM;
+  public static org.fogofwarlabs.sc4j.beaconlink.api.community.PlayerStatus valueOf(java.lang.String);
+  public static org.fogofwarlabs.sc4j.beaconlink.api.community.PlayerStatus[] values();
+}
+
+public final class org.fogofwarlabs.sc4j.beaconlink.api.community.Whisper {
+  public boolean isIncoming();
+  public java.lang.String getOtherName();
+  public java.lang.String getTaggedOtherName();
+  public java.lang.String getText();
+  public java.lang.String toString();
+  public long getTimestampMillis();
+  public org.fogofwarlabs.sc4j.beaconlink.api.LinkPlayer getOther();
+  public org.fogofwarlabs.sc4j.beaconlink.api.community.Whisper(org.fogofwarlabs.sc4j.beaconlink.api.LinkPlayer, java.lang.String, boolean, java.lang.String, long);
+}
+
+public final class org.fogofwarlabs.sc4j.beaconlink.api.community.WhisperResult extends java.lang.Enum<org.fogofwarlabs.sc4j.beaconlink.api.community.WhisperResult> {
+  public static final org.fogofwarlabs.sc4j.beaconlink.api.community.WhisperResult DELIVERED;
+  public static final org.fogofwarlabs.sc4j.beaconlink.api.community.WhisperResult NOT_ONLINE;
+  public static org.fogofwarlabs.sc4j.beaconlink.api.community.WhisperResult valueOf(java.lang.String);
+  public static org.fogofwarlabs.sc4j.beaconlink.api.community.WhisperResult[] values();
+}

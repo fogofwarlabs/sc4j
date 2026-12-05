@@ -29,11 +29,23 @@ final class PointerCaptureTest {
             this.events = events;
         }
 
+        /**
+         * Follows a pointer move while the drag runs.
+         *
+         * @param x the pointer column
+         * @param y the pointer row
+         */
         @Override
         public void move(float x, float y) {
             this.events.add(this.name + " move " + (int) x + " " + (int) y);
         }
 
+        /**
+         * Takes a button release while the drag runs and runs the drag's release action if the release ends the drag.
+         *
+         * @param event the button release
+         * @return {@code true} if the release ended the drag, {@code false} if the drag goes on
+         */
         @Override
         public boolean release(@NotNull InputEvent event) {
             this.events.add(this.name + " release " + event.getButton());
@@ -41,6 +53,9 @@ final class PointerCaptureTest {
             return event.getButton() == PointerButton.LEFT;
         }
 
+        /**
+         * Drops the drag without its release action.
+         */
         @Override
         public void cancel() {
             this.events.add(this.name + " cancel");

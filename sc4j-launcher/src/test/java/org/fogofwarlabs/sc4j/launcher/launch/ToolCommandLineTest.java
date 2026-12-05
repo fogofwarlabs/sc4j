@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.launcher.launch;
 
-import org.fogofwarlabs.sc4j.manifest.ModTool;
-import org.fogofwarlabs.sc4j.manifest.install.InstallLayout;
+import org.fogofwarlabs.sc4j.install.InstallLayout;
+import org.fogofwarlabs.sc4j.manifest.ModToolEntry;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -13,8 +13,8 @@ import java.nio.file.Path;
 import java.util.List;
 
 /**
- * Tests the command line of a mod tool: the runtime's Java program and JVM options, the install property, the class path of the runtime's
- * libraries and the mod jar, the tool's main class and arguments, and the program files the install lacks.
+ * Tests the command line of a mod tool: the runtime's Java program and launch arguments, the options of the mod's files, the tool's id and
+ * arguments, and the program files the install lacks.
  */
 final class ToolCommandLineTest {
     private static final @NotNull String LAUNCH_TEXT = """
@@ -25,7 +25,7 @@ final class ToolCommandLineTest {
                                                        ${APP_HOME}/lib/*
                                                        main.Main
                                                        """;
-    private static final @NotNull ModTool TOOL = new ModTool("script", "org.example.tool.ScriptTool");
+    private static final @NotNull ModToolEntry TOOL = new ModToolEntry("script", null);
 
     private static @NotNull Path writePrograms(@NotNull InstallLayout install, @NotNull Path javaHome, @NotNull String javaName) throws IOException {
         Path java = javaHome.resolve("bin").resolve(javaName);
@@ -40,25 +40,26 @@ final class ToolCommandLineTest {
     }
 
     @Test
-    void create_should_run_the_main_class_with_the_runtime_options_and_the_class_path_of_the_mod(@TempDir @NotNull Path directory) throws IOException {
+    void create_should_start_the_runtime_with_the_files_of_the_mod_and_the_tool(@TempDir @NotNull Path directory) throws IOException {
         Path root = directory.resolve("SC4J Install");
         InstallLayout install = InstallLayout.of(root);
         Path runtime = root.resolve("runtime");
+        Path userData = root.resolve("userdata");
         Path jar = root.resolve("mods").resolve("my-mod.jar");
         Path java = writePrograms(install, root.resolve("java"), "java.exe");
-        ToolCommandLine windows = ToolCommandLine.create(install, jar, TOOL, List.of("check", "my folder"), root.resolve("java"), true);
-        ToolCommandLine unix = ToolCommandLine.create(install, jar, TOOL, List.of(), root.resolve("java"), false);
+        ToolCommandLine commandLine = ToolCommandLine.create(install, "my-mod", jar, TOOL, List.of("check", "my folder"), root.resolve("java"), true);
 
         Assertions.assertEquals(List.of(java.toString(),
-                                        "-XX:-UsePerfData", "-Djava.io.tmpdir=" + runtime + "/.cache/tmp",
-                                        "-Dsc4j.install=" + root,
-                                        "-cp", runtime + "/lib/*;" + jar,
-                                        "org.example.tool.ScriptTool", "check", "my folder"),
-                                windows.getArguments());
-        Assertions.assertEquals(runtime + "/lib/*:" + jar, unix.getArguments().get(unix.getArguments().indexOf("-cp") + 1));
-        Assertions.assertEquals("org.example.tool.ScriptTool", unix.getArguments().getLast());
-        Assertions.assertNull(windows.getMissingProgram());
-        Assertions.assertEquals(Path.of(runtime + "/.cache/tmp"), windows.getTemporaryDirectory());
+                                        "-XX:-UsePerfData", "-Djava.io.tmpdir=" + runtime + "/.cache/tmp", "-cp", runtime + "/lib/*", "main.Main",
+                                        "--install", root.toString(),
+                                        "--mod", jar.toString(),
+                                        "--settings", userData.resolve("mods").resolve("my-mod").resolve("settings.json").toString(),
+                                        "--storage", userData.resolve("mods").resolve("my-mod").toString(),
+                                        "--log", userData.resolve("logs").resolve("my-mod").toString(),
+                                        "--tool", "script", "--", "check", "my folder"),
+                                commandLine.getArguments());
+        Assertions.assertNull(commandLine.getMissingProgram());
+        Assertions.assertEquals(Path.of(runtime + "/.cache/tmp"), commandLine.getTemporaryDirectory());
     }
 
     @Test
@@ -69,13 +70,10 @@ final class ToolCommandLineTest {
         Path java = writePrograms(install, javaHome, "java.exe");
         Path launchFile = install.getRuntimeDirectory().resolve("bin").resolve(RuntimeCommandLine.LAUNCH_FILE);
 
-        Files.writeString(launchFile, "-XX:-UsePerfData\nmain.Main\n");
-        Assertions.assertEquals(launchFile, ToolCommandLine.create(install, jar, TOOL, List.of(), javaHome, true).getMissingProgram(),
-                                "a launch file without a class path");
-        Assertions.assertEquals(List.of(java.toString(), "-Dsc4j.install=" + directory, "-cp", jar.toString(), "org.example.tool.ScriptTool"),
-                                ToolCommandLine.create(install, jar, TOOL, List.of(), javaHome, true).getArguments());
+        Files.delete(launchFile);
+        Assertions.assertEquals(launchFile, ToolCommandLine.create(install, "my-mod", jar, TOOL, List.of(), javaHome, true).getMissingProgram());
 
         Files.delete(java);
-        Assertions.assertEquals(java, ToolCommandLine.create(install, jar, TOOL, List.of(), javaHome, true).getMissingProgram());
+        Assertions.assertEquals(java, ToolCommandLine.create(install, "my-mod", jar, TOOL, List.of(), javaHome, true).getMissingProgram());
     }
 }

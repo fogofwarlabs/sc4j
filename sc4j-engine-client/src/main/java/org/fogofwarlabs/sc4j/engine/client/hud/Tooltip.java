@@ -1,8 +1,8 @@
 package org.fogofwarlabs.sc4j.engine.client.hud;
 
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
-import org.fogofwarlabs.sc4j.engine.client.skin.HudSkin;
 import org.fogofwarlabs.sc4j.engine.client.text.Font;
+import org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
@@ -10,10 +10,10 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * Holds the lines of a HUD tooltip and draws them in the skin's tooltip box ({@link HudSkin#getTooltipBackground}, padded by
- * {@link HudSkin#getTooltipPadding}) over a HUD rectangle, for example the hovered command button: the box stands {@value #GAP} logical units
- * above the rectangle's top, its left side at the rectangle's left side, moved left as far as it needs to stay on the canvas. The HUD blocks
- * share it: a block fills the lines of what the pointer hovers and draws the tooltip after its own drawing. A line keeps the text it is given
+ * Holds the lines of a HUD tooltip and draws them in the theme's tooltip box ({@link HudStyles#TOOLTIP}, padded by
+ * {@link HudStyles#TOOLTIP_PADDING}) over a HUD rectangle, for example the hovered command button: the box stands {@value #GAP} logical units
+ * above the rectangle's top, its left side at the rectangle's left side, moved left as far as it needs to stay on the canvas. The HUD widgets
+ * share it: a widget fills the lines of what the pointer hovers and draws the tooltip after its own drawing. A line keeps the text it is given
  * until the tooltip is cleared, so a reused text buffer must not change before the drawing.
  */
 public final class Tooltip {
@@ -70,19 +70,19 @@ public final class Tooltip {
     }
 
     /**
-     * Draws the lines in the skin's tooltip box over a rectangle; a tooltip without lines draws nothing.
+     * Draws the lines in the theme's tooltip box over a rectangle; a tooltip without lines draws nothing.
      *
      * @param canvas the canvas, between its begin and end
-     * @param skin   the skin whose tooltip box the lines stand in
+     * @param theme  the theme whose tooltip box the lines stand in
      * @param left   the left coordinate of the rectangle under the tooltip
      * @param top    the top coordinate of the rectangle under the tooltip
      */
-    public void draw(@NotNull Canvas canvas, @NotNull HudSkin skin, float left, float top) {
+    public void draw(@NotNull Canvas canvas, @NotNull Theme theme, float left, float top) {
         if (this.texts.isEmpty()) {
             return;
         }
 
-        float padding = skin.getTooltipPadding();
+        float padding = theme.getSize(HudStyles.TOOLTIP_PADDING);
         float textWidth = 0;
 
         for (int line = 0; line < this.texts.size(); line++) {
@@ -94,7 +94,7 @@ public final class Tooltip {
         float x = Math.max(Math.min(left, canvas.getWidth() - width), 0);
         float y = top - GAP - height;
 
-        skin.getTooltipBackground().draw(canvas, x, y, width, height);
+        theme.get(HudStyles.TOOLTIP).draw(canvas, x, y, width, height);
 
         for (int line = 0; line < this.texts.size(); line++) {
             this.font.draw(canvas, this.texts.get(line), x + padding, y + padding + line * this.font.getLineHeight(), this.colors[line]);

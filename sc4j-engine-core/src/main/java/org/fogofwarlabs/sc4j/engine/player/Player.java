@@ -3,12 +3,11 @@ package org.fogofwarlabs.sc4j.engine.player;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Identifies one player of a running game: the owner of units, the holder of resources and progress, the one who sees.
- * The game creates one instance per player slot of its content (setup players and the slots a mod adds, such as a
- * neutral player) when it is created; instances compare by identity and live as long as the game.
+ * Identifies one player of a running game: the owner of units, the holder of resources and progress, the one who sees. The game creates one
+ * instance per player of its setup, the neutral slots included, when it is created; instances compare by identity and live as long as the game.
  * <p>
- * The player is an identity, not a store: what a player owns and has researched lives in the systems and tables of the
- * game, which use {@link #getIndex()} to address their arrays.
+ * The player is an identity, not a store: what a player owns and has researched lives in the systems and tables of the game, which use
+ * {@link #getIndex()} to address their arrays.
  */
 public final class Player {
     private final int index;

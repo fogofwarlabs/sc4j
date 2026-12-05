@@ -1,7 +1,6 @@
 package org.fogofwarlabs.sc4j.launcher.install;
 
-import org.fogofwarlabs.sc4j.catalog.ReleaseVersion;
-import org.fogofwarlabs.sc4j.manifest.version.ModVersion;
+import org.fogofwarlabs.sc4j.base.version.SemanticVersion;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -34,7 +33,8 @@ public enum ModReleaseState {
      * @param shipped         whether the install ships the jar, so that a launcher update updates it
      * @return the state of the jar
      */
-    public static @NotNull ModReleaseState decide(@NotNull ModVersion version, @Nullable String recordedRelease, boolean newerKnown, boolean shipped) {
+    public static @NotNull ModReleaseState decide(@NotNull SemanticVersion version, @Nullable String recordedRelease,
+                                                  boolean newerKnown, boolean shipped) {
         if (shipped) {
             return LATEST;
         }
@@ -43,7 +43,7 @@ public enum ModReleaseState {
             return UNRELEASED;
         }
 
-        ReleaseVersion recorded = ReleaseVersion.parse(recordedRelease);
+        SemanticVersion recorded = SemanticVersion.parseTag(recordedRelease);
 
         if (recorded != null && !recorded.toString().equals(version.toString())) {
             return UNRELEASED;

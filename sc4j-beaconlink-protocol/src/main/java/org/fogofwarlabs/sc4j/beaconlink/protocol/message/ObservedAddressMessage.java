@@ -48,8 +48,10 @@ public final class ObservedAddressMessage extends Message {
 
     private final @NotNull ObservedAddressStatus status;
     private final @NotNull InetSocketAddress address;
+
     private final int lifetimeSeconds;
     private final byte @NotNull [] token;
+
     private final @NotNull CoordinateReport coordinate;
 
     /**
@@ -70,11 +72,13 @@ public final class ObservedAddressMessage extends Message {
                                                          address, lifetimeSeconds, token.length);
         }
 
-        this.status          = status;
-        this.address         = address;
+        this.status  = status;
+        this.address = address;
+
         this.lifetimeSeconds = lifetimeSeconds;
         this.token           = token.clone();
-        this.coordinate      = coordinate;
+
+        this.coordinate = coordinate;
     }
 
     /**

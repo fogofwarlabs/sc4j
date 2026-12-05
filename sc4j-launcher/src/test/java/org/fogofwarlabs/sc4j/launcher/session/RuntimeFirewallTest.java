@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.launcher.session;
 
-import org.fogofwarlabs.sc4j.beaconlink.client.firewall.FirewallState;
-import org.fogofwarlabs.sc4j.beaconlink.client.firewall.InboundFirewall;
+import org.fogofwarlabs.sc4j.net.nat.firewall.FirewallState;
+import org.fogofwarlabs.sc4j.net.nat.firewall.InboundFirewall;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;

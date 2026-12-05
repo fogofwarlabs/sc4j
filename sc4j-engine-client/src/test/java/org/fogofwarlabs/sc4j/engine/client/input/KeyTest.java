@@ -4,7 +4,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
- * Tests the letter, digit, keypad digit and function key numbering of the engine keys.
+ * Tests the letter, digit, keypad digit and function key numbering of the engine keys and the characters they type on a US layout.
  */
 final class KeyTest {
     private static final int LAST_LETTER_INDEX = 25;
@@ -53,5 +53,20 @@ final class KeyTest {
                 Assertions.assertEquals(key, Key.ofDigit(digit));
             }
         }
+    }
+
+    @Test
+    void default_characters_follow_a_us_layout_and_lead_back_to_the_main_keys() {
+        Assertions.assertEquals('a', Key.A.getDefaultCharacter());
+        Assertions.assertEquals('1', Key.DIGIT_1.getDefaultCharacter());
+        Assertions.assertEquals('1', Key.KEYPAD_1.getDefaultCharacter());
+        Assertions.assertEquals('/', Key.SLASH.getDefaultCharacter());
+        Assertions.assertEquals(0, Key.F1.getDefaultCharacter());
+        Assertions.assertEquals(0, Key.LEFT_SHIFT.getDefaultCharacter());
+        Assertions.assertEquals(Key.T, Key.findOfCharacter('T'));
+        Assertions.assertEquals(Key.DIGIT_1, Key.findOfCharacter('1'), "the main keyboard goes before the keypad");
+        Assertions.assertEquals(Key.KEYPAD_ADD, Key.findOfCharacter('+'));
+        Assertions.assertNull(Key.findOfCharacter('!'), "no key types it without Shift");
+        Assertions.assertNull(Key.findOfCharacter(0));
     }
 }

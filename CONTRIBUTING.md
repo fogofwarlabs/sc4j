@@ -19,7 +19,7 @@ Setup, tests, code style, commits and releases. Commands run as in the [README](
 | `.\gradlew.bat :sc4j-engine-sim:test` | one module |
 | `.\gradlew.bat :mods:demo:test --tests org.fogofwarlabs.sc4j.demo.DemoModTest` | one test class |
 
-The OpenGL and GLFW checks of `sc4j-engine-client` open a hidden window while the Gradle property `sc4j.render.smoke` is `true` (default in `gradle.properties`); `-Psc4j.render.smoke=false` turns them off.
+The OpenGL and GLFW checks of `sc4j-engine-client-lwjgl` open a hidden window while the Gradle property `sc4j.render.smoke` is `true` (default in `gradle.properties`); `-Psc4j.render.smoke=false` turns them off.
 
 ## Code style
 

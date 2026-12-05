@@ -1,19 +1,21 @@
 package org.fogofwarlabs.sc4j.engine.lockstep;
 
-import org.fogofwarlabs.sc4j.engine.command.CommandRecorder;
+import org.fogofwarlabs.sc4j.engine.combat.CombatSystem;
 import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
-import org.fogofwarlabs.sc4j.engine.controller.ControllerCommandSource;
-import org.fogofwarlabs.sc4j.engine.controller.ControllerSource;
-import org.fogofwarlabs.sc4j.engine.controller.PlayerController;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
-import org.fogofwarlabs.sc4j.engine.entity.pool.SlotList;
 import org.fogofwarlabs.sc4j.engine.game.*;
-import org.fogofwarlabs.sc4j.engine.map.*;
+import org.fogofwarlabs.sc4j.engine.map.MapModel;
+import org.fogofwarlabs.sc4j.engine.map.MapTestResources;
+import org.fogofwarlabs.sc4j.engine.map.format.json.JsonMapLoader;
 import org.fogofwarlabs.sc4j.engine.order.IssueOrderCommandType;
+import org.fogofwarlabs.sc4j.engine.order.OrderTarget;
 import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.engine.session.SessionRoster;
+import org.fogofwarlabs.sc4j.engine.session.TickInputTransport;
+import org.fogofwarlabs.sc4j.engine.simulation.TickRecorder;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
@@ -23,12 +25,13 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.function.Function;
+import java.util.function.LongSupplier;
 
 /**
  * Runs engine lockstep machines on the skirmish map: every machine has its own game and session over a transport, every participant plays the
- * scout's player, and the person at each machine orders the scout once at the machine's order frame. A machine may leave the session at a
- * frame; a machine the others dropped stops. The machines record the state hash after every frame and the departures their sessions report,
- * and a machine's game may have a command recorder, for example a replay recorder.
+ * scout's player, and the person at each machine orders the scout once at the machine's order tick. A machine may leave the session at a
+ * tick; a machine the others dropped stops. The machines record the state hash after every tick and the departures their sessions report,
+ * and a machine's simulation may have a recorder, for example a replay recorder.
  */
 public final class LockstepGameScenario {
     /**
@@ -36,76 +39,103 @@ public final class LockstepGameScenario {
      */
     public static final long SEED = 0x5C4A_2026_1106L;
     /**
-     * The game loops of one turn.
+     * The ticks of one turn.
      */
-    public static final int FRAMES_PER_TURN = 2;
+    public static final int TICKS_PER_TURN = 2;
     /**
      * The turns kept in transit.
      */
     public static final int LATENCY_TURNS = 3;
 
     private static final int COMMAND_ID = 0;
-    private static final int INSTRUCTION_LIMIT = 100000;
     private static final int SCOUT_SLOT = 3;
     private static final int TARGET_X = 600;
     private static final int TARGET_Y = 140;
+
     private static final int ROUND_LIMIT_PER_FRAME = 200;
+
+    /**
+     * Counts the commands a machine's simulation runs and hands every tick and session command on to the machine's recorder, if one is set.
+     */
+    private static final class CountingRecorder implements TickRecorder {
+        private @Nullable TickRecorder target;
+
+        private int executed;
+
+        private CountingRecorder() {
+            this.target = null;
+
+            this.executed = 0;
+        }
+
+        @Override
+        public void recordTick(int tick, @NotNull LongSupplier tickHash) {
+            TickRecorder recorder = this.target;
+
+            if (recorder != null) {
+                recorder.recordTick(tick, tickHash);
+            }
+        }
+
+        @Override
+        public <C> void submit(@NotNull Player player, @NotNull CommandType<C> type, @NotNull C command) {
+            TickRecorder recorder = this.target;
+
+            this.executed++;
+
+            if (recorder != null) {
+                recorder.submit(player, type, command);
+            }
+        }
+
+        @Override
+        public <C> void recordSessionCommand(int tick, @Nullable Player player, @NotNull CommandType<C> type, @NotNull C command) {
+            TickRecorder recorder = this.target;
+
+            if (recorder != null) {
+                recorder.recordSessionCommand(tick, player, type, command);
+            }
+        }
+    }
 
     /**
      * One machine: its game, its session and the person's scout order it submits.
      */
     public final class Machine {
         private final @NotNull Game game;
-        private final @NotNull List<@NotNull String> departures;
         private final @NotNull LockstepSession session;
-        private final int orderFrame;
 
-        private final @NotNull List<@NotNull Long> frameHashes;
-        private int executed;
-        private int leaveFrame;
+        private final int orderTick;
+
+        private final @NotNull List<@NotNull String> departures;
+        private final @NotNull List<@NotNull Long> tickHashes;
+
+        private int leaveTick;
         private int leaveReason;
         private boolean left;
 
-        private final @NotNull ControllerCommandSource source;
+        private final @NotNull CountingRecorder counter;
 
         private Machine(@NotNull Game game,
                         @NotNull Function<@NotNull PeerDepartureListener, @NotNull LockstepSession> sessionFactory,
-                        int orderFrame) {
+                        int orderTick) {
             List<String> reported = new ArrayList<>();
 
-            this.game       = game;
-            this.departures = reported;
-            this.session    = sessionFactory.apply((departure, frame) -> reported.add(frame + " " + departure));
-            this.orderFrame = orderFrame;
+            this.game    = game;
+            this.session = sessionFactory.apply((departure, tick) -> reported.add(tick + " " + departure));
 
-            this.frameHashes = new ArrayList<>();
-            this.executed    = 0;
-            this.leaveFrame  = -1;
+            this.orderTick = orderTick;
+
+            this.departures = reported;
+            this.tickHashes = new ArrayList<>();
+
+            this.leaveTick   = -1;
             this.leaveReason = PeerDeparture.NO_REASON;
             this.left        = false;
 
-            PlayerController counting = new PlayerController() {
-                @Override
-                public @NotNull ControllerSource getSource() {
-                    return Machine.this.session.getController().getSource();
-                }
+            this.counter = new CountingRecorder();
 
-                @Override
-                public void collectCommands(@NotNull Game game, @NotNull CommandSink sink) {
-                    Machine.this.session.getController().collectCommands(game, new CommandSink() {
-                        @Override
-                        public <C> void submit(@NotNull Player player, @NotNull CommandType<C> type, @NotNull C command) {
-                            Machine.this.executed++;
-                            sink.submit(player, type, command);
-                        }
-                    });
-                }
-            };
-
-            this.source = new ControllerCommandSource(List.of(counting));
-
-            this.session.attach(this.game);
-            this.game.getFrameRunner().setCommandSource(this.source);
+            this.session.getSimulation().setRecorder(this.counter);
         }
 
         /**
@@ -123,14 +153,14 @@ public final class LockstepGameScenario {
         }
 
         /**
-         * @return the state hash after every frame run so far
+         * @return the state hash after every tick run so far
          */
-        public @NotNull List<@NotNull Long> getFrameHashes() {
-            return this.frameHashes;
+        public @NotNull List<@NotNull Long> getTickHashes() {
+            return this.tickHashes;
         }
 
         /**
-         * @return the departures the session reported, each as the frame about to run (counted from {@code 1}) and the departure
+         * @return the departures the session reported, each as the tick about to run (counted from {@code 1}) and the departure
          */
         public @NotNull List<@NotNull String> getDepartures() {
             return this.departures;
@@ -140,7 +170,7 @@ public final class LockstepGameScenario {
          * @return the commands the session handed over so far
          */
         public int getExecuted() {
-            return this.executed;
+            return this.counter.executed;
         }
 
         /**
@@ -148,7 +178,7 @@ public final class LockstepGameScenario {
          */
         public boolean isDropped() {
             for (PeerDeparture departure : this.session.getDepartures()) {
-                if (departure.getPeer() == this.session.getLocalPeer()) {
+                if (departure.getPeer() == this.session.getRoster().getLocal().getPeer()) {
                     return true;
                 }
             }
@@ -157,75 +187,68 @@ public final class LockstepGameScenario {
         }
 
         /**
-         * Sets the recorder of the commands the machine's game runs, before its first frame.
+         * Sets the recorder of the ticks the machine's simulation runs, before its first tick.
          *
          * @param recorder the recorder, or {@code null} to record nothing
          */
-        public void setRecorder(@Nullable CommandRecorder recorder) {
-            this.source.setRecorder(recorder);
+        public void setRecorder(@Nullable TickRecorder recorder) {
+            this.counter.target = recorder;
         }
 
         /**
-         * Makes the machine leave the session before a frame.
+         * Sets the tick before which the machine leaves the session.
          *
-         * @param frame  the frame it does not run any more
+         * @param tick   the tick it does not run any more
          * @param reason the departure reason
          */
-        public void setLeave(int frame, int reason) {
-            this.leaveFrame  = frame;
+        public void setLeave(int tick, int reason) {
+            this.leaveTick   = tick;
             this.leaveReason = reason;
         }
 
-
         /**
-         * Runs the next game loop if its turns arrived; the person orders the scout once at this machine's order frame.
+         * Runs the next tick if its turns arrived; the person orders the scout once at this machine's order tick.
          *
-         * @return {@code true} if the loop ran, {@code false} otherwise
+         * @return {@code true} if the tick ran, {@code false} otherwise
          */
         public boolean step() {
             if (this.left || this.isDropped()) {
                 return false;
             }
 
-            int frame = this.game.getClock().getFrame();
+            int tick = this.game.getClock().getGameTime();
 
-            if (frame == this.leaveFrame) {
+            if (tick == this.leaveTick) {
                 this.session.leave(this.leaveReason);
                 this.left = true;
 
                 return false;
             }
 
-            if (!this.session.prepareFrame(this.game)) {
+            if (!this.session.prepareTick()) {
                 return false;
             }
 
-            Player player = this.game.getPlayer(SCOUT_SLOT);
-            Unit scout = findUnit(this.game, player);
-
-            if (frame == this.orderFrame && scout != null) {
-                IssueOrderCommandType orders = LockstepGameScenario.this.orders;
-
-                this.session.getOutgoingSink().submit(player, orders, orders.create(this.game, scout, LockstepGameScenario.this.scenario.getPatrol(),
-                                                                                    TARGET_X, TARGET_Y, null, false));
+            if (tick == this.orderTick) {
+                LockstepGameScenario.this.submitScoutOrder(this.game, this.session.getOutgoingSink());
             }
 
-            this.game.getFrameRunner().runFrame();
-            this.frameHashes.add(this.game.computeStateHash());
+            this.session.runTick();
+            this.tickHashes.add(this.session.getSimulation().computeTickHash());
 
             return true;
         }
 
         private boolean isFinished(int frameCount) {
-            return this.left || this.isDropped() || this.frameHashes.size() >= frameCount;
+            return this.left || this.isDropped() || this.tickHashes.size() >= frameCount;
         }
     }
 
     /**
-     * Runs machines until every one ran a number of frames, left or was dropped.
+     * Runs machines until every one ran a number of ticks, left or was dropped.
      *
      * @param machines   the machines, stepped in their order
-     * @param frameCount the frames every machine runs
+     * @param frameCount the ticks every machine runs
      * @param round      called after every round of steps, for example to advance a clock and poll the transports
      */
     public static void run(@NotNull List<@NotNull Machine> machines, int frameCount, @NotNull Runnable round) {
@@ -244,12 +267,11 @@ public final class LockstepGameScenario {
     }
 
     private static @Nullable Unit findUnit(@NotNull Game game, @NotNull Player owner) {
-        EntityPool<Unit> units = game.getUnits();
-        SlotList used = units.getUsedSlots();
+        EntityPool<Unit> units = game.getPool(Unit.KIND);
 
-        for (int index = used.getFirst(); index != SlotList.NONE; index = used.getNext(index)) {
-            if (units.get(index).getOwner() == owner) {
-                return units.get(index);
+        for (Unit unit = units.getFirstUsed(); unit != null; unit = units.getNextUsed(unit)) {
+            if (unit.getOwner() == owner) {
+                return unit;
             }
         }
 
@@ -258,6 +280,7 @@ public final class LockstepGameScenario {
 
 
     private final @NotNull SkirmishScenario scenario;
+
     private final @NotNull IssueOrderCommandType orders;
     private final @NotNull CommandRegistry<CommandType<?>> commands;
 
@@ -266,7 +289,8 @@ public final class LockstepGameScenario {
      */
     public LockstepGameScenario() {
         this.scenario = new SkirmishScenario();
-        this.orders   = new IssueOrderCommandType(COMMAND_ID, INSTRUCTION_LIMIT);
+
+        this.orders   = new IssueOrderCommandType(COMMAND_ID);
         this.commands = new CommandRegistry<>(1);
 
         this.commands.register(this.orders);
@@ -289,41 +313,93 @@ public final class LockstepGameScenario {
 
 
     /**
-     * Creates a machine with a new game.
+     * Returns the scout's player of a game, the player every participant plays.
      *
-     * @param peer       the machine's participant
-     * @param transport  the machine's transport
-     * @param peerCount  the participants of the session, all playing the scout's player
-     * @param seed       the seed of the machine's game
-     * @param orderFrame the frame at which the person orders the scout
-     * @return the created {@link Machine} instance
-     * @throws IOException if the map cannot be read
+     * @param game the game
+     * @return the scout's player
      */
-    public @NotNull Machine createMachine(@NotNull LockstepPeer peer, @NotNull LockstepTransport transport, int peerCount, long seed,
-                                          int orderFrame) throws IOException {
-        Game game = this.createGame(this.createSetup(seed));
-        List<Player> peerPlayers = Collections.nCopies(peerCount, game.getPlayer(SCOUT_SLOT));
-
-        return new Machine(game, listener -> new LockstepSession(transport, this.commands, peer, peerPlayers,
-                                                                 new TurnSchedule(FRAMES_PER_TURN, LATENCY_TURNS), null, listener), orderFrame);
+    public @NotNull Player getScoutPlayer(@NotNull Game game) {
+        return game.getPlayer(SCOUT_SLOT);
     }
 
     /**
-     * Creates a machine of a game whose session another part creates, for example a network lobby's start.
+     * Finds the scout of a game.
+     *
+     * @param game the game
+     * @return the scout, or {@code null} if the game has none
+     */
+    public @Nullable Unit findScout(@NotNull Game game) {
+        return findUnit(game, game.getPlayer(SCOUT_SLOT));
+    }
+
+    /**
+     * Submits the person's patrol order of the scout to a sink, if the game has the scout.
+     *
+     * @param game the game
+     * @param sink the sink of the person's commands
+     */
+    public void submitScoutOrder(@NotNull Game game, @NotNull CommandSink sink) {
+        Player player = game.getPlayer(SCOUT_SLOT);
+        Unit scout = findUnit(game, player);
+
+        if (scout != null) {
+            sink.submit(player, this.orders,
+                        this.orders.create(game, scout, this.scenario.getPatrol(), OrderTarget.ofPoint(TARGET_X, TARGET_Y), false));
+        }
+    }
+
+    /**
+     * Changes the scout's hit points outside the game's commands, so that the game no longer matches the others.
+     *
+     * @param game the game
+     */
+    public void alterScout(@NotNull Game game) {
+        Unit scout = findUnit(game, game.getPlayer(SCOUT_SLOT));
+
+        if (scout != null) {
+            CombatSystem combat = game.getSystem(CombatSystem.KEY);
+
+            combat.setHitPoints(scout, combat.getHitPoints(scout) - 1);
+        }
+    }
+
+    /**
+     * Creates a {@link Machine} instance with a new game.
+     *
+     * @param peer      the machine's participant
+     * @param transport the machine's transport, whose participants all play the scout's player
+     * @param seed      the seed of the machine's game
+     * @param orderTick the tick at which the person orders the scout
+     * @return the created {@link Machine} instance
+     * @throws IOException if the map cannot be read
+     */
+    public @NotNull Machine createMachine(@NotNull LockstepPeer peer, @NotNull TickInputTransport transport, long seed, int orderTick) throws IOException {
+        Game game = this.createGame(this.createSetup(seed));
+        List<LockstepPeer> peers = transport.getPeers();
+        SessionRoster roster = SessionRoster.of(peers, Collections.nCopies(peers.size(), game.getPlayer(SCOUT_SLOT)), peer);
+
+        return new Machine(game,
+                           listener -> new LockstepSession(game, transport, this.commands, roster, new TurnSchedule(TICKS_PER_TURN, LATENCY_TURNS),
+                                                           null, listener),
+                           orderTick);
+    }
+
+    /**
+     * Creates a {@link Machine} instance of a game whose session another part creates, for example a network lobby's start.
      *
      * @param game           the machine's game
      * @param sessionFactory creates the machine's session with the listener of its departures
-     * @param orderFrame     the frame at which the person orders the scout
+     * @param orderTick      the tick at which the person orders the scout
      * @return the created {@link Machine} instance
      */
     public @NotNull Machine createMachine(@NotNull Game game,
                                           @NotNull Function<@NotNull PeerDepartureListener, @NotNull LockstepSession> sessionFactory,
-                                          int orderFrame) {
-        return new Machine(game, sessionFactory, orderFrame);
+                                          int orderTick) {
+        return new Machine(game, sessionFactory, orderTick);
     }
 
     /**
-     * Creates the setup of the skirmish game: two computer players, a neutral player and the scout's human player.
+     * Creates a {@link GameSetup} instance of the skirmish game: two computer players, a neutral player and the scout's human player.
      *
      * @param seed the seed
      * @return the created {@link GameSetup} instance
@@ -331,7 +407,7 @@ public final class LockstepGameScenario {
      */
     public @NotNull GameSetup createSetup(long seed) throws IOException {
         byte[] contents = MapTestResources.read(MapTestResources.TWIN_ROCKS);
-        String name = this.readMap(contents).requireModData(StandardMapData.class).getName();
+        String name = this.readMap(contents).getName();
 
         return new GameSetup.Builder(MapReference.create(name, contents))
                 .addPlayer(new PlayerSlot(0, ControllerKind.COMPUTER, 0, 0, this.scenario.getWardens()))
@@ -343,7 +419,7 @@ public final class LockstepGameScenario {
     }
 
     /**
-     * Creates the skirmish game of a setup with the map's units placed.
+     * Creates a skirmish {@link Game} instance of a setup with the map's units placed.
      *
      * @param setup the setup
      * @return the created {@link Game} instance
@@ -351,16 +427,11 @@ public final class LockstepGameScenario {
      */
     public @NotNull Game createGame(@NotNull GameSetup setup) throws IOException {
         MapModel map = this.readMap(MapTestResources.read(MapTestResources.TWIN_ROCKS));
-        Game game = Game.create(this.scenario.createDefinition(map.getTerrain(), map.requireModData(StandardMapData.class).getTriggers()).build(),
-                                setup);
 
-        this.scenario.prepare(game);
-        MapPlacementUtils.placeUnits(game, map);
-
-        return game;
+        return Game.create(this.scenario.createDefinition(map).build(), setup);
     }
 
     private @NotNull MapModel readMap(byte @NotNull [] contents) throws IOException {
-        return new JsonMapLoader(this.scenario.getUnitTypes(), this.scenario.getResourceKinds()).read(contents, MapTestResources.TWIN_ROCKS);
+        return new JsonMapLoader(this.scenario.createSchema()).read(contents, MapTestResources.TWIN_ROCKS);
     }
 }

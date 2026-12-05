@@ -1,49 +1,117 @@
 package org.fogofwarlabs.sc4j.engine.movement;
 
+import org.fogofwarlabs.sc4j.engine.content.type.MotionProfile;
+import org.fogofwarlabs.sc4j.engine.entity.Entity;
 import org.fogofwarlabs.sc4j.engine.entity.Projectile;
+import org.fogofwarlabs.sc4j.engine.entity.Unit;
+import org.fogofwarlabs.sc4j.engine.entity.pool.EntityAllocator;
+import org.fogofwarlabs.sc4j.engine.game.Game;
+import org.fogofwarlabs.sc4j.engine.game.GameDefinition;
+import org.fogofwarlabs.sc4j.engine.game.GameSetup;
+import org.fogofwarlabs.sc4j.engine.game.MapReference;
+import org.fogofwarlabs.sc4j.engine.game.system.ColumnRegistrar;
+import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
+import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
+import org.fogofwarlabs.sc4j.engine.math.FixedPointUtils;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
  * Tests the general motion model: its directions and direction vectors follow the declared direction count, the neutral model brakes a moving
- * object to a halt on its destination where a declared instant stop speed stops it at once, and positions beyond sixteen bits move.
+ * object to a halt on its destination where the instant stop control stops it at once, and positions beyond sixteen bits move.
  */
 final class MotionModelTest {
     private static final int DIRECTION_COUNT = 64;
     private static final int QUARTER_TURN = DIRECTION_COUNT / 4;
+
     private static final int TOP_SPEED = 512;
     private static final int ACCELERATION = 128;
     private static final int TURN_RATE = DIRECTION_COUNT;
+
     private static final int FRAME_LIMIT = 400;
     private static final int FAR_POSITION = 1_000_000;
     private static final int TRAVEL = 100;
     private static final int ARRIVAL_SPEED = 3 * ACCELERATION;
+    private static final int PROJECTILE_CAPACITY = 2;
 
     /**
      * Reads the motion profile values of a projectile from the test constants: no stopping distance of its own and no accelerating turn.
      */
-    private static final @NotNull MotionProfileProperties<Projectile> PROPERTIES = new MotionProfileProperties<>() {
+    private static final @NotNull MotionProfileSource PROPERTIES = new MotionProfileSource() {
         @Override
-        public int getTopSpeed(@NotNull Projectile object) {
+        public int getTopSpeed(@NotNull MotionState motion, @NotNull Entity object) {
             return TOP_SPEED;
         }
 
         @Override
-        public int getAcceleration(@NotNull Projectile object) {
+        public int getAcceleration(@NotNull MotionState motion, @NotNull Entity object) {
             return ACCELERATION;
         }
 
         @Override
-        public int getStoppingDistance(@NotNull Projectile object) {
+        public int getStoppingDistance(@NotNull MotionState motion, @NotNull Entity object) {
             return TOP_SPEED * TOP_SPEED / (2 * ACCELERATION);
         }
 
         @Override
-        public boolean isAcceleratingTurn(@NotNull Projectile object) {
+        public boolean isAcceleratingTurn(@NotNull MotionState motion, @NotNull Entity object) {
             return false;
         }
     };
+
+    /**
+     * Owns the projectile pool of the test game: declares the motion columns of the projectiles and allocates the moved objects.
+     */
+    private static final class Movers implements GameSystem {
+        private static final @NotNull SystemKey<Movers> KEY = SystemKey.of("test.movers", Movers.class);
+
+        private final @NotNull DirectionResolution directions;
+
+        private @Nullable EntityAllocator<Projectile> projectiles;
+        private @Nullable MotionState motion;
+
+        private Movers(@NotNull DirectionResolution directions) {
+            this.directions = directions;
+
+            this.projectiles = null;
+            this.motion      = null;
+        }
+
+        private @NotNull MotionState getMotionState() {
+            MotionState attachedMotion = this.motion;
+
+            Assertions.assertNotNull(attachedMotion);
+
+            return attachedMotion;
+        }
+
+        @Override
+        public void declareColumns(@NotNull ColumnRegistrar registrar) {
+            MotionState.declareColumns(registrar, Projectile.KIND);
+        }
+
+        @Override
+        public void attach(@NotNull Game game) {
+            EntityAllocator<Projectile> allocator = game.claimAllocator(Projectile.KIND);
+
+            this.projectiles = allocator;
+            this.motion      = new MotionState(allocator.getPool(), game.getContentDefinition().getTypes(MotionProfile.KIND), this.directions);
+        }
+
+        private @NotNull Projectile allocate() {
+            EntityAllocator<Projectile> allocator = this.projectiles;
+
+            Assertions.assertNotNull(allocator);
+
+            Projectile object = allocator.allocate();
+
+            Assertions.assertNotNull(object);
+
+            return object;
+        }
+    }
 
     @Test
     void directions_follow_the_direction_count() {
@@ -55,7 +123,8 @@ final class MotionModelTest {
         Assertions.assertEquals(QUARTER_TURN * 3, model.calculateDirection(-5, 0));
         Assertions.assertEquals(QUARTER_TURN / 2, model.calculateDirection(7, -7));
         Assertions.assertEquals(QUARTER_TURN * 3 + QUARTER_TURN / 2, model.calculateDirection(-7, -7));
-        Assertions.assertEquals(QUARTER_TURN * 3, model.normalizeDirection(-QUARTER_TURN));
+        Assertions.assertEquals(DIRECTION_COUNT, model.getDirectionResolution().getStepCount());
+        Assertions.assertEquals(QUARTER_TURN * 3, model.getDirectionResolution().normalize(-QUARTER_TURN));
 
         Assertions.assertEquals(0, model.getVectorX(QUARTER_TURN * 2, TOP_SPEED));
         Assertions.assertEquals(TOP_SPEED, model.getVectorY(QUARTER_TURN * 2, TOP_SPEED));
@@ -66,89 +135,131 @@ final class MotionModelTest {
     @Test
     void the_neutral_model_brakes_to_a_halt_on_the_destination() {
         MotionModel model = new MotionModel.Builder(DIRECTION_COUNT).build();
-        Projectile object = createObject(0);
+        Game game = createGame(model);
+        MotionState motion = game.getSystem(Movers.KEY).getMotionState();
+        Projectile object = createObject(game, 0);
 
-        int frames = moveTo(model, object, TRAVEL);
+        int ticks = moveTo(model, motion, object, TRAVEL);
 
         Assertions.assertEquals(TRAVEL, object.getPositionX());
-        Assertions.assertEquals(0, object.getCurrentSpeed());
-        Assertions.assertTrue(frames < FRAME_LIMIT);
+        Assertions.assertEquals(0, motion.getCurrentSpeed(object));
+        Assertions.assertTrue(ticks < FRAME_LIMIT);
     }
 
     @Test
-    void an_instant_stop_speed_stops_at_once_at_the_destination() {
-        MotionModel neutral = new MotionModel.Builder(DIRECTION_COUNT).build();
-        MotionModel instant = new MotionModel.Builder(DIRECTION_COUNT).setInstantStopSpeed(TOP_SPEED).build();
-        Projectile braking = createArrivedObject();
-        Projectile stopping = createArrivedObject();
+    void the_instant_stop_control_stops_at_once_at_the_destination() {
+        MotionModel model = new MotionModel.Builder(DIRECTION_COUNT).build();
+        Game game = createGame(model);
+        MotionState motion = game.getSystem(Movers.KEY).getMotionState();
+        Projectile braking = createArrivedObject(game);
+        Projectile stopping = createArrivedObject(game);
 
-        neutral.updateSpeed(braking, PROPERTIES);
-        instant.updateSpeed(stopping, PROPERTIES);
+        motion.setMovementControl(stopping, MovementControl.INSTANT_STOP);
+        model.updateSpeed(motion, braking, PROPERTIES);
+        model.updateSpeed(motion, stopping, PROPERTIES);
 
-        Assertions.assertEquals(ARRIVAL_SPEED - ACCELERATION, braking.getCurrentSpeed());
-        Assertions.assertEquals(0, stopping.getCurrentSpeed());
+        Assertions.assertEquals(ARRIVAL_SPEED - ACCELERATION, motion.getCurrentSpeed(braking));
+        Assertions.assertEquals(0, motion.getCurrentSpeed(stopping));
+    }
+
+    @Test
+    void update_speed_should_decelerate_at_the_destination_when_the_exact_position_lies_off_it() {
+        MotionModel model = new MotionModel.Builder(DIRECTION_COUNT).build();
+        Game game = createGame(model);
+        MotionState motion = game.getSystem(Movers.KEY).getMotionState();
+        Projectile object = createArrivedObject(game);
+
+        motion.setFixedPositionX(object, (TRAVEL << FixedPointUtils.FRACTION_BITS) + 1);
+        motion.setCurrentSpeed(object, 0);
+        motion.setNextSpeed(object, 0);
+        model.updateSpeed(motion, object, PROPERTIES);
+
+        Assertions.assertEquals(0, motion.getCurrentSpeed(object), "an object at rest on its destination stays at rest");
+
+        motion.setCurrentSpeed(object, ARRIVAL_SPEED);
+        motion.setNextSpeed(object, ARRIVAL_SPEED);
+        model.updateSpeed(motion, object, PROPERTIES);
+
+        Assertions.assertEquals(ARRIVAL_SPEED - ACCELERATION, motion.getCurrentSpeed(object));
     }
 
     @Test
     void positions_beyond_sixteen_bits_move() {
         MotionModel model = new MotionModel.Builder(DIRECTION_COUNT).build();
-        Projectile object = createObject(FAR_POSITION);
+        Game game = createGame(model);
+        MotionState motion = game.getSystem(Movers.KEY).getMotionState();
+        Projectile object = createObject(game, FAR_POSITION);
 
-        moveTo(model, object, FAR_POSITION + TRAVEL);
+        moveTo(model, motion, object, FAR_POSITION + TRAVEL);
 
         Assertions.assertEquals(FAR_POSITION + TRAVEL, object.getPositionX());
-        Assertions.assertEquals(FAR_POSITION + TRAVEL, object.getMovementDestinationX());
+        Assertions.assertEquals(FAR_POSITION + TRAVEL, motion.getMovementDestinationX(object));
     }
 
-    private static @NotNull Projectile createObject(int positionX) {
-        Projectile object = new Projectile(1);
+    /**
+     * Creates a game whose projectiles are moved by the test, with the direction resolution of a motion model.
+     */
+    private static @NotNull Game createGame(@NotNull MotionModel model) {
+        GameDefinition definition = new GameDefinition.Builder().setPoolCapacity(Projectile.KIND, PROJECTILE_CAPACITY)
+                                                                .setPoolCapacity(Unit.KIND, 1)
+                                                                .useSystem(Movers.KEY, context -> new Movers(model.getDirectionResolution()))
+                                                                .build();
+
+        return Game.create(definition, new GameSetup.Builder(new MapReference("empty", new byte[0])).build());
+    }
+
+    private static @NotNull Projectile createObject(@NotNull Game game, int positionX) {
+        MotionState motion = game.getSystem(Movers.KEY).getMotionState();
+        Direction east = motion.getDirectionResolution().get(QUARTER_TURN);
+        Projectile object = game.getSystem(Movers.KEY).allocate();
 
         object.setPosition(positionX, 0);
-        object.setFixedPositionX(positionX << MotionModel.FRACTION_BITS);
-        object.setFixedPositionY(0);
-        object.setTopSpeed(TOP_SPEED);
-        object.setAcceleration(ACCELERATION);
-        object.setTurnRate(TURN_RATE);
-        object.setHeading(QUARTER_TURN);
-        object.setTargetHeading(QUARTER_TURN);
-        object.setMovementDirection(QUARTER_TURN);
+        motion.setFixedPositionX(object, positionX << FixedPointUtils.FRACTION_BITS);
+        motion.setFixedPositionY(object, 0);
+        motion.setTopSpeed(object, TOP_SPEED);
+        motion.setAcceleration(object, ACCELERATION);
+        motion.setTurnRate(object, TURN_RATE);
+        motion.setHeading(object, east);
+        motion.setTargetHeading(object, east);
+        motion.setMovementDirection(object, east);
 
         return object;
     }
 
-    private static @NotNull Projectile createArrivedObject() {
-        Projectile object = createObject(TRAVEL);
+    private static @NotNull Projectile createArrivedObject(@NotNull Game game) {
+        MotionState motion = game.getSystem(Movers.KEY).getMotionState();
+        Projectile object = createObject(game, TRAVEL);
 
-        object.setMovementDestinationX(TRAVEL);
-        object.setMovementWaypointX(TRAVEL);
-        object.setCurrentSpeed(ARRIVAL_SPEED);
-        object.setNextSpeed(ARRIVAL_SPEED);
+        motion.setMovementDestinationX(object, TRAVEL);
+        motion.setMovementWaypointX(object, TRAVEL);
+        motion.setCurrentSpeed(object, ARRIVAL_SPEED);
+        motion.setNextSpeed(object, ARRIVAL_SPEED);
 
         return object;
     }
 
     /**
-     * Moves an object to a point on its row until it stands there at rest, and returns the number of frames it took.
+     * Moves an object to a point on its row until it stands there at rest, and returns the number of ticks it took.
      */
-    private static int moveTo(@NotNull MotionModel model, @NotNull Projectile object, int x) {
+    private static int moveTo(@NotNull MotionModel model, @NotNull MotionState motion, @NotNull Projectile object, int x) {
         StandardMotionStep step = new StandardMotionStep();
-        int frame = 0;
+        int tick = 0;
 
-        object.setMovementDestinationX(x);
-        object.setMovementDestinationY(0);
-        object.setMovementWaypointX(x);
-        object.setMovementWaypointY(0);
-        object.setDirectionTargetX(x);
-        object.setDirectionTargetY(0);
-        object.setMovementFlags(MovementFlags.ORDERED);
+        motion.setMovementDestinationX(object, x);
+        motion.setMovementDestinationY(object, 0);
+        motion.setMovementWaypointX(object, x);
+        motion.setMovementWaypointY(object, 0);
+        motion.setDirectionTargetX(object, x);
+        motion.setDirectionTargetY(object, 0);
+        motion.setMovementFlags(object, MovementFlags.of(MovementFlag.ORDERED));
 
-        while (frame < FRAME_LIMIT && !(model.isAtMovementDestination(object) && object.getCurrentSpeed() == 0)) {
-            model.update(step, object, PROPERTIES);
-            step.commit(object);
-            model.updateFacing(object, PROPERTIES);
-            frame++;
+        while (tick < FRAME_LIMIT && !(model.isAtMovementDestination(motion, object) && motion.getCurrentSpeed(object) == 0)) {
+            model.update(step, motion, object, PROPERTIES);
+            step.commit(motion, object);
+            model.updateFacing(motion, object, PROPERTIES);
+            tick++;
         }
 
-        return frame;
+        return tick;
     }
 }

@@ -40,6 +40,6 @@ public final class ListItemCell<T> extends ListCell<T> {
             return;
         }
 
-        ComponentUtils.setCellGraphic(this, this.describe.apply(item).createNode());
+        ListViewUtils.setCellGraphic(this, this.describe.apply(item).createNode());
     }
 }

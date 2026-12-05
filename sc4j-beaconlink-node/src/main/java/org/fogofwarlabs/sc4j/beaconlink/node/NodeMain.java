@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.beaconlink.node;
 import org.fogofwarlabs.sc4j.base.log.LogLevel;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.base.log.Logging;
+import org.fogofwarlabs.sc4j.base.log.RollingLogFile;
 import org.fogofwarlabs.sc4j.beaconlink.node.cli.NodeCommandLine;
 import org.fogofwarlabs.sc4j.beaconlink.node.cli.NodeExitCode;
 import org.fogofwarlabs.sc4j.beaconlink.node.state.NodeStateFolder;
@@ -103,24 +104,30 @@ public final class NodeMain {
             return NodeExitCode.SUCCESS;
         }
 
+        RollingLogFile logFile = null;
+
         try {
-            runNode(state, bind, commandLine.getPeers());
+            NodeStateFolder folder = NodeStateFolder.open(state);
+
+            logFile = RollingLogFile.open(folder.getLogDirectory());
+            Logging.addSink(logFile);
+
+            runNode(folder, bind, commandLine.getPeers());
         } catch (IOException exception) {
             LOGGER.exception(LogLevel.ERROR, exception, "The node failed.");
 
             return NodeExitCode.RUN_FAILURE;
         } finally {
-            Logging.disableFile();
+            if (logFile != null) {
+                Logging.removeSink(logFile);
+                logFile.close();
+            }
         }
 
         return NodeExitCode.SUCCESS;
     }
 
-    private static void runNode(@NotNull Path state, @NotNull InetSocketAddress bind, @NotNull List<@NotNull ConfiguredNode> peers) throws IOException {
-        NodeStateFolder folder = NodeStateFolder.open(state);
-
-        Logging.enableFile(folder.getLogDirectory());
-
+    private static void runNode(@NotNull NodeStateFolder folder, @NotNull InetSocketAddress bind, @NotNull List<@NotNull ConfiguredNode> peers) throws IOException {
         SecureRandom random = new SecureRandom();
         IdentityKeyPair keyPair = folder.readOrCreateKey(random);
         CountDownLatch finished = new CountDownLatch(1);

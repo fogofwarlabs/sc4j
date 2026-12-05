@@ -207,18 +207,22 @@ public final class DemoMusicSynthesis {
     private static final class Section {
         private final int firstBar;
         private final int barCount;
+
         private final boolean melody;
         private final boolean otherInstrument;
+
         private final int @NotNull [] arpeggio;
         private final int @NotNull [] drumPattern;
 
         private Section(int firstBar, int barCount, boolean melody, boolean otherInstrument, int @NotNull [] arpeggio, int @NotNull [] drumPattern) {
-            this.firstBar        = firstBar;
-            this.barCount        = barCount;
+            this.firstBar = firstBar;
+            this.barCount = barCount;
+
             this.melody          = melody;
             this.otherInstrument = otherInstrument;
-            this.arpeggio        = arpeggio;
-            this.drumPattern     = drumPattern;
+
+            this.arpeggio    = arpeggio;
+            this.drumPattern = drumPattern;
         }
     }
 
@@ -228,20 +232,24 @@ public final class DemoMusicSynthesis {
      */
     private static final class Piece {
         private final @NotNull String id;
+
         private final int beatsPerMinute;
         private final boolean drums;
         private final @NotNull Instrument instrument;
+
         private final int @NotNull [] @NotNull [] chords;
         private final int @NotNull [] melody;
 
         private Piece(@NotNull String id, int beatsPerMinute, boolean drums, @NotNull Instrument instrument, int @NotNull [] @NotNull [] chords,
                       int @NotNull [] melody) {
-            this.id             = id;
+            this.id = id;
+
             this.beatsPerMinute = beatsPerMinute;
             this.drums          = drums;
             this.instrument     = instrument;
-            this.chords         = chords;
-            this.melody         = melody;
+
+            this.chords = chords;
+            this.melody = melody;
         }
     }
 

@@ -15,7 +15,7 @@ import org.jetbrains.annotations.NotNull;
  * <p>
  * Determinism contract: the behavior draws no random value and allocates nothing.
  */
-public final class StopBehavior implements OrderBehavior<OrderContext, Unit> {
+public final class StopBehavior implements OrderBehavior<OrderContext> {
     /**
      * Creates a {@link StopBehavior} instance.
      */
@@ -23,14 +23,14 @@ public final class StopBehavior implements OrderBehavior<OrderContext, Unit> {
     }
 
     /**
-     * Runs the order of one unit for one frame.
+     * Runs the order of one unit for one tick.
      *
      * @param context the context of the dispatch
      * @param unit    the unit whose order runs
      */
     @Override
     public void update(@NotNull OrderContext context, @NotNull Unit unit) {
-        context.getGame().getMovement().stop(unit);
-        context.getGame().getOrders().finishOrder(unit, context.getInstructionLimit());
+        context.getGame().getSystem(MovementSystem.KEY).stop(unit);
+        context.getOrders().finishOrder(unit);
     }
 }

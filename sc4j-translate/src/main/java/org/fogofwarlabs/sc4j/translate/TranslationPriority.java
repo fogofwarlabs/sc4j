@@ -1,15 +1,15 @@
 package org.fogofwarlabs.sc4j.translate;
 
 /**
- * Lists the priorities of translation requests; a translator answers {@link #CHAT} requests before {@link #BATCH} ones.
+ * Lists the priorities of translation requests; a translator answers {@link #INTERACTIVE} requests before {@link #BACKGROUND} ones.
  */
 public enum TranslationPriority {
     /**
      * A message a player is reading now.
      */
-    CHAT,
+    INTERACTIVE,
     /**
      * Background work, such as texts translated ahead of their display.
      */
-    BATCH
+    BACKGROUND
 }

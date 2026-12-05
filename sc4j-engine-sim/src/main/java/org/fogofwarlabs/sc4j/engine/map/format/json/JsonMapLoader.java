@@ -1,0 +1,575 @@
+package org.fogofwarlabs.sc4j.engine.map.format.json;
+
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.json.JsonObjectReader;
+import org.fogofwarlabs.sc4j.engine.content.property.PropertyReadContext;
+import org.fogofwarlabs.sc4j.engine.content.property.TypeProperty;
+import org.fogofwarlabs.sc4j.engine.content.registry.ContentSchema;
+import org.fogofwarlabs.sc4j.engine.content.table.ContentSettings;
+import org.fogofwarlabs.sc4j.engine.content.type.*;
+import org.fogofwarlabs.sc4j.engine.map.*;
+import org.fogofwarlabs.sc4j.engine.map.grid.GridTopology;
+import org.fogofwarlabs.sc4j.engine.map.grid.IsometricGridTopology;
+import org.fogofwarlabs.sc4j.engine.map.grid.SquareGridTopology;
+import org.fogofwarlabs.sc4j.engine.terrain.TerrainGrid;
+import org.fogofwarlabs.sc4j.engine.terrain.TerrainLayer;
+import org.fogofwarlabs.sc4j.engine.terrain.TerrainLayerKey;
+import org.fogofwarlabs.sc4j.engine.trigger.StandardTriggerUtils;
+import org.fogofwarlabs.sc4j.engine.trigger.Trigger;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+
+/**
+ * Reads maps of the engine map format, a JSON file, into the engine map model with {@link StandardMapData} as its extension
+ * ({@link StandardMapData#KEY}): the engine default {@link MapLoader}. A mod creates it over a content schema, its built content or its open
+ * content registry with the types the map may name; the map names types by their content ids ({@code namespace:name}, for example
+ * {@code "demo:gold-mine"}) and properties by their names.
+ * {@snippet :
+ * MapModel map = new JsonMapLoader(definition.getContent()).load(file);
+ *}
+ * <p>
+ * The file is one object (format {@value #FORMAT}, version {@value #VERSION}); every field name outside this list is an error:
+ * <ul>
+ *     <li>{@code format}, {@code version}: the format name and version.</li>
+ *     <li>{@code name}, {@code tileset}: the map name and the name of its tileset graphics.</li>
+ *     <li>{@code grid}: the map's topology, an object with {@code shape} ({@code "square"} or {@code "isometric"}), {@code cellWidth} and
+ *     {@code cellHeight} (world units; equal for square cells, even for diamonds), {@code columns}, {@code rows} and {@code walkDivisions}, the walk
+ *     cells along each side of a tile ({@link SquareGridTopology#subdivide}, {@link IsometricGridTopology#subdivide}).</li>
+ *     <li>{@code terrain}: {@code legend}, an object from one-character tile codes to {@code passable} (an array of the movement layers whose units
+ *     pass the tile, such as {@code ["sc4j:ground"]}; default none), {@code buildable} (default {@code false}) and {@code elevation} ({@code 0} up to
+ *     {@value TerrainLayer#MAXIMUM_VALUE}, default {@code 0}); and {@code rows}, one string of {@code columns} codes per grid row, the first row
+ *     first. Every walk cell of a tile gets the tile's passability and elevation; the tile's code is its value in the terrain's tile layer
+ *     ({@link TerrainLayerKey#TILE}), which a {@link org.fogofwarlabs.sc4j.engine.resource.graphics.TilesetLegend} gives pictures.</li>
+ *     <li>{@code neutralSlot}: the player slot that owns the resources, the map's neutral slot ({@link MapModel#getNeutralSlots()}).</li>
+ *     <li>{@code startLocations}: objects with {@code slot}, {@code x}, {@code y}.</li>
+ *     <li>{@code units}: preplaced units, objects with {@code type}, {@code slot}, {@code x}, {@code y}.</li>
+ *     <li>{@code resources}: resource containers, objects with {@code type}, {@code kind}, {@code amount} ({@code 0} or more, {@code 0} for an
+ *     emptied container that keeps its kind), {@code x}, {@code y}, preplaced units of the neutral slot that come before the {@code units}.</li>
+ *     <li>{@code locations}: objects with {@code name}, {@code left}, {@code top}, {@code right}, {@code bottom} (world units, inclusive), read as
+ *     {@link RectangleRegion}s.</li>
+ *     <li>{@code victory}: {@code "annihilation"}, {@code "elimination"} or {@code "none"} (default): the triggers of {@link StandardTriggerUtils}
+ *     that come before the map's own.</li>
+ *     <li>{@code content}: optional content settings, an object from kind names to objects from type ids to objects from property names to values,
+ *     like the content file of a pack ({@link org.fogofwarlabs.sc4j.engine.pack.PackContentReader}): each value replaces the initial value of the
+ *     property of the type in every game of the map.</li>
+ *     <li>{@code playerContent}: optional per-player settings, objects with {@code slot} and, like {@code content}, kind names to type ids to
+ *     per-player property names to values, such as {@code "units": {"demo:pikeward": {"available": false}}}.</li>
+ *     <li>{@code triggers}: objects with {@code players} ({@code "all"} or an array of slots), {@code repeating} (default {@code false}),
+ *     {@code conditions} and {@code actions}. A condition or action names its {@code type}, a name of the loader's {@link JsonTriggerTypes} (by
+ *     default {@link JsonTriggerTypes#STANDARD}, which lists the standard types and their fields), and the fields its reader reads
+ *     ({@link JsonTriggerFields}); the loader builds the condition and action objects.</li>
+ * </ul>
+ * Positions are world units and must lie in a cell of the map.
+ * <p>
+ * Every violation of the format is an {@link IOException} whose message names the file and the field path.
+ */
+public final class JsonMapLoader implements MapLoader {
+    /**
+     * The format name of the engine map format.
+     */
+    public static final @NotNull String FORMAT = "sc4j-map";
+    /**
+     * The version of the engine map format this loader reads.
+     */
+    public static final int VERSION = 1;
+
+    /**
+     * The field names a map object may have.
+     */
+    private static final @NotNull Set<@NotNull String> MAP_FIELDS = Set.of("format", "version", "name", "tileset", "grid", "terrain",
+                                                                           "neutralSlot", "startLocations", "units", "resources",
+                                                                           "locations", "victory", "triggers", "content", "playerContent");
+    /**
+     * The field names of the grid object.
+     */
+    private static final @NotNull Set<@NotNull String> GRID_FIELDS = Set.of("shape", "cellWidth", "cellHeight", "columns", "rows", "walkDivisions");
+    /**
+     * The grid shape of square cells.
+     */
+    private static final @NotNull String SQUARE_SHAPE = "square";
+    /**
+     * The grid shape of diamond cells.
+     */
+    private static final @NotNull String ISOMETRIC_SHAPE = "isometric";
+    /**
+     * The slot of a type setting, which holds for every player.
+     */
+    private static final int NO_SLOT = -1;
+    /**
+     * The value of {@code players} that names every player that is not neutral.
+     */
+    private static final @NotNull String ALL_PLAYERS = "all";
+
+    /**
+     * Checks that the position of an element lies in a cell of the map.
+     */
+    private static void requireOnMap(@NotNull JsonObjectReader element, @NotNull GridTopology topology) throws IOException {
+        int x = element.getInt("x");
+        int y = element.getInt("y");
+
+        if (!topology.contains(topology.findColumn(x, y), topology.findRow(x, y))) {
+            throw Exceptions.newIOException("{0}: the position {1},{2} lies in no cell of the map.", element.getLocation(), x, y);
+        }
+    }
+
+    private static int requireSlot(int slot, @NotNull String location) throws IOException {
+        if (slot < 0) {
+            throw Exceptions.newIOException("{0}: invalid player slot {1}.", location, slot);
+        }
+
+        return slot;
+    }
+
+
+    private final @NotNull ContentSchema schema;
+    private final @NotNull JsonTriggerTypes triggerTypes;
+
+    /**
+     * Creates a {@link JsonMapLoader} instance over a content schema: the kinds and properties the content settings of a map may name, and the
+     * types the map may name. A map read before the game definition is built (for example to list the maps of a menu) is read over the mod's
+     * open content registry once the types are registered in it.
+     *
+     * @param schema the content schema, which also resolves the types
+     */
+    public JsonMapLoader(@NotNull ContentSchema schema) {
+        this(schema, JsonTriggerTypes.STANDARD);
+    }
+
+    /**
+     * Creates a {@link JsonMapLoader} instance over a content schema and the trigger types of a game: the standard ones with the game's own
+     * ({@link JsonTriggerTypes#createStandardBuilder()}).
+     *
+     * @param schema       the content schema, which also resolves the types
+     * @param triggerTypes the condition and action types the map's triggers may name
+     */
+    public JsonMapLoader(@NotNull ContentSchema schema, @NotNull JsonTriggerTypes triggerTypes) {
+        this.schema       = schema;
+        this.triggerTypes = triggerTypes;
+    }
+
+    /**
+     * Loads a map file.
+     *
+     * @param file the map file
+     * @return the loaded map
+     * @throws IOException if the file cannot be read or is not a map of the format
+     */
+    @Override
+    public @NotNull MapModel load(@NotNull Path file) throws IOException {
+        return this.read(Files.readAllBytes(file), file.toString());
+    }
+
+    /**
+     * Reads a map from the contents of a map file.
+     *
+     * @param contents the file contents
+     * @param location the file location, for diagnostics
+     * @return the map
+     * @throws IOException if the contents are not a map of the format
+     */
+    public @NotNull MapModel read(byte @NotNull [] contents, @NotNull String location) throws IOException {
+        JsonObjectReader map = JsonObjectReader.parse(contents, location);
+
+        for (Object name : map.getNames()) {
+            if (!MAP_FIELDS.contains(String.valueOf(name))) {
+                throw Exceptions.newIOException("{0}: unknown field.", map.getLocation(String.valueOf(name)));
+            }
+        }
+
+        if (!FORMAT.equals(map.getText("format")) || map.getInt("version") != VERSION) {
+            throw Exceptions.newIOException("{0}: not a map of format {1} version {2}.", location, FORMAT, VERSION);
+        }
+
+        TerrainGrid terrain = this.readTerrain(map);
+        GridTopology topology = terrain.getTileGrid();
+        int neutralSlot = requireSlot(map.getInt("neutralSlot"), map.getLocation("neutralSlot"));
+        List<RectangleRegion> locations = this.readLocations(map, topology);
+        List<Trigger> triggers = new ArrayList<>(this.readVictory(map));
+        List<?> elements = map.getArray("triggers");
+
+        for (int index = 0; index < elements.size(); index++) {
+            triggers.add(this.readTrigger(JsonObjectReader.of(elements.get(index), map.getLocation("triggers") + "[" + index + "]"), locations));
+        }
+
+        StandardMapData data = new StandardMapData(map.getText("tileset"), locations, triggers);
+        MapModel.Builder builder = new MapModel.Builder(map.getText("name"), terrain).setContentSettings(this.readContentSettings(map))
+                                                                                     .addNeutralSlot(neutralSlot)
+                                                                                     .set(StandardMapData.KEY, data);
+
+        this.readStartLocations(map, topology, builder);
+        this.readResources(map, topology, neutralSlot, builder);
+        this.readUnits(map, topology, builder);
+
+        return builder.build();
+    }
+
+    private @NotNull TerrainGrid readTerrain(@NotNull JsonObjectReader map) throws IOException {
+        JsonObjectReader grid = map.getObject("grid");
+
+        for (Object name : grid.getNames()) {
+            if (!GRID_FIELDS.contains(String.valueOf(name))) {
+                throw Exceptions.newIOException("{0}: unknown field.", grid.getLocation(String.valueOf(name)));
+            }
+        }
+
+        int columns = grid.getInt("columns");
+        int rows = grid.getInt("rows");
+        int walkDivisions = grid.getInt("walkDivisions");
+        GridTopology tileGrid = readGrid(grid, columns, rows);
+        GridTopology walkGrid;
+
+        try {
+            walkGrid = tileGrid instanceof SquareGridTopology squares ? squares.subdivide(walkDivisions)
+                                                                      : ((IsometricGridTopology) tileGrid).subdivide(walkDivisions);
+        } catch (IllegalArgumentException exception) {
+            throw Exceptions.newIOException(exception, "{0}: invalid walk divisions {1}.", grid.getLocation("walkDivisions"), walkDivisions);
+        }
+
+        JsonObjectReader terrainObject = map.getObject("terrain");
+        JsonObjectReader legend = terrainObject.getObject("legend");
+        List<String> codeRows = terrainObject.getTextList("rows");
+        TerrainGrid terrain = new TerrainGrid(tileGrid, walkGrid);
+        TerrainLayer tiles = terrain.addLayer(TerrainLayerKey.TILE);
+
+        if (codeRows.size() != rows) {
+            throw Exceptions.newIOException("{0}: {1} rows for {2} grid rows.", terrainObject.getLocation("rows"), codeRows.size(), rows);
+        }
+
+        for (int row = 0; row < rows; row++) {
+            String codeRow = codeRows.get(row);
+            String rowLocation = terrainObject.getLocation("rows") + "[" + row + "]";
+
+            if (codeRow.length() != columns) {
+                throw Exceptions.newIOException("{0}: {1} tiles for {2} grid columns.", rowLocation, codeRow.length(), columns);
+            }
+
+            for (int column = 0; column < columns; column++) {
+                String code = String.valueOf(codeRow.charAt(column));
+
+                if (!legend.has(code)) {
+                    throw Exceptions.newIOException("{0}: the tile code {1} is not in the legend.", rowLocation, code);
+                }
+
+                tiles.set(column, row, codeRow.charAt(column));
+                this.readTile(legend.getObject(code), terrain, column, row, walkDivisions);
+            }
+        }
+
+        return terrain;
+    }
+
+    /**
+     * Creates the map's topology of the shape and the cell size of the grid object.
+     */
+    private static @NotNull GridTopology readGrid(@NotNull JsonObjectReader grid, int columns, int rows) throws IOException {
+        String shape = grid.getText("shape");
+        int cellWidth = grid.getInt("cellWidth");
+        int cellHeight = grid.getInt("cellHeight");
+
+        if (SQUARE_SHAPE.equals(shape) && cellWidth != cellHeight) {
+            throw Exceptions.newIOException("{0}: a square cell of {1}x{2}.", grid.getLocation(), cellWidth, cellHeight);
+        }
+
+        if (!SQUARE_SHAPE.equals(shape) && !ISOMETRIC_SHAPE.equals(shape)) {
+            throw Exceptions.newIOException("{0}: unknown grid shape {1}.", grid.getLocation("shape"), shape);
+        }
+
+        try {
+            return SQUARE_SHAPE.equals(shape) ? new SquareGridTopology(cellWidth, columns, rows)
+                                              : new IsometricGridTopology(cellWidth, cellHeight, columns, rows);
+        } catch (IllegalArgumentException exception) {
+            throw Exceptions.newIOException(exception, "{0}: invalid cell size {1}x{2} or size {3}x{4}.",
+                                            grid.getLocation(), cellWidth, cellHeight, columns, rows);
+        }
+    }
+
+    /**
+     * Sets a tile and its walk cells to the values of a legend entry.
+     */
+    private void readTile(@NotNull JsonObjectReader tile, @NotNull TerrainGrid terrain, int column, int row, int walkDivisions) throws IOException {
+        int elevation = tile.getInt("elevation", 0);
+        List<?> passable = tile.findArray("passable");
+        List<MovementLayer> layers = new ArrayList<>();
+
+        if (elevation < 0 || elevation > TerrainLayer.MAXIMUM_VALUE) {
+            throw Exceptions.newIOException("{0}: elevation {1} outside 0 to {2}.",
+                                            tile.getLocation("elevation"), elevation, TerrainLayer.MAXIMUM_VALUE);
+        }
+
+        if (passable != null) {
+            for (int index = 0; index < passable.size(); index++) {
+                String layerLocation = JsonObjectReader.getElementLocation(tile.getLocation("passable"), index);
+
+                layers.add(this.findType(MovementLayer.KIND, JsonObjectReader.toText(passable.get(index), layerLocation), layerLocation));
+            }
+        }
+
+        terrain.setBuildable(column, row, tile.getBoolean("buildable", false));
+
+        for (int walkRow = row * walkDivisions; walkRow < (row + 1) * walkDivisions; walkRow++) {
+            for (int walkColumn = column * walkDivisions; walkColumn < (column + 1) * walkDivisions; walkColumn++) {
+                terrain.setElevation(walkColumn, walkRow, elevation);
+
+                for (MovementLayer layer : layers) {
+                    terrain.setPassable(layer, walkColumn, walkRow, true);
+                }
+            }
+        }
+    }
+
+    private void readStartLocations(@NotNull JsonObjectReader map, @NotNull GridTopology topology, MapModel.@NotNull Builder builder) throws IOException {
+        List<?> elements = map.getArray("startLocations");
+
+        for (int index = 0; index < elements.size(); index++) {
+            JsonObjectReader element = JsonObjectReader.of(elements.get(index), map.getLocation("startLocations") + "[" + index + "]");
+            int slot = requireSlot(element.getInt("slot"), element.getLocation("slot"));
+
+            requireOnMap(element, topology);
+
+            builder.addStartLocation(new StartLocation(slot, element.getInt("x"), element.getInt("y")));
+        }
+    }
+
+    private void readUnits(@NotNull JsonObjectReader map, @NotNull GridTopology topology, MapModel.@NotNull Builder builder) throws IOException {
+        List<?> elements = map.getArray("units");
+
+        for (int index = 0; index < elements.size(); index++) {
+            JsonObjectReader element = JsonObjectReader.of(elements.get(index), map.getLocation("units") + "[" + index + "]");
+            UnitType type = this.findType(UnitType.KIND, element.getText("type"), element.getLocation("type"));
+            int slot = requireSlot(element.getInt("slot"), element.getLocation("slot"));
+
+            requireOnMap(element, topology);
+
+            builder.addPreplacedUnit(new PreplacedUnit(type, slot, element.getInt("x"), element.getInt("y")));
+        }
+    }
+
+    private void readResources(@NotNull JsonObjectReader map, @NotNull GridTopology topology, int neutralSlot, MapModel.@NotNull Builder builder) throws IOException {
+        List<?> elements = map.getArray("resources");
+
+        for (int index = 0; index < elements.size(); index++) {
+            JsonObjectReader element = JsonObjectReader.of(elements.get(index), map.getLocation("resources") + "[" + index + "]");
+            UnitType type = this.findType(UnitType.KIND, element.getText("type"), element.getLocation("type"));
+            ResourceKind kind = this.findType(ResourceKind.KIND, element.getText("kind"), element.getLocation("kind"));
+            int amount = element.getInt("amount");
+
+            if (amount < 0) {
+                throw Exceptions.newIOException("{0}: the amount {1} is negative.", element.getLocation("amount"), amount);
+            }
+
+            requireOnMap(element, topology);
+
+            builder.addPreplacedUnit(new PreplacedUnit(type, neutralSlot, element.getInt("x"), element.getInt("y"), kind, amount));
+        }
+    }
+
+    private @NotNull List<@NotNull RectangleRegion> readLocations(@NotNull JsonObjectReader map, @NotNull GridTopology topology) throws IOException {
+        List<?> elements = map.getArray("locations");
+        List<RectangleRegion> locations = new ArrayList<>();
+        int mapWidth = topology.getWorldWidth();
+        int mapHeight = topology.getWorldHeight();
+
+        for (int index = 0; index < elements.size(); index++) {
+            JsonObjectReader element = JsonObjectReader.of(elements.get(index), map.getLocation("locations") + "[" + index + "]");
+            String name = element.getText("name");
+            int left = element.getInt("left");
+            int top = element.getInt("top");
+            int right = element.getInt("right");
+            int bottom = element.getInt("bottom");
+
+            if (left < 0 || top < 0 || right < left || bottom < top || right >= mapWidth || bottom >= mapHeight) {
+                throw Exceptions.newIOException("{0}: the rectangle {1},{2} to {3},{4} does not lie on the map of {5}x{6} world units.",
+                                                element.getLocation(), left, top, right, bottom, mapWidth, mapHeight);
+            }
+
+            for (RectangleRegion location : locations) {
+                if (location.getName().equals(name)) {
+                    throw Exceptions.newIOException("{0}: the location name {1} is used twice.", element.getLocation("name"), name);
+                }
+            }
+
+            locations.add(new RectangleRegion(name, left, top, right, bottom));
+        }
+
+        return locations;
+    }
+
+    private @NotNull List<@NotNull Trigger> readVictory(@NotNull JsonObjectReader map) throws IOException {
+        String victory = map.findText("victory");
+
+        if (victory == null || victory.equals("none")) {
+            return List.of();
+        }
+
+        return switch (victory) {
+            case "annihilation" -> StandardTriggerUtils.createAnnihilation();
+            case "elimination" -> StandardTriggerUtils.createElimination();
+            default -> throw Exceptions.newIOException("{0}: unknown victory rule {1}.", map.getLocation("victory"), victory);
+        };
+    }
+
+    private @NotNull Trigger readTrigger(@NotNull JsonObjectReader trigger, @NotNull List<@NotNull RectangleRegion> locations) throws IOException {
+        Trigger.Builder builder = new Trigger.Builder().setRepeating(trigger.getBoolean("repeating", false));
+        Object players = trigger.get("players");
+
+        if (ALL_PLAYERS.equals(players)) {
+            builder.forAllPlayers();
+        } else {
+            List<?> slots = trigger.getArray("players");
+
+            if (slots.isEmpty()) {
+                throw Exceptions.newIOException("{0}: expected \"all\" or an array of player slots.", trigger.getLocation("players"));
+            }
+
+            for (int index = 0; index < slots.size(); index++) {
+                String slotLocation = trigger.getLocation("players") + "[" + index + "]";
+
+                builder.addPlayer(requireSlot(JsonObjectReader.toInt(slots.get(index), slotLocation), slotLocation));
+            }
+        }
+
+        List<?> conditions = trigger.getArray("conditions");
+        List<?> actions = trigger.getArray("actions");
+
+        for (int index = 0; index < conditions.size(); index++) {
+            JsonObjectReader condition = JsonObjectReader.of(conditions.get(index),
+                                                             JsonObjectReader.getElementLocation(trigger.getLocation("conditions"), index));
+            JsonConditionReader reader = this.triggerTypes.findCondition(condition.getText("type"));
+
+            if (reader == null) {
+                throw Exceptions.newIOException("{0}: unknown condition type {1}.", condition.getLocation("type"), condition.getText("type"));
+            }
+
+            builder.addCondition(reader.read(new JsonTriggerFields(condition, this::findType, locations)));
+        }
+
+        for (int index = 0; index < actions.size(); index++) {
+            JsonObjectReader action = JsonObjectReader.of(actions.get(index),
+                                                          JsonObjectReader.getElementLocation(trigger.getLocation("actions"), index));
+            JsonActionReader reader = this.triggerTypes.findAction(action.getText("type"));
+
+            if (reader == null) {
+                throw Exceptions.newIOException("{0}: unknown action type {1}.", action.getLocation("type"), action.getText("type"));
+            }
+
+            builder.addAction(reader.read(new JsonTriggerFields(action, this::findType, locations)));
+        }
+
+        return builder.build();
+    }
+
+    private <T extends ContentType> @NotNull T findType(@NotNull ContentKind<T> kind, @NotNull String name, @NotNull String location) throws IOException {
+        ContentId id;
+        T type;
+
+        try {
+            id = ContentId.parse(name);
+        } catch (IllegalArgumentException exception) {
+            throw Exceptions.newIOException(exception, "{0}: invalid {1} id {2}.", location, kind, name);
+        }
+
+        try {
+            type = this.schema.getTypes(kind).find(id);
+        } catch (IllegalArgumentException exception) {
+            throw Exceptions.newIOException(exception, "{0}: the content has no {1}.", location, kind);
+        }
+
+        if (type == null) {
+            throw Exceptions.newIOException("{0}: unknown {1} {2}.", location, kind, name);
+        }
+
+        return type;
+    }
+
+    private @NotNull ContentSettings readContentSettings(@NotNull JsonObjectReader map) throws IOException {
+        ContentSettings.Builder settings = new ContentSettings.Builder();
+        JsonObjectReader content = map.findObject("content");
+        List<?> players = map.findArray("playerContent");
+
+        if (content != null) {
+            this.readSettings(content, NO_SLOT, settings);
+        }
+
+        if (players != null) {
+            for (int index = 0; index < players.size(); index++) {
+                JsonObjectReader player = JsonObjectReader.of(players.get(index),
+                                                              JsonObjectReader.getElementLocation(map.getLocation("playerContent"), index));
+                int slot = requireSlot(player.getInt("slot"), player.getLocation("slot"));
+
+                this.readSettings(player, slot, settings);
+            }
+        }
+
+        return settings.build();
+    }
+
+    private void readSettings(@NotNull JsonObjectReader sections, int slot, ContentSettings.@NotNull Builder settings) throws IOException {
+        PropertyReadContext context = this::findType;
+
+        for (Object name : sections.getNames()) {
+            String field = String.valueOf(name);
+
+            if (slot != NO_SLOT && field.equals("slot")) {
+                continue;
+            }
+
+            ContentKind<?> kind = this.schema.findKind(field);
+
+            if (kind == null) {
+                throw Exceptions.newIOException("{0}: unknown content kind.", sections.getLocation(field));
+            }
+
+            this.readKindSettings(kind, sections.getObject(field), slot, context, settings);
+        }
+    }
+
+    private <T extends ContentType> void readKindSettings(@NotNull ContentKind<T> kind, @NotNull JsonObjectReader types, int slot,
+                                                          @NotNull PropertyReadContext context, ContentSettings.@NotNull Builder settings) throws IOException {
+        for (Object id : types.getNames()) {
+            String text = String.valueOf(id);
+            T type = this.findType(kind, text, types.getLocation(text));
+            JsonObjectReader values = types.getObject(text);
+
+            this.readTypeSettings(kind, type, values, slot, context, settings);
+        }
+    }
+
+    private <T extends ContentType> void readTypeSettings(@NotNull ContentKind<T> kind, @NotNull T type, @NotNull JsonObjectReader values, int slot,
+                                                          @NotNull PropertyReadContext context, ContentSettings.@NotNull Builder settings) throws IOException {
+        for (Object name : values.getNames()) {
+            String field = String.valueOf(name);
+            TypeProperty<?> property = slot == NO_SLOT ? this.schema.findProperty(kind, field) : this.schema.findPlayerProperty(kind, field);
+
+            if (property == null) {
+                throw Exceptions.newIOException("{0}: unknown property.", values.getLocation(field));
+            }
+
+            readSetting(type, property, values.get(field), values.getLocation(field), slot, context, settings);
+        }
+    }
+
+    private static <T extends ContentType, V> void readSetting(@NotNull T type, @NotNull TypeProperty<V> property, @Nullable Object value,
+                                                               @NotNull String location, int slot, @NotNull PropertyReadContext context,
+                                                               ContentSettings.@NotNull Builder settings) throws IOException {
+        V read = null;
+
+        if (value != null) {
+            read = property.readJson(value, location, context);
+        } else if (!property.isNullable()) {
+            throw Exceptions.newIOException("{0}: expected a value, found null.", location);
+        }
+
+        if (slot == NO_SLOT) {
+            settings.set(type, property, read);
+        } else {
+            settings.setPlayer(slot, type, property, read);
+        }
+    }
+}

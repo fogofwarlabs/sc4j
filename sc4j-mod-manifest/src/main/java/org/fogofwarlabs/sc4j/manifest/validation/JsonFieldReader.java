@@ -1,23 +1,21 @@
 package org.fogofwarlabs.sc4j.manifest.validation;
 
+import org.fogofwarlabs.sc4j.base.json.JsonFieldException;
+import org.fogofwarlabs.sc4j.base.json.JsonObjectReader;
 import org.fogofwarlabs.sc4j.manifest.text.LocalizedText;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 
 /**
- * Reads typed fields of one parsed JSON object (the values {@link org.fogofwarlabs.sc4j.base.json.JsonReader} produces)
- * and reports a missing required field or a field of the wrong type as a problem instead of failing, so that one pass
- * finds every problem of a manifest.
+ * Reads typed fields of one parsed JSON object through a {@link JsonObjectReader} and reports a missing required field or a field of the
+ * wrong type as a problem instead of failing, so that one pass finds every problem of a manifest.
  * <p>
  * Each field is named by its path below the manifest root, such as {@code images.icon} or {@code settings[1].label}.
  */
 public final class JsonFieldReader {
-    private static final char PATH_SEPARATOR = '.';
+    private static final @NotNull String ROOT_NAME = "manifest";
 
     /**
      * Creates a {@link JsonFieldReader} instance for a value that must be a JSON object.
@@ -28,30 +26,35 @@ public final class JsonFieldReader {
      * @return the created {@link JsonFieldReader} instance, or {@code null} after a {@link ProblemCode#FIELD_TYPE} problem when the value is not an object
      */
     public static @Nullable JsonFieldReader of(@Nullable Object value, @NotNull String path, @NotNull ValidationResult.Builder problems) {
-        if (!(value instanceof Map<?, ?> object)) {
-            problems.add(ProblemCode.FIELD_TYPE, path.isEmpty() ? "manifest" : path, "Expected a JSON object.");
+        try {
+            return new JsonFieldReader(JsonObjectReader.of(value, path), problems);
+        } catch (JsonFieldException exception) {
+            problems.add(ProblemCode.FIELD_TYPE, path.isEmpty() ? ROOT_NAME : path, "Expected a JSON object.");
 
             return null;
         }
+    }
 
-        return new JsonFieldReader(object, path, problems);
+    private static @NotNull ProblemCode toProblemCode(@NotNull JsonFieldException exception) {
+        return switch (exception.getProblem()) {
+            case MISSING -> ProblemCode.FIELD_MISSING;
+            case TYPE -> ProblemCode.FIELD_TYPE;
+            case VALUE -> ProblemCode.FIELD_VALUE;
+        };
     }
 
 
-    private final @NotNull Map<?, ?> object;
-    private final @NotNull String path;
+    private final @NotNull JsonObjectReader object;
     private final @NotNull ValidationResult.Builder problems;
 
     /**
      * Creates a {@link JsonFieldReader} instance.
      *
-     * @param object   the parsed JSON object
-     * @param path     the path of the object, empty for the manifest root
+     * @param object   the reader of the parsed JSON object
      * @param problems receives the problems
      */
-    private JsonFieldReader(@NotNull Map<?, ?> object, @NotNull String path, @NotNull ValidationResult.Builder problems) {
+    private JsonFieldReader(@NotNull JsonObjectReader object, @NotNull ValidationResult.Builder problems) {
         this.object   = object;
-        this.path     = path;
         this.problems = problems;
     }
 
@@ -69,7 +72,20 @@ public final class JsonFieldReader {
      * @return the field path, such as {@code images.icon}
      */
     public @NotNull String getPath(@NotNull String name) {
-        return this.path.isEmpty() ? name : this.path + PATH_SEPARATOR + name;
+        return this.object.getLocation(name);
+    }
+
+    /**
+     * @return the names of the object's fields, in the order the JSON text lists them
+     */
+    public @NotNull List<@NotNull String> getNames() {
+        List<String> names = new ArrayList<>();
+
+        for (Object name : this.object.getNames()) {
+            names.add(String.valueOf(name));
+        }
+
+        return names;
     }
 
     /**
@@ -79,7 +95,7 @@ public final class JsonFieldReader {
      * @return {@code true} if the field is present and not {@code null}, {@code false} otherwise
      */
     public boolean has(@NotNull String name) {
-        return this.object.get(name) != null;
+        return this.object.has(name);
     }
 
     /**
@@ -123,19 +139,13 @@ public final class JsonFieldReader {
      * @return the string, or {@code null} when the field is absent or after a problem
      */
     public @Nullable String readOptionalString(@NotNull String name) {
-        Object value = this.object.get(name);
-
-        if (value == null) {
-            return null;
-        }
-
-        if (!(value instanceof String text)) {
-            this.reportType(name, "a string");
+        try {
+            return this.object.findText(name);
+        } catch (JsonFieldException exception) {
+            this.report(exception);
 
             return null;
         }
-
-        return text;
     }
 
     /**
@@ -161,19 +171,13 @@ public final class JsonFieldReader {
      * @return the number, or {@code null} when the field is absent or after a problem
      */
     public @Nullable Long readOptionalInteger(@NotNull String name) {
-        Object value = this.object.get(name);
-
-        if (value == null) {
-            return null;
-        }
-
-        if (!(value instanceof Long number)) {
-            this.reportType(name, "an integer");
+        try {
+            return this.object.findLong(name);
+        } catch (JsonFieldException exception) {
+            this.report(exception);
 
             return null;
         }
-
-        return number;
     }
 
     /**
@@ -183,19 +187,13 @@ public final class JsonFieldReader {
      * @return the value, or {@code null} when the field is absent or after a problem
      */
     public @Nullable Boolean readOptionalBoolean(@NotNull String name) {
-        Object value = this.object.get(name);
-
-        if (value == null) {
-            return null;
-        }
-
-        if (!(value instanceof Boolean flag)) {
-            this.reportType(name, "true or false");
+        try {
+            return this.object.findBoolean(name);
+        } catch (JsonFieldException exception) {
+            this.report(exception);
 
             return null;
         }
-
-        return flag;
     }
 
     /**
@@ -244,7 +242,7 @@ public final class JsonFieldReader {
         boolean valid = true;
 
         for (int index = 0; index < values.size(); index++) {
-            LocalizedText text = this.readLocalizedText(values.get(index), this.getPath(name) + "[" + index + "]");
+            LocalizedText text = this.readLocalizedText(values.get(index), JsonObjectReader.getElementLocation(this.getPath(name), index));
 
             if (text == null) {
                 valid = false;
@@ -268,7 +266,7 @@ public final class JsonFieldReader {
 
         for (Map.Entry<?, ?> entry : languages.entrySet()) {
             String language = String.valueOf(entry.getKey());
-            String languagePath = path + PATH_SEPARATOR + language;
+            String languagePath = path + '.' + language;
 
             if (!LocalizedText.isLanguage(language)) {
                 this.problems.add(ProblemCode.FIELD_VALUE, languagePath,
@@ -302,7 +300,8 @@ public final class JsonFieldReader {
 
         for (int index = 0; index < values.size(); index++) {
             if (!(values.get(index) instanceof String text) || text.isBlank()) {
-                this.problems.add(ProblemCode.FIELD_TYPE, this.getPath(name) + "[" + index + "]", "Expected a non-empty text.");
+                this.problems.add(ProblemCode.FIELD_TYPE, JsonObjectReader.getElementLocation(this.getPath(name), index),
+                                  "Expected a non-empty text.");
 
                 return null;
             }
@@ -320,19 +319,13 @@ public final class JsonFieldReader {
      * @return the parsed elements, or {@code null} when the field is absent or after a problem
      */
     public @Nullable List<?> readOptionalList(@NotNull String name) {
-        Object value = this.object.get(name);
-
-        if (value == null) {
-            return null;
-        }
-
-        if (!(value instanceof List<?> list)) {
-            this.reportType(name, "a list");
+        try {
+            return this.object.findArray(name);
+        } catch (JsonFieldException exception) {
+            this.report(exception);
 
             return null;
         }
-
-        return list;
     }
 
     /**
@@ -342,16 +335,25 @@ public final class JsonFieldReader {
      * @return a reader of the object, or {@code null} when the field is absent or after a problem
      */
     public @Nullable JsonFieldReader readOptionalObject(@NotNull String name) {
-        Object value = this.object.get(name);
+        try {
+            JsonObjectReader field = this.object.findObject(name);
 
-        return value == null ? null : of(value, this.getPath(name), this.problems);
+            return field == null ? null : new JsonFieldReader(field, this.problems);
+        } catch (JsonFieldException exception) {
+            this.report(exception);
+
+            return null;
+        }
     }
 
     private void reportMissing(@NotNull String name) {
         this.problems.add(ProblemCode.FIELD_MISSING, this.getPath(name), "The field is required.");
     }
 
-    private void reportType(@NotNull String name, @NotNull String expected) {
-        this.problems.add(ProblemCode.FIELD_TYPE, this.getPath(name), "Expected {0}.", expected);
+    private void report(@NotNull JsonFieldException exception) {
+        String detail = exception.getDetail();
+
+        this.problems.add(toProblemCode(exception), exception.getPath(),
+                          "{0}{1}", detail.substring(0, 1).toUpperCase(Locale.ROOT), detail.substring(1));
     }
 }

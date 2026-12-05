@@ -14,11 +14,13 @@ import java.net.InetSocketAddress;
  */
 public final class LauncherNodeStatus {
     private final @NotNull NodeSettings settings;
+
     private final @NotNull InetSocketAddress localAddress;
     private final @Nullable InetSocketAddress observedAddress;
 
     private final @NotNull Reachability reachability;
     private final @NotNull BootstrapState bootstrapState;
+
     private final int livePeerCount;
     private final int learnedPeerCount;
 
@@ -35,12 +37,14 @@ public final class LauncherNodeStatus {
      */
     public LauncherNodeStatus(@NotNull NodeSettings settings, @NotNull InetSocketAddress localAddress, @Nullable InetSocketAddress observedAddress,
                               @NotNull Reachability reachability, @NotNull BootstrapState bootstrapState, int livePeerCount, int learnedPeerCount) {
-        this.settings        = settings;
+        this.settings = settings;
+
         this.localAddress    = localAddress;
         this.observedAddress = observedAddress;
 
-        this.reachability     = reachability;
-        this.bootstrapState   = bootstrapState;
+        this.reachability   = reachability;
+        this.bootstrapState = bootstrapState;
+
         this.livePeerCount    = livePeerCount;
         this.learnedPeerCount = learnedPeerCount;
     }

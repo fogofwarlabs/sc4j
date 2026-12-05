@@ -8,7 +8,7 @@ import java.util.List;
 /**
  * Carries the turns of a lockstep session between its participants: the local participant sends one turn per turn step, and a receive takes
  * the next turn of every participant once all of them arrived (the all-turns barrier). The transport carries turn bytes unchanged; what a turn
- * holds is the session's format (the engine {@link CommandFrame}s, or a mod's own protocol).
+ * holds is the session's format (the engine {@link CommandTurn}s, or a mod's own protocol).
  * <p>
  * The local participant's own turns come back to it through the receive like every other participant's, so every machine executes the same
  * turns in the same order. A turn sent now is received after the turns already in transit ({@link #getTurnsInTransit()}): the number of turns
@@ -25,14 +25,15 @@ public interface LockstepTransport {
 
 
     /**
-     * Sends the local participant's next turn.
+     * Sends the local participant's next turn. The transport copies the bytes; the caller may reuse the array.
      *
      * @param turn the turn bytes
      */
     void sendTurn(byte @NotNull [] turn);
 
     /**
-     * Takes the next turn of every participant once all of them arrived.
+     * Takes the next turn of every participant once all of them arrived. The list and its turns may be the transport's own, reused at its next
+     * receive: the caller reads them before it receives again.
      *
      * @return the participants' turns in execution order, or {@code null} while a participant's turn is missing
      */
@@ -49,17 +50,10 @@ public interface LockstepTransport {
     }
 
     /**
-     * @return the waiting state of the all-turns barrier (the awaited and overdue participants, the drop countdown), or {@code null} if the transport never drops one
+     * @return the waiting state of the all-turns barrier (the awaited and overdue participants and since when), or {@code null} if the transport never drops one
      */
     default @Nullable WaitingPeers getWaitingPeers() {
         return null;
-    }
-
-    /**
-     * @return the turn rate of the session and of the network it runs on, {@link TurnRate#UNSPECIFIED} for a transport that names none
-     */
-    default @NotNull TurnRate getTurnRate() {
-        return TurnRate.UNSPECIFIED;
     }
 
     /**
@@ -79,7 +73,7 @@ public interface LockstepTransport {
     }
 
     /**
-     * Drops the overdue participants on a person's request, the waiting dialog's drop button. A transport without waiting state ignores it.
+     * Drops the overdue participants on a person's request. A transport without waiting state ignores it.
      *
      * @implSpec Requests the drop of every overdue participant of the waiting state ({@link WaitingPeers#requestDrop}); the transport drops
      *         them at its next receive.

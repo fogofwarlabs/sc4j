@@ -1,0 +1,14 @@
+public final class org.fogofwarlabs.sc4j.engine.client.lwjgl.LwjglPlatform implements org.fogofwarlabs.sc4j.engine.client.platform.ClientPlatform {
+  public int getContextMajorVersion();
+  public int getContextMinorVersion();
+  public java.lang.String getName();
+  public org.fogofwarlabs.sc4j.engine.client.audio.AudioDevice openAudio();
+  public org.fogofwarlabs.sc4j.engine.client.audio.SoundDecoder getSoundDecoder();
+  public org.fogofwarlabs.sc4j.engine.client.host.ClientHost createHost();
+  public org.fogofwarlabs.sc4j.engine.client.lwjgl.LwjglPlatform(org.fogofwarlabs.sc4j.engine.client.video.VideoDecoder);
+  public org.fogofwarlabs.sc4j.engine.client.lwjgl.LwjglPlatform(org.fogofwarlabs.sc4j.engine.client.video.VideoDecoder, int, int);
+  public org.fogofwarlabs.sc4j.engine.client.platform.PlatformExtras getExtras();
+  public org.fogofwarlabs.sc4j.engine.client.video.VideoDecoder getVideoDecoder();
+  public static final int DEFAULT_CONTEXT_MAJOR_VERSION = 3;
+  public static final int DEFAULT_CONTEXT_MINOR_VERSION = 3;
+}

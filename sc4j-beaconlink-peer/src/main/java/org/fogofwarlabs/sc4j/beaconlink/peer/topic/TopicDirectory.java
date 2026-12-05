@@ -50,6 +50,7 @@ public final class TopicDirectory {
     private final int maximumTopics;
     private final int maximumMembers;
     private final long lifetimeMillis;
+
     private final @NotNull RandomGenerator random;
 
     private final @NotNull Map<@NotNull TopicKey, @NotNull LinkedHashMap<@NotNull IdentityKey, @NotNull Announcement>> topics;
@@ -72,7 +73,8 @@ public final class TopicDirectory {
         this.maximumTopics  = maximumTopics;
         this.maximumMembers = maximumMembers;
         this.lifetimeMillis = lifetimeMillis;
-        this.random         = random;
+
+        this.random = random;
 
         this.topics = new HashMap<>();
     }

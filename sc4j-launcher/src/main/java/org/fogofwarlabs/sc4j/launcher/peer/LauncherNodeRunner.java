@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.launcher.peer;
 
 import org.fogofwarlabs.sc4j.base.log.Logger;
-import org.fogofwarlabs.sc4j.manifest.install.InstallLayout;
+import org.fogofwarlabs.sc4j.install.InstallLayout;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -28,12 +28,15 @@ public final class LauncherNodeRunner implements Closeable {
 
     private final @NotNull InstallLayout install;
     private final @NotNull NodeSettingsFile settingsFile;
+
     private final @NotNull ScheduledExecutorService retries;
 
     private @NotNull NodeSettings settings;
+
     private @Nullable LauncherNode node;
     private boolean heldElsewhere;
     private @Nullable String problem;
+
     private boolean closed;
 
     /**
@@ -44,13 +47,16 @@ public final class LauncherNodeRunner implements Closeable {
     public LauncherNodeRunner(@NotNull InstallLayout install) {
         this.install      = install;
         this.settingsFile = NodeSettingsFile.of(install);
-        this.retries      = Executors.newSingleThreadScheduledExecutor(Thread.ofPlatform().name(THREAD_NAME).daemon().factory());
 
-        this.settings      = NodeSettings.DEFAULT;
+        this.retries = Executors.newSingleThreadScheduledExecutor(Thread.ofPlatform().name(THREAD_NAME).daemon().factory());
+
+        this.settings = NodeSettings.DEFAULT;
+
         this.node          = null;
         this.heldElsewhere = false;
         this.problem       = null;
-        this.closed        = false;
+
+        this.closed = false;
     }
 
     /**

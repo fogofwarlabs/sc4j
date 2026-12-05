@@ -1,14 +1,18 @@
 package org.fogofwarlabs.sc4j.beaconlink.protocol.coordinate;
 
 import org.fogofwarlabs.sc4j.base.log.Logger;
+import org.fogofwarlabs.sc4j.beaconlink.api.LinkParticipant;
+import org.fogofwarlabs.sc4j.beaconlink.api.LinkRoomSearch;
+import org.fogofwarlabs.sc4j.beaconlink.api.ParticipantIdentity;
 import org.fogofwarlabs.sc4j.beaconlink.client.ClientConfiguration;
 import org.fogofwarlabs.sc4j.beaconlink.peer.configuration.PeerConfiguration;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.test.ManualProtocolClock;
 import org.fogofwarlabs.sc4j.beaconlink.test.client.ClientScenario;
 import org.fogofwarlabs.sc4j.beaconlink.test.nat.NatType;
 import org.fogofwarlabs.sc4j.beaconlink.test.simulation.*;
-import org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.*;
+import org.fogofwarlabs.sc4j.net.LatencyEstimate;
+import org.fogofwarlabs.sc4j.net.discovery.FoundRoom;
+import org.fogofwarlabs.sc4j.net.discovery.RoomDescription;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
@@ -25,29 +29,35 @@ import java.util.*;
  */
 final class NetworkCoordinateSimulationTest {
     private static final @NotNull Logger LOGGER = Logger.of(NetworkCoordinateSimulationTest.class);
+
     private static final long RANDOM_SEED = 20261110L;
     private static final double LOSS_RATE = 0.01;
     private static final int PROOF_DIFFICULTY = 8;
     private static final int STAMP_DIFFICULTY = 8;
+
     private static final int SEED_COUNT = 3;
     private static final int PEER_COUNT = 200;
     private static final int CLIENT_COUNT = 40;
     private static final int HOST_COUNT = 10;
     private static final int NODES_PER_CLIENT = 2;
+
     private static final long JOIN_INTERVAL_MILLIS = 100L;
     private static final long PEER_SETTLE_MILLIS = 900_000L;
     private static final long CLIENT_SETTLE_MILLIS = 900_000L;
     private static final long ROOM_SETTLE_MILLIS = 60_000L;
     private static final long SEARCH_MILLIS = 120_000L;
     private static final long SEARCH_STEP_MILLIS = 5_000L;
+
     private static final double REQUIRED_MEDIAN_ERROR = 0.25;
     private static final double REQUIRED_SETTLED_SHARE = 0.9;
     private static final double REQUIRED_KNOWN_SHARE = 0.8;
+
     private static final double TENTH = 0.1;
     private static final double MEDIAN = 0.5;
     private static final double NINETIETH = 0.9;
     private static final long NANOS_PER_MILLI = 1_000_000L;
-    private static final @NotNull RoomSettings SETTINGS = new RoomSettings("Latency room", "Ashen Ford", 1, 4);
+
+    private static final @NotNull RoomDescription ROOM_DESCRIPTION = new RoomDescription("Latency room", "Ashen Ford", 1, 4);
     private static final @Nullable NatType @NotNull [] PEER_NAT_MIX = {null, null, null, null, null, NatType.FULL_CONE, NatType.ADDRESS_RESTRICTED,
                                                                        NatType.PORT_RESTRICTED, NatType.PORT_RESTRICTED, NatType.SYMMETRIC};
     private static final @Nullable NatType @NotNull [] CLIENT_NAT_MIX = {null, NatType.PORT_RESTRICTED, NatType.ADDRESS_RESTRICTED,
@@ -73,7 +83,7 @@ final class NetworkCoordinateSimulationTest {
         PeerConfiguration peerConfiguration = new PeerConfiguration.Builder().setProofDifficulty(PROOF_DIFFICULTY)
                                                                              .setPlayerStampDifficulty(STAMP_DIFFICULTY).build();
         ClientConfiguration clientConfiguration = new ClientConfiguration.Builder().setStampDifficulty(STAMP_DIFFICULTY).build();
-        ModIdentity identity = ClientScenario.createIdentity("1.0.0");
+        ParticipantIdentity identity = ClientScenario.createParticipant("1.0.0");
         List<SimulatedPeer> peers = new ArrayList<>();
         List<InetSocketAddress> seeds = new ArrayList<>();
         List<InetSocketAddress> publicPeers = new ArrayList<>();
@@ -123,13 +133,13 @@ final class NetworkCoordinateSimulationTest {
         Map<LinkParticipant, SimulatedClient> hosts = new HashMap<>();
 
         for (SimulatedClient host : clients.subList(0, HOST_COUNT)) {
-            host.getClient().publishRoom(SETTINGS);
+            host.getClient().publishRoom(ROOM_DESCRIPTION);
             hosts.put(host.getClient().getParticipant(), host);
         }
 
         network.run(ROOM_SETTLE_MILLIS);
 
-        List<RoomSearch> searches = new ArrayList<>();
+        List<LinkRoomSearch> searches = new ArrayList<>();
 
         for (SimulatedClient searcher : clients.subList(HOST_COUNT, CLIENT_COUNT)) {
             searches.add(searcher.getClient().searchRooms());
@@ -153,7 +163,7 @@ final class NetworkCoordinateSimulationTest {
         for (int index = 0; index < searches.size(); index++) {
             SimulatedClient searcher = clients.get(HOST_COUNT + index);
 
-            for (FoundRoom room : searches.get(index).getRooms()) {
+            for (FoundRoom<LinkParticipant> room : searches.get(index).getRooms()) {
                 SimulatedClient host = hosts.get(room.getHost());
                 LatencyEstimate estimate = room.getLatencyEstimate();
 

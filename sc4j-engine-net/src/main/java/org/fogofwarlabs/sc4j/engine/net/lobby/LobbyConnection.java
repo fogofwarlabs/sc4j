@@ -1,82 +1,102 @@
 package org.fogofwarlabs.sc4j.engine.net.lobby;
 
+import org.fogofwarlabs.sc4j.net.reliable.MessageFraming;
+import org.fogofwarlabs.sc4j.net.reliable.ReliableStream;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
-import java.net.InetSocketAddress;
+import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Carries the messages of a network lobby between the host and one member, reliably and in order, without blocking: over a TCP connection
- * on a local network ({@link TcpLobbyConnection}) or over the Beacon.Link overlay ({@link LinkLobbyConnection}). Each message is its length
- * (four bytes, big-endian) and its bytes on the stream; a write that does not complete is finished by later calls.
+ * Carries the messages of a network lobby between the host and one member, reliably and in order: the framed messages
+ * ({@link MessageFraming}) of a {@link ReliableStream} on the network's lobby port. The stream's port sends and receives its datagrams.
+ *
+ * @param <A> the type of the network's addresses
  */
-interface LobbyConnection {
+final class LobbyConnection<A> {
     /**
      * The longest message a lobby connection takes; the start message carries the game setup with its map digest.
      */
-    int MAXIMUM_MESSAGE_LENGTH = 1 << 24;
+    static final int MAXIMUM_MESSAGE_LENGTH = 1 << 24;
+
+    private final @NotNull ReliableStream<A> stream;
+    private final @NotNull MessageFraming framing;
+
+    LobbyConnection(@NotNull ReliableStream<A> stream) {
+        this.stream  = stream;
+        this.framing = new MessageFraming(MAXIMUM_MESSAGE_LENGTH);
+    }
 
     /**
-     * @return {@code true} if the connection ended or was closed, {@code false} otherwise
+     * @return the other end's address on the network
      */
-    boolean isClosed();
+    @NotNull A getRemote() {
+        return this.stream.getRemote();
+    }
 
     /**
-     * @return why the other end refused the connection before the first message, or {@code null} if it did not
+     * @return {@code true} if the connection was closed by either end or failed, {@code false} otherwise
      */
-    @Nullable JoinRefusal getRefusal();
+    boolean isClosed() {
+        return this.stream.isClosed();
+    }
 
     /**
-     * @return the address of the other end on a local network, or {@code null} for a connection over Beacon.Link
-     * @throws IOException if the connection is closed
+     * @return {@code true} if the other end never answered within the stream's timeout, {@code false} otherwise
      */
-    @Nullable InetSocketAddress getRemoteAddress() throws IOException;
+    boolean isFailed() {
+        return this.stream.isFailed();
+    }
 
 
     /**
-     * Completes a pending connect.
-     *
-     * @return {@code true} if the connection is established, {@code false} otherwise (it is pending)
-     * @throws IOException if the connect failed
-     */
-    boolean finishConnect() throws IOException;
-
-    /**
-     * Queues a message and writes what the connection takes now.
+     * Sends a message: it goes out at once, and its resends with the polls of the lobby port.
      *
      * @param message the message bytes
-     * @throws IOException if the connection fails
+     * @throws IOException if the link cannot send
      */
-    void send(byte @NotNull [] message) throws IOException;
+    void send(byte @NotNull [] message) throws IOException {
+        this.framing.write(this.stream, message);
+        this.stream.flush();
+    }
 
     /**
-     * Writes the queued messages as far as the connection takes them; a connection marked to close closes once they are written.
-     *
-     * @throws IOException if the connection fails
-     */
-    void flush() throws IOException;
-
-    /**
-     * Closes the connection once the queued messages are written.
-     *
-     * @throws IOException if the connection fails
-     */
-    void closeAfterWrites() throws IOException;
-
-    /**
-     * Reads every complete message the connection holds now; at the end of the stream the connection is closed.
+     * Reads every complete message the connection holds now.
      *
      * @return the messages in their order
-     * @throws IOException if the connection fails or a message is longer than {@link #MAXIMUM_MESSAGE_LENGTH}
+     * @throws IOException if a message is longer than {@link #MAXIMUM_MESSAGE_LENGTH}
      */
-    @NotNull List<byte @NotNull []> receive() throws IOException;
+    @NotNull List<byte @NotNull []> receive() throws IOException {
+        byte[] message = this.framing.read(this.stream);
+
+        if (message == null) {
+            return List.of();
+        }
+
+        List<byte[]> messages = new ArrayList<>();
+
+        while (message != null) {
+            messages.add(message);
+            message = this.framing.read(this.stream);
+        }
+
+        return messages;
+    }
 
     /**
-     * Closes the connection.
+     * Closes the connection once the queued messages were acknowledged.
      *
-     * @throws IOException if the connection cannot be closed
+     * @throws IOException if the link cannot send
      */
-    void close() throws IOException;
+    void closeAfterWrites() throws IOException {
+        this.stream.closeAfterWrites();
+    }
+
+    /**
+     * Closes the connection and tells the other end.
+     */
+    void close() {
+        this.stream.close();
+    }
 }

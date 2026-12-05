@@ -2,18 +2,18 @@ package org.fogofwarlabs.sc4j.launcher.ui.form;
 
 import javafx.scene.Node;
 import javafx.scene.control.TextField;
-import org.fogofwarlabs.sc4j.launcher.form.FormField;
 import org.fogofwarlabs.sc4j.launcher.i18n.LauncherTexts;
-import org.fogofwarlabs.sc4j.launcher.ui.ComponentUtils;
 import org.fogofwarlabs.sc4j.launcher.ui.ControlWidth;
+import org.fogofwarlabs.sc4j.manifest.settings.form.FormField;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Creates the control of a {@code string} setting: a text field.
+ * Creates the control of a setting typed as text: a text field. It serves the {@code string} settings and, for a schema built in code, the
+ * {@code decimal}, {@code pair} and {@code decimalPair} settings, whose text form the field converts.
  */
 public final class StringControlFactory implements FieldControlFactory {
     /**
-     * The factory of {@code string} settings.
+     * The factory of the settings typed as text.
      */
     public static final @NotNull StringControlFactory INSTANCE = new StringControlFactory();
 
@@ -35,7 +35,7 @@ public final class StringControlFactory implements FieldControlFactory {
             this.field = field;
             this.text  = new TextField(field.getText());
 
-            ComponentUtils.setControlWidth(this.text, ControlWidth.L);
+            ControlWidth.L.applyTo(this.text);
             this.text.textProperty().addListener((observable, previous, current) -> {
                 field.setInput(current);
                 onChange.run();

@@ -28,16 +28,20 @@ final class IndexTranslationModelTest {
     private static final class StandInGenerator implements TextGenerator {
         private final int sequenceCount;
         private final int contextSize;
+
         private final @NotNull List<@NotNull List<@NotNull String>> calls;
         private final @NotNull List<@NotNull Integer> limits;
+
         private boolean closed;
 
         private StandInGenerator(int sequenceCount, int contextSize) {
             this.sequenceCount = sequenceCount;
             this.contextSize   = contextSize;
-            this.calls         = new ArrayList<>();
-            this.limits        = new ArrayList<>();
-            this.closed        = false;
+
+            this.calls  = new ArrayList<>();
+            this.limits = new ArrayList<>();
+
+            this.closed = false;
         }
 
         @Override
