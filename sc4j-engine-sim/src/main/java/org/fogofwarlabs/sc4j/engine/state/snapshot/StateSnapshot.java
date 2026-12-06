@@ -85,6 +85,22 @@ public final class StateSnapshot {
         }
     }
 
+    /**
+     * Checks that a game whose values a restore just read reaches the captured state hash.
+     *
+     * @param game         the game
+     * @param capturedHash the state hash of the captured game
+     * @throws IOException if the game's state hash is another one
+     */
+    static void checkStateHash(@NotNull SnapshotSubject game, long capturedHash) throws IOException {
+        long restoredHash = game.computeStateHash();
+
+        if (restoredHash != capturedHash) {
+            throw Exceptions.newIOException("The restored game has the state hash {0}, the snapshot {1}.",
+                                            Long.toHexString(restoredHash), Long.toHexString(capturedHash));
+        }
+    }
+
 
     private final int tick;
     private final long stateHash;
@@ -119,9 +135,9 @@ public final class StateSnapshot {
 
 
     /**
-     * Restores the snapshot into a game created from the definition and the setup of the captured game, replacing its state. Afterwards the
-     * game's state hash is the captured one. Once the read is checked, the game brings its local state in line with the read shared state
-     * ({@link SnapshotSubject#rebuildLocalState}).
+     * Restores the snapshot into a game created from the definition and the setup of the captured game, replacing its state, and checks it:
+     * afterwards the game's state hash is the captured one. Once the read is checked, the game brings its local state in line with the read
+     * shared state and checks that the state hash stays the captured one ({@link SnapshotSubject#rebuildLocalState(long)}).
      * <p>
      * The values do not fit the game when a part has another size, a reference is unknown, an optional part exists in only one of them or values
      * are left over. A failed restore leaves the game in a partly restored state; the caller discards it.
@@ -132,13 +148,7 @@ public final class StateSnapshot {
      */
     public void restore(@NotNull SnapshotSubject game) throws IOException {
         readValues(game, this.values, this.values.length);
-
-        long restoredHash = game.computeStateHash();
-
-        if (restoredHash != this.stateHash) {
-            throw Exceptions.newIOException("The restored game has the state hash {0}, the snapshot {1}.",
-                                            Long.toHexString(restoredHash), Long.toHexString(this.stateHash));
-        }
+        checkStateHash(game, this.stateHash);
 
         game.rebuildLocalState(this.stateHash);
     }

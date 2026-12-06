@@ -10,16 +10,18 @@ import org.fogofwarlabs.sc4j.engine.net.transport.TransportTimeouts;
 import org.fogofwarlabs.sc4j.engine.rollback.AdaptiveDelayPolicy;
 import org.fogofwarlabs.sc4j.engine.rollback.DelayPolicy;
 import org.fogofwarlabs.sc4j.engine.rollback.InputPrediction;
+import org.fogofwarlabs.sc4j.engine.rollback.RollbackSession;
 import org.fogofwarlabs.sc4j.engine.simulation.TickRecorder;
+import org.fogofwarlabs.sc4j.engine.timeline.Timeline;
 import org.fogofwarlabs.sc4j.net.DatagramLink;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
  * Creates what a {@link NetworkGame} needs beside the game of the start's setup ({@link GameSource}): the game link (for example with added
- * latency to try a game under bad network conditions), the transport's timing, the delay policy and the prediction of a tick-stamped session, the
- * receivers of desyncs and departures, and the recorder of the game's ticks. Every method has the engine default, so a mod overrides only where
- * it differs ({@link #defaults()} for none).
+ * latency to try a game under bad network conditions), the transport's timing, the delay policy, the prediction and the snapshot interval of a
+ * tick-stamped session, the receivers of desyncs and departures, and the recorder of the game's ticks. Every method has the engine default, so a
+ * mod overrides only where it differs ({@link #defaults()} for none).
  *
  * @param <A> the type of the network's addresses
  */
@@ -68,6 +70,16 @@ public interface NetworkGameFactory<A> {
      */
     default @NotNull InputPrediction getPrediction() {
         return InputPrediction.NO_COMMANDS;
+    }
+
+    /**
+     * Returns the ticks between two snapshots of a tick-stamped session's timeline on this machine ({@link RollbackSession#setSnapshotInterval});
+     * each machine chooses its own, and a turn-based session takes none.
+     *
+     * @return the snapshot interval, at least {@code 1}, by default {@link Timeline#DEFAULT_SNAPSHOT_INTERVAL}
+     */
+    default int getSnapshotInterval() {
+        return Timeline.DEFAULT_SNAPSHOT_INTERVAL;
     }
 
     /**

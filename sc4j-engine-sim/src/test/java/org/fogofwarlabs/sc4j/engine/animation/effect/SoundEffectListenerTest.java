@@ -34,10 +34,11 @@ import java.util.Objects;
 
 /**
  * Tests the sound effect listener: it submits each sound of a tick with its source entity and its occurrence to the simulation's effect journal,
- * which plays it once also when a restore runs the tick again and plays equal sounds of one source, or equal sounds without a source, in one
- * tick each, hands the player the values taken when the sound was raised, submits the sounds of a setup tick for the next play step, clears the
- * sounds after each tick and on a restore, takes the sound effects a game without animation system registers as its system, refuses a game
- * whose sound effects system is not its animation sound service, and plays no sound of a tick the client does not present.
+ * which plays it once also when a restore runs the tick again, cancels the playback the player returned for a sound the run again no longer has,
+ * plays equal sounds of one source, or equal sounds without a source, in one tick each, hands the player the values taken when the sound was
+ * raised, submits the sounds of a setup tick for the next play step, clears the sounds after each tick and on a restore, takes the sound effects
+ * a game without animation system registers as its system, refuses a game whose sound effects system is not its animation sound service, and
+ * plays no sound of a tick the client does not present.
  */
 final class SoundEffectListenerTest {
     private static final int CALL_STACK_CAPACITY = 1;
@@ -146,6 +147,63 @@ final class SoundEffectListenerTest {
         }
     }
 
+    /**
+     * Has a fixed time left until it is stopped and logs its stop.
+     */
+    private static final class LoggedPlayback implements SoundPlayback {
+        private final @NotNull List<@NotNull String> log;
+        private final @NotNull String sound;
+        private final long remainingNanos;
+
+        private boolean stopped;
+
+        private LoggedPlayback(@NotNull List<@NotNull String> log, @NotNull String sound, long remainingNanos) {
+            this.log            = log;
+            this.sound          = sound;
+            this.remainingNanos = remainingNanos;
+
+            this.stopped = false;
+        }
+
+        @Override
+        public long getRemainingNanos() {
+            return this.stopped ? 0L : this.remainingNanos;
+        }
+
+        @Override
+        public void stop() {
+            this.stopped = true;
+            this.log.add("stop " + this.sound);
+        }
+    }
+
+    /**
+     * Starts each sound with a playback of a fixed time left and logs the sounds it plays.
+     */
+    private static final class StoppablePlayer implements SoundPlayer {
+        private final @NotNull List<@NotNull String> log;
+        private final long remainingNanos;
+
+        private StoppablePlayer(@NotNull List<@NotNull String> log, long remainingNanos) {
+            this.log            = log;
+            this.remainingNanos = remainingNanos;
+        }
+
+        @Override
+        public void play(@NotNull SoundEffect effect) {
+            this.start(effect);
+        }
+
+        @Override
+        public @NotNull SoundPlayback start(@NotNull SoundEffect effect) {
+            String sound = describe(effect);
+
+            this.log.add("play " + sound);
+
+            return new LoggedPlayback(this.log, sound, this.remainingNanos);
+        }
+    }
+
     private static @NotNull Game createOwnInterpreterGame(@NotNull Unit source) {
         GameDefinition definition = new GameDefinition.Builder().useSystem(SoundEffects.KEY, context -> new StandardSoundEffects())
                                                                 .addTickPhase(new OwnInterpreter(source))
@@ -218,6 +276,32 @@ final class SoundEffectListenerTest {
         Assertions.assertEquals(1, journal.getSkippedCount());
         Assertions.assertEquals(0, journal.getCancelledCount());
         Assertions.assertEquals(0, sounds.getCount());
+    }
+
+    @Test
+    void on_tick_should_cancel_the_playback_of_a_sound_the_run_again_of_its_tick_no_longer_has() throws IOException {
+        StandardSoundEffects sounds = new StandardSoundEffects();
+        AnimationScenario scenario = createScenario(sounds, PhaseSchedule.RUNNING);
+        Simulation simulation = new Simulation(scenario.getGame());
+        TickEffects journal = simulation.getEffects();
+        List<String> log = new ArrayList<>();
+        StateSnapshotBuffer snapshot = new StateSnapshotBuffer();
+
+        simulation.addTickListener(new SoundEffectListener(journal, new StoppablePlayer(log, SoundPlayback.MINIMUM_STOPPED_REMAINDER_NANOS)));
+        snapshot.capture(scenario.getGame());
+        scenario.spawnUnit(UNIT_X, UNIT_Y);
+        simulation.tick();
+        journal.play();
+
+        Assertions.assertEquals(List.of("play " + CLICK_AT_UNIT), log);
+
+        simulation.restore(snapshot);
+        simulation.tick();
+
+        Assertions.assertEquals(List.of("play " + CLICK_AT_UNIT), log, "the cancel waits for the play step");
+        Assertions.assertEquals(0, journal.play());
+        Assertions.assertEquals(List.of("play " + CLICK_AT_UNIT, "stop " + CLICK_AT_UNIT), log, "the run again without the unit stops its sound");
+        Assertions.assertEquals(1, journal.getCancelledCount());
     }
 
     @Test

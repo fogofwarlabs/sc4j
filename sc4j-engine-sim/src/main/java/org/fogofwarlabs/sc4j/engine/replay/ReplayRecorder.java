@@ -117,6 +117,17 @@ public final class ReplayRecorder implements TickRecorder {
     }
 
     /**
+     * Tests whether the recorder reads the state hash of a tick when the tick is recorded ({@link #recordTick}): at a checkpoint tick only.
+     *
+     * @param tick the tick
+     * @return {@code true} if the tick is a checkpoint tick, {@code false} otherwise
+     */
+    @Override
+    public boolean isHashTick(int tick) {
+        return this.checkpointSchedule.isHashTick(tick);
+    }
+
+    /**
      * Submits one command of a player: records it with the current tick and its encoded payload.
      *
      * @param <C>     the command class

@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
+import org.fogofwarlabs.sc4j.engine.game.TickRate;
 import org.fogofwarlabs.sc4j.engine.lockstep.CommandTurn;
 import org.fogofwarlabs.sc4j.engine.lockstep.CommandTurnWriter;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepTransport;
@@ -133,15 +134,16 @@ final class LocalInputStamper {
      * skips get empty inputs. A tick stamped before is not stamped again.
      *
      * @param tick            the new tick
+     * @param tickRate        the game's tick duration before the tick, for the policy
      * @param roundTripMillis the worst round trip time to the other participants, for the policy
      */
-    void stamp(int tick, long roundTripMillis) {
+    void stamp(int tick, @NotNull TickRate tickRate, long roundTripMillis) {
         if (this.stampedTick >= tick) {
             return;
         }
 
         this.stampedTick = tick;
-        this.context.update(tick, roundTripMillis, this.choice);
+        this.context.update(tick, tickRate, roundTripMillis, this.choice);
 
         DelayChoice chosen = clamp(this.policy.choose(this.context), this.rules);
 

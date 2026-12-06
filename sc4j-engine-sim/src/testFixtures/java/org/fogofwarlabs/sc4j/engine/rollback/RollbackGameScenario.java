@@ -112,6 +112,11 @@ public final class RollbackGameScenario {
                 this.recorder.submit(player, type, command);
             }
         }
+
+        @Override
+        public boolean isHashTick(int tick) {
+            return this.recorder.isHashTick(tick);
+        }
     }
 
     /**
@@ -143,7 +148,7 @@ public final class RollbackGameScenario {
 
             this.game    = game;
             this.session = new RollbackSession(game, transport, RollbackGameScenario.this.lockstep.getCommands(),
-                                               roster, rules, game.getDefinition().getTickRate(),
+                                               roster, rules,
                                                policy, InputPrediction.NO_COMMANDS,
                                                null, (departure, tick) -> reported.add(tick + " " + departure));
 

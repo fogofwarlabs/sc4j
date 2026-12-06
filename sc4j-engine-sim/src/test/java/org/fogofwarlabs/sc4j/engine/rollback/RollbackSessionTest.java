@@ -8,9 +8,11 @@ import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.replay.ReplayRecorder;
 import org.fogofwarlabs.sc4j.engine.session.InputMode;
 import org.fogofwarlabs.sc4j.engine.session.SessionRules;
+import org.fogofwarlabs.sc4j.engine.session.SessionStatistics;
 import org.fogofwarlabs.sc4j.engine.simulation.TickEffects;
 import org.fogofwarlabs.sc4j.engine.simulation.TickListener;
 import org.fogofwarlabs.sc4j.engine.simulation.TickRecorder;
+import org.fogofwarlabs.sc4j.engine.timeline.Timeline;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -18,15 +20,17 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.function.LongSupplier;
 
 /**
  * Tests the rollback session over the in-memory transport: machines that predict while the others run behind roll back and reach the same
- * confirmed state hashes and replay as a reference run that waits for every input, also with mixed modes and delays; a delay change never
- * stamps an input before one already sent and fills the ticks it skips with empty inputs; an altered game is reported as a desync by every
- * participant; a participant that leaves is reported at the same tick by every other one; the effects of ticks that run again are skipped as
- * duplicates or cancelled.
+ * confirmed state hashes and replay as a reference run that waits for every input, also with mixed modes and delays, and with snapshots less
+ * often than every tick, which rewinds from older snapshots, also with an interval changed while the game runs, with a state hash less often
+ * than every tick and with restores checked against the captured state hashes; a delay change never stamps an input before one already sent
+ * and fills the ticks it skips with empty inputs; an altered game is reported as a desync by every participant; a participant that leaves is
+ * reported at the same tick by every other one; the effects of ticks that run again are skipped as duplicates or cancelled.
  */
 final class RollbackSessionTest {
     private static final int FRAME_COUNT = 600;
@@ -50,6 +54,13 @@ final class RollbackSessionTest {
     private static final int DELAY_CHANGE_TICKS = 150;
 
     private static final int EFFECTS_PER_TICK = 2;
+
+    private static final int SNAPSHOT_INTERVAL = 4;
+    private static final int LONG_SNAPSHOT_INTERVAL = 11;
+    private static final int SPARSE_HASH_INTERVAL = 3;
+    private static final int SLOW_MACHINE = 2;
+    private static final int LONG_INTERVAL_TICK = 150;
+    private static final int SHORT_INTERVAL_TICK = 300;
 
     /**
      * Records the tick of every command of the confirmed ticks.
@@ -150,6 +161,156 @@ final class RollbackSessionTest {
     }
 
     @Test
+    void machines_that_roll_back_from_older_snapshots_reach_the_confirmed_hashes_of_the_reference_run() throws IOException {
+        int[] delays = {ROLLBACK_DELAY, ROLLBACK_DELAY, ROLLBACK_DELAY};
+        InputMode[] modes = {InputMode.ROLLBACK, InputMode.ROLLBACK, InputMode.ROLLBACK};
+        List<RollbackGameScenario.Machine> dense = this.createMachines(RollbackGameScenario.RULES, delays, modes);
+        List<RollbackGameScenario.Machine> sparse = this.createSparseMachines(RollbackGameScenario.RULES, delays, modes);
+        List<ReplayRecorder> recorders = new ArrayList<>();
+
+        for (RollbackGameScenario.Machine machine : sparse) {
+            recorders.add(this.scenario.record(machine, FRAME_COUNT));
+        }
+
+        RollbackGameScenario.run(dense, FRAME_COUNT, (round, machine) -> machine != SLOW_MACHINE || round % SLOW_PERIOD == 0, () -> {
+        });
+        RollbackGameScenario.run(sparse, FRAME_COUNT, (round, machine) -> machine != SLOW_MACHINE || round % SLOW_PERIOD == 0, () -> {
+        });
+
+        List<Long> reference = this.runReference(delays);
+
+        for (int index = 0; index < sparse.size(); index++) {
+            RollbackSession session = sparse.get(index).getSession();
+
+            Assertions.assertEquals(reference, sparse.get(index).getConfirmedHashes().subList(0, FRAME_COUNT), "machine " + index);
+            Assertions.assertEquals(0, session.getHashExchange().getDesyncMonitor().getMismatchCount(), "machine " + index);
+        }
+
+        for (int index = 0; index < SLOW_MACHINE; index++) {
+            SessionStatistics denseStatistics = dense.get(index).getSession().getStatistics();
+            SessionStatistics sparseStatistics = sparse.get(index).getSession().getStatistics();
+
+            Assertions.assertTrue(sparseStatistics.getRollbackCount() > 0, "machine " + index);
+            Assertions.assertTrue(sparseStatistics.getResimulatedTicks() > denseStatistics.getResimulatedTicks(),
+                                  "machine " + index + " runs the ticks from an older snapshot again");
+        }
+
+        Assertions.assertEquals(RollbackGameScenario.MAXIMUM_ROLLBACK_TICKS + LONG_SNAPSHOT_INTERVAL - 1,
+                                sparse.get(1).getSession().getResimulationBudget());
+        this.assertSameReplays(recorders);
+    }
+
+    @Test
+    void a_snapshot_interval_changed_mid_game_reaches_the_confirmed_hashes_of_the_reference_run() throws IOException {
+        int[] delays = {ROLLBACK_DELAY, ROLLBACK_DELAY, ROLLBACK_DELAY};
+        InputMode[] modes = {InputMode.ROLLBACK, InputMode.ROLLBACK, InputMode.ROLLBACK};
+        List<RollbackGameScenario.Machine> machines = this.createMachines(RollbackGameScenario.RULES, delays, modes);
+        RollbackSession changing = machines.getFirst().getSession();
+        List<ReplayRecorder> recorders = new ArrayList<>();
+        int[] changes = {0};
+
+        for (RollbackGameScenario.Machine machine : machines) {
+            recorders.add(this.scenario.record(machine, FRAME_COUNT));
+        }
+
+        RollbackGameScenario.run(machines, FRAME_COUNT, (round, machine) -> machine != SLOW_MACHINE || round % SLOW_PERIOD == 0, () -> {
+            if (changes[0] == 0 && changing.getTick() >= LONG_INTERVAL_TICK) {
+                changing.setSnapshotInterval(LONG_SNAPSHOT_INTERVAL);
+                changes[0]++;
+            } else if (changes[0] == 1 && changing.getTick() >= SHORT_INTERVAL_TICK) {
+                changing.setSnapshotInterval(Timeline.DEFAULT_SNAPSHOT_INTERVAL);
+                changes[0]++;
+            }
+        });
+
+        List<Long> reference = this.runReference(delays);
+
+        for (int index = 0; index < machines.size(); index++) {
+            RollbackSession session = machines.get(index).getSession();
+
+            Assertions.assertEquals(reference, machines.get(index).getConfirmedHashes().subList(0, FRAME_COUNT), "machine " + index);
+            Assertions.assertEquals(0, session.getHashExchange().getDesyncMonitor().getMismatchCount(), "machine " + index);
+        }
+
+        Assertions.assertEquals(2, changes[0], "the interval changes to the longer one and back while the game runs");
+        Assertions.assertTrue(changing.getStatistics().getRollbackCount() > 0);
+        Assertions.assertEquals(Timeline.DEFAULT_SNAPSHOT_INTERVAL, changing.getSnapshotInterval());
+        Assertions.assertEquals(RollbackGameScenario.MAXIMUM_ROLLBACK_TICKS, changing.getResimulationBudget());
+        this.assertSameReplays(recorders);
+    }
+
+    @Test
+    void sparse_snapshots_and_hashes_reach_the_confirmed_hashes_and_replay_of_a_snapshot_before_every_tick() throws IOException {
+        SessionRules rules = SessionRules.tickStamped(RollbackGameScenario.MAXIMUM_DELAY, EnumSet.allOf(InputMode.class),
+                                                      RollbackGameScenario.MAXIMUM_ROLLBACK_TICKS, SPARSE_HASH_INTERVAL);
+        int hashCount = FRAME_COUNT / SPARSE_HASH_INTERVAL;
+        int[] delays = {ROLLBACK_DELAY, ROLLBACK_DELAY, ROLLBACK_DELAY};
+        InputMode[] modes = {InputMode.ROLLBACK, InputMode.ROLLBACK, InputMode.ROLLBACK};
+        List<RollbackGameScenario.Machine> dense = this.createMachines(rules, delays, modes);
+        List<RollbackGameScenario.Machine> sparse = this.createSparseMachines(rules, delays, modes);
+        List<RollbackGameScenario.Machine> machines = new ArrayList<>(dense);
+        List<ReplayRecorder> recorders = new ArrayList<>();
+
+        machines.addAll(sparse);
+
+        for (RollbackGameScenario.Machine machine : machines) {
+            recorders.add(this.scenario.record(machine, FRAME_COUNT));
+        }
+
+        RollbackGameScenario.run(dense, hashCount, (round, machine) -> machine != SLOW_MACHINE || round % SLOW_PERIOD == 0, () -> {
+        });
+        RollbackGameScenario.run(sparse, hashCount, (round, machine) -> machine != SLOW_MACHINE || round % SLOW_PERIOD == 0, () -> {
+        });
+
+        List<Long> hashes = dense.getFirst().getConfirmedHashes().subList(0, hashCount);
+
+        for (int index = 0; index < machines.size(); index++) {
+            RollbackSession session = machines.get(index).getSession();
+
+            Assertions.assertEquals(hashes, machines.get(index).getConfirmedHashes().subList(0, hashCount), "machine " + index);
+            Assertions.assertEquals(0, session.getHashExchange().getDesyncMonitor().getMismatchCount(), "machine " + index);
+        }
+
+        Assertions.assertTrue(sparse.getFirst().getSession().getStatistics().getRollbackCount() > 0);
+        this.assertSameReplays(recorders);
+    }
+
+    @Test
+    void machines_that_check_their_restores_reach_the_confirmed_hashes_and_replay_of_the_reference_run() throws IOException {
+        int[] delays = {ROLLBACK_DELAY, ROLLBACK_DELAY, ROLLBACK_DELAY};
+        InputMode[] modes = {InputMode.ROLLBACK, InputMode.ROLLBACK, InputMode.ROLLBACK};
+        List<RollbackGameScenario.Machine> machines = this.createSparseMachines(RollbackGameScenario.RULES, delays, modes);
+        List<ReplayRecorder> recorders = new ArrayList<>();
+
+        for (int index = 0; index < SLOW_MACHINE; index++) {
+            machines.get(index).getSession().setRestoreChecked(true);
+        }
+
+        for (RollbackGameScenario.Machine machine : machines) {
+            recorders.add(this.scenario.record(machine, FRAME_COUNT));
+        }
+
+        RollbackGameScenario.run(machines, FRAME_COUNT, (round, machine) -> machine != SLOW_MACHINE || round % SLOW_PERIOD == 0, () -> {
+        });
+
+        List<Long> reference = this.runReference(delays);
+
+        for (int index = 0; index < machines.size(); index++) {
+            RollbackSession session = machines.get(index).getSession();
+
+            Assertions.assertEquals(reference, machines.get(index).getConfirmedHashes().subList(0, FRAME_COUNT), "machine " + index);
+            Assertions.assertEquals(0, session.getHashExchange().getDesyncMonitor().getMismatchCount(), "machine " + index);
+            Assertions.assertEquals(index < SLOW_MACHINE, session.isRestoreChecked(), "machine " + index);
+        }
+
+        for (int index = 0; index < SLOW_MACHINE; index++) {
+            Assertions.assertTrue(machines.get(index).getSession().getStatistics().getRollbackCount() > 0, "machine " + index + " checked a restore");
+        }
+
+        this.assertSameReplays(recorders);
+    }
+
+    @Test
     void a_delay_change_never_stamps_before_a_sent_input_and_sends_the_skipped_ticks_empty() throws IOException {
         LockstepPeer peer = new LockstepPeer(0);
         InMemoryLockstepNetwork network = new InMemoryLockstepNetwork(List.of(peer));
@@ -231,6 +392,11 @@ final class RollbackSessionTest {
     }
 
     private @NotNull List<RollbackGameScenario.@NotNull Machine> createMachines(int @NotNull [] delays, @NotNull InputMode @NotNull [] modes) throws IOException {
+        return this.createMachines(RollbackGameScenario.RULES, delays, modes);
+    }
+
+    private @NotNull List<RollbackGameScenario.@NotNull Machine> createMachines(@NotNull SessionRules rules, int @NotNull [] delays,
+                                                                                @NotNull InputMode @NotNull [] modes) throws IOException {
         List<LockstepPeer> peers = new ArrayList<>();
 
         for (int index = 0; index < delays.length; index++) {
@@ -244,10 +410,24 @@ final class RollbackSessionTest {
         for (int index = 0; index < peers.size(); index++) {
             LockstepPeer peer = peers.get(index);
 
-            machines.add(this.scenario.createMachine(peer, network.getTransport(peer), RollbackGameScenario.RULES,
+            machines.add(this.scenario.createMachine(peer, network.getTransport(peer), rules,
                                                      RollbackGameScenario.createFixedPolicy(delays[index], modes[index]),
                                                      orderTicks[index % orderTicks.length]));
         }
+
+        return machines;
+    }
+
+    /**
+     * Creates machines whose first captures a snapshot every {@value #SNAPSHOT_INTERVAL} ticks and whose second every
+     * {@value #LONG_SNAPSHOT_INTERVAL} ticks, more than the rollback depth; the others capture one before every tick.
+     */
+    private @NotNull List<RollbackGameScenario.@NotNull Machine> createSparseMachines(@NotNull SessionRules rules, int @NotNull [] delays,
+                                                                                      @NotNull InputMode @NotNull [] modes) throws IOException {
+        List<RollbackGameScenario.Machine> machines = this.createMachines(rules, delays, modes);
+
+        machines.get(0).getSession().setSnapshotInterval(SNAPSHOT_INTERVAL);
+        machines.get(1).getSession().setSnapshotInterval(LONG_SNAPSHOT_INTERVAL);
 
         return machines;
     }

@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.engine.command.CommandSink;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotSubject;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotBuffer;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -327,16 +328,29 @@ public final class Simulation {
     }
 
     /**
-     * Restores the game from a snapshot captured between ticks: the game reads the shared state and its systems rebuild their local state
-     * ({@link StateSnapshotBuffer#restore}), the effects of the ticks from the snapshot's tick on run again, and the listeners hear the restore.
-     * A failure of the snapshot's tick or of a later one ends ({@link #isFailed()}), so that the game runs its ticks again from there; the same
-     * inputs fail the same tick again.
+     * Restores the game from a snapshot captured between ticks without checking the restored state hash
+     * ({@link #restore(StateSnapshotBuffer, boolean)}).
      *
      * @param snapshot the snapshot
      * @throws IOException if the snapshot does not fit the game
      */
     public void restore(@NotNull StateSnapshotBuffer snapshot) throws IOException {
-        snapshot.restore(this.game);
+        this.restore(snapshot, false);
+    }
+
+    /**
+     * Restores the game from a snapshot captured between ticks: the game reads the shared state and its systems rebuild their local state
+     * ({@link StateSnapshotBuffer#restore(SnapshotSubject, boolean)}), the effects of the ticks from the snapshot's tick on run again, and the
+     * listeners hear the restore. A failure of the snapshot's tick or of a later one ends ({@link #isFailed()}), so that the game runs its ticks
+     * again from there; the same inputs fail the same tick again.
+     *
+     * @param snapshot the snapshot
+     * @param checked  {@code true} to check the restored state against the snapshot's state hash, {@code false} to compute none
+     * @throws IOException           if the snapshot does not fit the game, or a checked restore does not reach the snapshot's state hash
+     * @throws IllegalStateException if a checked restore's snapshot has no state hash, or bringing the local state in line changed the state hash of a checked restore
+     */
+    public void restore(@NotNull StateSnapshotBuffer snapshot, boolean checked) throws IOException {
+        snapshot.restore(this.game, checked);
 
         int tick = this.game.getClock().getTick();
 

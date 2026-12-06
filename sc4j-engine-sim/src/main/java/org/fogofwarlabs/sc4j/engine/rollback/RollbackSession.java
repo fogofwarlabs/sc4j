@@ -6,11 +6,12 @@ import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
 import org.fogofwarlabs.sc4j.engine.game.Game;
-import org.fogofwarlabs.sc4j.engine.game.TickRate;
+import org.fogofwarlabs.sc4j.engine.game.tick.GameClock;
 import org.fogofwarlabs.sc4j.engine.lockstep.*;
 import org.fogofwarlabs.sc4j.engine.session.*;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.engine.simulation.TickInputs;
+import org.fogofwarlabs.sc4j.engine.simulation.TickRecorder;
 import org.fogofwarlabs.sc4j.engine.timeline.Timeline;
 import org.fogofwarlabs.sc4j.engine.timeline.TimelineCosts;
 import org.jetbrains.annotations.NotNull;
@@ -34,12 +35,23 @@ import java.util.function.LongSupplier;
  * most {@link #getResimulationBudget()} ticks per call. Only confirmed ticks count: the exchanged state hashes, the recording of the
  * simulation's recorder ({@link Simulation#setRecorder}) and the departures, which the listener hears at the tick they take effect.
  * <p>
+ * The timeline captures a snapshot every {@link #getSnapshotInterval()} ticks, a choice of this machine that needs no agreement since it changes
+ * no confirmed tick: a rollback restores the nearest snapshot at or before the first tick to run again, so it runs up to the rules' rollback
+ * depth plus the interval less one tick, and the delay policy sees the interval in the timeline's costs. A tick that runs before it is confirmed
+ * takes its state hash only where the hash exchange or the simulation's recorder reads it ({@link TickRecorder#isHashTick}); the recorder is
+ * set before the first tick. A rollback restores without computing a state hash unless this machine asks for checked restores
+ * ({@link #setRestoreChecked}).
+ * <p>
+ * The delay follows the game's speed: at every new tick the policy's context takes the tick duration of the game's clock at the present tick
+ * ({@link GameClock#getTickRate()}), which a command changes at the tick it runs at on every machine and a restore of the timeline brings back
+ * with the restored tick.
+ * <p>
  * Determinism contract: the session's inputs are the only inputs of the simulation; the game state must be complete in the game's snapshot,
  * and a tick listener writes nothing the snapshot or the state hash covers.
  */
 public final class RollbackSession implements NetworkSession {
     /**
-     * The input slots kept beyond the rollback depth: the tick about to run and the tick whose recording waits.
+     * The input slots kept beyond the ticks a rollback runs again: the tick about to run and the tick whose recording waits.
      */
     private static final int SLOT_MARGIN = 2;
     /**
@@ -79,9 +91,19 @@ public final class RollbackSession implements NetworkSession {
         }
     }
 
+    /**
+     * Returns the most ticks a rollback runs again: the rules' rollback depth plus the ticks a restore lies before the first tick to run
+     * again, at most the snapshot interval less one.
+     */
+    private static int computeRollbackTicks(@NotNull SessionRules rules, int snapshotInterval) {
+        return rules.getMaximumRollbackTicks() + snapshotInterval - 1;
+    }
+
+
     private final @NotNull TickInputTransport transport;
     private final @NotNull SessionRoster roster;
     private final @NotNull SessionRules rules;
+    private final @NotNull GameClock clock;
 
     private final @NotNull CommandTurnWriter outgoing;
     private final @NotNull Timeline timeline;
@@ -104,14 +126,14 @@ public final class RollbackSession implements NetworkSession {
 
     /**
      * Creates a {@link RollbackSession} instance of this machine's game before its first tick, with the policy's initial choice. The session
-     * creates the game's timeline and simulation.
+     * creates the game's timeline and simulation, with a snapshot before every tick that runs before it is confirmed
+     * ({@link Timeline#DEFAULT_SNAPSHOT_INTERVAL}) until {@link #setSnapshotInterval} chooses another interval.
      *
      * @param game              the game of this machine
      * @param transport         the transport of the session's participants
      * @param commands          the command types of the game by id, which decode the received inputs
      * @param roster            the participants in the transport's execution order, the local one included
      * @param rules             the session's rules, tick-stamped
-     * @param tickRate          the duration of a tick at the client's game speed, for the policy
      * @param policy            the choice of the local delay and mode
      * @param prediction        the prediction of the missing remote inputs
      * @param desyncListener    the receiver of detected desyncs, or {@code null} to only count them
@@ -121,10 +143,11 @@ public final class RollbackSession implements NetworkSession {
     public RollbackSession(@NotNull Game game,
                            @NotNull TickInputTransport transport,
                            @NotNull CommandRegistry<? extends CommandType<?>> commands,
-                           @NotNull SessionRoster roster, @NotNull SessionRules rules, @NotNull TickRate tickRate,
+                           @NotNull SessionRoster roster, @NotNull SessionRules rules,
                            @NotNull DelayPolicy policy, @NotNull InputPrediction prediction,
                            @Nullable DesyncListener desyncListener, @Nullable PeerDepartureListener departureListener) {
         int depth = rules.getMaximumRollbackTicks();
+        int rollbackTicks = computeRollbackTicks(rules, Timeline.DEFAULT_SNAPSHOT_INTERVAL);
 
         if (rules.getKind() != SessionKind.TICK_STAMPED) {
             throw Exceptions.newIllegalArgumentException("A rollback session runs tick-stamped rules, not {0}.", rules);
@@ -138,6 +161,7 @@ public final class RollbackSession implements NetworkSession {
         this.transport = transport;
         this.roster    = roster;
         this.rules     = rules;
+        this.clock     = game.getClock();
 
         this.outgoing   = new CommandTurnWriter(roster.getLocal().getPlayer());
         this.timeline   = new Timeline(game);
@@ -145,18 +169,18 @@ public final class RollbackSession implements NetworkSession {
         this.hashes     = new HashExchange(roster, rules.getHashSchedule(),
                                            (rules.getMaximumDelay() + depth) / rules.getHashInterval() + HASH_HISTORY_MARGIN, this.outgoing,
                                            desyncListener);
-        this.history    = new InputHistory(roster, commands, prediction, depth + SLOT_MARGIN);
+        this.history    = new InputHistory(roster, commands, prediction, rollbackTicks + SLOT_MARGIN);
         this.stamper    = new LocalInputStamper(transport, this.outgoing, commands, roster.getLocal(), rules, policy,
-                                                new DelayContext(rules, tickRate, this.timeline.getCosts(),
+                                                new DelayContext(rules, this.timeline.getCosts(), this.clock.getTickRate(),
                                                                  LocalInputStamper.clamp(policy.chooseInitial(rules), rules)));
         this.timeSync   = new TimeSync(roster, this.departures, transport.getPeerTiming());
 
         this.inputs         = new SessionInputs();
         this.recordedInputs = (recorded, tick, sink) -> this.requireRecordingSlot().submitTo(sink);
-        this.recordedHash   = () -> this.requireRecordingSlot().getStateHash();
+        this.recordedHash   = () -> this.requireStateHash(this.requireRecordingSlot());
         this.tickHash       = this.timeline.getSimulation()::computeTickHash;
 
-        this.resimulationBudget = depth;
+        this.resimulationBudget = rollbackTicks;
 
         this.recordingSlot = null;
         this.finalized     = 0;
@@ -251,7 +275,8 @@ public final class RollbackSession implements NetworkSession {
     }
 
     /**
-     * @return the most ticks the session runs again in one call of {@link #runTick} or {@link #update}
+     * @return the most ticks the session runs again in one call of {@link #runTick} or {@link #update}, unless set the ticks of the deepest
+     *         rollback ({@link #setSnapshotInterval})
      */
     public int getResimulationBudget() {
         return this.resimulationBudget;
@@ -259,7 +284,7 @@ public final class RollbackSession implements NetworkSession {
 
     /**
      * Sets the most ticks the session runs again in one call of {@link #runTick} or {@link #update}; a longer rollback continues at the next
-     * calls.
+     * calls. A later {@link #setSnapshotInterval} replaces the budget.
      *
      * @param resimulationBudget the ticks, at least {@code 1}
      * @throws IllegalArgumentException if the budget is below {@code 1}
@@ -270,6 +295,53 @@ public final class RollbackSession implements NetworkSession {
         }
 
         this.resimulationBudget = resimulationBudget;
+    }
+
+    /**
+     * @return the ticks between two snapshots of the session's timeline
+     */
+    public int getSnapshotInterval() {
+        return this.timeline.getSnapshotInterval();
+    }
+
+    /**
+     * Sets the ticks between two snapshots of the session's timeline from the next capture on ({@link Timeline#setSnapshotInterval}), a choice of
+     * this machine: a longer interval captures less often and makes a rollback run up to the interval less one tick more. The session keeps the
+     * inputs of every tick such a rollback runs again, and sets the re-simulation budget to the ticks of the deepest rollback: the rules' rollback
+     * depth plus the interval less one, replacing a budget set before ({@link #setResimulationBudget}).
+     * <p>
+     * The interval may change at any time; the held snapshots and the kept inputs stay. After a change to a shorter interval, a rollback from a
+     * snapshot captured at the longer one runs its ticks over several calls.
+     *
+     * @param snapshotInterval the ticks between two snapshots, at least {@code 1}
+     * @throws IllegalArgumentException if the interval is below {@code 1}
+     */
+    public void setSnapshotInterval(int snapshotInterval) {
+        this.timeline.setSnapshotInterval(snapshotInterval);
+
+        int rollbackTicks = computeRollbackTicks(this.rules, snapshotInterval);
+
+        this.history.ensureCapacity(rollbackTicks + SLOT_MARGIN);
+        this.resimulationBudget = rollbackTicks;
+    }
+
+    /**
+     * @return {@code true} if the session's timeline checks its restores against the captured state hashes, {@code false} otherwise
+     */
+    public boolean isRestoreChecked() {
+        return this.timeline.isRestoreChecked();
+    }
+
+    /**
+     * Sets whether the session's timeline checks its restores against the captured state hashes, from the next capture on
+     * ({@link Timeline#setRestoreChecked}): a choice of this machine that changes no confirmed tick. A checked rollback fails when the restored
+     * game does not reach the state hash of the snapshot's tick; it costs a state hash at every capture and at least one at every rollback, and a
+     * tick whose snapshot holds its state hash takes that one where the hash exchange or the recorder reads it.
+     *
+     * @param restoreChecked {@code true} to check the restores, {@code false} to compute no state hash for them
+     */
+    public void setRestoreChecked(boolean restoreChecked) {
+        this.timeline.setRestoreChecked(restoreChecked);
     }
 
     /**
@@ -310,7 +382,7 @@ public final class RollbackSession implements NetworkSession {
 
         int tick = this.timeline.getTick();
 
-        this.stamper.stamp(tick, this.timeSync.getWorstRoundTripMillis());
+        this.stamper.stamp(tick, this.clock.getTickRate(), this.timeSync.getWorstRoundTripMillis());
         this.receiveConfirmedInputs();
 
         if (this.timeline.isDirty() || this.transport.getLocalDeparture() != null) {
@@ -447,8 +519,8 @@ public final class RollbackSession implements NetworkSession {
 
     /**
      * Prepares a run of a tick, before the timeline captures its snapshot: fills its missing inputs, reports its departures, records the
-     * confirmed ticks before it and, for a tick that runs confirmed, takes its state hash, records its hash point and records it, between ticks
-     * before its commands.
+     * confirmed ticks before it and, for a confirmed tick not recorded yet, takes its state hash at a hash tick, records its hash point and
+     * records it, between ticks before its commands. A recorded tick that runs again from an earlier snapshot keeps its hash and its recording.
      */
     private void prepareTick(int tick) {
         TickInputSlot slot = this.history.getSlot(tick);
@@ -460,29 +532,41 @@ public final class RollbackSession implements NetworkSession {
 
         slot.startRun(speculative);
 
-        if (!speculative && this.hashes.isHashTick(tick)) {
+        if (speculative || tick != this.finalized) {
+            return;
+        }
+
+        if (this.hashes.isHashTick(tick)) {
             slot.setStateHash(this.tickHash.getAsLong());
         }
 
-        if (!speculative && tick == this.finalized) {
-            this.recordHashPoint(slot);
-            this.recordTick(slot, slot.isHashed() ? this.recordedHash : this.tickHash);
-            this.finalized = tick + 1;
-        }
+        this.recordHashPoint(slot);
+        this.recordTick(slot, slot.isHashed() ? this.recordedHash : this.tickHash);
+        this.finalized = tick + 1;
     }
 
     /**
-     * Hands over the inputs of a tick at its command point: takes the state hash of a tick that runs before it is confirmed (the one of its
-     * snapshot; the game changed nothing between ticks and the command point).
+     * Hands over the inputs of a tick at its command point: takes the state hash of a tick that runs before it is confirmed where it is read
+     * once the tick is final (the one of its snapshot if the snapshot holds it; the game changed nothing between ticks and the command point).
      */
     private void submitTick(int tick, @NotNull CommandSink sink) {
         TickInputSlot slot = this.history.getSlot(tick);
 
-        if (slot.isSpeculative()) {
-            slot.setStateHash(this.timeline.hasSnapshot(tick) ? this.timeline.getSnapshotHash(tick) : this.tickHash.getAsLong());
+        if (slot.isSpeculative() && this.isHashRead(tick)) {
+            slot.setStateHash(this.timeline.hasSnapshotHash(tick) ? this.timeline.getSnapshotHash(tick) : this.tickHash.getAsLong());
         }
 
         slot.submitTo(sink);
+    }
+
+    /**
+     * Tests whether the state hash of a tick is read once the tick is final: at a hash tick of the exchange, or where the simulation's recorder
+     * reads it.
+     */
+    private boolean isHashRead(int tick) {
+        TickRecorder recorder = this.timeline.getSimulation().getRecorder();
+
+        return this.hashes.isHashTick(tick) || (recorder != null && recorder.isHashTick(tick));
     }
 
     /**
@@ -494,10 +578,6 @@ public final class RollbackSession implements NetworkSession {
 
         while (this.finalized < end) {
             TickInputSlot slot = this.history.getSlot(this.finalized);
-
-            if (!slot.isHashed()) {
-                throw Exceptions.newIllegalStateException("Tick {0} of the rollback session ran without its state hash.", this.finalized);
-            }
 
             this.recordHashPoint(slot);
             this.recordTick(slot, this.recordedHash);
@@ -511,8 +591,19 @@ public final class RollbackSession implements NetworkSession {
      */
     private void recordHashPoint(@NotNull TickInputSlot slot) {
         if (this.hashes.isHashTick(slot.getTick())) {
-            this.hashes.record(slot.getTick(), slot.getStateHash(), this.timeline.getTick());
+            this.hashes.record(slot.getTick(), this.requireStateHash(slot), this.timeline.getTick());
         }
+    }
+
+    /**
+     * Returns the state hash of the last run of a tick, which a run takes where the hash is read once the tick is final.
+     */
+    private long requireStateHash(@NotNull TickInputSlot slot) {
+        if (!slot.isHashed()) {
+            throw Exceptions.newIllegalStateException("Tick {0} of the rollback session ran without its state hash.", slot.getTick());
+        }
+
+        return slot.getStateHash();
     }
 
     /**

@@ -6,7 +6,6 @@ import org.fogofwarlabs.sc4j.engine.command.CommandType;
 import org.fogofwarlabs.sc4j.engine.file.RecordingStart;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
-import org.fogofwarlabs.sc4j.engine.game.TickRate;
 import org.fogofwarlabs.sc4j.engine.lockstep.*;
 import org.fogofwarlabs.sc4j.engine.net.transport.*;
 import org.fogofwarlabs.sc4j.engine.player.Player;
@@ -15,6 +14,7 @@ import org.fogofwarlabs.sc4j.engine.rollback.DelayPolicy;
 import org.fogofwarlabs.sc4j.engine.rollback.InputPrediction;
 import org.fogofwarlabs.sc4j.engine.rollback.RollbackSession;
 import org.fogofwarlabs.sc4j.engine.session.*;
+import org.fogofwarlabs.sc4j.engine.timeline.Timeline;
 import org.fogofwarlabs.sc4j.net.*;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -255,46 +255,53 @@ public final class NetworkGameStart<A> {
      * @param game              this machine's game, created from the setup
      * @param transport         this machine's transport ({@link #createTransport}), with a {@link RedundantDelivery}
      * @param commands          the command types of the game by id
-     * @param tickRate          the duration of a tick at the client's game speed
      * @param policy            the choice of the local delay and mode
      * @param prediction        the prediction of the missing remote inputs
+     * @param snapshotInterval  the ticks between two snapshots of this machine's timeline ({@link RollbackSession#setSnapshotInterval})
      * @param desyncListener    the receiver of detected desyncs, or {@code null} to only count them
      * @param departureListener the receiver of the transport's departures, or {@code null} to only keep them
      * @return the created {@link RollbackSession} instance
-     * @throws IllegalStateException if the game is turn-based
+     * @throws IllegalStateException    if the game is turn-based
+     * @throws IllegalArgumentException if the snapshot interval is below {@code 1}
      */
     public @NotNull RollbackSession createRollbackSession(@NotNull Game game, @NotNull TickInputTransport transport,
-                                                          @NotNull CommandRegistry<? extends CommandType<?>> commands, @NotNull TickRate tickRate,
-                                                          @NotNull DelayPolicy policy, @NotNull InputPrediction prediction,
+                                                          @NotNull CommandRegistry<? extends CommandType<?>> commands,
+                                                          @NotNull DelayPolicy policy, @NotNull InputPrediction prediction, int snapshotInterval,
                                                           @Nullable DesyncListener desyncListener, @Nullable PeerDepartureListener departureListener) {
         if (this.rules.getKind() != SessionKind.TICK_STAMPED) {
             throw Exceptions.newIllegalStateException("The game is turn-based, not tick-stamped.");
         }
 
-        return new RollbackSession(game, transport, commands, this.createRoster(game), this.rules, tickRate, policy, prediction,
-                                   desyncListener, departureListener);
+        RollbackSession session = new RollbackSession(game, transport, commands, this.createRoster(game), this.rules, policy, prediction,
+                                                      desyncListener, departureListener);
+
+        session.setSnapshotInterval(snapshotInterval);
+
+        return session;
     }
 
     /**
-     * Creates this machine's session of the game as the rules name it: a tick-stamped {@link RollbackSession} at the game's tick rate with the
-     * given policy and prediction, or a turn-based {@link LockstepSession}, which takes neither.
+     * Creates this machine's session of the game as the rules name it: a tick-stamped {@link RollbackSession} with the given policy, prediction
+     * and snapshot interval, or a turn-based {@link LockstepSession}, which takes none of them.
      *
      * @param game              this machine's game, created from the setup
      * @param transport         this machine's transport ({@link #createTransport})
      * @param commands          the command types of the game by id
      * @param policy            the choice of the local delay and mode of a tick-stamped session, such as an {@link AdaptiveDelayPolicy}
      * @param prediction        the prediction of the missing remote inputs of a tick-stamped session, such as {@link InputPrediction#NO_COMMANDS}
+     * @param snapshotInterval  the ticks between two snapshots of a tick-stamped session, such as {@link Timeline#DEFAULT_SNAPSHOT_INTERVAL}
      * @param desyncListener    the receiver of detected desyncs, or {@code null} to only count them
      * @param departureListener the receiver of the transport's departures, or {@code null} to only keep them
      * @return the created session
+     * @throws IllegalArgumentException if the game is tick-stamped and the snapshot interval is below {@code 1}
      */
     public @NotNull NetworkSession createNetworkSession(@NotNull Game game, @NotNull TickInputTransport transport,
                                                         @NotNull CommandRegistry<? extends CommandType<?>> commands,
-                                                        @NotNull DelayPolicy policy, @NotNull InputPrediction prediction,
+                                                        @NotNull DelayPolicy policy, @NotNull InputPrediction prediction, int snapshotInterval,
                                                         @Nullable DesyncListener desyncListener, @Nullable PeerDepartureListener departureListener) {
         return switch (this.rules.getKind()) {
             case TURN_BASED -> this.createSession(game, transport, commands, desyncListener, departureListener);
-            case TICK_STAMPED -> this.createRollbackSession(game, transport, commands, game.getDefinition().getTickRate(), policy, prediction,
+            case TICK_STAMPED -> this.createRollbackSession(game, transport, commands, policy, prediction, snapshotInterval,
                                                             desyncListener, departureListener);
         };
     }

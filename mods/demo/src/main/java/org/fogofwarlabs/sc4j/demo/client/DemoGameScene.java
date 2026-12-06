@@ -7,10 +7,13 @@ import org.fogofwarlabs.sc4j.demo.content.DemoContent;
 import org.fogofwarlabs.sc4j.demo.game.DemoGames;
 import org.fogofwarlabs.sc4j.demo.net.DemoLobby;
 import org.fogofwarlabs.sc4j.demo.order.DemoOrders;
+import org.fogofwarlabs.sc4j.demo.order.SetTickRateCommandType;
+import org.fogofwarlabs.sc4j.demo.rules.DemoRules;
 import org.fogofwarlabs.sc4j.engine.app.ClientScene;
 import org.fogofwarlabs.sc4j.engine.app.FrameContext;
 import org.fogofwarlabs.sc4j.engine.app.SceneClient;
 import org.fogofwarlabs.sc4j.engine.client.command.RallyAction;
+import org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommand;
 import org.fogofwarlabs.sc4j.engine.client.game.SessionCommands;
 import org.fogofwarlabs.sc4j.engine.client.hud.CommandHotkeys;
 import org.fogofwarlabs.sc4j.engine.client.hud.OrderButton;
@@ -20,6 +23,7 @@ import org.fogofwarlabs.sc4j.engine.client.input.Hotkey;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
+import org.fogofwarlabs.sc4j.engine.command.CommandSink;
 import org.fogofwarlabs.sc4j.engine.content.type.Faction;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitTag;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
@@ -30,6 +34,7 @@ import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
 import org.fogofwarlabs.sc4j.engine.game.GameTimeUtils;
 import org.fogofwarlabs.sc4j.engine.game.PlayerOutcome;
+import org.fogofwarlabs.sc4j.engine.game.TickRate;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer;
 import org.fogofwarlabs.sc4j.engine.map.MapModel;
 import org.fogofwarlabs.sc4j.engine.mod.ModRun;
@@ -53,20 +58,22 @@ import java.util.Map;
  * two machines, shown on the {@link DemoGameScreen} with the engine command card of the selection ({@link StandardCommandCardSource}: move, stop,
  * attack (attack-move on the ground or the minimap), patrol, hold position, gather, what the requirements let the selected worker build or building
  * train, rally for a producer, and cancel) with the queue panel, whose slots cancel on a press, and the demo's right press ({@link DemoSmartAction}).
- * The game runs its ticks through the engine {@link SimulationPacer} at the tick rate of its definition times the game speed, a local game starting
- * at the speed of the options ({@link DemoOptions#getGameSpeed}); a network game runs a tick only once the other machine's turn for it arrived, and
- * while it waits for an overdue machine the screen's waiting dialog names the room's members ({@link WaitingDialog}). The person's notifications play
- * and show after each game tick through the session's effect journal ({@link DemoNotifications}). The replay is recorded in the demo's replay format
- * ({@link GameFileFormat#createRecording}) and stored in the replay folder of the mod storage when the game ends or is left, for a network game on
- * every machine with the same contents; then the outcome screen shows.
+ * The game runs its ticks through the engine {@link SimulationPacer} at the game's current tick rate (its clock's, which {@code /tickrate}
+ * changes for every player at a tick) times the game speed, a local game starting at the speed of the options ({@link DemoOptions#getGameSpeed});
+ * a network game runs a tick only once the other machine's turn for it arrived, and while it waits for an overdue machine the screen's waiting
+ * dialog names the room's members ({@link WaitingDialog}). The person's notifications play and show after each game tick through the session's
+ * effect journal ({@link DemoNotifications}). The replay is recorded in the demo's replay format ({@link GameFileFormat#createRecording}) and stored
+ * in the replay folder of the mod storage when the game ends or is left, for a network game on every machine with the same contents; then the
+ * outcome screen shows.
  * <p>
  * Escape that cancels nothing, or F10, opens the game menu ({@value #MENU_DIALOG}) over the game, which pauses a local game while it is
  * open: Resume closes it, Options opens the options over it ({@link OptionsPopup}; a changed scroll speed applies to the game at once),
  * Leave game stores the replay and returns to the main menu.
  * <p>
  * Slash commands, besides the camera commands: the engine session commands ({@link SessionCommands}: {@code /speed} among {@link #SPEEDS},
- * {@code /pause}, {@code /resume} in a local game, and {@code /leave}, which stores the replay and returns to the main menu); {@code /help} lists
- * them all.
+ * {@code /pause}, {@code /resume} in a local game, and {@code /leave}, which stores the replay and returns to the main menu) and
+ * {@code /tickrate}, which shows the tick duration or sends the tick rate command ({@link SetTickRateCommandType}); {@code /help} lists them
+ * all.
  */
 public final class DemoGameScene implements ClientScene {
     /**
@@ -118,6 +125,10 @@ public final class DemoGameScene implements ClientScene {
         }
 
         return peer.toString();
+    }
+
+    private static @NotNull String describeTickRate(@NotNull Game game) {
+        return "Tick rate: " + game.getClock().getTickRate().getMilliseconds() + " ms per tick.";
     }
 
 
@@ -366,7 +377,15 @@ public final class DemoGameScene implements ClientScene {
             waitingDialog.setPeerNames(peer -> findMemberName(members, peer));
         }
 
+        String durations = TickRate.MINIMUM_MILLISECONDS + " to " + SetTickRateCommandType.MAXIMUM_MILLISECONDS;
+
         new SessionCommands(this.pacer, this.network == null ? this.pacer::setPaused : null, this::leave).register(startedScreen.getCommands());
+        startedScreen.getCommands().register(ConsoleCommand.of("/tickrate", "[<milliseconds>]", "show or set the tick duration")
+                                                           .describe("Sets how long a tick takes for every player, " + durations + " milliseconds.")
+                                                           .whenEmpty("show the tick duration", arguments -> describeTickRate(created))
+                                                           .otherwise("<milliseconds>", "set the tick duration", this::setTickRate)
+                                                           .availability("in a game.")
+                                                           .example("/tickrate " + 2 * DemoRules.TICK_MILLISECONDS));
         startedScreen.addMessage(this.demo.describe(this.setup) + ".");
 
         this.game      = created;
@@ -380,6 +399,8 @@ public final class DemoGameScene implements ClientScene {
         if (this.notifications != null) {
             session.getSimulation().addTickListener(this.notifications);
         }
+
+        this.pacer.setGameClock(created.getClock());
 
         if (networkGame == null) {
             this.pacer.setSpeed(this.demo.getOptions().getGameSpeed());
@@ -520,6 +541,35 @@ public final class DemoGameScene implements ClientScene {
         NetworkGame<?> networkGame = this.network;
 
         return networkGame != null ? networkGame.runTick() : playing.runTick();
+    }
+
+    /**
+     * Sends the tick rate command of a tick duration in milliseconds for the person's player.
+     */
+    private @NotNull String setTickRate(@NotNull String @NotNull [] arguments) {
+        GameSession playing = this.requireSession();
+        Player person = playing.getLocalPlayer();
+        CommandSink sink = playing.getCommandSink();
+        SetTickRateCommandType command = this.demo.getContent().getOrders().getTickRateCommand();
+        int milliseconds;
+
+        try {
+            milliseconds = arguments.length == 1 ? Integer.parseInt(arguments[0]) : 0;
+        } catch (NumberFormatException exception) {
+            milliseconds = 0;
+        }
+
+        if (milliseconds < TickRate.MINIMUM_MILLISECONDS || milliseconds > SetTickRateCommandType.MAXIMUM_MILLISECONDS) {
+            return "Use /tickrate with " + TickRate.MINIMUM_MILLISECONDS + " to " + SetTickRateCommandType.MAXIMUM_MILLISECONDS + ".";
+        }
+
+        if (person == null || sink == null) {
+            return "Only a player sets the tick rate.";
+        }
+
+        sink.submit(person, command, command.create(milliseconds));
+
+        return "Tick rate changes to " + milliseconds + " ms per tick.";
     }
 
     private @NotNull String leave() {

@@ -19,6 +19,9 @@ import java.util.function.LongSupplier;
  * records its ticks once they are final may hand one over before the ticks before it, so a recorder that writes them in tick order keeps them
  * by tick.
  * <p>
+ * A recorder names the ticks whose state hash it reads ({@link #isHashTick}): a driver that records its ticks once they are final takes the state
+ * hash of a tick that ran before its commands were final only where the recorder or the driver itself reads it.
+ * <p>
  * Determinism contract: a recorder only reads; it changes neither the game nor the commands, so a game runs the same with or without it.
  */
 public interface TickRecorder extends CommandSink {
@@ -30,6 +33,17 @@ public interface TickRecorder extends CommandSink {
      *                 ({@link Simulation#computeTickHash()})
      */
     void recordTick(int tick, @NotNull LongSupplier tickHash);
+
+    /**
+     * Tests whether the recorder reads the state hash of a tick when the tick is recorded ({@link #recordTick}).
+     *
+     * @param tick the tick
+     * @return {@code true} if the recorder may read the state hash of the tick, {@code false} if it never does
+     * @implSpec Returns {@code true}: the recorder may read the state hash of every tick.
+     */
+    default boolean isHashTick(int tick) {
+        return true;
+    }
 
     /**
      * Called for each command of the game's session that the game does not run, such as a chat line or a member's departure, which a replay

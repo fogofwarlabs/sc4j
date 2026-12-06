@@ -8,14 +8,15 @@ package org.fogofwarlabs.sc4j.engine.state.snapshot;
  * entity the read removed, or name another entity in the same slot once the ticks run again; the system brings its local state in line with
  * the shared state after the read.
  * <p>
- * Every system of a game that implements it hears every restore of the game's state from a snapshot, in registration order, once the read is
- * checked ({@link org.fogofwarlabs.sc4j.engine.game.Game#rebuildLocalState}): the restore of a timeline (a rollback, a replay seek), a saved
+ * Every system of a game that implements it hears every restore of the game's state from a snapshot, in registration order, once the values
+ * are read ({@link org.fogofwarlabs.sc4j.engine.game.Game#rebuildLocalState()}): the restore of a timeline (a rollback, a replay seek), a saved
  * game and the start of a replay resumed from a save. The listeners of the simulation's ticks hear a restore after the rebuild
  * ({@link org.fogofwarlabs.sc4j.engine.simulation.TickListener#onRestore}).
  * <p>
  * Determinism contract: the rebuild writes only local state: the local pools, the local columns and the other values the state hash and the
  * snapshot leave out, and nothing they cover (no shared pool, shared column or hashed entity field, no system state, no random draw, no
- * command). The game checks after each rebuild that the state hash is still the captured one and fails the restore otherwise.
+ * command). A restore that checks the state hash (a saved game, a replay start, a checked timeline restore) checks after each rebuild that the
+ * state hash is still the captured one and fails the restore otherwise ({@link org.fogofwarlabs.sc4j.engine.game.Game#rebuildLocalState(long)}).
  */
 public interface LocalStateRebuilder {
     /**

@@ -86,9 +86,9 @@ import java.util.Map;
  * The state hash and the snapshot leave the local pools ({@link GameDefinition.Builder#setLocalPool}) and the local columns of the shared pools
  * ({@link ColumnKey#toLocal()}) out: a restore leaves them as they are, so a local reference to a shared entity may name another entity once
  * the ticks run again after the restore. {@link #create} rejects a definition in which a shared column of a shared pool refers to the entities
- * of a local pool. Once a restore read the shared state from a snapshot and checked it, every system that is a {@link LocalStateRebuilder}
- * brings its local state in line with it, in registration order ({@link #rebuildLocalState}), and a failure of the restored tick or a later
- * one ends ({@link TickRunner#isFailed()}).
+ * of a local pool. Once a restore read the shared state from a snapshot, every system that is a {@link LocalStateRebuilder} brings its local
+ * state in line with it, in registration order ({@link #rebuildLocalState()}, or {@link #rebuildLocalState(long)} with a check of each rebuild
+ * after a restore that checks the state hash), and a failure of the restored tick or a later one ends ({@link TickRunner#isFailed()}).
  */
 public final class Game implements SnapshotSubject {
     /**
@@ -273,7 +273,7 @@ public final class Game implements SnapshotSubject {
         this.poolCapacities = definition.getPoolCapacities().with(setup.getPoolCapacities());
 
         this.random = definition.getRandomFactory().create(setup.getSeed());
-        this.clock  = new GameClock();
+        this.clock  = new GameClock(definition.getTickRate());
 
         this.content = GameContent.create(definition.getContentDefinition(), setup.getPlayerCount());
 
@@ -568,7 +568,7 @@ public final class Game implements SnapshotSubject {
     }
 
     /**
-     * @return the game clock: the tick number, the game time and the paused flag
+     * @return the game clock: the tick number, the game time, the paused flag and the tick rate
      */
     public @NotNull GameClock getClock() {
         return this.clock;
@@ -939,7 +939,7 @@ public final class Game implements SnapshotSubject {
 
     /**
      * Reads the state of the game back in the order of the class description, replacing the current state. The local state stays as it is until
-     * the restore checked the read ({@link #rebuildLocalState}).
+     * the restore brings it in line ({@link #rebuildLocalState()}).
      *
      * @param reader the reader of the snapshot
      * @throws IOException           if the snapshot ends early or its values do not fit this game
@@ -978,8 +978,27 @@ public final class Game implements SnapshotSubject {
 
     /**
      * Brings the local state, which the state hash and the state snapshot leave out and a read of a snapshot leaves as it is, in line with the
-     * shared state that a restore just read from a snapshot and checked ({@link org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshot#restore},
-     * {@link org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotBuffer#restore}).
+     * shared state that a restore just read from a snapshot without checking it
+     * ({@link org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotBuffer#restore(SnapshotSubject)}).
+     * <p>
+     * Lets every system that is a {@link LocalStateRebuilder} rebuild its local state, in registration order, without computing the state hash.
+     * Then ends a failure of the tick runner at the restored tick or a later one ({@link TickRunner#onRestore}), so that the restored game runs
+     * its ticks again from there.
+     */
+    @Override
+    public void rebuildLocalState() {
+        for (LocalStateRebuilder rebuilder : this.localStateRebuilders) {
+            rebuilder.rebuildLocalState();
+        }
+
+        this.tickRunner.onRestore(this.clock.getTick());
+    }
+
+    /**
+     * Brings the local state in line with the shared state as {@link #rebuildLocalState()} does, for a restore that checked the read state against
+     * the captured state hash ({@link org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshot#restore},
+     * {@link org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotBuffer#restore(SnapshotSubject, boolean)}), and checks that the state hash
+     * is still the captured one afterwards.
      * <p>
      * Lets every system that is a {@link LocalStateRebuilder} rebuild its local state, in registration order, and checks after each rebuild that
      * the state hash is still the captured one. A game without such a system computes no hash. Then ends a failure of the tick runner at the

@@ -5,8 +5,11 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Holds the nominal duration of one tick of a game, in milliseconds: the time a tick takes at normal game speed. A client paces its ticks by it (a
- * game speed is a multiple of it), shows game time with it and sizes its network delays by it; the simulation itself never reads it.
+ * Holds the duration of one tick of a game, in milliseconds. A game definition's tick rate is the nominal one, the time a tick takes at normal
+ * game speed, by which a client shows game time; a running game holds its current one in its clock
+ * ({@link org.fogofwarlabs.sc4j.engine.game.tick.GameClock#getTickRate()}), which starts at the nominal one and changes with the game's speed. A
+ * client paces the ticks by the current one (a speed multiplier fast-forwards on top of it) and a network session sizes its delays by it; the
+ * engine runs a tick the same at any tick rate.
  */
 public final class TickRate {
     /**
@@ -26,7 +29,7 @@ public final class TickRate {
     /**
      * Creates a {@link TickRate} instance.
      *
-     * @param milliseconds the nominal duration of one tick in milliseconds, at least {@value #MINIMUM_MILLISECONDS}
+     * @param milliseconds the duration of one tick in milliseconds, at least {@value #MINIMUM_MILLISECONDS}
      * @return the created {@link TickRate} instance
      * @throws IllegalArgumentException if the duration is below {@value #MINIMUM_MILLISECONDS}
      */
@@ -45,7 +48,7 @@ public final class TickRate {
     }
 
     /**
-     * @return the nominal duration of one tick in milliseconds
+     * @return the duration of one tick in milliseconds
      */
     public int getMilliseconds() {
         return this.milliseconds;
@@ -53,7 +56,7 @@ public final class TickRate {
 
 
     /**
-     * Returns the nominal duration of a number of ticks.
+     * Returns the duration of a number of ticks at this rate.
      *
      * @param ticks the ticks
      * @return the duration in milliseconds

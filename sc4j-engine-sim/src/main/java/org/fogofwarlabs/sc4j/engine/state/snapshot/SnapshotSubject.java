@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.state.snapshot;
 
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.content.type.TypeResolver;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.jetbrains.annotations.NotNull;
@@ -41,12 +42,30 @@ public interface SnapshotSubject extends SnapshotContributor {
 
     /**
      * Brings the local state, which the state hash and the state snapshot leave out and a read of a snapshot leaves as it is, in line with the
-     * shared state that a restore just read from a snapshot and checked ({@link StateSnapshot#restore}, {@link StateSnapshotBuffer#restore}).
+     * shared state that a restore just read from a snapshot without checking it ({@link StateSnapshotBuffer#restore(SnapshotSubject)}).
+     *
+     * @implSpec Does nothing.
+     */
+    default void rebuildLocalState() {
+    }
+
+    /**
+     * Brings the local state in line with the shared state as {@link #rebuildLocalState()} does, for a restore that checked the read state against
+     * the captured state hash ({@link StateSnapshot#restore}, {@link StateSnapshotBuffer#restore(SnapshotSubject, boolean)}), and checks that the
+     * state hash is still the captured one afterwards.
      *
      * @param capturedHash the state hash of the captured game, which the read state has
      * @throws IllegalStateException if bringing the local state in line changed the state hash
-     * @implSpec Does nothing.
+     * @implSpec Calls {@link #rebuildLocalState()}, then compares the state hash ({@link #computeStateHash()}) with the captured one.
      */
     default void rebuildLocalState(long capturedHash) {
+        this.rebuildLocalState();
+
+        long rebuiltHash = this.computeStateHash();
+
+        if (rebuiltHash != capturedHash) {
+            throw Exceptions.newIllegalStateException("Bringing the local state in line changed the state hash from {0} to {1}.",
+                                                      Long.toHexString(capturedHash), Long.toHexString(rebuiltHash));
+        }
     }
 }

@@ -8,6 +8,7 @@ import org.fogofwarlabs.sc4j.engine.rollback.RollbackGameScenario;
 import org.fogofwarlabs.sc4j.engine.rollback.RollbackSession;
 import org.fogofwarlabs.sc4j.engine.session.InputMode;
 import org.fogofwarlabs.sc4j.engine.session.PeerTiming;
+import org.fogofwarlabs.sc4j.engine.timeline.Timeline;
 import org.fogofwarlabs.sc4j.net.DatagramLink;
 import org.fogofwarlabs.sc4j.net.DelayedDatagramLink;
 import org.fogofwarlabs.sc4j.net.InMemoryDatagramNetwork;
@@ -27,9 +28,10 @@ import java.util.List;
 
 /**
  * Tests tick-stamped games over the datagram transport with redundant delivery on an in-memory network with injected latency, jitter and
- * loss: two, four and ten machines in delay mode, rollback mode and mixed modes and delays confirm the state hashes and record the replay of a
- * reference run without latency that waits for every input; a machine that leaves a rollback game is reported at the same tick by every other
- * one; a machine that falls silent is dropped by every other one at the same tick, and the others play on alike.
+ * loss: two, four and ten machines in delay mode, rollback mode and mixed modes and delays, and four machines in rollback mode with mixed
+ * snapshot intervals, which rewind from older snapshots, confirm the state hashes and record the replay of a reference run without latency that
+ * waits for every input; a machine that leaves a rollback game is reported at the same tick by every other one; a machine that falls silent is
+ * dropped by every other one at the same tick, and the others play on alike.
  */
 final class RollbackGameTest {
     private static final int SESSION_ID = 0x2026_1201;
@@ -49,6 +51,9 @@ final class RollbackGameTest {
     private static final int ROLLBACK_DELAY = 1;
     private static final int DELAY = 5;
     private static final int SHORT_DELAY = 2;
+
+    private static final int SNAPSHOT_INTERVAL = 4;
+    private static final int LONG_SNAPSHOT_INTERVAL = 11;
 
     private static final int MANY_PEERS = 10;
     private static final int THREE_PEERS = 3;
@@ -101,6 +106,27 @@ final class RollbackGameTest {
         Assertions.assertTrue(machines.get(0).getSession().getStatistics().getRollbackCount() +
                               machines.get(2).getSession().getStatistics().getRollbackCount() > 0);
         Assertions.assertEquals(0, machines.get(1).getSession().getStatistics().getRollbackCount());
+    }
+
+    @Test
+    void four_machines_with_sparse_snapshots_reach_the_reference_run_over_a_lossy_link() throws IOException {
+        int[] delays = {ROLLBACK_DELAY, ROLLBACK_DELAY, ROLLBACK_DELAY, ROLLBACK_DELAY};
+        InputMode[] modes = {InputMode.ROLLBACK, InputMode.ROLLBACK, InputMode.ROLLBACK, InputMode.ROLLBACK};
+        int[] snapshotIntervals = {SNAPSHOT_INTERVAL, LONG_SNAPSHOT_INTERVAL, Timeline.DEFAULT_SNAPSHOT_INTERVAL, SNAPSHOT_INTERVAL};
+        List<RollbackGameScenario.Machine> machines = this.assertReference(delays, modes, snapshotIntervals);
+        int rollbacks = 0;
+
+        for (int index = 0; index < machines.size(); index++) {
+            RollbackSession session = machines.get(index).getSession();
+
+            Assertions.assertEquals(snapshotIntervals[index], session.getSnapshotInterval());
+
+            if (snapshotIntervals[index] != Timeline.DEFAULT_SNAPSHOT_INTERVAL) {
+                rollbacks += session.getStatistics().getRollbackCount();
+            }
+        }
+
+        Assertions.assertTrue(rollbacks > 0, "the machines with sparse snapshots roll back");
     }
 
     @Test
@@ -160,15 +186,31 @@ final class RollbackGameTest {
     }
 
     /**
-     * Runs a game of the given delays and modes over the lossy link and asserts that every machine confirms the state hashes and records the
-     * replay of the reference run.
+     * Runs a game of the given delays and modes over the lossy link, with a snapshot before every tick, and asserts that every machine confirms
+     * the state hashes and records the replay of the reference run.
      */
     private @NotNull List<RollbackGameScenario.@NotNull Machine> assertReference(int @NotNull [] delays, @NotNull InputMode @NotNull [] modes) throws IOException {
+        int[] snapshotIntervals = new int[delays.length];
+
+        Arrays.fill(snapshotIntervals, Timeline.DEFAULT_SNAPSHOT_INTERVAL);
+
+        return this.assertReference(delays, modes, snapshotIntervals);
+    }
+
+    /**
+     * Runs a game of the given delays, modes and snapshot intervals over the lossy link and asserts that every machine confirms the state hashes
+     * and records the replay of the reference run.
+     */
+    private @NotNull List<RollbackGameScenario.@NotNull Machine> assertReference(int @NotNull [] delays, @NotNull InputMode @NotNull [] modes,
+                                                                                 int @NotNull [] snapshotIntervals) throws IOException {
         List<DatagramLockstepTransport<InetSocketAddress>> transports = this.createTransports(delays.length);
         List<RollbackGameScenario.Machine> machines = this.createMachines(transports, delays, modes);
         List<ReplayRecorder> recorders = new ArrayList<>();
 
-        for (RollbackGameScenario.Machine machine : machines) {
+        for (int index = 0; index < machines.size(); index++) {
+            RollbackGameScenario.Machine machine = machines.get(index);
+
+            machine.getSession().setSnapshotInterval(snapshotIntervals[index]);
             recorders.add(this.scenario.record(machine, FRAME_COUNT));
         }
 

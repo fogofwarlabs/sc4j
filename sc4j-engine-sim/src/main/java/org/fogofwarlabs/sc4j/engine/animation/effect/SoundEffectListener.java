@@ -6,6 +6,7 @@ import org.fogofwarlabs.sc4j.engine.content.type.SoundType;
 import org.fogofwarlabs.sc4j.engine.entity.Entity;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
+import org.fogofwarlabs.sc4j.engine.simulation.TickEffect;
 import org.fogofwarlabs.sc4j.engine.simulation.TickEffects;
 import org.fogofwarlabs.sc4j.engine.simulation.TickListener;
 import org.jetbrains.annotations.NotNull;
@@ -24,6 +25,10 @@ import java.util.Objects;
  * ({@code simulation.addTickListener(new SoundEffectListener(simulation.getEffects(), player))}); the sounds play at the journal's play step,
  * which the client calls after its ticks ({@link TickEffects#play()}). The sounds of a setup tick are submitted with the tick
  * {@link TickEffects#SETUP_TICK} and play at the next play step, for a listener added before the setup ticks.
+ * <p>
+ * The listener starts each sound through the player ({@link SoundPlayer#start}) and keeps the playback the player returns: when the new run of
+ * the sound's tick no longer has the sound, the journal cancels it and the listener cancels its playback ({@link SoundPlayback#cancel}), which
+ * stops a sound with at least {@link SoundPlayback#MINIMUM_STOPPED_REMAINDER_NANOS} left. A shorter rest and a sound without playback finish.
  * <p>
  * The play step may come after later ticks: the position and the values are those of the sound's tick, while the source entity may by then be
  * freed and its slot taken by another entity, whose state a player that reads the source sees ({@link SoundPlayer}).
@@ -77,6 +82,47 @@ public final class SoundEffectListener implements TickListener {
         @Override
         public int hashCode() {
             return HASH_MULTIPLIER * this.sound.hashCode() + this.index;
+        }
+    }
+
+    /**
+     * Plays one sound of a tick through the player and takes it back through the playback the player returned.
+     */
+    private static final class SoundTickEffect implements TickEffect {
+        private final @NotNull SoundPlayer player;
+        private final @NotNull SoundEffect effect;
+
+        private @Nullable SoundPlayback playback;
+
+        private SoundTickEffect(@NotNull SoundPlayer player, @NotNull SoundEffect effect) {
+            this.player = player;
+            this.effect = effect;
+
+            this.playback = null;
+        }
+
+        /**
+         * Plays the effect.
+         * <p>
+         * Starts the sound through the player and keeps its playback.
+         */
+        @Override
+        public void play() {
+            this.playback = this.player.start(this.effect);
+        }
+
+        /**
+         * Cancels the effect after a rollback removed it from its tick, where it can still be taken back (a long sound that still plays).
+         * <p>
+         * Cancels the playback the player returned ({@link SoundPlayback#cancel}); a sound without playback finishes.
+         */
+        @Override
+        public void cancel() {
+            SoundPlayback started = this.playback;
+
+            if (started != null) {
+                started.cancel();
+            }
         }
     }
 
@@ -216,7 +262,7 @@ public final class SoundEffectListener implements TickListener {
             Object sourceKey = source != null ? source : NO_SOURCE;
             Object kind = occurrence == 0 ? sound : new Occurrence(sound, occurrence);
 
-            this.journal.submit(tick, sourceKey, kind, () -> this.player.play(effect));
+            this.journal.submit(tick, sourceKey, kind, new SoundTickEffect(this.player, effect));
         }
 
         gameSounds.clear();

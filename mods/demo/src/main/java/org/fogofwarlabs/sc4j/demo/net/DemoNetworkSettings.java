@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.demo.net;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.lockstep.TurnSchedule;
 import org.fogofwarlabs.sc4j.engine.net.transport.TransportTimeouts;
+import org.fogofwarlabs.sc4j.engine.timeline.Timeline;
 import org.fogofwarlabs.sc4j.net.DatagramLink;
 import org.fogofwarlabs.sc4j.net.DelayedDatagramLink;
 import org.fogofwarlabs.sc4j.net.NetworkClock;
@@ -18,7 +19,8 @@ import java.util.List;
  * discovery share one socket), and the turn timing of the games: a host chooses the turn rate of its room from {@link #TURN_RATES}, by default
  * {@value #DEFAULT_TURN_RATE} turns per second, and a turn spans the ticks of one second at speed 1 ({@value #TICKS_PER_SECOND}) shared by
  * the turns of a second. A joiner's network takes any free port. For trying a game under bad network conditions, the settings may add
- * latency, jitter and loss to the game's link ({@link #withLink}).
+ * latency, jitter and loss to the game's link ({@link #withLink}), and a machine may capture the snapshots of a tick-stamped game less often
+ * ({@link #withSnapshotInterval}).
  */
 public final class DemoNetworkSettings {
     /**
@@ -84,21 +86,26 @@ public final class DemoNetworkSettings {
     private final long linkJitterMillis;
     private final int linkLossPercent;
 
+    private final int snapshotInterval;
+
     /**
-     * Creates a {@link DemoNetworkSettings} instance of a plain game link.
+     * Creates a {@link DemoNetworkSettings} instance of a plain game link with a snapshot before every tick of a tick-stamped game that runs
+     * before it is confirmed.
      *
      * @param hostPort the UDP port of a hosted room's network, where the room queries and the joiners go; {@link #ANY_PORT} for any free port
      */
     public DemoNetworkSettings(int hostPort) {
-        this(hostPort, 0L, 0L, 0);
+        this(hostPort, 0L, 0L, 0, Timeline.DEFAULT_SNAPSHOT_INTERVAL);
     }
 
-    private DemoNetworkSettings(int hostPort, long linkLatencyMillis, long linkJitterMillis, int linkLossPercent) {
+    private DemoNetworkSettings(int hostPort, long linkLatencyMillis, long linkJitterMillis, int linkLossPercent, int snapshotInterval) {
         this.hostPort = hostPort;
 
         this.linkLatencyMillis = linkLatencyMillis;
         this.linkJitterMillis  = linkJitterMillis;
         this.linkLossPercent   = linkLossPercent;
+
+        this.snapshotInterval = snapshotInterval;
     }
 
     /**
@@ -110,7 +117,22 @@ public final class DemoNetworkSettings {
      * @return the created {@link DemoNetworkSettings} instance
      */
     public @NotNull DemoNetworkSettings withLink(long latencyMillis, long jitterMillis, int lossPercent) {
-        return new DemoNetworkSettings(this.hostPort, latencyMillis, jitterMillis, lossPercent);
+        return new DemoNetworkSettings(this.hostPort, latencyMillis, jitterMillis, lossPercent, this.snapshotInterval);
+    }
+
+    /**
+     * Creates these settings with another snapshot interval of this machine's tick-stamped games.
+     *
+     * @param snapshotInterval the ticks between two snapshots, at least {@code 1}
+     * @return the created {@link DemoNetworkSettings} instance
+     * @throws IllegalArgumentException if the interval is below {@code 1}
+     */
+    public @NotNull DemoNetworkSettings withSnapshotInterval(int snapshotInterval) {
+        if (snapshotInterval < 1) {
+            throw Exceptions.newIllegalArgumentException("Invalid snapshot interval: {0}", snapshotInterval);
+        }
+
+        return new DemoNetworkSettings(this.hostPort, this.linkLatencyMillis, this.linkJitterMillis, this.linkLossPercent, snapshotInterval);
     }
 
     /**
@@ -156,5 +178,12 @@ public final class DemoNetworkSettings {
      */
     public @NotNull TransportTimeouts getTimeouts() {
         return TransportTimeouts.DEFAULTS;
+    }
+
+    /**
+     * @return the ticks between two snapshots of this machine's tick-stamped games, {@link Timeline#DEFAULT_SNAPSHOT_INTERVAL} unless set
+     */
+    public int getSnapshotInterval() {
+        return this.snapshotInterval;
     }
 }

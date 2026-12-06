@@ -18,8 +18,8 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * Tests that the systems with local state rebuild it after every restore of a snapshot, once the read is checked and before the tick listeners
- * hear the restore, and that a rebuild that changes the shared state fails the restore.
+ * Tests that the systems with local state rebuild it after every restore of a snapshot, once the values are read and before the tick listeners
+ * hear the restore, and that a rebuild that changes the shared state fails a restore that checks the state hash, but not an unchecked one.
  */
 final class LocalStateRebuilderTest {
     private static final int CAPTURED_COUNT = 3;
@@ -138,13 +138,38 @@ final class LocalStateRebuilderTest {
     }
 
     @Test
-    void restore_should_fail_when_a_rebuild_changes_the_shared_state() {
+    void restore_should_fail_when_a_rebuild_changes_the_shared_state_and_the_restore_checks_the_state_hash() {
         Game game = createGame();
+        TallySystem tally = game.getSystem(KEY);
         StateSnapshotBuffer buffer = new StateSnapshotBuffer();
+        StateSnapshot snapshot = StateSnapshot.capture(game);
 
         buffer.capture(game);
-        game.getSystem(KEY).changingSharedState = true;
+        tally.changingSharedState = true;
 
-        Assertions.assertThrows(IllegalStateException.class, () -> buffer.restore(game));
+        Assertions.assertThrows(IllegalStateException.class, () -> buffer.restore(game, true));
+        Assertions.assertThrows(IllegalStateException.class, () -> snapshot.restore(game), "a snapshot read from elsewhere always checks");
+        Assertions.assertEquals(2, tally.rebuilds);
+    }
+
+    @Test
+    void restore_should_rebuild_without_any_check_when_the_restore_is_unchecked() throws IOException {
+        Game game = createGame();
+        TallySystem tally = game.getSystem(KEY);
+        StateSnapshotBuffer buffer = new StateSnapshotBuffer();
+
+        tally.count = CAPTURED_COUNT;
+        buffer.capture(game, false);
+        tally.changingSharedState = true;
+
+        Assertions.assertFalse(buffer.isHashed(), "a capture asked without the state hash computes none");
+        Assertions.assertThrows(IllegalStateException.class, () -> buffer.restore(game, true), "a checked restore needs the state hash");
+        Assertions.assertEquals(0, tally.rebuilds, "a refused restore reads and rebuilds nothing");
+
+        buffer.restore(game);
+
+        Assertions.assertEquals(1, tally.rebuilds);
+        Assertions.assertEquals(CAPTURED_COUNT, tally.localCopy);
+        Assertions.assertEquals(CAPTURED_COUNT + 1, tally.count, "an unchecked restore does not check the rebuild");
     }
 }

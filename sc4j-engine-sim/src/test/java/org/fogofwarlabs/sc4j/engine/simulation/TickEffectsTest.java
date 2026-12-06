@@ -1,7 +1,9 @@
 package org.fogofwarlabs.sc4j.engine.simulation;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.animation.effect.SoundPlayback;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
@@ -12,7 +14,8 @@ import java.util.List;
  * Tests the effect journal: an effect plays at the play step, not at its submission, and once even when its tick runs again; an effect a tick
  * that ran again no longer has is cancelled in submit order if it played and never plays otherwise; a confirmed tick's effects are forgotten;
  * a failing effect leaves the queue so that the next play step goes on; an effect of a tick that is not presented never plays, also when
- * the tick runs again presented, and is forgotten without a cancel; and a dropped effect never plays, while the cancels of played ones stay.
+ * the tick runs again presented, and is forgotten without a cancel; a dropped effect never plays, while the cancels of played ones stay; and a
+ * cancelled sound stops only while enough of it is left.
  */
 final class TickEffectsTest {
     private static final int FIRST_TICK = 10;
@@ -22,6 +25,75 @@ final class TickEffectsTest {
     private static final @NotNull String READY = "ready";
     private static final @NotNull String ATTACKED = "attacked";
     private static final @NotNull String HIT = "hit";
+
+    private static final long MILLISECOND_NANOS = 1_000_000L;
+    private static final long ALARM_NANOS = 950 * MILLISECOND_NANOS;
+    private static final long SPARK_NANOS = 160 * MILLISECOND_NANOS;
+    private static final long HEARD_NANOS = 100 * MILLISECOND_NANOS;
+
+    /**
+     * Plays for its length from the time it starts on a clock the test moves.
+     */
+    private static final class ClockedPlayback implements SoundPlayback {
+        private final long @NotNull [] clock;
+        private final long length;
+        private final long startTime;
+
+        private boolean stopped;
+
+        private ClockedPlayback(long @NotNull [] clock, long length) {
+            this.clock     = clock;
+            this.length    = length;
+            this.startTime = clock[0];
+
+            this.stopped = false;
+        }
+
+        @Override
+        public long getRemainingNanos() {
+            return this.stopped ? 0L : Math.max(0L, this.length - (this.clock[0] - this.startTime));
+        }
+
+        @Override
+        public void stop() {
+            this.stopped = true;
+        }
+    }
+
+    /**
+     * Starts a sound of a length when it plays and cancels its playback.
+     */
+    private static final class SoundTickEffect implements TickEffect {
+        private final long @NotNull [] clock;
+        private final long length;
+
+        private @Nullable ClockedPlayback playback;
+
+        private SoundTickEffect(long @NotNull [] clock, long length) {
+            this.clock  = clock;
+            this.length = length;
+
+            this.playback = null;
+        }
+
+        private @NotNull ClockedPlayback requirePlayback() {
+            ClockedPlayback started = this.playback;
+
+            Assertions.assertNotNull(started, "the sound played");
+
+            return started;
+        }
+
+        @Override
+        public void play() {
+            this.playback = new ClockedPlayback(this.clock, this.length);
+        }
+
+        @Override
+        public void cancel() {
+            this.requirePlayback().cancel();
+        }
+    }
 
     /**
      * Logs when it plays and when it is cancelled.
@@ -218,6 +290,33 @@ final class TickEffectsTest {
         Assertions.assertEquals(List.of("play ready", "cancel ready"), log);
         Assertions.assertEquals(0, effects.getPendingCount());
         Assertions.assertEquals(2, effects.getDroppedCount());
+    }
+
+    @Test
+    void play_should_stop_a_cancelled_sound_with_enough_left_and_let_a_shorter_rest_finish() {
+        TickEffects effects = new TickEffects();
+        long[] clock = {0L};
+        SoundTickEffect alarm = new SoundTickEffect(clock, ALARM_NANOS);
+        SoundTickEffect spark = new SoundTickEffect(clock, SPARK_NANOS);
+
+        effects.submit(FIRST_TICK, SOURCE, READY, new SoundTickEffect(clock, ALARM_NANOS));
+        effects.endTick(FIRST_TICK);
+        effects.submit(SECOND_TICK, SOURCE, ATTACKED, alarm);
+        effects.submit(SECOND_TICK, SOURCE, HIT, spark);
+        effects.endTick(SECOND_TICK);
+        effects.play();
+        clock[0] = HEARD_NANOS;
+        effects.rollback(FIRST_TICK);
+        effects.submit(FIRST_TICK, SOURCE, READY, new SoundTickEffect(clock, ALARM_NANOS));
+        effects.endTick(FIRST_TICK);
+        effects.endTick(SECOND_TICK);
+
+        Assertions.assertEquals(ALARM_NANOS - HEARD_NANOS, alarm.requirePlayback().getRemainingNanos(), "the cancels wait for the play step");
+        Assertions.assertEquals(0, effects.play());
+        Assertions.assertEquals(2, effects.getCancelledCount());
+        Assertions.assertEquals(0L, alarm.requirePlayback().getRemainingNanos(), "the long sound stops");
+        Assertions.assertTrue(SPARK_NANOS - HEARD_NANOS < SoundPlayback.MINIMUM_STOPPED_REMAINDER_NANOS, "the spark has a short rest");
+        Assertions.assertEquals(SPARK_NANOS - HEARD_NANOS, spark.requirePlayback().getRemainingNanos(), "the short rest finishes");
     }
 
     @Test

@@ -18,7 +18,8 @@ import java.util.List;
 /**
  * Tests the timeline alone on a headless skirmish game without any transport: rewinds to many ticks, replaced inputs and re-simulations within a
  * budget reach the state hashes of a straight run, a snapshot interval above one captures every interval and rewinds through the nearest earlier
- * snapshot, confirmed ticks release their snapshots, the effects of ticks that run again are skipped as duplicates or cancelled, a rewind to or
+ * snapshot, a changed interval captures by the new one and keeps the earlier snapshots, a timeline captures the state hash only while it checks
+ * its restores, confirmed ticks release their snapshots, the effects of ticks that run again are skipped as duplicates or cancelled, a rewind to or
  * before a failed tick ends the failure, past its byte limit a timeline thins its older snapshots, and a confirm into a gap of thinned snapshots
  * keeps the snapshot a rewind needs.
  */
@@ -35,6 +36,8 @@ final class TimelineTest {
     private static final int SNAPSHOT_INTERVAL = 10;
     private static final int INTERVAL_REWIND_TICK = 137;
     private static final int INTERVAL_CONFIRMED_TICKS = 155;
+    private static final int INTERVAL_CHANGE_TICK = 105;
+    private static final int CHECKED_REWIND_TICK = 43;
 
     private static final int BUDGET = 5;
     private static final int CONFIRMED_TICKS = 100;
@@ -214,6 +217,101 @@ final class TimelineTest {
         timeline.confirm(INTERVAL_CONFIRMED_TICKS);
 
         Assertions.assertEquals(INTERVAL_CONFIRMED_TICKS - INTERVAL_CONFIRMED_TICKS % SNAPSHOT_INTERVAL, timeline.getOldestTick());
+    }
+
+    @Test
+    void a_changed_snapshot_interval_captures_by_the_new_interval_and_keeps_the_earlier_snapshots() throws IOException {
+        ScoutOrders orders = new ScoutOrders(FIRST_ORDER_TICK, SECOND_ORDER_TICK, THIRD_ORDER_TICK);
+        List<Long> reference = this.runStraight(orders);
+        Game game = this.createGame();
+        Timeline timeline = new Timeline(game);
+
+        for (int tick = 0; tick < INTERVAL_CHANGE_TICK; tick++) {
+            timeline.advance(orders);
+        }
+
+        timeline.setSnapshotInterval(SNAPSHOT_INTERVAL);
+
+        for (int tick = INTERVAL_CHANGE_TICK; tick < TICK_COUNT; tick++) {
+            timeline.advance(orders);
+        }
+
+        for (int tick = 0; tick < TICK_COUNT; tick++) {
+            boolean captured = tick < INTERVAL_CHANGE_TICK || tick % SNAPSHOT_INTERVAL == 0;
+
+            Assertions.assertEquals(captured, timeline.hasSnapshot(tick), "snapshot of tick " + tick);
+            Assertions.assertFalse(timeline.hasSnapshotHash(tick), "a timeline that does not check its restores captures no state hash");
+        }
+
+        Assertions.assertEquals(SNAPSHOT_INTERVAL, timeline.getCosts().getSnapshotInterval());
+        Assertions.assertThrows(IllegalStateException.class, () -> timeline.getSnapshotHash(0));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> timeline.setSnapshotInterval(0));
+
+        timeline.rewind(INTERVAL_REWIND_TICK);
+
+        Assertions.assertEquals(reference.get(INTERVAL_REWIND_TICK), game.computeStateHash());
+        Assertions.assertEquals(INTERVAL_REWIND_TICK % SNAPSHOT_INTERVAL, timeline.getResimulatedTicks());
+
+        timeline.rewind(FIRST_ORDER_TICK);
+
+        Assertions.assertEquals(reference.get(FIRST_ORDER_TICK), game.computeStateHash());
+        Assertions.assertEquals(INTERVAL_REWIND_TICK % SNAPSHOT_INTERVAL, timeline.getResimulatedTicks(), "the earlier snapshots stay");
+    }
+
+    @Test
+    void a_timeline_checking_its_restores_captures_the_hashes_of_a_straight_run_and_rewinds_through_them() throws IOException {
+        ScoutOrders orders = new ScoutOrders(FIRST_ORDER_TICK, SECOND_ORDER_TICK, THIRD_ORDER_TICK);
+        ScoutOrders replaced = new ScoutOrders(FIRST_ORDER_TICK, SECOND_ORDER_TICK, REPLACED_ORDER_TICK, THIRD_ORDER_TICK);
+        List<Long> reference = this.runStraight(orders);
+        List<Long> replacedReference = this.runStraight(replaced);
+        Game game = this.createGame();
+        Timeline timeline = new Timeline(game, SNAPSHOT_INTERVAL);
+
+        Assertions.assertFalse(timeline.isRestoreChecked());
+
+        timeline.setRestoreChecked(true);
+
+        for (int tick = 0; tick < INTERVAL_CHANGE_TICK; tick++) {
+            timeline.advance(orders);
+        }
+
+        timeline.setRestoreChecked(false);
+
+        for (int tick = INTERVAL_CHANGE_TICK; tick < TICK_COUNT; tick++) {
+            timeline.advance(orders);
+        }
+
+        for (int tick = 0; tick < TICK_COUNT; tick += SNAPSHOT_INTERVAL) {
+            boolean checked = tick < INTERVAL_CHANGE_TICK;
+
+            Assertions.assertEquals(checked, timeline.hasSnapshotHash(tick), "state hash of the snapshot of tick " + tick);
+
+            if (checked) {
+                Assertions.assertEquals(reference.get(tick), timeline.getSnapshotHash(tick), "tick " + tick);
+            }
+        }
+
+        timeline.rewind(INTERVAL_REWIND_TICK);
+
+        Assertions.assertEquals(reference.get(INTERVAL_REWIND_TICK), game.computeStateHash(), "a restore without check");
+
+        timeline.rewind(CHECKED_REWIND_TICK);
+
+        Assertions.assertEquals(reference.get(CHECKED_REWIND_TICK), game.computeStateHash(), "a checked restore");
+
+        timeline.setRestoreChecked(true);
+        timeline.setInputs(REPLACED_ORDER_TICK, replaced);
+
+        Assertions.assertTrue(timeline.resimulate(TICK_COUNT));
+        Assertions.assertEquals(replacedReference.get(TICK_COUNT), game.computeStateHash());
+        Assertions.assertTrue(timeline.hasSnapshotHash(INTERVAL_REWIND_TICK - INTERVAL_REWIND_TICK % SNAPSHOT_INTERVAL),
+                              "the ticks that run again capture with the state hash");
+
+        timeline.setInputs(REPLACED_ORDER_TICK, orders);
+
+        Assertions.assertTrue(timeline.resimulate(TICK_COUNT));
+        Assertions.assertEquals(reference.get(TICK_COUNT), game.computeStateHash(), "a checked re-simulation");
+        Assertions.assertEquals(3, timeline.getRestoreCount(), "two rewinds and one re-simulation restored a snapshot");
     }
 
     @Test

@@ -117,9 +117,10 @@ public final class org.fogofwarlabs.sc4j.engine.client.audio.OldestChannelPolicy
   public org.fogofwarlabs.sc4j.engine.client.audio.OldestChannelPolicy();
 }
 
-public final class org.fogofwarlabs.sc4j.engine.client.audio.PlayingSound {
+public final class org.fogofwarlabs.sc4j.engine.client.audio.PlayingSound implements org.fogofwarlabs.sc4j.engine.animation.effect.SoundPlayback {
   public boolean isPlaying();
   public int getChannel();
+  public long getRemainingNanos();
   public org.fogofwarlabs.sc4j.engine.client.audio.SoundChannels getChannels();
   public void stop();
 }

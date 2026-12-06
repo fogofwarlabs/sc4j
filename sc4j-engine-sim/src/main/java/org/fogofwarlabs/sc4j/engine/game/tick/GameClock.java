@@ -1,5 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.game.tick;
 
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.game.TickRate;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
@@ -11,7 +13,7 @@ import org.jetbrains.annotations.NotNull;
 import java.io.IOException;
 
 /**
- * Counts the ticks of a game and holds whether it is paused.
+ * Counts the ticks of a game and holds whether it is paused and how long its ticks take.
  * <p>
  * Two counters:
  * <ul>
@@ -20,7 +22,13 @@ import java.io.IOException;
  *     <li>{@link #getGameTime()} counts the ticks that advanced the game. Between ticks it is the number of advanced ticks; during an advancing tick
  *     it includes the running one, {@code 1} for the first. Game rules read it.</li>
  * </ul>
- * Both counters and the paused flag are part of the state hash and the state snapshot.
+ * The tick rate ({@link #getTickRate()}) is the duration of one tick at the game's current speed: the nominal one of the game's definition
+ * ({@link org.fogofwarlabs.sc4j.engine.game.GameDefinition#getTickRate()}) until a command or a phase sets another, which takes effect at the next
+ * tick. The engine runs a tick the same at any tick rate; a client paces the ticks by it
+ * ({@link org.fogofwarlabs.sc4j.engine.session.SimulationPacer#setGameClock}) and a tick-stamped network session sizes its input delay by it.
+ * <p>
+ * Both counters, the paused flag and the tick rate are part of the state hash and the state snapshot, so every machine of a network game changes
+ * the tick rate at the same tick and a restore brings back the tick rate of the restored tick.
  * <p>
  * A driver may hold one tick paused from outside the game ({@link #holdTick()}), for example a replay viewer's pause that keeps running
  * ticks: the held tick runs as a paused tick, the game's own paused flag stays as it is. The hold is runner state: it lasts until the end of
@@ -30,17 +38,21 @@ public final class GameClock implements StateHashContributor, SnapshotContributo
     private int tick;
     private int gameTime;
     private boolean paused;
+    private @NotNull TickRate tickRate;
 
     private boolean held;
 
     /**
      * Creates a {@link GameClock} instance before the first tick, not paused. The game creates its clock.
+     *
+     * @param tickRate the duration of one tick at the start, the nominal one of the game's definition
      */
     @ApiStatus.Internal
-    public GameClock() {
+    public GameClock(@NotNull TickRate tickRate) {
         this.tick     = 0;
         this.gameTime = 0;
         this.paused   = false;
+        this.tickRate = tickRate;
 
         this.held = false;
     }
@@ -73,6 +85,22 @@ public final class GameClock implements StateHashContributor, SnapshotContributo
      */
     public void setPaused(boolean paused) {
         this.paused = paused;
+    }
+
+    /**
+     * @return the duration of one tick at the game's current speed
+     */
+    public @NotNull TickRate getTickRate() {
+        return this.tickRate;
+    }
+
+    /**
+     * Sets the duration of one tick at the game's speed. A command or a phase sets it; it takes effect at the next tick.
+     *
+     * @param tickRate the duration of one tick
+     */
+    public void setTickRate(@NotNull TickRate tickRate) {
+        this.tickRate = tickRate;
     }
 
     /**
@@ -115,7 +143,7 @@ public final class GameClock implements StateHashContributor, SnapshotContributo
     }
 
     /**
-     * Mixes this part of the simulation state into the hash: the tick number, the game time and the paused flag.
+     * Mixes this part of the simulation state into the hash: the tick number, the game time, the paused flag and the tick duration.
      *
      * @param hash the hash being computed
      */
@@ -124,10 +152,11 @@ public final class GameClock implements StateHashContributor, SnapshotContributo
         hash.mix(this.tick);
         hash.mix(this.gameTime);
         hash.mixBoolean(this.paused);
+        hash.mix(this.tickRate.getMilliseconds());
     }
 
     /**
-     * Writes this part of the simulation state: the tick number, the game time and the paused flag.
+     * Writes this part of the simulation state: the tick number, the game time, the paused flag and the tick duration.
      *
      * @param writer the writer of the snapshot
      */
@@ -136,19 +165,31 @@ public final class GameClock implements StateHashContributor, SnapshotContributo
         writer.writeInt(this.tick);
         writer.writeInt(this.gameTime);
         writer.writeBoolean(this.paused);
+        writer.writeInt(this.tickRate.getMilliseconds());
     }
 
     /**
      * Reads this part of the simulation state back, replacing the current values; a hold of the next tick ends.
      *
      * @param reader the reader of the snapshot
-     * @throws IOException if the snapshot ends early
+     * @throws IOException if the snapshot ends early or its tick duration is below {@value TickRate#MINIMUM_MILLISECONDS}
      */
     @Override
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
         this.tick     = reader.readInt();
         this.gameTime = reader.readInt();
         this.paused   = reader.readBoolean();
-        this.held     = false;
+
+        int tickMilliseconds = reader.readInt();
+
+        if (tickMilliseconds < TickRate.MINIMUM_MILLISECONDS) {
+            throw Exceptions.newIOException("Invalid tick duration in the snapshot: {0} ms", tickMilliseconds);
+        }
+
+        if (tickMilliseconds != this.tickRate.getMilliseconds()) {
+            this.tickRate = TickRate.ofMilliseconds(tickMilliseconds);
+        }
+
+        this.held = false;
     }
 }

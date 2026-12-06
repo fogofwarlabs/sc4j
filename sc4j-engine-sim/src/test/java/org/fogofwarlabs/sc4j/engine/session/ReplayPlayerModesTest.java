@@ -28,11 +28,13 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.LongSupplier;
+import java.util.function.Supplier;
 
 /**
  * Tests the playback modes of a {@link ReplayPlayer} on an engine test game: a game that cannot snapshot plays forward only, or seeks back by a
- * restart on a new game that runs the paused ticks held again, or only the recorded ticks when a seek back drops the held ticks, while a game that
- * can snapshot seeks back over its timeline, from before its first held tick when a seek back drops them, unless its player plays forward only; the
+ * restart on a new game that runs the paused ticks held again, or only the recorded ticks when a seek back drops the held ticks, and a restart moves
+ * a pacer that follows the game's clock to the new game, while a game that can snapshot seeks back over its timeline, from before its first held
+ * tick when a seek back drops them, unless its player plays forward only, and fails where the restored game misses the snapshot's state hash; the
  * inputs may decide the end of a replay, a viewer pause runs no tick, and a pause with paused ticks runs the inputs' commands and the paused phases
  * through the simulation that ran the game's setup ticks, also after a seek back, a forward-only playback records every tick it runs, a seek to a
  * failed tick or an earlier one ends the failure, an update stops at a tick its host's gate refuses or after a change of the pause between two ticks,
@@ -92,6 +94,22 @@ final class ReplayPlayerModesTest {
             this.heldCommands  = reader.readInt();
             this.runningPhases = reader.readInt();
             this.pausedPhases  = reader.readInt();
+        }
+    }
+
+    /**
+     * Counts like {@link CounterSystem} but writes only the commands into the state snapshot, so that a restored game misses the state hash of
+     * the snapshot's tick.
+     */
+    private static final class PartlySavedCounterSystem extends CounterSystem implements SnapshotContributor {
+        @Override
+        public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+            writer.writeInt(this.commands);
+        }
+
+        @Override
+        public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+            this.commands = reader.readInt();
         }
     }
 
@@ -259,8 +277,14 @@ final class ReplayPlayerModesTest {
     }
 
     private static @NotNull Game createGame(boolean snapshots) {
+        Supplier<CounterSystem> counter = snapshots ? SavedCounterSystem::new : CounterSystem::new;
+
+        return createGame(counter);
+    }
+
+    private static @NotNull Game createGame(@NotNull Supplier<@NotNull CounterSystem> counter) {
         GameDefinition definition = new GameDefinition.Builder()
-                .useSystem(KEY, context -> snapshots ? new SavedCounterSystem() : new CounterSystem())
+                .useSystem(KEY, context -> counter.get())
                 .addTickPhase(new CountingPhase(PhaseSchedule.RUNNING))
                 .addTickPhase(new CountingPhase(PhaseSchedule.RUNNING_AND_PAUSED))
                 .addTickPhase(new CountingPhase(PhaseSchedule.RUNNING_AND_SETUP))
@@ -441,6 +465,20 @@ final class ReplayPlayerModesTest {
     }
 
     @Test
+    void a_restart_moves_the_pacer_that_follows_the_game_clock_to_the_new_game() throws IOException {
+        List<Game> createdGames = new ArrayList<>();
+        ReplayPlayer player = new ReplayPlayer(() -> createStart(false, createdGames), ReplayPlayer.PauseMode.NO_TICKS, SNAPSHOT_INTERVAL);
+        SimulationPacer pacer = player.getPacer();
+
+        pacer.setGameClock(createdGames.getFirst().getClock());
+        player.seek(SEEK_TICK);
+        player.seek(PLAYED_TICKS);
+
+        Assertions.assertEquals(2, createdGames.size(), "the seek back restarts the playback");
+        Assertions.assertSame(createdGames.getLast().getClock(), pacer.getGameClock());
+    }
+
+    @Test
     void a_seek_back_that_drops_the_held_ticks_restarts_on_a_game_that_runs_only_the_recorded_ticks() throws IOException {
         List<Game> createdGames = new ArrayList<>();
         ReplayPlayer player = new ReplayPlayer(() -> createStart(false, createdGames), ReplayPlayer.PauseMode.PAUSED_TICKS, SNAPSHOT_INTERVAL);
@@ -518,6 +556,20 @@ final class ReplayPlayerModesTest {
         Assertions.assertEquals(1, createdGames.size(), "no restart");
         Assertions.assertEquals(List.of("0>1", "0>2", "0>3", "0>4", "0>5"), log.events, "the seek back restores its snapshot at once");
         Assertions.assertEquals(PLAYED_TICKS, createdGames.getFirst().getSystem(KEY).commands);
+    }
+
+    @Test
+    void a_seek_back_fails_when_the_restored_game_does_not_reach_the_state_hash_of_its_snapshot() throws IOException {
+        ReplayPlayer player = new ReplayPlayer(createGame(PartlySavedCounterSystem::new), new GameTimeInputs(), END_TICK);
+        Timeline timeline = player.findTimeline();
+
+        Assertions.assertNotNull(timeline);
+        Assertions.assertTrue(timeline.isRestoreChecked(), "a replay player checks the restores of its timeline");
+
+        player.seek(SEEK_TICK);
+
+        Assertions.assertTrue(timeline.hasSnapshotHash(timeline.findSnapshotTick(PLAYED_TICKS)), "the snapshot keeps its state hash");
+        Assertions.assertThrows(IOException.class, () -> player.seek(PLAYED_TICKS));
     }
 
     @ParameterizedTest

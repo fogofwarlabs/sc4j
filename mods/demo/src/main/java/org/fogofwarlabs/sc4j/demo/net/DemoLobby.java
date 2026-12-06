@@ -18,6 +18,7 @@ import org.fogofwarlabs.sc4j.engine.net.game.NetworkGame;
 import org.fogofwarlabs.sc4j.engine.net.game.NetworkGameFactory;
 import org.fogofwarlabs.sc4j.engine.net.lobby.*;
 import org.fogofwarlabs.sc4j.engine.net.transport.TransportTimeouts;
+import org.fogofwarlabs.sc4j.engine.rollback.RollbackSession;
 import org.fogofwarlabs.sc4j.engine.session.SessionRules;
 import org.fogofwarlabs.sc4j.net.DatagramLink;
 import org.fogofwarlabs.sc4j.net.GameNetwork;
@@ -56,7 +57,8 @@ public final class DemoLobby<A> implements Closeable {
     public static final int CHECKPOINT_INTERVAL = 100;
 
     /**
-     * Gives the network game the game link of the settings, the transport's timing and the recording of the game in the replay format.
+     * Gives the network game the game link of the settings, the transport's timing, the snapshot interval and the recording of the game in the
+     * replay format.
      *
      * @param <A> the type of the network's addresses
      */
@@ -95,6 +97,19 @@ public final class DemoLobby<A> implements Closeable {
         @Override
         public @NotNull TransportTimeouts getTimeouts() {
             return this.settings.getTimeouts();
+        }
+
+        /**
+         * Returns the ticks between two snapshots of a tick-stamped session's timeline on this machine
+         * ({@link RollbackSession#setSnapshotInterval}); each machine chooses its own, and a turn-based session takes none.
+         * <p>
+         * Returns the snapshot interval of the settings.
+         *
+         * @return the snapshot interval
+         */
+        @Override
+        public int getSnapshotInterval() {
+            return this.settings.getSnapshotInterval();
         }
 
         /**

@@ -36,11 +36,11 @@ import java.util.List;
 /**
  * Plays a replay back on the {@link DemoGameScreen} through the replay format of the run that recognizes it ({@link GameFileFormat#find},
  * {@link GameFileFormat#readPlayback}): the replay's game in a replay session without local player (every unit shown), driven by the engine
- * {@link ReplayPlayer} of the playback ({@link GamePlayback#createPlayer}) at the speed steps of its pacer, pausable and seekable; the player
- * keeps a state snapshot every {@value #SNAPSHOT_INTERVAL} ticks for the seeks back. The console's queue region holds the engine
- * {@link ReplayPanel}: the game time reached and the replay's end time, the speed, a bar to seek and buttons to pause, change the speed and
- * follow the next player; the top bar shows the followed player's resources and supply, named by its faction. The status line names the
- * checkpoints the playback missed.
+ * {@link ReplayPlayer} of the playback ({@link GamePlayback#createPlayer}) at the speed steps of its pacer, which follows the game's current tick
+ * rate, pausable and seekable; the player keeps a state snapshot every {@value #SNAPSHOT_INTERVAL} ticks for the seeks back. The console's
+ * queue region holds the engine {@link ReplayPanel}: the game time reached and the replay's end time, the speed, a bar to seek and buttons to
+ * pause, change the speed and follow the next player; the top bar shows the followed player's resources and supply, named by its faction. The
+ * status line names the checkpoints the playback missed.
  * <p>
  * Slash commands, besides the camera commands: the engine session commands ({@link SessionCommands}: {@code /speed}, {@code /pause},
  * {@code /resume}, {@code /leave}) and {@code /seek} (a game time); {@code /help} lists them all.
@@ -142,7 +142,7 @@ public final class ReplayViewerScene implements ClientScene, ReplayPanel.Viewer 
      * {@link #update}, also while the scene is open: the retained scene that comes back or the current scene switched to again.
      * <p>
      * Reads the replay through the replay format that recognizes it, creates its player at the replay's start of a new game in a replay
-     * session, the screen with the playback commands, and plays the game music.
+     * session, paced at the game's current tick rate, the screen with the playback commands, and plays the game music.
      *
      * @param context the client's shared services
      * @throws IOException if the replay or the map's tileset cannot be read, the run has no replay format that plays it, the demo has no map of the replay or its start does not restore
@@ -163,6 +163,8 @@ public final class ReplayViewerScene implements ClientScene, ReplayPanel.Viewer 
         Game created = playing.getSimulation().getGame();
         GameSession session = SessionFactory.createReplay(playing, this.demo.getGames().getCommands());
         DemoGameScreen shown = new DemoGameScreen(this.demo, session, map, created.getPlayer(DemoGames.FIRST_SLOT));
+
+        playing.getPacer().setGameClock(created.getClock());
 
         this.player = playing;
         this.screen = shown;

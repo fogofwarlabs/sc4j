@@ -129,6 +129,17 @@ public final class EngineReplayFormat implements GameFileFormat<GameFileSummary>
         }
 
         /**
+         * Tests whether the recorder reads the state hash of a tick when the tick is recorded ({@link #recordTick}).
+         *
+         * @param tick the tick
+         * @return {@code true} if the tick is a checkpoint tick of the replay, {@code false} otherwise
+         */
+        @Override
+        public boolean isHashTick(int tick) {
+            return this.recorder.isHashTick(tick);
+        }
+
+        /**
          * Submits one command of a player.
          *
          * @param <C>     the command class

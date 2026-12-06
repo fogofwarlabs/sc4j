@@ -13,6 +13,7 @@ import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.entity.pool.SlotPolicy;
 import org.fogofwarlabs.sc4j.engine.entity.pool.StandardSlotPolicy;
 import org.fogofwarlabs.sc4j.engine.game.system.*;
+import org.fogofwarlabs.sc4j.engine.game.tick.GameClock;
 import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
 import org.fogofwarlabs.sc4j.engine.game.tick.TickPhaseList;
 import org.fogofwarlabs.sc4j.engine.game.tick.TickPhaseSelector;
@@ -143,7 +144,7 @@ public final class GameDefinition {
         }
 
         /**
-         * Sets the nominal duration of one tick of every game.
+         * Sets the nominal duration of one tick of every game, the tick rate a game starts at ({@link GameClock#getTickRate()}).
          *
          * @param tickRate the tick rate
          * @return this instance for chaining
@@ -713,7 +714,7 @@ public final class GameDefinition {
     }
 
     /**
-     * @return the nominal duration of one tick
+     * @return the nominal duration of one tick, the tick rate a game starts at ({@link GameClock#getTickRate()})
      */
     public @NotNull TickRate getTickRate() {
         return this.tickRate;

@@ -1,14 +1,15 @@
 package org.fogofwarlabs.sc4j.engine.session;
 
 import org.fogofwarlabs.sc4j.engine.game.TickRate;
+import org.fogofwarlabs.sc4j.engine.game.tick.GameClock;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
  * Tests that a {@link SimulationPacer} runs the ticks due at its current tick rate times its speed, that the tick rate changes at run time
- * without a burst, that a paused pacer runs no tick, that its owed time policy decides the owed time kept after an update and after a tick
- * that could not run, that an unpaced pacer runs ticks regardless of the time, and that the most ticks per update and the owed time can be
- * changed and dropped at run time.
+ * without a burst, that a pacer following a game clock takes the clock's tick rate after every tick and at every update, that a paused pacer
+ * runs no tick, that its owed time policy decides the owed time kept after an update and after a tick that could not run, that an unpaced pacer
+ * runs ticks regardless of the time, and that the most ticks per update and the owed time can be changed and dropped at run time.
  */
 final class SimulationPacerTest {
     private static final int NOMINAL_MILLISECONDS = 50;
@@ -57,6 +58,47 @@ final class SimulationPacerTest {
         pacer.setPaused(true);
 
         Assertions.assertEquals(0, pacer.update(ELAPSED_MILLISECONDS, () -> true));
+    }
+
+    @Test
+    void a_pacer_following_a_game_clock_runs_the_ticks_after_a_speed_change_at_the_new_tick_rate() {
+        GameClock clock = new GameClock(TickRate.ofMilliseconds(NOMINAL_MILLISECONDS));
+        SimulationPacer pacer = new SimulationPacer(TickRate.ofMilliseconds(SLOW_MILLISECONDS));
+
+        pacer.setGameClock(clock);
+
+        Assertions.assertSame(clock, pacer.getGameClock());
+        Assertions.assertEquals(TickRate.ofMilliseconds(NOMINAL_MILLISECONDS), pacer.getTickRate(), "the pacer takes the clock's tick rate");
+
+        int ran = pacer.update(ELAPSED_MILLISECONDS, () -> {
+            clock.setTickRate(TickRate.ofMilliseconds(FAST_MILLISECONDS));
+
+            return true;
+        });
+
+        Assertions.assertEquals(1 + (ELAPSED_MILLISECONDS - NOMINAL_MILLISECONDS) / FAST_MILLISECONDS, ran,
+                                "the ticks after the one that changed the speed run at the new tick rate within the same update");
+        Assertions.assertEquals(TickRate.ofMilliseconds(FAST_MILLISECONDS), pacer.getTickRate());
+        Assertions.assertEquals((ELAPSED_MILLISECONDS - NOMINAL_MILLISECONDS) % FAST_MILLISECONDS, pacer.getOwedMilliseconds());
+    }
+
+    @Test
+    void a_pacer_following_a_game_clock_takes_a_change_made_between_updates() {
+        GameClock clock = new GameClock(TickRate.ofMilliseconds(NOMINAL_MILLISECONDS));
+        SimulationPacer pacer = new SimulationPacer(TickRate.ofMilliseconds(NOMINAL_MILLISECONDS));
+
+        pacer.setGameClock(clock);
+        clock.setTickRate(TickRate.ofMilliseconds(SLOW_MILLISECONDS));
+
+        Assertions.assertEquals(ELAPSED_MILLISECONDS / SLOW_MILLISECONDS, pacer.update(ELAPSED_MILLISECONDS, () -> true),
+                                "a rewind or a restore changes the clock between updates");
+        Assertions.assertEquals(TickRate.ofMilliseconds(SLOW_MILLISECONDS), pacer.getTickRate());
+
+        pacer.setGameClock(null);
+        clock.setTickRate(TickRate.ofMilliseconds(FAST_MILLISECONDS));
+        pacer.update(ELAPSED_MILLISECONDS, () -> true);
+
+        Assertions.assertEquals(TickRate.ofMilliseconds(SLOW_MILLISECONDS), pacer.getTickRate(), "without a clock the pacer keeps its tick rate");
     }
 
     @Test
