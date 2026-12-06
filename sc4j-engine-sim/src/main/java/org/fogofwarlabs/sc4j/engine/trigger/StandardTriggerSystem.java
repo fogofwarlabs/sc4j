@@ -54,7 +54,8 @@ import java.util.List;
  * Determinism contract: the phase walks the running triggers in the order above, draws no random value itself and allocates nothing. The
  * timers, the regions and the running triggers in run order are mixed into the state hash when they are a {@link StateHashContributor}, and
  * snapshotted when they are a {@link SnapshotContributor} (the standard ones are all both, the running triggers with their own waits); the
- * game's own timers, regions, running triggers and waits are covered by the game's state.
+ * game's own timers, regions, running triggers and waits are covered by the game's state. One of them that cannot write its state in the game
+ * ({@link SnapshotContributor#canSnapshot()}) or mixes state into the hash without writing it makes the system unable to as well.
  */
 public final class StandardTriggerSystem implements TriggerSystem, StateHashContributor, SnapshotContributor, TickPhase {
     /**
@@ -523,6 +524,27 @@ public final class StandardTriggerSystem implements TriggerSystem, StateHashCont
                 contributor.contributeStateHash(hash);
             }
         }
+    }
+
+    /**
+     * Tests whether this part can write and read its state in its game: the timers, the regions and every running trigger can when they are a
+     * {@link SnapshotContributor}, and none of them that is a {@link StateHashContributor} lacks the snapshot.
+     *
+     * @return {@code true} if this part can write and read its state, {@code false} otherwise
+     */
+    @Override
+    public boolean canSnapshot() {
+        if (!SnapshotContributor.canSnapshot(this.timers) || !SnapshotContributor.canSnapshot(this.regions)) {
+            return false;
+        }
+
+        for (RunningTrigger trigger : this.running) {
+            if (!SnapshotContributor.canSnapshot(trigger)) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**

@@ -252,7 +252,7 @@ public final class EngineReplayFormat implements GameFileFormat<GameFileSummary>
      * @param checkpointInterval the ticks between two state hash checkpoints, {@code 0} for none
      * @return the created {@link ReplayRecorder} instance
      * @throws IllegalArgumentException if the interval is negative
-     * @throws IllegalStateException    if a system of the game contributes to the state hash but writes no snapshot, or the scratch slot of a pool is held ({@link org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool#acquireScratch()})
+     * @throws IllegalStateException    if a system of the game contributes to the state hash but writes no snapshot, a system cannot write its state in this game ({@link org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor#canSnapshot()}), or the scratch slot of a pool is held ({@link org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool#acquireScratch()})
      */
     public @NotNull ReplayRecorder createRecorder(@NotNull Game game, int checkpointInterval) {
         StateSnapshot start = game.getClock().getTick() == 0 ? null : StateSnapshot.capture(game);
@@ -274,7 +274,7 @@ public final class EngineReplayFormat implements GameFileFormat<GameFileSummary>
      * @param checkpointInterval the ticks between two state hash checkpoints, {@code 0} for none; a format without checkpoints ignores it
      * @return the created recording
      * @throws IllegalArgumentException if the interval is negative
-     * @throws IllegalStateException    if a system of the game contributes to the state hash but writes no snapshot, or the scratch slot of a pool is held ({@link org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool#acquireScratch()})
+     * @throws IllegalStateException    if a system of the game contributes to the state hash but writes no snapshot, a system cannot write its state in this game ({@link org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor#canSnapshot()}), or the scratch slot of a pool is held ({@link org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool#acquireScratch()})
      */
     @Override
     public @NotNull GameRecording createRecording(@NotNull RecordingStart start, int checkpointInterval) {

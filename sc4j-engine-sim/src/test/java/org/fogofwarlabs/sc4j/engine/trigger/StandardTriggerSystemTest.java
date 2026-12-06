@@ -16,6 +16,8 @@ import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
 import org.fogofwarlabs.sc4j.engine.production.StandardProductionSystem;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
+import org.fogofwarlabs.sc4j.engine.state.StateHash;
+import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotBuffer;
 import org.fogofwarlabs.sc4j.engine.trigger.action.*;
 import org.fogofwarlabs.sc4j.engine.trigger.condition.ConstantCondition;
@@ -35,10 +37,10 @@ import java.util.List;
  * elimination counts buildings only, timers, waits and messages run in order, repeating triggers run again, units are created, given away and removed
  * in an area, a region the game moves selects and creates units at its new place in that game only, is hashed and snapshotted and a restore tells its
  * listeners, the mod's own conditions and actions run with their own fields, a game supplies its own timers, also timers in game seconds that the
- * elapsed-time condition reads, records the game changes take effect on the next run, the engine actions run on the execution state a game keeps in
- * its own memory, waits count in the wait unit of the game, a wait of a player blocks the wait actions of the player's other triggers while the
- * standard running triggers wait each on their own, and a trigger whose wait is blocked at its first action resumes there without testing its
- * conditions again.
+ * elapsed-time condition reads, timers that hash state they do not write keep the game from snapshots, records the game changes take effect on the
+ * next run, the engine actions run on the execution state a game keeps in its own memory, waits count in the wait unit of the game, a wait of a
+ * player blocks the wait actions of the player's other triggers while the standard running triggers wait each on their own, and a trigger whose
+ * wait is blocked at its first action resumes there without testing its conditions again.
  */
 final class StandardTriggerSystemTest {
     private static final int UNIT_LIMIT = 16;
@@ -146,6 +148,47 @@ final class StandardTriggerSystemTest {
         public void countDown(int ticks) {
             for (int timer = 0; timer < this.memory.length; timer++) {
                 this.memory[timer] = Math.max(0, this.memory[timer] - ticks);
+            }
+        }
+    }
+
+    /**
+     * Timers of the trigger system whose times are mixed into the state hash but not written in the snapshot.
+     */
+    private static final class HashedTimers implements TriggerTimers, StateHashContributor {
+        private final int @NotNull [] times;
+
+        private HashedTimers(int count) {
+            this.times = new int[count];
+        }
+
+        @Override
+        public int getCount() {
+            return this.times.length;
+        }
+
+        @Override
+        public int get(int timer) {
+            return this.times[timer];
+        }
+
+        @Override
+        public void set(int timer, int time) {
+            this.times[timer] = Math.max(0, time);
+        }
+
+
+        @Override
+        public void countDown(int ticks) {
+            for (int timer = 0; timer < this.times.length; timer++) {
+                this.times[timer] = Math.max(0, this.times[timer] - ticks);
+            }
+        }
+
+        @Override
+        public void contributeStateHash(@NotNull StateHash hash) {
+            for (int time : this.times) {
+                hash.mix(time);
             }
         }
     }
@@ -601,6 +644,17 @@ final class StandardTriggerSystemTest {
         this.runTicks(game, 2);
 
         Assertions.assertEquals(3, timers.get(1));
+    }
+
+    @Test
+    void timers_that_hash_state_they_do_not_write_keep_the_game_from_snapshots() {
+        Game saved = this.createGame(new StandardTriggerSystem.Builder().setTimers(new MemoryTimers(1)));
+        Game unsaved = this.createGame(new StandardTriggerSystem.Builder().setTimers(new HashedTimers(1)));
+
+        Assertions.assertTrue(((StandardTriggerSystem) saved.getSystem(TriggerSystem.KEY)).canSnapshot());
+        Assertions.assertTrue(saved.canSnapshot());
+        Assertions.assertFalse(((StandardTriggerSystem) unsaved.getSystem(TriggerSystem.KEY)).canSnapshot());
+        Assertions.assertFalse(unsaved.canSnapshot());
     }
 
     @Test

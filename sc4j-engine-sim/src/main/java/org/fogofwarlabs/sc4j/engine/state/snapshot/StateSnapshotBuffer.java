@@ -78,7 +78,7 @@ public final class StateSnapshotBuffer {
      * capture. The one-argument {@link #restore(SnapshotSubject)} does not check that hash; a checked restore passes {@code true}.
      *
      * @param game the game
-     * @throws IllegalStateException if a system of the game contributes to the state hash but writes no snapshot, or the scratch slot of a pool is held ({@link org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool#acquireScratch()})
+     * @throws IllegalStateException if a system of the game contributes to the state hash but writes no snapshot, a system cannot write its state in this game ({@link SnapshotContributor#canSnapshot()}), or the scratch slot of a pool is held ({@link org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool#acquireScratch()})
      */
     public void capture(@NotNull SnapshotSubject game) {
         this.capture(game, true);
@@ -90,7 +90,7 @@ public final class StateSnapshotBuffer {
      *
      * @param game   the game
      * @param hashed {@code true} to keep the state hash, {@code false} to compute none
-     * @throws IllegalStateException if a system of the game contributes to the state hash but writes no snapshot, or the scratch slot of a pool is held ({@link org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool#acquireScratch()})
+     * @throws IllegalStateException if a system of the game contributes to the state hash but writes no snapshot, a system cannot write its state in this game ({@link SnapshotContributor#canSnapshot()}), or the scratch slot of a pool is held ({@link org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool#acquireScratch()})
      */
     public void capture(@NotNull SnapshotSubject game, boolean hashed) {
         this.captured = false;
@@ -113,7 +113,7 @@ public final class StateSnapshotBuffer {
      *
      * @param game the game
      * @throws IOException           if the values do not fit the game
-     * @throws IllegalStateException if the buffer holds no capture, or a system of the game contributes to the state hash but reads no snapshot
+     * @throws IllegalStateException if the buffer holds no capture, a system of the game contributes to the state hash but reads no snapshot, or a system cannot read its state in this game ({@link SnapshotContributor#canSnapshot()})
      */
     public void restore(@NotNull SnapshotSubject game) throws IOException {
         this.restore(game, false);
@@ -131,7 +131,7 @@ public final class StateSnapshotBuffer {
      * @param game    the game
      * @param checked {@code true} to check the restored state against the captured state hash, {@code false} to compute none
      * @throws IOException           if the values do not fit the game, or a checked restore does not reach the captured state hash
-     * @throws IllegalStateException if the buffer holds no capture, a checked restore's capture has no state hash, a system of the game contributes to the state hash but reads no snapshot, or bringing the local state in line changed the state hash of a checked restore
+     * @throws IllegalStateException if the buffer holds no capture, a checked restore's capture has no state hash, a system of the game contributes to the state hash but reads no snapshot, a system cannot read its state in this game ({@link SnapshotContributor#canSnapshot()}), or bringing the local state in line changed the state hash of a checked restore
      */
     public void restore(@NotNull SnapshotSubject game, boolean checked) throws IOException {
         if (!this.captured) {

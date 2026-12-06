@@ -972,6 +972,7 @@ public final class org.fogofwarlabs.sc4j.engine.computer.StandardBuildStrategy i
 }
 
 public final class org.fogofwarlabs.sc4j.engine.computer.StandardComputerController implements org.fogofwarlabs.sc4j.engine.computer.ComputerController,org.fogofwarlabs.sc4j.engine.state.StateHashContributor,org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor {
+  public boolean canSnapshot();
   public org.fogofwarlabs.sc4j.engine.computer.ArmyStrategy getArmy();
   public org.fogofwarlabs.sc4j.engine.computer.BuildStrategy getBuild();
   public org.fogofwarlabs.sc4j.engine.computer.ComputerContext getContext();
@@ -988,6 +989,7 @@ public final class org.fogofwarlabs.sc4j.engine.computer.StandardComputerControl
 }
 
 public final class org.fogofwarlabs.sc4j.engine.computer.StandardComputerPlayerSystem implements org.fogofwarlabs.sc4j.engine.computer.ComputerPlayerSystem,org.fogofwarlabs.sc4j.engine.state.StateHashContributor,org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor,org.fogofwarlabs.sc4j.engine.game.tick.TickPhase {
+  public boolean canSnapshot();
   public java.util.List<org.fogofwarlabs.sc4j.engine.computer.ComputerController> getControllers();
   public org.fogofwarlabs.sc4j.engine.computer.ComputerController getController(org.fogofwarlabs.sc4j.engine.player.Player);
   public org.fogofwarlabs.sc4j.engine.computer.StandardComputerPlayerSystem(org.fogofwarlabs.sc4j.engine.computer.ComputerControllerFactory);
@@ -5197,6 +5199,8 @@ public interface org.fogofwarlabs.sc4j.engine.state.snapshot.LocalStateRebuilder
 public interface org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor {
   public abstract void readSnapshot(org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader) throws java.io.IOException;
   public abstract void writeSnapshot(org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter);
+  public default boolean canSnapshot();
+  public static boolean canSnapshot(java.lang.Object);
 }
 
 public interface org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotSubject extends org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor {
@@ -5495,6 +5499,7 @@ public final class org.fogofwarlabs.sc4j.engine.trigger.StandardTriggerRegions i
 }
 
 public final class org.fogofwarlabs.sc4j.engine.trigger.StandardTriggerSystem implements org.fogofwarlabs.sc4j.engine.trigger.TriggerSystem,org.fogofwarlabs.sc4j.engine.state.StateHashContributor,org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor,org.fogofwarlabs.sc4j.engine.game.tick.TickPhase {
+  public boolean canSnapshot();
   public java.util.List<org.fogofwarlabs.sc4j.engine.trigger.RunningTrigger> getRunningTriggers();
   public org.fogofwarlabs.sc4j.engine.game.tick.PhaseSchedule getSchedule();
   public org.fogofwarlabs.sc4j.engine.trigger.TriggerRegions getRegions();

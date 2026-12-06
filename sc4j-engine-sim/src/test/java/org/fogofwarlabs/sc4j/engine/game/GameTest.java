@@ -17,19 +17,24 @@ import org.fogofwarlabs.sc4j.engine.random.RandomState;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshot;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
 /**
  * Tests an engine-only game without a mod: an empty map, three players, the engine default random generator and one
- * trivial system that spawns, moves and removes units with a column of the definition, run headless for 1000 ticks.
+ * trivial system that spawns, moves and removes units with a column of the definition, run headless for 1000 ticks. A second game with a
+ * counting system tests that a system without a snapshot form in its game keeps the game from writing and reading snapshots.
  */
 final class GameTest {
     private static final int FRAME_COUNT = 1000;
@@ -41,6 +46,7 @@ final class GameTest {
     private static final @NotNull ColumnKey<IntColumn> ENERGY = ColumnKey.ofInt("energy", 120, ColumnReset.ON_ALLOCATE);
     private static final @NotNull ColumnKey<IntColumn> LIVES = ColumnKey.ofInt("lives", 0, ColumnReset.KEEP);
     private static final @NotNull SystemKey<WanderSystem> WANDER = SystemKey.of("wander", WanderSystem.class);
+    private static final @NotNull SystemKey<CountingSystem> COUNTING = SystemKey.of("counting", CountingSystem.class);
     private static final @NotNull UnitType @NotNull [] UNIT_TYPES = {
             new UnitType(ContentId.of("test", "first")), new UnitType(ContentId.of("test", "second")),
             new UnitType(ContentId.of("test", "third")), new UnitType(ContentId.of("test", "fourth"))
@@ -142,6 +148,50 @@ final class GameTest {
         }
     }
 
+    /**
+     * Counts the ticks and writes the count in the snapshot while its state has a snapshot form in the game.
+     */
+    private static final class CountingSystem implements GameSystem, TickPhase, StateHashContributor, SnapshotContributor {
+        private int count;
+
+        private boolean snapshotForm;
+
+        private CountingSystem() {
+            this.count = 0;
+
+            this.snapshotForm = true;
+        }
+
+        @Override
+        public void attach(@NotNull Game game) {
+        }
+
+        @Override
+        public void run(@NotNull Game game) {
+            this.count++;
+        }
+
+        @Override
+        public void contributeStateHash(@NotNull StateHash hash) {
+            hash.mix(this.count);
+        }
+
+        @Override
+        public boolean canSnapshot() {
+            return this.snapshotForm;
+        }
+
+        @Override
+        public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+            writer.writeInt(this.count);
+        }
+
+        @Override
+        public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+            this.count = reader.readInt();
+        }
+    }
+
     @Test
     void engine_only_game_hash_is_stable_across_two_runs() {
         Game first = createGame(SEED);
@@ -188,6 +238,34 @@ final class GameTest {
         runTicks(game, HALF_FRAME_COUNT);
 
         Assertions.assertThrows(IllegalStateException.class, () -> StateSnapshot.capture(game));
+    }
+
+    /**
+     * A refused restore reads nothing: the game keeps its own tick and state.
+     */
+    @Test
+    void game_cannot_snapshot_while_a_system_cannot_write_its_state() {
+        Game game = createCountingGame();
+        CountingSystem counting = game.getSystem(COUNTING);
+
+        runTicks(game, 3);
+
+        StateSnapshot snapshot = StateSnapshot.capture(game);
+
+        Assertions.assertTrue(game.canSnapshot());
+
+        runTicks(game, 2);
+
+        long hash = game.computeStateHash();
+
+        counting.snapshotForm = false;
+
+        Assertions.assertFalse(game.canSnapshot());
+        Assertions.assertThrows(IllegalStateException.class, () -> StateSnapshot.capture(game));
+        Assertions.assertThrows(IllegalStateException.class, () -> snapshot.restore(game));
+        Assertions.assertEquals(5, counting.count);
+        Assertions.assertEquals(5, game.getTick());
+        Assertions.assertEquals(hash, game.computeStateHash());
     }
 
     @Test
@@ -247,15 +325,24 @@ final class GameTest {
             builder.getContent().register(type);
         }
 
-        GameDefinition definition = builder.build();
-        GameSetup setup = new GameSetup.Builder(new MapReference("empty", new byte[0]))
+        return Game.create(builder.build(), createSetup(seed));
+    }
+
+    private static @NotNull Game createCountingGame() {
+        GameDefinition definition = new GameDefinition.Builder().useSystem(COUNTING, context -> new CountingSystem())
+                                                                .addTickPhase(COUNTING)
+                                                                .build();
+
+        return Game.create(definition, createSetup(SEED));
+    }
+
+    private static @NotNull GameSetup createSetup(long seed) {
+        return new GameSetup.Builder(new MapReference("empty", new byte[0]))
                 .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
                 .addPlayer(new PlayerSlot(1, ControllerKind.COMPUTER, 1, 1, null))
                 .addPlayer(new PlayerSlot(2, ControllerKind.NEUTRAL, 2, 2, null))
                 .setSeed(seed)
                 .build();
-
-        return Game.create(definition, setup);
     }
 
     private static long @NotNull [] runTicks(@NotNull Game game, int count) {

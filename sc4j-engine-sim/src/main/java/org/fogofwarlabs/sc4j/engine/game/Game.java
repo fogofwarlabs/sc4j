@@ -81,7 +81,8 @@ import java.util.Map;
  * {@link #writeSnapshot} writes the state snapshot ({@link org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshot}) in the same order: the game
  * clock, the random generator's saved state, the content tables, the player relations, the game outcome, whether the game has a terrain and the
  * terrain, the pools, then every system that is a {@link SnapshotContributor}, in registration order. A system that contributes to the state hash
- * but not to the snapshot makes the game unable to write or read one.
+ * but not to the snapshot makes the game unable to write or read one, and so does a system that cannot write and read its state in this game
+ * ({@link SnapshotContributor#canSnapshot()}).
  * <p>
  * The state hash and the snapshot leave the local pools ({@link GameDefinition.Builder#setLocalPool}) and the local columns of the shared pools
  * ({@link ColumnKey#toLocal()}) out: a restore leaves them as they are, so a local reference to a shared entity may name another entity once
@@ -193,15 +194,6 @@ public final class Game implements SnapshotSubject {
         game.runInitializers();
 
         return game;
-    }
-
-    /**
-     * Checks that a system that writes no snapshot holds no state the snapshot would miss: it contributes nothing to the state hash.
-     */
-    private static void checkWithoutState(@NotNull GameSystem system) {
-        if (system instanceof StateHashContributor) {
-            throw Exceptions.newIllegalStateException("The system {0} contributes to the state hash but not to the state snapshot.", system);
-        }
     }
 
     private static @NotNull List<@NotNull Player> createPlayers(int count) {
@@ -852,15 +844,15 @@ public final class Game implements SnapshotSubject {
 
     /**
      * Tests whether the game can write and read a state snapshot: every system that contributes to the state hash also contributes to the
-     * snapshot. A game that cannot snapshot runs forward only: no timeline, rollback or seek back.
+     * snapshot, and every system that contributes to the snapshot can write and read its state in this game
+     * ({@link SnapshotContributor#canSnapshot()}). A game that cannot snapshot runs forward only: no timeline, rollback or restore.
      *
      * @return {@code true} if the game can snapshot, {@code false} otherwise
      */
+    @Override
     public boolean canSnapshot() {
         for (int index = 0; index < this.systems.getCount(); index++) {
-            GameSystem system = this.systems.get(index);
-
-            if (system instanceof StateHashContributor && !(system instanceof SnapshotContributor)) {
+            if (!SnapshotContributor.canSnapshot(this.systems.get(index))) {
                 return false;
             }
         }
@@ -901,13 +893,16 @@ public final class Game implements SnapshotSubject {
     }
 
     /**
-     * Writes the state of the game in the order of the class description.
+     * Writes the state of the game in the order of the class description. A game that cannot snapshot ({@link #canSnapshot()}) is refused before
+     * anything is written.
      *
      * @param writer the writer of the snapshot
-     * @throws IllegalStateException if a system contributes to the state hash but writes no snapshot, or a pool's scratch slot is held ({@link EntityPool#acquireScratch()})
+     * @throws IllegalStateException if a system contributes to the state hash but writes no snapshot, a system cannot write its state in this game ({@link SnapshotContributor#canSnapshot()}), or a pool's scratch slot is held ({@link EntityPool#acquireScratch()})
      */
     @Override
     public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+        this.checkSnapshot();
+
         this.clock.writeSnapshot(writer);
         this.random.writeSnapshot(writer);
         this.content.writeSnapshot(writer);
@@ -927,26 +922,25 @@ public final class Game implements SnapshotSubject {
         }
 
         for (int index = 0; index < this.systems.getCount(); index++) {
-            GameSystem system = this.systems.get(index);
-
-            if (system instanceof SnapshotContributor contributor) {
+            if (this.systems.get(index) instanceof SnapshotContributor contributor) {
                 contributor.writeSnapshot(writer);
-            } else {
-                checkWithoutState(system);
             }
         }
     }
 
     /**
-     * Reads the state of the game back in the order of the class description, replacing the current state. The local state stays as it is until
-     * the restore brings it in line ({@link #rebuildLocalState()}).
+     * Reads the state of the game back in the order of the class description, replacing the current state. A game that cannot snapshot
+     * ({@link #canSnapshot()}) is refused before anything is read. The local state stays as it is until the restore brings it in line
+     * ({@link #rebuildLocalState()}).
      *
      * @param reader the reader of the snapshot
      * @throws IOException           if the snapshot ends early or its values do not fit this game
-     * @throws IllegalStateException if a system contributes to the state hash but reads no snapshot
+     * @throws IllegalStateException if a system contributes to the state hash but reads no snapshot, or a system cannot read its state in this game ({@link SnapshotContributor#canSnapshot()})
      */
     @Override
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+        this.checkSnapshot();
+
         this.clock.readSnapshot(reader);
         this.random.readSnapshot(reader);
         this.content.readSnapshot(reader);
@@ -966,12 +960,27 @@ public final class Game implements SnapshotSubject {
         }
 
         for (int index = 0; index < this.systems.getCount(); index++) {
+            if (this.systems.get(index) instanceof SnapshotContributor contributor) {
+                contributor.readSnapshot(reader);
+            }
+        }
+    }
+
+    /**
+     * Checks that the game can write and read a state snapshot ({@link #canSnapshot()}), naming the first system that keeps it from one.
+     *
+     * @throws IllegalStateException if a system contributes to the state hash but not to the snapshot, or cannot write and read its state in this game
+     */
+    private void checkSnapshot() {
+        for (int index = 0; index < this.systems.getCount(); index++) {
             GameSystem system = this.systems.get(index);
 
             if (system instanceof SnapshotContributor contributor) {
-                contributor.readSnapshot(reader);
-            } else {
-                checkWithoutState(system);
+                if (!contributor.canSnapshot()) {
+                    throw Exceptions.newIllegalStateException("The system {0} cannot write or read its state in this game.", system);
+                }
+            } else if (system instanceof StateHashContributor) {
+                throw Exceptions.newIllegalStateException("The system {0} contributes to the state hash but not to the state snapshot.", system);
             }
         }
     }

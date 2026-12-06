@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.state.snapshot;
 
+import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
@@ -10,7 +11,8 @@ import java.io.IOException;
  * <p>
  * Every part that contributes to the state hash is a snapshot contributor too, and so is a part with state the hash leaves out (an order
  * queue pool, the sorted edges of a spatial index, a computer player's plan). A part that holds no state between ticks (caches rebuilt every
- * tick, values derived from the definition or the setup) writes nothing.
+ * tick, values derived from the definition or the setup) writes nothing. A part that keeps state without a snapshot form in some games says so
+ * there ({@link #canSnapshot()}), and such a game takes no snapshot.
  * <p>
  * Determinism contract: a contributor writes the same values in the same order for the same state, iterates arrays and lists by index, and
  * reads exactly what it wrote, in the same order. After {@link #readSnapshot} the part behaves in every later tick as the written part did.
@@ -19,6 +21,35 @@ import java.io.IOException;
  * ({@link StateSnapshotWriter#writePresence}), and the reader checks that against the reading game's part ({@link StateSnapshotReader#readPresence}).
  */
 public interface SnapshotContributor {
+    /**
+     * Tests whether a part of a composite can write and read its state in its game: a snapshot contributor answers itself ({@link #canSnapshot()}),
+     * a {@link StateHashContributor} that is no snapshot contributor cannot, and any other part holds no state the snapshot misses.
+     *
+     * @param part the part, such as a system, a computer controller or a strategy
+     * @return {@code true} if the part can write and read its state, {@code false} otherwise
+     */
+    static boolean canSnapshot(@NotNull Object part) {
+        if (part instanceof SnapshotContributor contributor) {
+            return contributor.canSnapshot();
+        }
+
+        return !(part instanceof StateHashContributor);
+    }
+
+    /**
+     * Tests whether this part can write and read its state in its game. A part that keeps state without a snapshot form in some games, such as a
+     * mod's runtime that a map brings, returns {@code false} there; its game then writes and reads no snapshot
+     * ({@link org.fogofwarlabs.sc4j.engine.game.Game#canSnapshot()}), so it runs forward only and nothing restores it without that state. A part
+     * made of other contributors answers for them too. The answer holds for the whole game once its systems are attached: the consumers of
+     * snapshots ask once, before their first capture.
+     *
+     * @return {@code true} if this part can write and read its state, {@code false} otherwise
+     * @implSpec {@code true}.
+     */
+    default boolean canSnapshot() {
+        return true;
+    }
+
     /**
      * Writes this part of the simulation state.
      *
