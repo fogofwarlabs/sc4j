@@ -385,7 +385,7 @@ public final class DemoNetworkTask implements HeadlessTask {
     }
 
     /**
-     * Plays the room's started game to its end, leaves it, writes the replay and closes the room.
+     * Reports this machine ready, plays the room's started game to its end, leaves it, writes the replay and closes the room.
      */
     private <A> @NotNull Game playStartedGame(@NotNull DemoGames games, @NotNull ModRun run, @NotNull MapReference map,
                                               @NotNull DemoLobby<A> lobby, @NotNull NetworkGameStart<A> start,
@@ -401,7 +401,8 @@ public final class DemoNetworkTask implements HeadlessTask {
                 throw Exceptions.newIllegalStateException("The room's game has not started.");
             }
 
-            this.playNetworkTicks(network, game, session, networkSession, games, tickHashes);
+            lobby.reportReady();
+            this.playNetworkTicks(lobby, game, session, networkSession, games, tickHashes);
             network.finish();
 
             if (recording != null) {
@@ -465,11 +466,12 @@ public final class DemoNetworkTask implements HeadlessTask {
     }
 
     /**
-     * Plays a network game: a turn-based game until it is decided or reaches {@value #TICK_LIMIT} ticks, a tick-stamped game for
-     * {@value #ROLLBACK_TICK_COUNT} ticks, then waits until every tick that ran is final. The hashes are those after each tick's latest run, its
-     * final run once the session settled. The person's order goes out once the game reached {@value #NETWORK_ORDER_TICK}.
+     * Plays a network game once every machine is ready ({@link DemoLobby#runTick()}): a turn-based game until it is decided or reaches
+     * {@value #TICK_LIMIT} ticks, a tick-stamped game for {@value #ROLLBACK_TICK_COUNT} ticks, then waits until every tick that ran is final.
+     * The hashes are those after each tick's latest run, its final run once the session settled. The person's order goes out once the game
+     * reached {@value #NETWORK_ORDER_TICK}.
      */
-    private void playNetworkTicks(@NotNull NetworkGame<?> network, @NotNull Game game, @NotNull GameSession session,
+    private void playNetworkTicks(@NotNull DemoLobby<?> lobby, @NotNull Game game, @NotNull GameSession session,
                                   @NotNull NetworkSession networkSession, @NotNull DemoGames games,
                                   @NotNull TickHashLog tickHashes) throws ModException {
         Simulation simulation = networkSession.getSimulation();
@@ -486,14 +488,14 @@ public final class DemoNetworkTask implements HeadlessTask {
                 ordered = true;
             }
 
-            if (network.runTick()) {
+            if (lobby.runTick()) {
                 waitStart = System.nanoTime();
             } else {
                 this.waitForNetwork(waitStart, simulation.getTick());
             }
         }
 
-        while (!network.update()) {
+        while (!lobby.getNetworkGame().update()) {
             this.waitForNetwork(waitStart, simulation.getTick());
         }
 

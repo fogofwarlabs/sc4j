@@ -8,6 +8,7 @@ public final class org.fogofwarlabs.sc4j.net.AuthenticatedDatagramLink<A> implem
   public int getDroppedCount();
   public int getMaximumDatagramLength();
   public org.fogofwarlabs.sc4j.net.AuthenticatedDatagramLink(org.fogofwarlabs.sc4j.net.DatagramLink<A>, byte[]);
+  public org.fogofwarlabs.sc4j.net.AuthenticatedDatagramLink(org.fogofwarlabs.sc4j.net.DatagramLink<A>, byte[], int);
   public static byte[] createKey();
   public static final int KEY_LENGTH = 32;
   public static final int TAG_LENGTH = 16;
@@ -55,6 +56,7 @@ public interface org.fogofwarlabs.sc4j.net.GameNetwork<A> extends java.io.Closea
   public static final int FIRST_MOD_PORT = 16;
   public static final int GAME_PORT = 2;
   public static final int LOBBY_PORT = 1;
+  public static final int MESSAGE_PORT = 5;
   public static final int TRANSFER_PORT = 3;
 }
 
@@ -238,6 +240,7 @@ public final class org.fogofwarlabs.sc4j.net.reliable.MessageFraming {
 
 public final class org.fogofwarlabs.sc4j.net.reliable.ReliablePort<A> implements java.io.Closeable {
   public org.fogofwarlabs.sc4j.net.reliable.ReliablePort(org.fogofwarlabs.sc4j.net.DatagramLink<A>, org.fogofwarlabs.sc4j.net.NetworkClock, boolean);
+  public org.fogofwarlabs.sc4j.net.reliable.ReliablePort(org.fogofwarlabs.sc4j.net.DatagramLink<A>, org.fogofwarlabs.sc4j.net.NetworkClock, boolean, long);
   public org.fogofwarlabs.sc4j.net.reliable.ReliableStream<A> accept();
   public org.fogofwarlabs.sc4j.net.reliable.ReliableStream<A> connect(A);
   public void close() throws java.io.IOException;
@@ -252,7 +255,9 @@ public final class org.fogofwarlabs.sc4j.net.reliable.ReliableStream<A> {
   public boolean isFlushed();
   public int getAvailable();
   public int read(java.nio.ByteBuffer);
+  public long getTimeoutMillis();
   public org.fogofwarlabs.sc4j.net.reliable.ReliableStream(org.fogofwarlabs.sc4j.net.DatagramLink<A>, A, org.fogofwarlabs.sc4j.net.NetworkClock);
+  public org.fogofwarlabs.sc4j.net.reliable.ReliableStream(org.fogofwarlabs.sc4j.net.DatagramLink<A>, A, org.fogofwarlabs.sc4j.net.NetworkClock, long);
   public org.fogofwarlabs.sc4j.net.reliable.RoundTripEstimator getRoundTrip();
   public static final int ACKNOWLEDGEMENT = 2;
   public static final int CLOSE = 3;
@@ -263,6 +268,7 @@ public final class org.fogofwarlabs.sc4j.net.reliable.ReliableStream<A> {
   public static final long KEEP_ALIVE_MILLIS = 1000l;
   public static final long MAXIMUM_RESEND_MILLIS = 4000l;
   public static final long MINIMUM_RESEND_MILLIS = 100l;
+  public static final long NO_TIMEOUT = 9223372036854775807l;
   public static final long TIMEOUT_MILLIS = 10000l;
   public void close();
   public void closeAfterWrites() throws java.io.IOException;

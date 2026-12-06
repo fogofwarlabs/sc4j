@@ -12,8 +12,8 @@ import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 
 /**
- * Tests the room key tag over in-memory links: the holders of the key exchange datagrams, a datagram without the tag, with another room's tag
- * or changed on the way is dropped, and a tagged link carries the wrapped link's datagrams less the tag.
+ * Tests the room key tag over in-memory links: the holders of the key exchange datagrams, a datagram without the tag, with another room's tag,
+ * with the tag of another port or changed on the way is dropped, and a tagged link carries the wrapped link's datagrams less the tag.
  */
 final class AuthenticatedDatagramLinkTest {
     private static final int RECEIVE_OFFSET = 3;
@@ -125,10 +125,39 @@ final class AuthenticatedDatagramLinkTest {
     }
 
     @Test
-    void constructor_should_refuse_a_key_of_another_length() {
+    void receive_should_drop_a_datagram_tagged_for_another_port() throws IOException {
         InMemoryDatagramNetwork network = new InMemoryDatagramNetwork();
+        byte[] roomKey = AuthenticatedDatagramLink.createKey();
+        DatagramEndpoint hostEndpoint = network.open();
+        DatagramEndpoint guestEndpoint = network.open();
+        InetSocketAddress host = hostEndpoint.getLocalAddress();
+
+        try (AuthenticatedDatagramLink<InetSocketAddress> hostLink = new AuthenticatedDatagramLink<>(hostEndpoint, roomKey, GameNetwork.MESSAGE_PORT);
+             AuthenticatedDatagramLink<InetSocketAddress> gameLink = new AuthenticatedDatagramLink<>(guestEndpoint, roomKey, GameNetwork.GAME_PORT);
+             AuthenticatedDatagramLink<InetSocketAddress> messageLink = new AuthenticatedDatagramLink<>(guestEndpoint, roomKey,
+                                                                                                        GameNetwork.MESSAGE_PORT);
+             AuthenticatedDatagramLink<InetSocketAddress> keyLink = new AuthenticatedDatagramLink<>(guestEndpoint, roomKey)) {
+            send(gameLink, "departure", host);
+            send(keyLink, "untied", host);
+            send(messageLink, "chat", host);
+
+            Assertions.assertEquals("chat", receive(hostLink), "the game port's and the plain key's datagrams are dropped");
+            Assertions.assertEquals(2, hostLink.getDroppedCount());
+        }
+    }
+
+    @Test
+    void constructor_should_refuse_a_key_of_another_length_or_a_port_out_of_range() {
+        InMemoryDatagramNetwork network = new InMemoryDatagramNetwork();
+        byte[] roomKey = AuthenticatedDatagramLink.createKey();
 
         Assertions.assertThrows(IllegalArgumentException.class,
                                 () -> new AuthenticatedDatagramLink<>(network.open(), new byte[AuthenticatedDatagramLink.KEY_LENGTH - 1]));
+        Assertions.assertThrows(IllegalArgumentException.class,
+                                () -> new AuthenticatedDatagramLink<>(network.open(), new byte[AuthenticatedDatagramLink.KEY_LENGTH - 1],
+                                                                      GameNetwork.GAME_PORT));
+        Assertions.assertThrows(IllegalArgumentException.class,
+                                () -> new AuthenticatedDatagramLink<>(network.open(), roomKey, DatagramPorts.MAXIMUM_PORT + 1));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> new AuthenticatedDatagramLink<>(network.open(), roomKey, -1));
     }
 }

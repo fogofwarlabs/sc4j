@@ -18,10 +18,10 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Creates what a {@link NetworkGame} needs beside the game of the start's setup ({@link GameSource}): the game link (for example with added
- * latency to try a game under bad network conditions), the transport's timing, the delay policy, the prediction and the snapshot interval of a
- * tick-stamped session, the receivers of desyncs and departures, and the recorder of the game's ticks. Every method has the engine default, so a
- * mod overrides only where it differs ({@link #defaults()} for none).
+ * Creates what a {@link NetworkGame} needs beside the game of the start's setup ({@link GameSource}): the game and message links (for example
+ * with added latency to try a game under bad network conditions), the transport's timing, the delay policy, the prediction and the snapshot
+ * interval of a tick-stamped session, the receivers of desyncs and departures, and the recorder of the game's ticks. Every method has the engine
+ * default, so a mod overrides only where it differs ({@link #defaults()} for none).
  *
  * @param <A> the type of the network's addresses
  */
@@ -46,6 +46,17 @@ public interface NetworkGameFactory<A> {
      * @return the link, by default the port itself
      */
     default @NotNull DatagramLink<A> createGameLink(@NotNull DatagramLink<A> port, @NotNull NetworkGameStart<A> start) {
+        return port;
+    }
+
+    /**
+     * Creates the link of the game's messages ({@link PeerMessages}) over the network's message port.
+     *
+     * @param port  the network's message port
+     * @param start the started game
+     * @return the link, by default the port itself
+     */
+    default @NotNull DatagramLink<A> createMessageLink(@NotNull DatagramLink<A> port, @NotNull NetworkGameStart<A> start) {
         return port;
     }
 

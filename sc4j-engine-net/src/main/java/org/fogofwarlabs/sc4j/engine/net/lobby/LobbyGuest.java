@@ -65,6 +65,7 @@ public final class LobbyGuest<A> implements GameLobby<A> {
 
     private @Nullable MapReference reportedMap;
     private @NotNull LobbyMapState reportedMapState;
+    private int reportedMapProgress;
     private @Nullable Set<A> reportedReach;
 
     private boolean closed;
@@ -111,9 +112,10 @@ public final class LobbyGuest<A> implements GameLobby<A> {
         this.failure = null;
         this.start   = null;
 
-        this.reportedMap      = null;
-        this.reportedMapState = LobbyMapState.UNKNOWN;
-        this.reportedReach    = null;
+        this.reportedMap         = null;
+        this.reportedMapState    = LobbyMapState.UNKNOWN;
+        this.reportedMapProgress = 0;
+        this.reportedReach       = null;
 
         this.closed = false;
     }
@@ -378,24 +380,30 @@ public final class LobbyGuest<A> implements GameLobby<A> {
     }
 
     /**
-     * Tells the host whether this member has the room's map when that changed.
+     * Tells the host whether this member has the room's map and how much of it it received when that changed.
      */
     private void reportMapState(@NotNull LobbyConnection<A> current) throws IOException {
         RoomState announced = this.room;
         MapReference requested = this.mapExchange.getRequestedMap();
         LobbyMapState mapState = this.mapExchange.getState();
+        int progress = this.mapExchange.getProgress();
         MapReference reported = this.reportedMap;
 
-        if (announced == null || requested == null || !requested.isSameMap(announced.getMap()) ||
-            reported != null && reported.isSameMap(requested) && mapState == this.reportedMapState) {
+        if (announced == null || requested == null || !requested.isSameMap(announced.getMap())) {
             return;
         }
 
-        this.reportedMap      = requested;
-        this.reportedMapState = mapState;
+        if (reported != null && reported.isSameMap(requested) && mapState == this.reportedMapState && progress == this.reportedMapProgress) {
+            return;
+        }
+
+        this.reportedMap         = requested;
+        this.reportedMapState    = mapState;
+        this.reportedMapProgress = progress;
         current.send(this.codec.createMessage(LobbyCodec.MessageType.MAP_STATE, output -> {
             this.codec.getSetupCodec().writeMap(requested, output);
             output.writeByte(mapState.getCode());
+            output.writeByte(progress);
         }));
     }
 

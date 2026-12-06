@@ -269,7 +269,7 @@ final class LobbyCodec<A> {
      * Writes a room: the map, the capacity (one byte), the session rules, the game options, the slot count (one byte) and per slot its index
      * (two bytes), its state (one byte, {@link SlotState#getCode()}), its member's peer number (two bytes, {@code 0xFFFF} for none), its team and
      * color index (two bytes each) and its faction, then the member count (one byte) and per member its peer number (two bytes), its name
-     * (modified UTF-8), its ready flag (one byte) and its map state (one byte, {@link LobbyMapState#getCode()}).
+     * (modified UTF-8), its ready flag (one byte), its map state (one byte, {@link LobbyMapState#getCode()}) and its map progress (one byte).
      */
     void writeRoom(@NotNull RoomState room, @NotNull DataOutput output) throws IOException {
         this.setupCodec.writeMap(room.getMap(), output);
@@ -296,6 +296,7 @@ final class LobbyCodec<A> {
             output.writeUTF(member.getName());
             output.writeBoolean(member.isReady());
             output.writeByte(member.getMapState().getCode());
+            output.writeByte(member.getMapProgress());
         }
     }
 
@@ -340,12 +341,13 @@ final class LobbyCodec<A> {
                 boolean ready = input.readBoolean();
                 int mapStateCode = input.readUnsignedByte();
                 LobbyMapState mapState = LobbyMapState.find(mapStateCode);
+                int mapProgress = input.readUnsignedByte();
 
                 if (mapState == null) {
                     throw Exceptions.newIOException("Invalid map state of {0}: {1}", name, mapStateCode);
                 }
 
-                members.add(new RoomMember(peer, name, ready, mapState));
+                members.add(new RoomMember(peer, name, ready, mapState, mapProgress));
             }
 
             return new RoomState(map, slots, members, capacity, options, rules);
@@ -381,6 +383,7 @@ final class LobbyCodec<A> {
             case RoomChange.MAP_CODE -> new RoomChange.SetMap(this.setupCodec.readMap(input));
             case RoomChange.OPTIONS_CODE -> new RoomChange.SetOptions(this.setupCodec.readOptions(input));
             case RoomChange.RULES_CODE -> new RoomChange.SetRules(readRules(input));
+            case RoomChange.SWAP_SLOTS_CODE -> new RoomChange.SwapSlots(input.readUnsignedShort(), input.readUnsignedShort());
             default -> null;
         };
     }

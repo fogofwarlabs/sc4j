@@ -19,8 +19,8 @@ import java.util.List;
  * discovery share one socket), and the turn timing of the games: a host chooses the turn rate of its room from {@link #TURN_RATES}, by default
  * {@value #DEFAULT_TURN_RATE} turns per second, and a turn spans the ticks of one second at speed 1 ({@value #TICKS_PER_SECOND}) shared by
  * the turns of a second. A joiner's network takes any free port. For trying a game under bad network conditions, the settings may add
- * latency, jitter and loss to the game's link ({@link #withLink}), and a machine may capture the snapshots of a tick-stamped game less often
- * ({@link #withSnapshotInterval}).
+ * latency, jitter and loss to the game's link ({@link #withLink}) and change the transport's timing ({@link #withTimeouts}), and a machine may
+ * capture the snapshots of a tick-stamped game less often ({@link #withSnapshotInterval}).
  */
 public final class DemoNetworkSettings {
     /**
@@ -86,6 +86,8 @@ public final class DemoNetworkSettings {
     private final long linkJitterMillis;
     private final int linkLossPercent;
 
+    private final @NotNull TransportTimeouts timeouts;
+
     private final int snapshotInterval;
 
     /**
@@ -95,15 +97,18 @@ public final class DemoNetworkSettings {
      * @param hostPort the UDP port of a hosted room's network, where the room queries and the joiners go; {@link #ANY_PORT} for any free port
      */
     public DemoNetworkSettings(int hostPort) {
-        this(hostPort, 0L, 0L, 0, Timeline.DEFAULT_SNAPSHOT_INTERVAL);
+        this(hostPort, 0L, 0L, 0, TransportTimeouts.DEFAULTS, Timeline.DEFAULT_SNAPSHOT_INTERVAL);
     }
 
-    private DemoNetworkSettings(int hostPort, long linkLatencyMillis, long linkJitterMillis, int linkLossPercent, int snapshotInterval) {
+    private DemoNetworkSettings(int hostPort, long linkLatencyMillis, long linkJitterMillis, int linkLossPercent,
+                                @NotNull TransportTimeouts timeouts, int snapshotInterval) {
         this.hostPort = hostPort;
 
         this.linkLatencyMillis = linkLatencyMillis;
         this.linkJitterMillis  = linkJitterMillis;
         this.linkLossPercent   = linkLossPercent;
+
+        this.timeouts = timeouts;
 
         this.snapshotInterval = snapshotInterval;
     }
@@ -117,7 +122,18 @@ public final class DemoNetworkSettings {
      * @return the created {@link DemoNetworkSettings} instance
      */
     public @NotNull DemoNetworkSettings withLink(long latencyMillis, long jitterMillis, int lossPercent) {
-        return new DemoNetworkSettings(this.hostPort, latencyMillis, jitterMillis, lossPercent, this.snapshotInterval);
+        return new DemoNetworkSettings(this.hostPort, latencyMillis, jitterMillis, lossPercent, this.timeouts, this.snapshotInterval);
+    }
+
+    /**
+     * Creates these settings with another timing of the games' transport, for example a shorter drop time.
+     *
+     * @param timeouts the resend, overdue and drop times
+     * @return the created {@link DemoNetworkSettings} instance
+     */
+    public @NotNull DemoNetworkSettings withTimeouts(@NotNull TransportTimeouts timeouts) {
+        return new DemoNetworkSettings(this.hostPort, this.linkLatencyMillis, this.linkJitterMillis, this.linkLossPercent, timeouts,
+                                       this.snapshotInterval);
     }
 
     /**
@@ -132,7 +148,8 @@ public final class DemoNetworkSettings {
             throw Exceptions.newIllegalArgumentException("Invalid snapshot interval: {0}", snapshotInterval);
         }
 
-        return new DemoNetworkSettings(this.hostPort, this.linkLatencyMillis, this.linkJitterMillis, this.linkLossPercent, snapshotInterval);
+        return new DemoNetworkSettings(this.hostPort, this.linkLatencyMillis, this.linkJitterMillis, this.linkLossPercent, this.timeouts,
+                                       snapshotInterval);
     }
 
     /**
@@ -174,10 +191,10 @@ public final class DemoNetworkSettings {
     }
 
     /**
-     * @return the resend, overdue and drop times of the games' transport: the engine defaults
+     * @return the resend, overdue and drop times of the games' transport, the engine defaults ({@link TransportTimeouts#DEFAULTS}) unless set
      */
     public @NotNull TransportTimeouts getTimeouts() {
-        return TransportTimeouts.DEFAULTS;
+        return this.timeouts;
     }
 
     /**

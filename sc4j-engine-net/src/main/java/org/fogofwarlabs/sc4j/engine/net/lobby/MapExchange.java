@@ -110,6 +110,29 @@ public final class MapExchange<A> implements Closeable {
     }
 
     /**
+     * Returns how much of the map asked for last this member has: all of it once it is present, the received part of a running download (less
+     * than all of it), nothing otherwise.
+     *
+     * @return the progress, {@code 0} to {@value RoomMember#COMPLETE_MAP_PROGRESS} percent
+     */
+    public int getProgress() {
+        if (this.state == LobbyMapState.PRESENT) {
+            return RoomMember.COMPLETE_MAP_PROGRESS;
+        }
+
+        TransferDownload<A> running = this.download;
+        TransferPayload payload = running == null ? null : running.getPayload();
+
+        if (running == null || payload == null || payload.getSize() <= 0) {
+            return 0;
+        }
+
+        long received = Math.min(running.getReceivedBytes(), payload.getSize());
+
+        return (int) Math.min(RoomMember.COMPLETE_MAP_PROGRESS - 1, received * RoomMember.COMPLETE_MAP_PROGRESS / payload.getSize());
+    }
+
+    /**
      * @return the running download of the map, for its progress, or {@code null} if none runs
      */
     public @Nullable TransferDownload<A> getDownload() {

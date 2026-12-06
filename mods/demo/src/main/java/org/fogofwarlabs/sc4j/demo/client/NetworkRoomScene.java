@@ -246,7 +246,7 @@ public final class NetworkRoomScene extends DemoMenuScene {
             Faction faction = slot == null ? null : slot.getFaction();
             String status = switch (member.getMapState()) {
                 case PRESENT -> member.isReady() ? READY : NOT_READY;
-                case TRANSFERRING -> RECEIVING_MAP;
+                case TRANSFERRING -> RECEIVING_MAP + " " + member.getMapProgress() + "%";
                 case MISSING -> MISSING_MAP;
                 case UNKNOWN -> CHECKING_MAP;
             };

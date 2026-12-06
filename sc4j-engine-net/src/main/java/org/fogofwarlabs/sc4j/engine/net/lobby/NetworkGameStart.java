@@ -143,7 +143,7 @@ public final class NetworkGameStart<A> {
 
     /**
      * Creates this machine's transport of the game over a link of the network's addresses, for example the game port wrapped by a
-     * {@link DelayedDatagramLink}. With a room key the transport's datagrams carry its tag ({@link AuthenticatedDatagramLink}).
+     * {@link DelayedDatagramLink}. With a room key the transport's datagrams carry the game port's tag ({@link #createAuthenticatedLink}).
      *
      * @param link         the link of the game, which the caller closes after the game
      * @param reachability the reachability of the network's peers
@@ -154,10 +154,21 @@ public final class NetworkGameStart<A> {
      */
     public @NotNull DatagramLockstepTransport<A> createTransport(@NotNull DatagramLink<A> link, @NotNull PeerReachability<A> reachability,
                                                                  @NotNull NetworkClock clock, @NotNull TransportTimeouts timeouts) {
-        DatagramLink<A> gameLink = this.roomKey == null ? link : new AuthenticatedDatagramLink<>(link, this.roomKey);
+        return new DatagramLockstepTransport<>(this.createAuthenticatedLink(link, GameNetwork.GAME_PORT), reachability, clock, timeouts,
+                                               this.createDelivery(), this.sessionId, this.routes, this.localPeer);
+    }
 
-        return new DatagramLockstepTransport<>(gameLink, reachability, clock, timeouts, this.createDelivery(),
-                                               this.sessionId, this.routes, this.localPeer);
+    /**
+     * Creates the link of a protocol of the game on one port of the network over a link of the network's addresses: with a room key its
+     * datagrams carry the port's tag of the key ({@link AuthenticatedDatagramLink}), otherwise it is the link itself.
+     *
+     * @param link the link, which the returned link closes
+     * @param port the network's port of the protocol, such as {@link GameNetwork#MESSAGE_PORT}
+     * @return the created link, or the link itself on a network that authenticates its datagrams itself
+     * @throws IllegalArgumentException if the port is out of range
+     */
+    public @NotNull DatagramLink<A> createAuthenticatedLink(@NotNull DatagramLink<A> link, int port) {
+        return this.roomKey == null ? link : new AuthenticatedDatagramLink<>(link, this.roomKey, port);
     }
 
     /**

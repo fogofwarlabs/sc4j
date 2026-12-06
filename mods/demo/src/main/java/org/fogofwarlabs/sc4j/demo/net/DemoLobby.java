@@ -13,9 +13,12 @@ import org.fogofwarlabs.sc4j.engine.file.RecordingStart;
 import org.fogofwarlabs.sc4j.engine.game.ControllerKind;
 import org.fogofwarlabs.sc4j.engine.game.GameOptions;
 import org.fogofwarlabs.sc4j.engine.game.MapReference;
+import org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer;
 import org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity;
 import org.fogofwarlabs.sc4j.engine.net.game.NetworkGame;
 import org.fogofwarlabs.sc4j.engine.net.game.NetworkGameFactory;
+import org.fogofwarlabs.sc4j.engine.net.game.PeerMessages;
+import org.fogofwarlabs.sc4j.engine.net.game.StartBarrier;
 import org.fogofwarlabs.sc4j.engine.net.lobby.*;
 import org.fogofwarlabs.sc4j.engine.net.transport.TransportTimeouts;
 import org.fogofwarlabs.sc4j.engine.rollback.RollbackSession;
@@ -32,6 +35,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.io.Closeable;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.net.InetSocketAddress;
 import java.util.List;
 
@@ -44,7 +48,11 @@ import java.util.List;
  * room's published description carries the turn rate, so a room list shows it. The host starts the game, and every machine's network game
  * creates its game, transport and session from the start, with the recording of the confirmed ticks in the room's replay format on the game's
  * simulation ({@link #getRecording()}, {@link GameFileFormat#createRecording} through the network game's recorder). Every machine records the
- * same commands at the same ticks, so the replays of one game are equal on every machine.
+ * same commands at the same ticks, so the replays of one game are equal on every machine. The first tick waits until every machine reported
+ * it is ready ({@link #reportReady()}, the stage {@value #READY_STAGE} of the game's {@link StartBarrier}); a machine that leaves no longer
+ * holds it, and a machine that has not reported within the transport's drop time after this machine did is removed from the game's messages
+ * ({@link PeerMessages#removePeer}), so the first tick runs and the transport's wait and drop take over. The game's chat runs over the game's
+ * messages ({@link #createChat()}).
  * <p>
  * The room is polled on the thread that drives it and never blocks.
  *
@@ -55,10 +63,14 @@ public final class DemoLobby<A> implements Closeable {
      * The ticks between two state hash checkpoints of a network game's replay.
      */
     public static final int CHECKPOINT_INTERVAL = 100;
+    /**
+     * The stage of the game's start barrier every machine reports once it is ready to play.
+     */
+    public static final @NotNull String READY_STAGE = "ready";
 
     /**
-     * Gives the network game the game link of the settings, the transport's timing, the snapshot interval and the recording of the game in the
-     * replay format.
+     * Gives the network game the game and message links of the settings, the transport's timing, the snapshot interval and the recording of the
+     * game in the replay format.
      *
      * @param <A> the type of the network's addresses
      */
@@ -89,6 +101,20 @@ public final class DemoLobby<A> implements Closeable {
         @Override
         public @NotNull DatagramLink<A> createGameLink(@NotNull DatagramLink<A> port, @NotNull NetworkGameStart<A> start) {
             return this.settings.createGameLink(port, this.clock, start.getSessionId() + start.getLocalPeer().getNumber());
+        }
+
+        /**
+         * Creates the link of the game's messages over the network's message port.
+         * <p>
+         * Creates the message link with the latency, jitter and loss of the settings, if they add any.
+         *
+         * @param port  the network's message port
+         * @param start the started game
+         * @return the link
+         */
+        @Override
+        public @NotNull DatagramLink<A> createMessageLink(@NotNull DatagramLink<A> port, @NotNull NetworkGameStart<A> start) {
+            return this.settings.createGameLink(port, this.clock, start.getSessionId() + start.getLocalPeer().getNumber() + GameNetwork.MESSAGE_PORT);
         }
 
         /**
@@ -358,6 +384,15 @@ public final class DemoLobby<A> implements Closeable {
         return this.getNetwork() instanceof LinkNetwork;
     }
 
+    /**
+     * @return {@code true} once every machine that did not leave the started game reported it is ready, this machine included, {@code false} otherwise
+     */
+    public boolean isEveryoneReady() {
+        StartBarrier barrier = this.game.getStartBarrier();
+
+        return barrier != null && barrier.isPassed(READY_STAGE);
+    }
+
 
     /**
      * Handles the network, the room directory and the lobby's messages.
@@ -366,6 +401,78 @@ public final class DemoLobby<A> implements Closeable {
      */
     public void poll() throws IOException {
         this.game.poll();
+    }
+
+    /**
+     * Reports to every machine of the started game that this machine is ready to play. Reporting again does nothing.
+     *
+     * @throws IllegalStateException if the game has not started or this machine left it
+     */
+    public void reportReady() {
+        StartBarrier barrier = this.game.getStartBarrier();
+
+        if (barrier == null) {
+            throw Exceptions.newIllegalStateException("The room's game has not started.");
+        }
+
+        barrier.report(READY_STAGE);
+    }
+
+    /**
+     * Creates the chat of the started game over its messages.
+     *
+     * @return the created {@link DemoChat} instance
+     * @throws IllegalStateException if the game has not started
+     */
+    public @NotNull DemoChat createChat() {
+        PeerMessages<A> messages = this.game.getMessages();
+        NetworkGameStart<A> start = this.game.getStart();
+
+        if (messages == null || start == null) {
+            throw Exceptions.newIllegalStateException("The room's game has not started.");
+        }
+
+        return new DemoChat(messages, start.getRoom());
+    }
+
+    /**
+     * Runs the game's next tick once every machine is ready ({@link #isEveryoneReady()}) and the other machines' turns for it arrived; before
+     * every machine is ready it only carries out the network's work, and removes from the game's messages the machines that have not reported
+     * they are ready the transport's drop time after this machine did.
+     *
+     * @return {@code true} if the tick ran, {@code false} otherwise
+     * @throws UncheckedIOException if the network fails
+     */
+    public boolean runTick() {
+        if (this.isEveryoneReady()) {
+            return this.game.runTick();
+        }
+
+        try {
+            this.game.poll();
+        } catch (IOException exception) {
+            throw Exceptions.newUncheckedIOException(exception);
+        }
+
+        this.removeUnreadyPeers();
+
+        return false;
+    }
+
+    private void removeUnreadyPeers() {
+        StartBarrier barrier = this.game.getStartBarrier();
+        PeerMessages<A> messages = this.game.getMessages();
+
+        if (barrier == null || messages == null || messages.isLeft() ||
+            barrier.getWaitingMillis(READY_STAGE) < this.factory.getTimeouts().getDropMillis()) {
+            return;
+        }
+
+        for (LockstepPeer peer : barrier.getAwaitedPeers(READY_STAGE)) {
+            if (peer != messages.getLocalPeer()) {
+                messages.removePeer(peer);
+            }
+        }
     }
 
     /**
