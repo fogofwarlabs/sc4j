@@ -17,7 +17,9 @@
  * </ol>
  * The state hash of tick {@code n} is the game's state hash between ticks, before tick {@code n}'s commands, with the clock at tick {@code n}
  * ({@link org.fogofwarlabs.sc4j.engine.game.Game#computeStateHash()}, {@link org.fogofwarlabs.sc4j.engine.simulation.Simulation#computeTickHash()});
- * the network sessions, the replay checkpoints and the state snapshots all use it. The random generator's active flag is not part of it.
+ * the state snapshots use it, and the network sessions and the replay checkpoints use its shared form, without the parts whose state follows
+ * the local machine ({@link org.fogofwarlabs.sc4j.engine.game.Game#computeSharedStateHash()}). The random generator's active flag is not part
+ * of it.
  * <p>
  * Setup ticks run the setup phases inside an active random range without commands, clock or hash, for worlds that settle before the first tick.
  */

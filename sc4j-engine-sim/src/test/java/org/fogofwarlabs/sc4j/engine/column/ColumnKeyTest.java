@@ -5,7 +5,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
- * Tests the column keys: every key has one local key, which describes the same column under an identity of its own.
+ * Tests the column keys: every key has one local key and one restored local key, which describe the same column under identities of their own.
  */
 final class ColumnKeyTest {
     private static final int DEFAULT_MARK = 5;
@@ -28,6 +28,27 @@ final class ColumnKeyTest {
         Assertions.assertSame(MARK.getReset(), local.getReset());
         Assertions.assertSame(local, column.getKey());
         Assertions.assertEquals(LENGTH, column.getLength());
+        Assertions.assertEquals(DEFAULT_MARK, column.get(LENGTH - 1));
+    }
+
+    @Test
+    void to_restored_local_should_return_the_one_restored_local_key_of_the_same_column() {
+        ColumnKey<IntColumn> restored = MARK.toRestoredLocal();
+        IntColumn column = restored.createColumn(LENGTH);
+
+        Assertions.assertTrue(restored.isLocal(), "a restored local column stays out of the state hash");
+        Assertions.assertTrue(restored.isRestored());
+        Assertions.assertFalse(MARK.isRestored());
+        Assertions.assertFalse(MARK.toLocal().isRestored(), "a local column stays out of the snapshot");
+        Assertions.assertNotSame(MARK, restored);
+        Assertions.assertNotSame(MARK.toLocal(), restored);
+        Assertions.assertSame(restored, MARK.toRestoredLocal(), "every call returns the same restored local key");
+        Assertions.assertSame(restored, MARK.toLocal().toRestoredLocal());
+        Assertions.assertSame(restored, restored.toRestoredLocal(), "a restored local key is its own restored local key");
+        Assertions.assertSame(restored, restored.toLocal());
+        Assertions.assertEquals(MARK.getName(), restored.getName());
+        Assertions.assertSame(MARK.getColumnType(), restored.getColumnType());
+        Assertions.assertSame(restored, column.getKey());
         Assertions.assertEquals(DEFAULT_MARK, column.get(LENGTH - 1));
     }
 }

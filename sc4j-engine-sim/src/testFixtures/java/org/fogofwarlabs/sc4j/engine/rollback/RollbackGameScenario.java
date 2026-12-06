@@ -8,13 +8,16 @@ import org.fogofwarlabs.sc4j.engine.game.GameSetupCodec;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepGameScenario;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer;
 import org.fogofwarlabs.sc4j.engine.lockstep.PeerDeparture;
+import org.fogofwarlabs.sc4j.engine.lockstep.PeerDepartureListener;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.replay.EngineReplayFormat;
 import org.fogofwarlabs.sc4j.engine.replay.ReplayRecorder;
 import org.fogofwarlabs.sc4j.engine.session.InputMode;
+import org.fogofwarlabs.sc4j.engine.session.SessionLoop;
 import org.fogofwarlabs.sc4j.engine.session.SessionRoster;
 import org.fogofwarlabs.sc4j.engine.session.SessionRules;
 import org.fogofwarlabs.sc4j.engine.session.TickInputTransport;
+import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.engine.simulation.TickRecorder;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -25,13 +28,15 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.function.BiFunction;
 import java.util.function.LongSupplier;
 
 /**
  * Runs machines of a tick-stamped engine network game on the skirmish map of {@link LockstepGameScenario}: every machine has its own game and
  * {@link RollbackSession} over a {@link TickInputTransport}, every participant plays the scout's player, and the person at each machine orders
  * the scout at the machine's order ticks. A machine may leave at a tick, change its scout outside the commands at a tick, and record its replay; it
- * keeps the confirmed state hash after every tick (the rules' hash interval is {@code 1}) and the departures its session reported.
+ * keeps the confirmed state hash after every tick (the rules' hash interval is {@code 1}) and the departures its session reported. A machine's
+ * session runs on a simulation the scenario creates, or on one the test created, with the test's loop around the session's inputs.
  */
 public final class RollbackGameScenario {
     /**
@@ -139,7 +144,7 @@ public final class RollbackGameScenario {
         private boolean left;
 
         private Machine(@NotNull Game game, @NotNull TickInputTransport transport, @NotNull LockstepPeer peer,
-                        @NotNull SessionRules rules, @NotNull DelayPolicy policy,
+                        @NotNull BiFunction<@NotNull SessionRoster, @NotNull PeerDepartureListener, @NotNull RollbackSession> sessionFactory,
                         int @NotNull [] orderTicks) {
             List<LockstepPeer> peers = transport.getPeers();
             SessionRoster roster = SessionRoster.of(peers, Collections.nCopies(peers.size(), RollbackGameScenario.this.lockstep.getScoutPlayer(game)),
@@ -147,10 +152,7 @@ public final class RollbackGameScenario {
             List<String> reported = new ArrayList<>();
 
             this.game    = game;
-            this.session = new RollbackSession(game, transport, RollbackGameScenario.this.lockstep.getCommands(),
-                                               roster, rules,
-                                               policy, InputPrediction.NO_COMMANDS,
-                                               null, (departure, tick) -> reported.add(tick + " " + departure));
+            this.session = sessionFactory.apply(roster, (departure, tick) -> reported.add(tick + " " + departure));
 
             this.orderTicks = orderTicks.clone();
             this.ordered    = new boolean[orderTicks.length];
@@ -408,6 +410,31 @@ public final class RollbackGameScenario {
                                           int @NotNull ... orderTicks) throws IOException {
         Game game = this.lockstep.createGame(this.lockstep.createSetup(LockstepGameScenario.SEED));
 
-        return new Machine(game, transport, peer, rules, policy, orderTicks);
+        return new Machine(game, transport, peer,
+                           (roster, departures) -> new RollbackSession(game, transport, this.lockstep.getCommands(), roster, rules,
+                                                                       policy, InputPrediction.NO_COMMANDS, null, departures),
+                           orderTicks);
+    }
+
+    /**
+     * Creates a {@link Machine} instance whose session runs on a simulation the test created, with a loop around the session's inputs.
+     *
+     * @param peer       the machine's participant
+     * @param transport  the machine's transport, whose participants all play the scout's player
+     * @param simulation the simulation of a skirmish game of the scenario's map, created without inputs
+     * @param loop       the loop around the session's inputs
+     * @param rules      the session's rules
+     * @param policy     the machine's delay policy
+     * @param orderTicks the ticks at which the person orders the scout
+     * @return the created {@link Machine} instance
+     */
+    public @NotNull Machine createMachine(@NotNull LockstepPeer peer, @NotNull TickInputTransport transport,
+                                          @NotNull Simulation simulation, @NotNull SessionLoop loop,
+                                          @NotNull SessionRules rules, @NotNull DelayPolicy policy,
+                                          int @NotNull ... orderTicks) {
+        return new Machine(simulation.getGame(), transport, peer,
+                           (roster, departures) -> new RollbackSession(simulation, loop, transport, this.lockstep.getCommands(), roster, rules,
+                                                                       policy, InputPrediction.NO_COMMANDS, null, departures),
+                           orderTicks);
     }
 }

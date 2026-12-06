@@ -28,8 +28,8 @@ import java.util.concurrent.locks.LockSupport;
 /**
  * Plays a network game of two machines in one process headless ({@value #NAME}) and checks that both run the same game: a host machine opens a
  * room of the mod's map on its network ({@link LobbyHost}), a guest machine joins it over its own network ({@link LobbyGuest}), both start the
- * mod's game of computer players ({@link ModGames#createSetup}) as the engine's {@link NetworkGame} and run the same ticks, and the state
- * hashes of every tick must be equal on both. The game runs over the engine's lobby, network game and lockstep transport, so it tests them and
+ * mod's game of computer players ({@link ModGames#createSetup}) as the engine's {@link NetworkGame} and run the same ticks, and the shared
+ * state hashes of every tick must be equal on both. The game runs over the engine's lobby, network game and lockstep transport, so it tests them and
  * the mod's determinism together. By default the machines are two {@link LanNetwork}s on the loopback address; {@link #play} runs the same
  * test on any {@link GameNetwork}. Its arguments:
  * {@snippet lang = "text":
@@ -37,7 +37,7 @@ import java.util.concurrent.locks.LockSupport;
  * --seed <number>        the seed of the game's random generator (default 1)
  * --ticks <number>       the ticks to run (default 1000)
  * --rollback             plays the tick-stamped session that allows rollback instead of the turn-based one
- * --tick-hashes <file>   writes the host's state hash after every tick, one hexadecimal number per line
+ * --tick-hashes <file>   writes the host's shared state hash after every tick, one hexadecimal number per line
  *}
  */
 public final class NetworkTestTask implements HeadlessTask {
@@ -63,7 +63,7 @@ public final class NetworkTestTask implements HeadlessTask {
      */
     public static final @NotNull String ROLLBACK_FLAG = "--rollback";
     /**
-     * The option that names the file of the host's per-tick state hashes.
+     * The option that names the file of the host's per-tick shared state hashes.
      */
     public static final @NotNull String TICK_HASHES_OPTION = "--tick-hashes";
 
@@ -125,7 +125,7 @@ public final class NetworkTestTask implements HeadlessTask {
     }
 
     /**
-     * Runs one machine of the game: its started network game, with the state hash after each tick's latest run.
+     * Runs one machine of the game: its started network game, with the shared state hash after each tick's latest run.
      *
      * @param <A> the type of the network's addresses
      */
@@ -181,7 +181,7 @@ public final class NetworkTestTask implements HeadlessTask {
      * @param ticks        the ticks to run
      * @param rules        the rules of the network session
      * @param clock        the clock of the lobbies, the transports' resends and timeouts and the departures
-     * @return the host's state hash after every tick, equal to the guest's
+     * @return the host's shared state hash after every tick, equal to the guest's
      * @throws ModException if the mod registered no games, the map has fewer than two playing slots, the room does not start, a tick waits too long, the network fails, or the machines' state hashes differ
      */
     public static <A> @NotNull List<@NotNull Long> play(@NotNull ModRun run,

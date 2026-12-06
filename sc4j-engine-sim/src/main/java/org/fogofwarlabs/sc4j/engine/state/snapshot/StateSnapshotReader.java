@@ -6,6 +6,7 @@ import org.fogofwarlabs.sc4j.engine.content.type.ContentType;
 import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
 import org.fogofwarlabs.sc4j.engine.content.type.TypeResolver;
 import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -33,18 +34,33 @@ public final class StateSnapshotReader {
     private final @NotNull DataInputStream input;
 
     /**
-     * Creates a {@link StateSnapshotReader} instance over the values of a snapshot.
+     * Creates a {@link StateSnapshotReader} instance over the values of a snapshot. Only the engine's snapshot and record classes create
+     * readers.
      *
      * @param types   the content of the game the snapshot is read into
      * @param players the players of the game, by slot index
      * @param values  the array that holds the values of the snapshot from index {@code 0}
      * @param length  the number of bytes of the values
      */
-    StateSnapshotReader(@NotNull TypeResolver types, @NotNull List<@NotNull Player> players, byte @NotNull [] values, int length) {
+    @ApiStatus.Internal
+    public StateSnapshotReader(@NotNull TypeResolver types, @NotNull List<@NotNull Player> players, byte @NotNull [] values, int length) {
+        this(types, players, values, 0, length);
+    }
+
+    /**
+     * Creates a {@link StateSnapshotReader} instance over the values of a snapshot that start at an offset of an array.
+     *
+     * @param types   the content of the game the snapshot is read into
+     * @param players the players of the game, by slot index
+     * @param values  the array that holds the values of the snapshot
+     * @param offset  the index of the first byte of the values
+     * @param length  the number of bytes of the values
+     */
+    StateSnapshotReader(@NotNull TypeResolver types, @NotNull List<@NotNull Player> players, byte @NotNull [] values, int offset, int length) {
         this.types   = types;
         this.players = players;
 
-        this.input = new DataInputStream(new ByteArrayInputStream(values, 0, length));
+        this.input = new DataInputStream(new ByteArrayInputStream(values, offset, length));
     }
 
     /**
@@ -336,7 +352,8 @@ public final class StateSnapshotReader {
      * @return {@code true} if every value of the snapshot was read, {@code false} otherwise
      * @throws IOException if the values cannot be read
      */
-    boolean isFinished() throws IOException {
+    @ApiStatus.Internal
+    public boolean isFinished() throws IOException {
         return this.input.available() == 0;
     }
 }

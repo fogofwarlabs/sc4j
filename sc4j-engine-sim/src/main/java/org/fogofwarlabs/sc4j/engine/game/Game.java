@@ -26,6 +26,9 @@ import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.player.PlayerSet;
 import org.fogofwarlabs.sc4j.engine.pool.PoolCapacities;
 import org.fogofwarlabs.sc4j.engine.random.DeterministicRandom;
+import org.fogofwarlabs.sc4j.engine.simulation.LocalActionJournal;
+import org.fogofwarlabs.sc4j.engine.simulation.LocalInputRecord;
+import org.fogofwarlabs.sc4j.engine.simulation.LocalInputSource;
 import org.fogofwarlabs.sc4j.engine.spatial.UnitBounds;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
@@ -36,6 +39,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -75,8 +79,11 @@ import java.util.Map;
  * {@link #computeStateHash()} mixes, in this order: the game clock, the random generator (its state, not its active flag), the content tables
  * (nothing for an empty content), the player relations, the game outcome, the game's terrain (nothing for a game without map), the pools in kind
  * registration order, then every system that is a {@link StateHashContributor}, in registration order. Taken between ticks with the clock at tick
- * {@code n}, it is the state hash of tick {@code n}, before the tick's commands: the one hash that network sessions, replay checkpoints and state
- * snapshots use.
+ * {@code n}, it is the state hash of tick {@code n}, before the tick's commands: the hash that state snapshots and their checks use.
+ * {@link #computeSharedStateHash()} mixes the same in the same order without the pools and the systems whose state follows this machine
+ * ({@link GameDefinition.Builder#setLocalHash(EntityKind, boolean)}, {@link GameDefinition.Builder#setLocalHash(SystemKey, boolean)}): the hash
+ * that network sessions exchange and replay checkpoints record, the same on machines with another local player. A game without such a part
+ * has one hash for both.
  * <p>
  * {@link #writeSnapshot} writes the state snapshot ({@link org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshot}) in the same order: the game
  * clock, the random generator's saved state, the content tables, the player relations, the game outcome, whether the game has a terrain and the
@@ -84,12 +91,20 @@ import java.util.Map;
  * but not to the snapshot makes the game unable to write or read one, and so does a system that cannot write and read its state in this game
  * ({@link SnapshotContributor#canSnapshot()}).
  * <p>
- * The state hash and the snapshot leave the local pools ({@link GameDefinition.Builder#setLocalPool}) and the local columns of the shared pools
- * ({@link ColumnKey#toLocal()}) out: a restore leaves them as they are, so a local reference to a shared entity may name another entity once
- * the ticks run again after the restore. {@link #create} rejects a definition in which a shared column of a shared pool refers to the entities
- * of a local pool. Once a restore read the shared state from a snapshot, every system that is a {@link LocalStateRebuilder} brings its local
- * state in line with it, in registration order ({@link #rebuildLocalState()}, or {@link #rebuildLocalState(long)} with a check of each rebuild
- * after a restore that checks the state hash), and a failure of the restored tick or a later one ends ({@link TickRunner#isFailed()}).
+ * The state hash and the shared part of the snapshot leave the local pools ({@link GameDefinition.Builder#setLocalPool}) and the local columns
+ * of the shared pools ({@link ColumnKey#toLocal()}) out: a restore leaves them as they are, so a local reference to a shared entity may name
+ * another entity once the ticks run again after the restore. {@link #create} rejects a definition in which a shared column of a shared pool
+ * refers to the entities of a local pool. {@link #writeLocalSnapshot} writes the local section of the snapshot after the shared part, which no
+ * state hash covers: the restored local columns of the shared pools ({@link ColumnKey#toRestoredLocal()}) in kind registration order, then
+ * every system that is a {@link LocalSnapshotContributor}, in registration order, then the position of the local action journal
+ * ({@link #getLocalActions()}). Once a restore read the shared state and the local section from a snapshot, every system that is a
+ * {@link LocalStateRebuilder} brings the rest of its local state in line with it, in registration order ({@link #rebuildLocalState()}, or
+ * {@link #rebuildLocalState(long)} with a check of each rebuild after a restore that checks the state hash), and a failure of the restored tick
+ * or a later one ends ({@link TickRunner#isFailed()}).
+ * <p>
+ * The game owns the records of its local state across restores, which its {@link org.fogofwarlabs.sc4j.engine.simulation.Simulation} drives:
+ * the per-tick local inputs of the systems that are {@link LocalInputSource}s, in registration order ({@link #getLocalInputs()}), and the
+ * journal of the client's local actions ({@link #getLocalActions()}).
  */
 public final class Game implements SnapshotSubject {
     /**
@@ -223,6 +238,23 @@ public final class Game implements SnapshotSubject {
         return collected;
     }
 
+    /**
+     * Collects the systems that contribute to the shared state hash in registration order: every {@link StateHashContributor} whose key the
+     * definition does not mark as following this machine ({@link GameDefinition#isLocalHash(SystemKey)}).
+     */
+    private static @NotNull List<@NotNull StateHashContributor> collectSharedContributors(@NotNull GameDefinition definition,
+                                                                                         @NotNull SystemSet systems) {
+        List<StateHashContributor> collected = new ArrayList<>();
+
+        for (int index = 0; index < systems.getCount(); index++) {
+            if (systems.get(index) instanceof StateHashContributor contributor && !definition.isLocalHash(systems.getKey(index))) {
+                collected.add(contributor);
+            }
+        }
+
+        return collected;
+    }
+
     private final @NotNull GameDefinition definition;
     private final @NotNull GameSetup setup;
     private final @NotNull PoolCapacities poolCapacities;
@@ -244,9 +276,13 @@ public final class Game implements SnapshotSubject {
     private final @NotNull EntityAllocator<?> @NotNull [] allocators;
     private final boolean @NotNull [] claimed;
     private final boolean @NotNull [] localPools;
+    private final boolean @NotNull [] localHashPools;
+    private final boolean localHash;
 
     private final @NotNull SystemSet systems;
     private final @NotNull StateHashContributor @NotNull [] systemContributors;
+    private final @NotNull StateHashContributor @NotNull [] sharedContributors;
+    private final @NotNull LocalSnapshotContributor @NotNull [] localContributors;
     private final @NotNull LocalStateRebuilder @NotNull [] localStateRebuilders;
 
     private final @NotNull HookTable hooks;
@@ -256,6 +292,9 @@ public final class Game implements SnapshotSubject {
     private final @NotNull TickRunner tickRunner;
 
     private final @NotNull StateHash stateHash;
+
+    private final @NotNull LocalInputRecord localInputs;
+    private final @NotNull LocalActionJournal localActions;
 
     private boolean creating;
 
@@ -286,6 +325,8 @@ public final class Game implements SnapshotSubject {
 
         this.systems              = definition.createSystems(setup, this.map);
         this.systemContributors   = collectSystems(this.systems, StateHashContributor.class).toArray(new StateHashContributor[0]);
+        this.sharedContributors   = collectSharedContributors(definition, this.systems).toArray(new StateHashContributor[0]);
+        this.localContributors    = collectSystems(this.systems, LocalSnapshotContributor.class).toArray(new LocalSnapshotContributor[0]);
         this.localStateRebuilders = collectSystems(this.systems, LocalStateRebuilder.class).toArray(new LocalStateRebuilder[0]);
 
         this.terrain    = this.map != null ? this.createTerrain(this.map) : null;
@@ -297,17 +338,21 @@ public final class Game implements SnapshotSubject {
             this.systems.get(index).declareColumns(columns);
         }
 
-        this.kinds      = definition.getEntityKinds().toArray(new EntityKind<?>[0]);
-        this.allocators = new EntityAllocator<?>[this.kinds.length];
-        this.claimed    = new boolean[this.kinds.length];
-        this.localPools = new boolean[this.kinds.length];
+        this.kinds          = definition.getEntityKinds().toArray(new EntityKind<?>[0]);
+        this.allocators     = new EntityAllocator<?>[this.kinds.length];
+        this.claimed        = new boolean[this.kinds.length];
+        this.localPools     = new boolean[this.kinds.length];
+        this.localHashPools = new boolean[this.kinds.length];
 
         SystemContext layoutContext = this.systems.createContext(setup, this.map);
 
         for (int index = 0; index < this.kinds.length; index++) {
-            this.allocators[index] = this.createAllocator(this.kinds[index], columns.getColumns(index), layoutContext);
-            this.localPools[index] = definition.isLocalPool(this.kinds[index]);
+            this.allocators[index]     = this.createAllocator(this.kinds[index], columns.getColumns(index), layoutContext);
+            this.localPools[index]     = definition.isLocalPool(this.kinds[index]);
+            this.localHashPools[index] = this.localPools[index] || definition.isLocalHash(this.kinds[index]);
         }
+
+        this.localHash = !Arrays.equals(this.localPools, this.localHashPools) || this.sharedContributors.length < this.systemContributors.length;
 
         this.bindReferences();
 
@@ -319,6 +364,11 @@ public final class Game implements SnapshotSubject {
         this.tickRunner    = new TickRunner(this, definition.createTickPhases(this.systems));
 
         this.stateHash = new StateHash();
+
+        List<LocalInputSource> inputSources = collectSystems(this.systems, LocalInputSource.class);
+
+        this.localInputs  = new LocalInputRecord(definition.getContentDefinition(), this.players, inputSources);
+        this.localActions = new LocalActionJournal(this.clock);
 
         this.creating = true;
     }
@@ -841,6 +891,20 @@ public final class Game implements SnapshotSubject {
         return this.hooks.get(point);
     }
 
+    /**
+     * @return the per-tick local inputs of the game, which every run again of a tick reads as its first run read them
+     */
+    public @NotNull LocalInputRecord getLocalInputs() {
+        return this.localInputs;
+    }
+
+    /**
+     * @return the journal of the client's writes to the local state between ticks, which a restore that undid them applies again
+     */
+    public @NotNull LocalActionJournal getLocalActions() {
+        return this.localActions;
+    }
+
 
     /**
      * Tests whether the game can write and read a state snapshot: every system that contributes to the state hash also contributes to the
@@ -861,12 +925,41 @@ public final class Game implements SnapshotSubject {
     }
 
     /**
-     * Computes the state hash in the order of the class description. The computation reuses one {@link StateHash} and allocates nothing.
+     * Computes the full state hash in the order of the class description, with the parts whose state follows this machine. The computation
+     * reuses one {@link StateHash} and allocates nothing.
      *
      * @return the state hash
      */
     @Override
     public long computeStateHash() {
+        return this.computeStateHash(this.localPools, this.systemContributors);
+    }
+
+    /**
+     * Computes the shared state hash in the order of the class description: the full state hash without the pools and the systems whose state
+     * follows this machine, the same on every machine that runs the game with the same inputs. Without such a part it equals
+     * {@link #computeStateHash()}. The computation reuses one {@link StateHash} and allocates nothing.
+     *
+     * @return the shared state hash
+     */
+    public long computeSharedStateHash() {
+        return this.computeStateHash(this.localHashPools, this.sharedContributors);
+    }
+
+    /**
+     * Tests whether a part of the game's state hash follows this machine: a shared pool or a state hash contributing system that the definition
+     * marks ({@link GameDefinition#isLocalHash(EntityKind)}, {@link GameDefinition#isLocalHash(SystemKey)}).
+     *
+     * @return {@code true} if the shared state hash leaves a part of the full one out, {@code false} if both are the same
+     */
+    public boolean hasLocalHash() {
+        return this.localHash;
+    }
+
+    /**
+     * Computes a state hash in the order of the class description, without the left out pools and with the given systems.
+     */
+    private long computeStateHash(boolean @NotNull [] leftOutPools, @NotNull StateHashContributor @NotNull [] contributors) {
         StateHash hash = this.stateHash.reset();
 
         this.clock.contributeStateHash(hash);
@@ -880,12 +973,12 @@ public final class Game implements SnapshotSubject {
         }
 
         for (int index = 0; index < this.allocators.length; index++) {
-            if (!this.localPools[index]) {
+            if (!leftOutPools[index]) {
                 this.allocators[index].getPool().contributeStateHash(hash);
             }
         }
 
-        for (StateHashContributor contributor : this.systemContributors) {
+        for (StateHashContributor contributor : contributors) {
             contributor.contributeStateHash(hash);
         }
 
@@ -967,6 +1060,49 @@ public final class Game implements SnapshotSubject {
     }
 
     /**
+     * Writes the local section of the state snapshot after the shared state, in the order of the class description: the restored local columns
+     * of the shared pools, the systems that are {@link LocalSnapshotContributor}s, then the position of the local action journal.
+     *
+     * @param writer the writer of the snapshot
+     */
+    @Override
+    public void writeLocalSnapshot(@NotNull StateSnapshotWriter writer) {
+        for (int index = 0; index < this.allocators.length; index++) {
+            if (!this.localPools[index]) {
+                this.allocators[index].getPool().getColumns().writeLocalSnapshot(writer);
+            }
+        }
+
+        for (LocalSnapshotContributor contributor : this.localContributors) {
+            contributor.writeLocalSnapshot(writer);
+        }
+
+        this.localActions.writeLocalSnapshot(writer);
+    }
+
+    /**
+     * Reads the local section of the state snapshot back in the order of the class description, replacing the local values it holds; the
+     * rest of the local state stays as it is until the restore brings it in line ({@link #rebuildLocalState()}).
+     *
+     * @param reader the reader of the snapshot
+     * @throws IOException if the local section ends early or its values do not fit this game
+     */
+    @Override
+    public void readLocalSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+        for (int index = 0; index < this.allocators.length; index++) {
+            if (!this.localPools[index]) {
+                this.allocators[index].getPool().getColumns().readLocalSnapshot(reader);
+            }
+        }
+
+        for (LocalSnapshotContributor contributor : this.localContributors) {
+            contributor.readLocalSnapshot(reader);
+        }
+
+        this.localActions.readLocalSnapshot(reader);
+    }
+
+    /**
      * Checks that the game can write and read a state snapshot ({@link #canSnapshot()}), naming the first system that keeps it from one.
      *
      * @throws IllegalStateException if a system contributes to the state hash but not to the snapshot, or cannot write and read its state in this game
@@ -986,8 +1122,8 @@ public final class Game implements SnapshotSubject {
     }
 
     /**
-     * Brings the local state, which the state hash and the state snapshot leave out and a read of a snapshot leaves as it is, in line with the
-     * shared state that a restore just read from a snapshot without checking it
+     * Brings the local state outside the local section, which the state hash and the state snapshot leave out and a read of a snapshot leaves
+     * as it is, in line with the shared state that a restore just read from a snapshot without checking it
      * ({@link org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotBuffer#restore(SnapshotSubject)}).
      * <p>
      * Lets every system that is a {@link LocalStateRebuilder} rebuild its local state, in registration order, without computing the state hash.

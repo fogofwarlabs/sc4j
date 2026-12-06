@@ -419,6 +419,16 @@ public final class LockstepGameScenario {
     }
 
     /**
+     * Creates the open definition of the skirmish game on the scenario's map, to which a test may add parts of its own before it builds it.
+     *
+     * @return the created {@link GameDefinition.Builder} instance
+     * @throws IOException if the map cannot be read
+     */
+    public @NotNull GameDefinition.Builder createDefinition() throws IOException {
+        return this.scenario.createDefinition(this.readMap(MapTestResources.read(MapTestResources.TWIN_ROCKS)));
+    }
+
+    /**
      * Creates a skirmish {@link Game} instance of a setup with the map's units placed.
      *
      * @param setup the setup
@@ -426,9 +436,7 @@ public final class LockstepGameScenario {
      * @throws IOException if the map cannot be read
      */
     public @NotNull Game createGame(@NotNull GameSetup setup) throws IOException {
-        MapModel map = this.readMap(MapTestResources.read(MapTestResources.TWIN_ROCKS));
-
-        return Game.create(this.scenario.createDefinition(map).build(), setup);
+        return Game.create(this.createDefinition().build(), setup);
     }
 
     private @NotNull MapModel readMap(byte @NotNull [] contents) throws IOException {

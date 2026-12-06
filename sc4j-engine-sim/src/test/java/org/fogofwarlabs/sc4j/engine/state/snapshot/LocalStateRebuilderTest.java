@@ -14,7 +14,6 @@ import org.junit.jupiter.api.Test;
 import java.io.*;
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 
 /**
@@ -123,10 +122,14 @@ final class LocalStateRebuilderTest {
         snapshot.write(new DataOutputStream(bytes));
 
         byte[] wire = bytes.toByteArray();
-        byte[] longer = Arrays.copyOf(wire, wire.length + 1);
+        int sharedSize = snapshot.getSize() - snapshot.getLocalSize();
+        int sharedEnd = Integer.BYTES + Long.BYTES + Integer.BYTES + sharedSize;
+        byte[] longer = new byte[wire.length + 1];
 
-        // The wire form holds the tick, the state hash and the length of the values in front of the values.
-        ByteBuffer.wrap(longer).putInt(Integer.BYTES + Long.BYTES, snapshot.getSize() + 1);
+        // The wire form holds the tick, the state hash and the length of the shared values in front of them, then the local section.
+        System.arraycopy(wire, 0, longer, 0, sharedEnd);
+        System.arraycopy(wire, sharedEnd, longer, sharedEnd + 1, wire.length - sharedEnd);
+        ByteBuffer.wrap(longer).putInt(Integer.BYTES + Long.BYTES, sharedSize + 1);
         ByteBuffer.wrap(wire).putLong(Integer.BYTES, snapshot.getStateHash() + 1);
 
         StateSnapshot leftover = StateSnapshot.read(new DataInputStream(new ByteArrayInputStream(longer)));

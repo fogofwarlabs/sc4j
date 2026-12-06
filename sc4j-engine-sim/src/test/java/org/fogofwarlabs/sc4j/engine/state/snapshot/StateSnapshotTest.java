@@ -2,7 +2,11 @@ package org.fogofwarlabs.sc4j.engine.state.snapshot;
 
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.Game;
+import org.fogofwarlabs.sc4j.engine.game.GameDefinition;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
+import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
+import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
+import org.fogofwarlabs.sc4j.engine.lockstep.LockstepGameScenario;
 import org.fogofwarlabs.sc4j.engine.replay.ReplayGameScenario;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.jetbrains.annotations.NotNull;
@@ -15,8 +19,8 @@ import java.util.Arrays;
 /**
  * Tests state snapshots of an engine-only skirmish game (the engine default systems and pools, two computer players): a snapshot restored into
  * another game of the same definition, even one that already ran with another seed, reaches the captured game's state hash in every later
- * tick, a snapshot whose wire form is cut short or whose values were changed is refused, and the wire form reads back from an input that reports
- * no available bytes.
+ * tick, a snapshot whose wire form is cut short or whose values were changed is refused, the wire form reads back from an input that reports
+ * no available bytes, and a snapshot without the local section restores the shared state and keeps the local state of the game it restores into.
  */
 final class StateSnapshotTest {
     private static final int SNAPSHOT_TICK = 900;
@@ -27,6 +31,40 @@ final class StateSnapshotTest {
      * the values, which start with the tick clock.
      */
     private static final int CLOCK_TICK_LOW_BYTE = Integer.BYTES + Long.BYTES + Integer.BYTES + Integer.BYTES - 1;
+
+    private static final int MARKED_TICK_COUNT = 40;
+    private static final int CAPTURED_MARK = 7;
+    private static final int OTHER_MARK = 9;
+
+    private static final @NotNull SystemKey<MarkSystem> MARK_KEY = SystemKey.of("mark", MarkSystem.class);
+
+    /**
+     * Keeps a mark of this machine in the local section.
+     */
+    private static final class MarkSystem implements GameSystem, LocalSnapshotContributor {
+        int mark;
+
+        @Override
+        public void attach(@NotNull Game game) {
+        }
+
+        @Override
+        public void writeLocalSnapshot(@NotNull StateSnapshotWriter writer) {
+            writer.writeInt(this.mark);
+        }
+
+        @Override
+        public void readLocalSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+            this.mark = reader.readInt();
+        }
+    }
+
+    private static @NotNull Game createMarkedGame() throws IOException {
+        LockstepGameScenario scenario = new LockstepGameScenario();
+        GameDefinition definition = scenario.createDefinition().useSystem(MARK_KEY, context -> new MarkSystem()).build();
+
+        return Game.create(definition, scenario.createSetup(LockstepGameScenario.SEED));
+    }
 
     private static long @NotNull [] runTicks(@NotNull Game game, int count) {
         Simulation simulation = new Simulation(game);
@@ -113,5 +151,31 @@ final class StateSnapshotTest {
         StateSnapshot read = StateSnapshot.read(new DataInputStream(unbuffered));
 
         Assertions.assertArrayEquals(contents, writeWireForm(read));
+    }
+
+    @Test
+    void snapshot_without_local_section_restores_the_shared_state_and_keeps_the_local_state() throws IOException {
+        Game captured = createMarkedGame();
+
+        captured.getSystem(MARK_KEY).mark = CAPTURED_MARK;
+        runTicks(captured, MARKED_TICK_COUNT);
+
+        StateSnapshot full = StateSnapshot.capture(captured);
+        StateSnapshot shared = readWireForm(writeWireForm(full.withoutLocalSection()));
+        long[] expected = runTicks(captured, MARKED_TICK_COUNT);
+        Game restored = createMarkedGame();
+        Game refused = createMarkedGame();
+
+        restored.getSystem(MARK_KEY).mark = OTHER_MARK;
+        shared.restoreShared(restored);
+
+        Assertions.assertTrue(full.getLocalSize() > 0);
+        Assertions.assertEquals(0, shared.getLocalSize());
+        Assertions.assertEquals(full.getSize() - full.getLocalSize(), shared.getSize());
+        Assertions.assertSame(shared, shared.withoutLocalSection());
+        Assertions.assertEquals(full.getStateHash(), restored.computeStateHash());
+        Assertions.assertEquals(OTHER_MARK, restored.getSystem(MARK_KEY).mark, "the game keeps its own local state");
+        Assertions.assertArrayEquals(expected, runTicks(restored, MARKED_TICK_COUNT));
+        Assertions.assertThrows(IOException.class, () -> shared.restore(refused), "a full restore needs the local section");
     }
 }

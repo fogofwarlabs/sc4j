@@ -29,8 +29,7 @@ public interface TickRecorder extends CommandSink {
      * Called once per recorded tick, before the tick's commands.
      *
      * @param tick     the tick
-     * @param tickHash supplies the state hash of the tick on demand: the game's state hash between ticks, before the tick's commands
-     *                 ({@link Simulation#computeTickHash()})
+     * @param tickHash supplies the state hash of the tick on demand: the game's shared state hash between ticks, before the tick's commands ({@link Simulation#computeSharedTickHash()})
      */
     void recordTick(int tick, @NotNull LongSupplier tickHash);
 

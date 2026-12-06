@@ -20,8 +20,8 @@ import java.util.function.LongSupplier;
  * Records a running game for the engine replay format: the {@link TickRecorder} of the game's simulation
  * ({@link org.fogofwarlabs.sc4j.engine.simulation.Simulation#setRecorder}), so it hears every tick once and every command the game runs, of every
  * input (the local person, the network turns, a mod's own stream), at the tick it runs. Computer players act in their system's phase and send
- * no command; a replay runs them again. Every {@link #getCheckpointInterval() checkpoint interval} ticks it also keeps the tick's state hash,
- * which a replay player compares with its own. {@link #createReplay()} gives the replay recorded so far; {@link EngineReplayFormat#write}
+ * no command; a replay runs them again. Every {@link #getCheckpointInterval() checkpoint interval} ticks it also keeps the tick's shared state
+ * hash, which a replay player compares with its own. {@link #createReplay()} gives the replay recorded so far; {@link EngineReplayFormat#write}
  * writes it.
  * <p>
  * A recording starts at the game's tick when the recorder is created: a game before its first tick is recorded from its setup, a game resumed
@@ -100,7 +100,7 @@ public final class ReplayRecorder implements TickRecorder {
      * the state hash of the tick.
      *
      * @param tick     the tick, the next one the recorder has not recorded
-     * @param tickHash supplies the state hash of the tick on demand: the game's state hash between ticks, before the tick's commands ({@link org.fogofwarlabs.sc4j.engine.simulation.Simulation#computeTickHash()})
+     * @param tickHash supplies the state hash of the tick on demand: the game's shared state hash between ticks, before the tick's commands ({@link org.fogofwarlabs.sc4j.engine.simulation.Simulation#computeSharedTickHash()})
      * @throws IllegalStateException if the tick is not the next unrecorded one
      */
     @Override

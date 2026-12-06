@@ -85,6 +85,7 @@ public final class GameDefinition {
         private final @NotNull List<@Nullable PoolLayout<?>> layouts;
         private final @NotNull List<@NotNull List<@NotNull ColumnKey<?>>> columns;
         private final @NotNull List<@NotNull Boolean> localPools;
+        private final @NotNull List<@NotNull Boolean> localHashPools;
         private final @NotNull List<@NotNull Boolean> scratchSlots;
 
         private @Nullable MapSource maps;
@@ -97,6 +98,7 @@ public final class GameDefinition {
         private final @NotNull Map<@NotNull TerrainLayerKey, TerrainStorage.@NotNull Factory> terrainStorages;
 
         private final @NotNull SystemRegistry systems;
+        private final @NotNull List<@NotNull SystemKey<?>> localHashSystems;
         private final @NotNull HookRegistry hooks;
         private final TickPhaseList.@NotNull Builder phases;
         private final @NotNull List<@NotNull GameInitializer> initializers;
@@ -113,13 +115,14 @@ public final class GameDefinition {
             this.randomFactory  = PcgRandom.factory();
             this.poolCapacities = new PoolCapacities.Builder();
 
-            this.kinds        = new ArrayList<>();
-            this.factories    = new ArrayList<>();
-            this.slotPolicies = new ArrayList<>();
-            this.layouts      = new ArrayList<>();
-            this.columns      = new ArrayList<>();
-            this.localPools   = new ArrayList<>();
-            this.scratchSlots = new ArrayList<>();
+            this.kinds          = new ArrayList<>();
+            this.factories      = new ArrayList<>();
+            this.slotPolicies   = new ArrayList<>();
+            this.layouts        = new ArrayList<>();
+            this.columns        = new ArrayList<>();
+            this.localPools     = new ArrayList<>();
+            this.localHashPools = new ArrayList<>();
+            this.scratchSlots   = new ArrayList<>();
 
             this.maps         = null;
             this.mapPopulator = new StandardMapPopulator();
@@ -130,10 +133,11 @@ public final class GameDefinition {
             this.terrainLayers   = new ArrayList<>();
             this.terrainStorages = new LinkedHashMap<>();
 
-            this.systems      = new SystemRegistry();
-            this.hooks        = new HookRegistry();
-            this.phases       = new TickPhaseList.Builder();
-            this.initializers = new ArrayList<>();
+            this.systems          = new SystemRegistry();
+            this.localHashSystems = new ArrayList<>();
+            this.hooks            = new HookRegistry();
+            this.phases           = new TickPhaseList.Builder();
+            this.initializers     = new ArrayList<>();
 
             this.content = new ContentRegistry();
 
@@ -287,6 +291,7 @@ public final class GameDefinition {
             this.layouts.add(null);
             this.columns.add(new ArrayList<>());
             this.localPools.add(false);
+            this.localHashPools.add(false);
             this.scratchSlots.add(false);
 
             return this;
@@ -363,6 +368,53 @@ public final class GameDefinition {
         public @NotNull Builder setLocalPool(@NotNull EntityKind<?> kind, boolean local) {
             this.requireOpen();
             this.localPools.set(this.requireKindIndex(kind), local);
+
+            return this;
+        }
+
+        /**
+         * Sets whether the state of the pool of an entity kind follows this machine, such as the entities a machine shows for its local player:
+         * the shared state hash ({@link Game#computeSharedStateHash()}), which network sessions exchange and replays record, leaves the pool out,
+         * so machines with another local player stay in sync. The full state hash ({@link Game#computeStateHash()}) and the state snapshot keep
+         * the pool, and a restore brings it back. A local pool ({@link #setLocalPool}) is out of both state hashes anyway.
+         *
+         * @param kind      the registered entity kind
+         * @param localHash {@code true} if the shared state hash leaves the pool out, {@code false} if it keeps it
+         * @return this instance for chaining
+         * @throws IllegalArgumentException if the kind is not registered
+         * @throws IllegalStateException    if the builder is closed
+         */
+        public @NotNull Builder setLocalHash(@NotNull EntityKind<?> kind, boolean localHash) {
+            this.requireOpen();
+            this.localHashPools.set(this.requireKindIndex(kind), localHash);
+
+            return this;
+        }
+
+        /**
+         * Sets whether the state hash part of a registered system follows this machine: the shared state hash
+         * ({@link Game#computeSharedStateHash()}), which network sessions exchange and replays record, leaves the system's part
+         * ({@link org.fogofwarlabs.sc4j.engine.state.StateHashContributor}) out, so machines with another local player stay in sync. The full
+         * state hash ({@link Game#computeStateHash()}) and the state snapshot keep it. The mark stays when the system's factory is replaced.
+         *
+         * @param key       the key of the registered system
+         * @param localHash {@code true} if the shared state hash leaves the system's part out, {@code false} if it keeps it
+         * @return this instance for chaining
+         * @throws IllegalArgumentException if the system is not registered
+         * @throws IllegalStateException    if the builder is closed
+         */
+        public @NotNull Builder setLocalHash(@NotNull SystemKey<?> key, boolean localHash) {
+            this.requireOpen();
+
+            if (!this.systems.contains(key)) {
+                throw Exceptions.newIllegalArgumentException("The system {0} is not registered.", key);
+            }
+
+            this.localHashSystems.remove(key);
+
+            if (localHash) {
+                this.localHashSystems.add(key);
+            }
 
             return this;
         }
@@ -599,11 +651,12 @@ public final class GameDefinition {
                                        List.copyOf(this.kinds), List.copyOf(this.factories),
                                        List.copyOf(this.slotPolicies), Collections.unmodifiableList(new ArrayList<>(this.layouts)),
                                        List.copyOf(frozenColumns),
-                                       List.copyOf(this.localPools), List.copyOf(this.scratchSlots),
+                                       List.copyOf(this.localPools), List.copyOf(this.localHashPools), List.copyOf(this.scratchSlots),
                                        this.maps, this.mapPopulator, this.unitBounds, this.countingUnits,
                                        List.copyOf(this.terrainLayers),
                                        Map.copyOf(this.terrainStorages),
-                                       new SystemRegistry(this.systems), new HookRegistry(this.hooks), new TickPhaseList.Builder(this.phases),
+                                       new SystemRegistry(this.systems), List.copyOf(this.localHashSystems), new HookRegistry(this.hooks),
+                                       new TickPhaseList.Builder(this.phases),
                                        List.copyOf(this.initializers), this.content.build());
 
             this.definition = built;
@@ -656,6 +709,7 @@ public final class GameDefinition {
     private final @NotNull List<@Nullable PoolLayout<?>> layouts;
     private final @NotNull List<@NotNull List<@NotNull ColumnKey<?>>> columns;
     private final @NotNull List<@NotNull Boolean> localPools;
+    private final @NotNull List<@NotNull Boolean> localHashPools;
     private final @NotNull List<@NotNull Boolean> scratchSlots;
 
     private final @Nullable MapSource maps;
@@ -668,6 +722,7 @@ public final class GameDefinition {
     private final @NotNull Map<@NotNull TerrainLayerKey, TerrainStorage.@NotNull Factory> terrainStorages;
 
     private final @NotNull SystemRegistry systems;
+    private final @NotNull List<@NotNull SystemKey<?>> localHashSystems;
     private final @NotNull HookRegistry hooks;
     private final TickPhaseList.@NotNull Builder phases;
     private final @NotNull List<@NotNull GameInitializer> initializers;
@@ -678,23 +733,26 @@ public final class GameDefinition {
                            @NotNull List<@NotNull EntityKind<?>> kinds, @NotNull List<@NotNull EntityFactory<?>> factories,
                            @NotNull List<@NotNull SlotPolicy> slotPolicies, @NotNull List<@Nullable PoolLayout<?>> layouts,
                            @NotNull List<@NotNull List<@NotNull ColumnKey<?>>> columns,
-                           @NotNull List<@NotNull Boolean> localPools, @NotNull List<@NotNull Boolean> scratchSlots,
+                           @NotNull List<@NotNull Boolean> localPools, @NotNull List<@NotNull Boolean> localHashPools,
+                           @NotNull List<@NotNull Boolean> scratchSlots,
                            @Nullable MapSource maps, @NotNull MapPopulator mapPopulator, @NotNull UnitBoundsFactory unitBounds, boolean countingUnits,
                            @NotNull List<@NotNull TerrainLayerKey> terrainLayers,
                            @NotNull Map<@NotNull TerrainLayerKey, TerrainStorage.@NotNull Factory> terrainStorages,
-                           @NotNull SystemRegistry systems, @NotNull HookRegistry hooks, TickPhaseList.@NotNull Builder phases,
+                           @NotNull SystemRegistry systems, @NotNull List<@NotNull SystemKey<?>> localHashSystems, @NotNull HookRegistry hooks,
+                           TickPhaseList.@NotNull Builder phases,
                            @NotNull List<@NotNull GameInitializer> initializers, @NotNull ContentDefinition content) {
         this.tickRate       = tickRate;
         this.randomFactory  = randomFactory;
         this.poolCapacities = poolCapacities;
 
-        this.kinds        = kinds;
-        this.factories    = factories;
-        this.slotPolicies = slotPolicies;
-        this.layouts      = layouts;
-        this.columns      = columns;
-        this.localPools   = localPools;
-        this.scratchSlots = scratchSlots;
+        this.kinds          = kinds;
+        this.factories      = factories;
+        this.slotPolicies   = slotPolicies;
+        this.layouts        = layouts;
+        this.columns        = columns;
+        this.localPools     = localPools;
+        this.localHashPools = localHashPools;
+        this.scratchSlots   = scratchSlots;
 
         this.maps         = maps;
         this.mapPopulator = mapPopulator;
@@ -705,10 +763,11 @@ public final class GameDefinition {
         this.terrainLayers   = terrainLayers;
         this.terrainStorages = terrainStorages;
 
-        this.systems      = systems;
-        this.hooks        = hooks;
-        this.phases       = phases;
-        this.initializers = initializers;
+        this.systems          = systems;
+        this.localHashSystems = localHashSystems;
+        this.hooks            = hooks;
+        this.phases           = phases;
+        this.initializers     = initializers;
 
         this.content = content;
     }
@@ -822,6 +881,29 @@ public final class GameDefinition {
      */
     public boolean isLocalPool(@NotNull EntityKind<?> kind) {
         return this.localPools.get(this.requireKindIndex(kind));
+    }
+
+    /**
+     * Tells whether the state of the pool of an entity kind follows this machine ({@link Builder#setLocalHash(EntityKind, boolean)}): left out
+     * of the shared state hash, kept in the full state hash and the state snapshot.
+     *
+     * @param kind the registered entity kind
+     * @return {@code true} if the shared state hash leaves the pool out, {@code false} otherwise
+     * @throws IllegalArgumentException if the kind is not registered
+     */
+    public boolean isLocalHash(@NotNull EntityKind<?> kind) {
+        return this.localHashPools.get(this.requireKindIndex(kind));
+    }
+
+    /**
+     * Tells whether the state hash part of a system follows this machine ({@link Builder#setLocalHash(SystemKey, boolean)}): left out of the
+     * shared state hash, kept in the full state hash and the state snapshot.
+     *
+     * @param key the key of the system
+     * @return {@code true} if the shared state hash leaves the system's part out, {@code false} otherwise, also for a system not registered
+     */
+    public boolean isLocalHash(@NotNull SystemKey<?> key) {
+        return this.localHashSystems.contains(key);
     }
 
     /**

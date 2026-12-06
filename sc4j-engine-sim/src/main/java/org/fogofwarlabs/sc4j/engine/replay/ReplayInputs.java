@@ -17,9 +17,10 @@ import java.util.List;
 /**
  * Hands the recorded commands of an {@link EngineReplay} to the simulation of a game brought to the replay's start
  * ({@link EngineReplay#restoreStart}): the {@link TickInputs} of a replay player
- * ({@link org.fogofwarlabs.sc4j.engine.session.ReplayPlayer}). At each tick it compares the game's state hash with the tick's checkpoint, if
- * the recording took one, then hands over the recorded commands of the tick, every player's, in their recorded order. A mismatch is counted
- * and reported to its {@link CheckpointMismatchListener}. A tick outside the recording has no command.
+ * ({@link org.fogofwarlabs.sc4j.engine.session.ReplayPlayer}). At each tick it compares the game's shared state hash
+ * ({@link Game#computeSharedStateHash()}) with the tick's checkpoint, if the recording took one, then hands over the recorded commands of the
+ * tick, every player's, in their recorded order. A mismatch is counted and reported to its {@link CheckpointMismatchListener}. A tick outside
+ * the recording has no command.
  * <p>
  * The checkpoints are compared where the recorder took them, at the command point before any command of the tick, once each, at the first run
  * of its tick. The inputs hand over the commands of any tick of the replay in any order, so a player that rewinds runs the ticks again with
@@ -82,7 +83,7 @@ public final class ReplayInputs implements PlaybackInputs {
 
     /**
      * Hands over the commands of a tick of the replay at its command point, in their recorded order, after the tick's checkpoint, if any,
-     * was compared with the game's state hash at the first run of the tick.
+     * was compared with the game's shared state hash at the first run of the tick.
      *
      * @param game the game in its state before the tick's commands
      * @param tick the tick; a tick outside the recording has no command
@@ -141,7 +142,7 @@ public final class ReplayInputs implements PlaybackInputs {
     }
 
     private void checkCheckpoint(@NotNull Game game, @NotNull StateCheckpoint checkpoint) {
-        long localHash = game.computeStateHash();
+        long localHash = game.computeSharedStateHash();
 
         if (localHash == checkpoint.getStateHash()) {
             return;

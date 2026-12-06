@@ -18,12 +18,13 @@ import java.util.Set;
 
 /**
  * Runs a game of computer players headless ({@value #NAME}): the mod's setup of the map and seed ({@link ModGames#createSetup}), ticked until
- * the game is decided or reaches the tick count, with the state hash after every tick. Its arguments:
+ * the game is decided or reaches the tick count, with the shared state hash after every tick
+ * ({@link Simulation#computeSharedTickHash()}). Its arguments:
  * {@snippet lang = "text":
  * --map <name>           the map (default: the mod's first map)
  * --seed <number>        the seed of the game's random generator (default 1)
  * --ticks <number>       the most ticks to run (default 100000)
- * --tick-hashes <file>   writes the state hash after every tick, one hexadecimal number per line
+ * --tick-hashes <file>   writes the shared state hash after every tick, one hexadecimal number per line
  * --outcome <file>       writes the ticks and every player's outcome
  * --record <file>        records the game's replay in the mod's first replay format
  *}
@@ -132,7 +133,7 @@ public final class SimulateTask implements HeadlessTask {
 
         while (!game.getOutcome().isGameOver() && simulation.getTick() < tickLimit) {
             simulation.tick();
-            tickHashes.add(simulation.computeTickHash());
+            tickHashes.add(simulation.computeSharedTickHash());
         }
 
         try {

@@ -33,14 +33,15 @@ import java.io.UncheckedIOException;
  *     <li>{@link #rewind} restores the nearest snapshot at or before a tick and runs the ticks up to it;</li>
  *     <li>{@link #confirm} makes the inputs of the ticks below a count final: the timeline releases the snapshots no rewind needs any more and
  *     confirms the ticks that ran with final inputs in the simulation;</li>
- *     <li>{@link #truncate} drops the ticks after the game's tick, so that a rewound game goes on along a new course.</li>
+ *     <li>{@link #truncate} drops the ticks after the game's tick, so that a rewound game goes on along a new course, and drops that course
+ *     in the simulation ({@link Simulation#dropCourse}).</li>
  * </ul>
  * The timeline runs every tick unrecorded ({@link Simulation#tickUnrecorded}): its owner records each tick once its inputs are final
  * ({@link Simulation#recordTick}). The simulation's {@link TickListener}s hear every run and restore, and its {@link TickEffects} journal
  * keeps the effects of the ticks that may run again; the timeline measures its captures, restores and simulation, and the bytes of the
  * snapshots it keeps, in its {@link TimelineCosts}. An owner that never confirms (a {@link org.fogofwarlabs.sc4j.engine.session.ReplayPlayer})
  * keeps the inputs of every tick and the snapshot of its first tick, so its timeline rewinds to any tick it ran; such an owner confirms the
- * effects of the ticks it reached in the simulation itself ({@link Simulation#confirm}).
+ * effects of the ticks it reached in the simulation itself ({@link Simulation#confirmEffects}).
  * <p>
  * The owner may bound the bytes of the snapshots the timeline keeps ({@link #setSnapshotByteLimit}); without a limit the timeline keeps every
  * snapshot until confirmed ticks release it. Past the limit the timeline thins its snapshots: it releases, one at a time, the snapshot between its
@@ -514,9 +515,9 @@ public final class Timeline {
     }
 
     /**
-     * Drops the ticks after the game's tick: the present becomes the game's tick, the snapshots after it are released, and the next
-     * {@link #advance} runs a new tick there with new inputs. An owner calls it when a rewound game goes on along a new course, for example a
-     * replay player that runs a paused tick after a seek back.
+     * Drops the ticks after the game's tick: the present becomes the game's tick, the snapshots after it are released, the simulation drops the
+     * course from there ({@link Simulation#dropCourse}), and the next {@link #advance} runs a new tick there with new inputs. An owner calls it
+     * when a rewound game goes on along a new course, for example a replay player that runs a paused tick after a seek back.
      *
      * @throws IllegalStateException if a tick is dirty or the game's tick lies before the confirmed ticks
      */
@@ -533,11 +534,14 @@ public final class Timeline {
         }
 
         this.present = this.tick;
+
+        this.simulation.dropCourse();
     }
 
     /**
-     * Runs the tick {@link #tick}: lets its inputs prepare, captures its snapshot if its inputs are not final and the snapshot interval asks for
-     * one, and runs the tick unrecorded through the simulation; the timeline's tick then follows the game's clock.
+     * Runs the tick {@link #tick}: prepares the tick's local state in the simulation ({@link Simulation#prepareTick}), lets its inputs prepare,
+     * captures its snapshot if its inputs are not final and the snapshot interval asks for one, and runs the tick unrecorded through the
+     * simulation; the timeline's tick then follows the game's clock.
      */
     private void runTick() {
         Game game = this.simulation.getGame();
@@ -552,6 +556,7 @@ public final class Timeline {
             throw Exceptions.newIllegalStateException("The timeline holds no inputs of tick {0}.", tick);
         }
 
+        this.simulation.prepareTick();
         tickInputs.prepare(game, tick);
 
         if (tick >= this.confirmed && this.isCaptureTick(tick)) {

@@ -35,7 +35,7 @@ import java.util.function.BooleanSupplier;
  * bytes of them unless the owner sets another limit ({@link Timeline#setSnapshotByteLimit}), past which it thins the older ones and keeps the start
  * snapshot, and a reference to the inputs for every tick it ran. The timeline checks its restores ({@link Timeline#setRestoreChecked}): every
  * snapshot keeps the state hash of its tick, and a seek back fails when the restored game does not reach it. The player confirms the effects of
- * every tick it reached in the simulation's journal ({@link Simulation#confirm}), so the effects of a tick that runs again after a seek play
+ * every tick it reached in the simulation's journal ({@link Simulation#confirmEffects}), so the effects of a tick that runs again after a seek play
  * again. A seek to a failed tick or an earlier one ends the failure ({@link Simulation#isFailed()}) and plays on from there; the same inputs fail
  * the same tick again.
  * <p>
@@ -877,7 +877,7 @@ public final class ReplayPlayer implements SimulationDriver {
 
         if (current != null) {
             current.advance(tickInputs);
-            this.simulation.confirm(current.getPresentTick());
+            this.simulation.confirmEffects(current.getPresentTick());
 
             return;
         }

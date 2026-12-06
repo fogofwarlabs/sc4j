@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.lockstep;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
@@ -25,9 +26,9 @@ import java.util.List;
  * The client submits the local player's commands to {@link #getOutgoingSink()} and calls {@link #runTick}, which runs the game's
  * {@link Simulation} once {@link #prepareTick} let the tick run; the simulation's inputs are the session's, which hand over the commands of
  * every participant, the local one included, at the tick their turn step runs. A turn step is a tick whose number is a multiple of the turn's
- * ticks ({@link TurnSchedule#isTurnTick}). At every turn step after the first the session records the state hash of the tick
- * ({@link Simulation#computeTickHash()}); each outgoing turn carries the latest one, and every received hash is compared with the local hash
- * of its tick.
+ * ticks ({@link TurnSchedule#isTurnTick}). At every turn step after the first the session records the shared state hash of the tick
+ * ({@link Simulation#computeSharedTickHash()}); each outgoing turn carries the latest one, and every received hash is compared with the local
+ * hash of its tick.
  * <p>
  * The session takes the transport's departures at every turn step and reports them with the tick about to run; the transport's waiting state
  * ({@link #getWaitingPeers()}) tells a client whom the barrier awaits, and a person may drop the overdue participants
@@ -41,6 +42,8 @@ public final class LockstepSession implements NetworkSession {
      * The local state hashes kept for the check beyond the turns in transit.
      */
     private static final int HASH_HISTORY_MARGIN = 2;
+
+    private static final @NotNull Logger LOGGER = Logger.of(LockstepSession.class);
 
     /**
      * Hands over the commands of the received turns at the tick of their turn step: the inputs of the session's simulation.
@@ -236,7 +239,7 @@ public final class LockstepSession implements NetworkSession {
 
         if (this.schedule.isTurnTick(tick)) {
             if (this.hashes.isHashTick(tick) && tick != this.hashedTick) {
-                this.hashes.record(tick, this.simulation.computeTickHash(), tick);
+                this.hashes.record(tick, this.simulation.computeSharedTickHash(), tick);
                 this.hashedTick = tick;
             }
 
@@ -244,7 +247,10 @@ public final class LockstepSession implements NetworkSession {
             List<PeerDeparture> taken = this.transport.takeDepartures();
 
             for (int index = 0; index < taken.size(); index++) {
-                this.departures.take(taken.get(index), tick);
+                PeerDeparture departure = taken.get(index);
+
+                LOGGER.info("LOCKSTEP: {0} at tick {1}.", departure, tick);
+                this.departures.take(departure, tick);
             }
 
             this.departures.notifyDue(tick);

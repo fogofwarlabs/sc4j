@@ -5,6 +5,8 @@ import org.fogofwarlabs.sc4j.engine.column.ColumnReset;
 import org.fogofwarlabs.sc4j.engine.column.IntColumn;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
+import org.fogofwarlabs.sc4j.engine.entity.ColumnMarker;
+import org.fogofwarlabs.sc4j.engine.entity.EntityKind;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
@@ -34,7 +36,8 @@ import java.util.List;
 /**
  * Tests an engine-only game without a mod: an empty map, three players, the engine default random generator and one
  * trivial system that spawns, moves and removes units with a column of the definition, run headless for 1000 ticks. A second game with a
- * counting system tests that a system without a snapshot form in its game keeps the game from writing and reading snapshots.
+ * counting system tests that a system without a snapshot form in its game keeps the game from writing and reading snapshots, and that the
+ * shared state hash leaves out a pool and a system marked as following the local machine, which the full state hash and the snapshot keep.
  */
 final class GameTest {
     private static final int FRAME_COUNT = 1000;
@@ -47,6 +50,9 @@ final class GameTest {
     private static final @NotNull ColumnKey<IntColumn> LIVES = ColumnKey.ofInt("lives", 0, ColumnReset.KEEP);
     private static final @NotNull SystemKey<WanderSystem> WANDER = SystemKey.of("wander", WanderSystem.class);
     private static final @NotNull SystemKey<CountingSystem> COUNTING = SystemKey.of("counting", CountingSystem.class);
+    private static final @NotNull EntityKind<ColumnMarker> MARKER_KIND = new EntityKind<>("markers", ColumnMarker::new);
+    private static final int MARKER_CAPACITY = 4;
+    private static final int LOCAL_COUNT = 9;
     private static final @NotNull UnitType @NotNull [] UNIT_TYPES = {
             new UnitType(ContentId.of("test", "first")), new UnitType(ContentId.of("test", "second")),
             new UnitType(ContentId.of("test", "third")), new UnitType(ContentId.of("test", "fourth"))
@@ -269,6 +275,55 @@ final class GameTest {
     }
 
     @Test
+    void shared_state_hash_leaves_out_the_pool_and_the_system_marked_as_local() throws IOException {
+        GameDefinition definition = createMarkedDefinition(true);
+        Game game = Game.create(definition, createSetup(SEED));
+        Game other = Game.create(definition, createSetup(SEED));
+
+        runTicks(game, 3);
+        runTicks(other, 3);
+
+        Assertions.assertTrue(definition.isLocalHash(MARKER_KIND));
+        Assertions.assertTrue(definition.isLocalHash(COUNTING));
+        Assertions.assertFalse(definition.isLocalHash(Unit.KIND), "a pool is in the shared hash unless it is marked");
+        Assertions.assertTrue(game.hasLocalHash());
+        Assertions.assertEquals(other.computeStateHash(), game.computeStateHash());
+
+        Assertions.assertNotNull(game.claimAllocator(MARKER_KIND).allocate());
+        game.getSystem(COUNTING).count = LOCAL_COUNT;
+
+        Assertions.assertEquals(other.computeSharedStateHash(), game.computeSharedStateHash(), "the marked parts are out of the shared hash");
+        Assertions.assertNotEquals(other.computeStateHash(), game.computeStateHash(), "the marked parts are in the full hash");
+
+        StateSnapshot.capture(game).restore(other);
+
+        Assertions.assertEquals(game.computeStateHash(), other.computeStateHash(), "the snapshot keeps the marked parts");
+        Assertions.assertEquals(LOCAL_COUNT, other.getSystem(COUNTING).count);
+    }
+
+    @Test
+    void shared_state_hash_equals_the_full_hash_without_marked_parts() {
+        Game game = Game.create(createMarkedDefinition(false), createSetup(SEED));
+        long before = game.computeSharedStateHash();
+
+        Assertions.assertFalse(game.hasLocalHash());
+        Assertions.assertEquals(game.computeStateHash(), before);
+
+        Assertions.assertNotNull(game.claimAllocator(MARKER_KIND).allocate());
+
+        Assertions.assertEquals(game.computeStateHash(), game.computeSharedStateHash());
+        Assertions.assertNotEquals(before, game.computeSharedStateHash(), "an unmarked pool is in the shared hash");
+    }
+
+    @Test
+    void set_local_hash_should_refuse_a_system_that_is_not_registered() {
+        GameDefinition.Builder builder = new GameDefinition.Builder();
+
+        Assertions.assertThrows(IllegalArgumentException.class, () -> builder.setLocalHash(COUNTING, true));
+        Assertions.assertFalse(builder.useSystem(COUNTING, context -> new CountingSystem()).build().isLocalHash(COUNTING));
+    }
+
+    @Test
     void units_reuse_slots_in_the_fixed_pool_order() {
         Game game = createGame(SEED);
         EntityPool<Unit> units = game.getPool(Unit.KIND);
@@ -334,6 +389,20 @@ final class GameTest {
                                                                 .build();
 
         return Game.create(definition, createSetup(SEED));
+    }
+
+    /**
+     * Creates the definition of a counting game with a pool of markers, whose pool and counting system are marked as following the local
+     * machine or not.
+     */
+    private static @NotNull GameDefinition createMarkedDefinition(boolean marked) {
+        return new GameDefinition.Builder().addEntityKind(MARKER_KIND)
+                                           .setPoolCapacity(MARKER_KIND, MARKER_CAPACITY)
+                                           .setLocalHash(MARKER_KIND, marked)
+                                           .useSystem(COUNTING, context -> new CountingSystem())
+                                           .setLocalHash(COUNTING, marked)
+                                           .addTickPhase(COUNTING)
+                                           .build();
     }
 
     private static @NotNull GameSetup createSetup(long seed) {

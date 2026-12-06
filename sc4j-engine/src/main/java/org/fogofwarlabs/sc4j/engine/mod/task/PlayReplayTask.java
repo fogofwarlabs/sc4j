@@ -18,10 +18,11 @@ import java.util.Set;
  * Plays a replay back headless ({@value #NAME}) and checks that it reproduces its game: the replay of the run's {@code --replay}, read by its
  * format ({@link org.fogofwarlabs.sc4j.engine.file.GameFileFormat#readPlayback}), with the forward-only player the replay creates
  * ({@link GamePlayback#createPlayer} with {@link ReplayPlayer#FORWARD_ONLY}) on a game the mod creates from the replay's setup
- * ({@link ModPlaybackGames#createGame}), to the replay's end, with the state hash after every tick. It fails when a state hash checkpoint of
- * the recording differs. A mod with games or with playback games only ({@link ModRegistration#registerPlaybackGames}) has it. Its arguments:
+ * ({@link ModPlaybackGames#createGame}), to the replay's end, with the shared state hash after every tick
+ * ({@link Simulation#computeSharedTickHash()}). It fails when a state hash checkpoint of the recording differs. A mod with games or with
+ * playback games only ({@link ModRegistration#registerPlaybackGames}) has it. Its arguments:
  * {@snippet lang = "text":
- * --tick-hashes <file>   writes the state hash after every tick, one hexadecimal number per line
+ * --tick-hashes <file>   writes the shared state hash after every tick, one hexadecimal number per line
  * --outcome <file>       writes the ticks and every player's outcome
  *}
  */
@@ -102,7 +103,7 @@ public final class PlayReplayTask implements HeadlessTask {
             Simulation simulation = player.getSimulation();
 
             while (player.runTick()) {
-                tickHashes.add(simulation.computeTickHash());
+                tickHashes.add(simulation.computeSharedTickHash());
             }
 
             TaskOutputUtils.writeTickHashes(arguments.findPath(TICK_HASHES_OPTION), tickHashes);

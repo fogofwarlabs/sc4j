@@ -1,6 +1,9 @@
 package org.fogofwarlabs.sc4j.engine.lockstep;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.log.LogLevel;
+import org.fogofwarlabs.sc4j.base.log.LogSink;
+import org.fogofwarlabs.sc4j.base.log.Logging;
 import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
 import org.fogofwarlabs.sc4j.engine.player.Player;
@@ -20,8 +23,8 @@ import java.util.function.LongSupplier;
 /**
  * Tests the engine lockstep session over the in-memory transport: two engine peers playing the skirmish game run the same commands at the same
  * tick and reach the same state hash every tick, a peer waits at the all-turns barrier, a peer whose game differs is reported as a
- * desync by every participant, and a peer that leaves is reported at the same tick by every other participant, whose recorder keeps the
- * departure as a session command.
+ * desync by every participant, and a peer that leaves is reported at the same tick by every other participant, logged at INFO, whose recorder
+ * keeps the departure as a session command.
  */
 final class LockstepSessionTest {
     private static final int FRAME_COUNT = 1500;
@@ -58,6 +61,41 @@ final class LockstepSessionTest {
             Assertions.assertSame(DepartureCommandType.INSTANCE, type);
 
             this.lines.add(tick + " " + player + " " + command);
+        }
+    }
+
+    /**
+     * Keeps the INFO lines written while it is attached to the logging.
+     */
+    private static final class InfoLines implements LogSink, AutoCloseable {
+        private static @NotNull InfoLines attach() {
+            InfoLines lines = new InfoLines();
+
+            Logging.addSink(lines);
+
+            return lines;
+        }
+
+        private final @NotNull List<@NotNull String> lines;
+
+        private InfoLines() {
+            this.lines = new ArrayList<>();
+        }
+
+        @Override
+        public void write(@NotNull LogLevel level, @NotNull String line) {
+            if (level == LogLevel.INFO) {
+                this.lines.add(line);
+            }
+        }
+
+        private boolean contains(@NotNull String message) {
+            return this.lines.stream().anyMatch(line -> line.endsWith(message));
+        }
+
+        @Override
+        public void close() {
+            Logging.removeSink(this);
         }
     }
 
@@ -142,8 +180,14 @@ final class LockstepSessionTest {
 
         machines.get(0).setRecorder(recorded);
         machines.get(1).setLeave(LEAVE_TICK, LEAVE_REASON);
-        LockstepGameScenario.run(machines, FRAME_COUNT, () -> {
-        });
+
+        try (InfoLines lines = InfoLines.attach()) {
+            LockstepGameScenario.run(machines, FRAME_COUNT, () -> {
+            });
+
+            Assertions.assertTrue(lines.contains("LOCKSTEP: Peer 1 LEFT (" + LEAVE_REASON + ") at tick " + DEPARTURE_TICK + "."),
+                                  "the departure is logged at INFO");
+        }
 
         Assertions.assertEquals(machines.get(0).getTickHashes(), machines.get(2).getTickHashes());
         Assertions.assertEquals(LEAVE_TICK, machines.get(1).getTickHashes().size());
