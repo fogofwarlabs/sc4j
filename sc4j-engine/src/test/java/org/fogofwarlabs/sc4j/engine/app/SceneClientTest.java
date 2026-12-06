@@ -44,6 +44,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -55,7 +56,8 @@ import java.util.Map;
  * display scale, lowered until the scene and the engine minimum fit, a scene's own render passes and the frames it presents during a load, the
  * frame limit of the scene's context and the display overrides that leave the saved settings, the input timing, a frame a scene skips, the
  * settings the engine saves after a frame and at the end of the run, the input method's composition and the dropped files the client hands
- * to what takes them, the client-wide input handlers before the layers and the scenes, and the buses bound to volumes of other value sets.
+ * to what takes them, the client-wide input handlers before the layers and the scenes, the buses bound to volumes of other value sets, and
+ * the input script of the launch request with the keys it holds.
  */
 final class SceneClientTest {
     private static final int RED = 0xFF0000FF;
@@ -576,6 +578,34 @@ final class SceneClientTest {
             Assertions.assertThrows(IllegalArgumentException.class, () -> client.setAudioFade(2));
             Assertions.assertThrows(IllegalArgumentException.class, () -> client.setAudioFade(Float.NaN));
         }
+    }
+
+    @Test
+    void the_input_script_of_the_launch_request_feeds_input_holds_keys_and_ends_the_client(@TempDir @NotNull Path storage) throws ManifestException,
+                                                                                                                                  ModException,
+                                                                                                                                  IOException {
+        List<String> events = new ArrayList<>();
+        ImageCanvas canvas = new ImageCanvas(LOGICAL_WIDTH, LOGICAL_HEIGHT);
+        Path script = storage.resolve("steps.txt");
+
+        Files.write(script, List.of("# held Shift", "keydown LEFT_SHIFT", "key ENTER", "wait 1", "keyup LEFT_SHIFT", "exit"));
+
+        LaunchRequest request = new LaunchRequest.Builder().setInputScript(script).build();
+
+        try (ModHost host = ClientLaunchScenario.openHost(storage, List.of());
+             SceneClient client = new SceneClient(host.getRun(), request, canvas, new AudioMixer(new SilentAudioDevice(() -> 0)))) {
+            client.start(started -> new RecordingScene("menu", RED, events));
+
+            Assertions.assertTrue(client.isInputScripted());
+            Assertions.assertEquals(FrameResult.PRESENTED, client.runFrame(FRAME_TIME, LOGICAL_WIDTH, LOGICAL_HEIGHT));
+            Assertions.assertTrue(client.isKeyDown(Key.LEFT_SHIFT), "a scripted key stays down until the script releases it");
+            Assertions.assertFalse(client.isKeyDown(Key.ENTER));
+            Assertions.assertEquals(FrameResult.LAST, client.runFrame(FRAME_TIME * 2, LOGICAL_WIDTH, LOGICAL_HEIGHT));
+            Assertions.assertFalse(client.isKeyDown(Key.LEFT_SHIFT));
+        }
+
+        Assertions.assertEquals(List.of("menu open", "menu input LEFT_SHIFT", "menu input ENTER", "menu input ENTER", "menu update 16",
+                                        "menu input LEFT_SHIFT", "menu update 32", "menu close"), events);
     }
 
     @Test

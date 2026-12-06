@@ -26,7 +26,7 @@ import java.io.IOException;
  * ({@link EngineSettings}), the window's {@link ClientDisplay}, the {@link DeviceCanvas} of the window's {@link GraphicsDevice}, the platform's
  * audio (or silence without a usable output), the window's cursor surface and the window input (with the client's double-press detector and
  * input clock, {@link SceneClient#getDoublePresses}, {@link SceneClient#readInputTime}), starts the mod's first scene on a
- * {@link SceneClient} and runs the frames on the {@link ClientHost} until the window is closed or a scene asks the client to end; then it
+ * {@link SceneClient}, which also runs the input script of the launch request ({@link LaunchRequest#getInputScript()}), and runs the frames on the {@link ClientHost} until the window is closed or a scene asks the client to end; then it
  * closes the scenes, the cursor surface, the audio, the canvas, the display and the host in reverse order. Each frame hands the polled input to
  * the scenes, runs the client's frame on the framebuffer and presents it, at the vertical sync and under the frame limit in effect
  * ({@link ClientDisplay#getAppliedVsync}, {@link ClientDisplay#getAppliedFrameLimit}); a frame the scene skipped
@@ -51,9 +51,10 @@ public final class ClientShell implements HostApplication {
      * @param run      the mod's run
      * @param request  the launch request of the run
      * @param factory  the mod's factory of the first scene
-     * @throws ModException          if the mod refuses the launch request
-     * @throws IOException           if a scene cannot read a resource it opens or draws
-     * @throws IllegalStateException if the window cannot be opened
+     * @throws ModException             if the mod refuses the launch request
+     * @throws IOException              if a scene cannot read a resource it opens or draws, or the input script cannot be read
+     * @throws IllegalArgumentException if a step of the input script is malformed
+     * @throws IllegalStateException    if the window cannot be opened
      */
     public static void run(@NotNull ClientPlatform platform, @NotNull ModRun run, @NotNull LaunchRequest request, @NotNull ClientFactory factory) throws ModException, IOException {
         ModContext context = run.getContext();

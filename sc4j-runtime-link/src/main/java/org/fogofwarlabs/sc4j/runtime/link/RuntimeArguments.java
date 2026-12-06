@@ -14,14 +14,16 @@ import java.util.*;
  * sc4j-runtime --mod <jar> [--install <dir>] [--settings <json>] [--storage <dir>] [--log <dir>]
  *              [--account <dir>] [--seeds <file>] [--seed <host:port>]... [--peers <file>] [--no-port-mapping]
  *              [--launcher-link <file>] [--translation-preset <id>] [--translation-device automatic|cpu] [--language <tag>]
- *              [--task <name>] [--replay <file>] [--join <address>|beaconlink:<room id>] [--tool <id>] [-- <mod, task or tool arguments>]
+ *              [--task <name>] [--replay <file>] [--join <address>|beaconlink:<room id>] [--input-script <file>] [--tool <id>]
+ *              [-- <mod, task or tool arguments>]
  *}
  * {@link #parse} reads a process's arguments, {@link #toArguments} writes them in that order. Paths are absolute and normalized. Every argument
  * after {@code --} belongs to the mod, its task or its tool; for a run of the client of a mod that declares launch options they are those
  * options, {@code --<key> <value>} each or an alias the mod declares in place of {@code --<key>}, a yes-or-no option as a flag, which a
  * program that starts the client writes with {@link Builder#addModArguments}. Only {@code --seed} may be given more than once. A node address,
  * a game to join and a translation device are kept as written; the runtime reads them. {@code --task} runs a headless task of the mod instead
- * of its client; {@code --tool} runs a tool of the mod and takes no task, replay or game to join.
+ * of its client; {@code --input-script} feeds the client's input from a script file and takes no task; {@code --tool} runs a tool of the mod
+ * and takes no task, replay, game to join or input script.
  */
 public final class RuntimeArguments {
     /**
@@ -46,6 +48,7 @@ public final class RuntimeArguments {
                                                   --task <name>              run a headless task of the mod, such as simulate, play-replay or network-test
                                                   --replay <file>            play a replay (passed to the client or the task)
                                                   --join <target>            join a game at host:port or beaconlink:<room id> (passed to the client or the task)
+                                                  --input-script <file>      feed the client's input from an input script, such as for automated tests
                                                   --tool <id>                run a tool of the mod with the arguments after --, instead of the game
                                                   --help                     print this text
                                                 Beacon.Link is offered only with --seeds, --seed or --peers.
@@ -70,6 +73,7 @@ public final class RuntimeArguments {
     private static final @NotNull String TASK_OPTION = "--task";
     private static final @NotNull String REPLAY_OPTION = "--replay";
     private static final @NotNull String JOIN_OPTION = "--join";
+    private static final @NotNull String INPUT_SCRIPT_OPTION = "--input-script";
     private static final @NotNull String TOOL_OPTION = "--tool";
     private static final @NotNull String HELP_OPTION = "--help";
     private static final @NotNull String SHORT_HELP_OPTION = "-h";
@@ -106,6 +110,7 @@ public final class RuntimeArguments {
         private @Nullable String task;
         private @Nullable Path replay;
         private @Nullable String join;
+        private @Nullable Path inputScript;
         private @Nullable String tool;
 
         private final @NotNull List<@NotNull String> modArguments;
@@ -133,10 +138,11 @@ public final class RuntimeArguments {
             this.translationDevice = null;
             this.language          = null;
 
-            this.task   = null;
-            this.replay = null;
-            this.join   = null;
-            this.tool   = null;
+            this.task        = null;
+            this.replay      = null;
+            this.join        = null;
+            this.inputScript = null;
+            this.tool        = null;
 
             this.modArguments = new ArrayList<>();
         }
@@ -358,6 +364,18 @@ public final class RuntimeArguments {
         }
 
         /**
+         * Sets the input script of the client ({@code --input-script}).
+         *
+         * @param inputScript the script file, or {@code null} for none
+         * @return this instance for chaining
+         */
+        public @NotNull Builder setInputScript(@Nullable Path inputScript) {
+            this.inputScript = normalize(inputScript);
+
+            return this;
+        }
+
+        /**
          * Sets the tool to run ({@code --tool}).
          *
          * @param tool the tool id, or {@code null} to run the game
@@ -385,16 +403,21 @@ public final class RuntimeArguments {
          * Builds a {@link RuntimeArguments} instance from the builder's values.
          *
          * @return the built {@link RuntimeArguments} instance
-         * @throws IllegalArgumentException if the mod jar is missing without {@code --help}, or a tool comes with a task, a replay or a game to join
+         * @throws IllegalArgumentException if the mod jar is missing without {@code --help}, a tool comes with a task, a replay, a game to join or an
+         *                                  input script, or a task comes with an input script
          */
         public @NotNull RuntimeArguments build() {
             if (this.mod == null && !this.help) {
                 throw Exceptions.newIllegalArgumentException("The option {0} is required.", MOD_OPTION);
             }
 
-            if (this.tool != null && (this.task != null || this.replay != null || this.join != null)) {
-                throw Exceptions.newIllegalArgumentException("The option {0} runs no game; it takes no {1}, {2} or {3}.",
-                                                             TOOL_OPTION, TASK_OPTION, REPLAY_OPTION, JOIN_OPTION);
+            if (this.tool != null && (this.task != null || this.replay != null || this.join != null || this.inputScript != null)) {
+                throw Exceptions.newIllegalArgumentException("The option {0} runs no game; it takes no {1}, {2}, {3} or {4}.",
+                                                             TOOL_OPTION, TASK_OPTION, REPLAY_OPTION, JOIN_OPTION, INPUT_SCRIPT_OPTION);
+            }
+
+            if (this.task != null && this.inputScript != null) {
+                throw Exceptions.newIllegalArgumentException("The option {0} runs no client; it takes no {1}.", TASK_OPTION, INPUT_SCRIPT_OPTION);
             }
 
             return new RuntimeArguments(this);
@@ -403,7 +426,7 @@ public final class RuntimeArguments {
 
     /**
      * Parses the runtime's process arguments. Every option but {@code --seed} may be given once, {@code --mod} is required unless
-     * {@code --help} is given, and {@code --tool} takes no task, replay or game to join.
+     * {@code --help} is given, {@code --tool} takes no task, replay, game to join or input script, and {@code --task} takes no input script.
      *
      * @param arguments the process arguments
      * @return the created {@link RuntimeArguments} instance
@@ -432,7 +455,7 @@ public final class RuntimeArguments {
                 case MOD_OPTION, INSTALL_OPTION, SETTINGS_OPTION, STORAGE_OPTION, LOG_OPTION,
                      ACCOUNT_OPTION, SEEDS_OPTION, SEED_OPTION, PEERS_OPTION,
                      LAUNCHER_LINK_OPTION, TRANSLATION_PRESET_OPTION, TRANSLATION_DEVICE_OPTION, LANGUAGE_OPTION,
-                     TASK_OPTION, REPLAY_OPTION, JOIN_OPTION, TOOL_OPTION -> {
+                     TASK_OPTION, REPLAY_OPTION, JOIN_OPTION, INPUT_SCRIPT_OPTION, TOOL_OPTION -> {
                     if (index + 1 >= arguments.length) {
                         throw Exceptions.newIllegalArgumentException("The option {0} needs a value.", argument);
                     }
@@ -464,6 +487,7 @@ public final class RuntimeArguments {
             case TASK_OPTION -> builder.setTask(value);
             case REPLAY_OPTION -> builder.setReplay(parsePath(option, value));
             case JOIN_OPTION -> builder.setJoin(value);
+            case INPUT_SCRIPT_OPTION -> builder.setInputScript(parsePath(option, value));
             default -> builder.setTool(value);
         }
     }
@@ -516,6 +540,7 @@ public final class RuntimeArguments {
     private final @Nullable String task;
     private final @Nullable Path replay;
     private final @Nullable String join;
+    private final @Nullable Path inputScript;
     private final @Nullable String tool;
 
     private final @NotNull List<@NotNull String> modArguments;
@@ -545,10 +570,11 @@ public final class RuntimeArguments {
         this.translationDevice = builder.translationDevice;
         this.language          = builder.language;
 
-        this.task   = builder.task;
-        this.replay = builder.replay;
-        this.join   = builder.join;
-        this.tool   = builder.tool;
+        this.task        = builder.task;
+        this.replay      = builder.replay;
+        this.join        = builder.join;
+        this.inputScript = builder.inputScript;
+        this.tool        = builder.tool;
 
         this.modArguments = List.copyOf(builder.modArguments);
     }
@@ -687,6 +713,13 @@ public final class RuntimeArguments {
     }
 
     /**
+     * @return the input script of the client ({@code --input-script}), or {@code null} for none
+     */
+    public @Nullable Path getInputScript() {
+        return this.inputScript;
+    }
+
+    /**
      * @return the id of the mod's tool to run ({@code --tool}), or {@code null} to run the game
      */
     public @Nullable String getTool() {
@@ -741,6 +774,7 @@ public final class RuntimeArguments {
         addOption(arguments, TASK_OPTION, this.task);
         addOption(arguments, REPLAY_OPTION, this.replay);
         addOption(arguments, JOIN_OPTION, this.join);
+        addOption(arguments, INPUT_SCRIPT_OPTION, this.inputScript);
         addOption(arguments, TOOL_OPTION, this.tool);
 
         if (!this.modArguments.isEmpty()) {

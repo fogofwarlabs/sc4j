@@ -13,9 +13,7 @@ import org.fogofwarlabs.sc4j.engine.client.cursor.HeadlessCursorSurface;
 import org.fogofwarlabs.sc4j.engine.client.display.DisplayScale;
 import org.fogofwarlabs.sc4j.engine.client.display.UiSurface;
 import org.fogofwarlabs.sc4j.engine.client.host.*;
-import org.fogofwarlabs.sc4j.engine.client.input.DoublePressDetector;
-import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
-import org.fogofwarlabs.sc4j.engine.client.input.InputHandler;
+import org.fogofwarlabs.sc4j.engine.client.input.*;
 import org.fogofwarlabs.sc4j.engine.client.platform.ClientPlatform;
 import org.fogofwarlabs.sc4j.engine.client.platform.HeadlessPlatform;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
@@ -32,11 +30,13 @@ import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
 import java.io.IOException;
+import java.nio.ByteBuffer;
+import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.LongSupplier;
 
@@ -60,6 +60,9 @@ import java.util.function.LongSupplier;
  * unless a scene sets another, {@link #setInputClock}) and pairs them into double presses with the client's detector
  * ({@link #getDoublePresses}).
  * <p>
+ * An input script ({@link InputScript}, the launch request's {@link LaunchRequest#getInputScript()} or {@link #runInputScript}) feeds input
+ * events through the same route each frame; the keys it holds down count as down for {@link #isKeyDown}, with those of the window.
+ * <p>
  * The client connects the window's input method and file drops to the scenes, so no scene hooks the window: the composition events of the input
  * method ({@link InputEvent#isCompositionEvent}) go to the layers when one takes text ({@link UiLayerStack#isTakingText}), else to the current
  * scene when it takes text ({@link ClientScene#isTakingText}) and the layers pass the keys on; a composition that nothing shows is cancelled.
@@ -81,6 +84,12 @@ public final class SceneClient implements AutoCloseable {
     private static final float SILENT = 0f;
     private static final float FULL = 1f;
     private static final long NANOSECONDS_PER_MILLISECOND = 1_000_000L;
+    private static final int WINDOW_COLOR_TARGET = 0;
+    private static final int RGBA_BYTES = 4;
+    private static final int GREEN_OFFSET = 1;
+    private static final int BLUE_OFFSET = 2;
+    private static final int OPAQUE_ARGB = 0xFF000000;
+    private static final @NotNull String PNG_FORMAT = "png";
 
     /**
      * Logs the switches of the client's scenes.
@@ -200,6 +209,203 @@ public final class SceneClient implements AutoCloseable {
         }
     }
 
+    /**
+     * Hands the events of the input script to the client as window input, at the script's pointer, keeps the keys the script holds down and
+     * saves the frame a {@code shot} step asks for.
+     */
+    private final class ScriptRoute implements InputScript.Sink {
+        private final @NotNull Set<@NotNull Key> heldKeys;
+
+        private int framebufferWidth;
+        private int framebufferHeight;
+
+        private float pointerX;
+        private float pointerY;
+
+        private @Nullable Path pendingShot;
+
+        private ScriptRoute() {
+            this.heldKeys = EnumSet.noneOf(Key.class);
+
+            this.framebufferWidth  = 0;
+            this.framebufferHeight = 0;
+
+            this.pointerX = 0;
+            this.pointerY = 0;
+
+            this.pendingShot = null;
+        }
+
+        /**
+         * @return the framebuffer width
+         */
+        @Override
+        public int getFramebufferWidth() {
+            return this.framebufferWidth;
+        }
+
+        /**
+         * @return the framebuffer height
+         */
+        @Override
+        public int getFramebufferHeight() {
+            return this.framebufferHeight;
+        }
+
+        /**
+         * Sets the framebuffer size of the frame whose steps run next.
+         *
+         * @param framebufferWidth  the framebuffer width in pixels
+         * @param framebufferHeight the framebuffer height in pixels
+         */
+        private void setFramebufferSize(int framebufferWidth, int framebufferHeight) {
+            this.framebufferWidth  = framebufferWidth;
+            this.framebufferHeight = framebufferHeight;
+        }
+
+        /**
+         * @param key the key
+         * @return {@code true} if the script pressed the key and has not released it, {@code false} otherwise
+         */
+        private boolean isKeyDown(@NotNull Key key) {
+            return this.heldKeys.contains(key);
+        }
+
+        /**
+         * Handles a scripted key event.
+         *
+         * @param event the key press, repeat or release
+         */
+        @Override
+        public void onKeyEvent(@NotNull InputEvent event) {
+            if (event.getType() == InputEvent.Type.KEY_PRESSED) {
+                this.heldKeys.add(event.getKey());
+            } else if (event.getType() == InputEvent.Type.KEY_RELEASED) {
+                this.heldKeys.remove(event.getKey());
+            }
+
+            SceneClient.this.handleInput(event);
+        }
+
+        /**
+         * Handles a scripted character input.
+         *
+         * @param codePoint the typed code point
+         */
+        @Override
+        public void onCharacterTyped(int codePoint) {
+            SceneClient.this.handleInput(InputEvent.createCharacterTyped(codePoint));
+        }
+
+        /**
+         * Moves the pointer to the scripted framebuffer position.
+         *
+         * @param horizontal the framebuffer column
+         * @param vertical   the framebuffer row
+         */
+        @Override
+        public void onPointerMoved(float horizontal, float vertical) {
+            this.pointerX = horizontal;
+            this.pointerY = vertical;
+
+            SceneClient.this.handleInput(InputEvent.createPointerMoved(horizontal, vertical));
+        }
+
+        /**
+         * Handles a scripted pointer button event.
+         *
+         * @param button    the button
+         * @param pressed   whether the button goes down, else up
+         * @param modifiers the modifier mask ({@link KeyModifier#getMask()} bits)
+         */
+        @Override
+        public void onPointerButton(@NotNull PointerButton button, boolean pressed, int modifiers) {
+            if (!pressed) {
+                SceneClient.this.handleInput(InputEvent.createButtonReleased(button, modifiers, this.pointerX, this.pointerY));
+
+                return;
+            }
+
+            boolean doublePress = SceneClient.this.doublePresses.press(button, SceneClient.this.readInputTime(),
+                                                                       (int) Math.floor(this.pointerX), (int) Math.floor(this.pointerY));
+
+            SceneClient.this.handleInput(InputEvent.createButtonPressed(button, modifiers, this.pointerX, this.pointerY, doublePress));
+        }
+
+        /**
+         * Handles a scripted vertical wheel movement.
+         *
+         * @param offset the vertical wheel offset
+         */
+        @Override
+        public void onWheelScrolled(double offset) {
+            SceneClient.this.handleInput(InputEvent.createWheelScrolled(0, offset, this.pointerX, this.pointerY));
+        }
+
+        /**
+         * Saves the next drawn frame to the requested PNG file.
+         *
+         * @param file the PNG the next drawn frame is saved to
+         */
+        @Override
+        public void captureNext(@NotNull Path file) {
+            this.pendingShot = file;
+        }
+
+        /**
+         * Closes the client as the window's close button does.
+         */
+        @Override
+        public void exit() {
+            SceneClient.this.requestQuit();
+        }
+
+        /**
+         * Saves the drawn frame as the PNG file a {@code shot} step asked for, if one did, opaque and rows top first; parent folders are created.
+         *
+         * @param width  the framebuffer width in pixels
+         * @param height the framebuffer height in pixels
+         * @throws IOException if the file cannot be written
+         */
+        private void saveShot(int width, int height) throws IOException {
+            Path file = this.pendingShot;
+
+            if (file == null) {
+                return;
+            }
+
+            this.pendingShot = null;
+
+            ByteBuffer pixels = ByteBuffer.allocateDirect(Math.multiplyExact(Math.multiplyExact(width, height), RGBA_BYTES));
+            BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
+
+            SceneClient.this.device.getWindowTarget().readPixels(WINDOW_COLOR_TARGET, 0, 0, width, height, pixels);
+
+            for (int row = 0; row < height; row++) {
+                for (int column = 0; column < width; column++) {
+                    int offset = (row * width + column) * RGBA_BYTES;
+                    int color = OPAQUE_ARGB | Byte.toUnsignedInt(pixels.get(offset)) << Short.SIZE |
+                                Byte.toUnsignedInt(pixels.get(offset + GREEN_OFFSET)) << Byte.SIZE |
+                                Byte.toUnsignedInt(pixels.get(offset + BLUE_OFFSET));
+
+                    image.setRGB(column, row, color);
+                }
+            }
+
+            Path parent = file.toAbsolutePath().getParent();
+
+            if (parent != null) {
+                Files.createDirectories(parent);
+            }
+
+            if (!ImageIO.write(image, PNG_FORMAT, file.toFile())) {
+                throw Exceptions.newIOException("No PNG writer for {0}", file);
+            }
+
+            LOGGER.info("INPUT SCRIPT SHOT: {0}", file.toAbsolutePath());
+        }
+    }
+
     private final @NotNull ClientPlatform platform;
     private final @NotNull ModRun run;
     private final @NotNull LaunchRequest request;
@@ -218,6 +424,7 @@ public final class SceneClient implements AutoCloseable {
 
     private final @NotNull DoublePressDetector doublePresses;
     private final @NotNull List<@NotNull InputHandler> inputHandlers;
+    private final @NotNull ScriptRoute scriptRoute;
 
     private final @NotNull MusicPlaylist music;
     private final @NotNull SettingVolume soundVolume;
@@ -228,6 +435,9 @@ public final class SceneClient implements AutoCloseable {
 
     private @NotNull LongSupplier inputClock;
     private long time;
+
+    private @Nullable InputScript inputScript;
+    private long inputScriptFrame;
 
     private @NotNull DisplayScale displayScale;
     private @Nullable UiSurface surface;
@@ -298,6 +508,7 @@ public final class SceneClient implements AutoCloseable {
 
         this.doublePresses = new DoublePressDetector();
         this.inputHandlers = new CopyOnWriteArrayList<>();
+        this.scriptRoute   = new ScriptRoute();
 
         this.music       = new MusicPlaylist(audio);
         this.soundVolume = new SettingVolume(run.getContext().getSettings(), EngineSettings.SOUND_VOLUME);
@@ -308,6 +519,9 @@ public final class SceneClient implements AutoCloseable {
 
         this.inputClock = () -> System.nanoTime() / NANOSECONDS_PER_MILLISECOND;
         this.time       = 0;
+
+        this.inputScript      = null;
+        this.inputScriptFrame = 0;
 
         this.displayScale = DisplayScale.ONE;
         this.surface      = null;
@@ -522,21 +736,60 @@ public final class SceneClient implements AutoCloseable {
         return this.quitRequested;
     }
 
+    /**
+     * @return {@code true} if an input script feeds the client's input ({@link #runInputScript}), also after its last step, {@code false} otherwise
+     */
+    public boolean isInputScripted() {
+        return this.inputScript != null;
+    }
 
     /**
-     * Creates the first scene with the mod's factory and opens it.
+     * Returns whether a key is down for the client: down in the client's window, or pressed by the input script and not released since.
+     *
+     * @param key the key
+     * @return {@code true} if the key is down, {@code false} otherwise; {@link Key#UNKNOWN} is never down
+     */
+    public boolean isKeyDown(@NotNull Key key) {
+        return this.display.getWindow().isKeyDown(key) || this.scriptRoute.isKeyDown(key);
+    }
+
+
+    /**
+     * Creates the first scene with the mod's factory and opens it; the input script of the launch request ({@link LaunchRequest#getInputScript()})
+     * runs from the first frame on ({@link #runInputScript}).
      *
      * @param factory the mod's factory of the first scene
-     * @throws ModException          if the mod refuses the launch request
-     * @throws IOException           if the first scene cannot be opened
-     * @throws IllegalStateException if the client was started already
+     * @throws ModException             if the mod refuses the launch request
+     * @throws IOException              if the first scene cannot be opened or the input script cannot be read
+     * @throws IllegalArgumentException if a step of the input script is malformed
+     * @throws IllegalStateException    if the client was started already
      */
     public void start(@NotNull ClientFactory factory) throws ModException, IOException {
         if (this.scenes.getScene() != null) {
             throw Exceptions.newIllegalStateException("The client was started already.");
         }
 
+        Path inputScriptFile = this.request.getInputScript();
+
+        if (inputScriptFile != null) {
+            this.runInputScript(InputScript.load(inputScriptFile));
+        }
+
         this.scenes.start(factory.createFirstScene(this));
+    }
+
+    /**
+     * Runs an input script from the next frame on, in place of one the client ran before: each frame ({@link #runFrame}) first runs the steps due
+     * at the count of frames since this call and hands their events to {@link #handleInput} as window input. Pointer steps place the script's
+     * pointer, where its button and wheel events happen; button presses are paired into double presses by the client's detector at the input
+     * clock ({@link #getDoublePresses}, {@link #readInputTime}); a {@code shot} step saves the next drawn frame as a PNG file, and {@code exit}
+     * asks the client to end ({@link #requestQuit}).
+     *
+     * @param inputScript the script, not run yet
+     */
+    public void runInputScript(@NotNull InputScript inputScript) {
+        this.inputScript      = inputScript;
+        this.inputScriptFrame = 0;
     }
 
     /**
@@ -669,22 +922,25 @@ public final class SceneClient implements AutoCloseable {
     }
 
     /**
-     * Runs one frame: applies the requested scene switch, takes the current scene's frame context for the display's frame limit, updates the
-     * scenes and draws them, in the logical units of the framebuffer at the client's display scale, lowered where the scenes or the engine
+     * Runs one frame: runs the steps of the input script that are due ({@link #runInputScript}), applies the requested scene switch, takes the
+     * current scene's frame context for the display's frame limit, updates the scenes and draws them, in the logical units of the framebuffer at the client's display scale, lowered where the scenes or the engine
      * minimum need a larger logical area. The current scene's renderer renders its passes first; without one the canvas draws a black
-     * background under the scene. A frame whose update skipped it ({@link #skipFrame}) draws nothing. At the end of each frame the run's
-     * settings and options that changed are saved ({@link ModRun#saveChangedSettings}); a failure is logged.
+     * background under the scene. A frame whose update skipped it ({@link #skipFrame}) draws nothing; a drawn frame is saved to the file of a
+     * pending {@code shot} step of the input script. At the end of each frame the run's settings and options that changed are saved
+     * ({@link ModRun#saveChangedSettings}); a failure is logged.
      *
      * @param time              the client time in milliseconds
      * @param framebufferWidth  the framebuffer width in pixels
      * @param framebufferHeight the framebuffer height in pixels
      * @return {@link FrameResult#LAST} once a scene asked the client to end, {@link FrameResult#SKIPPED} if the update skipped the frame,
      *         {@link FrameResult#PRESENTED} otherwise
-     * @throws IOException if a scene cannot read a resource it draws
+     * @throws IOException if a scene cannot read a resource it draws or the frame of a {@code shot} step cannot be saved
      */
     public @NotNull FrameResult runFrame(long time, int framebufferWidth, int framebufferHeight) throws IOException {
         this.time         = time;
         this.frameSkipped = false;
+
+        this.advanceInputScript(framebufferWidth, framebufferHeight);
 
         this.cursor.setScale(this.displayScale.getWholeScale());
         this.scenes.applyPendingScene(time);
@@ -705,6 +961,7 @@ public final class SceneClient implements AutoCloseable {
         }
 
         this.drawFrame(current);
+        this.scriptRoute.saveShot(framebufferWidth, framebufferHeight);
         this.saveChangedSettings();
 
         return this.quitRequested ? FrameResult.LAST : FrameResult.PRESENTED;
@@ -728,6 +985,17 @@ public final class SceneClient implements AutoCloseable {
 
         this.drawFrame(current);
         window.present();
+    }
+
+    private void advanceInputScript(int framebufferWidth, int framebufferHeight) {
+        InputScript script = this.inputScript;
+
+        if (script == null || script.isFinished()) {
+            return;
+        }
+
+        this.scriptRoute.setFramebufferSize(framebufferWidth, framebufferHeight);
+        script.advance(this.inputScriptFrame++, this.scriptRoute);
     }
 
     private boolean routeClientInput(@NotNull InputEvent event) {

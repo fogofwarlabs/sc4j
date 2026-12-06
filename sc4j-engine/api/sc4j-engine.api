@@ -206,6 +206,8 @@ public final class org.fogofwarlabs.sc4j.engine.app.KeyStrokeUtils {
 
 public final class org.fogofwarlabs.sc4j.engine.app.SceneClient implements java.lang.AutoCloseable {
   public boolean handleInput(org.fogofwarlabs.sc4j.engine.client.input.InputEvent);
+  public boolean isInputScripted();
+  public boolean isKeyDown(org.fogofwarlabs.sc4j.engine.client.input.Key);
   public boolean isQuitRequested();
   public boolean removeInputHandler(org.fogofwarlabs.sc4j.engine.client.input.InputHandler);
   public boolean unbindVolume(org.fogofwarlabs.sc4j.engine.client.audio.AudioBus);
@@ -238,6 +240,7 @@ public final class org.fogofwarlabs.sc4j.engine.app.SceneClient implements java.
   public void close();
   public void presentFrame() throws java.io.IOException;
   public void requestQuit();
+  public void runInputScript(org.fogofwarlabs.sc4j.engine.client.input.InputScript);
   public void setAudioFade(float);
   public void setDisplayScale(org.fogofwarlabs.sc4j.engine.client.display.DisplayScale);
   public void setInputClock(java.util.function.LongSupplier);
@@ -599,6 +602,7 @@ public final class org.fogofwarlabs.sc4j.engine.mod.JoinTarget {
 public final class org.fogofwarlabs.sc4j.engine.mod.LaunchRequest {
   public boolean isHeadless();
   public java.lang.String getTask();
+  public java.nio.file.Path getInputScript();
   public org.fogofwarlabs.sc4j.engine.mod.JoinTarget getJoin();
   public org.fogofwarlabs.sc4j.engine.mod.ReplayRequest getReplay();
   public org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues getOptions();
@@ -607,6 +611,7 @@ public final class org.fogofwarlabs.sc4j.engine.mod.LaunchRequest {
 
 public final class org.fogofwarlabs.sc4j.engine.mod.LaunchRequest$Builder {
   public org.fogofwarlabs.sc4j.engine.mod.LaunchRequest build();
+  public org.fogofwarlabs.sc4j.engine.mod.LaunchRequest$Builder setInputScript(java.nio.file.Path);
   public org.fogofwarlabs.sc4j.engine.mod.LaunchRequest$Builder setJoin(org.fogofwarlabs.sc4j.engine.mod.JoinTarget);
   public org.fogofwarlabs.sc4j.engine.mod.LaunchRequest$Builder setOptions(org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues);
   public org.fogofwarlabs.sc4j.engine.mod.LaunchRequest$Builder setReplay(org.fogofwarlabs.sc4j.engine.mod.ReplayRequest);

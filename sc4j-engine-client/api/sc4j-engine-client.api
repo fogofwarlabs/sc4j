@@ -1829,6 +1829,25 @@ public interface org.fogofwarlabs.sc4j.engine.client.input.InputListener {
   public abstract void onInput(org.fogofwarlabs.sc4j.engine.client.input.InputEvent);
 }
 
+public final class org.fogofwarlabs.sc4j.engine.client.input.InputScript {
+  public boolean isFinished();
+  public static org.fogofwarlabs.sc4j.engine.client.input.InputScript load(java.nio.file.Path) throws java.io.IOException;
+  public static org.fogofwarlabs.sc4j.engine.client.input.InputScript parse(java.util.List<java.lang.String>);
+  public void advance(long, org.fogofwarlabs.sc4j.engine.client.input.InputScript$Sink);
+}
+
+public interface org.fogofwarlabs.sc4j.engine.client.input.InputScript$Sink {
+  public abstract int getFramebufferHeight();
+  public abstract int getFramebufferWidth();
+  public abstract void captureNext(java.nio.file.Path);
+  public abstract void exit();
+  public abstract void onCharacterTyped(int);
+  public abstract void onKeyEvent(org.fogofwarlabs.sc4j.engine.client.input.InputEvent);
+  public abstract void onPointerButton(org.fogofwarlabs.sc4j.engine.client.input.PointerButton, boolean, int);
+  public abstract void onPointerMoved(float, float);
+  public abstract void onWheelScrolled(double);
+}
+
 public final class org.fogofwarlabs.sc4j.engine.client.input.Key extends java.lang.Enum<org.fogofwarlabs.sc4j.engine.client.input.Key> {
   public int getDefaultCharacter();
   public int getDigit();
