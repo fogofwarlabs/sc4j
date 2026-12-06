@@ -1,0 +1,174 @@
+package org.fogofwarlabs.sc4j.engine.script;
+
+import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+
+import java.io.IOException;
+import java.util.Arrays;
+import java.util.List;
+
+/**
+ * Tests the snapshots of a script machine on the frame machines: a restored snapshot, in place or into the spare store after the memory grew,
+ * runs every later frame as the captured machine did (outputs, state hashes and fuel per call), so does another machine that restores it, and
+ * two machines from scratch agree on every frame. A trap and a deep recursion after a restore work as on a new machine.
+ */
+final class ScriptMachineSnapshotTest {
+    private static final int CAPTURE_FRAME = 12;
+    private static final int SHORT_RUN_FRAMES = 6;
+
+    private static final @NotNull String GROWTH_SCRIPT = "var junk = []; for (var j = 0; j < 200000; j++) junk.push({ j: j, s: 'junk' + j });";
+
+    private static void assertSameRun(@NotNull ScriptFrameScenario.FrameRun expected, @NotNull ScriptFrameScenario.FrameRun actual) {
+        Assertions.assertEquals(expected.getOutputs(), actual.getOutputs(), "outputs");
+        Assertions.assertEquals(expected.getStateHashes(), actual.getStateHashes(), "state hashes");
+        Assertions.assertEquals(expected.getFuels(), actual.getFuels(), "fuel per call");
+    }
+
+    private static void assertSameSnapshot(@NotNull ScriptSnapshot expected, @NotNull ScriptSnapshot actual) {
+        Assertions.assertEquals(expected.memorySize, actual.memorySize, "memory size");
+        Assertions.assertTrue(Arrays.equals(expected.memory, 0, expected.memorySize, actual.memory, 0, actual.memorySize), "memory");
+        Assertions.assertEquals(expected.stackPointer, actual.stackPointer, "stack pointer");
+        Assertions.assertEquals(expected.randomState, actual.randomState, "random state");
+        Assertions.assertEquals(expected.functionCount, actual.functionCount, "host functions");
+    }
+
+    @Test
+    void restore_after_growth_runs_the_frames_again() throws IOException, ScriptException {
+        ScriptRuntime runtime = ScriptTestResources.requireScriptRuntime();
+
+        try (ScriptMachine machine = ScriptFrameScenario.createMachine(runtime)) {
+            ScriptFrameScenario.runFrames(machine, 1, CAPTURE_FRAME);
+
+            ScriptSnapshot snapshot = machine.captureSnapshot();
+
+            ScriptFrameScenario.FrameRun first = ScriptFrameScenario.runFrames(machine, CAPTURE_FRAME + 1, ScriptFrameScenario.FRAME_COUNT);
+
+            Assertions.assertTrue(machine.getMemorySize() > snapshot.getMemorySize(), "the frames grow the memory");
+
+            machine.restoreSnapshot(snapshot);
+
+            assertSameSnapshot(snapshot, machine.captureSnapshot());
+
+            ScriptFrameScenario.FrameRun second = ScriptFrameScenario.runFrames(machine, CAPTURE_FRAME + 1, ScriptFrameScenario.FRAME_COUNT);
+
+            assertSameRun(first, second);
+        }
+    }
+
+    @Test
+    void restore_in_place_runs_the_frames_again() throws IOException, ScriptException {
+        ScriptRuntime runtime = ScriptTestResources.requireScriptRuntime();
+
+        try (ScriptMachine machine = ScriptFrameScenario.createMachine(runtime)) {
+            ScriptFrameScenario.runFrames(machine, 1, ScriptFrameScenario.FRAME_COUNT);
+
+            ScriptSnapshot snapshot = machine.captureSnapshot();
+            int lastFrame = ScriptFrameScenario.FRAME_COUNT + SHORT_RUN_FRAMES;
+
+            ScriptFrameScenario.FrameRun first = ScriptFrameScenario.runFrames(machine, ScriptFrameScenario.FRAME_COUNT + 1, lastFrame);
+
+            Assertions.assertEquals(snapshot.getMemorySize(), machine.getMemorySize(), "the short run keeps the memory size");
+
+            machine.restoreSnapshot(snapshot);
+
+            assertSameSnapshot(snapshot, machine.captureSnapshot());
+
+            ScriptFrameScenario.FrameRun second = ScriptFrameScenario.runFrames(machine, ScriptFrameScenario.FRAME_COUNT + 1, lastFrame);
+
+            assertSameRun(first, second);
+        }
+    }
+
+    @Test
+    void restore_after_a_large_growth_runs_the_frames_again() throws IOException, ScriptException {
+        ScriptRuntime runtime = ScriptTestResources.requireScriptRuntime();
+
+        try (ScriptMachine machine = ScriptFrameScenario.createMachine(runtime)) {
+            ScriptFrameScenario.runFrames(machine, 1, CAPTURE_FRAME);
+
+            ScriptSnapshot snapshot = machine.captureSnapshot();
+
+            ScriptFrameScenario.FrameRun first = ScriptFrameScenario.runFrames(machine, CAPTURE_FRAME + 1, ScriptFrameScenario.FRAME_COUNT);
+
+            machine.evaluate("<growth>", GROWTH_SCRIPT);
+
+            Assertions.assertTrue(machine.getMemorySize() > 2L * snapshot.getMemorySize(), "the junk grows the memory a lot");
+
+            machine.restoreSnapshot(snapshot);
+
+            ScriptFrameScenario.FrameRun second = ScriptFrameScenario.runFrames(machine, CAPTURE_FRAME + 1, ScriptFrameScenario.FRAME_COUNT);
+
+            assertSameRun(first, second);
+        }
+    }
+
+    @Test
+    void another_machine_runs_the_frames_of_a_restored_snapshot() throws IOException, ScriptException {
+        ScriptRuntime runtime = ScriptTestResources.requireScriptRuntime();
+
+        try (ScriptMachine machine = ScriptFrameScenario.createMachine(runtime);
+             ScriptMachine target = ScriptFrameScenario.createBareMachine(runtime)) {
+            ScriptFrameScenario.runFrames(machine, 1, CAPTURE_FRAME);
+
+            ScriptSnapshot snapshot = machine.captureSnapshot();
+
+            ScriptFrameScenario.FrameRun first = ScriptFrameScenario.runFrames(machine, CAPTURE_FRAME + 1, ScriptFrameScenario.FRAME_COUNT);
+
+            target.restoreSnapshot(snapshot);
+
+            assertSameSnapshot(snapshot, target.captureSnapshot());
+
+            ScriptFrameScenario.FrameRun second = ScriptFrameScenario.runFrames(target, CAPTURE_FRAME + 1, ScriptFrameScenario.FRAME_COUNT);
+
+            assertSameRun(first, second);
+        }
+    }
+
+    @Test
+    void independent_machines_agree_on_every_frame() throws IOException, ScriptException {
+        ScriptRuntime runtime = ScriptTestResources.requireScriptRuntime();
+
+        try (ScriptMachine first = ScriptFrameScenario.createMachine(runtime);
+             ScriptMachine second = ScriptFrameScenario.createMachine(runtime)) {
+            ScriptFrameScenario.FrameRun firstRun = ScriptFrameScenario.runFrames(first, 1, ScriptFrameScenario.FRAME_COUNT);
+            ScriptFrameScenario.FrameRun secondRun = ScriptFrameScenario.runFrames(second, 1, ScriptFrameScenario.FRAME_COUNT);
+
+            assertSameRun(firstRun, secondRun);
+            Assertions.assertEquals(ScriptFrameScenario.FRAMES_DIGEST, ScriptFrameScenario.computeDigest(firstRun));
+        }
+    }
+
+    @Test
+    void restore_trap_and_recursion_work_in_one_machine() throws IOException, ScriptException {
+        try (ScriptMachine machine = ScriptFrameScenario.createMachine(ScriptTestResources.requireScriptRuntime())) {
+            ScriptFrameScenario.checkRestoreTrapAndRecursion(machine);
+        }
+    }
+
+    @Test
+    void outputs_follow_the_frame_script() throws IOException, ScriptException {
+        ScriptRuntime runtime = ScriptTestResources.requireScriptRuntime();
+
+        try (ScriptMachine machine = ScriptFrameScenario.createMachine(runtime)) {
+            List<String> outputs = ScriptFrameScenario.runFrames(machine, 1, 2).getOutputs();
+
+            Assertions.assertTrue(outputs.get(0).startsWith("f1 r="), outputs.get(0));
+            Assertions.assertTrue(outputs.get(1).contains("host=2.5/62"), outputs.get(1));
+            Assertions.assertTrue(outputs.get(1).contains("now=" + ScriptFrameScenario.DATE_NOW), outputs.get(1));
+        }
+    }
+
+    @Test
+    void snapshot_of_another_machine_shape_is_refused() throws IOException, ScriptException {
+        ScriptRuntime runtime = ScriptTestResources.requireScriptRuntime();
+
+        try (ScriptMachine machine = ScriptFrameScenario.createBareMachine(runtime);
+             ScriptMachine other = runtime.createMachine(new ScriptMachineSettings.Builder(ScriptFrameScenario.SEED).build())) {
+            ScriptSnapshot snapshot = machine.captureSnapshot();
+
+            Assertions.assertThrows(IllegalArgumentException.class, () -> other.restoreSnapshot(snapshot));
+            Assertions.assertThrows(IllegalArgumentException.class, () -> other.restoreSnapshot(new ScriptSnapshot()));
+        }
+    }
+}

@@ -29,6 +29,9 @@ dependencies {
     nativeLibraries project(path: ':sc4j-engine-client-lwjgl', configuration: 'nativeLibraries')
     nativeLibraries project(path: ':sc4j-engine-client-ffmpeg', configuration: 'nativeLibraries')
     nativeLibraries project(path: ':sc4j-translate-service', configuration: 'nativeLibraries')
+    // The wasmtime library and the precompiled QuickJS build of the script host, staged when the build has the wasmtime folder
+    // (sc4j.wasmtime.dir).
+    nativeFiles project(path: ':sc4j-engine-script', configuration: 'scriptNatives')
 
     // Test mod jars (org.fogofwarlabs.sc4j.manifest.test.TestJarUtils).
     testImplementation testFixtures(project(':sc4j-mod-manifest'))

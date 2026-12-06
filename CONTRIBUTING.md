@@ -21,6 +21,10 @@ Setup, tests, code style, commits and releases. Commands run as in the [README](
 
 The OpenGL and GLFW checks of `sc4j-engine-client-lwjgl` open a hidden window while the Gradle property `sc4j.render.smoke` is `true` (default in `gradle.properties`); `-Psc4j.render.smoke=false` turns them off.
 
+The script host tests of `sc4j-engine-script` need the wasmtime 50.0.3 C API release archive of this platform, extracted: the Gradle property `sc4j.wasmtime.dir` or the environment variable `SC4J_WASMTIME_DIR` names its folder; without it they are skipped and the runtime gets no wasmtime library in `lib/natives`.
+
+The QuickJS build `quickjs.wasm` is checked in; `updateQuickJsWasm` rebuilds it from `src/main/c` and `checkQuickJsWasm` checks that the build gives the same bytes. Both need wasi-sdk 34: the Gradle property `sc4j.wasiSdk.dir` or the environment variable `WASI_SDK_PATH` names its folder.
+
 ## Code style
 
 Follow the surrounding code and these rules.

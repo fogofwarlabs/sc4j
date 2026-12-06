@@ -21,6 +21,10 @@
 
 `sc4j-engine-client-lwjgl`의 OpenGL, GLFW 검사는 Gradle 속성 `sc4j.render.smoke`가 `true`(`gradle.properties`의 기본값)인 동안 숨은 창을 엽니다. `-Psc4j.render.smoke=false`로 끕니다.
 
+`sc4j-engine-script`의 스크립트 호스트 테스트에는 이 플랫폼의 wasmtime 50.0.3 C API 릴리즈 압축을 푼 폴더가 필요합니다. Gradle 속성 `sc4j.wasmtime.dir`이나 환경 변수 `SC4J_WASMTIME_DIR`로 지정하며, 없으면 테스트를 건너뛰고 런타임의 `lib/natives`에도 wasmtime 라이브러리가 들어가지 않습니다.
+
+QuickJS 빌드 `quickjs.wasm`은 저장소에 들어 있습니다. `updateQuickJsWasm`은 `src/main/c`에서 다시 빌드하고, `checkQuickJsWasm`은 빌드가 같은 바이트를 내는지 검사합니다. 둘 다 wasi-sdk 34가 필요하며, Gradle 속성 `sc4j.wasiSdk.dir`이나 환경 변수 `WASI_SDK_PATH`로 폴더를 지정합니다.
+
 ## 코드 스타일
 
 주변 코드와 아래 규칙을 따릅니다.

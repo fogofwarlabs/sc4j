@@ -23,6 +23,7 @@
 | `sc4j-engine-client` | 클라이언트 플랫폼 계약과 헤드리스 플랫폼, 호스트, 씬, 입력, 렌더 API, 투영, 텍스트, UI 툴킷(위젯, 레이어, 테마, 대화 상자 정의), HUD, 커맨드 카드, 콘솔, 커서, 카메라, 월드 뷰, 오디오, 동영상 | `sc4j-engine-client/api/sc4j-engine-client.api` |
 | `sc4j-engine-client-lwjgl` | 데스크톱 클라이언트 플랫폼 `LwjglPlatform`(GLFW, OpenGL, OpenAL, Ogg Vorbis, Windows 부가 기능). 구현은 내부 요소입니다 | `sc4j-engine-client-lwjgl/api/sc4j-engine-client-lwjgl.api` |
 | `sc4j-engine-client-ffmpeg` | FFmpeg 동영상 디코더 `FfmpegVideoDecoder` | `sc4j-engine-client-ffmpeg/api/sc4j-engine-client-ffmpeg.api` |
+| `sc4j-engine-script` | 스크립트 호스트(WebAssembly로 빌드한 QuickJS). wasmtime 바인딩은 내부 요소입니다 | `sc4j-engine-script/api/sc4j-engine-script.api` |
 | `sc4j-engine` | 모드 API(`engine.mod`), 모드 호스트(`engine.mod.host`), 기본 헤드리스 태스크(`engine.mod.task`), 모드 정체성(`engine.mod.identity`), 클라이언트 셸과 저장된 게임 목록(`engine.app`), 엔진 기본 클라이언트와 씬(`engine.app.scene`), 위젯 없는 로비 부품(`engine.app.lobby`) | `sc4j-engine/api/sc4j-engine.api` |
 | `sc4j-catalog` | 공개된 정보: GitHub 릴리즈, 릴리즈 버전, 새 릴리즈 확인, 모드 목록 | `sc4j-catalog/api/sc4j-catalog.api` |
 | `sc4j-translate` | `ModContext.getIssuer()`의 번역 계약: 번역기, 요청, 맥락과 용어집 항목, 번역, 상태, 우선순위 | `sc4j-translate/api/sc4j-translate.api` |
@@ -46,6 +47,7 @@ API 요소의 Javadoc은 계약의 일부입니다. 모든 API 요소에 Javadoc
 | `org.fogofwarlabs.sc4j.engine.client.lwjgl.glfw` | GLFW 호스트, 창, 입력, 커서, 감마 제어, Windows 입력기. 모드는 `engine.client.host` 인터페이스(`ClientPlatform.createHost()`, `HostWindow`, `WindowInput`)와 값 타입을 씁니다 |
 | `org.fogofwarlabs.sc4j.engine.client.lwjgl.stb` | Ogg Vorbis 디코더. 모드는 `ClientPlatform.getSoundDecoder()`를 씁니다 |
 | `org.fogofwarlabs.sc4j.engine.client.lwjgl.windows` | Windows 부가 기능. 모드는 `PlatformExtras.findTickClock()`과 `PlatformExtras.findPointerSpeed()`를 씁니다 |
+| `org.fogofwarlabs.sc4j.engine.script.wasmtime` | Java FFM API로 만든 wasmtime 바인딩. 모드는 `engine.script`의 스크립트 호스트를 씁니다 |
 
 package-info의 애너테이션은 그 패키지(하위 패키지 제외)에, 클래스의 애너테이션은 그 중첩 클래스에 적용됩니다. `apiDump`와 `apiCheck`는 컴파일된 클래스에서 이를 읽으므로, 붙이거나 떼면 목록, 이 표, package-info가 한 커밋에서 바뀝니다. 빌드는 모드가 내부 요소를 쓰는 것을 막지 않습니다.
 

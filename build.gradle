@@ -150,10 +150,10 @@ configure([project(':sc4j-engine-core'), project(':sc4j-engine-sim')]) { module 
 // layout and the manifest are listed too: mods compile against them through the engine. The catalog reaches mods through the engine's services;
 // the translation contract is what the engine's mod context gives. The network layer, the Beacon.Link interfaces and the channel chat reach mods
 // through the engine's network modules. Port mapping and the runtime link are published for the launcher, the runtime and the node, and are
-// listed as well.
+// listed as well. The script host runs the scripts of games and mods.
 def apiModules = ['sc4j-base', 'sc4j-install', 'sc4j-mod-manifest', 'sc4j-engine-core', 'sc4j-net', 'sc4j-net-nat', 'sc4j-runtime-link',
                   'sc4j-beaconlink-api', 'sc4j-beaconlink-chat', 'sc4j-engine-asset', 'sc4j-engine-sim', 'sc4j-engine-net', 'sc4j-engine-client',
-                  'sc4j-engine-client-lwjgl', 'sc4j-engine-client-ffmpeg',
+                  'sc4j-engine-client-lwjgl', 'sc4j-engine-client-ffmpeg', 'sc4j-engine-script',
                   'sc4j-engine', 'sc4j-catalog', 'sc4j-translate']
 def apiToolMainClass = 'org.fogofwarlabs.sc4j.tools.api.ApiTool'
 def createApiToolConfiguration = { module ->
@@ -464,7 +464,8 @@ tasks.register('runDevInstall', JavaExec) {
                 '-Dorg.bytedeco.javacpp.platform.preloadpath=' + nativeDirectory,
                 '-Dorg.bytedeco.javacpp.pathsFirst=true',
                 '-Dorg.bytedeco.javacpp.cacheLibraries=false',
-                '-Dorg.fogofwarlabs.llama.librarypath=' + nativeDirectory
+                '-Dorg.fogofwarlabs.llama.librarypath=' + nativeDirectory,
+                '-Dorg.fogofwarlabs.sc4j.wasmtime.librarypath=' + nativeDirectory
     }
 }
 
@@ -758,6 +759,8 @@ def publishedModules = [
     'sc4j-engine-client-lwjgl' : 'SC4J engine client platform on LWJGL: GLFW windows and input, the OpenGL graphics device, OpenAL audio and ' +
                                  'Ogg Vorbis decoding.',
     'sc4j-engine-client-ffmpeg': 'SC4J engine client video decoder on FFmpeg: WebM clips with alpha planes and audio tracks.',
+    'sc4j-engine-script'       : 'SC4J engine script host: JavaScript machines on a QuickJS build in WebAssembly run by wasmtime, with host ' +
+                                 'functions, handles, fuel budgets and state snapshots.',
     'sc4j-engine'              : 'SC4J engine that mods compile against: the mod API and the client application over the engine modules.',
     'sc4j-beaconlink-protocol' : 'Beacon.Link wire protocol of SC4J: identities, the wire reader and writer, signed rooms and messages.',
     'sc4j-beaconlink-peer'     : 'Beacon.Link peer library of SC4J: the node roles that the launcher, the runtime and the node program run.',

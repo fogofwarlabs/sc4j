@@ -1,0 +1,114 @@
+public final class org.fogofwarlabs.sc4j.engine.script.ScriptBudgetException extends org.fogofwarlabs.sc4j.engine.script.ScriptException {
+  public org.fogofwarlabs.sc4j.engine.script.ScriptBudgetException(java.lang.String);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.script.ScriptCall {
+  public <T> T getHandle(int, org.fogofwarlabs.sc4j.engine.script.ScriptHandles<T>) throws org.fogofwarlabs.sc4j.engine.script.ScriptException;
+  public boolean getBoolean(int) throws org.fogofwarlabs.sc4j.engine.script.ScriptException;
+  public boolean isNull(int);
+  public boolean isUndefined(int);
+  public double getDouble(int) throws org.fogofwarlabs.sc4j.engine.script.ScriptException;
+  public int getArgumentCount();
+  public int getInt(int) throws org.fogofwarlabs.sc4j.engine.script.ScriptException;
+  public java.lang.String getFunctionName();
+  public java.lang.String getString(int) throws org.fogofwarlabs.sc4j.engine.script.ScriptException;
+  public org.fogofwarlabs.sc4j.engine.script.ScriptMachine getMachine();
+}
+
+public interface org.fogofwarlabs.sc4j.engine.script.ScriptClock {
+  public abstract long getTimeMillis();
+}
+
+public class org.fogofwarlabs.sc4j.engine.script.ScriptException extends java.lang.Exception {
+  public java.lang.String getScriptStack();
+  public org.fogofwarlabs.sc4j.engine.script.ScriptException(java.lang.String);
+  public org.fogofwarlabs.sc4j.engine.script.ScriptException(java.lang.String, java.lang.String, java.lang.Throwable);
+}
+
+public interface org.fogofwarlabs.sc4j.engine.script.ScriptFunction {
+  public abstract java.lang.Object call(org.fogofwarlabs.sc4j.engine.script.ScriptCall) throws org.fogofwarlabs.sc4j.engine.script.ScriptException;
+}
+
+public interface org.fogofwarlabs.sc4j.engine.script.ScriptHandleCodec<T> {
+  public abstract T readObject(org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader) throws java.io.IOException;
+  public abstract void writeObject(org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter, T);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.script.ScriptHandles<T> {
+  public T findObject(int);
+  public boolean removeObject(T);
+  public int addObject(T);
+  public int findHandle(T);
+  public int getCount();
+  public static final int NO_HANDLE = 0;
+}
+
+public final class org.fogofwarlabs.sc4j.engine.script.ScriptMachine implements org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor,org.fogofwarlabs.sc4j.engine.state.StateHashContributor,java.lang.AutoCloseable {
+  public <T> org.fogofwarlabs.sc4j.engine.script.ScriptHandles<T> createHandles(org.fogofwarlabs.sc4j.engine.script.ScriptHandleCodec<T>);
+  public boolean isUsable();
+  public java.lang.Object call(java.lang.String, java.lang.Object...) throws org.fogofwarlabs.sc4j.engine.script.ScriptException;
+  public java.lang.Object evaluate(java.lang.String, java.lang.String) throws org.fogofwarlabs.sc4j.engine.script.ScriptException;
+  public long getHardFuelLimit();
+  public long getLastCallFuel();
+  public long getMemorySize();
+  public long getSoftFuelLimit();
+  public org.fogofwarlabs.sc4j.engine.script.ScriptMachineSettings getSettings();
+  public org.fogofwarlabs.sc4j.engine.script.ScriptSnapshot captureSnapshot();
+  public static final long UNLIMITED_FUEL = 9223372036854775807l;
+  public void captureSnapshot(org.fogofwarlabs.sc4j.engine.script.ScriptSnapshot);
+  public void close();
+  public void contributeStateHash(org.fogofwarlabs.sc4j.engine.state.StateHash);
+  public void defineFunction(java.lang.String, int, org.fogofwarlabs.sc4j.engine.script.ScriptFunction) throws org.fogofwarlabs.sc4j.engine.script.ScriptException;
+  public void markRecoveryPoint();
+  public void readSnapshot(org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader) throws java.io.IOException;
+  public void restoreSnapshot(org.fogofwarlabs.sc4j.engine.script.ScriptSnapshot);
+  public void setFuelLimits(long, long);
+  public void writeSnapshot(org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.script.ScriptMachineSettings {
+  public boolean isRecoveryPointPerCall();
+  public int getMemoryLimit();
+  public long getSeed();
+  public org.fogofwarlabs.sc4j.engine.script.ScriptClock getClock();
+  public org.fogofwarlabs.sc4j.engine.script.ScriptRandom getRandom();
+  public static final int DEFAULT_MEMORY_LIMIT = 67108864;
+  public static final int MAXIMUM_MEMORY_LIMIT = 201326592;
+}
+
+public final class org.fogofwarlabs.sc4j.engine.script.ScriptMachineSettings$Builder {
+  public org.fogofwarlabs.sc4j.engine.script.ScriptMachineSettings build();
+  public org.fogofwarlabs.sc4j.engine.script.ScriptMachineSettings$Builder setClock(org.fogofwarlabs.sc4j.engine.script.ScriptClock);
+  public org.fogofwarlabs.sc4j.engine.script.ScriptMachineSettings$Builder setMemoryLimit(int);
+  public org.fogofwarlabs.sc4j.engine.script.ScriptMachineSettings$Builder setRandom(org.fogofwarlabs.sc4j.engine.script.ScriptRandom);
+  public org.fogofwarlabs.sc4j.engine.script.ScriptMachineSettings$Builder setRecoveryPointPerCall(boolean);
+  public org.fogofwarlabs.sc4j.engine.script.ScriptMachineSettings$Builder(long);
+}
+
+public interface org.fogofwarlabs.sc4j.engine.script.ScriptRandom {
+  public abstract long nextBits();
+}
+
+public final class org.fogofwarlabs.sc4j.engine.script.ScriptRuntime implements java.lang.AutoCloseable {
+  public boolean isPrecompiled();
+  public org.fogofwarlabs.sc4j.engine.script.ScriptMachine createMachine(org.fogofwarlabs.sc4j.engine.script.ScriptMachineSettings);
+  public static byte[] readModule() throws java.io.IOException;
+  public static final java.lang.String ARTIFACT_FILE_NAME = "quickjs.cwasm";
+  public static final java.lang.String LIBRARY_PATH_PROPERTY = "org.fogofwarlabs.sc4j.wasmtime.librarypath";
+  public static final java.lang.String MODULE_RESOURCE = "quickjs.wasm";
+  public static org.fogofwarlabs.sc4j.engine.script.ScriptRuntime open() throws java.io.IOException;
+  public static org.fogofwarlabs.sc4j.engine.script.ScriptRuntime open(java.nio.file.Path) throws java.io.IOException;
+  public synchronized void close();
+}
+
+public final class org.fogofwarlabs.sc4j.engine.script.ScriptSnapshot {
+  public boolean isCaptured();
+  public int getMemorySize();
+  public org.fogofwarlabs.sc4j.engine.script.ScriptSnapshot();
+}
+
+public final class org.fogofwarlabs.sc4j.engine.script.ScriptTrapException extends org.fogofwarlabs.sc4j.engine.script.ScriptException {
+  public boolean isOutOfFuel();
+  public boolean isRecovered();
+  public org.fogofwarlabs.sc4j.engine.script.ScriptTrapException(java.lang.String, boolean, boolean, java.lang.Throwable);
+}

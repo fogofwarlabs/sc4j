@@ -44,14 +44,49 @@ jobs:
         with:
           cache-provider: basic
 
+      # The script host tests (sc4j-engine-script) and lib/natives of the runtime need the wasmtime C API library of the runner's system:
+      # the official release archive, checked against its pinned SHA-256.
+      - name: Fetch the wasmtime C API
+        run: |
+          case "$RUNNER_OS-$RUNNER_ARCH" in
+            Windows-X64)
+              folder=wasmtime-v50.0.3-x86_64-windows-c-api; archive=$folder.zip
+              sha256=b00badf321957e9f0031bbc91980c93a2fda1fc59da17b314f09dd71b5b095df ;;
+            Linux-X64)
+              folder=wasmtime-v50.0.3-x86_64-linux-c-api; archive=$folder.tar.xz
+              sha256=e46e022c3bf91494510199ed897639681cc02929636b8d690bc67612f52b344c ;;
+            Linux-ARM64)
+              folder=wasmtime-v50.0.3-aarch64-linux-c-api; archive=$folder.tar.xz
+              sha256=9e4c3efb75ffc85939bbe13bd2d901f278624d7dc25bce08d8ffd9ce73c497e4 ;;
+            macOS-ARM64)
+              folder=wasmtime-v50.0.3-aarch64-macos-c-api; archive=$folder.tar.xz
+              sha256=17d1bbcb9679cf22a5c948857e1b72e69da8b5360bf7dcbaffdc1e730f615226 ;;
+            *)
+              echo "::error::No pinned wasmtime C API archive for $RUNNER_OS-$RUNNER_ARCH."
+              exit 1 ;;
+          esac
+          cd "$RUNNER_TEMP"
+          url=https://github.com/bytecodealliance/wasmtime/releases/download/v50.0.3/$archive
+          curl --fail --location --silent --show-error --output "$archive" "$url"
+          actual=$( (sha256sum "$archive" 2>/dev/null || shasum -a 256 "$archive") | cut -d ' ' -f 1)
+          if [ "$actual" != "$sha256" ]; then
+            echo "::error::$archive has the SHA-256 $actual, not $sha256."
+            exit 1
+          fi
+          case "$archive" in
+            *.zip) 7z x -y "$archive" > /dev/null ;;
+            *) tar -xJf "$archive" ;;
+          esac
+          echo "SC4J_WASMTIME_DIR=$RUNNER_TEMP/$folder" >> "$GITHUB_ENV"
+
       # The runners have no GPU, so the OpenGL checks are off. The launcher tests lay out JavaFX scenes, which need a display: on Linux a
-      # virtual one (Xvfb).
+      # virtual one (Xvfb). precompiledTest runs the script host on the precompiled QuickJS build.
       - name: Test the engine
         run: |
           if [ "$RUNNER_OS" = Linux ]; then
-            xvfb-run --auto-servernum ./gradlew test -Psc4j.render.smoke=false
+            xvfb-run --auto-servernum ./gradlew test :sc4j-engine-script:precompiledTest -Psc4j.render.smoke=false
           else
-            ./gradlew test -Psc4j.render.smoke=false
+            ./gradlew test :sc4j-engine-script:precompiledTest -Psc4j.render.smoke=false
           fi
 
       - name: Upload the reports
@@ -65,18 +100,67 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
-  # The required status check: it passes only when the tests passed on every system.
+  # The checked-in QuickJS build is the build of its sources: wasi-sdk 34 for Windows, checked against its pinned SHA-256, builds it twice.
+  quickjs:
+    name: QuickJS build
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Keep line endings
+        run: git config --global core.autocrlf false
+
+      - name: Check out
+        uses: actions/checkout@v7
+
+      - name: Set up the JDK
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 25
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-provider: basic
+
+      - name: Fetch wasi-sdk
+        run: |
+          folder=wasi-sdk-34.0-x86_64-windows; archive=$folder.tar.gz
+          sha256=cccb5c323a9b34f0349a9b09e8804a0a7632c68c3310f4b5f437ed57d7e71d8f
+          cd "$RUNNER_TEMP"
+          url=https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-34/$archive
+          curl --fail --location --silent --show-error --output "$archive" "$url"
+          actual=$(sha256sum "$archive" | cut -d ' ' -f 1)
+          if [ "$actual" != "$sha256" ]; then
+            echo "::error::$archive has the SHA-256 $actual, not $sha256."
+            exit 1
+          fi
+          tar -xzf "$archive"
+          echo "WASI_SDK_PATH=$RUNNER_TEMP/$folder" >> "$GITHUB_ENV"
+
+      - name: Check the QuickJS build
+        run: ./gradlew :sc4j-engine-script:checkQuickJsWasm
+
+  # The required status check: it passes only when the tests passed on every system and the QuickJS build is the build of its sources.
   test:
     name: test
-    needs: tests
+    needs: [tests, quickjs]
     if: always()
     runs-on: ubuntu-latest
     steps:
       - name: Check the tests of every system
         env:
           RESULT: ${{ needs.tests.result }}
+          QUICKJS_RESULT: ${{ needs.quickjs.result }}
         run: |
           if [ "$RESULT" != success ]; then
             echo "::error::The tests did not pass on every system ($RESULT)."
+            exit 1
+          fi
+          if [ "$QUICKJS_RESULT" != success ]; then
+            echo "::error::The QuickJS build check did not pass ($QUICKJS_RESULT)."
             exit 1
           fi

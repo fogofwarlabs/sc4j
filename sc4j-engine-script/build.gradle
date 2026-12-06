@@ -1,0 +1,295 @@
+plugins {
+    id 'java-library'
+    id 'org.fogofwarlabs.sc4j.java'
+}
+
+// The engine script host: QuickJS compiled to WebAssembly (the own build of src/main/c, kept as the resource quickjs.wasm), run on wasmtime
+// through the Java FFM API. It knows no game; a script machine takes part in the state snapshots and state hashes of sc4j-engine-sim.
+dependencies {
+    api project(':sc4j-base')
+    api project(':sc4j-engine-sim')
+}
+
+// The wasmtime tests load the full wasmtime library of this platform from <folder>/lib, the folder of an extracted wasmtime C API release
+// archive named by the Gradle property sc4j.wasmtime.dir or the environment variable SC4J_WASMTIME_DIR; without it they are skipped.
+def wasmtimeFolder = providers.gradleProperty('sc4j.wasmtime.dir').orElse(providers.environmentVariable('SC4J_WASMTIME_DIR'))
+def wasmtimeLibraryName = System.mapLibraryName('wasmtime')
+
+tasks.withType(Test).configureEach {
+    systemProperty 'sc4j.wasmtime.dir', wasmtimeFolder.getOrElse('')
+    jvmArgs '--enable-native-access=ALL-UNNAMED'
+}
+
+// The own QuickJS build: the upstream quickjs-ng sources of src/main/c/quickjs-ng with the own changes of src/main/c/quickjs-ng.patch and the
+// entry points of src/main/c/sc4j-host.c, compiled by the clang of wasi-sdk 34 into the platform-neutral module quickjs.wasm, which is checked
+// in as a resource. buildQuickJsWasm builds it, updateQuickJsWasm replaces the resource with the build, and checkQuickJsWasm builds it twice in
+// two folders and fails unless both builds and the resource are the same bytes. Only these tasks need the SDK: its folder comes from the
+// Gradle property sc4j.wasiSdk.dir or the environment variable WASI_SDK_PATH.
+def quickJsSourceFolder = layout.projectDirectory.dir('src/main/c')
+def quickJsResource = layout.projectDirectory.file('src/main/resources/org/fogofwarlabs/sc4j/engine/script/quickjs.wasm')
+def quickJsBuildFolder = layout.buildDirectory.dir('quickjs-wasm')
+def wasiSdkFolder = providers.gradleProperty('sc4j.wasiSdk.dir').orElse(providers.environmentVariable('WASI_SDK_PATH'))
+// The compiled files, in link order, relative to the source folder; the compiler runs in that folder, so the output holds no path of it.
+def quickJsCompiledFiles = ['sc4j-host.c', 'quickjs-ng/quickjs.c', 'quickjs-ng/dtoa.c', 'quickjs-ng/libregexp.c', 'quickjs-ng/libunicode.c']
+// -mcpu=lime1: a fixed set of Wasm features (no SIMD, threads, exceptions, GC or tail calls), the same with every compiler update.
+// The C stack is 1 MiB at the start of the memory (an overflow traps instead of overwriting data); the memory grows to at most 256 MiB.
+def quickJsCompilerOptions = ['--target=wasm32-wasip1', '-mcpu=lime1', '-mexec-model=reactor', '-std=gnu11', '-O2', '-ffp-contract=off',
+                              '-funsigned-char', '-DNDEBUG', '-D_GNU_SOURCE', '-Iquickjs-ng', '-I.', '-Wall', '-Wno-implicit-fallthrough',
+                              '-Wno-sign-compare', '-Wno-unused-parameter', '-Wno-unused-function', '-Wno-unused-but-set-variable']
+def quickJsLinkerOptions = ['-Wl,-z,stack-size=1048576', '-Wl,--stack-first', '-Wl,--max-memory=268435456', '-Wl,--strip-debug',
+                            '-Wl,--export=__stack_pointer', '-Wl,--export=__stack_low', '-Wl,--export=__stack_high',
+                            '-Wl,--export=__heap_base']
+
+// Runs the compiler and copies the sources from task actions.
+interface QuickJsBuildServices {
+    @javax.inject.Inject
+    org.gradle.process.ExecOperations getExecOperations()
+
+    @javax.inject.Inject
+    org.gradle.api.file.FileSystemOperations getFileSystemOperations()
+}
+
+def quickJsBuildServices = objects.newInstance(QuickJsBuildServices)
+
+// Applies a unified diff to the files of a folder: every hunk replaces its old lines (context and removed) with its new lines (context and
+// added) where the old lines occur exactly once in the file; line numbers are not used, so a hunk applies wherever upstream moved it.
+def applyQuickJsPatch = { File patchFile, File folder ->
+    def patchLines = patchFile.getText('UTF-8').readLines()
+    def index = 0
+
+    while (index < patchLines.size()) {
+        if (!patchLines[index].startsWith('--- ')) {
+            index++
+            continue
+        }
+
+        def targetName = patchLines[index + 1].substring(4).trim().replaceFirst('^b/', '')
+        def target = new File(folder, targetName)
+
+        if (!target.isFile()) {
+            throw new GradleException('The patch ' + patchFile + ' changes the missing file ' + targetName + '.')
+        }
+
+        def text = target.getText('UTF-8').replace('\r\n', '\n')
+        index += 2
+
+        while (index < patchLines.size() && patchLines[index].startsWith('@@')) {
+            def hunkHeader = patchLines[index]
+            def oldLines = []
+            def newLines = []
+            index++
+
+            while (index < patchLines.size() && !patchLines[index].startsWith('@@') && !patchLines[index].startsWith('--- ')) {
+                def line = patchLines[index]
+
+                if (line.startsWith(' ') || line.isEmpty()) {
+                    oldLines << line.drop(1)
+                    newLines << line.drop(1)
+                } else if (line.startsWith('-')) {
+                    oldLines << line.substring(1)
+                } else if (line.startsWith('+')) {
+                    newLines << line.substring(1)
+                } else if (!line.startsWith('\\')) {
+                    throw new GradleException('The patch ' + patchFile + ' has an unknown line in ' + targetName + ': ' + line)
+                }
+
+                index++
+            }
+
+            def oldText = oldLines.join('\n') + '\n'
+            def start = text.indexOf(oldText)
+
+            if (start < 0 || text.indexOf(oldText, start + 1) >= 0) {
+                throw new GradleException('The hunk ' + hunkHeader + ' of ' + targetName + ' in ' + patchFile + ' does not match exactly one ' +
+                                          'place of the sources.')
+            }
+
+            text = text.substring(0, start) + newLines.join('\n') + '\n' + text.substring(start + oldText.length())
+        }
+
+        target.setText(text, 'UTF-8')
+    }
+}
+
+// Builds quickjs.wasm from fresh copies of the sources in the given folder and returns the module.
+def buildQuickJsModule = { File folder ->
+    if (!wasiSdkFolder.isPresent()) {
+        throw new GradleException('Set the Gradle property sc4j.wasiSdk.dir or the environment variable WASI_SDK_PATH to the folder of wasi-sdk 34.')
+    }
+
+    def sdk = new File(wasiSdkFolder.get())
+    def compiler = new File(sdk, 'bin/' + (OS == 'windows' ? 'clang.exe' : 'clang'))
+    def sourceFolder = new File(folder, 'source')
+    def module = new File(folder, 'quickjs.wasm')
+
+    if (!compiler.isFile()) {
+        throw new GradleException('The wasi-sdk folder ' + sdk + ' has no ' + compiler.name + ' in bin/.')
+    }
+
+    folder.deleteDir()
+    folder.mkdirs()
+    quickJsBuildServices.fileSystemOperations.copy { spec ->
+        spec.from(quickJsSourceFolder) {
+            exclude 'quickjs-ng.patch'
+        }
+        spec.into(sourceFolder)
+    }
+    applyQuickJsPatch(quickJsSourceFolder.file('quickjs-ng.patch').asFile, new File(sourceFolder, 'quickjs-ng'))
+    quickJsBuildServices.execOperations.exec { spec ->
+        spec.workingDir = sourceFolder
+        spec.executable = compiler.absolutePath
+        spec.args(quickJsCompilerOptions + ['--sysroot=' + new File(sdk, 'share/wasi-sysroot').absolutePath] + quickJsLinkerOptions +
+                  ['-o', module.absolutePath] + quickJsCompiledFiles)
+    }
+
+    return module
+}
+
+def buildQuickJsWasm = tasks.register('buildQuickJsWasm') {
+    description = 'Builds the QuickJS module quickjs.wasm from src/main/c with wasi-sdk (build/quickjs-wasm/build/quickjs.wasm).'
+    group = 'build'
+    inputs.dir(quickJsSourceFolder)
+    inputs.property('compilerOptions', quickJsCompilerOptions)
+    inputs.property('linkerOptions', quickJsLinkerOptions)
+    inputs.property('wasiSdkFolder', wasiSdkFolder.orElse(''))
+    outputs.dir(quickJsBuildFolder.map { folder -> folder.dir('build') })
+    doLast {
+        buildQuickJsModule(quickJsBuildFolder.get().dir('build').asFile)
+    }
+}
+
+// It writes only the resource file and declares no output, so that it shares no output with the tasks that read the resources; those run
+// after it.
+def updateQuickJsWasm = tasks.register('updateQuickJsWasm') {
+    description = 'Replaces the resource quickjs.wasm with the module that buildQuickJsWasm builds.'
+    group = 'build'
+    inputs.files(buildQuickJsWasm)
+    doNotTrackState('It replaces a checked-in source file')
+    doLast {
+        quickJsResource.asFile.bytes = new File(buildQuickJsWasm.get().outputs.files.singleFile, 'quickjs.wasm').bytes
+    }
+}
+
+tasks.named('processResources') {
+    mustRunAfter updateQuickJsWasm
+}
+
+tasks.register('checkQuickJsWasm') {
+    description = 'Builds quickjs.wasm twice in two folders and checks that both builds and the resource quickjs.wasm are the same bytes.'
+    group = 'verification'
+    mustRunAfter updateQuickJsWasm
+    inputs.dir(quickJsSourceFolder)
+    inputs.file(quickJsResource)
+    inputs.property('compilerOptions', quickJsCompilerOptions)
+    inputs.property('linkerOptions', quickJsLinkerOptions)
+    inputs.property('wasiSdkFolder', wasiSdkFolder.orElse(''))
+    def report = quickJsBuildFolder.map { folder -> folder.file('check-quickjs-wasm.txt') }
+    outputs.file(report)
+    doLast {
+        def first = buildQuickJsModule(quickJsBuildFolder.get().dir('check-first').asFile)
+        def second = buildQuickJsModule(quickJsBuildFolder.get().dir('check-second-folder').asFile)
+        def firstBytes = first.bytes
+
+        if (!Arrays.equals(firstBytes, second.bytes)) {
+            throw new GradleException('Two builds of quickjs.wasm differ: ' + first + ' and ' + second + '.')
+        }
+
+        if (!Arrays.equals(firstBytes, quickJsResource.asFile.bytes)) {
+            throw new GradleException('The resource ' + quickJsResource.asFile + ' is not the build of its sources: run updateQuickJsWasm.')
+        }
+
+        def digest = java.security.MessageDigest.getInstance('SHA-256').digest(firstBytes).encodeHex().toString()
+        report.get().asFile.text = 'quickjs.wasm: ' + firstBytes.length + ' bytes, SHA-256 ' + digest + ', two builds and the resource equal.\n'
+    }
+}
+
+// The precompiled QuickJS build of this platform: precompileQuickJs runs the build step WasmtimePrecompiler (source set precompiler, not part
+// of the module's jar), which compiles quickjs.wasm with the full wasmtime library of <folder>/lib for the target triple of this platform into
+// quickjs.cwasm, and stageScriptNatives puts it beside a copy of that library, the files that ScriptRuntime loads. The runtime-only library of
+// <folder>/min/lib cannot run the script host: it caps the native stack of the Wasm code at 2 MiB. precompiledTest runs ScriptPrecompiledTest on
+// the staged files in a JVM of its own, apart from the library of the other tests. Without the wasmtime folder nothing is precompiled or
+// staged and precompiledTest is skipped.
+sourceSets {
+    precompiler {
+        compileClasspath += sourceSets.main.output
+        runtimeClasspath += sourceSets.main.output
+    }
+}
+
+configurations {
+    precompilerImplementation.extendsFrom(implementation)
+    precompilerRuntimeOnly.extendsFrom(runtimeOnly)
+}
+
+def quickJsArtifact = layout.buildDirectory.file('quickjs-artifact/quickjs.cwasm')
+def scriptNativesFolder = layout.buildDirectory.dir('script-natives')
+def wasmtimeLibrary = wasmtimeFolder.map { folder -> new File(folder, 'lib/' + wasmtimeLibraryName) }
+// The target triple of this platform, whose baseline CPU features the artifact uses, so that it loads on every CPU of the platform.
+def precompileSystems = [windows: 'pc-windows-msvc', linux: 'unknown-linux-gnu', macos: 'apple-darwin']
+def precompileTarget = (ARCH == 'arm64' ? 'aarch64' : 'x86_64') + '-' + precompileSystems[OS]
+def precompiledTestClass = 'org.fogofwarlabs.sc4j.engine.script.ScriptPrecompiledTest'
+
+def precompileQuickJs = tasks.register('precompileQuickJs', JavaExec) {
+    description = 'Compiles quickjs.wasm with the full wasmtime library of this platform into the artifact build/quickjs-artifact/quickjs.cwasm.'
+    group = 'build'
+    onlyIf('the wasmtime folder is set') { wasmtimeFolder.isPresent() }
+    mustRunAfter updateQuickJsWasm
+    classpath = sourceSets.precompiler.runtimeClasspath
+    mainClass = 'org.fogofwarlabs.sc4j.engine.script.precompiler.WasmtimePrecompiler'
+    jvmArgs '--enable-native-access=ALL-UNNAMED'
+    inputs.file(quickJsResource)
+    inputs.files(wasmtimeLibrary.map { file -> [file] }.orElse([])).withPropertyName('wasmtimeLibrary')
+    inputs.property('target', precompileTarget)
+    outputs.file(quickJsArtifact)
+    argumentProviders.add({
+        [wasmtimeLibrary.get().absolutePath, precompileTarget, quickJsResource.asFile.absolutePath, quickJsArtifact.get().asFile.absolutePath]
+    } as CommandLineArgumentProvider)
+}
+
+// Without the wasmtime folder it stages nothing, which also empties the folder of an earlier build.
+def stageScriptNatives = tasks.register('stageScriptNatives', Sync) {
+    description = 'Stages the full wasmtime library of this platform and the artifact quickjs.cwasm in build/script-natives.'
+    group = 'build'
+    dependsOn precompileQuickJs
+    from(wasmtimeLibrary.map { file -> [file, quickJsArtifact.get().asFile] }.orElse([]))
+    into(scriptNativesFolder)
+}
+
+// The staged files for lib/natives of the applications that run scripts (the configuration nativeFiles of the natives convention).
+configurations {
+    scriptNatives {
+        canBeConsumed = true
+        canBeResolved = false
+    }
+}
+
+artifacts {
+    scriptNatives(scriptNativesFolder) {
+        builtBy stageScriptNatives
+    }
+}
+
+tasks.named('test', Test) {
+    filter {
+        excludeTestsMatching precompiledTestClass
+    }
+}
+
+def precompiledTest = tasks.register('precompiledTest', Test) {
+    description = 'Runs ScriptPrecompiledTest on the staged wasmtime library and the precompiled QuickJS build, in a JVM of its own.'
+    group = 'verification'
+    onlyIf('the wasmtime folder is set') { wasmtimeFolder.isPresent() }
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    useJUnitPlatform()
+    filter {
+        includeTestsMatching precompiledTestClass
+    }
+    inputs.files(stageScriptNatives)
+    systemProperty 'org.fogofwarlabs.sc4j.wasmtime.librarypath', scriptNativesFolder.get().asFile.absolutePath
+    shouldRunAfter 'test'
+}
+
+tasks.named('check') {
+    dependsOn precompiledTest
+}

@@ -100,10 +100,28 @@ def modJar = tasks.named('jar') {
     from('THIRD-PARTY.md')
 }
 
-// The tests of the demo boot the built jar (org.fogofwarlabs.sc4j.demo.DemoModTest).
+// The tests of the demo boot the built jar (org.fogofwarlabs.sc4j.demo.DemoModTest). The script test (DemoScriptTest) loads the wasmtime
+// library and the precompiled QuickJS build of the engine's script host from the folder that sc4j-engine-script stages when the build has
+// the wasmtime folder (sc4j.wasmtime.dir); without it the test is skipped.
+def scriptNativeFiles = configurations.create('scriptNatives') {
+    canBeConsumed = false
+    canBeResolved = true
+}
+
+dependencies {
+    scriptNatives project(path: ':sc4j-engine-script', configuration: 'scriptNatives')
+}
+
 tasks.withType(Test).configureEach {
     dependsOn modJar
     systemProperty 'sc4j.demo.jar', modJar.get().archiveFile.get().asFile.absolutePath
+    inputs.files(scriptNativeFiles).withPropertyName('scriptNatives')
+    jvmArgs '--enable-native-access=ALL-UNNAMED'
+    jvmArgumentProviders.add(
+        {
+            ['-Dorg.fogofwarlabs.sc4j.wasmtime.librarypath=' + scriptNativeFiles.singleFile.absolutePath]
+        } as CommandLineArgumentProvider
+    )
 }
 
 // No source, resource or build file of the demo names another game, its factions or its publisher (the pattern below).

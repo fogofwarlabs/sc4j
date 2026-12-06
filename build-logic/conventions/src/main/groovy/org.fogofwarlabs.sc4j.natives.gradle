@@ -1,9 +1,14 @@
-// Native libraries of a module: the configuration nativeLibraries holds the archives of the native libraries, stageNativeLibraries unpacks
-// them into build/native-libraries for the module's tests and run tasks, and an application distribution gets them in lib/natives.
+// Native libraries of a module: the configuration nativeLibraries holds the archives of the native libraries and nativeFiles the native files
+// that need no unpacking (the wasmtime library and the precompiled QuickJS build of the script host); stageNativeLibraries puts both into
+// build/native-libraries for the module's tests and run tasks, and an application distribution gets them in lib/natives.
 pluginManager.apply('org.fogofwarlabs.sc4j.java')
 
 def nativeLibraries = configurations.create('nativeLibraries') {
     canBeConsumed = true
+    canBeResolved = true
+}
+def nativeFiles = configurations.create('nativeFiles') {
+    canBeConsumed = false
     canBeResolved = true
 }
 def nativeDirectory = layout.buildDirectory.dir('native-libraries')
@@ -12,6 +17,10 @@ def stageNativeLibraries = tasks.register('stageNativeLibraries', Sync) {
     from({ nativeLibraries.collect { archive -> zipTree(archive) } }) {
         include '**/*.dll', '**/*.so', '**/*.so.*', '**/*.dylib'
         exclude 'META-INF/**', '**/*.sha1', '**/*.git'
+        eachFile { details -> details.path = details.name }
+        includeEmptyDirs = false
+    }
+    from(nativeFiles) {
         eachFile { details -> details.path = details.name }
         includeEmptyDirs = false
     }
@@ -40,6 +49,7 @@ def stageNativeLibraries = tasks.register('stageNativeLibraries', Sync) {
         systemProperty 'org.bytedeco.javacpp.pathsFirst', 'true'
         systemProperty 'org.bytedeco.javacpp.cacheLibraries', 'false'
         systemProperty 'org.fogofwarlabs.llama.librarypath', nativeDirectory.get().asFile.absolutePath
+        systemProperty 'org.fogofwarlabs.sc4j.wasmtime.librarypath', nativeDirectory.get().asFile.absolutePath
         jvmArgs '--enable-native-access=ALL-UNNAMED'
     }
 }
