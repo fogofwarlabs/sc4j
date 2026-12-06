@@ -1,5 +1,8 @@
 package org.fogofwarlabs.sc4j.engine.mod.host;
 
+import org.fogofwarlabs.sc4j.base.log.LogLevel;
+import org.fogofwarlabs.sc4j.base.log.LogSink;
+import org.fogofwarlabs.sc4j.base.log.Logging;
 import org.fogofwarlabs.sc4j.base.version.Sc4jVersion;
 import org.fogofwarlabs.sc4j.catalog.ReleaseState;
 import org.fogofwarlabs.sc4j.catalog.ReleaseStatus;
@@ -31,6 +34,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
  * Tests the boot of a mod in the process: the context and run a mod instance gets, its run settings and launch options resolved for the run's
@@ -195,6 +199,30 @@ final class ModHostTest {
             Assertions.assertTrue(unknown.getMessage().contains("has no tool export"), unknown.getMessage());
             Assertions.assertTrue(unregistered.getMessage().contains("registered no code"), unregistered.getMessage());
         }
+    }
+
+    @Test
+    void open_should_warn_about_a_declared_tool_without_registered_code(@TempDir @NotNull Path directory) throws ManifestException,
+                                                                                                                 ModException,
+                                                                                                                 IOException,
+                                                                                                                 SettingValuesException {
+        List<String> lines = new CopyOnWriteArrayList<>();
+        LogSink sink = (level, line) -> lines.add(level + " " + line);
+        LogLevel previousLevel = Logging.getLevel();
+
+        Logging.setLevel(LogLevel.INFO);
+        Logging.addSink(sink);
+
+        try (ModHost host = TestModHost.open(parseManifest(MANIFEST), new RecordingMod(new ArrayList<>()), directory)) {
+            Assertions.assertEquals(1, host.runTool("count", List.of("a")));
+        } finally {
+            Logging.removeSink(sink);
+            Logging.setLevel(previousLevel);
+        }
+
+        Assertions.assertTrue(lines.stream().anyMatch(line -> line.startsWith(LogLevel.WARNING + " ") && line.contains("its tool missing")),
+                              lines::toString);
+        Assertions.assertTrue(lines.stream().noneMatch(line -> line.contains("its tool count")), lines::toString);
     }
 
     @Test

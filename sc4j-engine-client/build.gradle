@@ -1,7 +1,5 @@
 plugins {
     id 'java-library'
-    // The input script that feeds window input to a hidden or offscreen client in tests (InputScript).
-    id 'java-test-fixtures'
     id 'org.fogofwarlabs.sc4j.java'
 }
 

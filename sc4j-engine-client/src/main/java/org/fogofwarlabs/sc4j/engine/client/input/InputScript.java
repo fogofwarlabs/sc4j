@@ -11,10 +11,10 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Runs a test input script for a hidden or offscreen client, a test fixture of the client module: window input events fed on client frames,
- * so that menus, dialogs and in-game input can be exercised without a person at the keyboard. The client hands its window input entry points
- * to the script as a {@link Sink}, so the scripted events take the same paths as real input. Any client loop can run a script: it loads it once
- * ({@link #load(Path)}) and calls {@link #advance(long, Sink)} once per frame.
+ * Runs an input script: window input events fed on client frames, so that menus, dialogs and in-game input can be exercised without a person at
+ * the keyboard, for example by an automated map test. The client hands its input entry points to the script as a {@link Sink}, so the scripted
+ * events take the same paths as real input. Any client loop can run a script: it loads it once ({@link #load(Path)}) and calls
+ * {@link #advance(long, Sink)} once per frame; the engine's client runs the script of the runtime option {@code --input-script <file>}.
  * <p>
  * One step per line; blank lines and lines starting with {@code #} are ignored:
  * <ul>

@@ -18,6 +18,7 @@ import org.fogofwarlabs.sc4j.beaconlink.protocol.file.ConfiguredNode;
 import org.fogofwarlabs.sc4j.catalog.ReleaseReader;
 import org.fogofwarlabs.sc4j.catalog.ReleaseStatus;
 import org.fogofwarlabs.sc4j.engine.client.ffmpeg.FfmpegVideoDecoder;
+import org.fogofwarlabs.sc4j.engine.client.input.InputScript;
 import org.fogofwarlabs.sc4j.engine.client.lwjgl.LwjglPlatform;
 import org.fogofwarlabs.sc4j.engine.file.GameFileFormat;
 import org.fogofwarlabs.sc4j.engine.mod.JoinTarget;
@@ -74,7 +75,8 @@ import java.util.function.Supplier;
  * the mod first asks for it: from the launcher's own look over the launcher link when the run has one ({@link LauncherReleaseReader}), else
  * from the SC4J releases;</li>
  * <li>run the tool the command line names ({@code --tool}), or launch the mod with the launch request of the command line: the headless task
- * ({@code --task}) or the client, the {@code --replay} with the mod's format it is in, and the {@code --join} target;</li>
+ * ({@code --task}) or the client, the {@code --replay} with the mod's format it is in, the {@code --join} target and the client's
+ * {@code --input-script}, whose steps are checked before the launch;</li>
  * <li>shut down in the reverse order of what was opened.</li>
  * </ol>
  * A failure ends the sequence with its {@link RuntimeExitCode}: command line and settings errors with
@@ -193,6 +195,18 @@ public final class RuntimeSession {
             throw SessionFailure.create(RuntimeExitCode.MOD_FAILURE, exception.getCause(), "The mod refused the launch: {0}", exception.getMessage());
         } catch (IOException | RuntimeException | Error exception) {
             throw SessionFailure.create(RuntimeExitCode.RUN_FAILURE, exception, "The mod failed while running: {0}", exception.toString());
+        }
+    }
+
+    private static void checkInputScript(@NotNull Path inputScript) throws SessionFailure {
+        try {
+            InputScript.load(inputScript);
+        } catch (IOException exception) {
+            throw SessionFailure.create(RuntimeExitCode.CONFIGURATION_ERROR, exception,
+                                        "The input script cannot be read: {0} ({1})", inputScript, exception.getMessage());
+        } catch (IllegalArgumentException exception) {
+            throw SessionFailure.create(RuntimeExitCode.CONFIGURATION_ERROR, null,
+                                        "The input script {0} has a malformed step: {1}", inputScript, exception.getMessage());
         }
     }
 
@@ -374,13 +388,14 @@ public final class RuntimeSession {
 
     /**
      * Creates the launch request of the command line: the headless task or the client, the replay with the mod's format it is in, the game to
-     * join, and for a client run the values of the client's launch options from the mod arguments.
+     * join, and for a client run the values of the client's launch options from the mod arguments and the input script, checked here.
      */
     private @NotNull LaunchRequest createLaunchRequest(@NotNull ModHost host) throws SessionFailure {
         Path replay = this.commandLine.getReplay();
         String joinText = this.commandLine.getJoin();
         ReplayRequest replayRequest = replay == null ? null : findReplay(replay, host);
         String task = this.commandLine.getTask();
+        Path inputScript = this.commandLine.getInputScript();
         JoinTarget join;
         SettingValues options;
 
@@ -396,10 +411,15 @@ public final class RuntimeSession {
             throw SessionFailure.create(RuntimeExitCode.CONFIGURATION_ERROR, null, "{0}", exception.getMessage());
         }
 
+        if (inputScript != null) {
+            checkInputScript(inputScript);
+        }
+
         return new LaunchRequest.Builder().setTask(task)
                                           .setReplay(replayRequest)
                                           .setJoin(join)
                                           .setOptions(options)
+                                          .setInputScript(inputScript)
                                           .build();
     }
 

@@ -44,7 +44,8 @@ import java.util.*;
  * declares {@code detect} filled from the installation records and saved;</li>
  * <li>create the mod's storage folder;</li>
  * <li>create the mod from its source with the class loaders it needs ({@link ModSource}), which becomes the thread's context class loader;</li>
- * <li>{@link Mod#load} with the {@link ModContext} of the run;</li>
+ * <li>{@link Mod#load} with the {@link ModContext} of the run; a tool of the manifest's {@code tools} the mod registered no code for is logged as a
+ * warning;</li>
  * <li>close the registration, build the game definition, create the mod's games, read the mod's in-game options, resolved for the run's
  * player locale, from its options file and compute the mod identity;</li>
  * <li>create the mod's replay and save formats with the identity and the run's services: its Beacon.Link
@@ -209,6 +210,14 @@ public final class ModHost implements AutoCloseable {
             throw ModException.create(exception, "The mod failed to load: {0}", exception.toString());
         } finally {
             registration.close();
+        }
+
+        Map<String, ModTool> tools = registration.getTools();
+
+        for (ModToolEntry tool : manifest.getTools()) {
+            if (!tools.containsKey(tool.getId())) {
+                LOGGER.warning("TOOL WITHOUT CODE: the mod {0} registered no code for its tool {1}.", manifest.getId(), tool.getId());
+            }
         }
 
         return registration;

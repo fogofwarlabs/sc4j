@@ -8,8 +8,8 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Tests the runtime command line: every option, the repeatable seeds, the mod arguments after {@code --}, writing and reading back, the
- * rejected forms and the exit codes.
+ * Tests the runtime command line: every option, the repeatable seeds, the mod arguments after {@code --}, the input script, writing and
+ * reading back, the rejected forms and the exit codes.
  */
 final class RuntimeArgumentsTest {
     @Test
@@ -89,6 +89,15 @@ final class RuntimeArgumentsTest {
     }
 
     @Test
+    void parse_should_read_the_input_script_of_a_client_run_and_write_it_back() {
+        RuntimeArguments arguments = RuntimeArguments.parse(new String[]{"--mod", "a.jar", "--input-script", "steps.txt", "--", "--ums", "x"});
+
+        Assertions.assertEquals(Path.of("steps.txt").toAbsolutePath(), arguments.getInputScript());
+        Assertions.assertEquals(arguments.toArguments(), RuntimeArguments.parse(arguments.toArguments().toArray(String[]::new)).toArguments());
+        Assertions.assertNull(RuntimeArguments.parse(new String[]{"--mod", "a.jar"}).getInputScript());
+    }
+
+    @Test
     void parse_should_reject_missing_mod_unknown_repeated_and_valueless_options() {
         Assertions.assertThrows(IllegalArgumentException.class, () -> RuntimeArguments.parse(new String[]{"--task", "simulate"}));
         Assertions.assertThrows(IllegalArgumentException.class, () -> RuntimeArguments.parse(new String[]{"--mod", "a.jar", "--skirmish"}));
@@ -102,6 +111,10 @@ final class RuntimeArgumentsTest {
                                 () -> RuntimeArguments.parse(new String[]{"--mod", "a.jar", "--tool", "check", "--join", "host:1"}));
         Assertions.assertThrows(IllegalArgumentException.class,
                                 () -> RuntimeArguments.parse(new String[]{"--mod", "a.jar", "--tool", "check", "--task", "simulate"}));
+        Assertions.assertThrows(IllegalArgumentException.class,
+                                () -> RuntimeArguments.parse(new String[]{"--mod", "a.jar", "--tool", "check", "--input-script", "a.txt"}));
+        Assertions.assertThrows(IllegalArgumentException.class,
+                                () -> RuntimeArguments.parse(new String[]{"--mod", "a.jar", "--task", "simulate", "--input-script", "a.txt"}));
     }
 
     @Test
