@@ -7,15 +7,19 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 
 /**
  * Paces the ticks of a game in real time: from the time elapsed between two updates, the current {@link TickRate} and a speed multiplier it
  * says how many ticks are due and runs them, at most the most ticks per update times the speed. The elapsed time that no tick used yet is the
- * owed time; a tick that could not run (a network wait, the end of a game) uses none. The pacer's {@link OwedTimePolicy} says how much owed
- * time stays: by default ({@link OwedTimePolicy#ONE_TICK}) what an update leaves is dropped down to one tick duration, so a client that falls
- * behind does not catch up in a burst; a game with a schedule of its own sets its own policy ({@link #setOwedTimePolicy}). A paused pacer runs
- * no tick and gathers no time.
+ * owed time, kept in microseconds; a tick that could not run (a network wait, the end of a game) uses none. A tick uses its share of the tick
+ * rate's period in whole microseconds ({@link TickRate#toMicroseconds(long)}), so the ticks of one period use the period exactly: at sixty
+ * ticks per second a tick uses {@code 16666} or {@code 16667} microseconds and sixty ticks use one second.
+ * <p>
+ * The pacer's {@link OwedTimePolicy} says how much owed time stays: by default ({@link OwedTimePolicy#ONE_TICK}) what an update leaves is
+ * dropped down to one tick duration, so a client that falls behind does not catch up in a burst; a game with a schedule of its own sets its
+ * own policy ({@link #setOwedTimePolicy}). A paused pacer runs no tick and gathers no time.
  * <p>
  * The pacer starts at the game's nominal tick rate ({@link org.fogofwarlabs.sc4j.engine.game.GameDefinition#getTickRate()}). A pacer that
  * follows the clock of its game ({@link #setGameClock}) takes the game's current tick rate ({@link GameClock#getTickRate()}) after every tick
@@ -60,7 +64,8 @@ public final class SimulationPacer {
     private boolean paused;
     private boolean unpaced;
 
-    private long owedMilliseconds;
+    private long owedMicroseconds;
+    private int periodTick;
 
     /**
      * Creates a {@link SimulationPacer} instance at normal speed with {@value #DEFAULT_MAXIMUM_TICKS_PER_UPDATE} ticks per update at most and
@@ -93,7 +98,8 @@ public final class SimulationPacer {
         this.paused  = false;
         this.unpaced = false;
 
-        this.owedMilliseconds = 0L;
+        this.owedMicroseconds = 0L;
+        this.periodTick       = 0;
     }
 
     /**
@@ -163,13 +169,14 @@ public final class SimulationPacer {
     /**
      * Sets the current tick duration, for example when the game speed setting or a game rule changes the speed: from the next update on the
      * ticks run at it. The owed time is limited by the policy as after an update ({@link OwedTimePolicy#limitAfterTicks}), so with the default
-     * policy a shorter duration starts no burst.
+     * policy a shorter duration starts no burst. Another tick rate starts its period with the next tick.
      *
      * @param tickRate the tick duration
      */
     public void setTickRate(@NotNull TickRate tickRate) {
-        this.tickRate         = tickRate;
-        this.owedMilliseconds = this.owedTimePolicy.limitAfterTicks(this.owedMilliseconds, tickRate.getMilliseconds(), false);
+        this.changeTickRate(tickRate);
+
+        this.owedMicroseconds = this.owedTimePolicy.limitAfterTicks(this.owedMicroseconds, this.getTickMicroseconds(), false);
     }
 
     /**
@@ -283,20 +290,28 @@ public final class SimulationPacer {
      */
     public void setUnpaced(boolean unpaced) {
         this.unpaced          = unpaced;
-        this.owedMilliseconds = 0L;
+        this.owedMicroseconds = 0L;
     }
 
     /**
-     * @return the elapsed time that no tick used yet, in milliseconds
+     * @return the elapsed time that no tick used yet, in microseconds
      */
-    public long getOwedMilliseconds() {
-        return this.owedMilliseconds;
+    public long getOwedMicroseconds() {
+        return this.owedMicroseconds;
+    }
+
+    /**
+     * Returns the time the next tick uses: its share of the current tick rate's period, the duration of the ticks of the period up to and
+     * including it less that of the ticks before it, in whole microseconds.
+     */
+    private long getTickMicroseconds() {
+        return this.tickRate.toMicroseconds(this.periodTick + 1L) - this.tickRate.toMicroseconds(this.periodTick);
     }
 
 
     /**
      * Runs the ticks due after some time elapsed: the time times the speed is added to the owed time and limited by the policy
-     * ({@link OwedTimePolicy#limitBeforeTicks}); while at least one tick duration is owed a tick runs and uses one tick duration, at most the
+     * ({@link OwedTimePolicy#limitBeforeTicks}); while at least the next tick's time is owed a tick runs and uses it, at most the
      * most ticks per update times the speed. A tick that does not run stops the update and uses no time. The policy then limits the owed time
      * left ({@link OwedTimePolicy#limitAfterTicks}). An unpaced pacer runs ticks until one does not run or the update ran its most ticks.
      * <p>
@@ -330,29 +345,31 @@ public final class SimulationPacer {
             return ran;
         }
 
-        long tickMilliseconds = this.tickRate.getMilliseconds();
+        long tickMicroseconds = this.getTickMicroseconds();
         boolean stopped = false;
 
-        this.owedMilliseconds += Math.max(0L, elapsedMilliseconds) * this.speed;
-        this.owedMilliseconds = this.owedTimePolicy.limitBeforeTicks(this.owedMilliseconds, tickMilliseconds);
+        this.owedMicroseconds += TimeUnit.MILLISECONDS.toMicros(Math.max(0L, elapsedMilliseconds)) * this.speed;
+        this.owedMicroseconds = this.owedTimePolicy.limitBeforeTicks(this.owedMicroseconds, tickMicroseconds);
 
-        while (ran < limit && this.owedMilliseconds >= tickMilliseconds) {
+        while (ran < limit && this.owedMicroseconds >= tickMicroseconds) {
             if (!tick.getAsBoolean()) {
                 stopped = true;
 
                 break;
             }
 
-            this.owedMilliseconds -= tickMilliseconds;
+            this.owedMicroseconds -= tickMicroseconds;
+            this.periodTick       = (this.periodTick + 1) % this.tickRate.getPeriodTicks();
             ran++;
 
             if (followed != null) {
-                this.tickRate    = followed.getTickRate();
-                tickMilliseconds = this.tickRate.getMilliseconds();
+                this.changeTickRate(followed.getTickRate());
             }
+
+            tickMicroseconds = this.getTickMicroseconds();
         }
 
-        this.owedMilliseconds = this.owedTimePolicy.limitAfterTicks(this.owedMilliseconds, tickMilliseconds, stopped);
+        this.owedMicroseconds = this.owedTimePolicy.limitAfterTicks(this.owedMicroseconds, tickMicroseconds, stopped);
 
         return ran;
     }
@@ -361,6 +378,16 @@ public final class SimulationPacer {
      * Drops the owed time, for example when the playback restarts or a seek ends: the next update counts only its own elapsed time.
      */
     public void reset() {
-        this.owedMilliseconds = 0L;
+        this.owedMicroseconds = 0L;
+    }
+
+    /**
+     * Takes another tick rate without limiting the owed time: its period starts with the next tick.
+     */
+    private void changeTickRate(@NotNull TickRate changed) {
+        if (!changed.equals(this.tickRate)) {
+            this.tickRate   = changed;
+            this.periodTick = 0;
+        }
     }
 }

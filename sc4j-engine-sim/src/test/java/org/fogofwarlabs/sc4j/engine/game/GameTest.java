@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.game;
 
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.column.ColumnKey;
 import org.fogofwarlabs.sc4j.engine.column.ColumnReset;
 import org.fogofwarlabs.sc4j.engine.column.IntColumn;
@@ -13,6 +14,8 @@ import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
 import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
 import org.fogofwarlabs.sc4j.engine.game.system.SystemScope;
 import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
+import org.fogofwarlabs.sc4j.engine.hook.HookComposition;
+import org.fogofwarlabs.sc4j.engine.hook.HookPoint;
 import org.fogofwarlabs.sc4j.engine.lifecycle.RemovalCause;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.random.DeterministicRandom;
@@ -38,7 +41,8 @@ import java.util.List;
  * Tests an engine-only game without a mod: an empty map, three players, the engine default random generator and one
  * trivial system that spawns, moves and removes units with a column of the definition, run headless for 1000 ticks. A second game with a
  * counting system tests that a system without a snapshot form in its game keeps the game from writing and reading snapshots, and that the
- * shared state hash leaves out a pool and a system of the machine scope, which the full state hash and the snapshot keep.
+ * shared state hash leaves out a pool and a system of the machine scope, which the full state hash and the snapshot keep. A creation that fails
+ * after the systems' attach began closes the attached systems that are closeable in reverse attach order.
  */
 final class GameTest {
     private static final int FRAME_COUNT = 1000;
@@ -52,6 +56,11 @@ final class GameTest {
     private static final @NotNull SystemKey<WanderSystem> WANDER = SystemKey.of("wander", WanderSystem.class);
     private static final @NotNull SystemKey<CountingSystem> COUNTING = SystemKey.of("counting", CountingSystem.class);
     private static final @NotNull SystemKey<GameSystem> PLAIN = SystemKey.of("plain", GameSystem.class);
+    private static final @NotNull SystemKey<ClosingSystem> FIRST_CLOSING = SystemKey.of("first closing", ClosingSystem.class);
+    private static final @NotNull SystemKey<ClosingSystem> SECOND_CLOSING = SystemKey.of("second closing", ClosingSystem.class);
+    private static final @NotNull SystemKey<AttachCountingSystem> ATTACH_COUNTING = SystemKey.of("attach counting", AttachCountingSystem.class);
+    private static final @NotNull SystemKey<ClosingSystem> THIRD_CLOSING = SystemKey.of("third closing", ClosingSystem.class);
+    private static final @NotNull HookPoint<ProbeHook> PROBE = HookPoint.of("test.probe", ProbeHook.class, HookComposition.EVERY_IN_ORDER);
     private static final @NotNull EntityKind<ColumnMarker> MARKER_KIND = new EntityKind<>("markers", ColumnMarker::new);
     private static final int MARKER_CAPACITY = 4;
     private static final int LOCAL_COUNT = 9;
@@ -200,6 +209,59 @@ final class GameTest {
         }
     }
 
+    /**
+     * Marks a hook of the probe point.
+     */
+    private interface ProbeHook {
+    }
+
+    /**
+     * Records its close in a shared list; its attach or its close fails on request.
+     */
+    private static final class ClosingSystem implements GameSystem, ProbeHook, AutoCloseable {
+        private final @NotNull String name;
+        private final @NotNull List<@NotNull String> closes;
+
+        private final boolean attachFailing;
+        private final boolean closeFailing;
+
+        private ClosingSystem(@NotNull String name, @NotNull List<@NotNull String> closes, boolean attachFailing, boolean closeFailing) {
+            this.name   = name;
+            this.closes = closes;
+
+            this.attachFailing = attachFailing;
+            this.closeFailing  = closeFailing;
+        }
+
+        @Override
+        public void attach(@NotNull Game game) {
+            if (this.attachFailing) {
+                throw Exceptions.newIllegalStateException(this.name);
+            }
+        }
+
+        @Override
+        public void close() throws IOException {
+            this.closes.add(this.name);
+
+            if (this.closeFailing) {
+                throw Exceptions.newIOException(this.name);
+            }
+        }
+    }
+
+    /**
+     * Counts its attaches.
+     */
+    private static final class AttachCountingSystem implements GameSystem, ProbeHook {
+        private int attaches;
+
+        @Override
+        public void attach(@NotNull Game game) {
+            this.attaches++;
+        }
+    }
+
     @Test
     void engine_only_game_hash_is_stable_across_two_runs() {
         Game first = createGame(SEED);
@@ -338,6 +400,56 @@ final class GameTest {
                                                                 .build();
 
         Assertions.assertThrows(IllegalArgumentException.class, () -> Game.create(definition, createSetup(SEED)));
+    }
+
+    @Test
+    void create_should_close_the_attached_systems_in_reverse_attach_order_when_an_attach_fails() {
+        List<String> closes = new ArrayList<>();
+        GameDefinition definition = new GameDefinition.Builder()
+                .useSystem(FIRST_CLOSING, context -> new ClosingSystem("first", closes, false, false))
+                .useSystem(PLAIN, context -> game -> {
+                })
+                .useSystem(SECOND_CLOSING, context -> new ClosingSystem("second", closes, true, false))
+                .useSystem(THIRD_CLOSING, context -> new ClosingSystem("third", closes, false, false))
+                .build();
+        IllegalStateException failure = Assertions.assertThrows(IllegalStateException.class, () -> Game.create(definition, createSetup(SEED)));
+
+        Assertions.assertEquals("second", failure.getMessage());
+        Assertions.assertEquals(List.of("second", "first"), closes, "the failed system and the ones before it, never one not attached");
+        Assertions.assertEquals(0, failure.getSuppressed().length);
+    }
+
+    @Test
+    void create_should_add_a_failure_while_closing_as_suppressed_and_close_each_system_once() {
+        List<String> closes = new ArrayList<>();
+        GameDefinition definition = new GameDefinition.Builder()
+                .useSystem(FIRST_CLOSING, context -> new ClosingSystem("first", closes, false, true))
+                .useSystem(SECOND_CLOSING, context -> new ClosingSystem("second", closes, false, false))
+                .addHook(PROBE, context -> new ClosingSystem("hook", closes, false, false))
+                .addHook(PROBE, SECOND_CLOSING)
+                .addInitializer(game -> {
+                    throw Exceptions.newIllegalArgumentException("initializer");
+                })
+                .build();
+        IllegalArgumentException failure = Assertions.assertThrows(IllegalArgumentException.class, () -> Game.create(definition, createSetup(SEED)));
+
+        Assertions.assertEquals("initializer", failure.getMessage());
+        Assertions.assertEquals(List.of("hook", "second", "first"), closes, "the hooks before the systems, a system that is a hook as a system");
+        Assertions.assertEquals(1, failure.getSuppressed().length);
+        Assertions.assertInstanceOf(IOException.class, failure.getSuppressed()[0]);
+        Assertions.assertEquals("first", failure.getSuppressed()[0].getMessage());
+    }
+
+    @Test
+    void a_system_registered_as_a_hook_should_attach_once() {
+        GameDefinition definition = new GameDefinition.Builder()
+                .useSystem(ATTACH_COUNTING, context -> new AttachCountingSystem())
+                .addHook(PROBE, ATTACH_COUNTING)
+                .build();
+        Game game = Game.create(definition, createSetup(SEED));
+
+        Assertions.assertEquals(1, game.getSystem(ATTACH_COUNTING).attaches);
+        Assertions.assertSame(game.getSystem(ATTACH_COUNTING), game.getHooks(PROBE).get(0));
     }
 
     @Test

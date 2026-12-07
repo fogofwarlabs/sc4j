@@ -452,6 +452,10 @@ public final class GameDefinition {
 
         /**
          * Registers the factory of a system: appends the key, or replaces the factory of a registered key at its position.
+         * <p>
+         * A system that holds resources outside the game, such as a script machine, implements {@link AutoCloseable}: when the creation of a game
+         * fails once its systems' attach began, {@link Game#create} closes every system whose attach was called, in reverse attach order. A created
+         * game closes none of its systems; its owner releases what they hold.
          *
          * @param <S>     the system type
          * @param key     the key

@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.rollback;
 
+import org.fogofwarlabs.sc4j.engine.game.TickRate;
 import org.fogofwarlabs.sc4j.engine.session.InputMode;
 import org.fogofwarlabs.sc4j.engine.session.PeerTiming;
 import org.fogofwarlabs.sc4j.engine.session.SessionRules;
@@ -84,23 +85,23 @@ public final class AdaptiveDelayPolicy implements DelayPolicy {
     @Override
     public @NotNull DelayChoice choose(@NotNull DelayContext context) {
         long roundTripMillis = context.getRoundTripMillis();
-        long tickMillis = context.getTickRate().getMilliseconds();
+        TickRate tickRate = context.getTickRate();
         SessionRules rules = context.getRules();
         DelayChoice current = context.getCurrent();
-        long evaluationTicks = Math.max(1L, EVALUATION_MILLIS / tickMillis);
+        long evaluationTicks = Math.max(1L, tickRate.toTicks(TimeUnit.MILLISECONDS.toMicros(EVALUATION_MILLIS)));
 
         if ((context.getTick() % evaluationTicks != 0 && !context.isTickRateChanged()) || roundTripMillis == PeerTiming.UNKNOWN_ROUND_TRIP) {
             return current;
         }
 
-        int oneWayTicks = (int) Math.ceilDiv(roundTripMillis, 2L * tickMillis);
+        int oneWayTicks = (int) tickRate.toTicks(TimeUnit.MILLISECONDS.toMicros(roundTripMillis) / 2L);
         int maximumDelay = rules.getMaximumDelay();
 
         if (rules.isAllowed(InputMode.ROLLBACK)) {
             int delay = Math.min(Math.max(ROLLBACK_DELAY, oneWayTicks - rules.getMaximumRollbackTicks()), maximumDelay);
             int predictedTicks = Math.max(0, oneWayTicks - delay);
 
-            if (predictedTicks <= rules.getMaximumRollbackTicks() && this.isAffordable(context.getCosts(), tickMillis, predictedTicks)) {
+            if (predictedTicks <= rules.getMaximumRollbackTicks() && this.isAffordable(context.getCosts(), tickRate, predictedTicks)) {
                 return this.choose(current, delay, InputMode.ROLLBACK);
             }
         }
@@ -119,7 +120,7 @@ public final class AdaptiveDelayPolicy implements DelayPolicy {
      * Tests whether the rollback work of one tick fits the budget: a tick's share of the captures, a restore (a capture while none was measured)
      * and the re-simulation of the predicted ticks and of the ticks between the restored snapshot and the first tick to run again.
      */
-    private boolean isAffordable(@NotNull TimelineCosts costs, long tickMillis, int predictedTicks) {
+    private boolean isAffordable(@NotNull TimelineCosts costs, @NotNull TickRate tickRate, int predictedTicks) {
         long capture = costs.getCaptureNanos();
         long restore = costs.getRestoreNanos();
         long simulation = costs.getSimulationNanos();
@@ -131,7 +132,7 @@ public final class AdaptiveDelayPolicy implements DelayPolicy {
 
         long resimulatedTicks = predictedTicks + interval - 1L;
         long work = capture / interval + (restore == TimelineCosts.UNKNOWN ? capture : restore) + resimulatedTicks * simulation;
-        long budget = TimeUnit.MILLISECONDS.toNanos(tickMillis) * BUDGET_PERCENT / PERCENT;
+        long budget = tickRate.toNanoseconds(1L) * BUDGET_PERCENT / PERCENT;
 
         return work <= budget;
     }

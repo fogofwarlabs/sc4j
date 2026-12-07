@@ -2494,6 +2494,7 @@ public final class org.fogofwarlabs.sc4j.engine.game.system.SystemSet {
   public <S extends org.fogofwarlabs.sc4j.engine.game.system.GameSystem> S find(org.fogofwarlabs.sc4j.engine.game.system.SystemKey<S>);
   public <S extends org.fogofwarlabs.sc4j.engine.game.system.GameSystem> S get(org.fogofwarlabs.sc4j.engine.game.system.SystemKey<S>);
   public boolean isAttached();
+  public int getAttachedCount();
   public int getCount();
   public org.fogofwarlabs.sc4j.engine.game.system.GameSystem get(int);
   public org.fogofwarlabs.sc4j.engine.game.system.SystemContext createContext(org.fogofwarlabs.sc4j.engine.game.GameSetup, org.fogofwarlabs.sc4j.engine.map.MapModel);
@@ -2606,7 +2607,9 @@ public final class org.fogofwarlabs.sc4j.engine.hook.HookRegistry {
 public final class org.fogofwarlabs.sc4j.engine.hook.HookTable {
   public <H> org.fogofwarlabs.sc4j.engine.hook.HookList<H> get(org.fogofwarlabs.sc4j.engine.hook.HookPoint<H>);
   public boolean isAttached();
+  public int getAttachedCount();
   public int getCount();
+  public java.lang.Object get(int);
   public void attach(org.fogofwarlabs.sc4j.engine.game.Game);
 }
 
@@ -5046,7 +5049,7 @@ public final class org.fogofwarlabs.sc4j.engine.session.SimulationPacer {
   public int getSpeed();
   public int update(long, java.util.function.BooleanSupplier);
   public java.util.List<java.lang.Integer> getSpeedSteps();
-  public long getOwedMilliseconds();
+  public long getOwedMicroseconds();
   public org.fogofwarlabs.sc4j.engine.game.TickRate getTickRate();
   public org.fogofwarlabs.sc4j.engine.game.tick.GameClock getGameClock();
   public org.fogofwarlabs.sc4j.engine.session.OwedTimePolicy getOwedTimePolicy();

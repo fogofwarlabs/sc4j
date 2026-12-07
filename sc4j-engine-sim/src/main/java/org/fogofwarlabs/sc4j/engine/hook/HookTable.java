@@ -12,20 +12,25 @@ import org.jetbrains.annotations.NotNull;
 public final class HookTable {
     private final @NotNull HookPoint<?> @NotNull [] points;
     private final @NotNull Object @NotNull [] hooks;
+    private final boolean @NotNull [] owned;
 
     private boolean attached;
+    private int attachedCount;
 
     /**
      * Creates a {@link HookTable} instance of created, not yet attached hooks.
      *
      * @param points the point of each hook, in registration order
      * @param hooks  the hooks, one per point entry
+     * @param owned  per hook, {@code false} for a system of the game registered as a hook, which the game attaches as a system
      */
-    HookTable(@NotNull HookPoint<?> @NotNull [] points, @NotNull Object @NotNull [] hooks) {
+    HookTable(@NotNull HookPoint<?> @NotNull [] points, @NotNull Object @NotNull [] hooks, boolean @NotNull [] owned) {
         this.points = points;
         this.hooks  = hooks;
+        this.owned  = owned;
 
-        this.attached = false;
+        this.attached      = false;
+        this.attachedCount = 0;
     }
 
     /**
@@ -42,6 +47,23 @@ public final class HookTable {
         return this.attached;
     }
 
+    /**
+     * @return the number of hooks of every point in registration order up to the last one whose attach was called, a hook whose attach failed included
+     */
+    public int getAttachedCount() {
+        return this.attachedCount;
+    }
+
+
+    /**
+     * Returns one hook.
+     *
+     * @param index the position in registration order, of every point
+     * @return the hook
+     */
+    public @NotNull Object get(int index) {
+        return this.hooks[index];
+    }
 
     /**
      * Returns the hooks of a point, in registration order. A point without hooks gives an empty list.
@@ -76,8 +98,9 @@ public final class HookTable {
     }
 
     /**
-     * Attaches every hook that is also a {@link GameSystem} to its game, in registration order. The game calls this after
-     * it attached its systems.
+     * Attaches every hook that is also a {@link GameSystem} to its game, in registration order, except a system of the game registered as a
+     * hook, which the game attached as a system. The game calls this after it attached its systems. A failure of a hook's attach ends the attach; the hooks up to it, the failed one included, are counted
+     * ({@link #getAttachedCount()}).
      *
      * @param game the game the hooks belong to
      * @throws IllegalStateException if the hooks are already attached
@@ -89,8 +112,9 @@ public final class HookTable {
 
         this.attached = true;
 
-        for (Object hook : this.hooks) {
-            if (hook instanceof GameSystem system) {
+        for (int index = 0; index < this.hooks.length; index++) {
+            if (this.owned[index] && this.hooks[index] instanceof GameSystem system) {
+                this.attachedCount = index + 1;
                 system.attach(game);
             }
         }

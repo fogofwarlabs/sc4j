@@ -5,8 +5,11 @@ import org.fogofwarlabs.sc4j.engine.game.tick.GameClock;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
+import java.util.concurrent.TimeUnit;
+
 /**
- * Tests that a {@link SimulationPacer} runs the ticks due at its current tick rate times its speed, that the tick rate changes at run time
+ * Tests that a {@link SimulationPacer} runs the ticks due at its current tick rate times its speed, each tick using its exact share of the
+ * tick rate's period at sixty and thirty ticks per second, that the tick rate changes at run time
  * without a burst, that a pacer following a game clock takes the clock's tick rate after every tick and at every update, that a paused pacer
  * runs no tick, that its owed time policy decides the owed time kept after an update and after a tick that could not run, that an unpaced pacer
  * runs ticks regardless of the time, and that the most ticks per update and the owed time can be changed and dropped at run time.
@@ -26,6 +29,44 @@ final class SimulationPacerTest {
 
     private static final int UNPACED_TICKS_PER_UPDATE = 10;
     private static final int RUNNABLE_TICKS = 7;
+
+    private static final int SIXTY_TICKS_PER_SECOND = 60;
+    private static final int THIRTY_TICKS_PER_SECOND = 30;
+    private static final long SECOND_MILLISECONDS = 1000L;
+    private static final int SECOND_COUNT = 3;
+
+    @Test
+    void a_tick_at_sixty_ticks_per_second_uses_its_share_of_the_period_in_microseconds() {
+        SimulationPacer pacer = new SimulationPacer(TickRate.ofTicksPerSecond(SIXTY_TICKS_PER_SECOND));
+
+        Assertions.assertEquals(1, pacer.update(17, () -> true));
+        Assertions.assertEquals(17_000 - 16_666, pacer.getOwedMicroseconds(), "the first tick of the period uses 16 666 us");
+        Assertions.assertEquals(0, pacer.update(16, () -> true), "the second tick of the period uses 16 667 us");
+        Assertions.assertEquals(1, pacer.update(1, () -> true));
+        Assertions.assertEquals(17_000 + 16_000 + 1_000 - 16_666 - 16_667, pacer.getOwedMicroseconds());
+    }
+
+    @Test
+    void the_ticks_of_a_whole_number_of_ticks_per_second_use_exactly_one_second_per_second() {
+        for (int ticksPerSecond : new int[]{SIXTY_TICKS_PER_SECOND, THIRTY_TICKS_PER_SECOND}) {
+            SimulationPacer pacer = new SimulationPacer(TickRate.ofTicksPerSecond(ticksPerSecond));
+            int ran = 0;
+
+            for (long millisecond = 0; millisecond < SECOND_COUNT * SECOND_MILLISECONDS; millisecond++) {
+                ran += pacer.update(1, () -> true);
+            }
+
+            Assertions.assertEquals(SECOND_COUNT * ticksPerSecond, ran, ticksPerSecond + " ticks per second");
+            Assertions.assertEquals(0, pacer.getOwedMicroseconds(), ticksPerSecond + " ticks per second");
+        }
+
+        SimulationPacer lagging = new SimulationPacer(TickRate.ofTicksPerSecond(THIRTY_TICKS_PER_SECOND), THIRTY_TICKS_PER_SECOND);
+
+        lagging.setOwedTimePolicy(OwedTimePolicy.withinLagLimit(SECOND_MILLISECONDS));
+
+        Assertions.assertEquals(THIRTY_TICKS_PER_SECOND, lagging.update(SECOND_MILLISECONDS, () -> true), "one update of a second runs thirty ticks");
+        Assertions.assertEquals(0, lagging.getOwedMicroseconds());
+    }
 
     @Test
     void the_tick_rate_may_change_at_run_time() {
@@ -79,7 +120,8 @@ final class SimulationPacerTest {
         Assertions.assertEquals(1 + (ELAPSED_MILLISECONDS - NOMINAL_MILLISECONDS) / FAST_MILLISECONDS, ran,
                                 "the ticks after the one that changed the speed run at the new tick rate within the same update");
         Assertions.assertEquals(TickRate.ofMilliseconds(FAST_MILLISECONDS), pacer.getTickRate());
-        Assertions.assertEquals((ELAPSED_MILLISECONDS - NOMINAL_MILLISECONDS) % FAST_MILLISECONDS, pacer.getOwedMilliseconds());
+        Assertions.assertEquals(TimeUnit.MILLISECONDS.toMicros((ELAPSED_MILLISECONDS - NOMINAL_MILLISECONDS) % FAST_MILLISECONDS),
+                                pacer.getOwedMicroseconds());
     }
 
     @Test
@@ -107,7 +149,7 @@ final class SimulationPacerTest {
 
         Assertions.assertSame(OwedTimePolicy.ONE_TICK, pacer.getOwedTimePolicy());
         Assertions.assertEquals(0, pacer.update(WAIT_MILLISECONDS, () -> false));
-        Assertions.assertEquals(LIVE_MILLISECONDS, pacer.getOwedMilliseconds());
+        Assertions.assertEquals(TimeUnit.MILLISECONDS.toMicros(LIVE_MILLISECONDS), pacer.getOwedMicroseconds());
         Assertions.assertEquals(1, pacer.update(0, () -> true));
     }
 
@@ -119,12 +161,12 @@ final class SimulationPacerTest {
 
         Assertions.assertEquals(ELAPSED_MILLISECONDS / LIVE_MILLISECONDS, pacer.update(ELAPSED_MILLISECONDS, () -> true));
         Assertions.assertEquals(0, pacer.update(WAIT_MILLISECONDS, () -> false), "a tick waits for a turn");
-        Assertions.assertEquals(ELAPSED_MILLISECONDS % LIVE_MILLISECONDS + WAIT_MILLISECONDS, pacer.getOwedMilliseconds(),
-                                "the time of the tick that could not run stays owed");
+        Assertions.assertEquals(TimeUnit.MILLISECONDS.toMicros(ELAPSED_MILLISECONDS % LIVE_MILLISECONDS + WAIT_MILLISECONDS),
+                                pacer.getOwedMicroseconds(), "the time of the tick that could not run stays owed");
         Assertions.assertEquals(LIVE_TICKS_PER_UPDATE, pacer.update(0, () -> true), "the owed ticks catch up, at most the most per update");
         Assertions.assertEquals(1, pacer.update(0, () -> true));
         Assertions.assertEquals(1, pacer.update(STALL_MILLISECONDS, () -> true), "owed time beyond the lag limit starts again at one tick");
-        Assertions.assertEquals(0, pacer.getOwedMilliseconds());
+        Assertions.assertEquals(0, pacer.getOwedMicroseconds());
         Assertions.assertThrows(IllegalArgumentException.class, () -> OwedTimePolicy.withinLagLimit(-1));
     }
 
@@ -138,7 +180,7 @@ final class SimulationPacerTest {
         Assertions.assertTrue(pacer.isUnpaced());
         Assertions.assertEquals(RUNNABLE_TICKS, pacer.update(0, () -> ++runs[0] <= RUNNABLE_TICKS), "the update stops at a tick that cannot run");
         Assertions.assertEquals(UNPACED_TICKS_PER_UPDATE, pacer.update(0, () -> true));
-        Assertions.assertEquals(0, pacer.getOwedMilliseconds(), "an unpaced pacer gathers no time");
+        Assertions.assertEquals(0, pacer.getOwedMicroseconds(), "an unpaced pacer gathers no time");
 
         pacer.setUnpaced(false);
 
@@ -154,11 +196,11 @@ final class SimulationPacerTest {
 
         Assertions.assertEquals(1, pacer.getMaximumTicksPerUpdate());
         Assertions.assertEquals(1, pacer.update(ELAPSED_MILLISECONDS, () -> true));
-        Assertions.assertEquals(ELAPSED_MILLISECONDS - LIVE_MILLISECONDS, pacer.getOwedMilliseconds());
+        Assertions.assertEquals(TimeUnit.MILLISECONDS.toMicros(ELAPSED_MILLISECONDS - LIVE_MILLISECONDS), pacer.getOwedMicroseconds());
 
         pacer.reset();
 
-        Assertions.assertEquals(0, pacer.getOwedMilliseconds());
+        Assertions.assertEquals(0, pacer.getOwedMicroseconds());
         Assertions.assertEquals(0, pacer.update(LIVE_MILLISECONDS - 1, () -> true));
         Assertions.assertThrows(IllegalArgumentException.class, () -> pacer.setMaximumTicksPerUpdate(0));
     }

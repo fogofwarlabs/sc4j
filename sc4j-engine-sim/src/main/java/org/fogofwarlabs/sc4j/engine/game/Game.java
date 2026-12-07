@@ -191,6 +191,11 @@ public final class Game implements SnapshotSubject {
      * to a pool whose scope comes later than its own pool's ({@link PoolScope}), a machine scope is set for a system that contributes to no state hash
      * ({@link SystemScope#MACHINE}), a pool with a scratch slot is zero-based or a definition refers to a type that is not registered in the
      * content.
+     * <p>
+     * A failure once the attach of the systems began closes every system whose attach was called, a system whose attach failed included, that
+     * implements {@link AutoCloseable}: the systems and the hooks that are systems in reverse attach order, each object once. A failure while
+     * closing one is added to the thrown failure as suppressed, and the others are closed still. A created game closes none of its systems;
+     * its owner releases what they hold.
      *
      * @param definition the definition the mod registered
      * @param setup      the inputs of this game
@@ -201,9 +206,15 @@ public final class Game implements SnapshotSubject {
     public static @NotNull Game create(@NotNull GameDefinition definition, @NotNull GameSetup setup) {
         Game game = new Game(definition, setup);
 
-        game.systems.attach(game);
-        game.hooks.attach(game);
-        game.runInitializers();
+        try {
+            game.systems.attach(game);
+            game.hooks.attach(game);
+            game.runInitializers();
+        } catch (RuntimeException | Error failure) {
+            game.closeAttachedSystems(failure);
+
+            throw failure;
+        }
 
         return game;
     }
@@ -216,6 +227,29 @@ public final class Game implements SnapshotSubject {
         }
 
         return List.of(players);
+    }
+
+    /**
+     * Closes an attached system or hook once if it is a system that implements {@link AutoCloseable}; a failure while closing is added to the
+     * failure of the creation as suppressed.
+     */
+    private static void closeAttachedSystem(@NotNull Object attached, @NotNull List<@NotNull Object> closed, @NotNull Throwable failure) {
+        if (!(attached instanceof GameSystem) || !(attached instanceof AutoCloseable closeable) ||
+            closed.stream().anyMatch(other -> other == attached)) {
+            return;
+        }
+
+        closed.add(attached);
+
+        try {
+            closeable.close();
+        } catch (Exception | Error closeFailure) {
+            if (closeFailure instanceof InterruptedException) {
+                Thread.currentThread().interrupt();
+            }
+
+            failure.addSuppressed(closeFailure);
+        }
     }
 
     /**
@@ -514,6 +548,22 @@ public final class Game implements SnapshotSubject {
 
     private <E extends Entity> void bindReference(@NotNull EntityRefColumn<E> column) {
         column.bind(this.getPool(column.getTarget()));
+    }
+
+    /**
+     * Closes every attached system and every attached hook that is a system that implements {@link AutoCloseable}, in reverse attach order,
+     * each object once; a failure while closing is added to the failure of the creation as suppressed.
+     */
+    private void closeAttachedSystems(@NotNull Throwable failure) {
+        List<Object> closed = new ArrayList<>();
+
+        for (int index = this.hooks.getAttachedCount() - 1; index >= 0; index--) {
+            closeAttachedSystem(this.hooks.get(index), closed, failure);
+        }
+
+        for (int index = this.systems.getAttachedCount() - 1; index >= 0; index--) {
+            closeAttachedSystem(this.systems.get(index), closed, failure);
+        }
     }
 
     /**

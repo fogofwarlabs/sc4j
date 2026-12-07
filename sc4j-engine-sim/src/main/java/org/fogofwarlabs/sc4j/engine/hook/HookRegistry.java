@@ -88,15 +88,7 @@ public final class HookRegistry {
      * @throws IllegalStateException if the point allows at most one hook and has one
      */
     public <H> void addSystem(@NotNull HookPoint<H> point, @NotNull SystemKey<?> key) {
-        this.add(point, context -> {
-            GameSystem system = context.require(key);
-
-            if (!point.getType().isInstance(system)) {
-                throw Exceptions.newIllegalStateException("The system {0} is no hook of {1}.", key, point);
-            }
-
-            return point.getType().cast(system);
-        });
+        this.add(point, new SystemHookFactory<>(point, key));
     }
 
     /**
@@ -109,6 +101,7 @@ public final class HookRegistry {
     public @NotNull HookTable createHooks(@NotNull SystemContext context) {
         HookPoint<?>[] createdPoints = this.points.toArray(new HookPoint<?>[0]);
         Object[] hooks = new Object[createdPoints.length];
+        boolean[] owned = new boolean[createdPoints.length];
 
         for (int index = 0; index < createdPoints.length; index++) {
             Object hook = this.factories.get(index).create(context);
@@ -118,8 +111,39 @@ public final class HookRegistry {
             }
 
             hooks[index] = hook;
+            owned[index] = !(this.factories.get(index) instanceof SystemHookFactory<?>);
         }
 
-        return new HookTable(createdPoints, hooks);
+        return new HookTable(createdPoints, hooks, owned);
+    }
+
+    /**
+     * Gives a system of the game as a hook. The game attaches and closes the system as a system, never as a hook.
+     */
+    private static final class SystemHookFactory<H> implements HookFactory<H> {
+        private final @NotNull HookPoint<H> point;
+        private final @NotNull SystemKey<?> key;
+
+        /**
+         * Creates a {@link SystemHookFactory} instance.
+         *
+         * @param point the point
+         * @param key   the key of the system that is the hook
+         */
+        SystemHookFactory(@NotNull HookPoint<H> point, @NotNull SystemKey<?> key) {
+            this.point = point;
+            this.key   = key;
+        }
+
+        @Override
+        public @NotNull H create(@NotNull SystemContext context) {
+            GameSystem system = context.require(this.key);
+
+            if (!this.point.getType().isInstance(system)) {
+                throw Exceptions.newIllegalStateException("The system {0} is no hook of {1}.", this.key, this.point);
+            }
+
+            return this.point.getType().cast(system);
+        }
     }
 }

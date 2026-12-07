@@ -17,6 +17,10 @@ import org.jetbrains.annotations.NotNull;
  *     <li>A system iterates entities in pool order and its own data by index, never in a hash-dependent order, and uses
  *     no clock and no floating point.</li>
  * </ul>
+ * <p>
+ * A system that holds resources outside the game, such as a script machine, implements {@link AutoCloseable}. When the creation of a game
+ * fails once the attach of its systems began, {@link Game#create} closes every system whose attach was called, the failed one included, in
+ * reverse attach order; a created game closes none of its systems, and its owner releases what they hold.
  */
 public interface GameSystem {
     /**
