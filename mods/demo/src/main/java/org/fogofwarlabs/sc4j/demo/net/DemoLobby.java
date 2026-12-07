@@ -318,6 +318,7 @@ public final class DemoLobby<A> implements Closeable {
     }
 
 
+    private final @NotNull GameLobby<A> lobby;
     private final @NotNull NetworkGame<A> game;
     private final @NotNull DemoGameFactory<A> factory;
     private final @Nullable DemoRoomRules rules;
@@ -326,6 +327,7 @@ public final class DemoLobby<A> implements Closeable {
 
     private DemoLobby(@NotNull GameLobby<A> lobby, @NotNull NetworkClock clock, @NotNull DemoGames games, @NotNull DemoGameFactory<A> factory,
                       @Nullable DemoRoomRules rules) {
+        this.lobby   = lobby;
         this.game    = new NetworkGame<>(lobby, clock, games, factory);
         this.factory = factory;
         this.rules   = rules;
@@ -337,7 +339,7 @@ public final class DemoLobby<A> implements Closeable {
      * @return the engine lobby of the room
      */
     public @NotNull GameLobby<A> getLobby() {
-        return this.game.getLobby();
+        return this.lobby;
     }
 
     /**
@@ -365,7 +367,7 @@ public final class DemoLobby<A> implements Closeable {
      * @return the room's turn rate in turns per second, from its rules ({@link DemoNetworkSettings#DEFAULT_TURN_RATE} before a guest heard the room)
      */
     public int getTurnRate() {
-        RoomState room = this.getLobby().getRoom();
+        RoomState room = this.lobby.getRoom();
 
         return room == null ? DemoNetworkSettings.DEFAULT_TURN_RATE : DemoRoomRules.getTurnRate(room.getRules());
     }
@@ -374,7 +376,7 @@ public final class DemoLobby<A> implements Closeable {
      * @return {@code true} if this machine hosts the room and its game can start ({@link LobbyHost#isReadyToStart()}), {@code false} otherwise
      */
     public boolean isReadyToStart() {
-        return this.getLobby() instanceof LobbyHost<A> host && host.isReadyToStart();
+        return this.lobby instanceof LobbyHost<A> host && host.isReadyToStart();
     }
 
     /**
@@ -487,7 +489,7 @@ public final class DemoLobby<A> implements Closeable {
             throw Exceptions.newIllegalStateException("Only the host sets the session rules.");
         }
 
-        this.getLobby().request(RoomChange.rules(sessionRules));
+        this.lobby.request(RoomChange.rules(sessionRules));
     }
 
     /**

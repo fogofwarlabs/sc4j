@@ -8,13 +8,14 @@ import org.fogofwarlabs.sc4j.engine.command.CommandType;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
 import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
+import org.fogofwarlabs.sc4j.engine.lockstep.DepartureReason;
 import org.fogofwarlabs.sc4j.engine.lockstep.InMemoryLockstepNetwork;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepGameScenario;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.replay.ReplayRecorder;
 import org.fogofwarlabs.sc4j.engine.session.InputMode;
-import org.fogofwarlabs.sc4j.engine.session.SessionLoop;
+import org.fogofwarlabs.sc4j.engine.session.SessionInputsWrapper;
 import org.fogofwarlabs.sc4j.engine.session.SessionRules;
 import org.fogofwarlabs.sc4j.engine.session.SessionStatistics;
 import org.fogofwarlabs.sc4j.engine.simulation.*;
@@ -40,8 +41,8 @@ import java.util.function.LongSupplier;
  * than every tick and with restores checked against the captured state hashes; a delay change never stamps an input before one already sent
  * and fills the ticks it skips with empty inputs; an altered game is reported as a desync by every participant; a participant that leaves is
  * reported at the same tick by every other one; the effects of ticks that run again are skipped as duplicates or cancelled. Sessions on
- * simulations the test created, with a loop of their own around the session's inputs, reach the confirmed hashes and replay of the direct
- * loop, and a loop that hands a tick's inputs over without their prepare or twice is refused; a game that cannot snapshot runs in delay mode
+ * simulations the test created, with a wrapper of their own around the session's inputs, reach the confirmed hashes and replay of unwrapped
+ * inputs, and a wrapper that hands a tick's inputs over without their prepare or twice is refused; a game that cannot snapshot runs in delay mode
  * whatever its policy chooses. The choices and the departures are logged at INFO.
  */
 final class RollbackSessionTest {
@@ -52,7 +53,7 @@ final class RollbackSessionTest {
 
     private static final int ALTER_TICK = 200;
     private static final int LEAVE_TICK = 350;
-    private static final int LEAVE_REASON = 7;
+    private static final @NotNull DepartureReason LEAVE_REASON = DepartureReason.of(7);
 
     private static final int SLOW_PERIOD = 3;
     private static final int ROLLBACK_DELAY = 1;
@@ -123,14 +124,14 @@ final class RollbackSessionTest {
     }
 
     /**
-     * Runs the session's inputs inside a loop of its own: it counts the prepares and hand-overs of every run of a tick and passes the session's
+     * Wraps the session's inputs: it counts the prepares and hand-overs of every run of a tick and passes the session's
      * commands through a queue of its own to the simulation's sink at the command point.
      */
-    private static final class QueueingLoop implements SessionLoop {
+    private static final class QueueingWrapper implements SessionInputsWrapper {
         private int prepareCount;
         private int submitCount;
 
-        private QueueingLoop() {
+        private QueueingWrapper() {
             this.prepareCount = 0;
             this.submitCount  = 0;
         }
@@ -143,14 +144,14 @@ final class RollbackSessionTest {
                 @Override
                 public void prepare(@NotNull Game game, int tick) {
                     sessionInputs.prepare(game, tick);
-                    QueueingLoop.this.prepareCount++;
+                    QueueingWrapper.this.prepareCount++;
                 }
 
                 @Override
                 public void submitInputs(@NotNull Game game, int tick, @NotNull CommandSink sink) {
                     sessionInputs.submitInputs(game, tick, queue);
                     queue.submitInputs(game, tick, sink);
-                    QueueingLoop.this.submitCount++;
+                    QueueingWrapper.this.submitCount++;
                 }
             };
         }
@@ -488,12 +489,12 @@ final class RollbackSessionTest {
     }
 
     @Test
-    void a_wrapping_loop_reaches_the_confirmed_hashes_and_replay_of_the_direct_loop() throws IOException {
+    void wrapped_inputs_reach_the_confirmed_hashes_and_replay_of_unwrapped_inputs() throws IOException {
         int[] delays = {ROLLBACK_DELAY, ROLLBACK_DELAY};
         InputMode[] modes = {InputMode.ROLLBACK, InputMode.ROLLBACK};
-        List<QueueingLoop> loops = List.of(new QueueingLoop(), new QueueingLoop());
+        List<QueueingWrapper> wrappers = List.of(new QueueingWrapper(), new QueueingWrapper());
         List<RollbackGameScenario.Machine> direct = this.createMachines(delays, modes);
-        List<RollbackGameScenario.Machine> wrapped = this.createLoopMachines(delays, modes, loops);
+        List<RollbackGameScenario.Machine> wrapped = this.createWrappedMachines(delays, modes, wrappers);
         List<RollbackGameScenario.Machine> machines = new ArrayList<>(direct);
         List<ReplayRecorder> recorders = new ArrayList<>();
 
@@ -517,17 +518,17 @@ final class RollbackSessionTest {
             Assertions.assertEquals(0, session.getHashExchange().getDesyncMonitor().getMismatchCount(), "machine " + index);
         }
 
-        for (int index = 0; index < loops.size(); index++) {
-            QueueingLoop loop = loops.get(index);
+        for (int index = 0; index < wrappers.size(); index++) {
+            QueueingWrapper wrapper = wrappers.get(index);
 
-            Assertions.assertEquals(loop.prepareCount, loop.submitCount, "every run of a tick prepares and hands over once");
-            Assertions.assertTrue(loop.prepareCount >= wrapped.get(index).getSession().getTick(), "every tick runs through the loop");
+            Assertions.assertEquals(wrapper.prepareCount, wrapper.submitCount, "every run of a tick prepares and hands over once");
+            Assertions.assertTrue(wrapper.prepareCount >= wrapped.get(index).getSession().getTick(), "every tick runs through the wrapper");
         }
 
         RollbackSession predicting = wrapped.getFirst().getSession();
 
         Assertions.assertTrue(predicting.getStatistics().getRollbackCount() > 0);
-        Assertions.assertTrue(loops.getFirst().prepareCount > predicting.getTick(), "the ticks that run again run through the loop");
+        Assertions.assertTrue(wrappers.getFirst().prepareCount > predicting.getTick(), "the ticks that run again run through the wrapper");
         this.assertSameReplays(recorders);
     }
 
@@ -543,7 +544,7 @@ final class RollbackSessionTest {
             for (int index = 0; index < peers.size(); index++) {
                 LockstepPeer peer = peers.get(index);
 
-                machines.add(this.scenario.createMachine(peer, network.getTransport(peer), this.createUnsnapshotSimulation(), SessionLoop.DIRECT,
+                machines.add(this.scenario.createMachine(peer, network.getTransport(peer), this.createUnsnapshotSimulation(), SessionInputsWrapper.NONE,
                                                          RollbackGameScenario.RULES,
                                                          RollbackGameScenario.createFixedPolicy(delays[index], InputMode.ROLLBACK),
                                                          orderTicks[index]));
@@ -579,12 +580,12 @@ final class RollbackSessionTest {
         DelayPolicy policy = RollbackGameScenario.createFixedPolicy(ROLLBACK_DELAY, InputMode.ROLLBACK);
 
         Assertions.assertThrows(IllegalArgumentException.class,
-                                () -> this.scenario.createMachine(peer, network.getTransport(peer), simulation, SessionLoop.DIRECT, rules, policy));
+                                () -> this.scenario.createMachine(peer, network.getTransport(peer), simulation, SessionInputsWrapper.NONE, rules, policy));
     }
 
     @Test
     void submit_inputs_should_refuse_a_hand_over_without_its_prepare_or_a_second_one() throws IOException {
-        SessionLoop unprepared = sessionInputs -> new TickInputs() {
+        SessionInputsWrapper unprepared = sessionInputs -> new TickInputs() {
             @Override
             public void prepare(@NotNull Game game, int tick) {
             }
@@ -594,7 +595,7 @@ final class RollbackSessionTest {
                 sessionInputs.submitInputs(game, tick, sink);
             }
         };
-        SessionLoop twice = sessionInputs -> new TickInputs() {
+        SessionInputsWrapper twice = sessionInputs -> new TickInputs() {
             @Override
             public void prepare(@NotNull Game game, int tick) {
                 sessionInputs.prepare(game, tick);
@@ -607,8 +608,8 @@ final class RollbackSessionTest {
             }
         };
 
-        this.assertLoopRefused(unprepared);
-        this.assertLoopRefused(twice);
+        this.assertWrapperRefused(unprepared);
+        this.assertWrapperRefused(twice);
     }
 
     @Test
@@ -657,10 +658,10 @@ final class RollbackSessionTest {
     }
 
     /**
-     * Creates machines whose sessions run on simulations created before them, each with its loop around the session's inputs.
+     * Creates machines whose sessions run on simulations created before them, each with its wrapper around the session's inputs.
      */
-    private @NotNull List<RollbackGameScenario.@NotNull Machine> createLoopMachines(int @NotNull [] delays, @NotNull InputMode @NotNull [] modes,
-                                                                                    @NotNull List<@NotNull QueueingLoop> loops) throws IOException {
+    private @NotNull List<RollbackGameScenario.@NotNull Machine> createWrappedMachines(int @NotNull [] delays, @NotNull InputMode @NotNull [] modes,
+                                                                                       @NotNull List<@NotNull QueueingWrapper> wrappers) throws IOException {
         List<LockstepPeer> peers = new ArrayList<>();
 
         for (int index = 0; index < delays.length; index++) {
@@ -675,7 +676,7 @@ final class RollbackSessionTest {
         for (int index = 0; index < peers.size(); index++) {
             LockstepPeer peer = peers.get(index);
             Simulation simulation = new Simulation(lockstep.createGame(lockstep.createSetup(LockstepGameScenario.SEED)));
-            RollbackGameScenario.Machine machine = this.scenario.createMachine(peer, network.getTransport(peer), simulation, loops.get(index),
+            RollbackGameScenario.Machine machine = this.scenario.createMachine(peer, network.getTransport(peer), simulation, wrappers.get(index),
                                                                                RollbackGameScenario.RULES,
                                                                                RollbackGameScenario.createFixedPolicy(delays[index], modes[index]),
                                                                                orderTicks[index % orderTicks.length]);
@@ -699,14 +700,14 @@ final class RollbackSessionTest {
     }
 
     /**
-     * Runs a machine alone whose session runs inside a loop and checks that its first tick fails on the hand-over of its inputs.
+     * Runs a machine alone whose session's inputs are wrapped and checks that its first tick fails on the hand-over of its inputs.
      */
-    private void assertLoopRefused(@NotNull SessionLoop loop) throws IOException {
+    private void assertWrapperRefused(@NotNull SessionInputsWrapper wrapper) throws IOException {
         LockstepPeer peer = new LockstepPeer(0);
         InMemoryLockstepNetwork network = new InMemoryLockstepNetwork(List.of(peer));
         LockstepGameScenario lockstep = this.scenario.getLockstep();
         Simulation simulation = new Simulation(lockstep.createGame(lockstep.createSetup(LockstepGameScenario.SEED)));
-        RollbackGameScenario.Machine machine = this.scenario.createMachine(peer, network.getTransport(peer), simulation, loop,
+        RollbackGameScenario.Machine machine = this.scenario.createMachine(peer, network.getTransport(peer), simulation, wrapper,
                                                                            RollbackGameScenario.RULES,
                                                                            RollbackGameScenario.createFixedPolicy(ROLLBACK_DELAY, InputMode.DELAY));
         IllegalStateException refused = Assertions.assertThrows(IllegalStateException.class, () -> {

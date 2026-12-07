@@ -20,7 +20,7 @@ import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.replay.EngineReplayFormat;
 import org.fogofwarlabs.sc4j.engine.rollback.*;
 import org.fogofwarlabs.sc4j.engine.session.InputMode;
-import org.fogofwarlabs.sc4j.engine.session.SessionLoop;
+import org.fogofwarlabs.sc4j.engine.session.SessionInputsWrapper;
 import org.fogofwarlabs.sc4j.engine.session.SessionRoster;
 import org.fogofwarlabs.sc4j.engine.session.SessionRules;
 import org.fogofwarlabs.sc4j.engine.simulation.LocalInputs;
@@ -39,12 +39,12 @@ import java.util.concurrent.TimeUnit;
 
 /**
  * Tests the demo's two-player tick-stamped network game on simulations the game created: each machine runs a setup tick and adds its tick
- * listener before the rollback session takes the simulation, and a loop of the game's own passes the session's commands to the game through a
+ * listener before the rollback session takes the simulation, and a wrapper of the game's own passes the session's commands to the game through a
  * queue of its own. In delay mode and in rollback mode, with the second machine running slower, both machines run the same state hash after
  * every tick, record the same replay, which plays back to the same state hashes, and detect no desync; the listeners added before the session
  * hear its ticks.
  */
-final class DemoSessionLoopTest {
+final class DemoInputsWrapperTest {
     private static final long SEED = 20261206L;
     private static final int CHECKPOINT_INTERVAL = 100;
     private static final int PERSON_COUNT = 2;
@@ -58,13 +58,13 @@ final class DemoSessionLoopTest {
     private static final long WAIT_SECONDS = 120L;
 
     /**
-     * Runs the session's inputs inside the game's own loop: the session prepares first, and at the command point its commands pass through a
-     * queue of the loop to the game. It counts the runs of the ticks.
+     * Wraps the session's inputs in the game's own: the session prepares first, and at the command point its commands pass through a queue of
+     * the wrapper to the game. It counts the runs of the ticks.
      */
-    private static final class QueueingLoop implements SessionLoop {
+    private static final class QueueingWrapper implements SessionInputsWrapper {
         private int runCount;
 
-        private QueueingLoop() {
+        private QueueingWrapper() {
             this.runCount = 0;
         }
 
@@ -76,7 +76,7 @@ final class DemoSessionLoopTest {
                 @Override
                 public void prepare(@NotNull Game game, int tick) {
                     sessionInputs.prepare(game, tick);
-                    QueueingLoop.this.runCount++;
+                    QueueingWrapper.this.runCount++;
                 }
 
                 @Override
@@ -90,7 +90,7 @@ final class DemoSessionLoopTest {
 
     /**
      * Holds one machine of a game in this JVM: its person's player, the simulation the game created with its listener and setup tick, the
-     * session on it with the game's loop, the recording, the state hash after the latest run of every tick and the setup ticks the listener
+     * session on it with the game's wrapper, the recording, the state hash after the latest run of every tick and the setup ticks the listener
      * heard.
      */
     private static final class Machine implements TickListener {
@@ -98,7 +98,7 @@ final class DemoSessionLoopTest {
         private final @NotNull Player person;
 
         private final @NotNull Simulation simulation;
-        private final @NotNull QueueingLoop loop;
+        private final @NotNull QueueingWrapper wrapper;
         private final @NotNull RollbackSession session;
         private final @NotNull GameRecording recording;
 
@@ -116,7 +116,7 @@ final class DemoSessionLoopTest {
             this.person = peerPlayers.get(peer.getNumber());
 
             this.simulation = new Simulation(game);
-            this.loop       = new QueueingLoop();
+            this.wrapper    = new QueueingWrapper();
 
             this.tickHashes = new ArrayList<>();
 
@@ -126,7 +126,7 @@ final class DemoSessionLoopTest {
             this.simulation.addTickListener(this);
             this.simulation.setupTick();
 
-            this.session   = new RollbackSession(this.simulation, this.loop, transports.getTransport(peer), orders.getCommands(),
+            this.session   = new RollbackSession(this.simulation, this.wrapper, transports.getTransport(peer), orders.getCommands(),
                                                  SessionRoster.of(peers, peerPlayers, peer), SessionRules.TICK_STAMPED_DEFAULTS, policy,
                                                  InputPrediction.NO_COMMANDS, null, null);
             this.recording = format.createRecording(RecordingStart.of(game), CHECKPOINT_INTERVAL);
@@ -195,7 +195,7 @@ final class DemoSessionLoopTest {
             Machine first = machines.getFirst();
 
             Assertions.assertTrue(first.session.getStatistics().getRollbackCount() > 0, "the faster machine rolls back");
-            Assertions.assertTrue(first.loop.runCount > TICK_COUNT, "the ticks that run again run through the game's loop");
+            Assertions.assertTrue(first.wrapper.runCount > TICK_COUNT, "the ticks that run again run through the game's wrapper");
         }
     }
 

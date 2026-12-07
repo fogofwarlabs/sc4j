@@ -14,6 +14,7 @@ import org.fogofwarlabs.sc4j.engine.rollback.DelayPolicy;
 import org.fogofwarlabs.sc4j.engine.rollback.InputPrediction;
 import org.fogofwarlabs.sc4j.engine.rollback.RollbackSession;
 import org.fogofwarlabs.sc4j.engine.session.*;
+import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.engine.timeline.Timeline;
 import org.fogofwarlabs.sc4j.net.*;
 import org.jetbrains.annotations.NotNull;
@@ -29,6 +30,10 @@ import java.util.List;
  * transport on the network's game port, with a {@link RedundantDelivery} for a tick-stamped game and a {@link ResendDelivery} otherwise, its
  * datagrams tagged with the room key if there is one) and the network session the rules name ({@link #createNetworkSession}); the mod creates
  * the game from the setup.
+ * <p>
+ * The engine's lobbies ({@link LobbyHost}, {@link LobbyGuest}) create the start; a game's own lobby ({@link GameStartSource}) creates it with
+ * the public constructor, with its room described in the engine's room model ({@link RoomState} with its {@link RoomMember}s and
+ * {@link RoomSlot}s), from which the start names the participants' players and names.
  *
  * @param <A> the type of the network's addresses
  */
@@ -52,11 +57,16 @@ public final class NetworkGameStart<A> {
      * @param setup     the game setup
      * @param room      the room as it started
      * @param routes    the participants' addresses on the network in the members' order; copied
-     * @param localPeer the local participant
+     * @param localPeer the local participant, one of the routes' participants
+     * @throws IllegalArgumentException if the local participant has no route
      */
-    NetworkGameStart(int sessionId, byte @Nullable [] roomKey,
-                     @NotNull SessionRules rules, @NotNull GameSetup setup, @NotNull RoomState room,
-                     @NotNull List<@NotNull PeerRoute<A>> routes, @NotNull LockstepPeer localPeer) {
+    public NetworkGameStart(int sessionId, byte @Nullable [] roomKey,
+                            @NotNull SessionRules rules, @NotNull GameSetup setup, @NotNull RoomState room,
+                            @NotNull List<@NotNull PeerRoute<A>> routes, @NotNull LockstepPeer localPeer) {
+        if (routes.stream().noneMatch(route -> route.getPeer() == localPeer)) {
+            throw Exceptions.newIllegalArgumentException("The local participant {0} has no route among {1}.", localPeer, routes);
+        }
+
         this.sessionId = sessionId;
         this.roomKey   = roomKey;
 
@@ -238,17 +248,19 @@ public final class NetworkGameStart<A> {
     }
 
     /**
-     * Creates this machine's turn-based session of the game, bound to the game ({@link #createRoster}).
+     * Creates this machine's turn-based session of the game over this machine's simulation, bound to the game ({@link #createRoster}).
      *
-     * @param game              this machine's game, created from the setup
+     * @param simulation        the simulation of this machine's game, created from the setup without inputs ({@link Simulation#Simulation(Game)})
+     * @param wrapper           the wrapper of the session's inputs into the inputs the simulation runs, {@link SessionInputsWrapper#NONE} to run them as they are
      * @param transport         this machine's transport ({@link #createTransport})
      * @param commands          the command types of the game by id
      * @param desyncListener    the receiver of detected desyncs, or {@code null} to only count them
      * @param departureListener the receiver of the transport's departures, or {@code null} to only keep them
      * @return the created {@link LockstepSession} instance
-     * @throws IllegalStateException if the game is tick-stamped
+     * @throws IllegalStateException if the game is tick-stamped, or the simulation is bound to its inputs already or ran a regular tick
      */
-    public @NotNull LockstepSession createSession(@NotNull Game game, @NotNull LockstepTransport transport,
+    public @NotNull LockstepSession createSession(@NotNull Simulation simulation, @NotNull SessionInputsWrapper wrapper,
+                                                  @NotNull LockstepTransport transport,
                                                   @NotNull CommandRegistry<? extends CommandType<?>> commands,
                                                   @Nullable DesyncListener desyncListener, @Nullable PeerDepartureListener departureListener) {
         TurnSchedule schedule = this.rules.getTurnSchedule();
@@ -257,13 +269,16 @@ public final class NetworkGameStart<A> {
             throw Exceptions.newIllegalStateException("The game is tick-stamped, not turn-based.");
         }
 
-        return new LockstepSession(game, transport, commands, this.createRoster(game), schedule, desyncListener, departureListener);
+        return new LockstepSession(simulation, wrapper, transport, commands, this.createRoster(simulation.getGame()), schedule, desyncListener,
+                                   departureListener);
     }
 
     /**
-     * Creates this machine's tick-stamped session of the game under the start's rules, bound to the game ({@link #createRoster}).
+     * Creates this machine's tick-stamped session of the game under the start's rules over this machine's simulation, bound to the game
+     * ({@link #createRoster}).
      *
-     * @param game              this machine's game, created from the setup
+     * @param simulation        the simulation of this machine's game, created from the setup without inputs ({@link Simulation#Simulation(Game)})
+     * @param wrapper           the wrapper of the session's inputs into the inputs the simulation runs, {@link SessionInputsWrapper#NONE} to run them as they are
      * @param transport         this machine's transport ({@link #createTransport}), with a {@link RedundantDelivery}
      * @param commands          the command types of the game by id
      * @param policy            the choice of the local delay and mode
@@ -272,10 +287,11 @@ public final class NetworkGameStart<A> {
      * @param desyncListener    the receiver of detected desyncs, or {@code null} to only count them
      * @param departureListener the receiver of the transport's departures, or {@code null} to only keep them
      * @return the created {@link RollbackSession} instance
-     * @throws IllegalStateException    if the game is turn-based
+     * @throws IllegalStateException    if the game is turn-based, or the simulation is bound to its inputs already or ran a regular tick
      * @throws IllegalArgumentException if the snapshot interval is below {@code 1}
      */
-    public @NotNull RollbackSession createRollbackSession(@NotNull Game game, @NotNull TickInputTransport transport,
+    public @NotNull RollbackSession createRollbackSession(@NotNull Simulation simulation, @NotNull SessionInputsWrapper wrapper,
+                                                          @NotNull TickInputTransport transport,
                                                           @NotNull CommandRegistry<? extends CommandType<?>> commands,
                                                           @NotNull DelayPolicy policy, @NotNull InputPrediction prediction, int snapshotInterval,
                                                           @Nullable DesyncListener desyncListener, @Nullable PeerDepartureListener departureListener) {
@@ -283,8 +299,8 @@ public final class NetworkGameStart<A> {
             throw Exceptions.newIllegalStateException("The game is turn-based, not tick-stamped.");
         }
 
-        RollbackSession session = new RollbackSession(game, transport, commands, this.createRoster(game), this.rules, policy, prediction,
-                                                      desyncListener, departureListener);
+        RollbackSession session = new RollbackSession(simulation, wrapper, transport, commands, this.createRoster(simulation.getGame()), this.rules,
+                                                      policy, prediction, desyncListener, departureListener);
 
         session.setSnapshotInterval(snapshotInterval);
 
@@ -292,10 +308,11 @@ public final class NetworkGameStart<A> {
     }
 
     /**
-     * Creates this machine's session of the game as the rules name it: a tick-stamped {@link RollbackSession} with the given policy, prediction
-     * and snapshot interval, or a turn-based {@link LockstepSession}, which takes none of them.
+     * Creates this machine's session of the game over this machine's simulation as the rules name it: a tick-stamped {@link RollbackSession}
+     * with the given policy, prediction and snapshot interval, or a turn-based {@link LockstepSession}, which takes none of them.
      *
-     * @param game              this machine's game, created from the setup
+     * @param simulation        the simulation of this machine's game, created from the setup without inputs ({@link Simulation#Simulation(Game)})
+     * @param wrapper           the wrapper of the session's inputs into the inputs the simulation runs, {@link SessionInputsWrapper#NONE} to run them as they are
      * @param transport         this machine's transport ({@link #createTransport})
      * @param commands          the command types of the game by id
      * @param policy            the choice of the local delay and mode of a tick-stamped session, such as an {@link AdaptiveDelayPolicy}
@@ -304,15 +321,17 @@ public final class NetworkGameStart<A> {
      * @param desyncListener    the receiver of detected desyncs, or {@code null} to only count them
      * @param departureListener the receiver of the transport's departures, or {@code null} to only keep them
      * @return the created session
+     * @throws IllegalStateException    if the simulation is bound to its inputs already or ran a regular tick
      * @throws IllegalArgumentException if the game is tick-stamped and the snapshot interval is below {@code 1}
      */
-    public @NotNull NetworkSession createNetworkSession(@NotNull Game game, @NotNull TickInputTransport transport,
+    public @NotNull NetworkSession createNetworkSession(@NotNull Simulation simulation, @NotNull SessionInputsWrapper wrapper,
+                                                        @NotNull TickInputTransport transport,
                                                         @NotNull CommandRegistry<? extends CommandType<?>> commands,
                                                         @NotNull DelayPolicy policy, @NotNull InputPrediction prediction, int snapshotInterval,
                                                         @Nullable DesyncListener desyncListener, @Nullable PeerDepartureListener departureListener) {
         return switch (this.rules.getKind()) {
-            case TURN_BASED -> this.createSession(game, transport, commands, desyncListener, departureListener);
-            case TICK_STAMPED -> this.createRollbackSession(game, transport, commands, policy, prediction, snapshotInterval,
+            case TURN_BASED -> this.createSession(simulation, wrapper, transport, commands, desyncListener, departureListener);
+            case TICK_STAMPED -> this.createRollbackSession(simulation, wrapper, transport, commands, policy, prediction, snapshotInterval,
                                                             desyncListener, departureListener);
         };
     }

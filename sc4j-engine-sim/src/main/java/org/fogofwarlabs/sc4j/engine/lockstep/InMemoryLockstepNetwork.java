@@ -172,11 +172,11 @@ public final class InMemoryLockstepNetwork {
         }
 
         /**
-         * @return the waiting state of the all-turns barrier (the awaited and overdue participants and since when)
+         * @return the waiting state of the all-turns barrier (the awaited and overdue participants, their connection states and the countdown)
          */
         @Override
-        public @NotNull WaitingPeers getWaitingPeers() {
-            return this.barrier.getWaitingPeers();
+        public @NotNull WaitingPeers getWaitingState() {
+            return this.barrier.getWaitingState();
         }
 
         /**
@@ -247,10 +247,10 @@ public final class InMemoryLockstepNetwork {
          * Leaves the session: the other participants take the local participant's departure ({@link #takeDepartures()}) once they received
          * every turn sent before it.
          *
-         * @param reason the departure reason, the session's own code
+         * @param reason the departure reason
          */
         @Override
-        public void leave(int reason) {
+        public void leave(@NotNull DepartureReason reason) {
             if (this.left) {
                 return;
             }

@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.demo.net;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.demo.rules.DemoRules;
 import org.fogofwarlabs.sc4j.engine.lockstep.TurnSchedule;
 import org.fogofwarlabs.sc4j.engine.net.transport.TransportTimeouts;
 import org.fogofwarlabs.sc4j.engine.timeline.Timeline;
@@ -28,18 +29,20 @@ public final class DemoNetworkSettings {
      */
     public static final @NotNull String LOOPBACK = "127.0.0.1";
 
+    private static final int MILLISECONDS_PER_SECOND = 1000;
+
     /**
-     * The ticks of one second at speed 1, as the turn rates count them.
+     * The ticks of one second at speed 1 of the demo's tick rate, as the turn rates count them.
      */
-    public static final int TICKS_PER_SECOND = 24;
+    public static final int TICKS_PER_SECOND = MILLISECONDS_PER_SECOND / DemoRules.TICK_MILLISECONDS;
     /**
      * The turn rates a host chooses from, in turns per second; each divides {@value #TICKS_PER_SECOND}.
      */
-    public static final @NotNull List<@NotNull Integer> TURN_RATES = List.of(8, 12, 24);
+    public static final @NotNull List<@NotNull Integer> TURN_RATES = List.of(5, 10, 20);
     /**
      * The turn rate of a room whose host chose none, in turns per second.
      */
-    public static final int DEFAULT_TURN_RATE = 12;
+    public static final int DEFAULT_TURN_RATE = 10;
     /**
      * The turns a local command travels before it runs.
      */

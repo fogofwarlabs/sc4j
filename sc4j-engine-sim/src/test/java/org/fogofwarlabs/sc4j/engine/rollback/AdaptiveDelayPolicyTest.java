@@ -17,8 +17,12 @@ import java.util.EnumSet;
  * rate changed, between its evaluation ticks, and that it counts the longer re-simulation of a longer snapshot interval.
  */
 final class AdaptiveDelayPolicyTest {
-    private static final @NotNull TickRate NOMINAL_RATE = TickRate.ofMilliseconds(42);
-    private static final @NotNull TickRate SLOW_RATE = TickRate.ofMilliseconds(84);
+    private static final @NotNull TickRate NOMINAL_RATE = TickRate.ofMilliseconds(50);
+    private static final @NotNull TickRate SLOW_RATE = TickRate.ofMilliseconds(100);
+    /**
+     * The first evaluation tick at the nominal rate: {@link AdaptiveDelayPolicy#EVALUATION_MILLIS} in ticks of 50 ms.
+     */
+    private static final int EVALUATION_TICK = 40;
 
     private static final long ROUND_TRIP_MILLIS = 168;
     private static final int INITIAL_DELAY = 2;
@@ -38,7 +42,7 @@ final class AdaptiveDelayPolicyTest {
                                                       SessionRules.DEFAULT_MAXIMUM_ROLLBACK_TICKS, SessionRules.DEFAULT_HASH_INTERVAL);
         DelayChoice choice = new DelayChoice(INITIAL_DELAY, InputMode.DELAY);
         DelayContext context = new DelayContext(rules, new Timeline(createGame()).getCosts(), NOMINAL_RATE, choice);
-        int tick = AdaptiveDelayPolicy.EVALUATION_INTERVAL;
+        int tick = EVALUATION_TICK;
 
         context.update(tick - 1, NOMINAL_RATE, ROUND_TRIP_MILLIS, choice);
 
@@ -72,7 +76,7 @@ final class AdaptiveDelayPolicyTest {
         SessionRules rules = SessionRules.tickStamped(SessionRules.DEFAULT_MAXIMUM_DELAY, EnumSet.allOf(InputMode.class),
                                                       SessionRules.DEFAULT_MAXIMUM_ROLLBACK_TICKS, SessionRules.DEFAULT_HASH_INTERVAL);
 
-        // A tick of 42 ms affords 21 ms; one predicted tick costs 8 ms with a snapshot before every tick, 18.5 ms every 4 ticks, 26.3 ms every 6.
+        // A tick of 50 ms affords 25 ms; one predicted tick costs 8 ms with a snapshot before every tick, 18.5 ms every 4 ticks, 26.3 ms every 6.
         Assertions.assertSame(InputMode.ROLLBACK, chooseMode(policy, rules, Timeline.DEFAULT_SNAPSHOT_INTERVAL));
         Assertions.assertSame(InputMode.ROLLBACK, chooseMode(policy, rules, AFFORDABLE_SNAPSHOT_INTERVAL));
         Assertions.assertSame(InputMode.DELAY, chooseMode(policy, rules, UNAFFORDABLE_SNAPSHOT_INTERVAL));
@@ -87,7 +91,7 @@ final class AdaptiveDelayPolicyTest {
         TimelineCosts costs = TimelineCostsScenario.createCosts(snapshotInterval, CAPTURE_NANOS, RESTORE_NANOS, SIMULATION_NANOS);
         DelayContext context = new DelayContext(rules, costs, NOMINAL_RATE, initial);
 
-        context.update(AdaptiveDelayPolicy.EVALUATION_INTERVAL, NOMINAL_RATE, ROUND_TRIP_MILLIS, initial);
+        context.update(EVALUATION_TICK, NOMINAL_RATE, ROUND_TRIP_MILLIS, initial);
 
         return policy.choose(context).getMode();
     }

@@ -14,7 +14,9 @@ import org.fogofwarlabs.sc4j.engine.map.MapTestResources;
 import org.fogofwarlabs.sc4j.engine.map.storage.MapFolders;
 import org.fogofwarlabs.sc4j.engine.net.transport.DatagramLockstepTransport;
 import org.fogofwarlabs.sc4j.engine.net.transport.TransportTimeouts;
+import org.fogofwarlabs.sc4j.engine.session.SessionInputsWrapper;
 import org.fogofwarlabs.sc4j.engine.session.SessionRules;
+import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.net.*;
 import org.fogofwarlabs.sc4j.net.discovery.*;
 import org.fogofwarlabs.sc4j.net.reliable.ReliableStream;
@@ -37,16 +39,16 @@ import java.util.function.Predicate;
 import java.util.stream.Stream;
 
 /**
- * Tests the engine's room lobby on in-memory local networks with a manual clock: a guest without the room's map receives it over the transfer
- * port (larger than one lobby message), the host starts once every member is ready with the setup its rules build, and the sessions over the
- * networks reach the same state hash every tick as the in-memory reference; guests take slots, observe and choose factions, the host gives a
- * slot to a computer player and sets an option, and a guest's host change is ignored; a guest of another mod version, with a wrong password,
- * of a full room or of a started room is refused with the reason and the host's identity; chat lines reach every member and a kicked guest
- * leaves with the reason; a guest that cannot reach an earlier guest leaves the room and the host does not start; a guest whose host does not
- * answer closes its lobby; a room with more slots than a room message counts does not open; a room a directory refuses stays unpublished, and
- * a published room refuses a change its listing does not take and keeps its last listed description when a join does not fit the listing,
- * while its members still get ready; the host swaps what holds two slots and applies the changes its rules resolve a request into; every
- * member sees the map progress of a guest that receives the map.
+ * Tests the engine's room lobby on in-memory local networks with a manual clock: a guest without the room's map receives it over the transfer port
+ * (larger than one lobby message), the host starts once every member is ready with the setup its rules build, a start built outside a lobby needs a
+ * route of its local participant, and the sessions over the networks reach the same state hash every tick as the in-memory reference; guests take
+ * slots, observe and choose factions, the host gives a slot to a computer player and sets an option, and a guest's host change is ignored; a guest of
+ * another mod version, with a wrong password, of a full room or of a started room is refused with the reason and the host's identity; chat lines
+ * reach every member and a kicked guest leaves with the reason; a guest that cannot reach an earlier guest leaves the room and the host does not
+ * start; a guest whose host does not answer closes its lobby; a room with more slots than a room message counts does not open; a room a directory
+ * refuses stays unpublished, and a published room refuses a change its listing does not take and keeps its last listed description when a join does
+ * not fit the listing, while its members still get ready; the host swaps what holds two slots and applies the changes its rules resolve a request
+ * into; every member sees the map progress of a guest that receives the map.
  */
 final class LobbyTest {
     private static final int DIGEST_LENGTH = 32;
@@ -459,6 +461,16 @@ final class LobbyTest {
         Assertions.assertSame(recordedGame.getPlayer(SCOUT_SLOT), recordingStart.getMembers().getFirst().findPlayer());
         Assertions.assertTrue(recordingStart.getMembers().get(1).isObserver());
         Assertions.assertSame(guestStart.getRules(), recordingStart.findRules());
+
+        NetworkGameStart<InetSocketAddress> rebuilt = new NetworkGameStart<>(guestStart.getSessionId(), null, guestStart.getRules(),
+                                                                             guestStart.getSetup(), guestStart.getRoom(), guestStart.getRoutes(),
+                                                                             guestStart.getLocalPeer());
+        LockstepPeer unrouted = new LockstepPeer(guestStart.getRoutes().size());
+
+        Assertions.assertFalse(rebuilt.isAuthenticatedByRoomKey(), "a start built without a room key leaves the datagrams to the network");
+        Assertions.assertThrows(IllegalArgumentException.class,
+                                () -> new NetworkGameStart<>(guestStart.getSessionId(), null, guestStart.getRules(), guestStart.getSetup(),
+                                                             guestStart.getRoom(), guestStart.getRoutes(), unrouted));
 
         DatagramLockstepTransport<InetSocketAddress> hostTransport = hostStart.createTransport(host.getNetwork(), this.clock, TIMEOUTS);
         DatagramLockstepTransport<InetSocketAddress> guestTransport = guestStart.createTransport(guest.getNetwork(), this.clock, TIMEOUTS);
@@ -947,9 +959,11 @@ final class LobbyTest {
     private @NotNull LockstepGameScenario.Machine createMachine(@NotNull NetworkGameStart<InetSocketAddress> start,
                                                                 @NotNull DatagramLockstepTransport<InetSocketAddress> transport,
                                                                 int orderTick) throws IOException {
-        Game game = this.scenario.createGame(start.getSetup());
+        Simulation simulation = new Simulation(this.scenario.createGame(start.getSetup()));
 
-        return this.scenario.createMachine(game, listener -> start.createSession(game, transport, this.scenario.getCommands(), null, listener),
+        return this.scenario.createMachine(simulation.getGame(),
+                                           listener -> start.createSession(simulation, SessionInputsWrapper.NONE, transport, this.scenario.getCommands(),
+                                                                           null, listener),
                                            orderTick);
     }
 

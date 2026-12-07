@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.net.transport;
 
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
+import org.fogofwarlabs.sc4j.engine.lockstep.DepartureReason;
 import org.fogofwarlabs.sc4j.engine.lockstep.InMemoryLockstepNetwork;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer;
 import org.fogofwarlabs.sc4j.engine.replay.ReplayRecorder;
@@ -59,7 +60,7 @@ final class RollbackGameTest {
     private static final int THREE_PEERS = 3;
 
     private static final int LEAVE_TICK = 220;
-    private static final int LEAVE_REASON = 7;
+    private static final @NotNull DepartureReason LEAVE_REASON = DepartureReason.of(7);
     private static final int SILENT_TICK = 180;
 
     private final @NotNull RollbackGameScenario scenario;

@@ -49,24 +49,24 @@ public final class GameSession {
     private final @Nullable Player localPlayer;
     private final @Nullable CommandSink commandSink;
 
-    private final @Nullable NetworkSession networkSession;
+    private final @Nullable SessionStatus networkStatus;
 
     /**
      * Creates a {@link GameSession} instance. The {@link SessionFactory} creates sessions.
      *
-     * @param kind           where the session's commands come from
-     * @param driver         the driver of the game's simulation
-     * @param commands       the command types of the game by id
-     * @param localPlayer    the player of the person at this machine, or {@code null} for a session without local player
-     * @param commandSink    the sink of the local player's commands, or {@code null} for a session without local player
-     * @param networkSession the network session of a network game, or {@code null} for a session without one
+     * @param kind          where the session's commands come from
+     * @param driver        the driver of the game's simulation
+     * @param commands      the command types of the game by id
+     * @param localPlayer   the player of the person at this machine, or {@code null} for a session without local player
+     * @param commandSink   the sink of the local player's commands, or {@code null} for a session without local player
+     * @param networkStatus the status of the network session of a network game, or {@code null} for a session without one
      */
     GameSession(@NotNull Kind kind,
                 @NotNull SimulationDriver driver,
                 @NotNull CommandRegistry<? extends CommandType<?>> commands,
                 @Nullable Player localPlayer,
                 @Nullable CommandSink commandSink,
-                @Nullable NetworkSession networkSession) {
+                @Nullable SessionStatus networkStatus) {
         this.kind = kind;
 
         this.driver   = driver;
@@ -75,7 +75,7 @@ public final class GameSession {
         this.localPlayer = localPlayer;
         this.commandSink = commandSink;
 
-        this.networkSession = networkSession;
+        this.networkStatus = networkStatus;
     }
 
     /**
@@ -128,10 +128,10 @@ public final class GameSession {
     }
 
     /**
-     * @return the network session of a network game (its waiting state and departures), or {@code null} for a session without one
+     * @return the status of the network session of a network game (its participants, waiting state and departures), or {@code null} for a session without one
      */
-    public @Nullable NetworkSession getNetworkSession() {
-        return this.networkSession;
+    public @Nullable SessionStatus getNetworkStatus() {
+        return this.networkStatus;
     }
 
 

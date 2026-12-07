@@ -50,9 +50,11 @@ public interface LockstepTransport {
     }
 
     /**
-     * @return the waiting state of the all-turns barrier (the awaited and overdue participants and since when), or {@code null} if the transport never drops one
+     * Returns the waiting state of the all-turns barrier: the awaited and overdue participants, their connection states and the countdown.
+     *
+     * @return the waiting state, or {@code null} if the transport never drops a participant
      */
-    default @Nullable WaitingPeers getWaitingPeers() {
+    default @Nullable WaitingState getWaitingState() {
         return null;
     }
 
@@ -67,19 +69,19 @@ public interface LockstepTransport {
      * Leaves the session: the other participants take the local participant's departure ({@link #takeDepartures()}) once they received every
      * turn sent before it. A transport without departures ignores it.
      *
-     * @param reason the departure reason, the session's own code
+     * @param reason the departure reason
      */
-    default void leave(int reason) {
+    default void leave(@NotNull DepartureReason reason) {
     }
 
     /**
      * Drops the overdue participants on a person's request. A transport without waiting state ignores it.
      *
-     * @implSpec Requests the drop of every overdue participant of the waiting state ({@link WaitingPeers#requestDrop}); the transport drops
+     * @implSpec Requests the drop of every overdue participant of the waiting state ({@link WaitingState#requestDrop}); the transport drops
      *         them at its next receive.
      */
     default void dropWaitingPeers() {
-        WaitingPeers waiting = this.getWaitingPeers();
+        WaitingState waiting = this.getWaitingState();
 
         if (waiting == null) {
             return;

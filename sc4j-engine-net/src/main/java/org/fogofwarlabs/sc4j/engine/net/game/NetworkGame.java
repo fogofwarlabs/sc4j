@@ -6,9 +6,11 @@ import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameSource;
 import org.fogofwarlabs.sc4j.engine.lockstep.DepartureKind;
+import org.fogofwarlabs.sc4j.engine.lockstep.DepartureReason;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer;
 import org.fogofwarlabs.sc4j.engine.lockstep.PeerDeparture;
 import org.fogofwarlabs.sc4j.engine.net.lobby.GameLobby;
+import org.fogofwarlabs.sc4j.engine.net.lobby.GameStartSource;
 import org.fogofwarlabs.sc4j.engine.net.lobby.LobbyHost;
 import org.fogofwarlabs.sc4j.engine.net.lobby.NetworkGameStart;
 import org.fogofwarlabs.sc4j.engine.net.transport.NetworkTransport;
@@ -35,13 +37,15 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.LockSupport;
 
 /**
- * Runs one machine's part of a network game, headless: the network, the room's lobby ({@link GameLobby}), the start, the game's transport and
- * its session, in the engine's order. Before the start a poll ({@link #poll()}) carries out the network's work and the lobby's; at the start
- * the game creates this machine's game from the start's setup ({@link GameSource}), the engine's lockstep transport on the network's game port,
- * the network session the room's rules name, bound to the game ({@link NetworkGameStart#createNetworkSession}), with the session's extension
- * points and the recorder the mod's {@link NetworkGameFactory} creates, the game's messages on the network's message port
- * ({@link PeerMessages}) and its stages before the first tick ({@link StartBarrier}); from then on a tick ({@link #runTick()}) first carries out
- * the network's, the lobby's (so that the start reaches every member), the transport's and the messages' work. A participant the session
+ * Runs one machine's part of a network game, headless: the network, the source of the start (the room's lobby, {@link GameLobby}, or a game's
+ * own {@link GameStartSource}), the start, the game's transport and its session, in the engine's order. Before the start a poll
+ * ({@link #poll()}) carries out the network's work and the source's; at the start the game creates this machine's game from the start's setup
+ * ({@link GameSource}) and, through the mod's {@link NetworkGameFactory}, the game's transport (by default the engine's lockstep transport on
+ * the network's game port), its simulation and its session (by default the network session the room's rules name, bound to the game,
+ * {@link NetworkGameStart#createNetworkSession}) with the session's extension points and the recorder, then the game's messages on the
+ * network's message port ({@link PeerMessages}) and its stages before the first tick ({@link StartBarrier}); from then on a tick
+ * ({@link #runTick()}) first carries out the network's, the source's (so that the start reaches every member), the transport's and the
+ * messages' work. A participant the session
  * dropped is removed from the messages; one that left departs from them by its own leave, after its last messages, or is removed
  * {@value #DEPARTURE_MILLIS} ms after the session took its departure. Leaving ({@link #leave()}) hands this machine's departure to the session
  * and the messages; the game keeps answering the others until they acknowledged it, dropped this machine or the departure time passed
@@ -51,16 +55,12 @@ import java.util.concurrent.locks.LockSupport;
  * ({@code NETWORK GAME}) once every {@value #STATISTICS_INTERVAL_MILLIS} ms on the game's clock: the local participant, the tick and the
  * confirmed tick, the input mode and delay, the rollbacks, the ticks run again, the mispredictions and the held ticks.
  * <p>
- * The client and a mod use it the same way: a scene or a headless task polls it from its loop. The game owns the network and the lobby and
+ * The client and a mod use it the same way: a scene or a headless task polls it from its loop. The game owns the network and the source and
  * closes them. It is not thread-safe.
  *
  * @param <A> the type of the network's addresses
  */
 public final class NetworkGame<A> implements Closeable {
-    /**
-     * The departure reason of a machine that leaves the game.
-     */
-    public static final int LEAVE_REASON = 1;
     /**
      * The longest time a machine that left answers the other machines until they acknowledged its departure.
      */
@@ -74,7 +74,7 @@ public final class NetworkGame<A> implements Closeable {
 
     private static final @NotNull Logger LOGGER = Logger.of(NetworkGame.class);
 
-    private final @NotNull GameLobby<A> lobby;
+    private final @NotNull GameStartSource<A> source;
     private final @NotNull NetworkClock clock;
     private final @NotNull GameSource games;
     private final @NotNull NetworkGameFactory<A> factory;
@@ -99,26 +99,27 @@ public final class NetworkGame<A> implements Closeable {
     private boolean closed;
 
     /**
-     * Creates a {@link NetworkGame} instance in the room of a lobby with the engine defaults ({@link NetworkGameFactory#defaults()}).
+     * Creates a {@link NetworkGame} instance from the source of its start with the engine defaults ({@link NetworkGameFactory#defaults()}).
      *
-     * @param lobby the room's lobby, a host's or a guest's, whose network and lobby the game owns and closes
-     * @param clock the clock of the transport's resends and timeouts and of the departure time
-     * @param games the source of the game of the start's setup and its command types, such as the mod's games
+     * @param source the source of the start, such as the room's lobby of a host or a guest, whose network and source the game owns and closes
+     * @param clock  the clock of the transport's resends and timeouts and of the departure time
+     * @param games  the source of the game of the start's setup and its command types, such as the mod's games
      */
-    public NetworkGame(@NotNull GameLobby<A> lobby, @NotNull NetworkClock clock, @NotNull GameSource games) {
-        this(lobby, clock, games, NetworkGameFactory.defaults());
+    public NetworkGame(@NotNull GameStartSource<A> source, @NotNull NetworkClock clock, @NotNull GameSource games) {
+        this(source, clock, games, NetworkGameFactory.defaults());
     }
 
     /**
-     * Creates a {@link NetworkGame} instance in the room of a lobby.
+     * Creates a {@link NetworkGame} instance from the source of its start.
      *
-     * @param lobby   the room's lobby, a host's or a guest's, whose network and lobby the game owns and closes
+     * @param source  the source of the start, such as the room's lobby of a host or a guest, whose network and source the game owns and closes
      * @param clock   the clock of the transport's resends and timeouts and of the departure time
      * @param games   the source of the game of the start's setup and its command types, such as the mod's games
-     * @param factory the creator of the game and message links, the transport's timing, the session's extension points and the recorder
+     * @param factory the creator of the game's transport, simulation, session and recorder, with their links, timing and extension points
      */
-    public NetworkGame(@NotNull GameLobby<A> lobby, @NotNull NetworkClock clock, @NotNull GameSource games, @NotNull NetworkGameFactory<A> factory) {
-        this.lobby   = lobby;
+    public NetworkGame(@NotNull GameStartSource<A> source, @NotNull NetworkClock clock, @NotNull GameSource games,
+                       @NotNull NetworkGameFactory<A> factory) {
+        this.source  = source;
         this.clock   = clock;
         this.games   = games;
         this.factory = factory;
@@ -144,17 +145,17 @@ public final class NetworkGame<A> implements Closeable {
     }
 
     /**
-     * @return the room's lobby
+     * @return the source of the start, such as the room's lobby
      */
-    public @NotNull GameLobby<A> getLobby() {
-        return this.lobby;
+    public @NotNull GameStartSource<A> getStartSource() {
+        return this.source;
     }
 
     /**
      * @return the network of the game
      */
     public @NotNull GameNetwork<A> getNetwork() {
-        return this.lobby.getNetwork();
+        return this.source.getNetwork();
     }
 
     /**
@@ -238,12 +239,12 @@ public final class NetworkGame<A> implements Closeable {
 
 
     /**
-     * Carries out the network's, the lobby's, the transport's and the messages' work; at the room's start creates the game, its transport, its
+     * Carries out the network's, the source's, the transport's and the messages' work; at the start creates the game, its transport, its
      * session and its messages. A participant the session dropped is removed from the messages, one that left once it departed from them or
      * {@value #DEPARTURE_MILLIS} ms after the session took its departure. Until this machine leaves, logs the session's statistics once every
      * {@value #STATISTICS_INTERVAL_MILLIS} ms after the start.
      *
-     * @throws IOException           if the network or the lobby fails
+     * @throws IOException           if the network or the source fails
      * @throws IllegalStateException if the game is closed
      */
     public void poll() throws IOException {
@@ -255,10 +256,10 @@ public final class NetworkGame<A> implements Closeable {
         PeerMessages<A> currentMessages = this.messages;
         StartBarrier currentBarrier = this.startBarrier;
 
-        this.lobby.getNetwork().poll();
-        this.lobby.poll();
+        this.source.getNetwork().poll();
+        this.source.poll();
 
-        NetworkGameStart<A> started = this.lobby.getStart();
+        NetworkGameStart<A> started = this.source.getStart();
 
         if (started != null && this.start == null) {
             this.createGame(started);
@@ -350,7 +351,7 @@ public final class NetworkGame<A> implements Closeable {
      * @throws IllegalArgumentException if the rules' setup is not of the room's map
      */
     public @NotNull NetworkGameStart<A> start(long seed) throws IOException {
-        if (!(this.lobby instanceof LobbyHost<A> host)) {
+        if (!(this.source instanceof LobbyHost<A> host)) {
             throw Exceptions.newIllegalStateException("Only the host starts the game.");
         }
 
@@ -362,22 +363,18 @@ public final class NetworkGame<A> implements Closeable {
     }
 
     /**
-     * Creates this machine's game of a start: the game of its setup, the transport on the network's game port, the session the start's rules
-     * name with the factory's extension points, the factory's recorder on the session's simulation, and the messages on the network's message
-     * port with the stages before the first tick.
+     * Creates this machine's game of a start: the game of its setup, the factory's transport, simulation and session, the factory's recorder on
+     * the session's simulation, and the messages on the network's message port with the stages before the first tick.
      */
     private void createGame(@NotNull NetworkGameStart<A> started) {
-        GameNetwork<A> network = this.lobby.getNetwork();
+        GameNetwork<A> network = this.source.getNetwork();
         Game created = this.games.createGame(started.getSetup());
-        NetworkTransport createdTransport = started.createTransport(this.factory.createGameLink(network.openPort(GameNetwork.GAME_PORT), started),
-                                                                    network.getReachability(), this.clock, this.factory.getTimeouts());
+        NetworkTransport createdTransport = this.factory.createTransport(started, network, this.clock);
         DatagramLink<A> messageLink = this.factory.createMessageLink(network.openPort(GameNetwork.MESSAGE_PORT), started);
         PeerMessages<A> createdMessages = new PeerMessages<>(started.createAuthenticatedLink(messageLink, GameNetwork.MESSAGE_PORT), this.clock,
                                                              started.getRoutes(), started.getLocalPeer());
-        NetworkSession createdSession = started.createNetworkSession(created, createdTransport, this.games.getCommands(),
-                                                                     this.factory.createDelayPolicy(), this.factory.getPrediction(),
-                                                                     this.factory.getSnapshotInterval(), this.factory.getDesyncListener(),
-                                                                     this.factory.getDepartureListener());
+        NetworkSession createdSession = this.factory.createSession(this.factory.createSimulation(created), started, createdTransport,
+                                                                   this.games.getCommands());
         TickRecorder createdRecorder = this.factory.createRecorder(started.createRecordingStart(created));
 
         createdSession.getSimulation().setRecorder(createdRecorder);
@@ -396,7 +393,7 @@ public final class NetworkGame<A> implements Closeable {
     }
 
     /**
-     * Runs the game's next tick once the other machines' turns for it arrived: first carries out the network's, the lobby's and the transport's
+     * Runs the game's next tick once the other machines' turns for it arrived: first carries out the network's, the source's and the transport's
      * work.
      *
      * @return {@code true} if the tick ran, {@code false} before the start, while a turn is missing or after this machine left
@@ -433,8 +430,9 @@ public final class NetworkGame<A> implements Closeable {
     }
 
     /**
-     * Leaves the game: the other machines take this machine's departure once they received its last turns, and its messages tell them at once;
-     * the polls keep answering them until they acknowledged it ({@link #isFinished()}). Leaving again or before the start does nothing.
+     * Leaves the game with {@link DepartureReason#LEAVE}: the other machines take this machine's departure once they received its last turns,
+     * and its messages tell them at once; the polls keep answering them until they acknowledged it ({@link #isFinished()}). Leaving again or
+     * before the start does nothing.
      */
     public void leave() {
         NetworkSession current = this.networkSession;
@@ -443,7 +441,7 @@ public final class NetworkGame<A> implements Closeable {
         if (current != null && currentMessages != null && !this.left) {
             this.left       = true;
             this.leftMillis = this.clock.getMillis();
-            current.leave(LEAVE_REASON);
+            current.leave(DepartureReason.LEAVE);
             currentMessages.leave();
         }
     }
@@ -497,7 +495,7 @@ public final class NetworkGame<A> implements Closeable {
     }
 
     /**
-     * Closes the game: the messages (the other machines are told), the lobby (a guest leaves the room before the start) and the network with
+     * Closes the game: the messages (the other machines are told), the source (a guest leaves the room before the start) and the network with
      * its ports. A port that cannot be closed is logged and ignored; calling it again does nothing.
      */
     @Override
@@ -510,8 +508,8 @@ public final class NetworkGame<A> implements Closeable {
 
         IgnoreException.execute(
                 this::closeMessages,
-                this.lobby::close,
-                this.lobby.getNetwork()::close
+                this.source::close,
+                this.source.getNetwork()::close
         );
     }
 

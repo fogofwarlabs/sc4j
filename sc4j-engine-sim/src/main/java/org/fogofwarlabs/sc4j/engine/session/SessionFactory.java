@@ -132,17 +132,19 @@ public final class SessionFactory {
     /**
      * Creates a {@link GameSession} instance of a network game whose ticks the game's own network driver runs, without an engine
      * {@link NetworkSession}: the local player's commands go to the game's outgoing sink, and every player's commands come back through the
-     * driver's inputs.
+     * driver's inputs. The driver's status tells a client how the game's network stands ({@link GameSession#getNetworkStatus()}), for example
+     * for the engine's waiting dialog.
      *
      * @param driver      the game's network driver
      * @param commands    the command types of the game by id
      * @param localPlayer the player of the person at this machine, or {@code null} for an observer
      * @param outgoing    the sink of the local player's commands
+     * @param status      the status of the driver's network session, or {@code null} for a driver that tells none
      * @return the created {@link GameSession} instance
      */
     public static @NotNull GameSession createNetwork(@NotNull SimulationDriver driver, @NotNull CommandRegistry<? extends CommandType<?>> commands,
-                                                     @Nullable Player localPlayer, @NotNull CommandSink outgoing) {
-        return new GameSession(GameSession.Kind.NETWORK, driver, commands, localPlayer, outgoing, null);
+                                                     @Nullable Player localPlayer, @NotNull CommandSink outgoing, @Nullable SessionStatus status) {
+        return new GameSession(GameSession.Kind.NETWORK, driver, commands, localPlayer, outgoing, status);
     }
 
 

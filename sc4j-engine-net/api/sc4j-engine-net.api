@@ -6,11 +6,11 @@ public final class org.fogofwarlabs.sc4j.engine.net.game.NetworkGame<A> implemen
   public boolean runTick();
   public boolean update();
   public org.fogofwarlabs.sc4j.engine.game.Game getGame();
-  public org.fogofwarlabs.sc4j.engine.net.game.NetworkGame(org.fogofwarlabs.sc4j.engine.net.lobby.GameLobby<A>, org.fogofwarlabs.sc4j.net.NetworkClock, org.fogofwarlabs.sc4j.engine.game.GameSource);
-  public org.fogofwarlabs.sc4j.engine.net.game.NetworkGame(org.fogofwarlabs.sc4j.engine.net.lobby.GameLobby<A>, org.fogofwarlabs.sc4j.net.NetworkClock, org.fogofwarlabs.sc4j.engine.game.GameSource, org.fogofwarlabs.sc4j.engine.net.game.NetworkGameFactory<A>);
+  public org.fogofwarlabs.sc4j.engine.net.game.NetworkGame(org.fogofwarlabs.sc4j.engine.net.lobby.GameStartSource<A>, org.fogofwarlabs.sc4j.net.NetworkClock, org.fogofwarlabs.sc4j.engine.game.GameSource);
+  public org.fogofwarlabs.sc4j.engine.net.game.NetworkGame(org.fogofwarlabs.sc4j.engine.net.lobby.GameStartSource<A>, org.fogofwarlabs.sc4j.net.NetworkClock, org.fogofwarlabs.sc4j.engine.game.GameSource, org.fogofwarlabs.sc4j.engine.net.game.NetworkGameFactory<A>);
   public org.fogofwarlabs.sc4j.engine.net.game.PeerMessages<A> getMessages();
   public org.fogofwarlabs.sc4j.engine.net.game.StartBarrier getStartBarrier();
-  public org.fogofwarlabs.sc4j.engine.net.lobby.GameLobby<A> getLobby();
+  public org.fogofwarlabs.sc4j.engine.net.lobby.GameStartSource<A> getStartSource();
   public org.fogofwarlabs.sc4j.engine.net.lobby.NetworkGameStart<A> getStart();
   public org.fogofwarlabs.sc4j.engine.net.lobby.NetworkGameStart<A> start(long) throws java.io.IOException;
   public org.fogofwarlabs.sc4j.engine.net.transport.NetworkTransport getTransport();
@@ -19,7 +19,6 @@ public final class org.fogofwarlabs.sc4j.engine.net.game.NetworkGame<A> implemen
   public org.fogofwarlabs.sc4j.engine.session.NetworkSession getNetworkSession();
   public org.fogofwarlabs.sc4j.engine.simulation.TickRecorder getRecorder();
   public org.fogofwarlabs.sc4j.net.GameNetwork<A> getNetwork();
-  public static final int LEAVE_REASON = 1;
   public static final long DEPARTURE_MILLIS = 2000l;
   public static final long STATISTICS_INTERVAL_MILLIS = 1000l;
   public void close();
@@ -32,9 +31,14 @@ public interface org.fogofwarlabs.sc4j.engine.net.game.NetworkGameFactory<A> {
   public default int getSnapshotInterval();
   public default org.fogofwarlabs.sc4j.engine.lockstep.DesyncListener getDesyncListener();
   public default org.fogofwarlabs.sc4j.engine.lockstep.PeerDepartureListener getDepartureListener();
+  public default org.fogofwarlabs.sc4j.engine.lockstep.WaitPolicy getWaitPolicy();
+  public default org.fogofwarlabs.sc4j.engine.net.transport.NetworkTransport createTransport(org.fogofwarlabs.sc4j.engine.net.lobby.NetworkGameStart<A>, org.fogofwarlabs.sc4j.net.GameNetwork<A>, org.fogofwarlabs.sc4j.net.NetworkClock);
   public default org.fogofwarlabs.sc4j.engine.net.transport.TransportTimeouts getTimeouts();
   public default org.fogofwarlabs.sc4j.engine.rollback.DelayPolicy createDelayPolicy();
   public default org.fogofwarlabs.sc4j.engine.rollback.InputPrediction getPrediction();
+  public default org.fogofwarlabs.sc4j.engine.session.NetworkSession createSession(org.fogofwarlabs.sc4j.engine.simulation.Simulation, org.fogofwarlabs.sc4j.engine.net.lobby.NetworkGameStart<A>, org.fogofwarlabs.sc4j.engine.net.transport.NetworkTransport, org.fogofwarlabs.sc4j.engine.command.CommandRegistry<? extends org.fogofwarlabs.sc4j.engine.command.CommandType<?>>);
+  public default org.fogofwarlabs.sc4j.engine.session.SessionInputsWrapper getInputsWrapper();
+  public default org.fogofwarlabs.sc4j.engine.simulation.Simulation createSimulation(org.fogofwarlabs.sc4j.engine.game.Game);
   public default org.fogofwarlabs.sc4j.engine.simulation.TickRecorder createRecorder(org.fogofwarlabs.sc4j.engine.file.RecordingStart);
   public default org.fogofwarlabs.sc4j.net.DatagramLink<A> createGameLink(org.fogofwarlabs.sc4j.net.DatagramLink<A>, org.fogofwarlabs.sc4j.engine.net.lobby.NetworkGameStart<A>);
   public default org.fogofwarlabs.sc4j.net.DatagramLink<A> createMessageLink(org.fogofwarlabs.sc4j.net.DatagramLink<A>, org.fogofwarlabs.sc4j.engine.net.lobby.NetworkGameStart<A>);
@@ -89,7 +93,7 @@ public final class org.fogofwarlabs.sc4j.engine.net.lobby.FolderLobbyMaps implem
   public void addMap(org.fogofwarlabs.sc4j.engine.game.MapReference, byte[]) throws java.io.IOException;
 }
 
-public interface org.fogofwarlabs.sc4j.engine.net.lobby.GameLobby<A> extends java.io.Closeable {
+public interface org.fogofwarlabs.sc4j.engine.net.lobby.GameLobby<A> extends org.fogofwarlabs.sc4j.engine.net.lobby.GameStartSource<A> {
   public abstract boolean isHost();
   public abstract boolean request(org.fogofwarlabs.sc4j.engine.net.lobby.RoomChange) throws java.io.IOException;
   public abstract java.util.List<org.fogofwarlabs.sc4j.engine.net.lobby.LobbyChatLine> getChat();
@@ -103,6 +107,13 @@ public interface org.fogofwarlabs.sc4j.engine.net.lobby.GameLobby<A> extends jav
   public abstract void poll() throws java.io.IOException;
   public abstract void sendChat(java.lang.String) throws java.io.IOException;
   public static final int MAXIMUM_CHAT_LINES = 100;
+}
+
+public interface org.fogofwarlabs.sc4j.engine.net.lobby.GameStartSource<A> extends java.io.Closeable {
+  public abstract org.fogofwarlabs.sc4j.engine.net.lobby.NetworkGameStart<A> getStart();
+  public abstract org.fogofwarlabs.sc4j.net.GameNetwork<A> getNetwork();
+  public abstract void close();
+  public abstract void poll() throws java.io.IOException;
 }
 
 public final class org.fogofwarlabs.sc4j.engine.net.lobby.JoinCheck {
@@ -249,15 +260,16 @@ public final class org.fogofwarlabs.sc4j.engine.net.lobby.NetworkGameStart<A> {
   public org.fogofwarlabs.sc4j.engine.file.RecordingStart createRecordingStart(org.fogofwarlabs.sc4j.engine.game.Game);
   public org.fogofwarlabs.sc4j.engine.game.GameSetup getSetup();
   public org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer getLocalPeer();
-  public org.fogofwarlabs.sc4j.engine.lockstep.LockstepSession createSession(org.fogofwarlabs.sc4j.engine.game.Game, org.fogofwarlabs.sc4j.engine.lockstep.LockstepTransport, org.fogofwarlabs.sc4j.engine.command.CommandRegistry<? extends org.fogofwarlabs.sc4j.engine.command.CommandType<?>>, org.fogofwarlabs.sc4j.engine.lockstep.DesyncListener, org.fogofwarlabs.sc4j.engine.lockstep.PeerDepartureListener);
+  public org.fogofwarlabs.sc4j.engine.lockstep.LockstepSession createSession(org.fogofwarlabs.sc4j.engine.simulation.Simulation, org.fogofwarlabs.sc4j.engine.session.SessionInputsWrapper, org.fogofwarlabs.sc4j.engine.lockstep.LockstepTransport, org.fogofwarlabs.sc4j.engine.command.CommandRegistry<? extends org.fogofwarlabs.sc4j.engine.command.CommandType<?>>, org.fogofwarlabs.sc4j.engine.lockstep.DesyncListener, org.fogofwarlabs.sc4j.engine.lockstep.PeerDepartureListener);
+  public org.fogofwarlabs.sc4j.engine.net.lobby.NetworkGameStart(int, byte[], org.fogofwarlabs.sc4j.engine.session.SessionRules, org.fogofwarlabs.sc4j.engine.game.GameSetup, org.fogofwarlabs.sc4j.engine.net.lobby.RoomState, java.util.List<org.fogofwarlabs.sc4j.engine.net.transport.PeerRoute<A>>, org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer);
   public org.fogofwarlabs.sc4j.engine.net.lobby.RoomState getRoom();
   public org.fogofwarlabs.sc4j.engine.net.transport.DatagramLockstepTransport<A> createTransport(org.fogofwarlabs.sc4j.net.DatagramLink<A>, org.fogofwarlabs.sc4j.net.PeerReachability<A>, org.fogofwarlabs.sc4j.net.NetworkClock, org.fogofwarlabs.sc4j.engine.net.transport.TransportTimeouts);
   public org.fogofwarlabs.sc4j.engine.net.transport.DatagramLockstepTransport<A> createTransport(org.fogofwarlabs.sc4j.net.GameNetwork<A>, org.fogofwarlabs.sc4j.net.NetworkClock, org.fogofwarlabs.sc4j.engine.net.transport.TransportTimeouts);
   public org.fogofwarlabs.sc4j.engine.net.transport.TurnDelivery createDelivery();
   public org.fogofwarlabs.sc4j.engine.player.Player findLocalPlayer(org.fogofwarlabs.sc4j.engine.game.Game);
   public org.fogofwarlabs.sc4j.engine.player.Player findPlayer(org.fogofwarlabs.sc4j.engine.game.Game, org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer);
-  public org.fogofwarlabs.sc4j.engine.rollback.RollbackSession createRollbackSession(org.fogofwarlabs.sc4j.engine.game.Game, org.fogofwarlabs.sc4j.engine.session.TickInputTransport, org.fogofwarlabs.sc4j.engine.command.CommandRegistry<? extends org.fogofwarlabs.sc4j.engine.command.CommandType<?>>, org.fogofwarlabs.sc4j.engine.rollback.DelayPolicy, org.fogofwarlabs.sc4j.engine.rollback.InputPrediction, int, org.fogofwarlabs.sc4j.engine.lockstep.DesyncListener, org.fogofwarlabs.sc4j.engine.lockstep.PeerDepartureListener);
-  public org.fogofwarlabs.sc4j.engine.session.NetworkSession createNetworkSession(org.fogofwarlabs.sc4j.engine.game.Game, org.fogofwarlabs.sc4j.engine.session.TickInputTransport, org.fogofwarlabs.sc4j.engine.command.CommandRegistry<? extends org.fogofwarlabs.sc4j.engine.command.CommandType<?>>, org.fogofwarlabs.sc4j.engine.rollback.DelayPolicy, org.fogofwarlabs.sc4j.engine.rollback.InputPrediction, int, org.fogofwarlabs.sc4j.engine.lockstep.DesyncListener, org.fogofwarlabs.sc4j.engine.lockstep.PeerDepartureListener);
+  public org.fogofwarlabs.sc4j.engine.rollback.RollbackSession createRollbackSession(org.fogofwarlabs.sc4j.engine.simulation.Simulation, org.fogofwarlabs.sc4j.engine.session.SessionInputsWrapper, org.fogofwarlabs.sc4j.engine.session.TickInputTransport, org.fogofwarlabs.sc4j.engine.command.CommandRegistry<? extends org.fogofwarlabs.sc4j.engine.command.CommandType<?>>, org.fogofwarlabs.sc4j.engine.rollback.DelayPolicy, org.fogofwarlabs.sc4j.engine.rollback.InputPrediction, int, org.fogofwarlabs.sc4j.engine.lockstep.DesyncListener, org.fogofwarlabs.sc4j.engine.lockstep.PeerDepartureListener);
+  public org.fogofwarlabs.sc4j.engine.session.NetworkSession createNetworkSession(org.fogofwarlabs.sc4j.engine.simulation.Simulation, org.fogofwarlabs.sc4j.engine.session.SessionInputsWrapper, org.fogofwarlabs.sc4j.engine.session.TickInputTransport, org.fogofwarlabs.sc4j.engine.command.CommandRegistry<? extends org.fogofwarlabs.sc4j.engine.command.CommandType<?>>, org.fogofwarlabs.sc4j.engine.rollback.DelayPolicy, org.fogofwarlabs.sc4j.engine.rollback.InputPrediction, int, org.fogofwarlabs.sc4j.engine.lockstep.DesyncListener, org.fogofwarlabs.sc4j.engine.lockstep.PeerDepartureListener);
   public org.fogofwarlabs.sc4j.engine.session.SessionRoster createRoster(org.fogofwarlabs.sc4j.engine.game.Game);
   public org.fogofwarlabs.sc4j.engine.session.SessionRules getRules();
   public org.fogofwarlabs.sc4j.net.DatagramLink<A> createAuthenticatedLink(org.fogofwarlabs.sc4j.net.DatagramLink<A>, int);
@@ -462,14 +474,15 @@ public final class org.fogofwarlabs.sc4j.engine.net.transport.DatagramLockstepTr
   public java.util.List<org.fogofwarlabs.sc4j.engine.lockstep.PeerTurn> receiveTurns();
   public org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer getLocalPeer();
   public org.fogofwarlabs.sc4j.engine.lockstep.PeerDeparture getLocalDeparture();
-  public org.fogofwarlabs.sc4j.engine.lockstep.WaitingPeers getWaitingPeers();
+  public org.fogofwarlabs.sc4j.engine.lockstep.WaitingPeers getWaitingState();
+  public org.fogofwarlabs.sc4j.engine.lockstep.WaitingState getWaitingState();
   public org.fogofwarlabs.sc4j.engine.net.transport.DatagramLockstepTransport(org.fogofwarlabs.sc4j.net.DatagramLink<A>, org.fogofwarlabs.sc4j.net.PeerReachability<A>, org.fogofwarlabs.sc4j.net.NetworkClock, org.fogofwarlabs.sc4j.engine.net.transport.TransportTimeouts, org.fogofwarlabs.sc4j.engine.net.transport.TurnDelivery, int, java.util.List<org.fogofwarlabs.sc4j.engine.net.transport.PeerRoute<A>>, org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer);
   public org.fogofwarlabs.sc4j.engine.net.transport.TurnDelivery getDelivery();
   public org.fogofwarlabs.sc4j.engine.session.PeerTiming getPeerTiming();
   public static final int MAGIC = 21300;
   public static final int MAXIMUM_RESEND_FACTOR = 4;
   public static final int PROTOCOL_VERSION = 1;
-  public void leave(int);
+  public void leave(org.fogofwarlabs.sc4j.engine.lockstep.DepartureReason);
   public void poll();
   public void sendTurn(byte[]);
 }

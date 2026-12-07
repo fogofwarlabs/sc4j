@@ -41,7 +41,7 @@ public final class DemoRules {
     /**
      * The nominal duration of one tick of the demo's games, in milliseconds.
      */
-    public static final int TICK_MILLISECONDS = 42;
+    public static final int TICK_MILLISECONDS = 50;
     /**
      * The tick rate of the demo's games.
      */

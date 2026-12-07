@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.net.transport;
 
 import org.fogofwarlabs.sc4j.engine.lockstep.DepartureKind;
+import org.fogofwarlabs.sc4j.engine.lockstep.DepartureReason;
 import org.fogofwarlabs.sc4j.engine.lockstep.DropReport;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -161,7 +162,7 @@ final class TransportCodec {
         boolean left = report.getKind() == DepartureKind.LEFT;
 
         datagram.putShort((short) this.numbers[dropped]).putInt(report.getHeldTurns()).putInt(report.getDropCount()).putInt(report.getLastTurns())
-                .put((byte) (left ? LEFT_CODE : DROPPED_CODE)).putInt(report.getReason()).putShort((short) departed.cardinality());
+                .put((byte) (left ? LEFT_CODE : DROPPED_CODE)).putInt(report.getReason().getCode()).putShort((short) departed.cardinality());
 
         for (int index = departed.nextSetBit(0); index >= 0; index = departed.nextSetBit(index + 1)) {
             datagram.putShort((short) this.numbers[index]);
@@ -183,7 +184,7 @@ final class TransportCodec {
         int dropCount = datagram.getInt();
         int lastTurns = datagram.getInt();
         int kindCode = Byte.toUnsignedInt(datagram.get());
-        int reason = datagram.getInt();
+        DepartureReason reason = DepartureReason.of(datagram.getInt());
         int departedCount = Short.toUnsignedInt(datagram.getShort());
 
         if (kindCode != DROPPED_CODE && kindCode != LEFT_CODE) {

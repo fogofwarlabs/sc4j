@@ -14,7 +14,7 @@ import java.io.IOException;
  * command is created or written and when a payload is read, and the demo's command stream holds it at the first mod id.
  */
 final class SetTickRateCommandTypeTest {
-    private static final int SLOW_MILLISECONDS = 84;
+    private static final int SLOW_MILLISECONDS = 100;
 
     @Test
     void read_should_return_the_tick_rate_that_write_encoded() throws IOException {

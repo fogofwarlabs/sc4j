@@ -287,7 +287,7 @@ final class DropAgreement {
             if ((receiver == dropped || remaining) && this.isResendDue(sentTimes[receiver.index], now)) {
                 if (!prepared) {
                     this.outgoing.set(dropped.getHeldTurns(), dropped.dropCount, dropped.getReportedLastTurns(),
-                                      left ? DepartureKind.LEFT : DepartureKind.DROPPED, left ? departure.getReason() : PeerDeparture.NO_REASON);
+                                      left ? DepartureKind.LEFT : DepartureKind.DROPPED, left ? departure.getReason() : DepartureReason.NONE);
                     this.outgoing.getDepartedSet().or(this.computeDepartedSet());
                     prepared = true;
                 }

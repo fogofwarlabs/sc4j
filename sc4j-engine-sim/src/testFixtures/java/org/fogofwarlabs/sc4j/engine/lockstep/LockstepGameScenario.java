@@ -111,7 +111,7 @@ public final class LockstepGameScenario {
         private final @NotNull List<@NotNull Long> tickHashes;
 
         private int leaveTick;
-        private int leaveReason;
+        private @NotNull DepartureReason leaveReason;
         private boolean left;
 
         private final @NotNull CountingRecorder counter;
@@ -130,7 +130,7 @@ public final class LockstepGameScenario {
             this.tickHashes = new ArrayList<>();
 
             this.leaveTick   = -1;
-            this.leaveReason = PeerDeparture.NO_REASON;
+            this.leaveReason = DepartureReason.NONE;
             this.left        = false;
 
             this.counter = new CountingRecorder();
@@ -201,7 +201,7 @@ public final class LockstepGameScenario {
          * @param tick   the tick it does not run any more
          * @param reason the departure reason
          */
-        public void setLeave(int tick, int reason) {
+        public void setLeave(int tick, @NotNull DepartureReason reason) {
             this.leaveTick   = tick;
             this.leaveReason = reason;
         }

@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.base.version.SemanticVersion;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameSetupCodec;
+import org.fogofwarlabs.sc4j.engine.lockstep.DepartureReason;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepGameScenario;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer;
 import org.fogofwarlabs.sc4j.engine.lockstep.PeerDeparture;
@@ -134,7 +135,7 @@ public final class RollbackGameScenario {
         private final @NotNull List<@NotNull String> departures;
 
         private int leaveTick;
-        private int leaveReason;
+        private @NotNull DepartureReason leaveReason;
         private int alterTick;
         private int silentTick;
         private boolean left;
@@ -157,7 +158,7 @@ public final class RollbackGameScenario {
             this.departures      = reported;
 
             this.leaveTick   = NO_TICK;
-            this.leaveReason = PeerDeparture.NO_REASON;
+            this.leaveReason = DepartureReason.NONE;
             this.alterTick   = NO_TICK;
             this.silentTick  = NO_TICK;
             this.left        = false;
@@ -221,7 +222,7 @@ public final class RollbackGameScenario {
          * @param tick   the tick it does not stamp any more
          * @param reason the departure reason
          */
-        public void setLeave(int tick, int reason) {
+        public void setLeave(int tick, @NotNull DepartureReason reason) {
             this.leaveTick   = tick;
             this.leaveReason = reason;
         }
@@ -413,23 +414,23 @@ public final class RollbackGameScenario {
     }
 
     /**
-     * Creates a {@link Machine} instance whose session runs on a simulation the test created, with a loop around the session's inputs.
+     * Creates a {@link Machine} instance whose session runs on a simulation the test created, with a wrapper around the session's inputs.
      *
      * @param peer       the machine's participant
      * @param transport  the machine's transport, whose participants all play the scout's player
      * @param simulation the simulation of a skirmish game of the scenario's map, created without inputs
-     * @param loop       the loop around the session's inputs
+     * @param wrapper    the wrapper around the session's inputs
      * @param rules      the session's rules
      * @param policy     the machine's delay policy
      * @param orderTicks the ticks at which the person orders the scout
      * @return the created {@link Machine} instance
      */
     public @NotNull Machine createMachine(@NotNull LockstepPeer peer, @NotNull TickInputTransport transport,
-                                          @NotNull Simulation simulation, @NotNull SessionLoop loop,
+                                          @NotNull Simulation simulation, @NotNull SessionInputsWrapper wrapper,
                                           @NotNull SessionRules rules, @NotNull DelayPolicy policy,
                                           int @NotNull ... orderTicks) {
         return new Machine(simulation.getGame(), transport, peer,
-                           (roster, departures) -> new RollbackSession(simulation, loop, transport, this.lockstep.getCommands(), roster, rules,
+                           (roster, departures) -> new RollbackSession(simulation, wrapper, transport, this.lockstep.getCommands(), roster, rules,
                                                                        policy, InputPrediction.NO_COMMANDS, null, departures),
                            orderTicks);
     }

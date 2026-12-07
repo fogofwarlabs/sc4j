@@ -237,11 +237,11 @@ final class NetworkGameTest {
 
             try (NetworkGame<InetSocketAddress> guest = new NetworkGame<>(guestLobby, clock, new ScenarioGames())) {
                 for (int round = 0; round < ROUND_LIMIT && !hostLobby.isReadyToStart(); round++) {
-                    RoomMember local = guest.getLobby().getLocalMember();
+                    RoomMember local = guestLobby.getLocalMember();
 
                     if (local != null && local.getMapState() == LobbyMapState.PRESENT && !local.isReady()) {
-                        guest.getLobby().request(RoomChange.ready(true));
-                        host.getLobby().request(RoomChange.ready(true));
+                        guestLobby.request(RoomChange.ready(true));
+                        hostLobby.request(RoomChange.ready(true));
                     }
 
                     host.poll();

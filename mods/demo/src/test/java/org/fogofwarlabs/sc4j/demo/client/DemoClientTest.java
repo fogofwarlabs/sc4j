@@ -79,12 +79,12 @@ final class DemoClientTest {
     /**
      * The game time the replay viewer seeks to, and its tick.
      */
-    private static final @NotNull String SEEK_TIME = "2:06";
+    private static final @NotNull String SEEK_TIME = "2:30";
     private static final int SEEK_TICK = 3000;
     /**
      * The earlier game time the replay viewer seeks back to, and its tick.
      */
-    private static final @NotNull String SEEK_BACK_TIME = "1:03";
+    private static final @NotNull String SEEK_BACK_TIME = "1:15";
     private static final int SEEK_BACK_TICK = 1500;
     private static final @NotNull String END_TIME = "99:00";
 

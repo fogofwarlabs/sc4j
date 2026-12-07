@@ -131,7 +131,7 @@ final class BarrierPeer {
         Arrays.fill(this.relaySentTimes, NEVER);
 
         if (known == null) {
-            this.departure      = new PeerDeparture(this.peer, DepartureKind.DROPPED, PeerDeparture.NO_REASON);
+            this.departure      = new PeerDeparture(this.peer, DepartureKind.DROPPED, DepartureReason.NONE);
             this.departureTurns = UNSETTLED;
         } else if (this.getHeldTurns() < this.departureTurns) {
             this.departureTurns = UNSETTLED;

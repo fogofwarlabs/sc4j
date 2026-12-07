@@ -11,8 +11,9 @@ import java.util.concurrent.TimeUnit;
 /**
  * Chooses the local input delay and mode from the measured costs, the engine default {@link DelayPolicy}. It starts in rollback mode with a
  * delay of {@value #ROLLBACK_DELAY} tick when the rules allow it, otherwise in delay mode with a delay of {@value #INITIAL_DELAY} ticks. Every
- * {@value #EVALUATION_INTERVAL} ticks, and at every tick at which the game's tick duration changed, it converts the worst round trip time into
- * the ticks an input travels one way at the game's current tick duration and chooses:
+ * {@value #EVALUATION_MILLIS} ms of game time (as many ticks as that time takes at the game's current tick duration, at least one), and at
+ * every tick at which the game's tick duration changed, it converts the worst round trip time into the ticks an input travels one way at the
+ * game's current tick duration and chooses:
  * <ul>
  *     <li>rollback mode, if the rules allow it and this machine can afford it: a delay of {@value #ROLLBACK_DELAY} tick, longer only when the
  *     one-way ticks exceed the rules' rollback depth; affordable means a tick's share of the snapshot captures (one capture per snapshot
@@ -24,9 +25,9 @@ import java.util.concurrent.TimeUnit;
  */
 public final class AdaptiveDelayPolicy implements DelayPolicy {
     /**
-     * The ticks between two choices.
+     * The game time between two choices, in milliseconds.
      */
-    public static final int EVALUATION_INTERVAL = 48;
+    public static final long EVALUATION_MILLIS = 2000L;
     /**
      * The input delay of rollback mode while the one-way ticks fit the rollback depth.
      */
@@ -74,8 +75,8 @@ public final class AdaptiveDelayPolicy implements DelayPolicy {
     /**
      * Chooses the delay and the mode for the local inputs from the context's tick on.
      * <p>
-     * Chooses at every evaluation interval and at a change of the game's tick duration from the measured round trip time and costs at the current
-     * tick duration, otherwise keeps the current choice.
+     * Chooses every {@value #EVALUATION_MILLIS} ms of game time and at a change of the game's tick duration from the measured round trip time and
+     * costs at the current tick duration, otherwise keeps the current choice.
      *
      * @param context what the session measured, with the current choice
      * @return the choice, the current one to keep it
@@ -86,8 +87,9 @@ public final class AdaptiveDelayPolicy implements DelayPolicy {
         long tickMillis = context.getTickRate().getMilliseconds();
         SessionRules rules = context.getRules();
         DelayChoice current = context.getCurrent();
+        long evaluationTicks = Math.max(1L, EVALUATION_MILLIS / tickMillis);
 
-        if ((context.getTick() % EVALUATION_INTERVAL != 0 && !context.isTickRateChanged()) || roundTripMillis == PeerTiming.UNKNOWN_ROUND_TRIP) {
+        if ((context.getTick() % evaluationTicks != 0 && !context.isTickRateChanged()) || roundTripMillis == PeerTiming.UNKNOWN_ROUND_TRIP) {
             return current;
         }
 

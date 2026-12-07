@@ -15,7 +15,7 @@
 | `sc4j-mod-manifest` | 모드 매니페스트 `sc4j-mod.json`, 검증, 타입이 있는 설정(`SettingDefinition<T>`, `SettingKey<T>`, `SettingsSchema`, `SettingValues`)과 엔진 설정, 버전 | `sc4j-mod-manifest/api/sc4j-mod-manifest.api` |
 | `sc4j-engine-core` | 고정소수점 연산, 플레이어와 플레이어 집합, 세션 정체성 | `sc4j-engine-core/api/sc4j-engine-core.api` |
 | `sc4j-engine-asset` | 리소스 모델(그래픽, 오디오, 텍스트), 타입 있는 리소스 제공자(`ResourceType<T>`, `ResourceLoader<T>`, `ResourceProvider`), 표준 데이터 팩 리소스(`PackSource`, `PackManifest`, `PackAssets`) | `sc4j-engine-asset/api/sc4j-engine-asset.api` |
-| `sc4j-engine-sim` | 게임, 유닛과 그 생애 주기, 플레이어 관계와 게임 결과, 엔티티 풀과 열, 상태 해시와 스냅샷, 지형, 맵 격자, 기본 시스템, 콘텐츠 식별자와 id와 레지스트리, 콘텐츠 테이블, 애니메이션 프로그램, 명령, 커맨드, 컴퓨터 플레이어, 트리거, 팩 콘텐츠와 애니메이션 리더, 맵, 락스텝, 리플레이, 저장 | `sc4j-engine-sim/api/sc4j-engine-sim.api` |
+| `sc4j-engine-sim` | 게임, 유닛과 그 생애 주기, 플레이어 관계와 게임 결과, 엔티티 풀과 열, 상태 해시와 스냅샷, 지형, 맵 격자, 기본 시스템, 콘텐츠 식별자와 id와 레지스트리, 콘텐츠 테이블, 애니메이션 프로그램, 명령, 커맨드, 컴퓨터 플레이어, 트리거, 팩 콘텐츠와 애니메이션 리더, 맵, 락스텝, 네트워크 세션, 롤백과 타임라인, 리플레이, 저장 | `sc4j-engine-sim/api/sc4j-engine-sim.api` |
 | `sc4j-net` | 시뮬레이션 없는 네트워크 계층: 데이터그램 링크와 포트, 게임 네트워크 계약, 로컬 네트워크, 방 키 태그, 신뢰 스트림, 페이로드 전송, 방 디렉터리 | `sc4j-net/api/sc4j-net.api` |
 | `sc4j-beaconlink-api` | Beacon.Link 인터페이스(세션, 방, 채널, 오버레이 네트워크와 방 디렉터리)와 커뮤니티 인터페이스 | `sc4j-beaconlink-api/api/sc4j-beaconlink-api.api` |
 | `sc4j-beaconlink-chat` | 채널 채팅 프레젠터와 번역 키로 된 커뮤니티 텍스트, 그 카탈로그 | `sc4j-beaconlink-chat/api/sc4j-beaconlink-chat.api` |
@@ -93,6 +93,7 @@ SC4J 버전은 0.x입니다(엔진 API 버전 `0.MINOR`). 0.x에서는 안정성
 | 데이터그램 위의 락스텝 전송: 턴, 재전송, 이탈, 탈락 합의 | 1 | `DatagramLockstepTransport.PROTOCOL_VERSION`(`sc4j-engine-net`) |
 | LAN 방 디렉터리 | 1 | `LanRoomDirectory.PROTOCOL_VERSION`(`sc4j-net`) |
 | 네트워크 로비, 게임 데이터그램의 방 키 | 1 | `JoinCheck.PROTOCOL_VERSION`(`sc4j-engine-net`, 와이어 형식은 `LobbyHost`, 태그는 `AuthenticatedDatagramLink`) |
+| 게임 메시지(메시지와 나가기 레코드, 채널)와 시작 장벽 보고(채널 1, 단계 이름) | 1 | `JoinCheck.PROTOCOL_VERSION`을 함께 씀(`sc4j-engine-net`, 와이어 형식은 `PeerMessages`와 `StartBarrier`) |
 | Beacon.Link 프로토콜: 엔벨로프, 메시지, 레코드, 채널 신호와 데이터그램 | 1 | `Envelope.PROTOCOL_VERSION`(`sc4j-beaconlink-protocol`, [프로토콜 참조](beaconlink/protocol.ko.md)) |
 | Beacon.Link 파일: 노드 목록, 학습한 피어, 키 파일, 계정, 친구와 무시한 플레이어 | 1 | `NodeListFile.FORMAT`, `PeerStore.FORMAT`, `IdentityKeyFileUtils.VERSION`, `AccountStore`, `PlayerListStore.FORMAT`([프로토콜 참조, "파일"](beaconlink/protocol.ko.md#파일)) |
 | Beacon.Link 계정 백업(`.sc4jaccount`) | 1 | `AccountBackup.VERSION`(`sc4j-beaconlink-peer`) |

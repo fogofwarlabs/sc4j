@@ -87,7 +87,7 @@ final class InMemoryLockstepNetworkTest {
         LockstepTransport staying = network.getTransport(first);
 
         leaving.sendTurn(new byte[]{1});
-        leaving.leave(0);
+        leaving.leave(DepartureReason.NONE);
         staying.sendTurn(new byte[]{2});
         staying.sendTurn(new byte[]{3});
 
@@ -131,7 +131,7 @@ final class InMemoryLockstepNetworkTest {
 
                 if (index != silent.getNumber()) {
                     TickInputTransport transport = network.getTransport(peers.get(index));
-                    WaitingPeers waiting = transport.getWaitingPeers();
+                    WaitingState waiting = transport.getWaitingState();
 
                     Assertions.assertNotNull(waiting);
 

@@ -210,8 +210,8 @@ public final class NetworkTestTask implements HeadlessTask {
 
             guest = new NetworkGame<>(guestLobby, clock, games);
 
-            startGame(host, hostLobby, guest, seed);
-            waitForStart(host, guest);
+            startGame(host, hostLobby, guest, guestLobby, seed);
+            waitForStart(host, hostLobby, guest, guestLobby);
 
             Machine<A> hostMachine = new Machine<>(host);
             Machine<A> guestMachine = new Machine<>(guest);
@@ -260,14 +260,14 @@ public final class NetworkTestTask implements HeadlessTask {
     /**
      * Polls both machines until both members have the map and are ready, then starts the game at the host.
      */
-    private static <A> void startGame(@NotNull NetworkGame<A> host, @NotNull LobbyHost<A> hostLobby, @NotNull NetworkGame<A> guest, long seed) throws ModException,
-                                                                                                                                                      IOException {
+    private static <A> void startGame(@NotNull NetworkGame<A> host, @NotNull LobbyHost<A> hostLobby, @NotNull NetworkGame<A> guest,
+                                      @NotNull GameLobby<A> guestLobby, long seed) throws ModException, IOException {
         long deadline = createDeadline();
 
         while (true) {
-            pollLobbies(host, guest);
-            sendReady(host.getLobby());
-            sendReady(guest.getLobby());
+            pollLobbies(host, hostLobby, guest, guestLobby);
+            sendReady(hostLobby);
+            sendReady(guestLobby);
 
             if (hostLobby.getRoom().getMembers().size() == MACHINE_COUNT && hostLobby.isReadyToStart()) {
                 host.start(seed);
@@ -279,11 +279,12 @@ public final class NetworkTestTask implements HeadlessTask {
         }
     }
 
-    private static <A> void waitForStart(@NotNull NetworkGame<A> host, @NotNull NetworkGame<A> guest) throws ModException, IOException {
+    private static <A> void waitForStart(@NotNull NetworkGame<A> host, @NotNull GameLobby<A> hostLobby, @NotNull NetworkGame<A> guest,
+                                         @NotNull GameLobby<A> guestLobby) throws ModException, IOException {
         long deadline = createDeadline();
 
         while (true) {
-            pollLobbies(host, guest);
+            pollLobbies(host, hostLobby, guest, guestLobby);
 
             if (guest.isStarted()) {
                 return;
@@ -293,12 +294,12 @@ public final class NetworkTestTask implements HeadlessTask {
         }
     }
 
-    private static <A> void pollLobbies(@NotNull NetworkGame<A> host, @NotNull NetworkGame<A> guest) throws ModException, IOException {
-        for (NetworkGame<A> game : List.of(host, guest)) {
-            GameLobby<A> lobby = game.getLobby();
+    private static <A> void pollLobbies(@NotNull NetworkGame<A> host, @NotNull GameLobby<A> hostLobby, @NotNull NetworkGame<A> guest,
+                                        @NotNull GameLobby<A> guestLobby) throws ModException, IOException {
+        host.poll();
+        guest.poll();
 
-            game.poll();
-
+        for (GameLobby<A> lobby : List.of(hostLobby, guestLobby)) {
             if (lobby.getLobbyState() == LobbyState.REFUSED || lobby.getLobbyState() == LobbyState.CLOSED) {
                 throw ModException.create("The room of the task {0} ended before the start: {1} {2}", NAME,
                                           lobby.getLobbyState(), lobby.getFailure());

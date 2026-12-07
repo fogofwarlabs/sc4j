@@ -13,9 +13,13 @@
  * ({@link org.fogofwarlabs.sc4j.engine.session.ReplayPlayer#FORWARD_ONLY}). A client shows a session on top; a headless run, a server or a test uses
  * it alone. A {@link org.fogofwarlabs.sc4j.engine.session.SimulationWatchdog} reports a tick that does not return.
  * <p>
- * A {@link org.fogofwarlabs.sc4j.engine.session.NetworkSession} runs one machine's part of a network game under its
- * {@link org.fogofwarlabs.sc4j.engine.session.SessionRules} ({@link org.fogofwarlabs.sc4j.engine.session.SessionKind}); every kind is driven
- * the same way and reports {@link org.fogofwarlabs.sc4j.engine.session.SessionStatistics}. The sessions compose the same parts: the
+ * A {@link org.fogofwarlabs.sc4j.engine.session.NetworkSession} runs one machine's part of a network game; the engine's sessions run under
+ * their {@link org.fogofwarlabs.sc4j.engine.session.SessionRules} ({@link org.fogofwarlabs.sc4j.engine.session.SessionKind}), and a game may
+ * implement its own. Every session is driven the same way and tells a client how the game stands as its
+ * {@link org.fogofwarlabs.sc4j.engine.session.SessionStatus} (participants, departures, waiting state,
+ * {@link org.fogofwarlabs.sc4j.engine.session.SessionStatistics}), which a game with its own network driver implements too. A
+ * {@link org.fogofwarlabs.sc4j.engine.session.SessionInputsWrapper} runs a session's inputs inside a game's own tick loop. The engine's sessions
+ * compose the same parts: the
  * participants ({@link org.fogofwarlabs.sc4j.engine.session.SessionRoster}, {@link org.fogofwarlabs.sc4j.engine.session.Participant}), the
  * state hash exchange ({@link org.fogofwarlabs.sc4j.engine.session.HashExchange}) and the departures
  * ({@link org.fogofwarlabs.sc4j.engine.session.DepartureLog}). A tick-stamped session runs over a

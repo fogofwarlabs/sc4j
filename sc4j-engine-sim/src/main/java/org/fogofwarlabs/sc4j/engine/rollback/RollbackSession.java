@@ -46,9 +46,9 @@ import java.util.function.LongSupplier;
  * ({@link GameClock#getTickRate()}), which a command changes at the tick it runs at on every machine and a restore of the timeline brings back
  * with the restored tick.
  * <p>
- * The session runs on the game's own simulation and tick loop when it is created over them: the {@link SessionLoop} wraps the session's inputs
- * into the inputs the timeline runs, and a game whose tick has phases of its own around the command point runs them there; the session takes
- * a tick's state hash when it prepares the tick, between ticks. A game that cannot snapshot ({@link Game#canSnapshot()}) runs in
+ * The session runs on the game's own simulation and tick loop when it is created over them: the {@link SessionInputsWrapper} wraps the
+ * session's inputs into the inputs the timeline runs, and a game whose tick has phases of its own around the command point runs them there;
+ * the session takes a tick's state hash when it prepares the tick, between ticks. A game that cannot snapshot ({@link Game#canSnapshot()}) runs in
  * {@link InputMode#DELAY} only, whatever the policy chooses: its timeline never captures a snapshot.
  * <p>
  * The exchanged and recorded state hashes are the shared ones ({@link Simulation#computeSharedTickHash()}): they leave out the parts of the
@@ -92,7 +92,7 @@ public final class RollbackSession implements NetworkSession {
 
         /**
          * Hands over the commands of the tick at its command point, in their order: every participant's input in execution order, confirmed or
-         * predicted. A tick that runs before it is confirmed under a loop that runs these inputs as they are takes the state hash of its run
+         * predicted. A tick that runs before it is confirmed under a wrapper that runs these inputs as they are takes the state hash of its run
          * here.
          *
          * @param game the game in its state before the tick's commands
@@ -145,7 +145,7 @@ public final class RollbackSession implements NetworkSession {
     /**
      * Creates a {@link RollbackSession} instance of this machine's game before its first tick, with the policy's initial choice. The session
      * creates the game's simulation and runs over it as the session over a simulation does, with the session's inputs as they are
-     * ({@link SessionLoop#DIRECT}).
+     * ({@link SessionInputsWrapper#NONE}).
      *
      * @param game              the game of this machine
      * @param transport         the transport of the session's participants
@@ -165,7 +165,7 @@ public final class RollbackSession implements NetworkSession {
                            @NotNull SessionRoster roster, @NotNull SessionRules rules,
                            @NotNull DelayPolicy policy, @NotNull InputPrediction prediction,
                            @Nullable DesyncListener desyncListener, @Nullable PeerDepartureListener departureListener) {
-        this(new Simulation(game), SessionLoop.DIRECT, transport, commands, roster, rules, policy, prediction, desyncListener, departureListener);
+        this(new Simulation(game), SessionInputsWrapper.NONE, transport, commands, roster, rules, policy, prediction, desyncListener, departureListener);
     }
 
     /**
@@ -173,12 +173,12 @@ public final class RollbackSession implements NetworkSession {
      * the simulation was created without inputs ({@link Simulation#Simulation(Game)}) and may have run the game's setup ticks. The session binds
      * the simulation's inputs to its timeline, with a snapshot before every tick that runs before it is confirmed
      * ({@link Timeline#DEFAULT_SNAPSHOT_INTERVAL}) until {@link #setSnapshotInterval} chooses another interval, and runs every tick with the
-     * session's inputs wrapped once by the loop ({@link SessionLoop#wrap}). The simulation's tick listeners and recorder stay.
+     * session's inputs wrapped once by the wrapper ({@link SessionInputsWrapper#wrap}). The simulation's tick listeners and recorder stay.
      * <p>
      * A game that cannot snapshot ({@link Game#canSnapshot()}) runs in {@link InputMode#DELAY} only: every choice of the policy is clamped to it.
      *
      * @param simulation        the simulation of this machine's game, created without inputs
-     * @param loop              the game's tick loop around the session's inputs
+     * @param wrapper           the wrapper of the session's inputs into the inputs the simulation runs
      * @param transport         the transport of the session's participants
      * @param commands          the command types of the game by id, which decode the received inputs
      * @param roster            the participants in the transport's execution order, the local one included
@@ -191,7 +191,7 @@ public final class RollbackSession implements NetworkSession {
      *                                  cannot snapshot and the rules do not allow {@link InputMode#DELAY}
      * @throws IllegalStateException    if the simulation is bound to its inputs already or ran a regular tick
      */
-    public RollbackSession(@NotNull Simulation simulation, @NotNull SessionLoop loop,
+    public RollbackSession(@NotNull Simulation simulation, @NotNull SessionInputsWrapper wrapper,
                            @NotNull TickInputTransport transport,
                            @NotNull CommandRegistry<? extends CommandType<?>> commands,
                            @NotNull SessionRoster roster, @NotNull SessionRules rules,
@@ -234,7 +234,7 @@ public final class RollbackSession implements NetworkSession {
                                                                  LocalInputStamper.clamp(policy.chooseInitial(rules), rules, canSnapshot)));
         this.timeSync   = new TimeSync(roster, this.departures, transport.getPeerTiming());
 
-        this.inputs             = loop.wrap(sessionInputs);
+        this.inputs             = wrapper.wrap(sessionInputs);
         this.recordedInputs     = (recorded, tick, sink) -> this.requireRecordingSlot().submitTo(sink);
         this.recordedHash       = () -> this.requireStateHash(this.requireRecordingSlot());
         this.tickHash           = simulation::computeSharedTickHash;
@@ -301,8 +301,8 @@ public final class RollbackSession implements NetworkSession {
      * @return the transport's waiting state of the confirmed ticks, or {@code null} for a transport that never drops a participant
      */
     @Override
-    public @Nullable WaitingPeers getWaitingPeers() {
-        return this.transport.getWaitingPeers();
+    public @Nullable WaitingState getWaitingState() {
+        return this.transport.getWaitingState();
     }
 
     /**
@@ -500,10 +500,10 @@ public final class RollbackSession implements NetworkSession {
     /**
      * Leaves the session through the transport ({@link LockstepTransport#leave}); the session runs no further tick.
      *
-     * @param reason the departure reason, the session's own code
+     * @param reason the departure reason
      */
     @Override
-    public void leave(int reason) {
+    public void leave(@NotNull DepartureReason reason) {
         if (!this.left) {
             this.left = true;
             this.transport.leave(reason);
@@ -583,7 +583,7 @@ public final class RollbackSession implements NetworkSession {
      * Prepares a run of a tick, before the timeline captures its snapshot: fills its missing inputs, reports its departures, records the
      * confirmed ticks before it and, for a confirmed tick not recorded yet, takes its state hash at a hash tick, records its hash point and
      * records it, between ticks before its commands. A recorded tick that runs again from an earlier snapshot keeps its hash and its recording.
-     * A tick that runs before it is confirmed under a loop with phases of its own takes its state hash here where it is read once the tick is
+     * A tick that runs before it is confirmed under a wrapper with phases of its own takes its state hash here where it is read once the tick is
      * final.
      */
     private void prepareTick(int tick) {
@@ -615,7 +615,7 @@ public final class RollbackSession implements NetworkSession {
     }
 
     /**
-     * Hands over the inputs of a prepared tick at its command point. Under a loop that runs the session's inputs as they are, it takes the state
+     * Hands over the inputs of a prepared tick at its command point. Under a wrapper that runs the session's inputs as they are, it takes the state
      * hash of a tick that runs before it is confirmed where it is read once the tick is final: the one of its snapshot if the snapshot holds it
      * and the game has no local state hash part, as the game changed nothing between ticks and the command point.
      */
