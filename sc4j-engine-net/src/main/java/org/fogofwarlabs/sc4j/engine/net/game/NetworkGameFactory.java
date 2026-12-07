@@ -101,10 +101,10 @@ public interface NetworkGameFactory<A> {
      * @param network the network of the game, which closes the ports the transport opens
      * @param clock   the clock of the resends and timeouts
      * @return the created transport
+     * @throws IllegalStateException if the game port is open already or the network cannot keep a participant reachable
      * @implSpec The engine's lockstep transport over the link of {@link #createGameLink} on the network's game port, with the network's
      *         reachability and {@link #getTimeouts()} ({@link NetworkGameStart#createTransport(DatagramLink, PeerReachability, NetworkClock,
      *         TransportTimeouts)}), whose waiting state takes {@link #getWaitPolicy()}.
-     * @throws IllegalStateException if the game port is open already or the network cannot keep a participant reachable
      */
     default @NotNull NetworkTransport createTransport(@NotNull NetworkGameStart<A> start,
                                                       @NotNull GameNetwork<A> network, @NotNull NetworkClock clock) {

@@ -300,7 +300,7 @@ final class LockstepSessionTest {
         TurnSchedule schedule = new TurnSchedule(LockstepGameScenario.TICKS_PER_TURN, LockstepGameScenario.LATENCY_TURNS);
 
         return this.scenario.createMachine(game, listener -> new LockstepSession(simulation, wrapper, transport, this.scenario.getCommands(), roster,
-                                                                                schedule, null, listener),
+                                                                                 schedule, null, listener),
                                            orderTick);
     }
 }

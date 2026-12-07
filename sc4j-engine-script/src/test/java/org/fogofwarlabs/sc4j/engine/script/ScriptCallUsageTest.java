@@ -21,10 +21,10 @@ final class ScriptCallUsageTest {
     private static final int LOOP_STEP = 1000;
 
     private static final @NotNull String USAGE_SCRIPT = """
-            function loop(n) { var i; for (i = 0; i < n; i++) {} return i; }
-            function measured(n) { probe(); var o = []; for (var i = 0; i < n; i++) o.push({ i: i }); loop(n); probe(); return o.length; }
-            function bracketed(n) { probe(); loop(n); probe(); }
-            """;
+                                                        function loop(n) { var i; for (i = 0; i < n; i++) {} return i; }
+                                                        function measured(n) { probe(); var o = []; for (var i = 0; i < n; i++) o.push({ i: i }); loop(n); probe(); return o.length; }
+                                                        function bracketed(n) { probe(); loop(n); probe(); }
+                                                        """;
 
     private static @NotNull ScriptMachine createMachine(@NotNull List<@NotNull ScriptCallUsage> usages, boolean probed) throws IOException, ScriptException {
         ScriptRuntime runtime = ScriptTestResources.requireScriptRuntime();

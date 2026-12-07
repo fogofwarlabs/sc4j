@@ -3,15 +3,7 @@ package org.fogofwarlabs.sc4j.engine.script.inspector;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.json.JsonReader;
 import org.fogofwarlabs.sc4j.base.json.JsonWriterUtils;
-import org.fogofwarlabs.sc4j.engine.script.ScriptBreakpoint;
-import org.fogofwarlabs.sc4j.engine.script.ScriptDebugFrame;
-import org.fogofwarlabs.sc4j.engine.script.ScriptDebugResult;
-import org.fogofwarlabs.sc4j.engine.script.ScriptDebugScope;
-import org.fogofwarlabs.sc4j.engine.script.ScriptDebugValue;
-import org.fogofwarlabs.sc4j.engine.script.ScriptDebugger;
-import org.fogofwarlabs.sc4j.engine.script.ScriptException;
-import org.fogofwarlabs.sc4j.engine.script.ScriptNull;
-import org.fogofwarlabs.sc4j.engine.script.ScriptSyntaxProblem;
+import org.fogofwarlabs.sc4j.engine.script.*;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 

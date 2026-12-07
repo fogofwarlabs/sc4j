@@ -17,12 +17,12 @@ final class ScriptPendingJobsTest {
     private static final long STEP_LIMIT = 1_000_000L;
 
     private static final @NotNull String SPINNING_JOBS_SCRIPT = """
-            var x = 0;
-            Promise.resolve().then(function () { for (;;) {} });
-            Promise.resolve().then(function () { for (;;) {} });
-            Promise.resolve().then(function () { x = 2; });
-            x = 1;
-            """;
+                                                                var x = 0;
+                                                                Promise.resolve().then(function () { for (;;) {} });
+                                                                Promise.resolve().then(function () { for (;;) {} });
+                                                                Promise.resolve().then(function () { x = 2; });
+                                                                x = 1;
+                                                                """;
 
     private static @NotNull ScriptMachine createMachine() throws IOException {
         ScriptRuntime runtime = ScriptTestResources.requireScriptRuntime();

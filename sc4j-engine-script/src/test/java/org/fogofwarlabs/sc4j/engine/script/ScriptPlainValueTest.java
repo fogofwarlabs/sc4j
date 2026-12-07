@@ -6,11 +6,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 
 /**
  * Tests the value rule between host and script: arguments that a host function reads as lists, maps, integers, doubles, strings, booleans,
@@ -140,8 +136,8 @@ final class ScriptPlainValueTest {
         try (ScriptMachine machine = createMachine(new ArrayList<>())) {
             machine.defineFunction("hostList", 0, call -> List.of(1, "a", List.of(true), ScriptNull.INSTANCE, 1L << 40));
             machine.defineFunction("hostMap", 0, call -> object);
-            machine.defineFunction("hostInts", 0, call -> new int[] { 1, 2 });
-            machine.defineFunction("hostDoubles", 0, call -> new double[] { -0.0, Double.NaN, 1.5 });
+            machine.defineFunction("hostInts", 0, call -> new int[]{1, 2});
+            machine.defineFunction("hostDoubles", 0, call -> new double[]{-0.0, Double.NaN, 1.5});
 
             Assertions.assertEquals("[1,\"a\",[true],null,1099511627776]", machine.evaluate("<test>", "JSON.stringify(hostList())"));
             Assertions.assertEquals("b,a,__proto__,true,true,own,true",
@@ -174,9 +170,9 @@ final class ScriptPlainValueTest {
             machine.evaluate("describe.js", "function describe(value) { return JSON.stringify(value); }");
 
             Assertions.assertEquals("[1,{\"k\":\"v\"}]", machine.call("describe", List.of(1, Map.of("k", "v"))));
-            Assertions.assertEquals("[1,2,3]", machine.call("describe", (Object) new int[] { 1, 2, 3 }));
+            Assertions.assertEquals("[1,2,3]", machine.call("describe", (Object) new int[]{1, 2, 3}));
 
-            machine.call("keep", (Object) new double[] { -0.0, Double.NaN });
+            machine.call("keep", (Object) new double[]{-0.0, Double.NaN});
             machine.call("keep", nestLists(MAXIMUM_DEPTH, 0));
 
             Assertions.assertEquals(List.of(List.of(-0.0, Double.NaN), nestLists(MAXIMUM_DEPTH, 0)), kept);

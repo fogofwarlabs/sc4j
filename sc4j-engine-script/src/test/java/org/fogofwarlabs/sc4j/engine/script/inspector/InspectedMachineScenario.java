@@ -8,7 +8,10 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
-import java.util.*;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 
 /**
  * Runs script files on a debuggable machine with an inspector on a free port, attached to the machine as a target; the files of
@@ -121,7 +124,7 @@ final class InspectedMachineScenario implements AutoCloseable {
 
     private InspectedMachineScenario(@NotNull Map<String, String> sources, @NotNull List<ScriptInspectorContext> contexts) throws IOException, ScriptException {
         this.machine   = InspectorTestResources.requireScriptRuntime().createMachine(new ScriptMachineSettings.Builder(SEED).setDebuggable(true)
-                                                                                                                             .build());
+                                                                                                                            .build());
         this.inspector = new ScriptInspector(INSPECTOR_NAME);
 
         ScriptDebugger debugger = Objects.requireNonNull(this.machine.findDebugger());

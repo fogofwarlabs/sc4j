@@ -359,7 +359,7 @@ public final class SimulationPacer {
             }
 
             this.owedMicroseconds -= tickMicroseconds;
-            this.periodTick       = (this.periodTick + 1) % this.tickRate.getPeriodTicks();
+            this.periodTick = (this.periodTick + 1) % this.tickRate.getPeriodTicks();
             ran++;
 
             if (followed != null) {

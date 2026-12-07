@@ -636,7 +636,7 @@ final class ScriptInspectorTest {
         String main = """
                       var total = 0;
                       function add(value) {
-
+                      
                           total += value;
                           return total;
                       }

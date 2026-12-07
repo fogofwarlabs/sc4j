@@ -2,11 +2,7 @@ package org.fogofwarlabs.sc4j.engine.script.inspector;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.json.JsonReader;
-import org.fogofwarlabs.sc4j.engine.script.ScriptDebugProperty;
-import org.fogofwarlabs.sc4j.engine.script.ScriptDebugResult;
-import org.fogofwarlabs.sc4j.engine.script.ScriptDebugValue;
-import org.fogofwarlabs.sc4j.engine.script.ScriptDebugger;
-import org.fogofwarlabs.sc4j.engine.script.ScriptException;
+import org.fogofwarlabs.sc4j.engine.script.*;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -55,79 +51,79 @@ final class InspectorObjects {
      * nearer objects of the prototype chain first.
      */
     private static final @NotNull String HOST_METHODS_FUNCTION = """
-            function () {
-                var fileName = Object.getOwnPropertyDescriptor(Function.prototype, 'fileName');
-                var findFile = function (target) {
-                    try {
-                        var name = typeof target === 'function' && fileName !== undefined ? fileName.get.call(target) : undefined;
-                        return typeof name === 'string' ? name : null;
-                    } catch (error) {
-                        return null;
-                    }
-                };
-                var toString;
-                for (var owner = this; owner !== null && toString === undefined; owner = Object.getPrototypeOf(owner)) {
-                    var own = Object.getOwnPropertyDescriptor(owner, 'toString');
-                    if (own !== undefined) {
-                        toString = 'value' in own ? own.value : null;
-                    }
-                }
-                var toStringFile = findFile(toString);
-                if (toStringFile === null) {
-                    return null;
-                }
-                var methods = [];
-                var seen = Object.create(null);
-                for (var current = this; current !== null; current = Object.getPrototypeOf(current)) {
-                    var names = Object.getOwnPropertyNames(current);
-                    for (var index = 0; index < names.length; index++) {
-                        var name = names[index];
-                        if (seen[name] === true) {
-                            continue;
-                        }
-                        seen[name] = true;
-                        var descriptor = Object.getOwnPropertyDescriptor(current, name);
-                        if (!/^((get|is|has)[A-Z].*|exists)$/.test(name) || descriptor === undefined || !('value' in descriptor) ||
-                            typeof descriptor.value !== 'function' || descriptor.value.length !== 0) {
-                            continue;
-                        }
-                        var methodFile = findFile(descriptor.value);
-                        if (methodFile !== null) {
-                            methods.push(name, methodFile);
-                        }
-                    }
-                }
-                return [toStringFile, methods];
-            }
-            """;
+                                                                 function () {
+                                                                     var fileName = Object.getOwnPropertyDescriptor(Function.prototype, 'fileName');
+                                                                     var findFile = function (target) {
+                                                                         try {
+                                                                             var name = typeof target === 'function' && fileName !== undefined ? fileName.get.call(target) : undefined;
+                                                                             return typeof name === 'string' ? name : null;
+                                                                         } catch (error) {
+                                                                             return null;
+                                                                         }
+                                                                     };
+                                                                     var toString;
+                                                                     for (var owner = this; owner !== null && toString === undefined; owner = Object.getPrototypeOf(owner)) {
+                                                                         var own = Object.getOwnPropertyDescriptor(owner, 'toString');
+                                                                         if (own !== undefined) {
+                                                                             toString = 'value' in own ? own.value : null;
+                                                                         }
+                                                                     }
+                                                                     var toStringFile = findFile(toString);
+                                                                     if (toStringFile === null) {
+                                                                         return null;
+                                                                     }
+                                                                     var methods = [];
+                                                                     var seen = Object.create(null);
+                                                                     for (var current = this; current !== null; current = Object.getPrototypeOf(current)) {
+                                                                         var names = Object.getOwnPropertyNames(current);
+                                                                         for (var index = 0; index < names.length; index++) {
+                                                                             var name = names[index];
+                                                                             if (seen[name] === true) {
+                                                                                 continue;
+                                                                             }
+                                                                             seen[name] = true;
+                                                                             var descriptor = Object.getOwnPropertyDescriptor(current, name);
+                                                                             if (!/^((get|is|has)[A-Z].*|exists)$/.test(name) || descriptor === undefined || !('value' in descriptor) ||
+                                                                                 typeof descriptor.value !== 'function' || descriptor.value.length !== 0) {
+                                                                                 continue;
+                                                                             }
+                                                                             var methodFile = findFile(descriptor.value);
+                                                                             if (methodFile !== null) {
+                                                                                 methods.push(name, methodFile);
+                                                                             }
+                                                                         }
+                                                                     }
+                                                                     return [toStringFile, methods];
+                                                                 }
+                                                                 """;
     /**
      * The function that describes a host object: called on it with a limit and method names, it returns {@code [description, values,
      * overflow]}, the values as pairs of a method name with {@code ()} and its value, up to the limit.
      */
     private static final @NotNull String HOST_VALUES_FUNCTION = """
-            function (limit, names) {
-                var description;
-                try {
-                    description = String(this.toString());
-                } catch (error) {
-                    description = undefined;
-                }
-                var values = [];
-                var overflow = false;
-                for (var index = 0; index < names.length; index++) {
-                    if (values.length / 2 >= limit) {
-                        overflow = true;
-                        break;
-                    }
-                    try {
-                        values.push(names[index] + '()', this[names[index]]());
-                    } catch (error) {
-                        // A value that cannot be read, as of an object that is gone, is left out.
-                    }
-                }
-                return [description, values, overflow];
-            }
-            """;
+                                                                function (limit, names) {
+                                                                    var description;
+                                                                    try {
+                                                                        description = String(this.toString());
+                                                                    } catch (error) {
+                                                                        description = undefined;
+                                                                    }
+                                                                    var values = [];
+                                                                    var overflow = false;
+                                                                    for (var index = 0; index < names.length; index++) {
+                                                                        if (values.length / 2 >= limit) {
+                                                                            overflow = true;
+                                                                            break;
+                                                                        }
+                                                                        try {
+                                                                            values.push(names[index] + '()', this[names[index]]());
+                                                                        } catch (error) {
+                                                                            // A value that cannot be read, as of an object that is gone, is left out.
+                                                                        }
+                                                                    }
+                                                                    return [description, values, overflow];
+                                                                }
+                                                                """;
     /**
      * The function that gives the JSON text of its {@code this} value.
      */

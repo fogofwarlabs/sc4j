@@ -281,7 +281,7 @@ public final class Game implements SnapshotSubject {
 
         for (int index = 0; index < systems.getCount(); index++) {
             GameSystem system = systems.get(index);
-            SystemScope scope  = definition.getSystemScope(systems.getKey(index));
+            SystemScope scope = definition.getSystemScope(systems.getKey(index));
 
             if (!(system instanceof StateHashContributor contributor)) {
                 if (scope != SystemScope.SHARED) {
@@ -533,7 +533,7 @@ public final class Game implements SnapshotSubject {
                     continue;
                 }
 
-                PoolScope scope       = this.poolScopes[kindIndex];
+                PoolScope scope = this.poolScopes[kindIndex];
                 PoolScope targetScope = this.poolScopes[this.indexOfKind(column.getTarget())];
 
                 if (!column.getKey().isLocal() && targetScope.compareTo(scope) > 0) {

@@ -246,7 +246,7 @@ public final class ScriptInspector {
             InspectedTarget attached = new InspectedTarget(target, this.nextContextId, current.getTargetId());
 
             this.nextContextId += attached.getContexts().size();
-            this.inspected      = attached;
+            this.inspected = attached;
 
             this.debugger.attach(attached);
 
@@ -430,7 +430,7 @@ public final class ScriptInspector {
 
         int nameEnd = errorText.indexOf(':');
         String className = nameEnd > 0 && ERROR_NAME.matcher(errorText.substring(0, nameEnd)).matches() ? errorText.substring(0, nameEnd)
-                                                                                                         : ERROR_CLASS;
+                                                                                                        : ERROR_CLASS;
         String description = stack == null ? errorText : errorText + "\n" + stack;
         Map<String, Object> details = this.logObjects.createErrorDetails(current, className, description);
         Map<String, Object> parameters = new LinkedHashMap<>();

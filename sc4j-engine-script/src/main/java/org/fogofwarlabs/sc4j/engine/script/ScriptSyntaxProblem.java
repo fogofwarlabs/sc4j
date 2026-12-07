@@ -35,7 +35,7 @@ public final class ScriptSyntaxProblem {
      * @return the created {@link ScriptSyntaxProblem} instance
      */
     static @NotNull ScriptSyntaxProblem create(@NotNull String errorName, @NotNull String message, @Nullable String stack,
-                                             @NotNull String fileName, @NotNull String source) {
+                                               @NotNull String fileName, @NotNull String source) {
         String prefix = POSITION_PREFIX + fileName + POSITION_SEPARATOR;
 
         if (stack == null || !stack.startsWith(prefix)) {

@@ -35,14 +35,15 @@
     var regExpSource = getOwnPropertyDescriptor(regExpPrototype, 'source').get;
     // The flags of a regular expression in the order of its text, each with the intrinsic getter that reads it.
     var regExpFlags = [['d', getOwnPropertyDescriptor(regExpPrototype, 'hasIndices').get],
-                       ['g', getOwnPropertyDescriptor(regExpPrototype, 'global').get],
-                       ['i', getOwnPropertyDescriptor(regExpPrototype, 'ignoreCase').get],
-                       ['m', getOwnPropertyDescriptor(regExpPrototype, 'multiline').get],
-                       ['s', getOwnPropertyDescriptor(regExpPrototype, 'dotAll').get],
-                       ['u', getOwnPropertyDescriptor(regExpPrototype, 'unicode').get],
-                       ['v', getOwnPropertyDescriptor(regExpPrototype, 'unicodeSets').get],
-                       ['y', getOwnPropertyDescriptor(regExpPrototype, 'sticky').get]];
-    var generatorNext = getPrototypeOf(function* () {}).prototype.next;
+        ['g', getOwnPropertyDescriptor(regExpPrototype, 'global').get],
+        ['i', getOwnPropertyDescriptor(regExpPrototype, 'ignoreCase').get],
+        ['m', getOwnPropertyDescriptor(regExpPrototype, 'multiline').get],
+        ['s', getOwnPropertyDescriptor(regExpPrototype, 'dotAll').get],
+        ['u', getOwnPropertyDescriptor(regExpPrototype, 'unicode').get],
+        ['v', getOwnPropertyDescriptor(regExpPrototype, 'unicodeSets').get],
+        ['y', getOwnPropertyDescriptor(regExpPrototype, 'sticky').get]];
+    var generatorNext = getPrototypeOf(function* () {
+    }).prototype.next;
     var ProxyType = Proxy;
     var WeakMapType = WeakMap;
     var weakMapGet = WeakMap.prototype.get;
@@ -173,20 +174,20 @@
 
     function findLength(value, subtype) {
         switch (subtype) {
-        case 'array':
-            return readOwnData(value, 'length');
-        case 'map':
-            return tryCall(mapSize, value, []);
-        case 'set':
-            return tryCall(setSize, value, []);
-        case 'typedarray':
-            return tryCall(typedArrayLength, value, []);
-        case 'arraybuffer':
-            return tryCall(arrayBufferLength, value, []);
-        case 'dataview':
-            return tryCall(dataViewLength, value, []);
-        default:
-            return -1;
+            case 'array':
+                return readOwnData(value, 'length');
+            case 'map':
+                return tryCall(mapSize, value, []);
+            case 'set':
+                return tryCall(setSize, value, []);
+            case 'typedarray':
+                return tryCall(typedArrayLength, value, []);
+            case 'arraybuffer':
+                return tryCall(arrayBufferLength, value, []);
+            case 'dataview':
+                return tryCall(dataViewLength, value, []);
+            default:
+                return -1;
         }
     }
 
@@ -233,18 +234,18 @@
 
     function describeObject(value, className, subtype, length) {
         switch (subtype) {
-        case 'array':
-        case 'typedarray':
-            return className + '(' + length + ')';
-        case 'map':
-        case 'set':
-            return className + '(' + length + ')';
-        case 'error':
-            return describeError(value, className);
-        case 'regexp':
-            return describeRegExp(value, className);
-        default:
-            return className;
+            case 'array':
+            case 'typedarray':
+                return className + '(' + length + ')';
+            case 'map':
+            case 'set':
+                return className + '(' + length + ')';
+            case 'error':
+                return describeError(value, className);
+            case 'regexp':
+                return describeRegExp(value, className);
+            default:
+                return className;
         }
     }
 
@@ -252,19 +253,19 @@
         var type = typeof value;
 
         switch (type) {
-        case 'undefined':
-            return {type: type, description: 'undefined'};
-        case 'boolean':
-        case 'number':
-            return {type: type, value: value, description: '' + value};
-        case 'string':
-            return {type: type, value: value, description: value};
-        case 'bigint':
-            return {type: type, description: reflectApply(bigIntToString, value, [])};
-        case 'symbol':
-            return {type: type, description: reflectApply(symbolToString, value, [])};
-        default:
-            break;
+            case 'undefined':
+                return {type: type, description: 'undefined'};
+            case 'boolean':
+            case 'number':
+                return {type: type, value: value, description: '' + value};
+            case 'string':
+                return {type: type, value: value, description: value};
+            case 'bigint':
+                return {type: type, description: reflectApply(bigIntToString, value, [])};
+            case 'symbol':
+                return {type: type, description: reflectApply(symbolToString, value, [])};
+            default:
+                break;
         }
 
         if (value === null) {
@@ -277,15 +278,19 @@
             var source = tryCall(functionToString, value, []);
             var name = readOwnData(value, 'name');
 
-            return {type: type, className: 'Function', subtype: '', length: -1, name: typeof name === 'string' ? name : '',
-                    description: typeof source === 'string' ? source : 'function () { [native code] }'};
+            return {
+                type: type, className: 'Function', subtype: '', length: -1, name: typeof name === 'string' ? name : '',
+                description: typeof source === 'string' ? source : 'function () { [native code] }'
+            };
         }
 
         var subtype = findSubtype(value);
         var length = findLength(value, subtype);
 
-        return {type: 'object', className: className, subtype: subtype, length: typeof length === 'number' ? length : -1,
-                description: describeObject(value, className, subtype, length)};
+        return {
+            type: 'object', className: className, subtype: subtype, length: typeof length === 'number' ? length : -1,
+            description: describeObject(value, className, subtype, length)
+        };
     }
 
     // Lists the properties of an object: its own ones, then those of its prototypes that no nearer object has, unless ownOnly. Returns
@@ -323,9 +328,11 @@
 
                 var accessor = !isDataDescriptor(descriptor);
 
-                append(descriptions, {name: symbol ? reflectApply(symbolToString, key, []) : key, symbol: symbol, own: current === object,
-                                      enumerable: descriptor.enumerable === true, configurable: descriptor.configurable === true,
-                                      writable: descriptor.writable === true, accessor: accessor});
+                append(descriptions, {
+                    name: symbol ? reflectApply(symbolToString, key, []) : key, symbol: symbol, own: current === object,
+                    enumerable: descriptor.enumerable === true, configurable: descriptor.configurable === true,
+                    writable: descriptor.writable === true, accessor: accessor
+                });
                 append(values, accessor ? [descriptor.get, descriptor.set] : descriptor.value);
             }
 

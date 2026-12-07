@@ -10,12 +10,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
-import java.util.concurrent.BlockingQueue;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.ExecutionException;
-import java.util.concurrent.LinkedBlockingQueue;
-import java.util.concurrent.TimeUnit;
+import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
@@ -34,21 +29,21 @@ final class ScriptDebuggerTest {
 
     private static final @NotNull String FILE_NAME = "debug.js";
     private static final @NotNull String SCRIPT = """
-            function add(a, b) {
-                var sum = a + b;
-                return sum;
-            }
-            function outer(n) {
-                var x = add(n, 1);
-                var y = x * 2;
-                return y;
-            }
-            function stop() { var v = 5; debugger; return v; }
-            function fail() { throw new Error('boom'); }
-            function caught() { try { fail(); } catch (e) { return 'caught'; } }
-            function spin() { started(); var i = 0; while (true) { i++; } }
-            function counter() { var c = 0; for (var i = 0; i < 100; i++) { c += i; } return c; }
-            """;
+                                                  function add(a, b) {
+                                                      var sum = a + b;
+                                                      return sum;
+                                                  }
+                                                  function outer(n) {
+                                                      var x = add(n, 1);
+                                                      var y = x * 2;
+                                                      return y;
+                                                  }
+                                                  function stop() { var v = 5; debugger; return v; }
+                                                  function fail() { throw new Error('boom'); }
+                                                  function caught() { try { fail(); } catch (e) { return 'caught'; } }
+                                                  function spin() { started(); var i = 0; while (true) { i++; } }
+                                                  function counter() { var c = 0; for (var i = 0; i < 100; i++) { c += i; } return c; }
+                                                  """;
 
     /**
      * Represents what a test does at a pause.
@@ -564,14 +559,14 @@ final class ScriptDebuggerTest {
             RecordingListener listener = new RecordingListener(debugger);
 
             machine.evaluate("lines.js", """
-                    function gap() {
-                        var a = Math.abs(-1);
-
-                        // a comment
-
-                        return a;
-                    }
-                    """);
+                                         function gap() {
+                                             var a = Math.abs(-1);
+                                         
+                                             // a comment
+                                         
+                                             return a;
+                                         }
+                                         """);
 
             int resolved = debugger.findBreakpointLine("lines.js", 3);
 
@@ -600,9 +595,9 @@ final class ScriptDebuggerTest {
             RecordingListener listener = new RecordingListener(debugger);
 
             machine.evaluate("shadow.js", """
-                    function shadow() { let x = 1; { let x = 2; } debugger; return x; }
-                    function bumped() { var c = 1; function bump() { c = 10; } debugger; return c; }
-                    """);
+                                          function shadow() { let x = 1; { let x = 2; } debugger; return x; }
+                                          function bumped() { var c = 1; function bump() { c = 10; } debugger; return c; }
+                                          """);
 
             debugger.setListener(listener);
             debugger.setEnabled(true);
@@ -765,9 +760,9 @@ final class ScriptDebuggerTest {
         try (ScriptMachine machine = createMachine()) {
             ScriptDebugger debugger = requireDebugger(machine);
             ScriptDebugValue tagged = debugger.evaluate("""
-                    globalThis.reads = 0;
-                    ({ get [Symbol.toStringTag]() { reads++; return 'Promise'; } })
-                    """).getValue();
+                                                        globalThis.reads = 0;
+                                                        ({ get [Symbol.toStringTag]() { reads++; return 'Promise'; } })
+                                                        """).getValue();
             ScriptDebugValue pattern = debugger.evaluate("/a+/gi").getValue();
 
             debugger.getProperties(tagged, false);

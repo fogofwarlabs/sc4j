@@ -28,28 +28,28 @@ final class ScriptMachineBudgetTest {
     private static final int LOOP_STEP = 1000;
 
     private static final @NotNull String BUDGET_SCRIPT = """
-            function spin() { try { while (true) {} } catch (x) { return 'caught ' + x; } }
-            function churn() {
-                var a = [];
-                try {
-                    while (true) { a.push({ i: a.length, s: 'x' + a.length }); if (a.length > 1000) a = []; }
-                } catch (x) {
-                    return 'caught ' + x;
-                }
-            }
-            function flood() { var a = new Float64Array(1000000); var n = 0; while (true) a.fill(n++); }
-            function grow() { var a = []; while (true) a.push(new Array(1000).fill(a.length)); }
-            function ok(n) { var o = []; for (var i = 0; i < 1000; i++) o.push({ i: i }); return 'ok ' + n + ' ' + JSON.stringify(o.slice(0, 2)); }
-            function loop(n) { var i; for (i = 0; i < n; i++) {} return i; }
-            """;
+                                                         function spin() { try { while (true) {} } catch (x) { return 'caught ' + x; } }
+                                                         function churn() {
+                                                             var a = [];
+                                                             try {
+                                                                 while (true) { a.push({ i: a.length, s: 'x' + a.length }); if (a.length > 1000) a = []; }
+                                                             } catch (x) {
+                                                                 return 'caught ' + x;
+                                                             }
+                                                         }
+                                                         function flood() { var a = new Float64Array(1000000); var n = 0; while (true) a.fill(n++); }
+                                                         function grow() { var a = []; while (true) a.push(new Array(1000).fill(a.length)); }
+                                                         function ok(n) { var o = []; for (var i = 0; i < 1000; i++) o.push({ i: i }); return 'ok ' + n + ' ' + JSON.stringify(o.slice(0, 2)); }
+                                                         function loop(n) { var i; for (i = 0; i < n; i++) {} return i; }
+                                                         """;
 
     // Leaves another heap behind: freed objects between kept ones and another point of the next garbage collection.
     private static final @NotNull String HEAP_HISTORY_SCRIPT = """
-            var junk = [];
-            for (var i = 0; i < 20000; i++) junk.push({ s: 'x' + i, n: [i] });
-            junk = junk.filter(function (value, index) { return index % 7 === 0; });
-            junk.length
-            """;
+                                                               var junk = [];
+                                                               for (var i = 0; i < 20000; i++) junk.push({ s: 'x' + i, n: [i] });
+                                                               junk = junk.filter(function (value, index) { return index % 7 === 0; });
+                                                               junk.length
+                                                               """;
 
     private static final @NotNull String OK_RESULT = "ok 2 [{\"i\":0},{\"i\":1}]";
 

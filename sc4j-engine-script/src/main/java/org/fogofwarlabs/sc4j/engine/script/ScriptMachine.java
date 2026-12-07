@@ -848,7 +848,7 @@ public final class ScriptMachine implements SnapshotContributor, StateHashContri
 
             if (status != PLAIN_VALUE_WRITTEN) {
                 throw new ScriptException(ScriptErrorType.TYPE_ERROR, Exceptions.format("{0} is not a plain value: it is or holds {1}", subject,
-                                                                                       ScriptPlainValueUtils.describeRefusal(status)));
+                                                                                        ScriptPlainValueUtils.describeRefusal(status)));
             }
 
             MemorySegment data = target.memory.getData();
@@ -1746,7 +1746,7 @@ public final class ScriptMachine implements SnapshotContributor, StateHashContri
 
         String errorName = this.readStringProperty(exception, NAME_PROPERTY);
         String stack = ScriptValueUtils.getTag(exception) == ScriptValueUtils.TAG_OBJECT ? this.readStringProperty(exception, STACK_PROPERTY)
-                                                                                           : this.findThrownStack(exception);
+                                                                                         : this.findThrownStack(exception);
 
         this.releaseException(exception, kept);
 
@@ -1774,7 +1774,7 @@ public final class ScriptMachine implements SnapshotContributor, StateHashContri
         target.freeValue.call(exception);
 
         return ScriptSyntaxProblem.create(errorName != null ? errorName : ScriptErrorType.ERROR.getName(), message != null ? message : "", stack,
-                                        fileName, source);
+                                          fileName, source);
     }
 
     /**
