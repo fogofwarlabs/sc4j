@@ -26,8 +26,11 @@ public final class WasmtimeEngine implements AutoCloseable {
     /**
      * The native stack in bytes that Wasm code may use below its first entry on a thread, host frames of nested calls included. A thread that
      * calls into an instance needs this much free stack beyond its own frames, or a deep recursion crashes the process instead of trapping.
+     * It is at least twice the native stack that the deepest call recursion of the QuickJS build takes up to its stack check, calls through
+     * built-in functions and host functions included. The parsers and serializers, which take up to 15 times more native stack than C stack per
+     * level, reach their stack check within it with a smaller margin.
      */
-    public static final long MAX_WASM_STACK_SIZE = 64L * 1024 * 1024;
+    public static final long MAX_WASM_STACK_SIZE = 288L * 1024 * 1024;
 
     private static final @NotNull List<@NotNull String> REQUIRED_DISABLED_FLAGS = List.of("epoch_interruption", "wasm_simd", "wasm_relaxed_simd");
     private static final @NotNull List<@NotNull String> OPTIONAL_DISABLED_FLAGS = List.of("cranelift_nan_canonicalization", "wasm_threads",

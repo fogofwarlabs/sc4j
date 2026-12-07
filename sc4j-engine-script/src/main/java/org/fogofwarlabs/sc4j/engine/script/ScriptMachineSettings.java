@@ -6,7 +6,8 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Holds the settings of a script machine ({@link ScriptRuntime#createMachine}): the seed of its script context, the memory limit of its
- * scripts, the clock and the random generator they see, and whether the machine marks a recovery point before every call.
+ * scripts, the clock and the random generator they see, whether the machine marks a recovery point before every call, and whether it runs
+ * the debug build with a {@link ScriptDebugger}.
  */
 public final class ScriptMachineSettings {
     /**
@@ -20,7 +21,7 @@ public final class ScriptMachineSettings {
 
     /**
      * Builds {@link ScriptMachineSettings} instances. The defaults: a memory limit of {@value #DEFAULT_MEMORY_LIMIT} bytes, a clock at
-     * 1970-01-01T00:00:00Z, the machine's own random generator, and a recovery point before every call.
+     * 1970-01-01T00:00:00Z, the machine's own random generator, a recovery point before every call, and the release build.
      */
     public static final class Builder {
         private final long seed;
@@ -31,6 +32,7 @@ public final class ScriptMachineSettings {
         private @Nullable ScriptRandom random;
 
         private boolean recoveryPointPerCall;
+        private boolean debuggable;
 
         /**
          * Creates a {@link Builder} instance with the default settings.
@@ -46,10 +48,12 @@ public final class ScriptMachineSettings {
             this.random = null;
 
             this.recoveryPointPerCall = true;
+            this.debuggable           = false;
         }
 
         /**
-         * Sets the memory limit of the scripts; an allocation past it ends the script with an error that it cannot catch.
+         * Sets the memory limit of the scripts; an allocation past it ends the script with an error that it cannot catch
+         * ({@link ScriptMemoryException}).
          *
          * @param memoryLimit the limit in bytes, {@code 1} up to {@value #MAXIMUM_MEMORY_LIMIT}
          * @return this instance for chaining
@@ -105,12 +109,26 @@ public final class ScriptMachineSettings {
         }
 
         /**
+         * Sets whether the machine runs the debug build of QuickJS and has a {@link ScriptDebugger} ({@link ScriptMachine#getDebugger()}).
+         * The debug build runs the same scripts with the same results, but its memory, fuel and state hash differ from those of the release
+         * build, so machines that must agree use the same build.
+         *
+         * @param debuggable {@code true} for the debug build
+         * @return this instance for chaining
+         */
+        public @NotNull Builder setDebuggable(boolean debuggable) {
+            this.debuggable = debuggable;
+
+            return this;
+        }
+
+        /**
          * Builds a {@link ScriptMachineSettings} instance with the settings of this builder.
          *
          * @return the built {@link ScriptMachineSettings} instance
          */
         public @NotNull ScriptMachineSettings build() {
-            return new ScriptMachineSettings(this.seed, this.memoryLimit, this.clock, this.random, this.recoveryPointPerCall);
+            return new ScriptMachineSettings(this.seed, this.memoryLimit, this.clock, this.random, this.recoveryPointPerCall, this.debuggable);
         }
     }
 
@@ -123,9 +141,10 @@ public final class ScriptMachineSettings {
     private final @Nullable ScriptRandom random;
 
     private final boolean recoveryPointPerCall;
+    private final boolean debuggable;
 
     private ScriptMachineSettings(long seed, int memoryLimit, @NotNull ScriptClock clock, @Nullable ScriptRandom random,
-                                  boolean recoveryPointPerCall) {
+                                  boolean recoveryPointPerCall, boolean debuggable) {
         this.seed = seed;
 
         this.memoryLimit = memoryLimit;
@@ -134,6 +153,7 @@ public final class ScriptMachineSettings {
         this.random = random;
 
         this.recoveryPointPerCall = recoveryPointPerCall;
+        this.debuggable           = debuggable;
     }
 
     /**
@@ -169,5 +189,12 @@ public final class ScriptMachineSettings {
      */
     public boolean isRecoveryPointPerCall() {
         return this.recoveryPointPerCall;
+    }
+
+    /**
+     * @return {@code true} if the machine runs the debug build and has a {@link ScriptDebugger}, {@code false} if it runs the release build
+     */
+    public boolean isDebuggable() {
+        return this.debuggable;
     }
 }

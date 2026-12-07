@@ -33,10 +33,10 @@ final class ScriptFrameScenario {
      */
     static final int FRAME_COUNT = 36;
     /**
-     * The SHA-256 digest of a full run from a new frame machine: the output, the state hash and the fuel of every frame
+     * The SHA-256 digest of a full run from a new frame machine: the output, the state hash, the steps and the fuel of every frame
      * ({@link #computeDigest}). It is the same on every platform, compiled or precompiled.
      */
-    static final @NotNull String FRAMES_DIGEST = "7fe15ad5968bb78e2c791d0ef00948397b0a19223892acdc57130cd7418d3128";
+    static final @NotNull String FRAMES_DIGEST = "2ac26a00c956ee84ca56feb4aa2458634e50634a06bf1ef77c6ec76214864062";
 
     private static final @NotNull String FRAME_FUNCTION = "frame";
     private static final @NotNull String SETUP_FILE_NAME = "<setup>";
@@ -54,16 +54,18 @@ final class ScriptFrameScenario {
                                                                  "try { deep(10000000); } catch (e) { e.name }";
 
     /**
-     * Holds a run of frames: the output of every frame, the state hash of the machine after it and the fuel of its call.
+     * Holds a run of frames: the output of every frame, the state hash of the machine after it and the steps and the fuel of its call.
      */
     static final class FrameRun {
         private final @NotNull List<@NotNull String> outputs;
         private final @NotNull List<@NotNull Long> stateHashes;
+        private final @NotNull List<@NotNull Long> steps;
         private final @NotNull List<@NotNull Long> fuels;
 
         FrameRun() {
             this.outputs     = new ArrayList<>();
             this.stateHashes = new ArrayList<>();
+            this.steps       = new ArrayList<>();
             this.fuels       = new ArrayList<>();
         }
 
@@ -79,6 +81,13 @@ final class ScriptFrameScenario {
          */
         @NotNull List<@NotNull Long> getStateHashes() {
             return this.stateHashes;
+        }
+
+        /**
+         * @return the steps of every frame's call
+         */
+        @NotNull List<@NotNull Long> getSteps() {
+            return this.steps;
         }
 
         /**
@@ -155,6 +164,7 @@ final class ScriptFrameScenario {
 
         for (int frame = firstFrame; frame <= lastFrame; frame++) {
             run.outputs.add(String.valueOf(machine.call(FRAME_FUNCTION, frame)));
+            run.steps.add(machine.getLastCallSteps());
             run.fuels.add(machine.getLastCallFuel());
             run.stateHashes.add(computeStateHash(machine));
         }
@@ -210,7 +220,7 @@ final class ScriptFrameScenario {
     }
 
     /**
-     * Computes the SHA-256 digest of a run: one line per frame with its output, state hash and fuel.
+     * Computes the SHA-256 digest of a run: one line per frame with its output, state hash, steps and fuel.
      *
      * @param run the run
      * @return the digest in hex digits
@@ -225,7 +235,8 @@ final class ScriptFrameScenario {
         }
 
         for (int index = 0; index < run.outputs.size(); index++) {
-            String line = run.outputs.get(index) + " hash=" + Long.toHexString(run.stateHashes.get(index)) + " fuel=" + run.fuels.get(index) + '\n';
+            String line = run.outputs.get(index) + " hash=" + Long.toHexString(run.stateHashes.get(index)) + " steps=" + run.steps.get(index) +
+                          " fuel=" + run.fuels.get(index) + '\n';
 
             digest.update(line.getBytes(StandardCharsets.UTF_8));
         }

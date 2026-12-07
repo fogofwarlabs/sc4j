@@ -2,11 +2,12 @@ package org.fogofwarlabs.sc4j.engine.script;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * Represents the arguments of a script's call of a host function ({@link ScriptFunction}), valid only while the function runs. The readers
- * take values of their own type and refuse every other one, converting nothing but an integral number to an {@code int}; a missing
- * argument is {@code undefined}.
+ * take values of their own type and refuse every other one with a {@code TypeError}, converting nothing but an integral number to an
+ * {@code int}; a missing argument is {@code undefined}.
  */
 public final class ScriptCall {
     private final @NotNull ScriptMachine machine;
@@ -154,6 +155,32 @@ public final class ScriptCall {
         return object;
     }
 
+    /**
+     * Reads an argument that is a plain value: {@code null}, a boolean, a number, a string, or an array or plain object of plain values. An
+     * array becomes a new {@link java.util.List}, a plain object a new {@link java.util.Map} of its own properties in their order, a number a
+     * {@link Double} ({@code -0} and {@code NaN} included) and {@code null} {@code null}. Reading runs no script code.
+     *
+     * @param index the argument index
+     * @return the value
+     * @throws ScriptException if the argument is no plain value: it is or holds {@code undefined}, another type, a hole or itself, or nests too deep
+     */
+    public @Nullable Object getValue(int index) throws ScriptException {
+        return this.machine.readPlainValue(this.readArgument(index), Exceptions.format("{0}: argument {1}", this.functionName, index));
+    }
+
+    /**
+     * Finds the stack of an argument that a script threw and that is no object, which has no stack of its own: the machine records the stack
+     * of the last such value a script threw.
+     *
+     * @param index the argument index
+     * @return the stack, or {@code null} if the argument is an object or not the last thrown value that is no object
+     */
+    public @Nullable String findThrownStack(int index) {
+        long value = this.readArgument(index);
+
+        return ScriptValueUtils.getTag(value) == ScriptValueUtils.TAG_OBJECT ? null : this.machine.findThrownStack(value);
+    }
+
     private long readArgument(int index) {
         if (index < 0 || index >= this.argumentCount) {
             return ScriptValueUtils.UNDEFINED;
@@ -163,6 +190,6 @@ public final class ScriptCall {
     }
 
     private @NotNull ScriptException newArgumentException(int index, @NotNull String expected) {
-        return new ScriptException(Exceptions.format("{0}: argument {1} is not {2}", this.functionName, index, expected));
+        return new ScriptException(ScriptErrorType.TYPE_ERROR, Exceptions.format("{0}: argument {1} is not {2}", this.functionName, index, expected));
     }
 }

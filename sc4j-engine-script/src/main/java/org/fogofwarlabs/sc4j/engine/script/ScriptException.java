@@ -7,34 +7,69 @@ import java.io.Serial;
 
 /**
  * Signals that a script failed: it threw a value that it did not catch, ran out of memory, or a host function refused a call. The message
- * is the thrown value as text, such as {@code TypeError: x is not a function}.
+ * is the thrown value as text, such as {@code TypeError: x is not a function}, and the error name the name of the thrown error, such as
+ * {@code TypeError}.
+ * <p>
+ * Thrown by a host function, it becomes an error in the calling script: of the type that its error name names ({@link ScriptErrorType}), or
+ * an {@code Error} for any other name or none, with its message.
  */
 public class ScriptException extends Exception {
     @Serial
     private static final long serialVersionUID = 1L;
 
+    private final @Nullable String errorName;
     private final @Nullable String scriptStack;
 
     /**
-     * Creates a {@link ScriptException} instance without a script stack.
+     * Creates a {@link ScriptException} instance without an error name or a script stack.
      *
      * @param message the message
      */
     public ScriptException(@NotNull String message) {
-        this(message, null, null);
+        this(null, message, null, null);
     }
 
     /**
-     * Creates a {@link ScriptException} instance.
+     * Creates a {@link ScriptException} instance that a host function throws as an error of a type.
+     *
+     * @param errorType the type of the error in the calling script
+     * @param message   the message
+     */
+    public ScriptException(@NotNull ScriptErrorType errorType, @NotNull String message) {
+        this(errorType.getName(), message, null, null);
+    }
+
+    /**
+     * Creates a {@link ScriptException} instance without an error name.
      *
      * @param message     the message
      * @param scriptStack the script stack of the thrown error, or {@code null} if it has none
      * @param cause       the failure of the host that ended the script, or {@code null} if there is none
      */
     public ScriptException(@NotNull String message, @Nullable String scriptStack, @Nullable Throwable cause) {
+        this(null, message, scriptStack, cause);
+    }
+
+    /**
+     * Creates a {@link ScriptException} instance.
+     *
+     * @param errorName   the name of the thrown error, or {@code null} if it has none
+     * @param message     the message
+     * @param scriptStack the script stack of the thrown error, or {@code null} if it has none
+     * @param cause       the failure of the host that ended the script, or {@code null} if there is none
+     */
+    ScriptException(@Nullable String errorName, @NotNull String message, @Nullable String scriptStack, @Nullable Throwable cause) {
         super(message, cause);
 
+        this.errorName   = errorName;
         this.scriptStack = scriptStack;
+    }
+
+    /**
+     * @return the name of the thrown error (the {@code name} of the thrown object or of the type a host function gave), or {@code null} if none
+     */
+    public @Nullable String getErrorName() {
+        return this.errorName;
     }
 
     /**

@@ -22,21 +22,25 @@ tasks.withType(Test).configureEach {
 
 // The own QuickJS build: the upstream quickjs-ng sources of src/main/c/quickjs-ng with the own changes of src/main/c/quickjs-ng.patch and the
 // entry points of src/main/c/sc4j-host.c, compiled by the clang of wasi-sdk 34 into the platform-neutral module quickjs.wasm, which is checked
-// in as a resource. buildQuickJsWasm builds it, updateQuickJsWasm replaces the resource with the build, and checkQuickJsWasm builds it twice in
-// two folders and fails unless both builds and the resource are the same bytes. Only these tasks need the SDK: its folder comes from the
-// Gradle property sc4j.wasiSdk.dir or the environment variable WASI_SDK_PATH.
+// in as a resource. The debug build quickjs-debug.wasm is the same sources compiled with SC4J_DEBUGGER, which adds the debugger of
+// src/main/c/sc4j-debugger.c; it is a resource too. buildQuickJsWasm builds both, updateQuickJsWasm replaces the resources with the builds,
+// and checkQuickJsWasm builds both twice in two folders and fails unless both builds of each and its resource are the same bytes. Only these
+// tasks need the SDK: its folder comes from the Gradle property sc4j.wasiSdk.dir or the environment variable WASI_SDK_PATH.
 def quickJsSourceFolder = layout.projectDirectory.dir('src/main/c')
 def quickJsResource = layout.projectDirectory.file('src/main/resources/org/fogofwarlabs/sc4j/engine/script/quickjs.wasm')
+def quickJsDebugResource = layout.projectDirectory.file('src/main/resources/org/fogofwarlabs/sc4j/engine/script/quickjs-debug.wasm')
 def quickJsBuildFolder = layout.buildDirectory.dir('quickjs-wasm')
 def wasiSdkFolder = providers.gradleProperty('sc4j.wasiSdk.dir').orElse(providers.environmentVariable('WASI_SDK_PATH'))
 // The compiled files, in link order, relative to the source folder; the compiler runs in that folder, so the output holds no path of it.
 def quickJsCompiledFiles = ['sc4j-host.c', 'quickjs-ng/quickjs.c', 'quickjs-ng/dtoa.c', 'quickjs-ng/libregexp.c', 'quickjs-ng/libunicode.c']
 // -mcpu=lime1: a fixed set of Wasm features (no SIMD, threads, exceptions, GC or tail calls), the same with every compiler update.
-// The C stack is 1 MiB at the start of the memory (an overflow traps instead of overwriting data); the memory grows to at most 256 MiB.
+// The C stack is 18.25 MiB at the start of the memory (an overflow traps instead of overwriting data); the memory grows to at most 256 MiB.
 def quickJsCompilerOptions = ['--target=wasm32-wasip1', '-mcpu=lime1', '-mexec-model=reactor', '-std=gnu11', '-O2', '-ffp-contract=off',
                               '-funsigned-char', '-DNDEBUG', '-D_GNU_SOURCE', '-Iquickjs-ng', '-I.', '-Wall', '-Wno-implicit-fallthrough',
                               '-Wno-sign-compare', '-Wno-unused-parameter', '-Wno-unused-function', '-Wno-unused-but-set-variable']
-def quickJsLinkerOptions = ['-Wl,-z,stack-size=1048576', '-Wl,--stack-first', '-Wl,--max-memory=268435456', '-Wl,--strip-debug',
+// The option of the debug build.
+def quickJsDebugOptions = ['-DSC4J_DEBUGGER']
+def quickJsLinkerOptions = ['-Wl,-z,stack-size=19136512', '-Wl,--stack-first', '-Wl,--max-memory=268435456', '-Wl,--strip-debug',
                             '-Wl,--export=__stack_pointer', '-Wl,--export=__stack_low', '-Wl,--export=__stack_high',
                             '-Wl,--export=__heap_base']
 
@@ -111,8 +115,8 @@ def applyQuickJsPatch = { File patchFile, File folder ->
     }
 }
 
-// Builds quickjs.wasm from fresh copies of the sources in the given folder and returns the module.
-def buildQuickJsModule = { File folder ->
+// Builds quickjs.wasm, or quickjs-debug.wasm for the debug build, from fresh copies of the sources in the given folder and returns the module.
+def buildQuickJsModule = { File folder, boolean debug ->
     if (!wasiSdkFolder.isPresent()) {
         throw new GradleException('Set the Gradle property sc4j.wasiSdk.dir or the environment variable WASI_SDK_PATH to the folder of wasi-sdk 34.')
     }
@@ -120,7 +124,7 @@ def buildQuickJsModule = { File folder ->
     def sdk = new File(wasiSdkFolder.get())
     def compiler = new File(sdk, 'bin/' + (OS == 'windows' ? 'clang.exe' : 'clang'))
     def sourceFolder = new File(folder, 'source')
-    def module = new File(folder, 'quickjs.wasm')
+    def module = new File(folder, debug ? 'quickjs-debug.wasm' : 'quickjs.wasm')
 
     if (!compiler.isFile()) {
         throw new GradleException('The wasi-sdk folder ' + sdk + ' has no ' + compiler.name + ' in bin/.')
@@ -138,35 +142,48 @@ def buildQuickJsModule = { File folder ->
     quickJsBuildServices.execOperations.exec { spec ->
         spec.workingDir = sourceFolder
         spec.executable = compiler.absolutePath
-        spec.args(quickJsCompilerOptions + ['--sysroot=' + new File(sdk, 'share/wasi-sysroot').absolutePath] + quickJsLinkerOptions +
-                  ['-o', module.absolutePath] + quickJsCompiledFiles)
+        spec.args(quickJsCompilerOptions + (debug ? quickJsDebugOptions : []) + ['--sysroot=' + new File(sdk, 'share/wasi-sysroot').absolutePath] +
+                  quickJsLinkerOptions + ['-o', module.absolutePath] + quickJsCompiledFiles)
     }
 
     return module
 }
 
 def buildQuickJsWasm = tasks.register('buildQuickJsWasm') {
-    description = 'Builds the QuickJS module quickjs.wasm from src/main/c with wasi-sdk (build/quickjs-wasm/build/quickjs.wasm).'
+    description = 'Builds the QuickJS modules quickjs.wasm and quickjs-debug.wasm from src/main/c with wasi-sdk (build/quickjs-wasm/build).'
     group = 'build'
     inputs.dir(quickJsSourceFolder)
     inputs.property('compilerOptions', quickJsCompilerOptions)
+    inputs.property('debugOptions', quickJsDebugOptions)
     inputs.property('linkerOptions', quickJsLinkerOptions)
     inputs.property('wasiSdkFolder', wasiSdkFolder.orElse(''))
     outputs.dir(quickJsBuildFolder.map { folder -> folder.dir('build') })
     doLast {
-        buildQuickJsModule(quickJsBuildFolder.get().dir('build').asFile)
+        def folder = quickJsBuildFolder.get().dir('build').asFile
+
+        folder.deleteDir()
+        folder.mkdirs()
+
+        def module = buildQuickJsModule(new File(folder, 'release'), false)
+        def debugModule = buildQuickJsModule(new File(folder, 'debug'), true)
+
+        new File(folder, module.name).bytes = module.bytes
+        new File(folder, debugModule.name).bytes = debugModule.bytes
     }
 }
 
 // It writes only the resource file and declares no output, so that it shares no output with the tasks that read the resources; those run
 // after it.
 def updateQuickJsWasm = tasks.register('updateQuickJsWasm') {
-    description = 'Replaces the resource quickjs.wasm with the module that buildQuickJsWasm builds.'
+    description = 'Replaces the resources quickjs.wasm and quickjs-debug.wasm with the modules that buildQuickJsWasm builds.'
     group = 'build'
     inputs.files(buildQuickJsWasm)
-    doNotTrackState('It replaces a checked-in source file')
+    doNotTrackState('It replaces checked-in source files')
     doLast {
-        quickJsResource.asFile.bytes = new File(buildQuickJsWasm.get().outputs.files.singleFile, 'quickjs.wasm').bytes
+        def folder = buildQuickJsWasm.get().outputs.files.singleFile
+
+        quickJsResource.asFile.bytes = new File(folder, 'quickjs.wasm').bytes
+        quickJsDebugResource.asFile.bytes = new File(folder, 'quickjs-debug.wasm').bytes
     }
 }
 
@@ -175,31 +192,43 @@ tasks.named('processResources') {
 }
 
 tasks.register('checkQuickJsWasm') {
-    description = 'Builds quickjs.wasm twice in two folders and checks that both builds and the resource quickjs.wasm are the same bytes.'
+    description = 'Builds quickjs.wasm and quickjs-debug.wasm twice in two folders and checks that both builds of each and its resource are the ' +
+                  'same bytes.'
     group = 'verification'
     mustRunAfter updateQuickJsWasm
     inputs.dir(quickJsSourceFolder)
     inputs.file(quickJsResource)
+    inputs.file(quickJsDebugResource)
     inputs.property('compilerOptions', quickJsCompilerOptions)
+    inputs.property('debugOptions', quickJsDebugOptions)
     inputs.property('linkerOptions', quickJsLinkerOptions)
     inputs.property('wasiSdkFolder', wasiSdkFolder.orElse(''))
     def report = quickJsBuildFolder.map { folder -> folder.file('check-quickjs-wasm.txt') }
     outputs.file(report)
     doLast {
-        def first = buildQuickJsModule(quickJsBuildFolder.get().dir('check-first').asFile)
-        def second = buildQuickJsModule(quickJsBuildFolder.get().dir('check-second-folder').asFile)
-        def firstBytes = first.bytes
+        def lines = []
 
-        if (!Arrays.equals(firstBytes, second.bytes)) {
-            throw new GradleException('Two builds of quickjs.wasm differ: ' + first + ' and ' + second + '.')
+        [[false, quickJsResource.asFile], [true, quickJsDebugResource.asFile]].each { entry ->
+            def debug = entry[0]
+            def resource = entry[1]
+            def kind = debug ? 'debug' : 'release'
+            def first = buildQuickJsModule(quickJsBuildFolder.get().dir('check-first/' + kind).asFile, debug)
+            def second = buildQuickJsModule(quickJsBuildFolder.get().dir('check-second-folder/' + kind).asFile, debug)
+            def firstBytes = first.bytes
+
+            if (!Arrays.equals(firstBytes, second.bytes)) {
+                throw new GradleException('Two builds of ' + first.name + ' differ: ' + first + ' and ' + second + '.')
+            }
+
+            if (!Arrays.equals(firstBytes, resource.bytes)) {
+                throw new GradleException('The resource ' + resource + ' is not the build of its sources: run updateQuickJsWasm.')
+            }
+
+            def digest = java.security.MessageDigest.getInstance('SHA-256').digest(firstBytes).encodeHex().toString()
+            lines << first.name + ': ' + firstBytes.length + ' bytes, SHA-256 ' + digest + ', two builds and the resource equal.'
         }
 
-        if (!Arrays.equals(firstBytes, quickJsResource.asFile.bytes)) {
-            throw new GradleException('The resource ' + quickJsResource.asFile + ' is not the build of its sources: run updateQuickJsWasm.')
-        }
-
-        def digest = java.security.MessageDigest.getInstance('SHA-256').digest(firstBytes).encodeHex().toString()
-        report.get().asFile.text = 'quickjs.wasm: ' + firstBytes.length + ' bytes, SHA-256 ' + digest + ', two builds and the resource equal.\n'
+        report.get().asFile.text = lines.join('\n') + '\n'
     }
 }
 

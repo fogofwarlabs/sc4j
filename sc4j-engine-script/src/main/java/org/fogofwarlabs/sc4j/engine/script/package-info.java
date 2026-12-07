@@ -6,9 +6,9 @@
  * <p>
  * The owner of a machine evaluates code and calls global functions; scripts call host functions
  * ({@link org.fogofwarlabs.sc4j.engine.script.ScriptFunction}) and name host objects by handles
- * ({@link org.fogofwarlabs.sc4j.engine.script.ScriptHandles}), never by references. Every call runs under a fuel budget with a soft limit,
- * which ends the call cleanly ({@link org.fogofwarlabs.sc4j.engine.script.ScriptBudgetException}), and a hard limit, which traps
- * ({@link org.fogofwarlabs.sc4j.engine.script.ScriptTrapException}) and returns the machine to its recovery point. A machine captures and
+ * ({@link org.fogofwarlabs.sc4j.engine.script.ScriptHandles}), never by references. Every call runs under a budget: a step limit and a soft
+ * fuel limit, which end the call cleanly ({@link org.fogofwarlabs.sc4j.engine.script.ScriptBudgetException}), and a hard fuel limit, which
+ * traps ({@link org.fogofwarlabs.sc4j.engine.script.ScriptTrapException}) and returns the machine to its recovery point. A machine captures and
  * restores its whole state in memory ({@link org.fogofwarlabs.sc4j.engine.script.ScriptSnapshot}) and takes part in the state snapshots and
  * state hashes of a game.
  */

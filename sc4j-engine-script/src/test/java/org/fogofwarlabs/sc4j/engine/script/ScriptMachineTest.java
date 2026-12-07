@@ -12,9 +12,10 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Tests the calls of a script machine: values between host and script, errors with their stacks, host functions with their arguments,
- * errors and traps, a host function that calls the machine again, the pending jobs of a nested call, handles of host objects, a deep
- * recursion, the clock and the random generator of the settings, canonical NaN bits between host and script, and the most host functions.
+ * Tests the calls of a script machine: values between host and script, errors with their stacks, also of a thrown value that is no object,
+ * host functions with their arguments, errors and traps, a host function that calls the machine again, the pending jobs of a nested call,
+ * handles of host objects, 10,000 nested calls on every path, a deep recursion, the clock and the random generator of the settings,
+ * canonical NaN bits between host and script, and the most host functions.
  */
 final class ScriptMachineTest {
     private static final long SEED = 0x5C4A_2026_1206_00B7L;
@@ -24,18 +25,47 @@ final class ScriptMachineTest {
     private static final long CANONICAL_NAN_BITS = 0x7FF8_0000_0000_0000L;
     private static final long NEGATIVE_PAYLOAD_NAN_BITS = 0xFFF8_0000_0000_0001L;
 
-    // Recursions through script frames, built-in functions, accessors, proxies, generators, constructors and the C recursion of the parsers.
+    // Recursions through script frames, built-in functions, accessors, proxies, generators, constructors, the C recursion of the parsers and
+    // the C recursion over nested arrays. JSON.stringify is left out: its cycle check takes quadratic time up to the depth of its stack check.
+    // The nested structures need the largest memory limit.
     private static final @NotNull List<@NotNull String> DEEP_RECURSIONS = List.of(
             "function deep(n) { return n === 0 ? 0 : 1 + deep(n - 1); } deep(1e7)",
             "function viaMap(n) { return n === 0 ? 0 : [n].map(function (v) { return 1 + viaMap(v - 1); })[0]; } viaMap(1e7)",
+            "function viaSort(n) { var r = 0; [n, 0].sort(function (a, b) { if (r === 0) r = 1 + viaSort(n - 1); return a - b; }); return r; } " +
+            "viaSort(1e7)",
             "function viaReflect(n) { return n === 0 ? 0 : 1 + Reflect.apply(viaReflect, null, [n - 1]); } viaReflect(1e7)",
             "var o = { get x() { return 1 + o.x; } }; o.x",
             "var v = {}; v.valueOf = function () { return v * 1; }; v * 1",
             "var p = new Proxy({}, { get: function (t, k) { return p[k]; } }); p.x",
             "function* g(n) { if (n > 0) yield* g(n - 1); yield n; } [...g(1e6)].length",
             "function C(n) { if (n > 0) new C(n - 1); } new C(1e7)",
-            "JSON.parse('['.repeat(1e6) + ']'.repeat(1e6)).length",
-            "eval('('.repeat(1e6) + '1' + ')'.repeat(1e6))"
+            "JSON.parse('['.repeat(2e6) + ']'.repeat(2e6)).length",
+            "eval('('.repeat(1e6) + '1' + ')'.repeat(1e6))",
+            "eval('{'.repeat(1e6) + '}'.repeat(1e6))",
+            "var a = []; for (var i = 0; i < 1e6; i++) a = [a]; String(a).length",
+            "var a = [0]; for (var i = 0; i < 1e6; i++) a = [a]; a.flat(Infinity).length"
+    );
+
+    // 10,000 nested calls of a plain function, a function with locals, a method, a constructor, an arrow function, calls through built-in
+    // functions, a getter, a generator and a host function; 10,000 nested levels of JSON, of parentheses in eval and of arrays.
+    private static final @NotNull List<@NotNull String> NESTED_CALLS = List.of(
+            "function plain(n) { return n === 0 ? 0 : 1 + plain(n - 1); } plain(10000)",
+            "function locals(n, a, b) { var c = a + b; let d = c * 2; const e = d - a; return n === 0 ? 0 : 1 + locals(n - 1, e, d); } " +
+            "locals(10000, 1, 2)",
+            "var walker = { down: function (n) { return n === 0 ? 0 : 1 + this.down(n - 1); } }; walker.down(10000)",
+            "class Level { constructor(n) { this.depth = n === 0 ? 0 : 1 + new Level(n - 1).depth; } } new Level(10000).depth",
+            "const arrow = (n) => n === 0 ? 0 : 1 + arrow(n - 1); arrow(10000)",
+            "function viaMap(n) { return n === 0 ? 0 : [n].map(function (v) { return 1 + viaMap(v - 1); })[0]; } viaMap(10000)",
+            "function viaSort(n) { var r = 0; if (n === 0) return 0; [n, 0].sort(function (a, b) { if (r === 0) r = 1 + viaSort(n - 1); " +
+            "return a - b; }); return r; } viaSort(10000)",
+            "function viaApply(n) { return n === 0 ? 0 : 1 + Reflect.apply(viaApply, null, [n - 1]); } viaApply(10000)",
+            "function viaText(n) { return n === 0 ? 0 : 1 + Number('x'.replace('x', function () { return viaText(n - 1); })); } viaText(10000)",
+            "function make(n) { return { get x() { return n === 0 ? 0 : 1 + make(n - 1).x; } }; } make(10000).x",
+            "function* g(n) { if (n > 0) yield* g(n - 1); yield n; } [...g(10000)].length - 1",
+            "function viaHost(n) { return n === 0 ? 0 : 1 + hostNested(n - 1); } viaHost(10000)",
+            "JSON.parse('['.repeat(10000) + ']'.repeat(10000)).length * 10000",
+            "eval('('.repeat(10000) + '10000' + ')'.repeat(10000))",
+            "var a = []; for (var i = 0; i < 10000; i++) a = [a]; (JSON.stringify(a).length - 2) / 2"
     );
 
     /**
@@ -110,6 +140,24 @@ final class ScriptMachineTest {
             Assertions.assertTrue(exception.getScriptStack().contains("fail.js"), exception.getScriptStack());
             Assertions.assertThrows(ScriptException.class, () -> machine.evaluate("broken.js", "function ("));
             Assertions.assertThrows(ScriptException.class, () -> machine.call("missing"));
+        }
+    }
+
+    @Test
+    void thrown_value_that_is_no_object_has_the_stack_of_its_throw() throws IOException, ScriptException {
+        try (ScriptMachine machine = createMachine()) {
+            machine.defineFunction("hostStack", 1, call -> call.findThrownStack(0));
+            machine.evaluate("throw.js", "function fail(value) {\n    throw value;\n}\n" +
+                                         "function report(value) { try { fail(value); } catch (e) { return hostStack(e); } }");
+
+            ScriptException exception = Assertions.assertThrows(ScriptException.class, () -> machine.call("fail", "plain"));
+            String reported = String.valueOf(machine.call("report", 7));
+
+            Assertions.assertEquals("plain", exception.getMessage());
+            Assertions.assertNotNull(exception.getScriptStack());
+            Assertions.assertTrue(exception.getScriptStack().startsWith("    at fail (throw.js:2:"), exception.getScriptStack());
+            Assertions.assertTrue(reported.startsWith("    at fail (throw.js:2:") && reported.contains("at report (throw.js:4:"), reported);
+            Assertions.assertNull(machine.evaluate("<test>", "try { fail(8); } catch (e) { hostStack(7) }"));
         }
     }
 
@@ -245,7 +293,10 @@ final class ScriptMachineTest {
 
     @Test
     void deep_recursion_ends_with_a_range_error() throws IOException, ScriptException {
-        try (ScriptMachine machine = createMachine()) {
+        ScriptRuntime runtime = ScriptTestResources.requireScriptRuntime();
+        ScriptMachineSettings settings = new ScriptMachineSettings.Builder(SEED).setMemoryLimit(ScriptMachineSettings.MAXIMUM_MEMORY_LIMIT).build();
+
+        try (ScriptMachine machine = runtime.createMachine(settings)) {
             machine.defineFunction("hostNested", 1, call -> {
                 try {
                     return call.getMachine().call("viaHost", call.getInt(0));
@@ -263,6 +314,17 @@ final class ScriptMachineTest {
 
             Assertions.assertTrue(String.valueOf(nested).endsWith("Maximum call stack size exceeded"), String.valueOf(nested));
             Assertions.assertEquals(1000, machine.evaluate("<test>", "function deep(n) { return n === 0 ? 0 : 1 + deep(n - 1); } deep(1000)"));
+        }
+    }
+
+    @Test
+    void ten_thousand_nested_calls_run() throws IOException, ScriptException {
+        try (ScriptMachine machine = createMachine()) {
+            machine.defineFunction("hostNested", 1, call -> call.getMachine().call("viaHost", call.getInt(0)));
+
+            for (String calls : NESTED_CALLS) {
+                Assertions.assertEquals(10000, machine.evaluate("nested.js", "{ " + calls + " }"), calls);
+            }
         }
     }
 

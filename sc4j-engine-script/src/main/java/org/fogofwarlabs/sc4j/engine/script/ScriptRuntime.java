@@ -19,7 +19,8 @@ import java.util.Arrays;
  * Holds the script runtime of a process: the full wasmtime library, its engine and the compiled QuickJS build, from which it creates script
  * machines ({@link #createMachine}). The QuickJS build is the platform-neutral module {@value #MODULE_RESOURCE} of this package; a runtime
  * loads it from the artifact {@value #ARTIFACT_FILE_NAME} that the build precompiled for this platform from this module, or compiles it when
- * its folder holds no such artifact. The runtime-only library cannot run the script host ({@link WasmtimeEngine}).
+ * its folder holds no such artifact. The runtime-only library cannot run the script host ({@link WasmtimeEngine}). The debug build
+ * {@value #DEBUG_MODULE_RESOURCE} of debuggable machines ({@link ScriptMachineSettings#isDebuggable()}) compiles at the first such machine.
  * <p>
  * Machines of one runtime share the compiled code; the runtime refuses to close while one of its machines is open.
  */
@@ -37,6 +38,10 @@ public final class ScriptRuntime implements AutoCloseable {
      * The resource name of the platform-neutral QuickJS build in this package.
      */
     public static final @NotNull String MODULE_RESOURCE = "quickjs.wasm";
+    /**
+     * The resource name of the platform-neutral debug build of QuickJS in this package.
+     */
+    public static final @NotNull String DEBUG_MODULE_RESOURCE = "quickjs-debug.wasm";
 
     private static final @NotNull String LIBRARY_NAME = "wasmtime";
     private static final @NotNull String DIGEST_ALGORITHM = "SHA-256";
@@ -113,9 +118,23 @@ public final class ScriptRuntime implements AutoCloseable {
      * @throws IOException if the resource is missing
      */
     public static byte @NotNull [] readModule() throws IOException {
-        try (InputStream input = ScriptRuntime.class.getResourceAsStream(MODULE_RESOURCE)) {
+        return readResource(MODULE_RESOURCE);
+    }
+
+    /**
+     * Reads the platform-neutral debug build of QuickJS.
+     *
+     * @return the bytes of the module
+     * @throws IOException if the resource is missing
+     */
+    public static byte @NotNull [] readDebugModule() throws IOException {
+        return readResource(DEBUG_MODULE_RESOURCE);
+    }
+
+    private static byte @NotNull [] readResource(@NotNull String name) throws IOException {
+        try (InputStream input = ScriptRuntime.class.getResourceAsStream(name)) {
             if (input == null) {
-                throw Exceptions.newIOException("The resource {0} is missing.", MODULE_RESOURCE);
+                throw Exceptions.newIOException("The resource {0} is missing.", name);
             }
 
             return input.readAllBytes();
@@ -155,6 +174,7 @@ public final class ScriptRuntime implements AutoCloseable {
     private final @NotNull WasmtimeEngine engine;
     private final @NotNull WasmtimeModule module;
     private final boolean precompiled;
+    private @Nullable WasmtimeModule debugModule;
 
     private int openMachineCount;
     private boolean closed;
@@ -163,6 +183,7 @@ public final class ScriptRuntime implements AutoCloseable {
         this.engine      = engine;
         this.module      = module;
         this.precompiled = precompiled;
+        this.debugModule = null;
 
         this.openMachineCount = 0;
         this.closed           = false;
@@ -177,6 +198,28 @@ public final class ScriptRuntime implements AutoCloseable {
 
     @NotNull WasmtimeModule getModule() {
         return this.module;
+    }
+
+    /**
+     * Returns the debug build, compiling it at the first call.
+     *
+     * @return the compiled debug build
+     * @throws IllegalStateException if the resource is missing or does not compile
+     */
+    synchronized @NotNull WasmtimeModule getDebugModule() {
+        WasmtimeModule compiled = this.debugModule;
+
+        if (compiled == null) {
+            try {
+                compiled = this.engine.compileModule(readDebugModule());
+            } catch (IOException | RuntimeException exception) {
+                throw Exceptions.newIllegalStateException(exception, "The debug build of QuickJS cannot be loaded: {0}", exception.getMessage());
+            }
+
+            this.debugModule = compiled;
+        }
+
+        return compiled;
     }
 
 
@@ -228,6 +271,10 @@ public final class ScriptRuntime implements AutoCloseable {
         }
 
         this.closed = true;
+
+        if (this.debugModule != null) {
+            this.debugModule.close();
+        }
 
         this.module.close();
         this.engine.close();

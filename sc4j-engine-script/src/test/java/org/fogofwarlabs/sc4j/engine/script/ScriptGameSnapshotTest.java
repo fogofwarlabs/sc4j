@@ -21,7 +21,8 @@ import java.util.List;
 /**
  * Tests a script machine as a part of a game's state: a game system that runs a script every step, whose script names the system's beacons by
  * handles, is captured with the game ({@link StateSnapshot}) and restored into another game, whose handles then name its own beacons and which
- * runs every later step as the captured game did; a rollback of the captured game does the same.
+ * runs every later step as the captured game did; a rollback of the captured game does the same, and a machine of the other QuickJS build
+ * refuses the captured state.
  */
 final class ScriptGameSnapshotTest {
     private static final long SEED = 0x5C4A_2026_1206_00B8L;
@@ -277,6 +278,23 @@ final class ScriptGameSnapshotTest {
             Assertions.assertEquals(snapshot.getStateHash(), game.computeStateHash());
             Assertions.assertEquals(firstHashes, runSteps(game, CAPTURE_STEP + 1, CAPTURE_STEP + RUN_STEPS));
             Assertions.assertEquals(firstTotal, game.getSystem(KEY).getTotal());
+        }
+    }
+
+    @Test
+    void game_snapshot_of_the_release_build_is_refused_by_the_debug_build() throws IOException, ScriptException {
+        ScriptRuntime runtime = ScriptTestResources.requireScriptRuntime();
+
+        try (ScriptMachine release = runtime.createMachine(new ScriptMachineSettings.Builder(SEED).build());
+             ScriptMachine debuggable = runtime.createMachine(new ScriptMachineSettings.Builder(SEED).setDebuggable(true).build())) {
+            Game first = createGame(release);
+            Game second = createGame(debuggable);
+
+            runSteps(first, 1, CAPTURE_STEP);
+
+            StateSnapshot snapshot = StateSnapshot.capture(first);
+
+            Assertions.assertThrows(IOException.class, () -> snapshot.restore(second));
         }
     }
 }

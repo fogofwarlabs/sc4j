@@ -17,6 +17,7 @@ import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -34,20 +35,31 @@ import java.util.concurrent.atomic.AtomicInteger;
  * The caller waits for the call. A host function runs on the machine's thread and may call the machine again; nothing else may call the
  * machine while a call runs.
  * <p>
- * Budget ({@link #setFuelLimits}): a call that uses up its soft fuel limit is ended cleanly ({@link ScriptBudgetException}); one that uses up
- * its hard fuel limit traps ({@link ScriptTrapException}). The fuel of a call counts the Wasm instructions from its start to its return,
- * nested calls of its host functions included.
+ * Budget: a call that reaches its step limit ({@link #setStepLimit}) or uses up its soft fuel limit ({@link #setFuelLimits}) is ended cleanly
+ * ({@link ScriptBudgetException}); one that uses up its hard fuel limit traps ({@link ScriptTrapException}). A call that runs out of memory ends with
+ * an error that no {@code catch} of the script stops ({@link ScriptMemoryException}). The steps of a call count the interrupt polls of QuickJS and
+ * depend only on the code that runs; the fuel counts the Wasm instructions and also depends on the history of the heap. Both count from the start of
+ * a call from outside to its return, nested calls of its host functions and pending jobs included. The usage of the last call
+ * ({@link #getLastCallUsage()}) and of the running call so far ({@link #getRunningCallUsage()}) gives both with the limits of the call.
+ * <p>
+ * Debugging: a machine of debuggable settings ({@link ScriptMachineSettings#isDebuggable()}) runs the debug build of QuickJS and has a
+ * {@link ScriptDebugger}; its memory, fuel and state hash differ from those of a machine of the release build.
  * <p>
  * State: a snapshot holds the whole script state ({@link #captureSnapshot()}, {@link #restoreSnapshot}); a restore of a snapshot with the
  * same memory size copies the memory in place, one with a smaller size goes into a spare store that the machine keeps ready, because a Wasm
  * memory never shrinks. The machine is a part of a game's state snapshot ({@link SnapshotContributor}) and state hash
- * ({@link StateHashContributor}): the hash covers the memory above the stack of the Wasm code, which holds nothing between calls.
+ * ({@link StateHashContributor}). Snapshots, the recovery point and the hash cover the memory above the stack of the Wasm code: the stack
+ * holds nothing between calls.
  */
 public final class ScriptMachine implements SnapshotContributor, StateHashContributor, AutoCloseable {
     /**
      * The fuel limit that ends no call.
      */
     public static final long UNLIMITED_FUEL = Long.MAX_VALUE;
+    /**
+     * The step limit that ends no call.
+     */
+    public static final long UNLIMITED_STEPS = Long.MAX_VALUE;
 
     /**
      * The stack size of the machine's thread: the native stack of the Wasm code and room for the host frames around it.
@@ -59,10 +71,14 @@ public final class ScriptMachine implements SnapshotContributor, StateHashContri
     private static final int WASI_ERRNO_NOSYS = 52;
 
     private static final int EVAL_TYPE_GLOBAL = 0;
+    private static final int EVAL_FLAG_COMPILE_ONLY = 32;
     private static final int RUN_JOBS = 1;
     private static final int LEAVE_JOBS = 0;
     private static final int MAX_FUNCTION_INDEX = Short.MAX_VALUE;
     private static final long INITIALIZED = 0;
+    private static final long JOBS_RUN = 0;
+    private static final long PLAIN_VALUE_WRITTEN = 0;
+    private static final long PLAIN_VALUE_EXCEPTION = -1;
     private static final long NO_ADDRESS = 0;
     private static final long ADDRESS_MASK = 0xFFFFFFFFL;
 
@@ -77,7 +93,11 @@ public final class ScriptMachine implements SnapshotContributor, StateHashContri
     private static final int SPLIT_MIX_THIRD_SHIFT = 31;
 
     private static final @NotNull String STACK_PROPERTY = "stack";
+    private static final @NotNull String NAME_PROPERTY = "name";
+    private static final @NotNull String MESSAGE_PROPERTY = "message";
     private static final @NotNull String UNKNOWN_EXCEPTION = "The script threw a value without a text";
+    private static final @NotNull String STEP_LIMIT_MESSAGE = "The call reached its step limit";
+    private static final @NotNull String SOFT_FUEL_LIMIT_MESSAGE = "The call used up its soft fuel limit";
 
     private static final @NotNull AtomicInteger THREAD_NUMBERS = new AtomicInteger();
 
@@ -88,7 +108,7 @@ public final class ScriptMachine implements SnapshotContributor, StateHashContri
      * @param <E> the type of the checked exception
      */
     @FunctionalInterface
-    private interface MachineTask<T, E extends Exception> {
+    interface MachineTask<T, E extends Exception> {
         @Nullable T run() throws E;
     }
 
@@ -115,8 +135,18 @@ public final class ScriptMachine implements SnapshotContributor, StateHashContri
         private final @NotNull WasmtimeFunction takeException;
         private final @NotNull WasmtimeFunction newFunction;
         private final @NotNull WasmtimeFunction isUncatchable;
+        private final @NotNull WasmtimeFunction getThrownStack;
         private final @NotNull WasmtimeFunction throwError;
         private final @NotNull WasmtimeFunction throwValue;
+        private final @NotNull WasmtimeFunction runPendingJobs;
+        private final @NotNull WasmtimeFunction resetSteps;
+        private final @NotNull WasmtimeFunction getSteps;
+        private final @NotNull WasmtimeFunction writePlainValue;
+        private final @NotNull WasmtimeFunction readPlainValue;
+        private final @NotNull WasmtimeFunction dupValue;
+        private final @NotNull WasmtimeFunction getIndex;
+
+        private final @Nullable ScriptDebugExports debugExports;
 
         MachineInstance(@NotNull WasmtimeModule module) {
             this.instance = new WasmtimeInstance(module, ScriptMachine.this::resolveImport, UNLIMITED_FUEL);
@@ -140,8 +170,18 @@ public final class ScriptMachine implements SnapshotContributor, StateHashContri
                 this.takeException   = this.instance.getFunction("sc4j_take_exception");
                 this.newFunction     = this.instance.getFunction("sc4j_new_function");
                 this.isUncatchable   = this.instance.getFunction("sc4j_is_uncatchable");
+                this.getThrownStack  = this.instance.getFunction("sc4j_get_thrown_stack");
                 this.throwError      = this.instance.getFunction("sc4j_throw_error");
                 this.throwValue      = this.instance.getFunction("sc4j_throw_value");
+                this.runPendingJobs  = this.instance.getFunction("sc4j_run_pending_jobs");
+                this.resetSteps      = this.instance.getFunction("sc4j_reset_steps");
+                this.getSteps        = this.instance.getFunction("sc4j_get_steps");
+                this.writePlainValue = this.instance.getFunction("sc4j_write_plain_value");
+                this.readPlainValue  = this.instance.getFunction("sc4j_read_plain_value");
+                this.dupValue        = this.instance.getFunction("sc4j_dup_value");
+                this.getIndex        = this.instance.getFunction("sc4j_get_index");
+
+                this.debugExports = ScriptMachine.this.debugger != null ? new ScriptDebugExports(this.instance) : null;
             } catch (RuntimeException | Error failure) {
                 this.instance.close();
 
@@ -180,16 +220,35 @@ public final class ScriptMachine implements SnapshotContributor, StateHashContri
                failure instanceof ScriptTrapException scriptTrap && scriptTrap.isOutOfFuel();
     }
 
-    private static void checkHostValue(@Nullable Object value) {
+    /**
+     * Checks a host value for a script and encodes a list, map or array into the bytes of a plain value.
+     *
+     * @param value the host value
+     * @return the value, or the bytes of its plain value
+     * @throws IllegalArgumentException if scripts cannot take the value
+     */
+    private static @Nullable Object prepareHostValue(@Nullable Object value) {
+        if (value == ScriptFunction.NULL) {
+            return value;
+        }
+
+        if (value instanceof List || value instanceof Map || value instanceof int[] || value instanceof double[]) {
+            return ScriptPlainValueUtils.encode(value);
+        }
+
         if (value != null && !(value instanceof Integer || value instanceof Short || value instanceof Byte || value instanceof Long ||
                                value instanceof Double || value instanceof Float || value instanceof Boolean || value instanceof String)) {
             throw Exceptions.newIllegalArgumentException("Scripts cannot take a value of {0}", value.getClass().getName());
         }
+
+        return value;
     }
 
 
     private final @NotNull ScriptRuntime runtime;
     private final @NotNull ScriptMachineSettings settings;
+    private final @NotNull WasmtimeModule module;
+    private final @Nullable ScriptDebugger debugger;
 
     private final @NotNull ExecutorService executor;
     private volatile @Nullable Thread thread;
@@ -204,9 +263,10 @@ public final class ScriptMachine implements SnapshotContributor, StateHashContri
 
     private long randomState;
 
+    private long stepLimit;
     private long softFuelLimit;
     private long hardFuelLimit;
-    private long lastCallFuel;
+    private @NotNull ScriptCallUsage lastCallUsage;
 
     private final @NotNull ScriptSnapshot recoveryPoint;
     private boolean recoveryPointMarked;
@@ -214,7 +274,8 @@ public final class ScriptMachine implements SnapshotContributor, StateHashContri
     private int depth;
     private int hostCallDepth;
     private long uncatchableError;
-    private boolean softLimitReached;
+    private long polledSteps;
+    private @Nullable String budgetMessage;
     private boolean trapped;
     private @Nullable Throwable hostFailure;
     private boolean usable;
@@ -223,6 +284,8 @@ public final class ScriptMachine implements SnapshotContributor, StateHashContri
     ScriptMachine(@NotNull ScriptRuntime runtime, @NotNull ScriptMachineSettings settings) {
         this.runtime  = runtime;
         this.settings = settings;
+        this.module   = settings.isDebuggable() ? runtime.getDebugModule() : runtime.getModule();
+        this.debugger = settings.isDebuggable() ? new ScriptDebugger(this) : null;
 
         this.executor = Executors.newSingleThreadExecutor(this::createThread);
         this.thread   = null;
@@ -233,9 +296,10 @@ public final class ScriptMachine implements SnapshotContributor, StateHashContri
 
         this.randomState = settings.getSeed();
 
+        this.stepLimit     = UNLIMITED_STEPS;
         this.softFuelLimit = UNLIMITED_FUEL;
         this.hardFuelLimit = UNLIMITED_FUEL;
-        this.lastCallFuel  = 0;
+        this.lastCallUsage = new ScriptCallUsage(0, 0, UNLIMITED_STEPS, UNLIMITED_FUEL);
 
         this.recoveryPoint       = new ScriptSnapshot();
         this.recoveryPointMarked = false;
@@ -243,7 +307,8 @@ public final class ScriptMachine implements SnapshotContributor, StateHashContri
         this.depth            = 0;
         this.hostCallDepth    = 0;
         this.uncatchableError = ScriptValueUtils.UNDEFINED;
-        this.softLimitReached = false;
+        this.polledSteps      = 0;
+        this.budgetMessage    = null;
         this.trapped          = false;
         this.hostFailure      = null;
         this.usable           = true;
@@ -258,7 +323,7 @@ public final class ScriptMachine implements SnapshotContributor, StateHashContri
 
             this.current = this.execute(this::createInitializedInstance);
 
-            MachineInstance fresh = this.execute(() -> new MachineInstance(runtime.getModule()));
+            MachineInstance fresh = this.execute(() -> new MachineInstance(this.module));
 
             this.spare             = fresh;
             this.initialMemorySize = this.execute(() -> fresh.memory.getSize());
@@ -274,6 +339,45 @@ public final class ScriptMachine implements SnapshotContributor, StateHashContri
      */
     public @NotNull ScriptMachineSettings getSettings() {
         return this.settings;
+    }
+
+    /**
+     * @return the debugger of the machine, or {@code null} if its settings are not debuggable
+     */
+    public @Nullable ScriptDebugger getDebugger() {
+        return this.debugger;
+    }
+
+    /**
+     * @return the step limit of a call, or {@link #UNLIMITED_STEPS}
+     */
+    public long getStepLimit() {
+        return this.stepLimit;
+    }
+
+    /**
+     * Sets the step limit of the calls from now on. A step is one interrupt poll of QuickJS: a function call or a jump of the code (a loop
+     * test, the end of a loop body, a branch), so that a short loop iteration takes two steps, or an element that some built-in functions
+     * visit. The steps of a call depend only on the code that it runs, so machines whose heaps took different paths agree on them, unlike on
+     * fuel. QuickJS checks the limit every 10,000 steps, so a call ends at the first check at or after it; code without polls, such as one long
+     * call of a built-in function, takes no steps and is bounded by the hard fuel limit only.
+     *
+     * @param stepLimit the steps after which a call is ended cleanly, or {@link #UNLIMITED_STEPS}
+     * @throws IllegalArgumentException if the limit is not positive
+     * @throws IllegalStateException    if the machine is closed or runs a call
+     */
+    public void setStepLimit(long stepLimit) {
+        if (stepLimit < 1) {
+            throw Exceptions.newIllegalArgumentException("The step limit {0} is not positive", stepLimit);
+        }
+
+        this.execute(() -> {
+            this.checkNoCall();
+
+            this.stepLimit = stepLimit;
+
+            return null;
+        });
     }
 
     /**
@@ -293,14 +397,16 @@ public final class ScriptMachine implements SnapshotContributor, StateHashContri
     /**
      * Sets the fuel limits of the calls from now on. QuickJS checks the soft limit every 10,000 polls of the running code (loop jumps and
      * calls) and C code without polls runs on, so a call overshoots it by up to some tens of millions; the hard limit sits that far above it.
+     * Without a soft limit ({@link #UNLIMITED_FUEL}) a finite hard limit is the only fuel bound, as for a call whose clean end the step limit
+     * gives.
      *
      * @param softFuelLimit the fuel after which a call is ended cleanly, or {@link #UNLIMITED_FUEL}
-     * @param hardFuelLimit the fuel after which a call traps, at least the soft limit, or {@link #UNLIMITED_FUEL}
-     * @throws IllegalArgumentException if a limit is not positive or the hard limit is below the soft limit
+     * @param hardFuelLimit the fuel after which a call traps, at least a finite soft limit, or {@link #UNLIMITED_FUEL}
+     * @throws IllegalArgumentException if a limit is not positive or the hard limit is below a finite soft limit
      * @throws IllegalStateException    if the machine is closed or runs a call
      */
     public void setFuelLimits(long softFuelLimit, long hardFuelLimit) {
-        if (softFuelLimit < 1 || hardFuelLimit < softFuelLimit) {
+        if (softFuelLimit < 1 || hardFuelLimit < 1 || softFuelLimit != UNLIMITED_FUEL && hardFuelLimit < softFuelLimit) {
             throw Exceptions.newIllegalArgumentException("The fuel limits {0} and {1} are not positive and ascending", softFuelLimit, hardFuelLimit);
         }
 
@@ -315,10 +421,48 @@ public final class ScriptMachine implements SnapshotContributor, StateHashContri
     }
 
     /**
+     * @return the steps that the last call from outside took, its nested calls and pending jobs included; after a trap, those up to the last check
+     */
+    public long getLastCallSteps() {
+        return this.lastCallUsage.getSteps();
+    }
+
+    /**
      * @return the fuel that the last call from outside used, its nested calls included
      */
     public long getLastCallFuel() {
-        return this.lastCallFuel;
+        return this.lastCallUsage.getFuel();
+    }
+
+    /**
+     * @return the steps and the fuel that the last call from outside used ({@link #getLastCallSteps()}, {@link #getLastCallFuel()}), with the
+     *         limits of that call
+     */
+    public @NotNull ScriptCallUsage getLastCallUsage() {
+        return this.lastCallUsage;
+    }
+
+    /**
+     * Reads the steps and the fuel that the running call from outside used so far, with its limits; a host function of the call reads them.
+     * The reading takes no step and no fuel of the call.
+     *
+     * @return the usage of the running call so far
+     * @throws IllegalStateException if the machine is closed or runs no call
+     */
+    public @NotNull ScriptCallUsage getRunningCallUsage() {
+        return this.execute(() -> {
+            if (this.depth == 0) {
+                throw Exceptions.newIllegalStateException("The script machine runs no call");
+            }
+
+            MachineInstance target = this.current;
+            long fuel = target.instance.getFuel();
+            long steps = target.getSteps.call();
+
+            target.instance.setFuel(fuel);
+
+            return new ScriptCallUsage(steps, this.hardFuelLimit - fuel, this.stepLimit, this.hardFuelLimit);
+        });
     }
 
     /**
@@ -414,18 +558,33 @@ public final class ScriptMachine implements SnapshotContributor, StateHashContri
     }
 
     /**
+     * Compiles global code without running it and reports the first error that the compiler finds.
+     *
+     * @param fileName the file name of the code
+     * @param source   the code
+     * @return the error, or {@code null} if the code compiles
+     * @throws ScriptException       if the compiler runs out of memory
+     * @throws IllegalStateException if the machine is closed or waits for a restored snapshot
+     */
+    public @Nullable ScriptSyntaxError checkSyntax(@NotNull String fileName, @NotNull String source) throws ScriptException {
+        return this.runCall(() -> this.compileOnly(fileName, source));
+    }
+
+    /**
      * Calls a global function.
      *
      * @param functionName the global name of the function
      * @param arguments    the arguments, as the results of a {@link ScriptFunction} become script values
      * @return the result, as {@link #evaluate} returns the completion value
      * @throws ScriptException          if the function throws, is no function or runs out of memory or budget
-     * @throws IllegalArgumentException if an argument has a type that scripts cannot take
+     * @throws IllegalArgumentException if an argument is or holds a value that scripts cannot take, contains itself or nests too deep
      * @throws IllegalStateException    if the machine is closed or waits for a restored snapshot
      */
     public @Nullable Object call(@NotNull String functionName, @Nullable Object @NotNull ... arguments) throws ScriptException {
-        for (Object argument : arguments) {
-            checkHostValue(argument);
+        Object[] hostValues = new Object[arguments.length];
+
+        for (int index = 0; index < arguments.length; index++) {
+            hostValues[index] = prepareHostValue(arguments[index]);
         }
 
         return this.runCall(() -> {
@@ -439,28 +598,44 @@ public final class ScriptMachine implements SnapshotContributor, StateHashContri
                 throw this.takeScriptException();
             }
 
-            long argumentAddress = arguments.length > 0 ? this.allocate((long) arguments.length * Long.BYTES) : NO_ADDRESS;
-            long[] values = new long[arguments.length];
+            long argumentAddress = hostValues.length > 0 ? this.allocate((long) hostValues.length * Long.BYTES) : NO_ADDRESS;
+            long[] values = new long[hostValues.length];
+            int count = 0;
 
-            for (int index = 0; index < arguments.length; index++) {
-                values[index] = this.toScriptValue(arguments[index]);
+            try {
+                for (; count < hostValues.length; count++) {
+                    values[count] = this.toScriptValue(hostValues[count]);
 
-                target.memory.getData().set(MEMORY_LONG, argumentAddress + (long) index * Long.BYTES, values[index]);
+                    target.memory.getData().set(MEMORY_LONG, argumentAddress + (long) count * Long.BYTES, values[count]);
+                }
+            } catch (ScriptException exception) {
+                this.releaseCall(function, values, count, argumentAddress);
+
+                throw exception;
             }
 
-            long result = target.call.call(function, ScriptValueUtils.UNDEFINED, arguments.length, argumentAddress, this.getJobMode());
+            long result = target.call.call(function, ScriptValueUtils.UNDEFINED, hostValues.length, argumentAddress, this.getJobMode());
 
-            for (long value : values) {
-                target.freeValue.call(value);
-            }
-
-            if (argumentAddress != NO_ADDRESS) {
-                target.free.call(argumentAddress);
-            }
-
-            target.freeValue.call(function);
+            this.releaseCall(function, values, count, argumentAddress);
 
             return this.takeResult(result);
+        });
+    }
+
+    /**
+     * Runs the pending jobs (promise reactions) until none is left. A host function runs the jobs that the calling script queued so far within
+     * the running call; from outside it is a call of its own, under the budget and the recovery point.
+     *
+     * @throws ScriptException       if a job fails, which leaves the later jobs pending, or runs out of memory or budget
+     * @throws IllegalStateException if the machine is closed or waits for a restored snapshot
+     */
+    public void runPendingJobs() throws ScriptException {
+        this.runCall(() -> {
+            if (this.current.runPendingJobs.call() != JOBS_RUN) {
+                throw this.takeScriptException();
+            }
+
+            return null;
         });
     }
 
@@ -527,13 +702,17 @@ public final class ScriptMachine implements SnapshotContributor, StateHashContri
                 throw Exceptions.newIllegalArgumentException("The snapshot is empty");
             }
 
+            if (snapshot.debuggable != this.settings.isDebuggable()) {
+                throw Exceptions.newIllegalArgumentException("The snapshot is of a machine of the other QuickJS build");
+            }
+
             if (snapshot.functionCount != this.functions.size() || snapshot.handleStates.size() != this.handlePools.size()) {
                 throw Exceptions.newIllegalArgumentException("The snapshot holds {0} host functions and {1} handle pools, the machine {2} and {3}",
                                                              snapshot.functionCount, snapshot.handleStates.size(), this.functions.size(),
                                                              this.handlePools.size());
             }
 
-            this.restoreMemory(snapshot.memory, snapshot.memorySize, snapshot.stackPointer);
+            this.restoreMemory(snapshot.memory, snapshot.memoryStart, snapshot.memorySize, snapshot.stackPointer);
 
             this.randomState = snapshot.randomState;
 
@@ -549,8 +728,9 @@ public final class ScriptMachine implements SnapshotContributor, StateHashContri
     }
 
     /**
-     * Writes the state of the machine: the linear memory, the stack pointer, the state of its own random generator, the number of its host
-     * functions and the slots of its handle pools, the objects through the codecs of the pools.
+     * Writes the state of the machine: whether it runs the debug build, the linear memory above the stack of the Wasm code, the stack pointer,
+     * the state of its own random generator, the number of its host functions and the slots of its handle pools, the objects through the
+     * codecs of the pools.
      *
      * @param writer the writer of the snapshot
      * @throws IllegalStateException if the machine is closed, runs a call or waits for a restored snapshot
@@ -560,7 +740,8 @@ public final class ScriptMachine implements SnapshotContributor, StateHashContri
         this.execute(() -> {
             this.checkIdle();
 
-            writer.writeBytes(this.current.memory.getData().toArray(ValueLayout.JAVA_BYTE));
+            writer.writeBoolean(this.settings.isDebuggable());
+            writer.writeBytes(this.current.memory.getData().asSlice(this.current.stackHigh).toArray(ValueLayout.JAVA_BYTE));
             writer.writeInt((int) this.current.stackPointer.getValue());
             writer.writeLong(this.randomState);
             writer.writeInt(this.functions.size());
@@ -579,7 +760,7 @@ public final class ScriptMachine implements SnapshotContributor, StateHashContri
      * a failed read it waits for a restored snapshot.
      *
      * @param reader the reader of the snapshot
-     * @throws IOException           if the snapshot ends early, its memory is invalid, or its host functions or handle pools do not fit the machine
+     * @throws IOException           if the snapshot ends early, is of the other QuickJS build, its memory is invalid, or its host functions or handle pools do not fit
      * @throws IllegalStateException if the machine is closed or runs a call
      */
     @Override
@@ -659,6 +840,319 @@ public final class ScriptMachine implements SnapshotContributor, StateHashContri
         return text;
     }
 
+    /**
+     * Reads a plain value ({@link ScriptCall#getValue}).
+     *
+     * @param value   the value
+     * @param subject what the value is, the start of the message of a refusal
+     * @return the plain value
+     * @throws ScriptException if the value is no plain value (a {@code TypeError} naming the reason) or the memory runs out
+     */
+    @Nullable Object readPlainValue(long value, @NotNull String subject) throws ScriptException {
+        MachineInstance target = this.current;
+        long outputAddress = this.allocate(2L * Integer.BYTES);
+
+        try {
+            int status = (int) target.writePlainValue.call(value, outputAddress, outputAddress + Integer.BYTES);
+
+            if (status == PLAIN_VALUE_EXCEPTION) {
+                throw this.takeScriptException();
+            }
+
+            if (status != PLAIN_VALUE_WRITTEN) {
+                throw new ScriptException(ScriptErrorType.TYPE_ERROR, Exceptions.format("{0} is not a plain value: it is or holds {1}", subject,
+                                                                                       ScriptPlainValueUtils.describeRefusal(status)));
+            }
+
+            MemorySegment data = target.memory.getData();
+            long bufferAddress = toAddress(data.get(MEMORY_INT, outputAddress));
+            long bufferSize = Integer.toUnsignedLong(data.get(MEMORY_INT, outputAddress + Integer.BYTES));
+
+            try {
+                return ScriptPlainValueUtils.decode(data, bufferAddress, bufferSize);
+            } finally {
+                target.free.call(bufferAddress);
+            }
+        } finally {
+            target.free.call(outputAddress);
+        }
+    }
+
+    /**
+     * @return {@code true} if the current thread is the machine's thread, {@code false} otherwise
+     */
+    boolean isMachineThread() {
+        return Thread.currentThread() == this.thread;
+    }
+
+    /**
+     * Queues a task for the machine's thread without waiting for it.
+     *
+     * @param task the task
+     * @throws IllegalStateException if the machine is closed
+     */
+    void submit(@NotNull Runnable task) {
+        if (this.closed) {
+            throw Exceptions.newIllegalStateException("The script machine is closed");
+        }
+
+        try {
+            this.executor.execute(task);
+        } catch (RejectedExecutionException exception) {
+            throw Exceptions.newIllegalStateException(exception, "The script machine is closed");
+        }
+    }
+
+    /**
+     * @return the exports of the debug build of the current store
+     * @throws IllegalStateException if the machine runs the release build
+     */
+    @NotNull ScriptDebugExports getDebugExports() {
+        ScriptDebugExports exports = this.current.debugExports;
+
+        if (exports == null) {
+            throw Exceptions.newIllegalStateException("The script machine runs the release build");
+        }
+
+        return exports;
+    }
+
+    /**
+     * Runs a call of the debugger outside a pause: a call from outside under the budget, or a nested call within a running call.
+     *
+     * @param <T>  the type of the result
+     * @param body the call
+     * @return the result of the call
+     * @throws ScriptException       if the call throws, runs out of memory or budget, or traps
+     * @throws IllegalStateException if the machine is closed or waits for a restored snapshot
+     */
+    <T> @Nullable T runDebuggerCall(@NotNull MachineTask<T, ScriptException> body) throws ScriptException {
+        return this.runCall(body);
+    }
+
+    /**
+     * Runs a pause of the running call on the machine's thread, keeping the fuel and the budget state of the call; the calls within the pause
+     * ({@link #runPausedCall}) have budgets of their own and leave the pending jobs.
+     *
+     * @param pause the pause
+     * @throws IllegalStateException if a call within the pause trapped, which traps the paused call
+     */
+    void runPause(@NotNull Runnable pause) {
+        long fuel = this.current.instance.getFuel();
+        String pausedBudgetMessage = this.budgetMessage;
+        long pausedPolledSteps = this.polledSteps;
+        long pausedUncatchableError = this.uncatchableError;
+        int pausedHostCallDepth = this.hostCallDepth;
+
+        this.uncatchableError = ScriptValueUtils.UNDEFINED;
+        this.hostCallDepth    = 0;
+
+        try {
+            pause.run();
+        } finally {
+            if (this.uncatchableError != ScriptValueUtils.UNDEFINED) {
+                this.current.freeValue.call(this.uncatchableError);
+            }
+
+            this.current.instance.setFuel(fuel);
+
+            this.budgetMessage    = pausedBudgetMessage;
+            this.polledSteps      = pausedPolledSteps;
+            this.uncatchableError = pausedUncatchableError;
+            this.hostCallDepth    = pausedHostCallDepth;
+        }
+
+        if (this.trapped) {
+            throw Exceptions.newIllegalStateException("A call within a pause of the debugger trapped");
+        }
+    }
+
+    /**
+     * Runs a call within a pause: a new step count and the hard fuel limit, as a nested call that leaves the pending jobs.
+     *
+     * @param <T>  the type of the result
+     * @param body the call
+     * @return the result of the call
+     * @throws ScriptException       if the call throws, runs out of memory or budget, or traps
+     * @throws IllegalStateException if a call within the pause trapped
+     */
+    <T> @Nullable T runPausedCall(@NotNull MachineTask<T, ScriptException> body) throws ScriptException {
+        if (this.trapped) {
+            throw Exceptions.newIllegalStateException("A call within the pause trapped");
+        }
+
+        this.current.resetSteps.call();
+        this.current.instance.setFuel(this.hardFuelLimit);
+
+        this.polledSteps   = 0;
+        this.budgetMessage = null;
+
+        if (this.uncatchableError != ScriptValueUtils.UNDEFINED) {
+            this.current.freeValue.call(this.uncatchableError);
+
+            this.uncatchableError = ScriptValueUtils.UNDEFINED;
+        }
+
+        return this.runNestedCall(body);
+    }
+
+    /**
+     * Compiles global code without running it within a call.
+     *
+     * @param fileName the file name of the code
+     * @param source   the code
+     * @return the first error that the compiler finds, or {@code null} if the code compiles
+     * @throws ScriptException if the compiler runs out of memory
+     */
+    @Nullable ScriptSyntaxError compileOnly(@NotNull String fileName, @NotNull String source) throws ScriptException {
+        MachineInstance target = this.current;
+        byte[] sourceBytes = source.getBytes(StandardCharsets.UTF_8);
+        long sourceAddress = this.writeText(sourceBytes);
+        long fileNameAddress = this.writeText(fileName.getBytes(StandardCharsets.UTF_8));
+
+        long result = target.evaluate.call(sourceAddress, sourceBytes.length, fileNameAddress, EVAL_TYPE_GLOBAL | EVAL_FLAG_COMPILE_ONLY,
+                                           this.getJobMode());
+
+        target.free.call(sourceAddress);
+        target.free.call(fileNameAddress);
+
+        if (ScriptValueUtils.getTag(result) == ScriptValueUtils.TAG_EXCEPTION) {
+            return this.takeSyntaxError(fileName, source);
+        }
+
+        target.freeValue.call(result);
+
+        return null;
+    }
+
+    /**
+     * Evaluates global code within a call.
+     *
+     * @param fileName the file name of the code in error stacks
+     * @param source   the code
+     * @return the owned completion value
+     * @throws ScriptException if the code throws or does not compile
+     */
+    long evaluateValue(@NotNull String fileName, @NotNull String source) throws ScriptException {
+        MachineInstance target = this.current;
+        byte[] sourceBytes = source.getBytes(StandardCharsets.UTF_8);
+        long sourceAddress = this.writeText(sourceBytes);
+        long fileNameAddress = this.writeText(fileName.getBytes(StandardCharsets.UTF_8));
+
+        long result = target.evaluate.call(sourceAddress, sourceBytes.length, fileNameAddress, EVAL_TYPE_GLOBAL, this.getJobMode());
+
+        target.free.call(sourceAddress);
+        target.free.call(fileNameAddress);
+
+        return this.checkResult(result);
+    }
+
+    /**
+     * Calls a function with borrowed values within a call.
+     *
+     * @param function  the function
+     * @param thisValue the {@code this} value
+     * @param arguments the arguments
+     * @return the owned result
+     * @throws ScriptException if the function throws or is no function
+     */
+    long callValue(long function, long thisValue, long @NotNull [] arguments) throws ScriptException {
+        MachineInstance target = this.current;
+        long argumentAddress = arguments.length > 0 ? this.allocate((long) arguments.length * Long.BYTES) : NO_ADDRESS;
+
+        for (int index = 0; index < arguments.length; index++) {
+            target.memory.getData().set(MEMORY_LONG, argumentAddress + (long) index * Long.BYTES, arguments[index]);
+        }
+
+        long result = target.call.call(function, thisValue, arguments.length, argumentAddress, this.getJobMode());
+
+        if (argumentAddress != NO_ADDRESS) {
+            target.free.call(argumentAddress);
+        }
+
+        return this.checkResult(result);
+    }
+
+    /**
+     * Reads a property of an object within a call.
+     *
+     * @param object the object
+     * @param name   the name of the property
+     * @return the owned value
+     * @throws ScriptException if reading throws
+     */
+    long getPropertyOf(long object, @NotNull String name) throws ScriptException {
+        return this.checkResult(this.getPropertyValue(object, name));
+    }
+
+    /**
+     * Reads an element of an object within a call.
+     *
+     * @param object the object
+     * @param index  the index of the element
+     * @return the owned value
+     * @throws ScriptException if reading throws
+     */
+    long getIndexOf(long object, int index) throws ScriptException {
+        return this.checkResult(this.current.getIndex.call(object, index));
+    }
+
+    /**
+     * @return the owned global object
+     */
+    long getGlobalValue() {
+        return this.current.getGlobalObject.call();
+    }
+
+    /**
+     * Converts a host value as {@link #call} converts its arguments, within a call.
+     *
+     * @param value the host value
+     * @return the owned script value
+     * @throws ScriptException          if the memory runs out
+     * @throws IllegalArgumentException if scripts cannot take the value
+     */
+    long toValue(@Nullable Object value) throws ScriptException {
+        return this.toScriptValue(prepareHostValue(value));
+    }
+
+    long dupValue(long value) {
+        return this.current.dupValue.call(value);
+    }
+
+    void freeValue(long value) {
+        this.current.freeValue.call(value);
+    }
+
+    /**
+     * Copies text into a new buffer of the linear memory with a zero byte after it, which {@link #freeMemory} frees.
+     */
+    long writeMemoryText(byte @NotNull [] bytes) {
+        return this.writeText(bytes);
+    }
+
+    void freeMemory(long address) {
+        this.current.free.call(address);
+    }
+
+    /**
+     * Reads UTF-8 text from the linear memory.
+     */
+    @NotNull String readMemoryText(long address, int length) {
+        return new String(this.current.memory.getData().asSlice(address, length).toArray(ValueLayout.JAVA_BYTE), StandardCharsets.UTF_8);
+    }
+
+    /**
+     * Takes the pending exception of a result that is one, as the call's {@link ScriptException}.
+     */
+    long checkResult(long result) throws ScriptException {
+        if (ScriptValueUtils.getTag(result) == ScriptValueUtils.TAG_EXCEPTION) {
+            throw this.takeScriptException();
+        }
+
+        return result;
+    }
+
     private @NotNull Thread createThread(@NotNull Runnable runnable) {
         Thread created = new Thread(null, runnable, THREAD_NAME_PREFIX + THREAD_NUMBERS.incrementAndGet(), THREAD_STACK_SIZE);
 
@@ -714,7 +1208,7 @@ public final class ScriptMachine implements SnapshotContributor, StateHashContri
     }
 
     private @NotNull MachineInstance createInitializedInstance() {
-        MachineInstance instance = new MachineInstance(this.runtime.getModule());
+        MachineInstance instance = new MachineInstance(this.module);
 
         try {
             instance.initialize(this.settings);
@@ -816,18 +1310,24 @@ public final class ScriptMachine implements SnapshotContributor, StateHashContri
             this.recoveryPointMarked = true;
         }
 
+        this.current.resetSteps.call();
         this.current.instance.setFuel(this.hardFuelLimit);
 
-        this.softLimitReached = false;
-        this.trapped          = false;
-        this.hostFailure      = null;
-        this.depth            = 1;
+        this.polledSteps   = 0;
+        this.budgetMessage = null;
+        this.trapped       = false;
+        this.hostFailure   = null;
+        this.depth         = 1;
 
         T result = null;
         ScriptException failure = null;
         WasmtimeException trap = null;
 
         try {
+            if (this.debugger != null) {
+                this.debugger.onCallStarted();
+            }
+
             result = body.run();
         } catch (ScriptException exception) {
             failure = exception;
@@ -837,13 +1337,23 @@ public final class ScriptMachine implements SnapshotContributor, StateHashContri
             this.depth            = 0;
             this.hostCallDepth    = 0;
             this.uncatchableError = ScriptValueUtils.UNDEFINED;
+
+            if (this.debugger != null && trap == null && !this.trapped) {
+                this.debugger.onCallEnded();
+            }
         }
 
-        this.lastCallFuel = this.hardFuelLimit - this.current.instance.getFuel();
+        long fuel = this.hardFuelLimit - this.current.instance.getFuel();
+
+        this.current.instance.setFuel(UNLIMITED_FUEL);
 
         if (trap != null || this.trapped) {
+            this.lastCallUsage = new ScriptCallUsage(this.polledSteps, fuel, this.stepLimit, this.hardFuelLimit);
+
             throw this.recoverFromTrap(trap);
         }
+
+        this.lastCallUsage = new ScriptCallUsage(this.current.getSteps.call(), fuel, this.stepLimit, this.hardFuelLimit);
 
         if (failure != null) {
             throw failure;
@@ -863,7 +1373,8 @@ public final class ScriptMachine implements SnapshotContributor, StateHashContri
         boolean recovered = this.recoveryPointMarked;
 
         if (recovered) {
-            this.restoreMemory(this.recoveryPoint.memory, this.recoveryPoint.memorySize, this.recoveryPoint.stackPointer);
+            this.restoreMemory(this.recoveryPoint.memory, this.recoveryPoint.memoryStart, this.recoveryPoint.memorySize,
+                               this.recoveryPoint.stackPointer);
 
             this.randomState = this.recoveryPoint.randomState;
 
@@ -881,15 +1392,22 @@ public final class ScriptMachine implements SnapshotContributor, StateHashContri
     }
 
     private void readState(@NotNull StateSnapshotReader reader) throws IOException {
+        if (reader.readBoolean() != this.settings.isDebuggable()) {
+            throw Exceptions.newIOException("The state snapshot holds the state of a machine of the other QuickJS build.");
+        }
+
         byte[] memory = reader.readByteArray();
         int stackPointer = reader.readInt();
         long randomState = reader.readLong();
         int functionCount = reader.readInt();
         int poolCount = reader.readInt();
 
-        if (memory.length < this.initialMemorySize || memory.length % WasmtimeMemory.PAGE_SIZE != 0) {
-            throw Exceptions.newIOException("The state snapshot holds a script memory of {0} bytes, not whole pages of at least {1} bytes.",
-                                            memory.length, this.initialMemorySize);
+        int memoryStart = (int) this.current.stackHigh;
+        long size = (long) memoryStart + memory.length;
+
+        if (size < this.initialMemorySize || size % WasmtimeMemory.PAGE_SIZE != 0 || size > Integer.MAX_VALUE) {
+            throw Exceptions.newIOException("The state snapshot holds a script memory of {0} bytes, not whole pages of at least {1} bytes.", size,
+                                            this.initialMemorySize);
         }
 
         if (stackPointer < 0 || stackPointer > this.current.stackHigh) {
@@ -906,10 +1424,9 @@ public final class ScriptMachine implements SnapshotContributor, StateHashContri
         }
 
         try {
-            this.restoreMemory(memory, memory.length, stackPointer);
+            this.restoreMemory(memory, memoryStart, (int) size, stackPointer);
         } catch (WasmtimeException exception) {
-            throw Exceptions.newIOException(exception, "The state snapshot holds a script memory of {0} bytes, more than a machine holds.",
-                                            memory.length);
+            throw Exceptions.newIOException(exception, "The state snapshot holds a script memory of {0} bytes, more than a machine holds.", size);
         }
 
         this.randomState         = randomState;
@@ -920,15 +1437,18 @@ public final class ScriptMachine implements SnapshotContributor, StateHashContri
     private void captureState(@NotNull ScriptSnapshot snapshot) {
         MemorySegment data = this.current.memory.getData();
         int size = (int) data.byteSize();
+        int start = (int) this.current.stackHigh;
 
-        if (snapshot.memory.length < size) {
-            snapshot.memory = new byte[size];
+        if (snapshot.memory.length < size - start) {
+            snapshot.memory = new byte[size - start];
         }
 
-        MemorySegment.copy(data, ValueLayout.JAVA_BYTE, 0, snapshot.memory, 0, size);
+        MemorySegment.copy(data, ValueLayout.JAVA_BYTE, start, snapshot.memory, 0, size - start);
 
+        snapshot.memoryStart  = start;
         snapshot.memorySize   = size;
         snapshot.stackPointer = (int) this.current.stackPointer.getValue();
+        snapshot.debuggable   = this.settings.isDebuggable();
 
         snapshot.randomState = this.randomState;
 
@@ -948,16 +1468,17 @@ public final class ScriptMachine implements SnapshotContributor, StateHashContri
     }
 
     /**
-     * Restores the linear memory and the stack pointer: in place when the memory is not larger than the restored one, else in the spare store,
-     * which becomes the current one while a new spare store is made. A failed restore keeps the spare store.
+     * Restores the linear memory from the address {@code start} on and the stack pointer: in place when the memory is not larger than the
+     * restored one, else in the spare store, which becomes the current one while a new spare store is made. A failed restore keeps the spare
+     * store.
      */
-    private void restoreMemory(byte @NotNull [] memory, int size, int stackPointer) {
+    private void restoreMemory(byte @NotNull [] memory, int start, int size, int stackPointer) {
         MachineInstance target = this.current;
 
         if (target.memory.getSize() > size) {
             MachineInstance unused = this.spare;
 
-            target     = unused != null ? unused : new MachineInstance(this.runtime.getModule());
+            target     = unused != null ? unused : new MachineInstance(this.module);
             this.spare = null;
         }
 
@@ -979,23 +1500,29 @@ public final class ScriptMachine implements SnapshotContributor, StateHashContri
             throw failure;
         }
 
-        MemorySegment.copy(memory, 0, target.memory.getData(), ValueLayout.JAVA_BYTE, 0, size);
+        MemorySegment.copy(memory, 0, target.memory.getData(), ValueLayout.JAVA_BYTE, start, size - start);
         target.stackPointer.setValue(stackPointer);
+
+        if (this.debugger != null) {
+            this.debugger.onMemoryRestored();
+        }
 
         if (target != this.current) {
             this.current.close();
 
             this.current = target;
-            this.spare   = new MachineInstance(this.runtime.getModule());
+            this.spare   = new MachineInstance(this.module);
         }
     }
 
     private @Nullable WasmtimeHostFunction resolveImport(@NotNull WasmtimeImport hostImport) {
         return switch (hostImport.getModuleName() + '.' + hostImport.getName()) {
             case "sc4j.call_function" -> this::callHostFunction;
-            case "sc4j.interrupt" -> slots -> slots.set(ValueLayout.JAVA_INT, 0, this.pollInterrupt());
+            case "sc4j.interrupt" -> slots -> slots.set(ValueLayout.JAVA_INT, 0, this.pollInterrupt(slots.get(ValueLayout.JAVA_LONG, 0)));
             case "sc4j.date_now" -> this.guardHostFunction(slots -> slots.set(ValueLayout.JAVA_LONG, 0, this.settings.getClock().getTimeMillis()));
             case "sc4j.next_random" -> this.guardHostFunction(slots -> slots.set(ValueLayout.JAVA_LONG, 0, this.nextRandomBits()));
+            case "sc4j.debug_pause" -> this.debugger != null ? this.guardHostFunction(this.debugger::pause) : null;
+            case "sc4j.debug_skip_file" -> this.debugger != null ? this.guardHostFunction(this.debugger::readSkippedFile) : null;
             case "wasi_snapshot_preview1.clock_time_get" -> slots -> slots.set(ValueLayout.JAVA_INT, 0, WASI_ERRNO_NOSYS);
             case "wasi_snapshot_preview1.fd_close", "wasi_snapshot_preview1.fd_fdstat_get", "wasi_snapshot_preview1.fd_seek",
                  "wasi_snapshot_preview1.fd_write" -> slots -> slots.set(ValueLayout.JAVA_INT, 0, WASI_ERRNO_BADF);
@@ -1024,7 +1551,7 @@ public final class ScriptMachine implements SnapshotContributor, StateHashContri
     /**
      * Runs the host function of a script's call: the slots hold the function index, the {@code this} value, the argument count and the address
      * of the arguments, and receive the result. An error that no catch of the script stops and that a nested call of the function met ends
-     * the calling script too, whatever the function returns or throws.
+     * the calling script too, whatever the function returns or throws; a nested call that trapped traps the calling script at once.
      */
     private void callHostFunction(@NotNull MemorySegment slots) {
         int functionIndex = slots.get(ValueLayout.JAVA_INT, 0);
@@ -1038,19 +1565,23 @@ public final class ScriptMachine implements SnapshotContributor, StateHashContri
         this.hostCallDepth++;
 
         try {
-            result = this.toScriptValue(this.functions.get(functionIndex).call(call));
+            result = this.toScriptValue(prepareHostValue(this.functions.get(functionIndex).call(call)));
         } catch (ScriptTrapException exception) {
             this.recordHostFailure(exception);
 
             throw Exceptions.newIllegalStateException(exception, "A nested call of {0} trapped", call.getFunctionName());
         } catch (ScriptException exception) {
-            result = this.hasUncatchableError() ? ScriptValueUtils.UNDEFINED : this.throwScriptError(String.valueOf(exception.getMessage()));
+            result = this.hasUncatchableError() ? ScriptValueUtils.UNDEFINED : this.throwScriptError(exception);
         } catch (RuntimeException | Error failure) {
             this.recordHostFailure(failure);
 
             throw failure;
         } finally {
             this.hostCallDepth--;
+        }
+
+        if (this.trapped) {
+            throw Exceptions.newIllegalStateException("A nested call of {0} trapped", call.getFunctionName());
         }
 
         slots.set(ValueLayout.JAVA_LONG, 0, this.passUncatchableError(result));
@@ -1089,14 +1620,26 @@ public final class ScriptMachine implements SnapshotContributor, StateHashContri
         return target.throwValue.call(error);
     }
 
-    private int pollInterrupt() {
-        if (this.softFuelLimit == UNLIMITED_FUEL || this.hardFuelLimit - this.current.instance.getFuel() < this.softFuelLimit) {
-            return 0;
+    /**
+     * Answers a check of the running code at the given steps: {@code 1} to end it with an error that no catch of the script stops once the
+     * call reached its step limit or used up its soft fuel limit, {@code 0} to go on.
+     */
+    private int pollInterrupt(long steps) {
+        this.polledSteps = steps;
+
+        if (this.debugger != null) {
+            this.debugger.onPoll();
         }
 
-        this.softLimitReached = true;
+        if (this.budgetMessage == null) {
+            if (steps >= this.stepLimit) {
+                this.budgetMessage = STEP_LIMIT_MESSAGE;
+            } else if (this.softFuelLimit != UNLIMITED_FUEL && this.hardFuelLimit - this.current.instance.getFuel() >= this.softFuelLimit) {
+                this.budgetMessage = SOFT_FUEL_LIMIT_MESSAGE;
+            }
+        }
 
-        return 1;
+        return this.budgetMessage != null ? 1 : 0;
     }
 
     private long nextRandomBits() {
@@ -1117,9 +1660,13 @@ public final class ScriptMachine implements SnapshotContributor, StateHashContri
     }
 
     /**
-     * Converts a host value to an owned script value.
+     * Converts a host value that {@link #prepareHostValue} gave to an owned script value.
      */
     private long toScriptValue(@Nullable Object value) throws ScriptException {
+        if (value == ScriptFunction.NULL) {
+            return ScriptValueUtils.NULL;
+        }
+
         return switch (value) {
             case null -> ScriptValueUtils.UNDEFINED;
             case Integer number -> ScriptValueUtils.newInt(number);
@@ -1130,6 +1677,7 @@ public final class ScriptMachine implements SnapshotContributor, StateHashContri
             case Float number -> ScriptValueUtils.newDouble(number);
             case Boolean flag -> ScriptValueUtils.newBoolean(flag);
             case String text -> this.newStringValue(text);
+            case byte[] plainValue -> this.newPlainValue(plainValue);
             default -> throw Exceptions.newIllegalArgumentException("Scripts cannot take a value of {0}", value.getClass().getName());
         };
     }
@@ -1170,19 +1718,21 @@ public final class ScriptMachine implements SnapshotContributor, StateHashContri
     /**
      * Takes the pending exception of the context and turns it into the {@link ScriptException} of the call.
      */
-    private @NotNull ScriptException takeScriptException() {
+    @NotNull ScriptException takeScriptException() {
         MachineInstance target = this.current;
         long exception = target.takeException.call();
-        boolean uncatchable = this.hostCallDepth > 0 && target.isUncatchable.call(exception) != 0;
+        boolean uncatchable = target.isUncatchable.call(exception) != 0;
+        boolean kept = uncatchable && this.hostCallDepth > 0;
 
-        if (this.softLimitReached) {
-            this.releaseException(exception, uncatchable);
+        String budgetFailure = this.budgetMessage;
 
-            return new ScriptBudgetException("The call used up its soft fuel limit");
+        if (budgetFailure != null) {
+            this.releaseException(exception, kept);
+
+            return new ScriptBudgetException(budgetFailure);
         }
 
         String message = this.convertToString(exception);
-        String stack = null;
 
         if (message == null) {
             this.discardException();
@@ -1190,23 +1740,80 @@ public final class ScriptMachine implements SnapshotContributor, StateHashContri
             message = UNKNOWN_EXCEPTION;
         }
 
-        if (ScriptValueUtils.getTag(exception) == ScriptValueUtils.TAG_OBJECT) {
-            long stackValue = this.getPropertyValue(exception, STACK_PROPERTY);
+        String errorName = this.readStringProperty(exception, NAME_PROPERTY);
+        String stack = ScriptValueUtils.getTag(exception) == ScriptValueUtils.TAG_OBJECT ? this.readStringProperty(exception, STACK_PROPERTY)
+                                                                                           : this.findThrownStack(exception);
 
-            if (ScriptValueUtils.isString(stackValue)) {
-                stack = this.convertToString(stackValue);
-            }
+        this.releaseException(exception, kept);
 
-            if (ScriptValueUtils.getTag(stackValue) == ScriptValueUtils.TAG_EXCEPTION || stack == null && ScriptValueUtils.isString(stackValue)) {
-                this.discardException();
-            }
+        return uncatchable ? new ScriptMemoryException(errorName, message, stack) : new ScriptException(errorName, message, stack, null);
+    }
 
-            target.freeValue.call(stackValue);
+    /**
+     * Takes the pending exception of a compile-only evaluation: a compile error becomes the {@link ScriptSyntaxError} of the code, an error that
+     * no catch of the script stops the thrown {@link ScriptException}.
+     */
+    private @NotNull ScriptSyntaxError takeSyntaxError(@NotNull String fileName, @NotNull String source) throws ScriptException {
+        MachineInstance target = this.current;
+        long exception = target.takeException.call();
+
+        if (this.budgetMessage != null || target.isUncatchable.call(exception) != 0) {
+            target.throwValue.call(exception);
+
+            throw this.takeScriptException();
         }
 
-        this.releaseException(exception, uncatchable);
+        String errorName = this.readStringProperty(exception, NAME_PROPERTY);
+        String message = this.readStringProperty(exception, MESSAGE_PROPERTY);
+        String stack = this.readStringProperty(exception, STACK_PROPERTY);
 
-        return new ScriptException(message, stack, null);
+        target.freeValue.call(exception);
+
+        return ScriptSyntaxError.create(errorName != null ? errorName : ScriptErrorType.ERROR.getName(), message != null ? message : "", stack,
+                                        fileName, source);
+    }
+
+    /**
+     * Reads a string property of a thrown value.
+     *
+     * @param object the thrown value
+     * @param name   the name of the property
+     * @return the text, or {@code null} if the value is no object or the property is no string or cannot be read
+     */
+    private @Nullable String readStringProperty(long object, @NotNull String name) {
+        if (ScriptValueUtils.getTag(object) != ScriptValueUtils.TAG_OBJECT) {
+            return null;
+        }
+
+        long value = this.getPropertyValue(object, name);
+        String text = ScriptValueUtils.isString(value) ? this.convertToString(value) : null;
+
+        if (ScriptValueUtils.getTag(value) == ScriptValueUtils.TAG_EXCEPTION || text == null && ScriptValueUtils.isString(value)) {
+            this.discardException();
+        }
+
+        this.current.freeValue.call(value);
+
+        return text;
+    }
+
+    /**
+     * Finds the stack of a thrown value that is no object, which the machine records for the last such value a script threw.
+     *
+     * @param value the thrown value
+     * @return the stack, or {@code null} if the value is not the last one
+     */
+    @Nullable String findThrownStack(long value) {
+        long stack = this.current.getThrownStack.call(value);
+        String text = ScriptValueUtils.isString(stack) ? this.convertToString(stack) : null;
+
+        if (text == null && ScriptValueUtils.isString(stack)) {
+            this.discardException();
+        }
+
+        this.current.freeValue.call(stack);
+
+        return text;
     }
 
     /**
@@ -1227,17 +1834,19 @@ public final class ScriptMachine implements SnapshotContributor, StateHashContri
     }
 
     /**
-     * Throws an {@code Error} with a message in the running script and returns the exception value for a host function to return.
+     * Throws the error of a host function's exception in the running script, of the type of its error name ({@code Error} for none) with its
+     * message, and returns the exception value for the host function to return.
      */
-    private long throwScriptError(@NotNull String message) {
+    private long throwScriptError(@NotNull ScriptException exception) {
         MachineInstance target = this.current;
-        byte[] bytes = message.getBytes(StandardCharsets.UTF_8);
+        ScriptErrorType type = ScriptErrorType.findType(exception.getErrorName());
+        byte[] bytes = String.valueOf(exception.getMessage()).getBytes(StandardCharsets.UTF_8);
         long address = this.writeText(bytes);
-        long exception = target.throwError.call(address, bytes.length);
+        long error = target.throwError.call((type != null ? type : ScriptErrorType.ERROR).getCode(), address, bytes.length);
 
         target.free.call(address);
 
-        return exception;
+        return error;
     }
 
     /**
@@ -1281,6 +1890,43 @@ public final class ScriptMachine implements SnapshotContributor, StateHashContri
         }
 
         return value;
+    }
+
+    /**
+     * Creates the owned script value of the bytes of a plain value: arrays and plain objects with their own data properties.
+     */
+    private long newPlainValue(byte @NotNull [] bytes) throws ScriptException {
+        MachineInstance target = this.current;
+        long address = this.allocate(bytes.length);
+
+        MemorySegment.copy(bytes, 0, target.memory.getData(), ValueLayout.JAVA_BYTE, address, bytes.length);
+
+        long value = target.readPlainValue.call(address, bytes.length);
+
+        target.free.call(address);
+
+        if (ScriptValueUtils.getTag(value) == ScriptValueUtils.TAG_EXCEPTION) {
+            throw this.takeScriptException();
+        }
+
+        return value;
+    }
+
+    /**
+     * Frees the function of a call from outside, its first converted arguments and their buffer.
+     */
+    private void releaseCall(long function, long @NotNull [] values, int count, long argumentAddress) {
+        MachineInstance target = this.current;
+
+        for (int index = 0; index < count; index++) {
+            target.freeValue.call(values[index]);
+        }
+
+        if (argumentAddress != NO_ADDRESS) {
+            target.free.call(argumentAddress);
+        }
+
+        target.freeValue.call(function);
     }
 
     private long getPropertyValue(long object, @NotNull String name) {
@@ -1332,6 +1978,10 @@ public final class ScriptMachine implements SnapshotContributor, StateHashContri
 
         if (Thread.currentThread() == this.thread) {
             throw Exceptions.newIllegalStateException("A host function cannot close its own machine");
+        }
+
+        if (this.debugger != null) {
+            this.debugger.abortPause();
         }
 
         try {

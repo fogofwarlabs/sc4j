@@ -6,8 +6,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Holds the state of a machine between two calls, in memory: the linear memory of its code (the whole script heap), the stack pointer, the
- * state of its own random generator, the number of its host functions and the slots of its handle pools ({@link ScriptMachine#captureSnapshot}).
+ * Holds the state of a machine between two calls, in memory: the linear memory of its code above the stack of the Wasm code (the whole script
+ * heap; the stack holds nothing between calls), the stack pointer, the state of its own random generator, the number of its host functions
+ * and the slots of its handle pools ({@link ScriptMachine#captureSnapshot}).
  * A machine restores it ({@link ScriptMachine#restoreSnapshot}) and then runs every later call as the captured machine did; so does another
  * machine of the same runtime with the same settings, the same host functions and the same handle pools, defined in the same order.
  * <p>
@@ -16,8 +17,10 @@ import java.util.List;
  */
 public final class ScriptSnapshot {
     byte @NotNull [] memory;
+    int memoryStart;
     int memorySize;
     int stackPointer;
+    boolean debuggable;
 
     long randomState;
 
@@ -29,8 +32,10 @@ public final class ScriptSnapshot {
      */
     public ScriptSnapshot() {
         this.memory       = new byte[0];
+        this.memoryStart  = 0;
         this.memorySize   = 0;
         this.stackPointer = 0;
+        this.debuggable   = false;
 
         this.randomState = 0;
 
