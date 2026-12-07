@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.engine.state.snapshot;
 
 import org.fogofwarlabs.sc4j.engine.column.ColumnKey;
 import org.fogofwarlabs.sc4j.engine.column.ColumnReset;
+import org.fogofwarlabs.sc4j.engine.column.ColumnScope;
 import org.fogofwarlabs.sc4j.engine.column.IntColumn;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
@@ -37,8 +38,8 @@ final class StateSnapshotBufferTest {
     private static final @NotNull SystemKey<CounterSystem> KEY = SystemKey.of("counter", CounterSystem.class);
     private static final @NotNull SystemKey<InterfaceSystem> INTERFACE_KEY = SystemKey.of("interface", InterfaceSystem.class);
 
-    private static final @NotNull ColumnKey<IntColumn> ALERT = ColumnKey.ofInt("alert", 0, ColumnReset.ON_ALLOCATE).toRestoredLocal();
-    private static final @NotNull ColumnKey<IntColumn> HOVER = ColumnKey.ofInt("hover", 0, ColumnReset.ON_ALLOCATE).toLocal();
+    private static final @NotNull ColumnKey<IntColumn> ALERT = ColumnKey.ofInt("alert", 0, ColumnReset.ON_ALLOCATE).withScope(ColumnScope.RESTORED_LOCAL);
+    private static final @NotNull ColumnKey<IntColumn> HOVER = ColumnKey.ofInt("hover", 0, ColumnReset.ON_ALLOCATE).withScope(ColumnScope.LOCAL);
 
     /**
      * Keeps a count that it hashes and snapshots and a hidden value that it hashes but leaves out of the snapshot.
@@ -124,7 +125,7 @@ final class StateSnapshotBufferTest {
         StateSnapshotBuffer buffer = new StateSnapshotBuffer();
 
         game.getSystem(KEY).count = CAPTURED_COUNT;
-        buffer.capture(game);
+        buffer.capture(game, true);
 
         Assertions.assertTrue(buffer.isHashed());
         Assertions.assertEquals(game.computeStateHash(), buffer.getStateHash());
@@ -145,7 +146,7 @@ final class StateSnapshotBufferTest {
 
         counter.count  = CAPTURED_COUNT;
         counter.hidden = CAPTURED_HIDDEN;
-        buffer.capture(game);
+        buffer.capture(game, true);
         counter.count  = CAPTURED_COUNT + 1;
         counter.hidden = CAPTURED_HIDDEN + 1;
 
@@ -154,7 +155,7 @@ final class StateSnapshotBufferTest {
 
         counter.count = CAPTURED_COUNT + 1;
 
-        buffer.restore(game);
+        buffer.restore(game, false);
 
         Assertions.assertEquals(CAPTURED_COUNT, counter.count);
         Assertions.assertEquals(CAPTURED_HIDDEN + 1, counter.hidden, "an unchecked restore leaves the missed value as it is");
@@ -175,7 +176,7 @@ final class StateSnapshotBufferTest {
         StateSnapshotBuffer buffer = new StateSnapshotBuffer();
 
         ui.mark = CAPTURED_MARK;
-        buffer.capture(game);
+        buffer.capture(game, true);
 
         for (int tick = 0; tick < TICK_COUNT; tick++) {
             simulation.tick();
@@ -204,7 +205,7 @@ final class StateSnapshotBufferTest {
         StateSnapshotBuffer buffer = new StateSnapshotBuffer();
 
         ui.mark = CAPTURED_MARK;
-        buffer.capture(game);
+        buffer.capture(game, true);
 
         for (int tick = 0; tick < TICK_COUNT; tick++) {
             simulation.tick();
@@ -237,7 +238,7 @@ final class StateSnapshotBufferTest {
         Assertions.assertEquals(stateHash, game.computeStateHash());
         Assertions.assertEquals(sharedHash, game.computeSharedStateHash());
 
-        buffer.capture(game);
+        buffer.capture(game, true);
 
         Assertions.assertEquals(stateHash, buffer.getStateHash());
         Assertions.assertTrue(buffer.getLocalSize() > 0);
@@ -268,7 +269,7 @@ final class StateSnapshotBufferTest {
 
         alert.set(index, CAPTURED_ALERT);
         hover.set(index, CAPTURED_HOVER);
-        buffer.capture(game);
+        buffer.capture(game, true);
         alert.set(index, CAPTURED_ALERT + 1);
         hover.set(index, CAPTURED_HOVER + 1);
         buffer.restore(game, true);

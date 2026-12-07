@@ -142,7 +142,8 @@ public final class ReplayViewerScene implements ClientScene, ReplayPanel.Viewer 
      * {@link #update}, also while the scene is open: the retained scene that comes back or the current scene switched to again.
      * <p>
      * Reads the replay through the replay format that recognizes it, creates its player at the replay's start of a new game in a replay
-     * session, paced at the game's current tick rate, the screen with the playback commands, and plays the game music.
+     * session, paced at the game's current tick rate, the screen with the playback commands, and plays the game music; the player of an
+     * earlier open is closed.
      *
      * @param context the client's shared services
      * @throws IOException if the replay or the map's tileset cannot be read, the run has no replay format that plays it, the demo has no map of the replay or its start does not restore
@@ -166,8 +167,14 @@ public final class ReplayViewerScene implements ClientScene, ReplayPanel.Viewer 
 
         playing.getPacer().setGameClock(created.getClock());
 
+        ReplayPlayer previous = this.player;
+
         this.player = playing;
         this.screen = shown;
+
+        if (previous != null) {
+            previous.close();
+        }
 
         this.players.clear();
 
@@ -337,11 +344,12 @@ public final class ReplayViewerScene implements ClientScene, ReplayPanel.Viewer 
      * also if it never opened it. It closes no other scene it never opened, such as a requested scene it never switched to or a scene that
      * failed to open.
      * <p>
-     * Releases the screen's pictures.
+     * Releases the screen's pictures and closes the replay's player ({@link ReplayPlayer#close()}).
      */
     @Override
     public void close() {
         DemoGameScreen shown = this.screen;
+        ReplayPlayer playing = this.player;
 
         this.screen = null;
 
@@ -349,6 +357,10 @@ public final class ReplayViewerScene implements ClientScene, ReplayPanel.Viewer 
             IgnoreException.execute(
                     shown::close
             );
+        }
+
+        if (playing != null) {
+            playing.close();
         }
     }
 }

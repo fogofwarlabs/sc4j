@@ -64,12 +64,7 @@ final class DemoSoundEffectTest {
         }
 
         @Override
-        public void play(@NotNull SoundEffect effect) {
-            this.start(effect);
-        }
-
-        @Override
-        public @Nullable SoundPlayback start(@NotNull SoundEffect effect) {
+        public @Nullable SoundPlayback play(@NotNull SoundEffect effect) {
             if (!effect.getSound().getId().getName().equals(DEATH)) {
                 return null;
             }
@@ -155,7 +150,9 @@ final class DemoSoundEffectTest {
 
             time[0] += TICK_NANOS;
 
-            Assertions.assertTrue(death.getRemainingNanos() >= SoundPlayback.MINIMUM_STOPPED_REMAINDER_NANOS, "enough of the death sound is left");
+            long minimum = SoundEffectListener.DEFAULT_MINIMUM_STOPPED_REMAINDER_NANOS;
+
+            Assertions.assertTrue(death.getRemainingNanos() >= minimum, "enough of the death sound is left");
 
             rollBack(timeline, player, worker, killTick);
 
@@ -174,12 +171,12 @@ final class DemoSoundEffectTest {
             int killTick = killWorker(timeline, player, worker, time);
             PlayingSound death = player.requireDeath();
 
-            time[0] += death.getRemainingNanos() - SoundPlayback.MINIMUM_STOPPED_REMAINDER_NANOS + 1;
+            time[0] += death.getRemainingNanos() - SoundEffectListener.DEFAULT_MINIMUM_STOPPED_REMAINDER_NANOS + 1;
             rollBack(timeline, player, worker, killTick);
 
             Assertions.assertTrue(death.isPlaying(), "the shorter rest of the death sound finishes");
 
-            time[0] += SoundPlayback.MINIMUM_STOPPED_REMAINDER_NANOS;
+            time[0] += SoundEffectListener.DEFAULT_MINIMUM_STOPPED_REMAINDER_NANOS;
 
             Assertions.assertFalse(death.isPlaying(), "the death sound ends with its samples");
         }

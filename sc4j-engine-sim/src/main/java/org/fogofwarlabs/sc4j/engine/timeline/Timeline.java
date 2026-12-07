@@ -50,6 +50,10 @@ import java.io.UncheckedIOException;
  * than the limit when those two alone exceed it. A rewind to a tick whose near snapshots were thinned restores the nearest earlier kept snapshot and
  * runs the ticks from there; a confirm keeps the newest snapshot at or before the first tick whose inputs may still change if that tick ran.
  * <p>
+ * A timeline of a game that cannot snapshot ({@link Game#canSnapshot()}) captures nothing while the inputs of every tick are final before it
+ * runs, such as those of a session that only delays its inputs; a capture, for a tick whose inputs are not final, fails with an
+ * {@link IllegalStateException} that names the system that keeps the game from a snapshot.
+ * <p>
  * A tick that fails ({@link Simulation#isFailed()}) stops the timeline at that tick. A rewind to that tick or an earlier one, or a
  * re-simulation from an earlier dirty tick, restores a snapshot at or before the failed tick and so ends the failure: the timeline runs its
  * ticks again from there, and the same inputs fail the same tick again.

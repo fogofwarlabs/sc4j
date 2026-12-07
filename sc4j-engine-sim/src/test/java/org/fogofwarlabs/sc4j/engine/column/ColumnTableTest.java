@@ -14,7 +14,7 @@ final class ColumnTableTest {
     private static final @NotNull ColumnKey<IntColumn> COUNT = ColumnKey.ofInt("count", 4, ColumnReset.ON_ALLOCATE);
     private static final @NotNull ColumnKey<ByteColumn> FLAGS = ColumnKey.ofByte("flags", (byte) 0x11, ColumnReset.KEEP);
     private static final @NotNull ColumnKey<BooleanColumn> MARKED = ColumnKey.ofBoolean("marked", true, ColumnReset.ON_ALLOCATE);
-    private static final @NotNull ColumnKey<IntColumn> LOCAL_COUNT = ColumnKey.ofInt("localCount", 4, ColumnReset.ON_ALLOCATE).toLocal();
+    private static final @NotNull ColumnKey<IntColumn> LOCAL_COUNT = ColumnKey.ofInt("localCount", 4, ColumnReset.ON_ALLOCATE).withScope(ColumnScope.LOCAL);
 
     private static long computeSlotHash(@NotNull ColumnTable table, int index) {
         StateHash hash = new StateHash();

@@ -5,10 +5,10 @@ import org.fogofwarlabs.sc4j.engine.animation.effect.SoundPlayer;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * One sound started by {@link SoundChannels#play}: it plays until it ends, is stopped or another sound replaces it on its channel.
+ * Represents one sound started by {@link SoundChannels#play}: it plays until it ends, is stopped or another sound replaces it on its channel.
  * <p>
- * A {@link SoundPlayer} returns it as the playback of a sound a tick raised, so that a rollback that removes the tick takes the sound back
- * ({@link #cancel}).
+ * A {@link SoundPlayer} returns it as the playback of a sound a tick raised, so that a rollback that removes the tick can stop the sound
+ * ({@link #stop}).
  */
 public final class PlayingSound implements SoundPlayback {
     private final @NotNull SoundChannels channels;

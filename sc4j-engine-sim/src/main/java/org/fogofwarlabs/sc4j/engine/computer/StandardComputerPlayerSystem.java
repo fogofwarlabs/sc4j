@@ -166,7 +166,7 @@ public final class StandardComputerPlayerSystem implements ComputerPlayerSystem,
     @Override
     public boolean canSnapshot() {
         for (ComputerController controller : this.controllers) {
-            if (!SnapshotContributor.canSnapshot(controller)) {
+            if (!SnapshotContributor.isSnapshotReady(controller)) {
                 return false;
             }
         }

@@ -239,7 +239,7 @@ public final class RollbackSession implements NetworkSession {
         this.recordedHash       = () -> this.requireStateHash(this.requireRecordingSlot());
         this.tickHash           = simulation::computeSharedTickHash;
         this.hashAtCommandPoint = this.inputs == sessionInputs;
-        this.snapshotHashShared = !game.hasLocalHash();
+        this.snapshotHashShared = !game.hasMachineState();
 
         this.resimulationBudget = rollbackTicks;
 

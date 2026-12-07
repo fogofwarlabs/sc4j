@@ -95,12 +95,12 @@ final class LocalStateRebuilderTest {
         });
 
         tally.count = CAPTURED_COUNT;
-        buffer.capture(game);
+        buffer.capture(game, true);
         tally.count = CAPTURED_COUNT + 1;
 
         Assertions.assertEquals(0, tally.rebuilds, "the creation of a game rebuilds nothing");
 
-        simulation.restore(buffer);
+        simulation.restore(buffer, false);
 
         Assertions.assertEquals(List.of("restore " + CAPTURED_COUNT), log, "the listeners hear the rebuilt local state");
         Assertions.assertEquals(1, tally.rebuilds);
@@ -147,7 +147,7 @@ final class LocalStateRebuilderTest {
         StateSnapshotBuffer buffer = new StateSnapshotBuffer();
         StateSnapshot snapshot = StateSnapshot.capture(game);
 
-        buffer.capture(game);
+        buffer.capture(game, true);
         tally.changingSharedState = true;
 
         Assertions.assertThrows(IllegalStateException.class, () -> buffer.restore(game, true));
@@ -169,7 +169,7 @@ final class LocalStateRebuilderTest {
         Assertions.assertThrows(IllegalStateException.class, () -> buffer.restore(game, true), "a checked restore needs the state hash");
         Assertions.assertEquals(0, tally.rebuilds, "a refused restore reads and rebuilds nothing");
 
-        buffer.restore(game);
+        buffer.restore(game, false);
 
         Assertions.assertEquals(1, tally.rebuilds);
         Assertions.assertEquals(CAPTURED_COUNT, tally.localCopy);

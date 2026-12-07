@@ -1,10 +1,8 @@
-package org.fogofwarlabs.sc4j.engine.simulation;
+package org.fogofwarlabs.sc4j.engine.state.snapshot;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.content.type.TypeResolver;
 import org.fogofwarlabs.sc4j.engine.player.Player;
-import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
-import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 
@@ -14,26 +12,29 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * Records the per-tick local inputs of one game ({@link LocalInputSource}), so that a run again of a tick reads the values its first run read.
- * The simulation prepares every run of a tick with it ({@link Simulation#prepareTick}), before the tick's inputs:
+ * Records the per-tick machine inputs of one game ({@link MachineInputSource}), so that a run again of a tick reads the values its first run
+ * read. The game's simulation prepares every run of a tick with it ({@link org.fogofwarlabs.sc4j.engine.simulation.Simulation#prepareTick}),
+ * before the tick's inputs, and tells it the frontier, the first tick that did not run since the last drop of the course
+ * ({@link org.fogofwarlabs.sc4j.engine.simulation.Simulation#getFrontierTick()}):
  * <ul>
- *     <li>a run of the frontier, the first tick that did not run since the last drop of the course, is a first run: the record applies the live
- *     values it kept at the last restore, if any, captures the values of every source as the tick's frame and moves the frontier past the
- *     tick;</li>
- *     <li>a run of an earlier tick is a run again ({@link #isRerun()}): the record applies the tick's frame.</li>
+ *     <li>a run of the frontier or a later tick is a first run: the record applies the live values it kept at the last restore, if any, and captures the values
+ *     of every source as the tick's frame;</li>
+ *     <li>a run of an earlier tick is a run again ({@link org.fogofwarlabs.sc4j.engine.simulation.Simulation#isRerun()}): the record applies the
+ *     tick's frame.</li>
  * </ul>
- * A restore keeps the live values ({@link Simulation#restore}), unless the values of a run again replaced them already, so that the local
- * person's values never jump back. A drop of the course drops the frames from the game's tick on ({@link Simulation#dropCourse}), and a
- * confirmed tick drops the frames below it ({@link Simulation#confirm}). A value that the simulation writes in a run again reaches the client
+ * A restore keeps the live values ({@link org.fogofwarlabs.sc4j.engine.simulation.Simulation#restore}), unless the values of a run again
+ * replaced them already, so that the values this machine supplies never jump back. A drop of the course drops the frames from the game's tick
+ * on ({@link org.fogofwarlabs.sc4j.engine.simulation.Simulation#dropCourse}), and a confirmed tick drops the frames below it
+ * ({@link org.fogofwarlabs.sc4j.engine.simulation.Simulation#confirm}). A value that the tick code writes in a run again reaches the client
  * only through the tick's effects and is replaced by the next frame or, at the frontier, by the kept live values.
  * <p>
  * Each frame is coded against the frame before it: its length, then runs of bytes equal to the previous frame and runs of new bytes. The oldest
  * kept frame is coded against no frame, and a run again decodes the frames forward from the last decoded one.
  * <p>
- * The sources are the game's systems that are {@link LocalInputSource}s, in registration order, then those added before the first regular
+ * The sources are the game's systems that are {@link MachineInputSource}s, in registration order, then those added before the first regular
  * tick ({@link #addSource}). The record is not thread-safe; it runs on the game's thread.
  */
-public final class LocalInputRecord {
+public final class MachineInputRecord {
     /**
      * The fewest equal bytes that end a run of new bytes, so that a short equal stretch inside changed values costs no run of its own.
      */
@@ -45,7 +46,7 @@ public final class LocalInputRecord {
 
     private final @NotNull TypeResolver types;
     private final @NotNull List<@NotNull Player> players;
-    private final @NotNull List<@NotNull LocalInputSource> sources;
+    private final @NotNull List<@NotNull MachineInputSource> sources;
 
     private final @NotNull StateSnapshotWriter writer;
 
@@ -66,19 +67,18 @@ public final class LocalInputRecord {
     private int liveLength;
     private boolean liveKept;
 
-    private int frontierTick;
-    private boolean rerun;
     private boolean started;
 
     /**
-     * Creates a {@link LocalInputRecord} instance without frames, at the frontier tick {@code 0}. Only the engine's game creates its record.
+     * Creates a {@link MachineInputRecord} instance without frames. Only the engine's game creates its record.
      *
      * @param types   the content of the game, whose type references the values name
      * @param players the players of the game, by slot index
      * @param sources the sources of the game's systems, in registration order
      */
     @ApiStatus.Internal
-    public LocalInputRecord(@NotNull TypeResolver types, @NotNull List<@NotNull Player> players, @NotNull List<@NotNull LocalInputSource> sources) {
+    public MachineInputRecord(@NotNull TypeResolver types, @NotNull List<@NotNull Player> players,
+                              @NotNull List<@NotNull MachineInputSource> sources) {
         this.types   = types;
         this.players = players;
         this.sources = new ArrayList<>(sources);
@@ -102,23 +102,14 @@ public final class LocalInputRecord {
         this.liveLength   = 0;
         this.liveKept     = false;
 
-        this.frontierTick = 0;
-        this.rerun        = false;
-        this.started      = false;
+        this.started = false;
     }
 
     /**
      * @return the sources, in the order their values are captured and applied
      */
-    public @NotNull List<@NotNull LocalInputSource> getSources() {
+    public @NotNull List<@NotNull MachineInputSource> getSources() {
         return List.copyOf(this.sources);
-    }
-
-    /**
-     * @return the frontier: the first tick that did not run since the last drop of the course
-     */
-    public int getFrontierTick() {
-        return this.frontierTick;
     }
 
     /**
@@ -136,13 +127,6 @@ public final class LocalInputRecord {
     }
 
     /**
-     * @return {@code true} if the tick that runs, or ran last, is a run again of a tick before the frontier, {@code false} if it is a first run
-     */
-    public boolean isRerun() {
-        return this.rerun;
-    }
-
-    /**
      * @return {@code true} if a restore kept the live values for the next first run, {@code false} otherwise
      */
     public boolean isLiveKept() {
@@ -156,27 +140,27 @@ public final class LocalInputRecord {
      * @param source the source
      * @throws IllegalStateException if a regular tick ran
      */
-    public void addSource(@NotNull LocalInputSource source) {
+    public void addSource(@NotNull MachineInputSource source) {
         if (this.started) {
-            throw Exceptions.newIllegalStateException("The local input record takes its sources before the first regular tick.");
+            throw Exceptions.newIllegalStateException("The machine input record takes its sources before the first regular tick.");
         }
 
         this.sources.add(source);
     }
 
     /**
-     * Prepares a run of a tick, as the class description says: applies the kept live values, captures the frame and moves the frontier at a
-     * first run, applies the tick's frame at a run again. A first run past the frontier drops every frame first, as the ticks in between did not
-     * run. A run again of a tick whose frame is no longer kept applies nothing.
+     * Prepares a run of a tick, as the class description says: applies the kept live values and captures the frame at a first run, applies the
+     * tick's frame at a run again. A first run past the frontier drops every frame first, as the ticks in between did not run. A run again of a
+     * tick whose frame is no longer kept applies nothing. Only the game's simulation prepares the runs.
      *
-     * @param tick the tick that runs
+     * @param tick         the tick that runs
+     * @param frontierTick the frontier before the run: the first tick that did not run since the last drop of the course
      */
-    void prepare(int tick) {
+    @ApiStatus.Internal
+    public void prepare(int tick, int frontierTick) {
         this.started = true;
 
-        if (tick < this.frontierTick) {
-            this.rerun = true;
-
+        if (tick < frontierTick) {
             int frame = tick - this.firstTick;
 
             if (frame >= 0 && frame < this.frameCount) {
@@ -187,19 +171,15 @@ public final class LocalInputRecord {
             return;
         }
 
-        this.rerun = false;
-
         if (this.liveKept) {
             this.liveKept = false;
 
             this.applyValues(this.liveValues, this.liveLength);
         }
 
-        if (tick > this.frontierTick) {
+        if (tick > frontierTick) {
             this.dropFrames();
         }
-
-        this.frontierTick = tick + 1;
 
         if (!this.sources.isEmpty()) {
             this.captureFrame(tick);
@@ -208,8 +188,10 @@ public final class LocalInputRecord {
 
     /**
      * Keeps the live values of every source for the next first run at a restore, unless a restore since the last first run kept them already.
+     * Only the game's simulation tells the record of a restore.
      */
-    void onRestore() {
+    @ApiStatus.Internal
+    public void onRestore() {
         if (this.liveKept || this.sources.isEmpty()) {
             return;
         }
@@ -226,11 +208,12 @@ public final class LocalInputRecord {
     }
 
     /**
-     * Drops the frames from a tick on, the course the game goes on along no more, and makes the tick the frontier.
+     * Drops the frames from a tick on, the course the game goes on along no more. Only the game's simulation drops the course.
      *
      * @param tick the game's tick, the first tick of the new course
      */
-    void dropCourse(int tick) {
+    @ApiStatus.Internal
+    public void dropCourse(int tick) {
         int kept = Math.clamp((long) tick - this.firstTick, 0, this.frameCount);
 
         if (kept < this.frameCount) {
@@ -252,16 +235,16 @@ public final class LocalInputRecord {
                 this.lastLength = this.cursorLength;
             }
         }
-
-        this.frontierTick = Math.min(this.frontierTick, tick);
     }
 
     /**
      * Drops the frames of the ticks below a count, which no restore reaches any more; the oldest kept frame is coded again against no frame.
+     * Only the game's simulation confirms the ticks.
      *
      * @param ticks the ticks confirmed so far
      */
-    void confirm(int ticks) {
+    @ApiStatus.Internal
+    public void confirm(int ticks) {
         int dropped = Math.clamp((long) ticks - this.firstTick, 0, this.frameCount);
 
         if (dropped == 0) {
@@ -339,7 +322,7 @@ public final class LocalInputRecord {
         this.writer.reset(this.types);
 
         for (int index = 0; index < this.sources.size(); index++) {
-            this.sources.get(index).captureLocalInputs(this.writer);
+            this.sources.get(index).writeMachineInputs(this.writer);
         }
     }
 
@@ -351,11 +334,11 @@ public final class LocalInputRecord {
 
         try {
             for (int index = 0; index < this.sources.size(); index++) {
-                this.sources.get(index).applyLocalInputs(reader);
+                this.sources.get(index).readMachineInputs(reader);
             }
 
             if (!reader.isFinished()) {
-                throw Exceptions.newIllegalStateException("The local input sources leave values of their record unread.");
+                throw Exceptions.newIllegalStateException("The machine input sources leave values of their record unread.");
             }
         } catch (IOException exception) {
             throw Exceptions.newUncheckedIOException(exception);

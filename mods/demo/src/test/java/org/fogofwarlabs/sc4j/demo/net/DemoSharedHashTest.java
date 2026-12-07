@@ -12,6 +12,7 @@ import org.fogofwarlabs.sc4j.engine.file.RecordingStart;
 import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
 import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
+import org.fogofwarlabs.sc4j.engine.game.system.SystemScope;
 import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
 import org.fogofwarlabs.sc4j.engine.lockstep.InMemoryLockstepNetwork;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer;
@@ -41,11 +42,11 @@ import java.util.List;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Tests the shared state hash in the demo's two-player network games: each machine runs a system that follows its local player and marks it
- * as such ({@link GameDefinition.Builder#setLocalHash(SystemKey, boolean)}). In a turn-based game and in a tick-stamped game in delay mode and
+ * Tests the shared state hash in the demo's two-player network games: each machine runs a system that follows its local player, with the
+ * machine scope ({@link GameDefinition.Builder#setSystemScope(SystemKey, SystemScope)}). In a turn-based game and in a tick-stamped game in delay mode and
  * in rollback mode, with the second machine running slower, the machines' full state hashes differ while their shared state hashes are the
  * same after every tick; they detect no desync and record the same replay, whose checkpoints hold the shared hashes, so it plays back on a
- * game without the system. The same system left unmarked is reported as a desync by both machines.
+ * game without the system. The same system left shared is reported as a desync by both machines.
  */
 final class DemoSharedHashTest {
     private static final long SEED = 20261207L;
@@ -190,21 +191,21 @@ final class DemoSharedHashTest {
     }
 
     @Test
-    void a_marked_local_system_keeps_a_turn_based_game_in_sync() throws IOException, ManifestException {
+    void a_machine_scoped_system_keeps_a_turn_based_game_in_sync() throws IOException, ManifestException {
         try (DemoGameScenario scenario = new DemoGameScenario()) {
             assertSameSharedGame(scenario, play(scenario, SessionKind.TURN_BASED, InputMode.DELAY, true));
         }
     }
 
     @Test
-    void a_marked_local_system_keeps_a_tick_stamped_game_in_delay_mode_in_sync() throws IOException, ManifestException {
+    void a_machine_scoped_system_keeps_a_tick_stamped_game_in_delay_mode_in_sync() throws IOException, ManifestException {
         try (DemoGameScenario scenario = new DemoGameScenario()) {
             assertSameSharedGame(scenario, play(scenario, SessionKind.TICK_STAMPED, InputMode.DELAY, true));
         }
     }
 
     @Test
-    void a_marked_local_system_keeps_a_tick_stamped_game_in_rollback_mode_in_sync() throws IOException, ManifestException {
+    void a_machine_scoped_system_keeps_a_tick_stamped_game_in_rollback_mode_in_sync() throws IOException, ManifestException {
         try (DemoGameScenario scenario = new DemoGameScenario()) {
             List<Machine> machines = play(scenario, SessionKind.TICK_STAMPED, InputMode.ROLLBACK, true);
 
@@ -214,24 +215,23 @@ final class DemoSharedHashTest {
     }
 
     @Test
-    void an_unmarked_local_system_is_reported_as_a_desync() throws IOException, ManifestException {
+    void a_shared_system_that_follows_the_local_player_is_reported_as_a_desync() throws IOException, ManifestException {
         try (DemoGameScenario scenario = new DemoGameScenario()) {
             List<Machine> machines = play(scenario, SessionKind.TICK_STAMPED, InputMode.DELAY, false);
 
             for (Machine machine : machines) {
-                Assertions.assertFalse(machine.game.hasLocalHash());
+                Assertions.assertFalse(machine.game.hasMachineState());
                 Assertions.assertTrue(machine.session.getHashExchange().getDesyncMonitor().getMismatchCount() > 0);
             }
         }
     }
 
-
     /**
      * Plays a game of two machines over the in-memory network up to the last tick, each with the local sight system of its person's slot,
-     * marked as following the local machine or not, the second machine stepping once every {@value #SLOW_PERIOD} rounds.
+     * of the machine scope or shared, the second machine stepping once every {@value #SLOW_PERIOD} rounds.
      */
     private static @NotNull List<@NotNull Machine> play(@NotNull DemoGameScenario scenario, @NotNull SessionKind kind, @NotNull InputMode mode,
-                                                        boolean marked) throws IOException, ManifestException {
+                                                        boolean machineScoped) throws IOException, ManifestException {
         DemoGames games = scenario.getGames();
         DemoOrders orders = scenario.getContent().getOrders();
         MapReference map = scenario.getMaps().requireReference(DemoMaps.ASHEN_FORD);
@@ -247,7 +247,7 @@ final class DemoSharedHashTest {
 
         for (LockstepPeer peer : peers) {
             int localSlot = peer.getNumber() == 0 ? DemoGames.FIRST_SLOT : DemoGames.SECOND_SLOT;
-            Game game = createLocalGames(scenario, localSlot, marked).createGame(setup);
+            Game game = createLocalGames(scenario, localSlot, machineScoped).createGame(setup);
             List<Player> peerPlayers = List.of(game.getPlayer(DemoGames.FIRST_SLOT), game.getPlayer(DemoGames.SECOND_SLOT));
             SessionRoster roster = SessionRoster.of(peers, peerPlayers, peer);
             NetworkSession session;
@@ -284,12 +284,12 @@ final class DemoSharedHashTest {
     /**
      * Creates the demo's games with the local sight system of a slot added to the demo's rules.
      */
-    private static @NotNull DemoGames createLocalGames(@NotNull DemoGameScenario scenario, int localSlot, boolean marked) {
+    private static @NotNull DemoGames createLocalGames(@NotNull DemoGameScenario scenario, int localSlot, boolean machineScoped) {
         GameDefinition.Builder builder = new GameDefinition.Builder();
 
         new DemoRules(scenario.getContent(), scenario.getMaps()).define(builder);
         builder.useSystem(LOCAL_SIGHT, context -> new LocalSightSystem(localSlot))
-               .setLocalHash(LOCAL_SIGHT, marked)
+               .setSystemScope(LOCAL_SIGHT, machineScoped ? SystemScope.MACHINE : SystemScope.SHARED)
                .addTickPhase(LOCAL_SIGHT);
 
         return new DemoGames(builder.build(), scenario.getContent(), scenario.getMaps());
@@ -328,7 +328,7 @@ final class DemoSharedHashTest {
         Assertions.assertEquals(first.sharedHashes, playedBack.subList(0, TICK_COUNT), "the replay plays back on a game without the system");
 
         for (Machine machine : machines) {
-            Assertions.assertTrue(machine.game.hasLocalHash());
+            Assertions.assertTrue(machine.game.hasMachineState());
             Assertions.assertEquals(0, machine.session.getHashExchange().getDesyncMonitor().getMismatchCount());
         }
     }

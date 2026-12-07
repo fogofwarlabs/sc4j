@@ -534,12 +534,12 @@ public final class StandardTriggerSystem implements TriggerSystem, StateHashCont
      */
     @Override
     public boolean canSnapshot() {
-        if (!SnapshotContributor.canSnapshot(this.timers) || !SnapshotContributor.canSnapshot(this.regions)) {
+        if (!SnapshotContributor.isSnapshotReady(this.timers) || !SnapshotContributor.isSnapshotReady(this.regions)) {
             return false;
         }
 
         for (RunningTrigger trigger : this.running) {
-            if (!SnapshotContributor.canSnapshot(trigger)) {
+            if (!SnapshotContributor.isSnapshotReady(trigger)) {
                 return false;
             }
         }

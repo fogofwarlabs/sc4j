@@ -6,7 +6,6 @@ import org.fogofwarlabs.sc4j.engine.content.type.ContentType;
 import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
 import org.fogofwarlabs.sc4j.engine.content.type.TypeResolver;
 import org.fogofwarlabs.sc4j.engine.player.Player;
-import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -42,8 +41,7 @@ public final class StateSnapshotReader {
      * @param values  the array that holds the values of the snapshot from index {@code 0}
      * @param length  the number of bytes of the values
      */
-    @ApiStatus.Internal
-    public StateSnapshotReader(@NotNull TypeResolver types, @NotNull List<@NotNull Player> players, byte @NotNull [] values, int length) {
+    StateSnapshotReader(@NotNull TypeResolver types, @NotNull List<@NotNull Player> players, byte @NotNull [] values, int length) {
         this(types, players, values, 0, length);
     }
 
@@ -352,8 +350,7 @@ public final class StateSnapshotReader {
      * @return {@code true} if every value of the snapshot was read, {@code false} otherwise
      * @throws IOException if the values cannot be read
      */
-    @ApiStatus.Internal
-    public boolean isFinished() throws IOException {
+    boolean isFinished() throws IOException {
         return this.input.available() == 0;
     }
 }

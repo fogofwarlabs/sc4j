@@ -17,7 +17,7 @@ import java.io.IOException;
  * is the new {@link TickRate}; the ticks after the one that runs the command take that long, on every machine of a network game from the same
  * tick.
  * <p>
- * The payload is the tick duration in milliseconds, {@value #PAYLOAD_LENGTH} little-endian bytes, from {@value TickRate#MINIMUM_MILLISECONDS}
+ * The payload is the tick duration in milliseconds, {@value #PAYLOAD_LENGTH} little-endian bytes, from {@value #MINIMUM_MILLISECONDS}
  * up to {@value #MAXIMUM_MILLISECONDS}. Any player may issue it.
  * <p>
  * Determinism contract: executing a command changes only the tick rate of the game clock.
@@ -27,6 +27,10 @@ public final class SetTickRateCommandType implements CommandType<TickRate> {
      * The length of the encoded payload in bytes.
      */
     public static final int PAYLOAD_LENGTH = 2;
+    /**
+     * The shortest tick duration a command sets, in milliseconds.
+     */
+    public static final int MINIMUM_MILLISECONDS = 1;
     /**
      * The longest tick duration a command sets, in milliseconds.
      */
@@ -60,12 +64,12 @@ public final class SetTickRateCommandType implements CommandType<TickRate> {
     /**
      * Creates a {@link TickRate} instance that a command sets.
      *
-     * @param milliseconds the tick duration in milliseconds, from {@value TickRate#MINIMUM_MILLISECONDS} up to {@value #MAXIMUM_MILLISECONDS}
+     * @param milliseconds the tick duration in milliseconds, from {@value #MINIMUM_MILLISECONDS} up to {@value #MAXIMUM_MILLISECONDS}
      * @return the created {@link TickRate} instance
-     * @throws IllegalArgumentException if the duration is outside {@value TickRate#MINIMUM_MILLISECONDS} to {@value #MAXIMUM_MILLISECONDS}
+     * @throws IllegalArgumentException if the duration is outside {@value #MINIMUM_MILLISECONDS} to {@value #MAXIMUM_MILLISECONDS}
      */
     public @NotNull TickRate create(int milliseconds) {
-        if (milliseconds > MAXIMUM_MILLISECONDS) {
+        if (milliseconds < MINIMUM_MILLISECONDS || milliseconds > MAXIMUM_MILLISECONDS) {
             throw Exceptions.newIllegalArgumentException("Invalid tick duration: {0} ms", milliseconds);
         }
 
@@ -83,7 +87,7 @@ public final class SetTickRateCommandType implements CommandType<TickRate> {
     public @NotNull TickRate read(@NotNull CommandInput input) throws IOException {
         int milliseconds = input.readUnsignedShort();
 
-        if (milliseconds < TickRate.MINIMUM_MILLISECONDS || milliseconds > MAXIMUM_MILLISECONDS) {
+        if (milliseconds < MINIMUM_MILLISECONDS || milliseconds > MAXIMUM_MILLISECONDS) {
             throw Exceptions.newIOException("Invalid tick duration: {0} ms", milliseconds);
         }
 
@@ -95,13 +99,13 @@ public final class SetTickRateCommandType implements CommandType<TickRate> {
      *
      * @param command the command
      * @param output  the output the payload is appended to
-     * @throws IllegalArgumentException if the tick duration is longer than {@value #MAXIMUM_MILLISECONDS} milliseconds
+     * @throws IllegalArgumentException if the tick duration is no whole number of milliseconds or longer than {@value #MAXIMUM_MILLISECONDS} milliseconds
      */
     @Override
     public void write(@NotNull TickRate command, @NotNull CommandOutput output) {
         int milliseconds = command.getMilliseconds();
 
-        if (milliseconds > MAXIMUM_MILLISECONDS) {
+        if (!command.equals(TickRate.ofMilliseconds(milliseconds)) || milliseconds > MAXIMUM_MILLISECONDS) {
             throw Exceptions.newIllegalArgumentException("Invalid tick duration: {0} ms", milliseconds);
         }
 

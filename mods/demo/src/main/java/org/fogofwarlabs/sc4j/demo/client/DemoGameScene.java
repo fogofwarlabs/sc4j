@@ -379,7 +379,7 @@ public final class DemoGameScene implements ClientScene {
             waitingDialog.setPeerNames(peer -> findMemberName(members, peer));
         }
 
-        String durations = TickRate.MINIMUM_MILLISECONDS + " to " + SetTickRateCommandType.MAXIMUM_MILLISECONDS;
+        String durations = SetTickRateCommandType.MINIMUM_MILLISECONDS + " to " + SetTickRateCommandType.MAXIMUM_MILLISECONDS;
 
         new SessionCommands(this.pacer, this.network == null ? this.pacer::setPaused : null, this::leave).register(startedScreen.getCommands());
         startedScreen.getCommands().register(ConsoleCommand.of("/tickrate", "[<milliseconds>]", "show or set the tick duration")
@@ -628,8 +628,8 @@ public final class DemoGameScene implements ClientScene {
             milliseconds = 0;
         }
 
-        if (milliseconds < TickRate.MINIMUM_MILLISECONDS || milliseconds > SetTickRateCommandType.MAXIMUM_MILLISECONDS) {
-            return "Use /tickrate with " + TickRate.MINIMUM_MILLISECONDS + " to " + SetTickRateCommandType.MAXIMUM_MILLISECONDS + ".";
+        if (milliseconds < SetTickRateCommandType.MINIMUM_MILLISECONDS || milliseconds > SetTickRateCommandType.MAXIMUM_MILLISECONDS) {
+            return "Use /tickrate with " + SetTickRateCommandType.MINIMUM_MILLISECONDS + " to " + SetTickRateCommandType.MAXIMUM_MILLISECONDS + ".";
         }
 
         if (person == null || sink == null) {

@@ -70,7 +70,7 @@ public interface SnapshotSubject extends SnapshotContributor, LocalSnapshotContr
 
     /**
      * Brings the local state, which the state hash and the state snapshot leave out and a read of a snapshot leaves as it is, in line with the
-     * shared state that a restore just read from a snapshot without checking it ({@link StateSnapshotBuffer#restore(SnapshotSubject)}).
+     * shared state that a restore just read from a snapshot without checking it ({@link StateSnapshotBuffer#restore(SnapshotSubject, boolean)}).
      *
      * @implSpec Does nothing.
      */

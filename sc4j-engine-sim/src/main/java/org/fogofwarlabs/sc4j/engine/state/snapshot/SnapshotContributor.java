@@ -22,13 +22,13 @@ import java.io.IOException;
  */
 public interface SnapshotContributor {
     /**
-     * Tests whether a part of a composite can write and read its state in its game: a snapshot contributor answers itself ({@link #canSnapshot()}),
+     * Tests whether a part of a composite is ready for snapshots in its game: a snapshot contributor answers itself ({@link #canSnapshot()}),
      * a {@link StateHashContributor} that is no snapshot contributor cannot, and any other part holds no state the snapshot misses.
      *
      * @param part the part, such as a system, a computer controller or a strategy
      * @return {@code true} if the part can write and read its state, {@code false} otherwise
      */
-    static boolean canSnapshot(@NotNull Object part) {
+    static boolean isSnapshotReady(@NotNull Object part) {
         if (part instanceof SnapshotContributor contributor) {
             return contributor.canSnapshot();
         }

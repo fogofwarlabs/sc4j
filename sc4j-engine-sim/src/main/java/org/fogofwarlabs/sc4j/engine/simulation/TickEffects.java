@@ -29,7 +29,7 @@ import java.util.*;
  * A confirmed-only effect ({@link #submitConfirmed}), such as an outcome screen, follows the same rules but is queued only once its tick is
  * confirmed, so that no effect of a run that a restore discards plays. An effect submitted with a match window
  * ({@link #submit(int, Object, Object, TickEffect, int)}), such as a long sound, that vanished from its tick waits until the re-simulation
- * reached the frontier, the first tick that did not run since the last drop of the course ({@link Simulation#dropCourse}), and the last tick
+ * reached the frontier, the first tick that did not run since the last drop of the course ({@link Simulation#getFrontierTick()}), and the last tick
  * of its window ran: a submit of the same source and kind at a later tick within the window takes it over, also past the frontier, so that it
  * goes on playing, neither cancelled nor started again; an effect that no submit took over vanishes then.
  * <p>
@@ -120,13 +120,12 @@ public final class TickEffects {
     private boolean presenting;
 
     private int confirmedTicks;
-    private int frontierTick;
 
     private int playedCount;
     private int skippedCount;
     private int cancelledCount;
     private int droppedCount;
-    private int movedCount;
+    private int takenOverCount;
 
     /**
      * Creates a {@link TickEffects} instance without effects, before the first tick, that presents the ticks. The simulation creates its
@@ -140,13 +139,12 @@ public final class TickEffects {
         this.presenting = true;
 
         this.confirmedTicks = 0;
-        this.frontierTick   = 0;
 
         this.playedCount    = 0;
         this.skippedCount   = 0;
         this.cancelledCount = 0;
         this.droppedCount   = 0;
-        this.movedCount     = 0;
+        this.takenOverCount = 0;
     }
 
     /**
@@ -172,13 +170,6 @@ public final class TickEffects {
      */
     public int getConfirmedTicks() {
         return this.confirmedTicks;
-    }
-
-    /**
-     * @return the frontier: the first tick that never ran since the last drop of the course ({@link #dropCourse})
-     */
-    public int getFrontierTick() {
-        return this.frontierTick;
     }
 
     /**
@@ -234,8 +225,8 @@ public final class TickEffects {
     /**
      * @return the vanished effects with a match window that a submit of a later tick took over so far
      */
-    public int getMovedCount() {
-        return this.movedCount;
+    public int getTakenOverCount() {
+        return this.takenOverCount;
     }
 
 
@@ -378,7 +369,7 @@ public final class TickEffects {
             entry.current     = true;
 
             this.entries.add(entry);
-            this.movedCount++;
+            this.takenOverCount++;
 
             return true;
         }
@@ -470,11 +461,12 @@ public final class TickEffects {
      * waits for its tick's confirmation never plays. Those submitted while the journal did not present, and those dropped unplayed
      * ({@link #dropQueued}), are forgotten without a cancel. A vanished effect with a match window waits instead, until a submit takes it over
      * or the re-simulation reached both the frontier and the end of its window: once a run of the tick before the frontier or a later one ends,
-     * the waiting effects whose window ends at that tick or before vanish as above, and the frontier follows the tick.
+     * the waiting effects whose window ends at that tick or before vanish as above.
      *
-     * @param tick the tick that ran
+     * @param tick         the tick that ran
+     * @param frontierTick the frontier after the run ({@link Simulation#getFrontierTick()})
      */
-    void endTick(int tick) {
+    void endTick(int tick, int frontierTick) {
         for (Iterator<Entry> iterator = this.entries.iterator(); iterator.hasNext(); ) {
             Entry entry = iterator.next();
 
@@ -491,10 +483,8 @@ public final class TickEffects {
             }
         }
 
-        if (tick + 1 >= this.frontierTick) {
+        if (tick + 1 >= frontierTick) {
             this.resolveWaiting(tick);
-
-            this.frontierTick = tick + 1;
         }
     }
 
@@ -539,19 +529,14 @@ public final class TickEffects {
     }
 
     /**
-     * Drops the course after a tick, along which the game goes on no more: the vanished effects that wait vanish now, and the tick
-     * becomes the frontier.
-     *
-     * @param tick the game's tick, the first tick of the new course
+     * Drops the course after the game's tick, along which the game goes on no more: the vanished effects that wait vanish now.
      */
-    void dropCourse(int tick) {
+    void dropCourse() {
         for (Entry entry : this.waiting) {
             this.vanish(entry);
         }
 
         this.waiting.clear();
-
-        this.frontierTick = tick;
     }
 
     /**

@@ -19,8 +19,9 @@ import java.util.Set;
  * format ({@link org.fogofwarlabs.sc4j.engine.file.GameFileFormat#readPlayback}), with the forward-only player the replay creates
  * ({@link GamePlayback#createPlayer} with {@link ReplayPlayer#FORWARD_ONLY}) on a game the mod creates from the replay's setup
  * ({@link ModPlaybackGames#createGame}), to the replay's end, with the shared state hash after every tick
- * ({@link Simulation#computeSharedTickHash()}). It fails when a state hash checkpoint of the recording differs. A mod with games or with
- * playback games only ({@link ModRegistration#registerPlaybackGames}) has it. Its arguments:
+ * ({@link Simulation#computeSharedTickHash()}), and closes the player at the end ({@link ReplayPlayer#close()}). It fails when a state hash
+ * checkpoint of the recording differs. A mod with games or with playback games only ({@link ModRegistration#registerPlaybackGames}) has it.
+ * Its arguments:
  * {@snippet lang = "text":
  * --tick-hashes <file>   writes the shared state hash after every tick, one hexadecimal number per line
  * --outcome <file>       writes the ticks and every player's outcome
@@ -88,7 +89,6 @@ public final class PlayReplayTask implements HeadlessTask {
 
         Path file = replayRequest.getFile();
         List<Long> tickHashes = new ArrayList<>();
-        ReplayPlayer player;
 
         try {
             GamePlayback replay = replayRequest.getFormat().readPlayback(Files.readAllBytes(file));
@@ -98,28 +98,28 @@ public final class PlayReplayTask implements HeadlessTask {
                                           replayRequest.getFormat().getName());
             }
 
-            player = createPlayer(games, replay, file);
+            try (ReplayPlayer player = createPlayer(games, replay, file)) {
+                Simulation simulation = player.getSimulation();
 
-            Simulation simulation = player.getSimulation();
+                while (player.runTick()) {
+                    tickHashes.add(simulation.computeSharedTickHash());
+                }
 
-            while (player.runTick()) {
-                tickHashes.add(simulation.computeSharedTickHash());
+                TaskOutputUtils.writeTickHashes(arguments.findPath(TICK_HASHES_OPTION), tickHashes);
+                TaskOutputUtils.writeOutcome(arguments.findPath(OUTCOME_OPTION), simulation.getGame());
+
+                if (player.getMismatchCount() > 0) {
+                    throw ModException.create("The replay {0} does not reproduce its game: {1} state hash checkpoints differ.", file,
+                                              player.getMismatchCount());
+                }
+
+                Game game = simulation.getGame();
+
+                run.getContext().getLogger().info("TASK {0}: {1} ended after {2} ticks: {3}", NAME, file, game.getClock().getTick(),
+                                                  TaskOutputUtils.describeOutcome(game));
             }
-
-            TaskOutputUtils.writeTickHashes(arguments.findPath(TICK_HASHES_OPTION), tickHashes);
-            TaskOutputUtils.writeOutcome(arguments.findPath(OUTCOME_OPTION), simulation.getGame());
         } catch (IOException exception) {
             throw ModException.create(exception, "The task {0} failed on {1}: {2}", NAME, file, exception.getMessage());
         }
-
-        if (player.getMismatchCount() > 0) {
-            throw ModException.create("The replay {0} does not reproduce its game: {1} state hash checkpoints differ.", file,
-                                      player.getMismatchCount());
-        }
-
-        Game game = player.getSimulation().getGame();
-
-        run.getContext().getLogger().info("TASK {0}: {1} ended after {2} ticks: {3}", NAME, file, game.getClock().getTick(),
-                                          TaskOutputUtils.describeOutcome(game));
     }
 }

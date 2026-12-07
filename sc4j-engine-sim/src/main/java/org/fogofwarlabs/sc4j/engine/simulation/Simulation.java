@@ -5,6 +5,8 @@ import org.fogofwarlabs.sc4j.engine.command.CommandSink;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.LocalActionJournal;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.MachineInputRecord;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotSubject;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotBuffer;
 import org.jetbrains.annotations.NotNull;
@@ -25,11 +27,12 @@ import java.util.function.LongSupplier;
  * the listeners too; the effects of a setup tick are final and play at the journal's next play step. Network sessions, rollback timelines and
  * replay players are drivers on top of it: they run its ticks and supply its inputs.
  * <p>
- * The simulation also drives the game's local state of this machine across restores: the per-tick local inputs
- * ({@link Game#getLocalInputs()}), which every run again of a tick reads as its first run read them, the client's local actions
- * ({@link Game#getLocalActions()}), which a restore that undid them applies again before their tick, and the effect journal. A restore keeps the
- * live local inputs for the next first run, a confirm drops what no restore reaches any more ({@link #confirm}), and a driver that goes on along
- * a new course after a restore drops the old one ({@link #dropCourse}).
+ * The simulation also drives the game's per-machine state across restores: the per-tick machine inputs ({@link Game#getMachineInputs()}),
+ * which every run again of a tick reads as its first run read them, the client's local actions ({@link Game#getLocalActions()}), which a
+ * restore that undid them applies again before their tick, and the effect journal. It keeps the frontier for them, the first tick that did not
+ * run since the last drop of the course ({@link #getFrontierTick()}): a run of a tick below it is a run again ({@link #isRerun()}). A restore
+ * keeps the live machine inputs for the next first run, a confirm drops what no restore reaches any more ({@link #confirm}), and a driver that
+ * goes on along a new course after a restore drops the old one ({@link #dropCourse}).
  * <p>
  * A recorder ({@link #setRecorder}) hears each tick once, at its command point: the tick with its shared hash on demand
  * ({@link #computeSharedTickHash()}), then a copy of every command before it executes. A driver whose ticks may run again with other commands
@@ -38,8 +41,8 @@ import java.util.function.LongSupplier;
  * <p>
  * The hash of tick {@code n} ({@link #computeTickHash()}) is the game's state hash between ticks, before tick {@code n}'s commands, with the
  * clock at tick {@code n}: the one hash point of the lockstep exchange, rollback, replay checkpoints and state snapshots. The exchange and the
- * replay checkpoints take the shared hash at that point ({@link #computeSharedTickHash()}), which leaves out the parts of the game whose state
- * follows this machine; the periodic hashes and the snapshots take the full one.
+ * replay checkpoints take the shared hash at that point ({@link #computeSharedTickHash()}), which leaves out the parts of the game that the tick
+ * code writes by the machine it runs on; the periodic hashes and the snapshots take the full one.
  * <p>
  * Determinism contract: the commands of a tick come only from the inputs and run at the command point in submission order; listeners and
  * recorders write nothing the state hash or the state snapshot covers and issue no command ({@link TickListener}). The simulation is not
@@ -91,6 +94,9 @@ public final class Simulation {
     private boolean started;
     private boolean prepared;
 
+    private int frontierTick;
+    private boolean rerun;
+
     /**
      * Creates a {@link Simulation} instance of a game without commands, whose inputs may be set once before its first regular tick
      * ({@link #setInputs}).
@@ -131,6 +137,9 @@ public final class Simulation {
         this.recording   = false;
         this.started     = false;
         this.prepared    = false;
+
+        this.frontierTick = 0;
+        this.rerun        = false;
     }
 
     /**
@@ -176,6 +185,22 @@ public final class Simulation {
      */
     public boolean isStarted() {
         return this.started;
+    }
+
+    /**
+     * @return the frontier: the first tick that did not run since the last drop of the course ({@link #dropCourse}); the first run of a tick
+     *         moves it past the tick
+     */
+    public int getFrontierTick() {
+        return this.frontierTick;
+    }
+
+    /**
+     * @return {@code true} if the tick prepared last runs again: it ran before since the last drop of the course, so that it is below the
+     *         frontier ({@link #getFrontierTick()}), {@code false} for a first run
+     */
+    public boolean isRerun() {
+        return this.rerun;
     }
 
     /**
@@ -246,7 +271,6 @@ public final class Simulation {
         this.listeners.remove(listener);
     }
 
-
     /**
      * Computes the full state hash of the tick that runs next: the game's state hash between ticks, before the tick's commands
      * ({@link Game#computeStateHash()}). At a tick's command point it gives the same value, as the game is unchanged since the end of the
@@ -260,7 +284,8 @@ public final class Simulation {
 
     /**
      * Computes the shared state hash of the tick that runs next, at the same point as {@link #computeTickHash()}: the game's state hash without
-     * the parts whose state follows this machine ({@link Game#computeSharedStateHash()}), which network sessions exchange and recorders record.
+     * the parts that the tick code writes by the machine it runs on ({@link Game#computeSharedStateHash()}), which network sessions exchange and
+     * recorders record.
      *
      * @return the shared state hash
      */
@@ -269,12 +294,13 @@ public final class Simulation {
     }
 
     /**
-     * Prepares the local state of the tick that runs next, once per run of the tick, before its inputs: the per-tick local inputs apply the kept
-     * live values and record the tick's values at a first run, or apply the values of the first run at a run again
-     * ({@link LocalInputRecord}), then the local action journal replays the actions a restore undid up to the tick and applies every later
-     * action only, until the tick ends ({@link LocalActionJournal}). A driver whose inputs or snapshots read the game before the tick runs, such
-     * as a {@link org.fogofwarlabs.sc4j.engine.timeline.Timeline}, calls it first; the run of the tick calls it if the driver did not. A second
-     * call before the tick ran, and a call after a tick failed ({@link #isFailed()}), change nothing.
+     * Prepares the per-machine state of the tick that runs next, once per run of the tick, before its inputs: a run of a tick below the
+     * frontier is a run again ({@link #isRerun()}), and a first run moves the frontier past the tick. The per-tick machine inputs apply the kept
+     * live values and record the tick's values at a first run, or apply the values of the first run at a run again ({@link MachineInputRecord}),
+     * then the local action journal replays the actions a restore undid up to the tick and applies every later action only, until the tick
+     * ends ({@link LocalActionJournal}). A driver whose inputs or snapshots read the game before the tick runs, such as a
+     * {@link org.fogofwarlabs.sc4j.engine.timeline.Timeline}, calls it first; the run of the tick calls it if the driver did not. A second call
+     * before the tick ran, and a call after a tick failed ({@link #isFailed()}), change nothing.
      */
     public void prepareTick() {
         if (this.prepared || this.isFailed()) {
@@ -283,10 +309,16 @@ public final class Simulation {
 
         Game current = this.game;
         int tick = current.getClock().getTick();
+        int frontier = this.frontierTick;
 
         this.prepared = true;
+        this.rerun    = tick < frontier;
 
-        current.getLocalInputs().prepare(tick);
+        if (!this.rerun) {
+            this.frontierTick = tick + 1;
+        }
+
+        current.getMachineInputs().prepare(tick, frontier);
         current.getLocalActions().prepare(tick);
     }
 
@@ -378,18 +410,7 @@ public final class Simulation {
     }
 
     /**
-     * Restores the game from a snapshot captured between ticks without checking the restored state hash
-     * ({@link #restore(StateSnapshotBuffer, boolean)}).
-     *
-     * @param snapshot the snapshot
-     * @throws IOException if the snapshot does not fit the game
-     */
-    public void restore(@NotNull StateSnapshotBuffer snapshot) throws IOException {
-        this.restore(snapshot, false);
-    }
-
-    /**
-     * Restores the game from a snapshot captured between ticks: the per-tick local inputs keep the live values for the next first run, the game
+     * Restores the game from a snapshot captured between ticks: the per-tick machine inputs keep the live values for the next first run, the game
      * reads the shared state and the local section and its systems rebuild the rest of their local state
      * ({@link StateSnapshotBuffer#restore(SnapshotSubject, boolean)}), the effects of the ticks from the snapshot's tick on run again, and the
      * listeners hear the restore. The local actions from the restored position on are applied again before the runs of their ticks. A failure
@@ -407,7 +428,7 @@ public final class Simulation {
         this.prepared = false;
 
         current.getLocalActions().setRunning(false);
-        current.getLocalInputs().onRestore();
+        current.getMachineInputs().onRestore();
         snapshot.restore(current, checked);
 
         int tick = current.getClock().getTick();
@@ -421,7 +442,7 @@ public final class Simulation {
 
     /**
      * Confirms the ticks below a count: no restore reaches them any more, so the effect journal forgets their effects and queues their
-     * confirmed-only effects, the per-tick local inputs drop their frames and the local action journal drops their applied actions. A driver
+     * confirmed-only effects, the per-tick machine inputs drop their frames and the local action journal drops their applied actions. A driver
      * that never restores confirms each tick after it ran.
      *
      * @param ticks the ticks confirmed so far; a count lower than the current one changes nothing
@@ -430,13 +451,13 @@ public final class Simulation {
         Game current = this.game;
 
         this.effects.confirm(ticks);
-        current.getLocalInputs().confirm(ticks);
+        current.getMachineInputs().confirm(ticks);
         current.getLocalActions().confirm(ticks);
     }
 
     /**
      * Confirms the effects of the ticks below a count only ({@link TickEffects}): the effect journal forgets them and queues their
-     * confirmed-only effects, while the per-tick local inputs and the local actions stay for a restore. A driver whose restores still reach
+     * confirmed-only effects, while the per-tick machine inputs and the local actions stay for a restore. A driver whose restores still reach
      * the ticks it presented, such as a replay player that seeks back, confirms the effects of each tick it reached.
      *
      * @param ticks the ticks whose effects are confirmed; a count lower than the current one changes nothing
@@ -446,18 +467,20 @@ public final class Simulation {
     }
 
     /**
-     * Drops the course after the game's tick, along which the game goes on no more: the per-tick local inputs drop the frames from the tick on,
-     * so that the tick's next run is a first run, the local action journal drops the actions that a restore made pending, and the effects
-     * with a match window that wait to be taken over vanish. A driver calls it after a restore when the game goes on along a new course, such as
+     * Drops the course after the game's tick, along which the game goes on no more: the frontier moves back to the tick, so that the tick's
+     * next run is a first run, the per-tick machine inputs drop the frames from the tick on, the local action journal drops the actions that a
+     * restore made pending, and the effects with a match window that wait to be taken over vanish. A driver calls it after a restore when the game goes on along a new course, such as
      * a timeline that drops its ticks after a rewind ({@link org.fogofwarlabs.sc4j.engine.timeline.Timeline#truncate}).
      */
     public void dropCourse() {
         Game current = this.game;
         int tick = current.getClock().getTick();
 
-        current.getLocalInputs().dropCourse(tick);
+        this.frontierTick = Math.min(this.frontierTick, tick);
+
+        current.getMachineInputs().dropCourse(tick);
         current.getLocalActions().dropCourse();
-        this.effects.dropCourse(tick);
+        this.effects.dropCourse();
     }
 
     private void runTick(boolean record) {
@@ -486,7 +509,7 @@ public final class Simulation {
                 this.listeners.get(index).onTick(current, tick);
             }
 
-            this.effects.endTick(tick);
+            this.effects.endTick(tick, this.frontierTick);
         } finally {
             this.recording = false;
             this.prepared  = false;

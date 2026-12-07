@@ -1,14 +1,11 @@
-package org.fogofwarlabs.sc4j.engine.simulation;
+package org.fogofwarlabs.sc4j.engine.state.snapshot;
 
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameDefinition;
 import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
 import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepGameScenario;
-import org.fogofwarlabs.sc4j.engine.state.snapshot.LocalSnapshotContributor;
-import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotBuffer;
-import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
-import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
+import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
@@ -104,7 +101,7 @@ final class LocalActionJournalTest {
     private static void runFirstCourse(@NotNull Simulation simulation, @NotNull SelectionSystem system, @NotNull StateSnapshotBuffer snapshot) {
         runTo(simulation, CAPTURE_TICK);
         system.select(FIRST_SELECTION);
-        snapshot.capture(simulation.getGame());
+        snapshot.capture(simulation.getGame(), true);
         system.select(SECOND_SELECTION);
         runTo(simulation, THIRD_ACTION_TICK);
         system.select(THIRD_SELECTION);
@@ -121,7 +118,7 @@ final class LocalActionJournalTest {
 
         runFirstCourse(simulation, system, snapshot);
         system.log.clear();
-        simulation.restore(snapshot);
+        simulation.restore(snapshot, false);
 
         Assertions.assertEquals(FIRST_SELECTION, system.selection, "the local section holds the selection at the capture");
         Assertions.assertEquals(1L, journal.getPosition());
@@ -149,9 +146,9 @@ final class LocalActionJournalTest {
 
         runFirstCourse(simulation, system, snapshot);
         system.log.clear();
-        simulation.restore(snapshot);
+        simulation.restore(snapshot, false);
         runTo(simulation, TICK_COUNT);
-        simulation.restore(snapshot);
+        simulation.restore(snapshot, false);
         runTo(simulation, TICK_COUNT);
 
         Assertions.assertEquals(List.of("2 at 2", "3 at 4", "2 at 2", "3 at 4"), system.log,
@@ -181,7 +178,7 @@ final class LocalActionJournalTest {
         Assertions.assertFalse(journal.isRunning(), "the run ended with the tick");
 
         system.log.clear();
-        simulation.restore(snapshot);
+        simulation.restore(snapshot, false);
         runTo(simulation, TICK_COUNT);
 
         Assertions.assertEquals(List.of("2 at 2", "3 at 4", "9 at 5"), system.log, "the run again makes the tick's action again");
@@ -198,13 +195,13 @@ final class LocalActionJournalTest {
         List<Boolean> replaying = new ArrayList<>();
 
         runTo(simulation, CAPTURE_TICK);
-        snapshot.capture(game);
+        snapshot.capture(game, true);
         journal.run(() -> {
             replaying.add(journal.isReplaying());
             system.select(SECOND_SELECTION);
         });
         runTo(simulation, TICK_COUNT);
-        simulation.restore(snapshot);
+        simulation.restore(snapshot, false);
         runTo(simulation, TICK_COUNT);
 
         Assertions.assertEquals(List.of(false, true), replaying, "the second time the journal replays the action");

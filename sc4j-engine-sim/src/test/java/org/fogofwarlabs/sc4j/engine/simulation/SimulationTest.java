@@ -248,13 +248,13 @@ final class SimulationTest {
 
         for (int tick = 0; tick < TICK_COUNT; tick++) {
             if (tick == RESTORED_TICK) {
-                snapshot.capture(simulation.getGame());
+                snapshot.capture(simulation.getGame(), true);
             }
 
             simulation.tick();
         }
 
-        simulation.restore(snapshot);
+        simulation.restore(snapshot, false);
         simulation.tick();
         simulation.confirm(simulation.getTick());
 

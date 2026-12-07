@@ -1,6 +1,6 @@
 package org.fogofwarlabs.sc4j.demo.client;
 
-import org.fogofwarlabs.sc4j.engine.animation.effect.SoundPlayback;
+import org.fogofwarlabs.sc4j.engine.animation.effect.SoundEffectListener;
 import org.fogofwarlabs.sc4j.engine.client.audio.PlayingSound;
 import org.fogofwarlabs.sc4j.engine.client.hud.MinimapDisplay;
 import org.fogofwarlabs.sc4j.engine.client.hud.MinimapPingKind;
@@ -30,7 +30,8 @@ import java.util.Set;
  * <p>
  * The notifications are effects of their tick ({@link TickEffects}), keyed by the tick, the unit and the kind: a tick that a rollback
  * session runs again notifies nothing twice. After a restore the notifications take in the restored units without notifying. A rollback that
- * removes a notification from its tick takes its sound back ({@link SoundPlayback#cancel}); its message and its ping stay.
+ * removes a notification from its tick stops its sound if at least {@link #MINIMUM_STOPPED_REMAINDER_NANOS} of it is left, as the engine's sound
+ * listener does; its message and its ping stay.
  */
 public final class DemoNotifications implements TickListener {
     /**
@@ -45,6 +46,10 @@ public final class DemoNotifications implements TickListener {
      * The kind of the minimap ping of an attack, drawn in {@link #ATTACK_PING_COLOR}.
      */
     public static final @NotNull MinimapPingKind ATTACK_PING = MinimapPingKind.of("attack", ATTACK_PING_COLOR);
+    /**
+     * The least time in nanoseconds the sound of a cancelled notification must still play to be stopped: the engine sound listener's default.
+     */
+    public static final long MINIMUM_STOPPED_REMAINDER_NANOS = SoundEffectListener.DEFAULT_MINIMUM_STOPPED_REMAINDER_NANOS;
 
     private static final int NO_ATTACK = -ATTACK_INTERVAL;
 
@@ -96,14 +101,14 @@ public final class DemoNotifications implements TickListener {
         /**
          * Cancels the effect after a rollback removed it from its tick, where it can still be taken back (a long sound that still plays).
          * <p>
-         * Cancels the sound ({@link SoundPlayback#cancel}); the message and the ping stay.
+         * Stops the sound if at least {@link #MINIMUM_STOPPED_REMAINDER_NANOS} of it is left; the message and the ping stay.
          */
         @Override
         public void cancel() {
             PlayingSound started = this.playing;
 
-            if (started != null) {
-                started.cancel();
+            if (started != null && started.getRemainingNanos() >= MINIMUM_STOPPED_REMAINDER_NANOS) {
+                started.stop();
             }
         }
     }

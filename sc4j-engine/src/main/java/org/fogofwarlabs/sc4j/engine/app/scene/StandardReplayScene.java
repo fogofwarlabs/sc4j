@@ -96,7 +96,8 @@ public final class StandardReplayScene extends SessionScene implements ReplayPan
      * Opens the scene: loads what it shows. Called each time a switcher switches to the scene or covers a scene with it, before its next
      * {@link #update}, also while the scene is open: the retained scene that comes back or the current scene switched to again.
      * <p>
-     * Reads the replay, creates its player at the replay's start of a new game in a replay session, and the screen with the replay panel.
+     * Reads the replay, creates its player at the replay's start of a new game in a replay session, and the screen with the replay panel; the
+     * player of an earlier open is closed.
      *
      * @param context the client's shared services
      * @throws IOException if the replay cannot be read, the mod has no map of it or its start does not restore
@@ -113,11 +114,36 @@ public final class StandardReplayScene extends SessionScene implements ReplayPan
             throw Exceptions.newIOException(exception, "The replay {0} is of a map the mod does not have.", this.file);
         }
 
+        ReplayPlayer previous = this.player;
+
         this.player = playing;
+
+        if (previous != null) {
+            previous.close();
+        }
 
         playing.addListener(this);
         this.showGame(playing, false);
         this.addMessage(standard.getTexts().format(AppText.REPLAY_OF, read.getSetup().getMap().getName()));
+    }
+
+    /**
+     * Closes the scene: releases what it holds. A switcher closes a scene it opened when the scene is left or the switcher closes, and the
+     * retained scene ({@link org.fogofwarlabs.sc4j.engine.client.scene.SceneSwitcher#setRetainedScene}) only when the switcher closes,
+     * also if it never opened it. It closes no other scene it never opened, such as a requested scene it never switched to or a scene that
+     * failed to open.
+     * <p>
+     * Releases the screen, the world and the game menu, then closes the replay's player ({@link ReplayPlayer#close()}).
+     */
+    @Override
+    public void close() {
+        super.close();
+
+        ReplayPlayer current = this.player;
+
+        if (current != null) {
+            current.close();
+        }
     }
 
     /**

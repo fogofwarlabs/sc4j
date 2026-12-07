@@ -1,13 +1,13 @@
-package org.fogofwarlabs.sc4j.engine.simulation;
+package org.fogofwarlabs.sc4j.engine.state.snapshot;
 
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameDefinition;
 import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
 import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepGameScenario;
-import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotBuffer;
-import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
-import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
+import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
+import org.fogofwarlabs.sc4j.engine.simulation.TickInputs;
+import org.fogofwarlabs.sc4j.engine.simulation.TickListener;
 import org.fogofwarlabs.sc4j.engine.timeline.Timeline;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
@@ -18,11 +18,11 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Tests the per-tick local inputs on the headless skirmish game: a first run records the values the client supplied, a run again after a restore
+ * Tests the per-tick machine inputs on the headless skirmish game: a first run records the values the client supplied, a run again after a restore
  * reads the values of the first run whatever the client supplies, the live values of the restore enter the next first run, a course drop makes
  * the dropped ticks first runs again, and a confirm drops the frames below it while the later ones still decode.
  */
-final class LocalInputRecordTest {
+final class MachineInputRecordTest {
     private static final int TICK_COUNT = 6;
     private static final int FIRST_POINTER = 100;
     private static final int LIVE_POINTER = 900;
@@ -37,7 +37,7 @@ final class LocalInputRecordTest {
     /**
      * Holds a pointer position and a key state that the client supplies before every tick, the simulation reads and may write.
      */
-    private static final class PointerSystem implements GameSystem, LocalInputSource {
+    private static final class PointerSystem implements GameSystem, MachineInputSource {
         int pointer;
         int keyState;
 
@@ -46,13 +46,13 @@ final class LocalInputRecordTest {
         }
 
         @Override
-        public void captureLocalInputs(@NotNull StateSnapshotWriter writer) {
+        public void writeMachineInputs(@NotNull StateSnapshotWriter writer) {
             writer.writeInt(this.pointer);
             writer.writeInt(this.keyState);
         }
 
         @Override
-        public void applyLocalInputs(@NotNull StateSnapshotReader reader) throws IOException {
+        public void readMachineInputs(@NotNull StateSnapshotReader reader) throws IOException {
             this.pointer  = reader.readInt();
             this.keyState = reader.readInt();
         }
@@ -63,18 +63,20 @@ final class LocalInputRecordTest {
      */
     private static final class PointerLog implements TickListener {
         private final @NotNull PointerSystem system;
+        private final @NotNull Simulation simulation;
 
         private final @NotNull List<@NotNull String> runs;
 
-        private PointerLog(@NotNull PointerSystem system) {
-            this.system = system;
+        private PointerLog(@NotNull PointerSystem system, @NotNull Simulation simulation) {
+            this.system     = system;
+            this.simulation = simulation;
 
             this.runs = new ArrayList<>();
         }
 
         @Override
         public void onTick(@NotNull Game game, int tick) {
-            String kind = game.getLocalInputs().isRerun() ? "rerun" : "first";
+            String kind = this.simulation.isRerun() ? "rerun" : "first";
 
             this.runs.add(kind + " " + tick + " " + this.system.pointer);
             this.system.pointer = -tick;
@@ -104,18 +106,18 @@ final class LocalInputRecordTest {
         Game game = createGame();
         PointerSystem system = game.getSystem(KEY);
         Simulation simulation = new Simulation(game);
-        PointerLog log = new PointerLog(system);
-        LocalInputRecord record = game.getLocalInputs();
+        PointerLog log = new PointerLog(system, simulation);
+        MachineInputRecord record = game.getMachineInputs();
 
         simulation.addTickListener(log);
         system.keyState = KEY_STATE;
         runTicks(simulation, system, TICK_COUNT, FIRST_POINTER);
 
         Assertions.assertEquals(List.of(system), record.getSources());
-        Assertions.assertEquals(TICK_COUNT, record.getFrontierTick());
+        Assertions.assertEquals(TICK_COUNT, simulation.getFrontierTick());
         Assertions.assertEquals(TICK_COUNT, record.getFrameCount(), "no confirm dropped a frame");
         Assertions.assertTrue(record.getFrameBytes() > 0);
-        Assertions.assertFalse(record.isRerun());
+        Assertions.assertFalse(simulation.isRerun());
         Assertions.assertEquals("first 0 100", log.runs.getFirst());
         Assertions.assertEquals("first 5 105", log.runs.getLast());
         Assertions.assertThrows(IllegalStateException.class, () -> record.addSource(new PointerSystem()), "the sources are fixed once ticks ran");
@@ -126,22 +128,22 @@ final class LocalInputRecordTest {
         Game game = createGame();
         PointerSystem system = game.getSystem(KEY);
         Simulation simulation = new Simulation(game);
-        PointerLog log = new PointerLog(system);
+        PointerLog log = new PointerLog(system, simulation);
         StateSnapshotBuffer snapshot = new StateSnapshotBuffer();
 
         simulation.addTickListener(log);
-        snapshot.capture(game);
+        snapshot.capture(game, true);
         system.keyState = KEY_STATE;
         runTicks(simulation, system, TICK_COUNT, FIRST_POINTER);
         system.keyState = KEY_STATE + 1;
-        simulation.restore(snapshot);
+        simulation.restore(snapshot, false);
         log.runs.clear();
         runTicks(simulation, system, TICK_COUNT, OTHER_POINTER);
 
         Assertions.assertEquals(List.of("rerun 0 100", "rerun 1 101", "rerun 2 102", "rerun 3 103", "rerun 4 104", "rerun 5 105"), log.runs,
                                 "a run again reads the values of the first run, not those the client supplies");
-        Assertions.assertTrue(game.getLocalInputs().isRerun());
-        Assertions.assertEquals(TICK_COUNT, game.getLocalInputs().getFrameCount());
+        Assertions.assertTrue(simulation.isRerun());
+        Assertions.assertEquals(TICK_COUNT, game.getMachineInputs().getFrameCount());
     }
 
     @Test
@@ -149,22 +151,22 @@ final class LocalInputRecordTest {
         Game game = createGame();
         PointerSystem system = game.getSystem(KEY);
         Simulation simulation = new Simulation(game);
-        PointerLog log = new PointerLog(system);
+        PointerLog log = new PointerLog(system, simulation);
         StateSnapshotBuffer snapshot = new StateSnapshotBuffer();
-        LocalInputRecord record = game.getLocalInputs();
+        MachineInputRecord record = game.getMachineInputs();
 
         simulation.addTickListener(log);
-        snapshot.capture(game);
+        snapshot.capture(game, true);
         runTicks(simulation, system, TICK_COUNT, FIRST_POINTER);
         system.pointer  = LIVE_POINTER;
         system.keyState = KEY_STATE;
-        simulation.restore(snapshot);
+        simulation.restore(snapshot, false);
 
         Assertions.assertTrue(record.isLiveKept());
 
         simulation.tick();
         simulation.tick();
-        simulation.restore(snapshot);
+        simulation.restore(snapshot, false);
         log.runs.clear();
 
         for (int tick = 0; tick <= TICK_COUNT; tick++) {
@@ -175,7 +177,7 @@ final class LocalInputRecordTest {
         Assertions.assertEquals("first 6 " + LIVE_POINTER, log.runs.getLast(), "a second restore keeps the values of the first one");
         Assertions.assertEquals(KEY_STATE, system.keyState);
         Assertions.assertFalse(record.isLiveKept(), "the first run took the kept values");
-        Assertions.assertEquals(TICK_COUNT + 1, record.getFrontierTick());
+        Assertions.assertEquals(TICK_COUNT + 1, simulation.getFrontierTick());
     }
 
     @Test
@@ -183,8 +185,8 @@ final class LocalInputRecordTest {
         Game game = createGame();
         PointerSystem system = game.getSystem(KEY);
         Timeline timeline = new Timeline(game);
-        PointerLog log = new PointerLog(system);
-        LocalInputRecord record = game.getLocalInputs();
+        PointerLog log = new PointerLog(system, timeline.getSimulation());
+        MachineInputRecord record = game.getMachineInputs();
 
         timeline.getSimulation().addTickListener(log);
 
@@ -198,7 +200,7 @@ final class LocalInputRecordTest {
         timeline.rewind(DROP_TICK);
         timeline.truncate();
 
-        Assertions.assertEquals(DROP_TICK, record.getFrontierTick());
+        Assertions.assertEquals(DROP_TICK, timeline.getSimulation().getFrontierTick());
         Assertions.assertEquals(DROP_TICK, record.getFrameCount(), "the frames from the dropped tick on are gone");
 
         log.runs.clear();
@@ -221,13 +223,13 @@ final class LocalInputRecordTest {
         Game game = createGame();
         PointerSystem system = game.getSystem(KEY);
         Simulation simulation = new Simulation(game);
-        PointerLog log = new PointerLog(system);
+        PointerLog log = new PointerLog(system, simulation);
         StateSnapshotBuffer snapshot = new StateSnapshotBuffer();
-        LocalInputRecord record = game.getLocalInputs();
+        MachineInputRecord record = game.getMachineInputs();
 
         simulation.addTickListener(log);
         runTicks(simulation, system, CONFIRMED_TICKS, FIRST_POINTER);
-        snapshot.capture(game);
+        snapshot.capture(game, true);
         runTicks(simulation, system, TICK_COUNT - CONFIRMED_TICKS, FIRST_POINTER);
 
         int frameBytes = record.getFrameBytes();
@@ -237,7 +239,7 @@ final class LocalInputRecordTest {
         Assertions.assertEquals(TICK_COUNT - CONFIRMED_TICKS, record.getFrameCount());
         Assertions.assertTrue(record.getFrameBytes() < frameBytes);
 
-        simulation.restore(snapshot);
+        simulation.restore(snapshot, false);
         log.runs.clear();
         runTicks(simulation, system, TICK_COUNT - CONFIRMED_TICKS, OTHER_POINTER);
 
@@ -254,9 +256,9 @@ final class LocalInputRecordTest {
         Game game = createGame();
         PointerSystem system = game.getSystem(KEY);
         Simulation simulation = new Simulation(game);
-        PointerLog log = new PointerLog(system);
+        PointerLog log = new PointerLog(system, simulation);
         StateSnapshotBuffer snapshot = new StateSnapshotBuffer();
-        LocalInputRecord record = game.getLocalInputs();
+        MachineInputRecord record = game.getMachineInputs();
 
         simulation.addTickListener(log);
         runTicks(simulation, system, 1, FIRST_POINTER);
@@ -264,7 +266,7 @@ final class LocalInputRecordTest {
         int keyFrameBytes = record.getFrameBytes();
 
         for (int round = 0; round < CONFIRM_ROUNDS; round++) {
-            snapshot.capture(game);
+            snapshot.capture(game, true);
             runTicks(simulation, system, 1, FIRST_POINTER);
             simulation.confirm(simulation.getTick() - 1);
 
@@ -274,7 +276,7 @@ final class LocalInputRecordTest {
 
         int lastTick = simulation.getTick() - 1;
 
-        simulation.restore(snapshot);
+        simulation.restore(snapshot, false);
         log.runs.clear();
         runTicks(simulation, system, 1, OTHER_POINTER);
 

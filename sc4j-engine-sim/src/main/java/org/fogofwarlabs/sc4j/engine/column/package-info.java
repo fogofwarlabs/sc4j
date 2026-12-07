@@ -11,7 +11,8 @@
  * ({@link org.fogofwarlabs.sc4j.engine.column.ValueColumn}) mixes and writes its values through the codec of its value type
  * ({@link org.fogofwarlabs.sc4j.engine.column.ValueCodec}). A mod may add a column family by extending
  * {@link org.fogofwarlabs.sc4j.engine.column.Column}; the entity reference columns of the pools are one. A column holds state the machines
- * share, unless its key is local ({@link org.fogofwarlabs.sc4j.engine.column.ColumnKey#toLocal()}): this machine's own values, which a pool
- * leaves out of its state hash and its state snapshot. The package depends on no entity or content class, so both build on it.
+ * share, unless its key has a local scope ({@link org.fogofwarlabs.sc4j.engine.column.ColumnScope}): this machine's own values, which a pool
+ * leaves out of its state hash and its state snapshot, or carries in the snapshot's local section. The package depends on no entity or content
+ * class, so both build on it.
  */
 package org.fogofwarlabs.sc4j.engine.column;

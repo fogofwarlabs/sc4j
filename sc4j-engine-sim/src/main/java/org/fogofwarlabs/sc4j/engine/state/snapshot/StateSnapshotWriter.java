@@ -5,7 +5,6 @@ import org.fogofwarlabs.sc4j.engine.content.type.ContentType;
 import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
 import org.fogofwarlabs.sc4j.engine.content.type.TypeResolver;
 import org.fogofwarlabs.sc4j.engine.player.Player;
-import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -47,8 +46,7 @@ public final class StateSnapshotWriter {
      * Creates a {@link StateSnapshotWriter} instance with no values; {@link #reset} names the content of the game it writes. Only the engine's
      * snapshot and record classes create writers.
      */
-    @ApiStatus.Internal
-    public StateSnapshotWriter() {
+    StateSnapshotWriter() {
         this.bytes  = new ValueBytes();
         this.output = new DataOutputStream(this.bytes);
 
@@ -217,16 +215,14 @@ public final class StateSnapshotWriter {
     /**
      * @return the array that holds the values written so far from index {@code 0}, without copying; it may be longer than the values
      */
-    @ApiStatus.Internal
-    public byte @NotNull [] getBuffer() {
+    byte @NotNull [] getBuffer() {
         return this.bytes.getArray();
     }
 
     /**
      * @return the number of bytes written so far
      */
-    @ApiStatus.Internal
-    public int getLength() {
+    int getLength() {
         return this.bytes.size();
     }
 
@@ -235,8 +231,7 @@ public final class StateSnapshotWriter {
      *
      * @param types the content of the game the next values are written from
      */
-    @ApiStatus.Internal
-    public void reset(@NotNull TypeResolver types) {
+    void reset(@NotNull TypeResolver types) {
         this.bytes.reset();
 
         this.types = types;

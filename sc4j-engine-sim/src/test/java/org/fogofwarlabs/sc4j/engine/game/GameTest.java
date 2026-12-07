@@ -11,6 +11,7 @@ import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
 import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
+import org.fogofwarlabs.sc4j.engine.game.system.SystemScope;
 import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
 import org.fogofwarlabs.sc4j.engine.lifecycle.RemovalCause;
 import org.fogofwarlabs.sc4j.engine.player.Player;
@@ -37,7 +38,7 @@ import java.util.List;
  * Tests an engine-only game without a mod: an empty map, three players, the engine default random generator and one
  * trivial system that spawns, moves and removes units with a column of the definition, run headless for 1000 ticks. A second game with a
  * counting system tests that a system without a snapshot form in its game keeps the game from writing and reading snapshots, and that the
- * shared state hash leaves out a pool and a system marked as following the local machine, which the full state hash and the snapshot keep.
+ * shared state hash leaves out a pool and a system of the machine scope, which the full state hash and the snapshot keep.
  */
 final class GameTest {
     private static final int FRAME_COUNT = 1000;
@@ -50,6 +51,7 @@ final class GameTest {
     private static final @NotNull ColumnKey<IntColumn> LIVES = ColumnKey.ofInt("lives", 0, ColumnReset.KEEP);
     private static final @NotNull SystemKey<WanderSystem> WANDER = SystemKey.of("wander", WanderSystem.class);
     private static final @NotNull SystemKey<CountingSystem> COUNTING = SystemKey.of("counting", CountingSystem.class);
+    private static final @NotNull SystemKey<GameSystem> PLAIN = SystemKey.of("plain", GameSystem.class);
     private static final @NotNull EntityKind<ColumnMarker> MARKER_KIND = new EntityKind<>("markers", ColumnMarker::new);
     private static final int MARKER_CAPACITY = 4;
     private static final int LOCAL_COUNT = 9;
@@ -275,7 +277,7 @@ final class GameTest {
     }
 
     @Test
-    void shared_state_hash_leaves_out_the_pool_and_the_system_marked_as_local() throws IOException {
+    void shared_state_hash_leaves_out_the_pool_and_the_system_of_the_machine_scope() throws IOException {
         GameDefinition definition = createMarkedDefinition(true);
         Game game = Game.create(definition, createSetup(SEED));
         Game other = Game.create(definition, createSetup(SEED));
@@ -283,44 +285,59 @@ final class GameTest {
         runTicks(game, 3);
         runTicks(other, 3);
 
-        Assertions.assertTrue(definition.isLocalHash(MARKER_KIND));
-        Assertions.assertTrue(definition.isLocalHash(COUNTING));
-        Assertions.assertFalse(definition.isLocalHash(Unit.KIND), "a pool is in the shared hash unless it is marked");
-        Assertions.assertTrue(game.hasLocalHash());
+        Assertions.assertSame(PoolScope.MACHINE, definition.getPoolScope(MARKER_KIND));
+        Assertions.assertSame(SystemScope.MACHINE, definition.getSystemScope(COUNTING));
+        Assertions.assertSame(PoolScope.SHARED, definition.getPoolScope(Unit.KIND), "a pool is shared unless another scope is set");
+        Assertions.assertSame(PoolScope.MACHINE, game.getPoolScope(MARKER_KIND));
+        Assertions.assertTrue(game.hasMachineState());
         Assertions.assertEquals(other.computeStateHash(), game.computeStateHash());
 
         Assertions.assertNotNull(game.claimAllocator(MARKER_KIND).allocate());
         game.getSystem(COUNTING).count = LOCAL_COUNT;
 
-        Assertions.assertEquals(other.computeSharedStateHash(), game.computeSharedStateHash(), "the marked parts are out of the shared hash");
-        Assertions.assertNotEquals(other.computeStateHash(), game.computeStateHash(), "the marked parts are in the full hash");
+        Assertions.assertEquals(other.computeSharedStateHash(), game.computeSharedStateHash(), "the machine parts are out of the shared hash");
+        Assertions.assertNotEquals(other.computeStateHash(), game.computeStateHash(), "the machine parts are in the full hash");
 
         StateSnapshot.capture(game).restore(other);
 
-        Assertions.assertEquals(game.computeStateHash(), other.computeStateHash(), "the snapshot keeps the marked parts");
+        Assertions.assertEquals(game.computeStateHash(), other.computeStateHash(), "the snapshot keeps the machine parts");
         Assertions.assertEquals(LOCAL_COUNT, other.getSystem(COUNTING).count);
     }
 
     @Test
-    void shared_state_hash_equals_the_full_hash_without_marked_parts() {
+    void shared_state_hash_equals_the_full_hash_without_machine_parts() {
         Game game = Game.create(createMarkedDefinition(false), createSetup(SEED));
         long before = game.computeSharedStateHash();
 
-        Assertions.assertFalse(game.hasLocalHash());
+        Assertions.assertFalse(game.hasMachineState());
         Assertions.assertEquals(game.computeStateHash(), before);
 
         Assertions.assertNotNull(game.claimAllocator(MARKER_KIND).allocate());
 
         Assertions.assertEquals(game.computeStateHash(), game.computeSharedStateHash());
-        Assertions.assertNotEquals(before, game.computeSharedStateHash(), "an unmarked pool is in the shared hash");
+        Assertions.assertNotEquals(before, game.computeSharedStateHash(), "a shared pool is in the shared hash");
     }
 
     @Test
-    void set_local_hash_should_refuse_a_system_that_is_not_registered() {
+    void system_scope_should_refuse_a_system_that_is_not_registered() {
         GameDefinition.Builder builder = new GameDefinition.Builder();
 
-        Assertions.assertThrows(IllegalArgumentException.class, () -> builder.setLocalHash(COUNTING, true));
-        Assertions.assertFalse(builder.useSystem(COUNTING, context -> new CountingSystem()).build().isLocalHash(COUNTING));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> builder.setSystemScope(COUNTING, SystemScope.MACHINE));
+
+        GameDefinition definition = builder.useSystem(COUNTING, context -> new CountingSystem()).build();
+
+        Assertions.assertSame(SystemScope.SHARED, definition.getSystemScope(COUNTING));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> definition.getSystemScope(PLAIN));
+    }
+
+    @Test
+    void create_should_refuse_the_machine_scope_of_a_system_that_contributes_to_no_state_hash() {
+        GameDefinition definition = new GameDefinition.Builder().useSystem(PLAIN, context -> game -> {
+                                                                })
+                                                                .setSystemScope(PLAIN, SystemScope.MACHINE)
+                                                                .build();
+
+        Assertions.assertThrows(IllegalArgumentException.class, () -> Game.create(definition, createSetup(SEED)));
     }
 
     @Test
@@ -392,15 +409,14 @@ final class GameTest {
     }
 
     /**
-     * Creates the definition of a counting game with a pool of markers, whose pool and counting system are marked as following the local
-     * machine or not.
+     * Creates the definition of a counting game with a pool of markers, whose pool and counting system have the machine scope or are shared.
      */
-    private static @NotNull GameDefinition createMarkedDefinition(boolean marked) {
+    private static @NotNull GameDefinition createMarkedDefinition(boolean machine) {
         return new GameDefinition.Builder().addEntityKind(MARKER_KIND)
                                            .setPoolCapacity(MARKER_KIND, MARKER_CAPACITY)
-                                           .setLocalHash(MARKER_KIND, marked)
+                                           .setPoolScope(MARKER_KIND, machine ? PoolScope.MACHINE : PoolScope.SHARED)
                                            .useSystem(COUNTING, context -> new CountingSystem())
-                                           .setLocalHash(COUNTING, marked)
+                                           .setSystemScope(COUNTING, machine ? SystemScope.MACHINE : SystemScope.SHARED)
                                            .addTickPhase(COUNTING)
                                            .build();
     }

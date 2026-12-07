@@ -250,30 +250,30 @@ final class TickRunnerTest {
         StateSnapshotBuffer later = new StateSnapshotBuffer();
 
         runTo(simulation, EARLIER_TICK);
-        earlier.capture(game);
+        earlier.capture(game, true);
         runTo(simulation, FAILED_TICK);
-        failed.capture(game);
+        failed.capture(game, true);
         runTo(simulation, LATER_TICK);
-        later.capture(game);
+        later.capture(game, true);
 
-        simulation.restore(failed);
+        simulation.restore(failed, false);
         failing[0] = true;
 
         Assertions.assertThrows(IllegalStateException.class, simulation::tick);
         Assertions.assertTrue(simulation.isFailed());
 
-        simulation.restore(later);
+        simulation.restore(later, false);
 
         Assertions.assertTrue(simulation.isFailed(), "a restore to a tick after the failed one keeps the failure");
         Assertions.assertThrows(IllegalStateException.class, simulation::tick);
 
-        simulation.restore(failed);
+        simulation.restore(failed, false);
 
         Assertions.assertFalse(simulation.isFailed(), "a restore to the failed tick ends the failure");
         Assertions.assertThrows(IllegalStateException.class, simulation::tick, "the same inputs fail the same tick again");
         Assertions.assertTrue(simulation.isFailed());
 
-        simulation.restore(earlier);
+        simulation.restore(earlier, false);
 
         Assertions.assertFalse(simulation.isFailed(), "a restore to an earlier tick ends the failure");
         Assertions.assertEquals(EARLIER_TICK, simulation.getTick());
@@ -292,13 +292,13 @@ final class TickRunnerTest {
         Simulation simulation = new Simulation(game);
         StateSnapshotBuffer start = new StateSnapshotBuffer();
 
-        start.capture(game);
+        start.capture(game, true);
         phase.failing = true;
 
         Assertions.assertThrows(IllegalStateException.class, simulation::setupTick);
 
         phase.failing = false;
-        simulation.restore(start);
+        simulation.restore(start, false);
 
         Assertions.assertTrue(simulation.isFailed(), "no restore runs the setup ticks again");
         Assertions.assertThrows(IllegalStateException.class, simulation::tick);

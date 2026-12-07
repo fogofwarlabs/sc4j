@@ -1,6 +1,5 @@
 package org.fogofwarlabs.sc4j.engine.client.audio;
 
-import org.fogofwarlabs.sc4j.engine.animation.effect.SoundPlayback;
 import org.fogofwarlabs.sc4j.engine.resource.audio.SoundClip;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
@@ -8,7 +7,7 @@ import org.junit.jupiter.api.Test;
 
 /**
  * Tests a sound playing on sound channels of a silent device: the time it still plays counts down on the device clock to {@code 0} at its end and
- * is {@code 0} once it is stopped or replaced, and a cancel stops it while at least the minimum is left and lets a shorter rest finish.
+ * is {@code 0} once it is stopped or replaced.
  */
 final class PlayingSoundTest {
     private static final int SAMPLE_RATE = 1000;
@@ -55,34 +54,6 @@ final class PlayingSoundTest {
 
             Assertions.assertEquals(0L, third.getRemainingNanos(), "an ended sound plays no more");
             Assertions.assertFalse(third.isPlaying());
-        }
-    }
-
-    @Test
-    void cancel_should_stop_a_sound_with_enough_left_and_let_a_shorter_rest_finish() {
-        long[] time = {0L};
-
-        try (AudioMixer mixer = new AudioMixer(new SilentAudioDevice(() -> time[0]))) {
-            SoundChannels channels = mixer.createChannels(mixer.getMasterBus(), CHANNELS, new OldestChannelPolicy());
-            AudioBuffer buffer = mixer.createBuffer(new SoundClip(SAMPLE_RATE, 1, new short[FRAMES]));
-            PlayingSound stopped = play(channels, buffer);
-
-            time[0] = SECOND - SoundPlayback.MINIMUM_STOPPED_REMAINDER_NANOS;
-            stopped.cancel();
-
-            Assertions.assertFalse(stopped.isPlaying(), "the minimum left stops the sound");
-
-            PlayingSound finished = play(channels, buffer);
-
-            time[0] += SECOND - SoundPlayback.MINIMUM_STOPPED_REMAINDER_NANOS + 1;
-            finished.cancel();
-
-            Assertions.assertTrue(finished.isPlaying(), "a shorter rest finishes");
-            Assertions.assertEquals(SoundPlayback.MINIMUM_STOPPED_REMAINDER_NANOS - 1, finished.getRemainingNanos());
-
-            time[0] += SoundPlayback.MINIMUM_STOPPED_REMAINDER_NANOS;
-
-            Assertions.assertFalse(finished.isPlaying(), "the rest ends with the buffer");
         }
     }
 }

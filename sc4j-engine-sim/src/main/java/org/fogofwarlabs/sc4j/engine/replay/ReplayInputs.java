@@ -142,9 +142,9 @@ public final class ReplayInputs implements PlaybackInputs {
     }
 
     private void checkCheckpoint(@NotNull Game game, @NotNull StateCheckpoint checkpoint) {
-        long localHash = game.computeSharedStateHash();
+        long replayedHash = game.computeSharedStateHash();
 
-        if (localHash == checkpoint.getStateHash()) {
+        if (replayedHash == checkpoint.getStateHash()) {
             return;
         }
 
@@ -153,7 +153,7 @@ public final class ReplayInputs implements PlaybackInputs {
         CheckpointMismatchListener mismatchListener = this.listener;
 
         if (mismatchListener != null) {
-            mismatchListener.onCheckpointMismatch(checkpoint.getTick(), checkpoint.getStateHash(), localHash, this.mismatchCount);
+            mismatchListener.onCheckpointMismatch(checkpoint.getTick(), checkpoint.getStateHash(), replayedHash, this.mismatchCount);
         }
     }
 }

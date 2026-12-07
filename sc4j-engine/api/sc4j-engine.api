@@ -570,6 +570,7 @@ public final class org.fogofwarlabs.sc4j.engine.app.scene.StandardReplayScene ex
   public org.fogofwarlabs.sc4j.engine.app.scene.StandardReplayScene(org.fogofwarlabs.sc4j.engine.app.scene.StandardClient, java.nio.file.Path);
   public org.fogofwarlabs.sc4j.engine.session.ReplayPlayer getPlayer();
   public static final int SNAPSHOT_INTERVAL = 1000;
+  public void close();
   public void onRestarted(org.fogofwarlabs.sc4j.engine.session.ReplayPlayer, org.fogofwarlabs.sc4j.engine.game.Game);
   public void open(java.lang.Object) throws java.io.IOException;
   public void open(org.fogofwarlabs.sc4j.engine.app.SceneClient) throws java.io.IOException;

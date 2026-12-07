@@ -88,17 +88,6 @@ public final class StateSnapshotBuffer {
 
 
     /**
-     * Captures the state of a game between two ticks into the buffer with its state hash ({@code capture(game, true)}), replacing the previous
-     * capture. The one-argument {@link #restore(SnapshotSubject)} does not check that hash; a checked restore passes {@code true}.
-     *
-     * @param game the game
-     * @throws IllegalStateException if a system of the game contributes to the state hash but writes no snapshot, a system cannot write its state in this game ({@link SnapshotContributor#canSnapshot()}), or the scratch slot of a pool is held ({@link org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool#acquireScratch()})
-     */
-    public void capture(@NotNull SnapshotSubject game) {
-        this.capture(game, true);
-    }
-
-    /**
      * Captures the state of a game between two ticks into the buffer, replacing the previous capture: the shared state, then the local section.
      * The capture keeps the game's state hash if asked.
      *
@@ -121,20 +110,6 @@ public final class StateSnapshotBuffer {
         this.stateHash = hashed ? game.computeStateHash() : 0L;
         this.hashed    = hashed;
         this.captured  = true;
-    }
-
-    /**
-     * Restores the capture into a game created from the definition and the setup of the captured game, replacing its state, without checking
-     * the restored state hash ({@code restore(game, false)}), although the one-argument {@link #capture(SnapshotSubject)} keeps that hash; the
-     * buffer keeps its capture. Once the values and the local section are read, the game brings the local state outside the local section in
-     * line with the read state ({@link SnapshotSubject#rebuildLocalState()}).
-     *
-     * @param game the game
-     * @throws IOException           if the values do not fit the game
-     * @throws IllegalStateException if the buffer holds no capture, a system of the game contributes to the state hash but reads no snapshot, or a system cannot read its state in this game ({@link SnapshotContributor#canSnapshot()})
-     */
-    public void restore(@NotNull SnapshotSubject game) throws IOException {
-        this.restore(game, false);
     }
 
     /**

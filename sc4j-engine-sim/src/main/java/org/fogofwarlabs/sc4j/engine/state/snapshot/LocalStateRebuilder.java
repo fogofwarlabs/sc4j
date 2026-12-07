@@ -2,9 +2,9 @@ package org.fogofwarlabs.sc4j.engine.state.snapshot;
 
 /**
  * Represents a game system that keeps local state beside the shared state: this machine's own values, such as the entities of a local pool
- * ({@link org.fogofwarlabs.sc4j.engine.game.GameDefinition.Builder#setLocalPool}), the local columns of a shared pool
- * ({@link org.fogofwarlabs.sc4j.engine.column.ColumnKey#toLocal()}) or fields the state hash and the state snapshot leave out. Local state in
- * the local section of the snapshot ({@link LocalSnapshotContributor}, {@link org.fogofwarlabs.sc4j.engine.column.ColumnKey#toRestoredLocal()})
+ * ({@link org.fogofwarlabs.sc4j.engine.game.PoolScope#LOCAL}), the local columns of a pool
+ * ({@link org.fogofwarlabs.sc4j.engine.column.ColumnScope#LOCAL}) or fields the state hash and the state snapshot leave out. Local state in
+ * the local section of the snapshot ({@link LocalSnapshotContributor}, {@link org.fogofwarlabs.sc4j.engine.column.ColumnScope#RESTORED_LOCAL})
  * is restored; local state outside it is rebuilt. A read of a snapshot replaces the shared state and leaves the local state outside the local
  * section as it is, so a local value that follows a shared entity may then belong to an entity the read removed, or name another entity in the
  * same slot once the ticks run again; the system brings that local state in line with the read state after the read.

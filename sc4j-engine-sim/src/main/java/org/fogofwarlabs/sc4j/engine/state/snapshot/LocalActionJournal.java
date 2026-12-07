@@ -1,10 +1,6 @@
-package org.fogofwarlabs.sc4j.engine.simulation;
+package org.fogofwarlabs.sc4j.engine.state.snapshot;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.game.tick.GameClock;
-import org.fogofwarlabs.sc4j.engine.state.snapshot.LocalSnapshotContributor;
-import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
-import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 
@@ -13,18 +9,19 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Keeps the client's writes to the local state of one game between ticks ({@link LocalAction}), so that a restore that undid them applies
- * them again before the run of their tick. The owner of a piece of local state runs every write through {@link #run}, from the client and from
- * the simulation alike: inside a run of a tick (from {@link Simulation#prepareTick} to the end of the tick, setup ticks and tick listeners
- * included) and while the journal replays, the action is applied only; between ticks, the journal applies it and keeps it with the tick that
- * runs next.
+ * Keeps the client's writes to the local state of one game between ticks ({@link LocalAction}), for a game whose tick code also writes that
+ * state, so that a restore that undid them applies them again before the run of their tick. The owner of a piece of local state runs every
+ * write through {@link #run}, from the client and from the tick code alike: inside a run of a tick (from
+ * {@link org.fogofwarlabs.sc4j.engine.simulation.Simulation#prepareTick} to the end of the tick, setup ticks and tick listeners included) and
+ * while the journal replays, the action is applied only; between ticks, the journal applies it and keeps it with the tick that runs next.
  * <p>
  * The position, the number of actions applied so far, is part of the local section of the game's state snapshots
- * ({@link org.fogofwarlabs.sc4j.engine.game.Game#writeLocalSnapshot}). After a restore, the kept actions from the restored position on are
- * pending: before each run of a tick, after the per-tick local inputs ({@link LocalInputRecord}), the simulation replays the pending actions of
- * that tick and of earlier ones, in order. A drop of the course drops the pending actions ({@link Simulation#dropCourse}), and a confirmed
- * tick drops the applied actions of the ticks below it ({@link Simulation#confirm}). A driver that never restores confirms each tick after
- * it ran, so the journal keeps no action for long.
+ * ({@link SnapshotSubject#writeLocalSnapshot}). After a restore, the kept actions from the restored position on are pending: before each run
+ * of a tick, after the per-tick machine inputs ({@link MachineInputRecord}), the simulation replays the pending actions of that tick and of
+ * earlier ones, in order. A drop of the course drops the pending actions
+ * ({@link org.fogofwarlabs.sc4j.engine.simulation.Simulation#dropCourse}), and a confirmed tick drops the applied actions of the ticks below it
+ * ({@link org.fogofwarlabs.sc4j.engine.simulation.Simulation#confirm}). A driver that never restores confirms each tick after it ran, so the
+ * journal keeps no action for long.
  * <p>
  * Determinism contract: an action writes only local state of this machine; nothing the state hash or the shared part of the snapshot covers
  * depends on it. The journal is not thread-safe; it runs on the game's thread.
@@ -43,7 +40,7 @@ public final class LocalActionJournal implements LocalSnapshotContributor {
         }
     }
 
-    private final @NotNull GameClock clock;
+    private final @NotNull SnapshotSubject game;
 
     private final @NotNull List<@NotNull Entry> entries;
     private long firstIndex;
@@ -56,11 +53,11 @@ public final class LocalActionJournal implements LocalSnapshotContributor {
     /**
      * Creates a {@link LocalActionJournal} instance without actions at position {@code 0}. Only the engine's game creates its journal.
      *
-     * @param clock the clock of the game, whose tick the kept actions take
+     * @param game the game, whose tick the kept actions take
      */
     @ApiStatus.Internal
-    public LocalActionJournal(@NotNull GameClock clock) {
-        this.clock = clock;
+    public LocalActionJournal(@NotNull SnapshotSubject game) {
+        this.game = game;
 
         this.entries    = new ArrayList<>();
         this.firstIndex = 0L;
@@ -100,8 +97,8 @@ public final class LocalActionJournal implements LocalSnapshotContributor {
     }
 
     /**
-     * @return {@code true} inside a run of a tick, from {@link Simulation#prepareTick} to the end of the tick, and inside a setup tick,
-     *         {@code false} between ticks
+     * @return {@code true} inside a run of a tick, from {@link org.fogofwarlabs.sc4j.engine.simulation.Simulation#prepareTick} to the end of
+     *         the tick, and inside a setup tick, {@code false} between ticks
      */
     public boolean isRunning() {
         return this.running;
@@ -122,7 +119,7 @@ public final class LocalActionJournal implements LocalSnapshotContributor {
             return;
         }
 
-        int tick = this.clock.getTick();
+        int tick = this.game.getTick();
 
         this.replay(tick);
 
@@ -174,40 +171,44 @@ public final class LocalActionJournal implements LocalSnapshotContributor {
 
     /**
      * Begins a run of a tick: replays the pending actions of the tick and of earlier ones, in order, then applies every later action only, until
-     * the run ends ({@link #setRunning}).
+     * the run ends ({@link #setRunning}). Only the game's simulation begins the runs.
      *
      * @param tick the tick that runs
      */
-    void prepare(int tick) {
+    @ApiStatus.Internal
+    public void prepare(int tick) {
         this.replay(tick);
 
         this.running = true;
     }
 
     /**
-     * Sets whether a run of a tick or a setup tick is going on, in which every action is applied only.
+     * Sets whether a run of a tick or a setup tick is going on, in which every action is applied only. Only the game's simulation sets it.
      *
      * @param running whether a run is going on
      */
-    void setRunning(boolean running) {
+    @ApiStatus.Internal
+    public void setRunning(boolean running) {
         this.running = running;
     }
 
     /**
-     * Drops the pending actions: the course after the game's tick, which they belong to, is dropped.
+     * Drops the pending actions: the course after the game's tick, which they belong to, is dropped. Only the game's simulation drops the course.
      */
-    void dropCourse() {
+    @ApiStatus.Internal
+    public void dropCourse() {
         int pendingIndex = this.toEntryIndex(this.position);
 
         this.entries.subList(pendingIndex, this.entries.size()).clear();
     }
 
     /**
-     * Drops the applied actions of the ticks below a count, which no restore reaches any more.
+     * Drops the applied actions of the ticks below a count, which no restore reaches any more. Only the game's simulation confirms the ticks.
      *
      * @param ticks the ticks confirmed so far
      */
-    void confirm(int ticks) {
+    @ApiStatus.Internal
+    public void confirm(int ticks) {
         int appliedCount = this.toEntryIndex(this.position);
         int dropped = 0;
 

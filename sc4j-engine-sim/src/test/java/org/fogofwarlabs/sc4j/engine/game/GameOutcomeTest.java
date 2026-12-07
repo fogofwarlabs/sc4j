@@ -59,11 +59,11 @@ final class GameOutcomeTest {
         Assertions.assertTrue(outcome.isGameOver());
         Assertions.assertEquals(List.of("Player 0 DRAW", "Player 1 DRAW"), this.decisions);
 
-        snapshot.capture(game);
+        snapshot.capture(game, true);
 
         Game restored = this.createGame();
 
-        snapshot.restore(restored);
+        snapshot.restore(restored, false);
 
         Assertions.assertSame(PlayerOutcome.DRAW, restored.getOutcome().getOutcome(first));
         Assertions.assertTrue(restored.getOutcome().isGameOver());

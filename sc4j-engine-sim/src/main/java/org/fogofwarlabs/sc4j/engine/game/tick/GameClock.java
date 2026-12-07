@@ -143,7 +143,8 @@ public final class GameClock implements StateHashContributor, SnapshotContributo
     }
 
     /**
-     * Mixes this part of the simulation state into the hash: the tick number, the game time, the paused flag and the tick duration.
+     * Mixes this part of the simulation state into the hash: the tick number, the game time, the paused flag and the tick rate's period
+     * ({@link TickRate#getPeriodMicroseconds()}, {@link TickRate#getPeriodTicks()}).
      *
      * @param hash the hash being computed
      */
@@ -152,11 +153,12 @@ public final class GameClock implements StateHashContributor, SnapshotContributo
         hash.mix(this.tick);
         hash.mix(this.gameTime);
         hash.mixBoolean(this.paused);
-        hash.mix(this.tickRate.getMilliseconds());
+        hash.mix(this.tickRate.getPeriodMicroseconds());
+        hash.mix(this.tickRate.getPeriodTicks());
     }
 
     /**
-     * Writes this part of the simulation state: the tick number, the game time, the paused flag and the tick duration.
+     * Writes this part of the simulation state: the tick number, the game time, the paused flag and the tick rate's period.
      *
      * @param writer the writer of the snapshot
      */
@@ -165,14 +167,15 @@ public final class GameClock implements StateHashContributor, SnapshotContributo
         writer.writeInt(this.tick);
         writer.writeInt(this.gameTime);
         writer.writeBoolean(this.paused);
-        writer.writeInt(this.tickRate.getMilliseconds());
+        writer.writeInt(this.tickRate.getPeriodMicroseconds());
+        writer.writeInt(this.tickRate.getPeriodTicks());
     }
 
     /**
      * Reads this part of the simulation state back, replacing the current values; a hold of the next tick ends.
      *
      * @param reader the reader of the snapshot
-     * @throws IOException if the snapshot ends early or its tick duration is below {@value TickRate#MINIMUM_MILLISECONDS}
+     * @throws IOException if the snapshot ends early or its tick rate's period is no valid one ({@link TickRate#ofPeriod})
      */
     @Override
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
@@ -180,14 +183,15 @@ public final class GameClock implements StateHashContributor, SnapshotContributo
         this.gameTime = reader.readInt();
         this.paused   = reader.readBoolean();
 
-        int tickMilliseconds = reader.readInt();
+        int periodMicroseconds = reader.readInt();
+        int periodTicks = reader.readInt();
 
-        if (tickMilliseconds < TickRate.MINIMUM_MILLISECONDS) {
-            throw Exceptions.newIOException("Invalid tick duration in the snapshot: {0} ms", tickMilliseconds);
-        }
-
-        if (tickMilliseconds != this.tickRate.getMilliseconds()) {
-            this.tickRate = TickRate.ofMilliseconds(tickMilliseconds);
+        if (periodMicroseconds != this.tickRate.getPeriodMicroseconds() || periodTicks != this.tickRate.getPeriodTicks()) {
+            try {
+                this.tickRate = TickRate.ofPeriod(periodMicroseconds, periodTicks);
+            } catch (IllegalArgumentException exception) {
+                throw Exceptions.newIOException(exception, "Invalid tick period in the snapshot: {0} us for {1} ticks", periodMicroseconds, periodTicks);
+            }
         }
 
         this.held = false;

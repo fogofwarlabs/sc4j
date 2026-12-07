@@ -596,15 +596,15 @@ final class StandardTriggerSystemTest {
         StateSnapshotBuffer snapshot = new StateSnapshotBuffer();
 
         this.createUnit(game, 0, this.tower, MOVED_CENTER, MOVED_CENTER);
-        snapshot.capture(game);
+        snapshot.capture(game, true);
         this.runTicks(game, 1);
 
         Assertions.assertEquals(MOVED_CENTER, regions.resolve(area).getCenterX());
         Assertions.assertNotEquals(snapshot.getStateHash(), game.computeStateHash(), "the moved bounds are part of the state hash");
 
         regions.addChangeListener((region, current) -> this.events.add("moved " + region + " " + current.getCenterX() + " " + current.getCenterY()));
-        snapshot.restore(game);
-        snapshot.restore(game);
+        snapshot.restore(game, false);
+        snapshot.restore(game, false);
 
         Assertions.assertEquals(List.of("moved camp " + REGION_CENTER + " " + REGION_CENTER), this.events, "told once, when the bounds changed");
         Assertions.assertEquals(REGION_CENTER, regions.resolve(area).getCenterX());

@@ -38,7 +38,8 @@ import java.util.function.Supplier;
  * inputs may decide the end of a replay, a viewer pause runs no tick, and a pause with paused ticks runs the inputs' commands and the paused phases
  * through the simulation that ran the game's setup ticks, also after a seek back, a forward-only playback records every tick it runs, a seek to a
  * failed tick or an earlier one ends the failure, an update stops at a tick its host's gate refuses or after a change of the pause between two ticks,
- * and a seek presents none of the ticks it runs, nor the setup ticks of a restart.
+ * a seek presents none of the ticks it runs, nor the setup ticks of a restart, and the player closes the start a restart replaces, its last start
+ * when it is closed, and a start it rejects.
  */
 final class ReplayPlayerModesTest {
     private static final int END_TICK = 8;
@@ -309,6 +310,19 @@ final class ReplayPlayerModesTest {
     }
 
     /**
+     * Creates the start of a playback over a new test game that cannot snapshot, whose close notes the number of the start in a list.
+     */
+    private static @NotNull ReplayStart createClosingStart(@NotNull List<@NotNull Game> createdGames, @NotNull List<@NotNull String> closes) {
+        Game game = createGame(false);
+        GameTimeInputs inputs = new GameTimeInputs();
+        int number = createdGames.size();
+
+        createdGames.add(game);
+
+        return new ReplayStart(new Simulation(game), inputs, inputs::isEnded, () -> closes.add("close " + number));
+    }
+
+    /**
      * Creates the start of a playback over a new test game whose inputs fail at tick {@value #FAILED_TICK}.
      */
     private static @NotNull ReplayStart createFailingStart(boolean snapshots) {
@@ -476,6 +490,37 @@ final class ReplayPlayerModesTest {
 
         Assertions.assertEquals(2, createdGames.size(), "the seek back restarts the playback");
         Assertions.assertSame(createdGames.getLast().getClock(), pacer.getGameClock());
+    }
+
+    @Test
+    void a_restart_closes_the_start_it_replaces_and_a_closed_player_its_last_start() throws IOException {
+        List<Game> createdGames = new ArrayList<>();
+        SeekLog log = new SeekLog();
+        ReplayPlayer player = new ReplayPlayer(() -> createClosingStart(createdGames, log.events), ReplayPlayer.PauseMode.NO_TICKS,
+                                               SNAPSHOT_INTERVAL);
+
+        player.addListener(log);
+        player.seek(SEEK_TICK);
+        player.seek(PLAYED_TICKS);
+
+        Assertions.assertEquals(2, createdGames.size(), "the seek back restarts the playback");
+        Assertions.assertEquals(List.of("restart", "close 0"), log.events.stream().filter(event -> !event.contains(">")).toList(),
+                                "the previous start closes once the listeners heard the restart");
+
+        player.close();
+        player.close();
+
+        Assertions.assertEquals(List.of("restart", "close 0", "close 1"), log.events.stream().filter(event -> !event.contains(">")).toList(),
+                                "the player closes its last start once");
+    }
+
+    @Test
+    void a_player_closes_a_start_it_rejects() {
+        List<String> closes = new ArrayList<>();
+
+        Assertions.assertThrows(IllegalArgumentException.class,
+                                () -> new ReplayPlayer(() -> createClosingStart(new ArrayList<>(), closes), ReplayPlayer.PauseMode.NO_TICKS, -1));
+        Assertions.assertEquals(List.of("close 0"), closes);
     }
 
     @Test

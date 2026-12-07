@@ -53,7 +53,7 @@ final class GameClockTest {
         StateSnapshotBuffer after = new StateSnapshotBuffer();
 
         runTo(simulation, CHANGE_TICK);
-        before.capture(game);
+        before.capture(game, true);
 
         Assertions.assertEquals(NOMINAL_RATE, game.getClock().getTickRate());
 
@@ -62,17 +62,17 @@ final class GameClockTest {
         Assertions.assertEquals(SLOW_RATE, game.getClock().getTickRate(), "the commands of a tick change the rate at that tick");
 
         runTo(simulation, LATER_TICK);
-        after.capture(game);
-        simulation.restore(before);
+        after.capture(game, true);
+        simulation.restore(before, false);
 
         Assertions.assertEquals(CHANGE_TICK, simulation.getTick());
         Assertions.assertEquals(NOMINAL_RATE, game.getClock().getTickRate(), "a restore before the change brings back the earlier rate");
 
-        simulation.restore(after);
+        simulation.restore(after, false);
 
         Assertions.assertEquals(SLOW_RATE, game.getClock().getTickRate(), "a restore after the change brings back the changed rate");
 
-        simulation.restore(before);
+        simulation.restore(before, false);
         runTo(simulation, LATER_TICK);
 
         Assertions.assertEquals(after.getStateHash(), simulation.computeTickHash(), "the restored game changes the rate again at the same tick");

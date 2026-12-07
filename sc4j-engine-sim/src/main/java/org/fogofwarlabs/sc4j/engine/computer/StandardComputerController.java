@@ -183,7 +183,7 @@ public final class StandardComputerController implements ComputerController, Sta
     @Override
     public boolean canSnapshot() {
         for (ComputerStrategy strategy : this.strategies) {
-            if (!SnapshotContributor.canSnapshot(strategy)) {
+            if (!SnapshotContributor.isSnapshotReady(strategy)) {
                 return false;
             }
         }
