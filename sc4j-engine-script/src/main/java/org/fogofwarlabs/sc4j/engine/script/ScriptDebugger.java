@@ -248,6 +248,7 @@ public final class ScriptDebugger {
 
     private final @NotNull ScriptMachine machine;
 
+    private final @NotNull Object settingsLock;
     private volatile @Nullable ScriptDebugListener listener;
     private volatile @NotNull Predicate<String> skippedFiles;
     private boolean enabled;
@@ -280,6 +281,7 @@ public final class ScriptDebugger {
     ScriptDebugger(@NotNull ScriptMachine machine) {
         this.machine = machine;
 
+        this.settingsLock      = new Object();
         this.listener          = null;
         this.skippedFiles      = fileName -> false;
         this.enabled           = false;
@@ -303,6 +305,13 @@ public final class ScriptDebugger {
         this.paused     = false;
         this.resumeStep = STILL_PAUSED;
         this.aborted    = false;
+    }
+
+    /**
+     * @return the machine that the debugger debugs
+     */
+    public @NotNull ScriptMachine getMachine() {
+        return this.machine;
     }
 
     /**
@@ -330,8 +339,10 @@ public final class ScriptDebugger {
      * @return {@code true} if breakpoints, steps, {@code debugger} statements, thrown errors and pause requests pause the code, {@code false}
      *         otherwise
      */
-    public synchronized boolean isEnabled() {
-        return this.enabled;
+    public boolean isEnabled() {
+        synchronized (this.settingsLock) {
+            return this.enabled;
+        }
     }
 
     /**
@@ -340,7 +351,7 @@ public final class ScriptDebugger {
      * @param enabled {@code true} to enable the debugger
      */
     public void setEnabled(boolean enabled) {
-        synchronized (this) {
+        synchronized (this.settingsLock) {
             this.enabled = enabled;
         }
 
@@ -350,8 +361,10 @@ public final class ScriptDebugger {
     /**
      * @return the breakpoints, in the order they were added
      */
-    public synchronized @NotNull List<@NotNull ScriptBreakpoint> getBreakpoints() {
-        return List.copyOf(this.breakpoints);
+    public @NotNull List<@NotNull ScriptBreakpoint> getBreakpoints() {
+        synchronized (this.settingsLock) {
+            return List.copyOf(this.breakpoints);
+        }
     }
 
     /**
@@ -369,7 +382,7 @@ public final class ScriptDebugger {
 
         ScriptBreakpoint breakpoint;
 
-        synchronized (this) {
+        synchronized (this.settingsLock) {
             breakpoint = new ScriptBreakpoint(this.nextBreakpointId++, fileName, line);
 
             this.breakpoints.add(breakpoint);
@@ -386,7 +399,7 @@ public final class ScriptDebugger {
      * @param breakpoint the breakpoint
      */
     public void removeBreakpoint(@NotNull ScriptBreakpoint breakpoint) {
-        synchronized (this) {
+        synchronized (this.settingsLock) {
             if (!this.breakpoints.remove(breakpoint)) {
                 return;
             }
@@ -401,7 +414,7 @@ public final class ScriptDebugger {
      * @param active {@code true} if the breakpoints pause the code
      */
     public void setBreakpointsActive(boolean active) {
-        synchronized (this) {
+        synchronized (this.settingsLock) {
             this.breakpointsActive = active;
         }
 
@@ -414,7 +427,7 @@ public final class ScriptDebugger {
      * @param exceptionPause the errors that pause
      */
     public void setExceptionPause(@NotNull ExceptionPause exceptionPause) {
-        synchronized (this) {
+        synchronized (this.settingsLock) {
             this.exceptionPause = exceptionPause;
         }
 
@@ -429,9 +442,11 @@ public final class ScriptDebugger {
     }
 
     /**
-     * @return the pause that lasts, or {@code null} if the code is not paused
+     * Finds the pause that lasts.
+     *
+     * @return the pause, or {@code null} if the code is not paused
      */
-    public @Nullable ScriptPause getPause() {
+    public @Nullable ScriptPause findPause() {
         return this.pause;
     }
 
@@ -583,19 +598,6 @@ public final class ScriptDebugger {
     }
 
     /**
-     * Compiles global code without running it, as {@link ScriptMachine#checkSyntax} does, also within a pause.
-     *
-     * @param fileName the file name of the code
-     * @param source   the code
-     * @return the first error that the compiler finds, or {@code null} if the code compiles
-     * @throws ScriptException       if the compiler runs out of memory
-     * @throws IllegalStateException if the machine is closed or waits for a restored snapshot
-     */
-    public @Nullable ScriptSyntaxError checkSyntax(@NotNull String fileName, @NotNull String source) throws ScriptException {
-        return this.run(() -> this.call(() -> this.machine.compileOnly(fileName, source)));
-    }
-
-    /**
      * Finds the line where a breakpoint on a line of a script file pauses: the first line at or after it with code of a function of the file
      * that the script state holds and whose lines reach over the line. Code that is gone, such as the top level of a script after it ran, has
      * no such line.
@@ -643,15 +645,14 @@ public final class ScriptDebugger {
      * @throws IllegalArgumentException if an argument is a released value or a value that scripts cannot take
      * @throws IllegalStateException    if the machine is closed or waits for a restored snapshot
      */
-    public @NotNull ScriptDebugResult callFunction(@NotNull String declaration, @Nullable ScriptDebugValue thisValue, @NotNull List<?> arguments) throws ScriptException {
-        Object[] helperArguments = new Object[arguments.size() + 2];
+    public @NotNull ScriptDebugResult callFunction(@NotNull String declaration, @Nullable ScriptDebugValue thisValue,
+                                                   @Nullable Object @NotNull ... arguments) throws ScriptException {
+        Object[] helperArguments = new Object[arguments.length + 2];
 
         helperArguments[0] = declaration;
         helperArguments[1] = thisValue;
 
-        for (int index = 0; index < arguments.size(); index++) {
-            helperArguments[index + 2] = arguments.get(index);
-        }
+        System.arraycopy(arguments, 0, helperArguments, 2, arguments.length);
 
         return Objects.requireNonNull(this.run(() -> this.call(() -> this.callHelperForResult("callFunction", helperArguments))));
     }
@@ -676,7 +677,7 @@ public final class ScriptDebugger {
     }
 
     /**
-     * Reads the prototype of an object.
+     * Finds the prototype of an object.
      *
      * @param object the object
      * @return the prototype, or {@code null} if the object has none
@@ -684,7 +685,7 @@ public final class ScriptDebugger {
      * @throws IllegalArgumentException if the value is no object or is released
      * @throws IllegalStateException    if the machine is closed or waits for a restored snapshot
      */
-    public @Nullable ScriptDebugValue getPrototype(@NotNull ScriptDebugValue object) throws ScriptException {
+    public @Nullable ScriptDebugValue findPrototype(@NotNull ScriptDebugValue object) throws ScriptException {
         if (!object.isObject()) {
             throw Exceptions.newIllegalArgumentException("The value is no object");
         }
@@ -898,7 +899,7 @@ public final class ScriptDebugger {
         this.armedStep = step;
 
         if (current != null) {
-            current.onResumed();
+            current.onResumed(created);
         }
     }
 
@@ -1042,7 +1043,7 @@ public final class ScriptDebugger {
      * Counts a change of the settings and lets a lasting pause apply it.
      */
     private void changeSettings() {
-        synchronized (this) {
+        synchronized (this.settingsLock) {
             this.settingsVersion++;
         }
 
@@ -1066,7 +1067,7 @@ public final class ScriptDebugger {
         ExceptionPause exceptionPauseNow;
         List<ScriptBreakpoint> breakpointsNow;
 
-        synchronized (this) {
+        synchronized (this.settingsLock) {
             if (this.settingsVersion == this.appliedVersion) {
                 return;
             }
@@ -1153,6 +1154,19 @@ public final class ScriptDebugger {
         } catch (ScriptException exception) {
             throw Exceptions.newIllegalStateException(exception, "The debugger failed: {0}", exception.getMessage());
         }
+    }
+
+    /**
+     * Runs a call of the machine from any thread: within the lasting pause when the code is paused, else as a call of the machine.
+     *
+     * @param <T>  the type of the result
+     * @param body the call
+     * @return the result of the call
+     * @throws ScriptException       if the call throws, runs out of memory or budget, or traps
+     * @throws IllegalStateException if the machine is closed or waits for a restored snapshot
+     */
+    <T> @Nullable T runCall(@NotNull ScriptMachine.MachineTask<T, ScriptException> body) throws ScriptException {
+        return this.run(() -> this.call(body));
     }
 
     /**
@@ -1371,6 +1385,7 @@ public final class ScriptDebugger {
         }
 
         ScriptDebugValue.Type type = findType(description.get(TYPE_KEY));
+        ScriptDebugValue.Subtype subtype = ScriptDebugValue.Subtype.findSubtype(readText(description, SUBTYPE_KEY));
         boolean held = type == ScriptDebugValue.Type.OBJECT || type == ScriptDebugValue.Type.FUNCTION || type == ScriptDebugValue.Type.SYMBOL ||
                        type == ScriptDebugValue.Type.BIG_INT;
 
@@ -1380,7 +1395,7 @@ public final class ScriptDebugger {
 
         ScriptDebugValue created = new ScriptDebugValue(
                 type, description.get(VALUE_KEY), readText(description, DESCRIPTION_KEY),
-                readText(description, CLASS_NAME_KEY), readText(description, SUBTYPE_KEY), readText(description, NAME_KEY),
+                readText(description, CLASS_NAME_KEY), subtype, readText(description, NAME_KEY),
                 readNumber(description, LENGTH_KEY, ScriptDebugValue.NO_LENGTH),
                 held ? this : null, this.epoch, held ? value : ScriptValueUtils.UNDEFINED
         );

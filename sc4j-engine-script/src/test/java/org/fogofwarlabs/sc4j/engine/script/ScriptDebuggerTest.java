@@ -59,7 +59,7 @@ final class ScriptDebuggerTest {
 
     /**
      * Records the pauses as {@code reason function:line} and runs the action of the test at each, which resumes the code; without an action
-     * the code resumes at once.
+     * the code resumes at once. A resume that names another pause than the last one, or one that has not ended, is a failure.
      */
     private static final class RecordingListener implements ScriptDebugListener {
         private final @NotNull ScriptDebugger debugger;
@@ -67,13 +67,15 @@ final class ScriptDebuggerTest {
         private final @NotNull List<@NotNull String> pauses;
         private final @NotNull List<@NotNull Throwable> failures;
         private @Nullable PauseAction action;
+        private @Nullable ScriptPause lastPause;
 
         private RecordingListener(@NotNull ScriptDebugger debugger) {
             this.debugger = debugger;
 
-            this.pauses   = new ArrayList<>();
-            this.failures = new ArrayList<>();
-            this.action   = null;
+            this.pauses    = new ArrayList<>();
+            this.failures  = new ArrayList<>();
+            this.action    = null;
+            this.lastPause = null;
         }
 
         /**
@@ -85,6 +87,7 @@ final class ScriptDebuggerTest {
         public void onPaused(@NotNull ScriptPause pause) {
             ScriptDebugFrame top = pause.getFrames().getFirst();
 
+            this.lastPause = pause;
             this.pauses.add(pause.getReason() + " " + top.getFunctionName() + ":" + top.getLine());
 
             try {
@@ -102,9 +105,14 @@ final class ScriptDebuggerTest {
 
         /**
          * Called when the code resumes after a pause.
+         *
+         * @param pause the pause, which has ended
          */
         @Override
-        public void onResumed() {
+        public void onResumed(@NotNull ScriptPause pause) {
+            if (pause != this.lastPause || !pause.isEnded()) {
+                this.failures.add(Exceptions.newIllegalStateException("The code resumed from a pause that is not the last ended one"));
+            }
         }
 
 
@@ -295,8 +303,8 @@ final class ScriptDebuggerTest {
                 Assertions.assertTrue(thrown.isThrown());
                 Assertions.assertTrue(thrown.getValue().getDescription().startsWith("ReferenceError"), thrown.getValue().getDescription());
                 Assertions.assertFalse(current.evaluate(frame, "v = 7").isThrown());
-                Assertions.assertNull(current.checkSyntax("check.js", "v + 1"));
-                Assertions.assertNotNull(current.checkSyntax("check.js", "var ("));
+                Assertions.assertNull(current.getMachine().checkSyntax("check.js", "v + 1"));
+                Assertions.assertNotNull(current.getMachine().checkSyntax("check.js", "var ("));
 
                 current.resume();
             };
@@ -405,7 +413,7 @@ final class ScriptDebuggerTest {
             }
 
             @Override
-            public void onResumed() {
+            public void onResumed(@NotNull ScriptPause pause) {
             }
         });
 
@@ -433,14 +441,14 @@ final class ScriptDebuggerTest {
         ScriptDebugFrame frame = pause.getFrames().getFirst();
         ScriptDebugResult count = debugger.evaluate(frame, "i");
 
-        Assertions.assertSame(pause, debugger.getPause());
+        Assertions.assertSame(pause, debugger.findPause());
         Assertions.assertEquals(ScriptPause.Reason.PAUSE_REQUEST, pause.getReason());
         Assertions.assertEquals("spin", frame.getFunctionName());
         Assertions.assertTrue(((Double) Objects.requireNonNull(count.getValue().getPrimitive())) > 0);
 
         AtomicReference<ScriptPause> pauseInPause = new AtomicReference<>();
 
-        Assertions.assertTrue(debugger.runInPause(() -> pauseInPause.set(debugger.getPause())));
+        Assertions.assertTrue(debugger.runInPause(() -> pauseInPause.set(debugger.findPause())));
         Assertions.assertSame(pause, pauseInPause.get());
 
         machine.close();
@@ -467,7 +475,7 @@ final class ScriptDebuggerTest {
             Assertions.assertEquals(List.of("a", "b", "c", "d"), properties.stream().map(ScriptDebugProperty::getName).toList());
             Assertions.assertTrue(getter.isAccessor());
             Assertions.assertEquals(ScriptDebugValue.Type.FUNCTION, Objects.requireNonNull(getter.getGetter()).getType());
-            Assertions.assertEquals("array", array.getSubtype());
+            Assertions.assertEquals(ScriptDebugValue.Subtype.ARRAY, array.getSubtype());
             Assertions.assertEquals(2, array.getLength());
             Assertions.assertEquals(List.of(1.0, 2.0), debugger.getPlainValue(array));
             Assertions.assertEquals(ScriptDebugValue.Type.FUNCTION, function.getType());
@@ -475,8 +483,8 @@ final class ScriptDebuggerTest {
             Assertions.assertEquals(2.0, debugger.evaluate("1 + 1").getValue().getPrimitive());
             Assertions.assertTrue(thrown.isThrown());
             Assertions.assertTrue(thrown.getValue().getDescription().startsWith("TypeError: t"), thrown.getValue().getDescription());
-            Assertions.assertNotNull(debugger.getPrototype(object));
-            Assertions.assertEquals(3.0, debugger.callFunction("function (n) { return this.a + n; }", object, List.of(2)).getValue().getPrimitive());
+            Assertions.assertNotNull(debugger.findPrototype(object));
+            Assertions.assertEquals(3.0, debugger.callFunction("function (n) { return this.a + n; }", object, 2).getValue().getPrimitive());
 
             debugger.release(object);
 
@@ -721,7 +729,7 @@ final class ScriptDebuggerTest {
                 }
 
                 @Override
-                public void onResumed() {
+                public void onResumed(@NotNull ScriptPause pause) {
                 }
             });
 
@@ -741,7 +749,7 @@ final class ScriptDebuggerTest {
 
             Assertions.assertFalse(late.get().isAlive());
             Assertions.assertTrue(first.isEnded());
-            Assertions.assertTrue(debugger.runInPause(() -> pauseInPause.set(debugger.getPause())));
+            Assertions.assertTrue(debugger.runInPause(() -> pauseInPause.set(debugger.findPause())));
             Assertions.assertSame(second, pauseInPause.get());
             Assertions.assertFalse(second.isEnded());
 
@@ -764,9 +772,9 @@ final class ScriptDebuggerTest {
             debugger.getProperties(tagged, false);
 
             Assertions.assertEquals(ScriptDebugValue.Type.OBJECT, tagged.getType());
-            Assertions.assertEquals("", tagged.getSubtype());
+            Assertions.assertEquals(ScriptDebugValue.Subtype.NONE, tagged.getSubtype());
             Assertions.assertEquals(0.0, debugger.evaluate("reads").getValue().getPrimitive());
-            Assertions.assertEquals("regexp", pattern.getSubtype());
+            Assertions.assertEquals(ScriptDebugValue.Subtype.REGEXP, pattern.getSubtype());
             Assertions.assertEquals("/a+/gi", pattern.getDescription());
         }
     }

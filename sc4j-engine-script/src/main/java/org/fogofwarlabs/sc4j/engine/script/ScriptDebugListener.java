@@ -16,6 +16,8 @@ public interface ScriptDebugListener {
 
     /**
      * Called when the code resumes after a pause.
+     *
+     * @param pause the pause, which has ended
      */
-    void onResumed();
+    void onResumed(@NotNull ScriptPause pause);
 }

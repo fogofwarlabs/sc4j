@@ -558,7 +558,8 @@ public final class ScriptMachine implements SnapshotContributor, StateHashContri
     }
 
     /**
-     * Compiles global code without running it and reports the first error that the compiler finds.
+     * Compiles global code without running it and reports the first error that the compiler finds. Any thread may check code while the
+     * debugger pauses the machine: the check runs within the lasting pause.
      *
      * @param fileName the file name of the code
      * @param source   the code
@@ -567,6 +568,12 @@ public final class ScriptMachine implements SnapshotContributor, StateHashContri
      * @throws IllegalStateException if the machine is closed or waits for a restored snapshot
      */
     public @Nullable ScriptSyntaxError checkSyntax(@NotNull String fileName, @NotNull String source) throws ScriptException {
+        ScriptDebugger target = this.debugger;
+
+        if (target != null) {
+            return target.runCall(() -> this.compileOnly(fileName, source));
+        }
+
         return this.runCall(() -> this.compileOnly(fileName, source));
     }
 

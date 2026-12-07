@@ -45,7 +45,7 @@ public final class org.fogofwarlabs.sc4j.engine.script.ScriptDebugFrame {
 
 public interface org.fogofwarlabs.sc4j.engine.script.ScriptDebugListener {
   public abstract void onPaused(org.fogofwarlabs.sc4j.engine.script.ScriptPause);
-  public abstract void onResumed();
+  public abstract void onResumed(org.fogofwarlabs.sc4j.engine.script.ScriptPause);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.script.ScriptDebugProperty {
@@ -86,10 +86,28 @@ public final class org.fogofwarlabs.sc4j.engine.script.ScriptDebugValue {
   public java.lang.String getClassName();
   public java.lang.String getDescription();
   public java.lang.String getFunctionName();
-  public java.lang.String getSubtype();
   public java.lang.String toString();
+  public org.fogofwarlabs.sc4j.engine.script.ScriptDebugValue$Subtype getSubtype();
   public org.fogofwarlabs.sc4j.engine.script.ScriptDebugValue$Type getType();
   public static final int NO_LENGTH = -1;
+}
+
+public final class org.fogofwarlabs.sc4j.engine.script.ScriptDebugValue$Subtype extends java.lang.Enum<org.fogofwarlabs.sc4j.engine.script.ScriptDebugValue$Subtype> {
+  public static final org.fogofwarlabs.sc4j.engine.script.ScriptDebugValue$Subtype ARRAY;
+  public static final org.fogofwarlabs.sc4j.engine.script.ScriptDebugValue$Subtype ARRAY_BUFFER;
+  public static final org.fogofwarlabs.sc4j.engine.script.ScriptDebugValue$Subtype DATA_VIEW;
+  public static final org.fogofwarlabs.sc4j.engine.script.ScriptDebugValue$Subtype ERROR;
+  public static final org.fogofwarlabs.sc4j.engine.script.ScriptDebugValue$Subtype GENERATOR;
+  public static final org.fogofwarlabs.sc4j.engine.script.ScriptDebugValue$Subtype MAP;
+  public static final org.fogofwarlabs.sc4j.engine.script.ScriptDebugValue$Subtype NONE;
+  public static final org.fogofwarlabs.sc4j.engine.script.ScriptDebugValue$Subtype PROMISE;
+  public static final org.fogofwarlabs.sc4j.engine.script.ScriptDebugValue$Subtype REGEXP;
+  public static final org.fogofwarlabs.sc4j.engine.script.ScriptDebugValue$Subtype SET;
+  public static final org.fogofwarlabs.sc4j.engine.script.ScriptDebugValue$Subtype TYPED_ARRAY;
+  public static final org.fogofwarlabs.sc4j.engine.script.ScriptDebugValue$Subtype WEAK_MAP;
+  public static final org.fogofwarlabs.sc4j.engine.script.ScriptDebugValue$Subtype WEAK_SET;
+  public static org.fogofwarlabs.sc4j.engine.script.ScriptDebugValue$Subtype valueOf(java.lang.String);
+  public static org.fogofwarlabs.sc4j.engine.script.ScriptDebugValue$Subtype[] values();
 }
 
 public final class org.fogofwarlabs.sc4j.engine.script.ScriptDebugValue$Type extends java.lang.Enum<org.fogofwarlabs.sc4j.engine.script.ScriptDebugValue$Type> {
@@ -107,26 +125,26 @@ public final class org.fogofwarlabs.sc4j.engine.script.ScriptDebugValue$Type ext
 }
 
 public final class org.fogofwarlabs.sc4j.engine.script.ScriptDebugger {
+  public boolean isEnabled();
   public boolean isPaused();
   public boolean runInPause(java.lang.Runnable);
   public int findBreakpointLine(java.lang.String, int) throws org.fogofwarlabs.sc4j.engine.script.ScriptException;
   public java.lang.Object getPlainValue(org.fogofwarlabs.sc4j.engine.script.ScriptDebugValue) throws org.fogofwarlabs.sc4j.engine.script.ScriptException;
+  public java.util.List<org.fogofwarlabs.sc4j.engine.script.ScriptBreakpoint> getBreakpoints();
   public java.util.List<org.fogofwarlabs.sc4j.engine.script.ScriptDebugProperty> getProperties(org.fogofwarlabs.sc4j.engine.script.ScriptDebugValue, boolean) throws org.fogofwarlabs.sc4j.engine.script.ScriptException;
   public java.util.List<org.fogofwarlabs.sc4j.engine.script.ScriptDebugScope> getScopes(org.fogofwarlabs.sc4j.engine.script.ScriptDebugFrame) throws org.fogofwarlabs.sc4j.engine.script.ScriptException;
   public org.fogofwarlabs.sc4j.engine.script.ScriptBreakpoint addBreakpoint(java.lang.String, int);
-  public org.fogofwarlabs.sc4j.engine.script.ScriptDebugResult callFunction(java.lang.String, org.fogofwarlabs.sc4j.engine.script.ScriptDebugValue, java.util.List<?>) throws org.fogofwarlabs.sc4j.engine.script.ScriptException;
+  public org.fogofwarlabs.sc4j.engine.script.ScriptDebugResult callFunction(java.lang.String, org.fogofwarlabs.sc4j.engine.script.ScriptDebugValue, java.lang.Object...) throws org.fogofwarlabs.sc4j.engine.script.ScriptException;
   public org.fogofwarlabs.sc4j.engine.script.ScriptDebugResult evaluate(java.lang.String) throws org.fogofwarlabs.sc4j.engine.script.ScriptException;
   public org.fogofwarlabs.sc4j.engine.script.ScriptDebugResult evaluate(org.fogofwarlabs.sc4j.engine.script.ScriptDebugFrame, java.lang.String) throws org.fogofwarlabs.sc4j.engine.script.ScriptException;
   public org.fogofwarlabs.sc4j.engine.script.ScriptDebugResult evaluate(org.fogofwarlabs.sc4j.engine.script.ScriptDebugValue, org.fogofwarlabs.sc4j.engine.script.ScriptDebugValue, java.lang.String) throws org.fogofwarlabs.sc4j.engine.script.ScriptException;
+  public org.fogofwarlabs.sc4j.engine.script.ScriptDebugValue findPrototype(org.fogofwarlabs.sc4j.engine.script.ScriptDebugValue) throws org.fogofwarlabs.sc4j.engine.script.ScriptException;
   public org.fogofwarlabs.sc4j.engine.script.ScriptDebugValue getGlobalObject() throws org.fogofwarlabs.sc4j.engine.script.ScriptException;
-  public org.fogofwarlabs.sc4j.engine.script.ScriptDebugValue getPrototype(org.fogofwarlabs.sc4j.engine.script.ScriptDebugValue) throws org.fogofwarlabs.sc4j.engine.script.ScriptException;
   public org.fogofwarlabs.sc4j.engine.script.ScriptDebugValue getThis(org.fogofwarlabs.sc4j.engine.script.ScriptDebugFrame) throws org.fogofwarlabs.sc4j.engine.script.ScriptException;
-  public org.fogofwarlabs.sc4j.engine.script.ScriptPause getPause();
-  public org.fogofwarlabs.sc4j.engine.script.ScriptSyntaxError checkSyntax(java.lang.String, java.lang.String) throws org.fogofwarlabs.sc4j.engine.script.ScriptException;
+  public org.fogofwarlabs.sc4j.engine.script.ScriptMachine getMachine();
+  public org.fogofwarlabs.sc4j.engine.script.ScriptPause findPause();
   public static final int NO_LINE = -1;
   public static final java.lang.String EVAL_FILE_NAME = "<input>";
-  public synchronized boolean isEnabled();
-  public synchronized java.util.List<org.fogofwarlabs.sc4j.engine.script.ScriptBreakpoint> getBreakpoints();
   public void release(org.fogofwarlabs.sc4j.engine.script.ScriptDebugValue);
   public void releaseAll();
   public void removeBreakpoint(org.fogofwarlabs.sc4j.engine.script.ScriptBreakpoint);
@@ -300,4 +318,39 @@ public final class org.fogofwarlabs.sc4j.engine.script.ScriptTrapException exten
   public boolean isOutOfFuel();
   public boolean isRecovered();
   public org.fogofwarlabs.sc4j.engine.script.ScriptTrapException(java.lang.String, boolean, boolean, java.lang.Throwable);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.script.inspector.ScriptInspector {
+  public boolean attach(org.fogofwarlabs.sc4j.engine.script.inspector.ScriptInspectorTarget);
+  public boolean isRunning();
+  public int getPort();
+  public int start(int) throws java.io.IOException;
+  public java.lang.String getFrontendUrl();
+  public java.lang.String getName();
+  public org.fogofwarlabs.sc4j.engine.script.inspector.ScriptInspector(java.lang.String);
+  public org.fogofwarlabs.sc4j.engine.script.inspector.ScriptInspectorTarget findTarget();
+  public static final java.lang.String HOST = "127.0.0.1";
+  public void detach(org.fogofwarlabs.sc4j.engine.script.inspector.ScriptInspectorTarget);
+  public void runRequests();
+  public void sendConsoleMessage(org.fogofwarlabs.sc4j.engine.script.inspector.ScriptInspectorTarget, org.fogofwarlabs.sc4j.base.log.LogLevel, java.lang.String);
+  public void sendException(org.fogofwarlabs.sc4j.engine.script.inspector.ScriptInspectorTarget, java.lang.String, java.lang.String);
+  public void stop();
+}
+
+public interface org.fogofwarlabs.sc4j.engine.script.inspector.ScriptInspectorContext {
+  public abstract <T> T run(org.fogofwarlabs.sc4j.engine.script.ScriptDebugger, boolean, org.fogofwarlabs.sc4j.engine.script.inspector.ScriptInspectorContext$ConsoleCall<T>) throws org.fogofwarlabs.sc4j.engine.script.ScriptException;
+  public abstract java.lang.String getName();
+  public static org.fogofwarlabs.sc4j.engine.script.inspector.ScriptInspectorContext createGlobal(java.lang.String);
+}
+
+public interface org.fogofwarlabs.sc4j.engine.script.inspector.ScriptInspectorContext$ConsoleCall<T> {
+  public abstract T run(org.fogofwarlabs.sc4j.engine.script.ScriptDebugValue) throws org.fogofwarlabs.sc4j.engine.script.ScriptException;
+}
+
+public interface org.fogofwarlabs.sc4j.engine.script.inspector.ScriptInspectorTarget {
+  public abstract java.lang.String getName();
+  public abstract java.util.Map<java.lang.String, java.lang.String> getSources();
+  public abstract org.fogofwarlabs.sc4j.engine.script.ScriptDebugger getDebugger();
+  public default boolean isHostFile(java.lang.String);
+  public default java.util.List<org.fogofwarlabs.sc4j.engine.script.inspector.ScriptInspectorContext> getContexts();
 }

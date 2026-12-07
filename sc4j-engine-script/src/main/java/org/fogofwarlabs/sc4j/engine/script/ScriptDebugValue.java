@@ -56,12 +56,93 @@ public final class ScriptDebugValue {
         FUNCTION
     }
 
+    /**
+     * The subtypes of an object.
+     */
+    public enum Subtype {
+        /**
+         * An object of no other subtype, or a value that is no object.
+         */
+        NONE(""),
+        /**
+         * An array.
+         */
+        ARRAY("array"),
+        /**
+         * An error.
+         */
+        ERROR("error"),
+        /**
+         * A regular expression.
+         */
+        REGEXP("regexp"),
+        /**
+         * A map.
+         */
+        MAP("map"),
+        /**
+         * A set.
+         */
+        SET("set"),
+        /**
+         * A weak map.
+         */
+        WEAK_MAP("weakmap"),
+        /**
+         * A weak set.
+         */
+        WEAK_SET("weakset"),
+        /**
+         * A typed array.
+         */
+        TYPED_ARRAY("typedarray"),
+        /**
+         * An array buffer.
+         */
+        ARRAY_BUFFER("arraybuffer"),
+        /**
+         * A data view.
+         */
+        DATA_VIEW("dataview"),
+        /**
+         * A promise.
+         */
+        PROMISE("promise"),
+        /**
+         * A generator.
+         */
+        GENERATOR("generator");
+
+        /**
+         * Finds the subtype of a name of the debugger's helpers.
+         *
+         * @param name the name, empty for none
+         * @return the subtype, {@link #NONE} if no subtype has the name
+         */
+        static @NotNull Subtype findSubtype(@NotNull String name) {
+            for (Subtype subtype : values()) {
+                if (subtype.name.equals(name)) {
+                    return subtype;
+                }
+            }
+
+            return NONE;
+        }
+
+
+        private final @NotNull String name;
+
+        Subtype(@NotNull String name) {
+            this.name = name;
+        }
+    }
+
 
     private final @NotNull Type type;
     private final @Nullable Object primitive;
     private final @NotNull String description;
     private final @NotNull String className;
-    private final @NotNull String subtype;
+    private final @NotNull Subtype subtype;
     private final @NotNull String functionName;
     private final int length;
 
@@ -76,7 +157,7 @@ public final class ScriptDebugValue {
      * @param primitive    the value of a boolean, number or string
      * @param description  the description
      * @param className    the class name of an object or function, empty otherwise
-     * @param subtype      the subtype of an object, empty for none
+     * @param subtype      the subtype of an object, {@link Subtype#NONE} for none
      * @param functionName the name of a function, empty otherwise
      * @param length       the length or size of an object, or {@link #NO_LENGTH}
      * @param owner        the debugger that holds the script value, or {@code null} if it holds none
@@ -84,7 +165,7 @@ public final class ScriptDebugValue {
      * @param object       the held, owned script value, or {@link ScriptValueUtils#UNDEFINED} for none
      */
     ScriptDebugValue(@NotNull Type type, @Nullable Object primitive, @NotNull String description,
-                     @NotNull String className, @NotNull String subtype, @NotNull String functionName, int length,
+                     @NotNull String className, @NotNull Subtype subtype, @NotNull String functionName, int length,
                      @Nullable ScriptDebugger owner, int epoch, long object) {
         this.type         = type;
         this.primitive    = primitive;
@@ -131,11 +212,9 @@ public final class ScriptDebugValue {
     }
 
     /**
-     * @return the subtype of an object: {@code array}, {@code error}, {@code regexp}, {@code map}, {@code set}, {@code weakmap},
-     *         {@code weakset}, {@code typedarray}, {@code arraybuffer}, {@code dataview}, {@code promise} or {@code generator}; empty for
-     *         other objects and other types
+     * @return the subtype of an object, {@link Subtype#NONE} for other objects and other types
      */
-    public @NotNull String getSubtype() {
+    public @NotNull Subtype getSubtype() {
         return this.subtype;
     }
 
