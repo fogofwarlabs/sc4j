@@ -11,6 +11,7 @@ import java.io.IOException;
  * constructor, another name or none becomes an {@code Error}, argument errors are {@code TypeError}s, and a script exception names the
  * thrown error.
  */
+@RequiresWasmtime
 final class ScriptErrorTypeTest {
     private static final long SEED = 0x5C4A_2026_1206_00B9L;
 

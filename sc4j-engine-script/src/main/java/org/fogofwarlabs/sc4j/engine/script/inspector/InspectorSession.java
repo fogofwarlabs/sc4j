@@ -10,8 +10,8 @@ import org.fogofwarlabs.sc4j.engine.script.ScriptDebugScope;
 import org.fogofwarlabs.sc4j.engine.script.ScriptDebugValue;
 import org.fogofwarlabs.sc4j.engine.script.ScriptDebugger;
 import org.fogofwarlabs.sc4j.engine.script.ScriptException;
-import org.fogofwarlabs.sc4j.engine.script.ScriptFunction;
-import org.fogofwarlabs.sc4j.engine.script.ScriptSyntaxError;
+import org.fogofwarlabs.sc4j.engine.script.ScriptNull;
+import org.fogofwarlabs.sc4j.engine.script.ScriptSyntaxProblem;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -143,7 +143,7 @@ final class InspectorSession {
      * Tells whether a syntax error is one of an incomplete text: the compiler reached the end of the input, or found the error after the
      * text's last character that is no white space.
      */
-    private static boolean isIncomplete(@NotNull String source, @NotNull ScriptSyntaxError error) {
+    private static boolean isIncomplete(@NotNull String source, @NotNull ScriptSyntaxProblem error) {
         if (error.getMessage().toLowerCase(Locale.ROOT).contains(END_OF_INPUT_MESSAGE)) {
             return true;
         }
@@ -449,7 +449,7 @@ final class InspectorSession {
             return Map.of();
         }
 
-        ScriptSyntaxError error;
+        ScriptSyntaxProblem error;
 
         try {
             error = target.getDebugger().getMachine().checkSyntax(COMPILE_SOURCE_NAME, expression);
@@ -876,7 +876,7 @@ final class InspectorSession {
 
         Object value = argument.get("value");
 
-        return value == null ? ScriptFunction.NULL : value;
+        return value == null ? ScriptNull.INSTANCE : value;
     }
 
     private @NotNull InspectorObjects.Entry requireEntry(@NotNull String objectId) {

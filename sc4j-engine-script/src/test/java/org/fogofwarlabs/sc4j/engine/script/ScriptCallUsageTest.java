@@ -12,6 +12,7 @@ import java.util.List;
  * Tests the usage of a call: the steps and the fuel of the last call and of the running call so far with the limits of the call, read without
  * a change of the steps, the fuel or the state hash of the call.
  */
+@RequiresWasmtime
 final class ScriptCallUsageTest {
     private static final long SEED = 0x5C4A_2026_1207_0009L;
 
@@ -38,8 +39,8 @@ final class ScriptCallUsageTest {
                 return null;
             });
             machine.evaluate("usage.js", USAGE_SCRIPT);
-            machine.setStepLimit(STEP_LIMIT);
-            machine.setFuelLimits(ScriptMachine.UNLIMITED_FUEL, HARD_FUEL_LIMIT);
+            machine.setBudget(machine.getBudget().withStepLimit(STEP_LIMIT));
+            machine.setBudget(machine.getBudget().withFuelLimits(ScriptBudget.UNLIMITED_FUEL, HARD_FUEL_LIMIT));
         } catch (ScriptException | RuntimeException exception) {
             machine.close();
 
@@ -56,10 +57,10 @@ final class ScriptCallUsageTest {
 
             ScriptCallUsage usage = machine.getLastCallUsage();
 
-            Assertions.assertEquals(machine.getLastCallSteps(), usage.getSteps());
-            Assertions.assertEquals(machine.getLastCallFuel(), usage.getFuel());
-            Assertions.assertEquals(STEP_LIMIT, usage.getStepLimit());
-            Assertions.assertEquals(HARD_FUEL_LIMIT, usage.getHardFuelLimit());
+            Assertions.assertEquals(machine.getLastCallUsage().getSteps(), usage.getSteps());
+            Assertions.assertEquals(machine.getLastCallUsage().getFuel(), usage.getFuel());
+            Assertions.assertEquals(STEP_LIMIT, usage.getBudget().getStepLimit());
+            Assertions.assertEquals(HARD_FUEL_LIMIT, usage.getBudget().getHardFuelLimit());
             Assertions.assertTrue(usage.getSteps() >= LOOP_STEP, "steps " + usage.getSteps());
             Assertions.assertEquals((double) usage.getSteps() / STEP_LIMIT, usage.computeStepShare());
             Assertions.assertEquals((double) usage.getFuel() / HARD_FUEL_LIMIT, usage.computeFuelShare());
@@ -77,8 +78,8 @@ final class ScriptCallUsageTest {
             try (ScriptMachine machine = createMachine(usages, index == 1)) {
                 Assertions.assertEquals(LOOP_STEP, machine.call("measured", LOOP_STEP));
 
-                steps[index]       = machine.getLastCallSteps();
-                fuels[index]       = machine.getLastCallFuel();
+                steps[index]       = machine.getLastCallUsage().getSteps();
+                fuels[index]       = machine.getLastCallUsage().getFuel();
                 stateHashes[index] = ScriptFrameScenario.computeStateHash(machine);
             }
         }
@@ -92,8 +93,8 @@ final class ScriptCallUsageTest {
 
         Assertions.assertTrue(between.getSteps() >= LOOP_STEP && between.getSteps() < steps[1], "steps " + between.getSteps());
         Assertions.assertTrue(between.getFuel() > 0 && between.getFuel() < fuels[1], "fuel " + between.getFuel());
-        Assertions.assertEquals(STEP_LIMIT, between.getStepLimit());
-        Assertions.assertEquals(HARD_FUEL_LIMIT, between.getHardFuelLimit());
+        Assertions.assertEquals(STEP_LIMIT, between.getBudget().getStepLimit());
+        Assertions.assertEquals(HARD_FUEL_LIMIT, between.getBudget().getHardFuelLimit());
     }
 
     @Test
@@ -105,7 +106,7 @@ final class ScriptCallUsageTest {
             for (int index = 0; index < 2; index++) {
                 machine.call("loop", (index + 1) * LOOP_STEP);
 
-                loopSteps[index] = machine.getLastCallSteps();
+                loopSteps[index] = machine.getLastCallUsage().getSteps();
             }
 
             machine.call("bracketed", LOOP_STEP);

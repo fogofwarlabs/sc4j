@@ -19,7 +19,7 @@ import java.util.Properties;
 
 /**
  * Tests the mod plugin on a throwaway mod: the mod id it reads from {@code sc4j-mod.json}, the versions it writes into it, the source
- * manifests it refuses and the mod API every mod compiles against.
+ * manifests it refuses, the mod API every mod compiles against and the script host natives of its tests and runs.
  */
 final class ModPluginTest {
     private static final @NotNull String MOD_VERSION = "1.2.0-SNAPSHOT";
@@ -50,6 +50,21 @@ final class ModPluginTest {
                                                                 println('Compile modules: ' + modules.get().join(' '))
                                                             }
                                                         }
+                                                        
+                                                        tasks.register('printScriptNatives') {
+                                                            def property = 'org.fogofwarlabs.sc4j.wasmtime.librarypath'
+                                                            def folders = provider {
+                                                                [tasks.named('test', Test).get(), tasks.named('run', JavaExec).get()].collect { task ->
+                                                                    task.systemProperties[property] + ' ' +
+                                                                    task.dependsOn.any { dependency ->
+                                                                        dependency instanceof TaskProvider && dependency.name == 'prepareScriptNatives'
+                                                                    }
+                                                                }
+                                                            }
+                                                            doLast {
+                                                                println('Script natives: ' + folders.get().join(', '))
+                                                            }
+                                                        }
                                                         """;
     private static final @NotNull String MOD_ID_BLOCK = """
                                                         
@@ -59,6 +74,7 @@ final class ModPluginTest {
                                                         """;
     private static final @NotNull String PRINT_JAR_NAME_TASK = "printJarName";
     private static final @NotNull String PRINT_COMPILE_MODULES_TASK = "printCompileModules";
+    private static final @NotNull String PRINT_SCRIPT_NATIVES_TASK = "printScriptNatives";
     private static final @NotNull String PROCESS_RESOURCES_TASK = "processResources";
 
     @Test
@@ -180,6 +196,18 @@ final class ModPluginTest {
 
         Assertions.assertTrue(modApi.contains("sc4j-engine"), modApi.toString());
         Assertions.assertTrue(result.getOutput().contains("Compile modules: " + String.join(" ", modApi)), result.getOutput());
+    }
+
+    @Test
+    void test_and_run_should_load_the_script_host_natives_that_prepare_script_natives_stages(@TempDir @NotNull Path project) throws IOException {
+        BuildResult result;
+
+        writeProject(project, MOD_VERSION, "{\n  \"format\": 1,\n  \"id\": \"test-mod\"\n}\n");
+        result = createRunner(project, PRINT_SCRIPT_NATIVES_TASK).build();
+
+        String folder = project.toRealPath().resolve("build/sc4j-run/script-natives").toString();
+
+        Assertions.assertTrue(result.getOutput().contains("Script natives: " + folder + " true, " + folder + " true"), result.getOutput());
     }
 
     private static @NotNull Properties readEngineProperties() throws IOException {

@@ -16,7 +16,7 @@ import java.util.function.LongSupplier;
  * interrupt after a given number of polls, no script host functions, and the WASI imports answering {@code EBADF} for files and
  * {@code ENOSYS} for the clock.
  */
-final class QuickJsTestMachine implements AutoCloseable {
+final class QuickJsWasmScenario implements AutoCloseable {
     /**
      * The time of the host clock in milliseconds since 1970 (2026-01-01T00:00:00Z).
      */
@@ -69,14 +69,14 @@ final class QuickJsTestMachine implements AutoCloseable {
     private long interruptPolls;
 
     /**
-     * Creates a {@link QuickJsTestMachine} instance and initializes its runtime.
+     * Creates a {@link QuickJsWasmScenario} instance and initializes its runtime.
      *
      * @param module      the compiled QuickJS build
      * @param seed        the seed of the context
      * @param memoryLimit the memory limit of the runtime in bytes, or {@code 0} for none
      * @param random      gives the random bits of {@code Math.random}
      */
-    QuickJsTestMachine(@NotNull WasmtimeModule module, long seed, long memoryLimit, @NotNull LongSupplier random) {
+    QuickJsWasmScenario(@NotNull WasmtimeModule module, long seed, long memoryLimit, @NotNull LongSupplier random) {
         this.random = random;
 
         this.instance = new WasmtimeInstance(module, this::resolve, FUEL);

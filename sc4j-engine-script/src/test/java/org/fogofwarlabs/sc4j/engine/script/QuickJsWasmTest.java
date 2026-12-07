@@ -16,6 +16,7 @@ import java.util.function.LongSupplier;
  * Tests the QuickJS build directly on wasmtime, without a script machine: its imports and exports, its host hooks and limits, the
  * determinism of its memory and the canonical NaN of every float store.
  */
+@RequiresWasmtime
 final class QuickJsWasmTest {
     private static final long SEED = 0x5C4A_2026_1206_0001L;
     private static final long OTHER_SEED = 0x5C4A_2026_1206_0002L;
@@ -58,8 +59,8 @@ final class QuickJsWasmTest {
         return Objects.requireNonNull(module);
     }
 
-    private static @NotNull QuickJsTestMachine newMachine(long seed) {
-        return new QuickJsTestMachine(getModule(), seed, NO_MEMORY_LIMIT, newRandom());
+    private static @NotNull QuickJsWasmScenario newMachine(long seed) {
+        return new QuickJsWasmScenario(getModule(), seed, NO_MEMORY_LIMIT, newRandom());
     }
 
     private static @NotNull LongSupplier newRandom() {
@@ -101,7 +102,7 @@ final class QuickJsWasmTest {
 
     @Test
     void exports_the_entry_points_and_the_stack_bounds() {
-        try (QuickJsTestMachine machine = newMachine(SEED)) {
+        try (QuickJsWasmScenario machine = newMachine(SEED)) {
             WasmtimeInstance instance = machine.getInstance();
 
             for (String name : List.of("sc4j_init", "sc4j_malloc", "sc4j_free", "sc4j_dup_value", "sc4j_free_value", "sc4j_new_string",
@@ -127,7 +128,7 @@ final class QuickJsWasmTest {
     void nan_reads_back_canonical_through_every_store() throws IOException {
         String script = ScriptTestResources.readScript("nan-stores.js");
 
-        try (QuickJsTestMachine machine = newMachine(SEED)) {
+        try (QuickJsWasmScenario machine = newMachine(SEED)) {
             String[] lines = machine.evaluate(script).split(";");
 
             Assertions.assertEquals(NAN_STORE_CHECKS, lines.length);
@@ -143,7 +144,7 @@ final class QuickJsWasmTest {
 
     @Test
     void math_random_comes_from_the_host() {
-        try (QuickJsTestMachine machine = newMachine(SEED)) {
+        try (QuickJsWasmScenario machine = newMachine(SEED)) {
             String[] values = machine.evaluate("[Math.random(), Math.random()].join(' ')").split(" ");
 
             LongSupplier random = newRandom();
@@ -160,9 +161,9 @@ final class QuickJsWasmTest {
 
     @Test
     void clock_comes_from_the_host() {
-        try (QuickJsTestMachine machine = newMachine(SEED)) {
+        try (QuickJsWasmScenario machine = newMachine(SEED)) {
             String clock = machine.evaluate("[Date.now(), new Date().getTime(), new Date().toISOString(), new Date().getTimezoneOffset()].join()");
-            long now = QuickJsTestMachine.DATE_NOW;
+            long now = QuickJsWasmScenario.DATE_NOW;
 
             Assertions.assertEquals(now + "," + now + ",2026-01-01T00:00:00.000Z,0", clock);
         }
@@ -179,9 +180,9 @@ final class QuickJsWasmTest {
                         JSON.stringify([...map.values()].slice(0, 3))
                         """;
 
-        try (QuickJsTestMachine first = newMachine(SEED);
-             QuickJsTestMachine second = newMachine(SEED);
-             QuickJsTestMachine other = newMachine(OTHER_SEED)) {
+        try (QuickJsWasmScenario first = newMachine(SEED);
+             QuickJsWasmScenario second = newMachine(SEED);
+             QuickJsWasmScenario other = newMachine(OTHER_SEED)) {
             Assertions.assertEquals(first.evaluate(script), second.evaluate(script));
 
             other.evaluate(script);
@@ -196,7 +197,7 @@ final class QuickJsWasmTest {
 
     @Test
     void eval_runs_the_pending_jobs() {
-        try (QuickJsTestMachine machine = newMachine(SEED)) {
+        try (QuickJsWasmScenario machine = newMachine(SEED)) {
             machine.evaluate("globalThis.state = 'pending'; Promise.resolve().then(() => { globalThis.state = 'done'; }); undefined");
 
             Assertions.assertEquals("done", machine.evaluate("state"));
@@ -205,7 +206,7 @@ final class QuickJsWasmTest {
 
     @Test
     void interrupt_ends_a_running_script() {
-        try (QuickJsTestMachine machine = newMachine(SEED)) {
+        try (QuickJsWasmScenario machine = newMachine(SEED)) {
             machine.interruptAfter(3);
 
             Assertions.assertEquals("InternalError: interrupted", machine.evaluateThrown("for (;;) {}"));
@@ -229,7 +230,7 @@ final class QuickJsWasmTest {
                         }
                         """;
 
-        try (QuickJsTestMachine machine = new QuickJsTestMachine(getModule(), SEED, limit, newRandom())) {
+        try (QuickJsWasmScenario machine = new QuickJsWasmScenario(getModule(), SEED, limit, newRandom())) {
             Assertions.assertEquals("InternalError: out of memory", machine.evaluateThrown(script));
             Assertions.assertTrue(machine.copyMemory().length < 2 * limit, "the memory grew past the limit");
             Assertions.assertEquals("2", machine.evaluate("1 + 1"));

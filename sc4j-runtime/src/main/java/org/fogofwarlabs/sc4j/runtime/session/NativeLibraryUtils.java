@@ -1,7 +1,6 @@
 package org.fogofwarlabs.sc4j.runtime.session;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.script.ScriptRuntime;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -32,6 +31,7 @@ final class NativeLibraryUtils {
     private static final @NotNull String JAVACPP_PATHS_FIRST = "org.bytedeco.javacpp.pathsFirst";
     private static final @NotNull String JAVACPP_CACHE_LIBRARIES = "org.bytedeco.javacpp.cacheLibraries";
     private static final @NotNull String LLAMA_LIBRARY_PATH = "org.fogofwarlabs.llama.librarypath";
+    private static final @NotNull String WASMTIME_LIBRARY_PATH = "org.fogofwarlabs.sc4j.wasmtime.librarypath";
 
     private static final @NotNull String LIBRARY_FOLDER = "lib";
     private static final @NotNull String NATIVE_FOLDER = "natives";
@@ -74,7 +74,7 @@ final class NativeLibraryUtils {
         setDefault(properties, JAVACPP_PATHS_FIRST, Boolean.TRUE.toString());
         setDefault(properties, JAVACPP_CACHE_LIBRARIES, Boolean.FALSE.toString());
         setDefault(properties, LLAMA_LIBRARY_PATH, libraryPath);
-        setDefault(properties, ScriptRuntime.LIBRARY_PATH_PROPERTY, libraryPath);
+        setDefault(properties, WASMTIME_LIBRARY_PATH, libraryPath);
 
         return folder;
     }

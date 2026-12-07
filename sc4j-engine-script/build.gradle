@@ -10,14 +10,35 @@ dependencies {
     api project(':sc4j-engine-sim')
 }
 
-// The wasmtime tests load the full wasmtime library of this platform from <folder>/lib, the folder of an extracted wasmtime C API release
-// archive named by the Gradle property sc4j.wasmtime.dir or the environment variable SC4J_WASMTIME_DIR; without it they are skipped.
+// The wasmtime tests (@RequiresWasmtime, tag wasmtime) load the full wasmtime library of this platform from <folder>/lib, the folder of an
+// extracted wasmtime C API release archive named by the Gradle property sc4j.wasmtime.dir or the environment variable SC4J_WASMTIME_DIR. They
+// run only in wasmtimeTest, never in test or check, and fail without the folder.
 def wasmtimeFolder = providers.gradleProperty('sc4j.wasmtime.dir').orElse(providers.environmentVariable('SC4J_WASMTIME_DIR'))
 def wasmtimeLibraryName = System.mapLibraryName('wasmtime')
+def requireWasmtimeFolder = {
+    if (!wasmtimeFolder.isPresent()) {
+        throw new GradleException('Set the Gradle property sc4j.wasmtime.dir or the environment variable SC4J_WASMTIME_DIR to the folder of the ' +
+                                  'wasmtime C API release archive of this platform.')
+    }
+}
 
 tasks.withType(Test).configureEach {
     systemProperty 'sc4j.wasmtime.dir', wasmtimeFolder.getOrElse('')
     jvmArgs '--enable-native-access=ALL-UNNAMED'
+}
+
+def wasmtimeTest = tasks.register('wasmtimeTest', Test) {
+    description = 'Runs the tests that run scripts on the full wasmtime library of this platform (@RequiresWasmtime).'
+    group = 'verification'
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    useJUnitPlatform {
+        includeTags 'wasmtime'
+    }
+    doFirst {
+        requireWasmtimeFolder()
+    }
+    shouldRunAfter 'test'
 }
 
 // The own QuickJS build: the upstream quickjs-ng sources of src/main/c/quickjs-ng with the own changes of src/main/c/quickjs-ng.patch and the
@@ -236,8 +257,8 @@ tasks.register('checkQuickJsWasm') {
 // of the module's jar), which compiles quickjs.wasm with the full wasmtime library of <folder>/lib for the target triple of this platform into
 // quickjs.cwasm, and stageScriptNatives puts it beside a copy of that library, the files that ScriptRuntime loads. The runtime-only library of
 // <folder>/min/lib cannot run the script host: it caps the native stack of the Wasm code at 2 MiB. precompiledTest runs ScriptPrecompiledTest on
-// the staged files in a JVM of its own, apart from the library of the other tests. Without the wasmtime folder nothing is precompiled or
-// staged and precompiledTest is skipped.
+// the staged files in a JVM of its own, apart from the library of the other tests; like wasmtimeTest it runs only on its own and fails without
+// the wasmtime folder. Without the folder nothing is precompiled or staged.
 sourceSets {
     precompiler {
         compileClasspath += sourceSets.main.output
@@ -284,11 +305,15 @@ def stageScriptNatives = tasks.register('stageScriptNatives', Sync) {
     into(scriptNativesFolder)
 }
 
-// The staged files for lib/natives of the applications that run scripts (the configuration nativeFiles of the natives convention).
+// The staged files for lib/natives of the applications of this build that run scripts (the configuration nativeFiles of the natives
+// convention, which selects it by name); its usage keeps it out of the variants that other builds select.
 configurations {
     scriptNatives {
         canBeConsumed = true
         canBeResolved = false
+        attributes {
+            attribute(Usage.USAGE_ATTRIBUTE, objects.named(Usage, 'sc4j-script-natives-folder'))
+        }
     }
 }
 
@@ -298,16 +323,72 @@ artifacts {
     }
 }
 
+// The staged files as published variants of the module, one natives jar per platform with the platform's classifier: the variant has the
+// usage sc4j-script-natives and the operating system family and architecture of the platform, and the mod plugin stages it for run and test
+// of a mod. The Gradle property sc4j.scriptNatives.dir names a folder that holds the staged files of every platform in a subfolder named by
+// its classifier, as the release and snapshot workflows gather them from their runners; without it the build has the variant of this
+// platform only, when it has the wasmtime folder.
+def scriptNativesPlatforms = ['windows-x86_64': ['windows', 'x86-64', 'wasmtime.dll'],
+                              'linux-x86_64'  : ['linux', 'x86-64', 'libwasmtime.so'],
+                              'linux-arm64'   : ['linux', 'aarch64', 'libwasmtime.so'],
+                              'macosx-arm64'  : ['macos', 'aarch64', 'libwasmtime.dylib']]
+def gatheredScriptNatives = providers.gradleProperty('sc4j.scriptNatives.dir')
+def scriptNativesClassifiers = gatheredScriptNatives.isPresent() ? scriptNativesPlatforms.keySet().toList()
+                                                                 : wasmtimeFolder.isPresent() ? [JAVACPP_PLATFORM] : []
+
+scriptNativesClassifiers.each { classifier ->
+    def platform = scriptNativesPlatforms[classifier]
+    def suffix = classifier.split('[-_]').collect { part -> part.capitalize() }.join('')
+    def nativesJar = tasks.register('scriptNativesJar' + suffix, Jar) {
+        description = 'Packs the wasmtime library and the precompiled QuickJS build of ' + classifier + ' into a natives jar of the module.'
+        group = 'build'
+        archiveClassifier = classifier
+        preserveFileTimestamps = false
+        reproducibleFileOrder = true
+
+        if (gatheredScriptNatives.isPresent()) {
+            def folder = new File(gatheredScriptNatives.get(), classifier)
+            def expectedNames = [platform[2], 'quickjs.cwasm']
+
+            from(folder)
+            doFirst {
+                def names = folder.isDirectory() ? folder.list().toList().sort() : []
+
+                if (names != expectedNames.sort()) {
+                    throw new GradleException('The folder ' + folder + ' holds ' + names + ' instead of ' + expectedNames + '.')
+                }
+            }
+        } else {
+            from(stageScriptNatives)
+        }
+    }
+    def elements = configurations.consumable('scriptNatives' + suffix + 'Elements') {
+        attributes {
+            attribute(Usage.USAGE_ATTRIBUTE, objects.named(Usage, 'sc4j-script-natives'))
+            attribute(Category.CATEGORY_ATTRIBUTE, objects.named(Category, Category.LIBRARY))
+            attribute(OperatingSystemFamily.OPERATING_SYSTEM_ATTRIBUTE, objects.named(OperatingSystemFamily, platform[0]))
+            attribute(MachineArchitecture.ARCHITECTURE_ATTRIBUTE, objects.named(MachineArchitecture, platform[1]))
+        }
+        outgoing.artifact(nativesJar)
+    }
+
+    components.java.addVariantsFromConfiguration(elements.get()) { details ->
+        details.mapToOptional()
+    }
+}
+
 tasks.named('test', Test) {
+    options {
+        excludeTags 'wasmtime'
+    }
     filter {
         excludeTestsMatching precompiledTestClass
     }
 }
 
-def precompiledTest = tasks.register('precompiledTest', Test) {
+tasks.register('precompiledTest', Test) {
     description = 'Runs ScriptPrecompiledTest on the staged wasmtime library and the precompiled QuickJS build, in a JVM of its own.'
     group = 'verification'
-    onlyIf('the wasmtime folder is set') { wasmtimeFolder.isPresent() }
     testClassesDirs = sourceSets.test.output.classesDirs
     classpath = sourceSets.test.runtimeClasspath
     useJUnitPlatform()
@@ -316,9 +397,8 @@ def precompiledTest = tasks.register('precompiledTest', Test) {
     }
     inputs.files(stageScriptNatives)
     systemProperty 'org.fogofwarlabs.sc4j.wasmtime.librarypath', scriptNativesFolder.get().asFile.absolutePath
-    shouldRunAfter 'test'
-}
-
-tasks.named('check') {
-    dependsOn precompiledTest
+    doFirst {
+        requireWasmtimeFolder()
+    }
+    shouldRunAfter 'test', wasmtimeTest
 }

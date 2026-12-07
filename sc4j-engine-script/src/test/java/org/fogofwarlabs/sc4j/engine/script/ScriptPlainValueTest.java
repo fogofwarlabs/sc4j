@@ -13,10 +13,12 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Tests the plain values between host and script: arguments that a host function reads as lists, maps, numbers, strings, booleans and
- * {@code null}, results and call arguments that become arrays and plain objects, the {@code null} result, {@code -0} and {@code NaN} kept
- * both ways, the property order of objects, and the refusals of values that are no plain values or nest too deep.
+ * Tests the value rule between host and script: arguments that a host function reads as lists, maps, integers, doubles, strings, booleans,
+ * {@link ScriptNull} and {@code null} for {@code undefined}, results of evaluations and calls read the same way, host results and call
+ * arguments that become arrays and plain objects, {@code -0} and {@code NaN} kept both ways, the property order of objects, and the refusals
+ * of values that are no plain values or nest too deep.
  */
+@RequiresWasmtime
 final class ScriptPlainValueTest {
     private static final long SEED = 0x5C4A_2026_1206_00BBL;
 
@@ -31,7 +33,7 @@ final class ScriptPlainValueTest {
 
         try {
             machine.defineFunction("hostKeep", 1, call -> {
-                kept.add(call.getValue(0));
+                kept.add(call.getPlainValue(0));
 
                 return null;
             });
@@ -66,22 +68,20 @@ final class ScriptPlainValueTest {
         try (ScriptMachine machine = createMachine(kept)) {
             machine.evaluate("<test>", """
                                        keep(null); keep(true); keep(7); keep(2.5); keep('t\\u00e9xt \\ud83d\\ude00'); keep(-0); keep(NaN);
-                                       keep([1, 'a', [false, null]]);
+                                       keep([1, 'a', [false, null], 2147483648]);
                                        keep({ b: 1, 2: 'two', a: { c: null }, 1: 'one' });
                                        keep(Object.assign(Object.create(null), { z: 1 }));
                                        var shared = { s: 1 }; keep([shared, shared]);
+                                       keep(undefined); keep();
                                        """);
 
-            Map<String, Object> inner = new LinkedHashMap<>();
-
-            inner.put("c", null);
-
-            Assertions.assertEquals(Arrays.asList(null, true, 7.0, 2.5, "t\u00e9xt \ud83d\ude00", -0.0, Double.NaN), kept.subList(0, 7));
-            Assertions.assertEquals(Arrays.asList(1.0, "a", Arrays.asList(false, null)), kept.get(7));
-            Assertions.assertEquals(Map.of("1", "one", "2", "two", "b", 1.0, "a", inner), kept.get(8));
+            Assertions.assertEquals(List.of(ScriptNull.INSTANCE, true, 7, 2.5, "t\u00e9xt \ud83d\ude00", -0.0, Double.NaN), kept.subList(0, 7));
+            Assertions.assertEquals(List.of(1, "a", List.of(false, ScriptNull.INSTANCE), 2147483648.0), kept.get(7));
+            Assertions.assertEquals(Map.of("1", "one", "2", "two", "b", 1, "a", Map.of("c", ScriptNull.INSTANCE)), kept.get(8));
             Assertions.assertEquals(List.of("1", "2", "b", "a"), new ArrayList<>(((Map<?, ?>) kept.get(8)).keySet()));
-            Assertions.assertEquals(Map.of("z", 1.0), kept.get(9));
-            Assertions.assertEquals(List.of(Map.of("s", 1.0), Map.of("s", 1.0)), kept.get(10));
+            Assertions.assertEquals(Map.of("z", 1), kept.get(9));
+            Assertions.assertEquals(List.of(Map.of("s", 1), Map.of("s", 1)), kept.get(10));
+            Assertions.assertEquals(Arrays.asList(null, null), kept.subList(11, 13));
         }
     }
 
@@ -89,8 +89,8 @@ final class ScriptPlainValueTest {
     void values_that_are_no_plain_values_are_refused_with_a_type_error() throws IOException, ScriptException {
         Map<String, String> refusals = new LinkedHashMap<>();
 
-        refusals.put("undefined", "undefined");
         refusals.put("[undefined]", "undefined");
+        refusals.put("{ u: undefined }", "undefined");
         refusals.put("Symbol('s')", "a symbol");
         refusals.put("10n", "a big integer");
         refusals.put("function () {}", "a function");
@@ -113,7 +113,7 @@ final class ScriptPlainValueTest {
             }
 
             Assertions.assertEquals("kept", machine.evaluate("<test>", "refusal(() => nest(" + MAXIMUM_DEPTH + "))"));
-            Assertions.assertEquals(List.of(nestLists(MAXIMUM_DEPTH, 0.0)), kept);
+            Assertions.assertEquals(List.of(nestLists(MAXIMUM_DEPTH, 0)), kept);
         }
     }
 
@@ -134,11 +134,11 @@ final class ScriptPlainValueTest {
         Map<String, Object> object = new LinkedHashMap<>();
 
         object.put("b", 1);
-        object.put("a", null);
+        object.put("a", ScriptNull.INSTANCE);
         object.put("__proto__", "own");
 
         try (ScriptMachine machine = createMachine(new ArrayList<>())) {
-            machine.defineFunction("hostList", 0, call -> Arrays.asList(1, "a", List.of(true), null, 1L << 40));
+            machine.defineFunction("hostList", 0, call -> List.of(1, "a", List.of(true), ScriptNull.INSTANCE, 1L << 40));
             machine.defineFunction("hostMap", 0, call -> object);
             machine.defineFunction("hostInts", 0, call -> new int[] { 1, 2 });
             machine.defineFunction("hostDoubles", 0, call -> new double[] { -0.0, Double.NaN, 1.5 });
@@ -156,12 +156,12 @@ final class ScriptPlainValueTest {
     @Test
     void the_null_result_is_null_and_a_null_result_undefined() throws IOException, ScriptException {
         try (ScriptMachine machine = createMachine(new ArrayList<>())) {
-            machine.defineFunction("hostNull", 0, call -> ScriptFunction.NULL);
+            machine.defineFunction("hostNull", 0, call -> ScriptNull.INSTANCE);
             machine.defineFunction("hostUndefined", 0, call -> null);
             machine.evaluate("describe.js", "function describe(value) { return value === null ? 'null' : typeof value; }");
 
             Assertions.assertEquals("null,undefined", machine.evaluate("<test>", "[describe(hostNull()), describe(hostUndefined())].join()"));
-            Assertions.assertEquals("null", machine.call("describe", ScriptFunction.NULL));
+            Assertions.assertEquals("null", machine.call("describe", ScriptNull.INSTANCE));
             Assertions.assertEquals("undefined", machine.call("describe", (Object) null));
         }
     }
@@ -179,7 +179,31 @@ final class ScriptPlainValueTest {
             machine.call("keep", (Object) new double[] { -0.0, Double.NaN });
             machine.call("keep", nestLists(MAXIMUM_DEPTH, 0));
 
-            Assertions.assertEquals(List.of(List.of(-0.0, Double.NaN), nestLists(MAXIMUM_DEPTH, 0.0)), kept);
+            Assertions.assertEquals(List.of(List.of(-0.0, Double.NaN), nestLists(MAXIMUM_DEPTH, 0)), kept);
+        }
+    }
+
+    @Test
+    void results_of_evaluations_and_calls_follow_the_value_rule() throws IOException, ScriptException {
+        try (ScriptMachine machine = createMachine(new ArrayList<>())) {
+            machine.evaluate("identity.js", "function identity(value) { return value; } function makeMap() { return new Map(); }");
+
+            Assertions.assertNull(machine.evaluate("<test>", "undefined"));
+            Assertions.assertSame(ScriptNull.INSTANCE, machine.evaluate("<test>", "null"));
+            Assertions.assertEquals(7, machine.evaluate("<test>", "7"));
+            Assertions.assertEquals(7, machine.evaluate("<test>", "14 / 2"));
+            Assertions.assertEquals(2147483648.0, machine.evaluate("<test>", "2147483648"));
+            Assertions.assertEquals(-0.0, machine.evaluate("<test>", "-0"));
+            Assertions.assertEquals(List.of(1, Map.of("k", "v")), machine.evaluate("<test>", "[1, { k: 'v' }]"));
+            Assertions.assertEquals(Map.of("a", ScriptNull.INSTANCE), machine.call("identity", Map.of("a", ScriptNull.INSTANCE)));
+            Assertions.assertNull(machine.call("identity", (Object) null));
+
+            ScriptException evaluated = Assertions.assertThrows(ScriptException.class, () -> machine.evaluate("<test>", "(function () {})"));
+            ScriptException called = Assertions.assertThrows(ScriptException.class, () -> machine.call("makeMap"));
+
+            Assertions.assertEquals("TypeError", evaluated.getErrorName());
+            Assertions.assertEquals("TypeError", called.getErrorName());
+            Assertions.assertTrue(machine.isUsable());
         }
     }
 
@@ -194,6 +218,7 @@ final class ScriptPlainValueTest {
             machine.defineFunction("hostBad", 0, call -> List.of(new Object()));
 
             Assertions.assertThrows(IllegalArgumentException.class, () -> machine.call("describe", List.of(new Object())));
+            Assertions.assertThrows(IllegalArgumentException.class, () -> machine.call("describe", Arrays.asList(1, null)));
             Assertions.assertThrows(IllegalArgumentException.class, () -> machine.call("describe", Map.of(1, "one")));
             Assertions.assertThrows(IllegalArgumentException.class, () -> machine.call("describe", self));
             Assertions.assertThrows(IllegalArgumentException.class, () -> machine.call("describe", nestLists(MAXIMUM_DEPTH + 1, 0)));

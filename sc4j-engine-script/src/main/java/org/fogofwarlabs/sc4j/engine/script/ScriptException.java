@@ -11,7 +11,8 @@ import java.io.Serial;
  * {@code TypeError}.
  * <p>
  * Thrown by a host function, it becomes an error in the calling script: of the type that its error name names ({@link ScriptErrorType}), or
- * an {@code Error} for any other name or none, with its message.
+ * an {@code Error} for any other name or none, with its message. A host creates one with a message and an error type; the machine alone
+ * creates those with a script stack and its subclasses, which report what only the machine knows.
  */
 public class ScriptException extends Exception {
     @Serial
@@ -46,7 +47,7 @@ public class ScriptException extends Exception {
      * @param scriptStack the script stack of the thrown error, or {@code null} if it has none
      * @param cause       the failure of the host that ended the script, or {@code null} if there is none
      */
-    public ScriptException(@NotNull String message, @Nullable String scriptStack, @Nullable Throwable cause) {
+    ScriptException(@NotNull String message, @Nullable String scriptStack, @Nullable Throwable cause) {
         this(null, message, scriptStack, cause);
     }
 

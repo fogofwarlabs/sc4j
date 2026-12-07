@@ -5,9 +5,14 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Represents the arguments of a script's call of a host function ({@link ScriptFunction}), valid only while the function runs. The readers
- * take values of their own type and refuse every other one with a {@code TypeError}, converting nothing but an integral number to an
- * {@code int}; a missing argument is {@code undefined}.
+ * Represents the arguments of a script's call of a host function ({@link ScriptFunction}), valid only while the function runs. The typed
+ * readers take values of their own type and refuse every other one with a {@code TypeError}, converting nothing but an integral number to an
+ * {@code int}; {@link #getPlainValue} reads any plain value by the value rule of {@link ScriptMachine}. A missing argument is
+ * {@code undefined}.
+ * <p>
+ * A host function that reports errors, such as a logger that the script's {@code catch} blocks call with what they caught, reads the stack of
+ * a caught error object as its {@code stack} property; a thrown value that is no object has no such property, and
+ * {@link #findThrownStack} finds the stack that the machine recorded for it.
  */
 public final class ScriptCall {
     private final @NotNull ScriptMachine machine;
@@ -145,7 +150,7 @@ public final class ScriptCall {
      * @return the object of the handle
      * @throws ScriptException if the argument is no integer or names no object of the pool
      */
-    public <T> @NotNull T getHandle(int index, @NotNull ScriptHandles<T> handles) throws ScriptException {
+    public <T> @NotNull T getObject(int index, @NotNull ScriptHandles<T> handles) throws ScriptException {
         T object = handles.findObject(this.getInt(index));
 
         if (object == null) {
@@ -156,21 +161,22 @@ public final class ScriptCall {
     }
 
     /**
-     * Reads an argument that is a plain value: {@code null}, a boolean, a number, a string, or an array or plain object of plain values. An
-     * array becomes a new {@link java.util.List}, a plain object a new {@link java.util.Map} of its own properties in their order, a number a
-     * {@link Double} ({@code -0} and {@code NaN} included) and {@code null} {@code null}. Reading runs no script code.
+     * Reads an argument that is a plain value by the value rule of {@link ScriptMachine}: {@code undefined} as a whole value, {@code null}, a
+     * boolean, a number, a string, or an array or plain object of plain values other than {@code undefined}. {@code undefined} becomes
+     * {@code null}, {@code null} {@link ScriptNull#INSTANCE}, a number an {@link Integer} or a {@link Double}, an array a new
+     * {@link java.util.List} and a plain object a new {@link java.util.Map} of its own properties in their order. Reading runs no script code.
      *
      * @param index the argument index
-     * @return the value
-     * @throws ScriptException if the argument is no plain value: it is or holds {@code undefined}, another type, a hole or itself, or nests too deep
+     * @return the value, {@code null} for {@code undefined}
+     * @throws ScriptException if the argument is no plain value: it is or holds another type, a hole or itself, holds {@code undefined}, or nests too deep
      */
-    public @Nullable Object getValue(int index) throws ScriptException {
+    public @Nullable Object getPlainValue(int index) throws ScriptException {
         return this.machine.readPlainValue(this.readArgument(index), Exceptions.format("{0}: argument {1}", this.functionName, index));
     }
 
     /**
-     * Finds the stack of an argument that a script threw and that is no object, which has no stack of its own: the machine records the stack
-     * of the last such value a script threw.
+     * Finds the stack of an argument that a script threw and that is no object, such as a thrown string, which has no stack of its own: the
+     * machine records the stack of the last such value a script threw.
      *
      * @param index the argument index
      * @return the stack, or {@code null} if the argument is an object or not the last thrown value that is no object

@@ -26,7 +26,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Predicate;
 
 /**
- * Debugs the scripts of a debuggable machine ({@link ScriptMachine#getDebugger()}): breakpoints on lines of script files, steps, pauses at
+ * Debugs the scripts of a debuggable machine ({@link ScriptMachine#findDebugger()}): breakpoints on lines of script files, steps, pauses at
  * {@code debugger} statements, at thrown errors and on request, and the frames, scopes, properties and evaluations of the paused code.
  * <p>
  * Positions: the code pauses when it starts to run a new line of a function, or the same line again after a jump back, and a breakpoint, a
@@ -709,17 +709,21 @@ public final class ScriptDebugger {
     }
 
     /**
-     * Reads a value as a plain value ({@link ScriptCall#getValue}).
+     * Reads a value as a plain value by the value rule of {@link ScriptMachine} ({@link ScriptCall#getPlainValue}).
      *
      * @param value the value
-     * @return the plain value
+     * @return the plain value, {@code null} for {@code undefined}
      * @throws ScriptException          if the value is no plain value (a {@code TypeError}) or the memory runs out
      * @throws IllegalArgumentException if the value is released
      * @throws IllegalStateException    if the machine is closed
      */
     public @Nullable Object getPlainValue(@NotNull ScriptDebugValue value) throws ScriptException {
-        if (!value.isObject()) {
-            return value.getPrimitive();
+        if (value.getOwner() == null) {
+            if (value.getType() == ScriptDebugValue.Type.NULL) {
+                return ScriptNull.INSTANCE;
+            }
+
+            return value.getPrimitive() instanceof Double number ? ScriptPlainValueUtils.toHostNumber(number) : value.getPrimitive();
         }
 
         return this.run(() -> {
@@ -1386,6 +1390,7 @@ public final class ScriptDebugger {
 
         ScriptDebugValue.Type type = findType(description.get(TYPE_KEY));
         ScriptDebugValue.Subtype subtype = ScriptDebugValue.Subtype.findSubtype(readText(description, SUBTYPE_KEY));
+        Object primitive = description.get(VALUE_KEY) instanceof Number number ? (Object) number.doubleValue() : description.get(VALUE_KEY);
         boolean held = type == ScriptDebugValue.Type.OBJECT || type == ScriptDebugValue.Type.FUNCTION || type == ScriptDebugValue.Type.SYMBOL ||
                        type == ScriptDebugValue.Type.BIG_INT;
 
@@ -1394,7 +1399,7 @@ public final class ScriptDebugger {
         }
 
         ScriptDebugValue created = new ScriptDebugValue(
-                type, description.get(VALUE_KEY), readText(description, DESCRIPTION_KEY),
+                type, primitive, readText(description, DESCRIPTION_KEY),
                 readText(description, CLASS_NAME_KEY), subtype, readText(description, NAME_KEY),
                 readNumber(description, LENGTH_KEY, ScriptDebugValue.NO_LENGTH),
                 held ? this : null, this.epoch, held ? value : ScriptValueUtils.UNDEFINED

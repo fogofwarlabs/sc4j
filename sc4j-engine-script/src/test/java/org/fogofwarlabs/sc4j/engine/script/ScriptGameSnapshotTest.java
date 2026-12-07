@@ -24,6 +24,7 @@ import java.util.List;
  * runs every later step as the captured game did; a rollback of the captured game does the same, and a machine of the other QuickJS build
  * refuses the captured state.
  */
+@RequiresWasmtime
 final class ScriptGameSnapshotTest {
     private static final long SEED = 0x5C4A_2026_1206_00B8L;
 
@@ -93,7 +94,7 @@ final class ScriptGameSnapshotTest {
             this.total        = 0;
 
             try {
-                machine.defineFunction("beaconPower", 1, call -> call.getHandle(0, this.handles).power);
+                machine.defineFunction("beaconPower", 1, call -> call.getObject(0, this.handles).power);
                 machine.evaluate("beacons.js", BEACON_SCRIPT);
 
                 for (int index = 0; index < BEACON_COUNT; index++) {

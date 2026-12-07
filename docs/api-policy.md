@@ -2,7 +2,7 @@
 
 **English** | [한국어](api-policy.ko.md)
 
-What the engine API is, how its version changes and what stays compatible. Summary for mod authors: [mod author guide, chapter 16](mod-guide.md#16-api-and-versions).
+What the engine API is, how its version changes and what stays compatible. Summary for mod authors: [mod author guide, chapter 17](mod-guide.md#17-api-and-versions).
 
 ## 1. What the API is
 
@@ -83,6 +83,8 @@ The SC4J version is 0.x (engine API version `0.MINOR`). At 0.x nothing is stable
 ## 4. Determinism, replays and saves
 
 A change of simulation results breaks lockstep games and replays even without an API change, so it raises at least the minor version. The session identity (`SessionIdentity`, of a mod run `ModIdentity`) carries the engine API version, so peers of different engine versions refuse each other in a lobby and a room. Engine replays (`.sc4r`, magic `SC4R`) and saves (magic `SC4S`) load only with an equal identity: engine API version, mod id, mod version and content. Replays and saves are not compatible across engine versions.
+
+The script host (`sc4j-engine-script`) is part of the simulation: the steps, fuel, memory and state hash of a script machine depend on its QuickJS build (`quickjs.wasm` and `quickjs-debug.wasm`: the QuickJS sources, `quickjs-ng.patch`, `sc4j-host.c`, the wasi-sdk version and the compiler and linker options) and on the wasmtime version (50.0.3), which is pinned and part of the contract. A change of either raises at least the minor version.
 
 ## 5. Wire and file formats
 

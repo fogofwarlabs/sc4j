@@ -84,9 +84,9 @@ jobs:
       - name: Test the engine
         run: |
           if [ "$RUNNER_OS" = Linux ]; then
-            xvfb-run --auto-servernum ./gradlew test :sc4j-engine-script:precompiledTest -Psc4j.render.smoke=false
+            xvfb-run --auto-servernum ./gradlew test :sc4j-engine-script:wasmtimeTest :sc4j-engine-script:precompiledTest -Psc4j.render.smoke=false
           else
-            ./gradlew test :sc4j-engine-script:precompiledTest -Psc4j.render.smoke=false
+            ./gradlew test :sc4j-engine-script:wasmtimeTest :sc4j-engine-script:precompiledTest -Psc4j.render.smoke=false
           fi
 
       - name: Upload the reports

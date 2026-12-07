@@ -219,6 +219,7 @@ def runtimeNatives = files({
 })
 def runFolder = layout.buildDirectory.dir('sc4j-run')
 def nativeFolder = runFolder.get().dir('natives').asFile.absolutePath
+def scriptNativeFolder = runFolder.get().dir('script-natives').asFile.absolutePath
 def prepareRun = tasks.register('prepareRun', Sync) {
     description = 'Stages the native libraries of the engine runtime for run.'
     from({ runtimeNatives.collect { archive -> zipTree(archive) } }) {
@@ -231,11 +232,55 @@ def prepareRun = tasks.register('prepareRun', Sync) {
     duplicatesStrategy = DuplicatesStrategy.FAIL
 }
 
+// The script host natives of the engine for this platform: the wasmtime library and the precompiled QuickJS build, the variant of the engine
+// module sc4j-engine-script with the usage sc4j-script-natives and the operating system family and architecture of this machine. A platform
+// without them stages nothing.
+def scriptNatives = configurations.dependencyScope('sc4jScriptNatives')
+dependencies.add('sc4jScriptNatives', engineModule('sc4j-engine-script'))
+def scriptNativesFiles = configurations.resolvable('sc4jScriptNativesFiles') {
+    extendsFrom(scriptNatives.get())
+    transitive = false
+    attributes { AttributeContainer attributes ->
+        def operatingSystem = System.getProperty('os.name').toLowerCase(Locale.ROOT)
+        def arm = System.getProperty('os.arch').toLowerCase(Locale.ROOT) in ['aarch64', 'arm64']
+        def family = operatingSystem.contains('windows') ? OperatingSystemFamily.WINDOWS
+                                                         : operatingSystem.contains('mac') ? OperatingSystemFamily.MACOS : OperatingSystemFamily.LINUX
+        attributes.attribute(Usage.USAGE_ATTRIBUTE, objects.named(Usage, 'sc4j-script-natives'))
+        attributes.attribute(Category.CATEGORY_ATTRIBUTE, objects.named(Category, Category.LIBRARY))
+        attributes.attribute(OperatingSystemFamily.OPERATING_SYSTEM_ATTRIBUTE, objects.named(OperatingSystemFamily, family))
+        attributes.attribute(MachineArchitecture.ARCHITECTURE_ATTRIBUTE,
+                             objects.named(MachineArchitecture, arm ? MachineArchitecture.ARM64 : MachineArchitecture.X86_64))
+    }
+}
+def scriptNativesArchives = scriptNativesFiles.map { configuration ->
+    configuration.incoming.artifactView { view -> view.lenient = true }.files
+}
+def prepareScriptNatives = tasks.register('prepareScriptNatives', Sync) {
+    description = 'Stages the script host natives of the engine for run and test.'
+    // The archives as input also carry the task that builds them when the engine is a project of the build.
+    inputs.files(scriptNativesArchives).withPropertyName('scriptNativesArchives')
+    from({ scriptNativesArchives.get().collect { archive -> zipTree(archive) } }) {
+        include '**/*.dll', '**/*.so', '**/*.dylib', '**/*.cwasm'
+        exclude 'META-INF/**'
+        eachFile { details -> details.path = details.name }
+        includeEmptyDirs = false
+    }
+    into scriptNativeFolder
+    duplicatesStrategy = DuplicatesStrategy.FAIL
+}
+
+// The tests of the mod run scripts on the staged script host natives.
+tasks.withType(Test).configureEach {
+    dependsOn prepareScriptNatives
+    jvmArgs '--enable-native-access=ALL-UNNAMED'
+    systemProperty 'org.fogofwarlabs.sc4j.wasmtime.librarypath', scriptNativeFolder
+}
+
 // Runs the mod jar in the runtime with the user data of the install, or of build/sc4j-run when no install is set.
 tasks.register('run', JavaExec) {
     description = 'Runs the mod jar in the engine runtime (--args passes runtime options, --debug-jvm waits for a debugger).'
     group = 'sc4j'
-    dependsOn jar, prepareRun
+    dependsOn jar, prepareRun, prepareScriptNatives
     classpath = files(runtimeClasspath)
     mainClass = 'org.fogofwarlabs.sc4j.runtime.RuntimeMain'
     def jarFile = jar.flatMap { task -> task.archiveFile }
@@ -255,6 +300,7 @@ tasks.register('run', JavaExec) {
     systemProperty 'org.bytedeco.javacpp.pathsFirst', 'true'
     systemProperty 'org.bytedeco.javacpp.cacheLibraries', 'false'
     systemProperty 'org.fogofwarlabs.llama.librarypath', nativeFolder
+    systemProperty 'org.fogofwarlabs.sc4j.wasmtime.librarypath', scriptNativeFolder
     // The options of --args follow the mod and the install, so that mod arguments after "--" stay last.
     doFirst {
         args = ['--mod', jarFile.get().asFile.absolutePath, '--install', install.get().asFile.absolutePath] + args

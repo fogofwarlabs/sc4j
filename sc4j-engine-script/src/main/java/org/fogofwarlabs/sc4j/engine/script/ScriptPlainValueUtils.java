@@ -17,7 +17,9 @@ import java.util.Map;
 
 /**
  * Encodes and decodes the buffers of plain values between host and script: {@code null}, booleans, numbers, strings, arrays and plain
- * objects. A value is a tag byte, then nothing for {@code null}, {@code false} and {@code true}, 4 bytes for an {@code int}, 8 bytes for a
+ * objects, by the value rule of {@link ScriptMachine}: {@code null} is {@link ScriptNull#INSTANCE}, a number an {@link Integer} when it is
+ * integral in the range of an {@code int} and not {@code -0}, else a {@link Double}; {@code undefined} (a Java {@code null}) is no plain value
+ * inside an array or object. A value is a tag byte, then nothing for {@code null}, {@code false} and {@code true}, 4 bytes for an {@code int}, 8 bytes for a
  * {@code double}, the UTF-8 length as 4 bytes and the UTF-8 bytes for a string, the element count as 4 bytes and the elements for an array,
  * and the property count as 4 bytes and per property its key (as a string without its tag) and its value for an object; every number is
  * little-endian. Arrays and objects nest at most {@value #MAXIMUM_DEPTH} levels.
@@ -132,15 +134,15 @@ final class ScriptPlainValueUtils {
 
 
     /**
-     * Encodes a host value: {@code null}, a {@link Boolean}, an {@link Integer}, {@link Short}, {@link Byte}, {@link Long}, {@link Double}
-     * or {@link Float}, a {@link String}, a {@link List} or an {@code int[]} or {@code double[]} as an array, and a {@link Map} with
-     * {@link String} keys as a plain object in its iteration order.
+     * Encodes a host value: {@link ScriptNull#INSTANCE}, a {@link Boolean}, an {@link Integer}, {@link Short}, {@link Byte}, {@link Long},
+     * {@link Double} or {@link Float}, a {@link String}, a {@link List} or an {@code int[]} or {@code double[]} as an array, and a {@link Map}
+     * with {@link String} keys as a plain object in its iteration order.
      *
      * @param value the value
      * @return the bytes of the plain value
-     * @throws IllegalArgumentException if the value is or holds another type or a map key that is no string, contains itself or nests too deep
+     * @throws IllegalArgumentException if the value is or holds {@code null}, another type or a map key that is no string, contains itself or nests too deep
      */
-    static byte @NotNull [] encode(@Nullable Object value) {
+    static byte @NotNull [] encode(@NotNull Object value) {
         ByteArrayOutputStream output = new ByteArrayOutputStream();
 
         writeValue(output, value, new IdentityHashMap<>());
@@ -149,8 +151,9 @@ final class ScriptPlainValueUtils {
     }
 
     /**
-     * Decodes the buffer of a plain value that the build wrote: an array becomes a new {@link ArrayList}, an object a new
-     * {@link LinkedHashMap} in its property order and every number a {@link Double}.
+     * Decodes the buffer of a plain value that the build wrote: {@code null} becomes {@link ScriptNull#INSTANCE}, a number an {@link Integer}
+     * or a {@link Double} ({@link #toHostNumber}), an array a new {@link ArrayList} and an object a new {@link LinkedHashMap} in its property
+     * order.
      *
      * @param data    the linear memory
      * @param address the address of the buffer
@@ -158,7 +161,7 @@ final class ScriptPlainValueUtils {
      * @return the value
      * @throws IllegalStateException if the buffer is not one plain value
      */
-    static @Nullable Object decode(@NotNull MemorySegment data, long address, long size) {
+    static @NotNull Object decode(@NotNull MemorySegment data, long address, long size) {
         Reader reader = new Reader(data, address, size);
         Object value = readValue(reader, 0);
 
@@ -167,6 +170,21 @@ final class ScriptPlainValueUtils {
         }
 
         return value;
+    }
+
+    /**
+     * Converts a script number to its host value: an {@link Integer} when it is integral in the range of an {@code int} and not {@code -0},
+     * else a {@link Double}.
+     *
+     * @param number the number
+     * @return the host value
+     */
+    static @NotNull Object toHostNumber(double number) {
+        if (number == (int) number && (number != 0 || Double.doubleToRawLongBits(number) == 0)) {
+            return (int) number;
+        }
+
+        return number;
     }
 
     /**
@@ -187,7 +205,8 @@ final class ScriptPlainValueUtils {
 
     private static void writeValue(@NotNull ByteArrayOutputStream output, @Nullable Object value, @NotNull Map<Object, Boolean> containers) {
         switch (value) {
-            case null -> output.write(NULL_TAG);
+            case null -> throw Exceptions.newIllegalArgumentException("Scripts cannot take undefined (a Java null) in an array or object");
+            case ScriptNull ignored -> output.write(NULL_TAG);
             case Boolean flag -> output.write(flag ? TRUE_TAG : FALSE_TAG);
             case Integer number -> writeInt(output, number);
             case Short number -> writeInt(output, number);
@@ -289,15 +308,15 @@ final class ScriptPlainValueUtils {
         }
     }
 
-    private static @Nullable Object readValue(@NotNull Reader reader, int depth) {
+    private static @NotNull Object readValue(@NotNull Reader reader, int depth) {
         int tag = reader.readByte();
 
         return switch (tag) {
-            case NULL_TAG -> null;
+            case NULL_TAG -> ScriptNull.INSTANCE;
             case FALSE_TAG -> Boolean.FALSE;
             case TRUE_TAG -> Boolean.TRUE;
-            case INT_TAG -> (double) reader.readInt();
-            case DOUBLE_TAG -> Double.longBitsToDouble(reader.readLong());
+            case INT_TAG -> reader.readInt();
+            case DOUBLE_TAG -> toHostNumber(Double.longBitsToDouble(reader.readLong()));
             case STRING_TAG -> reader.readString();
             case ARRAY_TAG -> readArray(reader, depth);
             case OBJECT_TAG -> readObject(reader, depth);
@@ -305,7 +324,7 @@ final class ScriptPlainValueUtils {
         };
     }
 
-    private static @NotNull List<@Nullable Object> readArray(@NotNull Reader reader, int depth) {
+    private static @NotNull List<@NotNull Object> readArray(@NotNull Reader reader, int depth) {
         checkReadDepth(depth);
 
         int count = reader.readCount();
@@ -318,7 +337,7 @@ final class ScriptPlainValueUtils {
         return elements;
     }
 
-    private static @NotNull Map<@NotNull String, @Nullable Object> readObject(@NotNull Reader reader, int depth) {
+    private static @NotNull Map<@NotNull String, @NotNull Object> readObject(@NotNull Reader reader, int depth) {
         checkReadDepth(depth);
 
         int count = reader.readCount();

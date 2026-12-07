@@ -207,7 +207,7 @@ jar 루트의 `sc4j-mod.json`([데모](../mods/demo/src/main/resources/sc4j-mod.
 | `settings` | 아니요 | 실행 전 설정(아래) |
 | `engineDefaults` | 아니요 | 모드가 정하는 엔진 설정의 기본값: `{"gameFrameLimit": 300, "menuFrameLimit": 100, "musicVolume": 70}`. 키는 엔진 설정이고 값은 그 설정의 검사를 통과해야 합니다. 플레이어가 저장한 값이 없는 동안 런처의 양식과 실행이 이 값을 씁니다(`ModManifest.getEngineSettings()`) |
 | `engineSettings` | 아니요 | 런처 양식이 모드 설정 뒤에 나열한 순서로 보여 주는 엔진 설정: `["musicVolume", "uiScale"]`. 키는 엔진 설정이고 한 번만 나열합니다. 기본은 없음입니다. 실행과 게임 내 양식은 모든 엔진 설정을 유지합니다(`ModManifest.getLauncherSettings()`) |
-| `tools` | 아니요 | 명령줄 도구: `[{"id": "check", "description": {"en": "Checks the data."}}]`. `id`는 모드 id와 같은 형식이고 모드 안에서 겹치지 않으며, `description`은 `name`처럼 언어별입니다. 모드는 도구마다 그 id로 코드를 등록합니다(`ModRegistration.registerTool`, 15장) |
+| `tools` | 아니요 | 명령줄 도구: `[{"id": "check", "description": {"en": "Checks the data."}}]`. `id`는 모드 id와 같은 형식이고 모드 안에서 겹치지 않으며, `description`은 `name`처럼 언어별입니다. 모드는 도구마다 그 id로 코드를 등록합니다(`ModRegistration.registerTool`, 16장) |
 | `folders` | 아니요 | 모드 화면에서 열 수 있는 저장 폴더, 나열 순서대로: `[{"id": "maps", "path": "maps", "label": {"en": "Open maps folder", "ko": "맵 폴더 열기"}}]`. `id`는 설정 키와 같은 형식이고 모드 안에서 겹치지 않으며, `path`는 `userdata/mods/<id>/` 기준의 `/` 상대 경로(절대 경로, 드라이브, `..`, 빈 경로 불가), `label`은 `name`처럼 언어별입니다. 없는 폴더는 열 때 만듭니다 |
 
 모드 플러그인이 jar의 매니페스트에 `version`과 `engine`을 씁니다. 소스 매니페스트에 둘 중 하나가 있거나, 플러그인 엔진이 읽는 `format`이 없으면 빌드가 실패합니다.
@@ -239,13 +239,13 @@ jar 루트의 `sc4j-mod.json`([데모](../mods/demo/src/main/resources/sc4j-mod.
 | `getGameDefinition()` | 게임 정의(6장) | `DemoRules.define` |
 | `getContent()` | 콘텐츠 레지스트리(5장) | `DemoContent.register` |
 | `registerResourceProvider` | 클라이언트 리소스 | 팩 |
-| `registerReplayFormat`, `registerSaveFormat` | 13장 | 엔진 형식 |
+| `registerReplayFormat`, `registerSaveFormat` | 14장 | 엔진 형식 |
 | `registerGames` | 엔진 기본 태스크가 쓰는 모드의 게임(9장) | `DemoModGames` |
 | `registerPlaybackGames` | `play-replay`가 쓰는 모드 리플레이의 게임만(9장) | - |
 | `registerHeadlessTask` | 모드 자체의 `--task`(9장) | `DemoNetworkTask` |
 | `registerClient` | 클라이언트의 첫 화면(10장) | `MainMenuScene` |
 | `registerOptions` | 게임 내 옵션(3장) | `DemoOptions.SCHEMA` |
-| `registerTool` | 매니페스트 도구의 코드(15장) | `maps` 도구 |
+| `registerTool` | 매니페스트 도구의 코드(16장) | `maps` 도구 |
 | `addIdentityData` | 정체성 데이터 | - |
 
 ## 5. 콘텐츠: 표준 데이터 팩
@@ -375,7 +375,7 @@ plugins {
 
 목록 리더 `sc4j-catalog`는 공개된 정보를 읽습니다. SC4J 릴리즈(`ReleaseCheck`, `catalog.github`, 태그는 `sc4j-base`의 `SemanticVersion`으로 읽음)와 모드 목록(`catalog.mods`)입니다. `ReleaseCheck.read(new ReleaseClient(ReleaseClient.GITHUB_API), ReleaseCheck.DEFAULT_REPOSITORY, Sc4jVersion.CURRENT)`은 네트워크로 최신 SC4J 릴리즈를 읽으므로 프레임 스레드 밖에서 호출합니다.
 
-태스크는 그룹 `sc4j`에 있고, `tasks.named('jar') { from(...) }`로 파일을 더 넣습니다. 실행에 필요한 라이브러리는 런타임의 `lib/`에 없으면(LWJGL, FFmpeg 등은 있음) jar에 넣으며, 먼저 라이선스를 확인합니다(17장).
+태스크는 그룹 `sc4j`에 있고, `tasks.named('jar') { from(...) }`로 파일을 더 넣습니다. 실행에 필요한 라이브러리는 런타임의 `lib/`에 없으면(LWJGL, FFmpeg 등은 있음) jar에 넣으며, 먼저 라이선스를 확인합니다(18장).
 
 ### 7.2 이 저장소 안의 모드
 
@@ -474,7 +474,7 @@ for (String file : List.of("maps/first-field.json")) {
 - 렌더러가 직접 그릴 때는 `GraphicsDevice`를 씁니다: `createTexture`(`TextureFormat`, `TextureSampling`), `createTextureArray`, `createTextureBuffer`, `createRenderTarget`(번호별 색 타깃), `createShaderProgram`(`GraphicsCapabilities.getShaderLanguages()`의 언어로 쓴 `ShaderSource`, 예: `ShaderLanguage.GLSL_330`. 타입이 있는 유니폼 `getIntUniform`, `getFloatUniform`, `getVector2Uniform`, `getVector4Uniform`), `createVertexBuffer`(`VertexLayout`), 그다음 `beginPass(target)`: 뷰포트, 시저, `BlendMode`, `ColorMask`, `clear`, `setProgram`, `setTexture`, `draw`, `copyToTexture`, `end`. 로더 스레드는 `createSharedContext()`로 올립니다. OpenGL 호출은 필요 없습니다.
 - `HostWindow.setVsync(VsyncMode)`, `setWindowedSize`, `present()`(셸은 `ClientDisplay`로 호출). 오디오 스트림은 `StreamVoice`에서 재생되고, `MusicPlayer.fadeOut`은 `update`로 진행됩니다. `MusicPlayer.setVolumeSource(volume)`는 플레이어가 `VolumeSource`(예: 실행 옵션의 `SettingVolume`)를 따르게 하며, 더킹과 페이드는 곱해지고 무음 볼륨은 트랙을 멈춥니다(모드는 플레이어 뒤에 추가한 리스너로 볼륨이 올라가는 것을 듣고 트랙을 다시 시작합니다).
 
-**화면 밖 테스트**: `TestModHost`로 모드를 띄우고(18장), `host.getRun()`으로 무음 오디오 장치와 `ImageCanvas` 위의 `SceneClient`(헤드리스 플랫폼)를 만들어 `host.findClient()`로 시작하고, `client.handleInput`으로 입력을 보내고 `client.runFrame`을 실행합니다(데모: `DemoClientScenario`). `ImageIO.write(canvas.getImage(), "png", file)`로 그림을 저장합니다.
+**화면 밖 테스트**: `TestModHost`로 모드를 띄우고(19장), `host.getRun()`으로 무음 오디오 장치와 `ImageCanvas` 위의 `SceneClient`(헤드리스 플랫폼)를 만들어 `host.findClient()`로 시작하고, `client.handleInput`으로 입력을 보내고 `client.runFrame`을 실행합니다(데모: `DemoClientScenario`). `ImageIO.write(canvas.getImage(), "png", file)`로 그림을 저장합니다.
 
 ## 11. 컴퓨터 플레이어
 
@@ -509,13 +509,26 @@ for (String file : List.of("maps/first-field.json")) {
 | 틱의 기계 입력 | `MachineInputSource`, `Game.getMachineInputs()` | 제외 | 제외 | 제외, 틱마다 기록해 다시 실행할 때마다 적용 |
 | 틱 사이의 클라이언트 쓰기 | `Game.getLocalActions().run(action)`, `LocalAction` | 제외 | 제외 | 로컬 구역의 기록 위치 |
 
-## 13. 리플레이와 저장 게임
+## 13. 스크립트
+
+`sc4j-engine-script`는 게임 안에서 JavaScript를 실행합니다. WebAssembly로 빌드한 QuickJS를 wasmtime이 실행합니다. `sc4j-engine`을 통해 모드 API에 들어 있습니다. 스크립트 머신은 게임을 모르며, 모드가 스크립트에 호스트 함수와 호스트 객체를 줍니다.
+
+- **런타임**: `ScriptRuntime.open()`은 시스템 속성 `org.fogofwarlabs.sc4j.wasmtime.librarypath`가 가리키는 폴더에서 wasmtime 라이브러리와 미리 컴파일한 QuickJS 빌드를 로드합니다. 설치본에서는 시작 스크립트가 정하는 `lib/natives`이고, 모드 플러그인이 `run`과 모드 테스트용으로 준비하고 정하는 `build/sc4j-run/script-natives`입니다. 열 때 라이브러리와 빌드를 로드하므로, 모드는 `load`에서 런타임 하나를 열어 실행 내내 두고, 만든 머신을 모두 닫은 뒤 `close`에서 닫습니다. 도구와 테스트도 작업 앞뒤로 같게 합니다. 한 런타임의 머신은 컴파일한 코드를 함께 쓰며, 런타임은 스레드에 안전합니다.
+- **머신**: `runtime.createMachine(new ScriptMachineSettings.Builder(seed).build())`가 `ScriptMachine`을 만듭니다. 머신은 무겁습니다. 스택 304 MiB의 스레드(Windows는 시작할 때 확정)와, 스크립트 힙과 함께 메모리가 커지는 store 두 개를 가집니다. 머신은 게임 하나나 격리된 모드 하나마다 만들고, 유닛이나 플레이어마다 만들지 않습니다. 설정: 메모리 한도(`setMemoryLimit`, 기본 64 MiB, 최대 192 MiB), `Date`의 시계(`setClock`, 게임의 틱처럼 게임에서 얻은 `ScriptClock`. 컴퓨터 시계는 쓰지 않음), `Math.random()`의 난수 생성기(`setRandom`), 호출마다의 복구 지점(`setRecoveryPointPerCall`), 디버그 빌드(`setDebuggable`). 한 게임의 피어처럼 결과가 같아야 하는 머신은 같은 설정을 씁니다.
+- **호출**: `evaluate(fileName, source)`는 전역 코드를, `call(name, arguments...)`는 전역 함수를 실행합니다. `defineFunction(name, argumentCount, call -> ...)`는 스크립트에 호스트 함수를 주며, 호스트 함수는 `ScriptCall`에서 인수를 읽습니다(`getInt`, `getDouble`, `getBoolean`, `getString`, `getPlainValue`, `getObject`). 모든 호출은 머신의 스레드에서 실행되고 호출한 쪽은 기다립니다. 호스트 함수는 머신을 다시 호출할 수 있으며, 호출 중에는 다른 무엇도 머신을 호출하지 않습니다. 스크립트 오류는 오류 이름과 스크립트 스택을 가진 `ScriptException`입니다. `checkSyntax(fileName, source)`는 코드를 실행하지 않고 컴파일해 `ScriptSyntaxProblem`(파일 이름, 오류 이름, 메시지, 줄, 열)을 돌려주며, 컴파일되면 `null`입니다.
+- **값**: 양방향으로, 배열과 객체 안에서도 규칙 하나를 따릅니다. Java `null`은 `undefined`(값 전체일 때만, 리스트나 맵 안에서는 안 됨), `ScriptNull.INSTANCE`는 `null`, `Boolean`은 불리언, `String`은 문자열, `List`는 배열, `String` 키의 `Map`은 항목 순서대로의 일반 객체입니다. 숫자는 `int` 범위의 정수이고 `-0`이 아니면 `Integer`로, 아니면 `Double`로 호스트에 옵니다. 호스트는 `Long`(2^53까지 정확), `Short`, `Byte`, `Float`, `int[]`, `double[]`도 넘길 수 있습니다. `evaluate`나 `call`의 결과가 함수, `Map` 객체, getter가 있는 객체처럼 일반 값이 아니면 코드가 실행된 뒤 `TypeError`로 호출이 실패합니다.
+- **핸들**: 스크립트는 Java 참조를 갖지 않습니다. `machine.createHandles(codec)`가 `ScriptHandles<T>` 풀을 만듭니다. 호스트 함수는 스크립트에 `pool.addObject(object)`(양수)를 주고, `call.getObject(index, pool)`로 객체를 다시 찾습니다. 핸들은 슬롯과 그 세대를 가리키므로, 지운 객체의 핸들은 슬롯이 다시 쓰인 뒤 아무것도 찾지 못합니다. 풀은 머신에 속합니다. 머신의 스냅샷과 상태 해시가 슬롯을 담고, 풀의 `ScriptHandleCodec`이 객체를 쓰고 읽습니다.
+- **예산**: `machine.setBudget(ScriptBudget.of(stepLimit, softFuelLimit, hardFuelLimit))`는 바깥에서 온 모든 호출을, 그 안의 호스트 호출과 대기 작업까지 포함해 제한합니다(기본 `ScriptBudget.UNLIMITED`. `withStepLimit`, `withFuelLimits`). 단계 한도에 닿거나 소프트 연료 한도를 다 쓴 호출은 깨끗하게 끝납니다(`ScriptBudgetException`). 하드 연료 한도를 다 쓴 호출은 트랩되며(`ScriptTrapException`), 머신은 복구 지점(`markRecoveryPoint`, 또는 호출마다)으로 돌아가거나, 복원할 때까지 쓸 수 없게 됩니다. 메모리가 모자란 호출은 `ScriptMemoryException`으로 끝납니다. 단계는 QuickJS의 인터럽트 폴링 수로 실행된 코드에만 달려 있고, 연료는 Wasm 명령 수로 힙의 이력에도 달려 있습니다. `getLastCallUsage()`와 `getRunningCallUsage()`가 둘을 호출의 예산과 함께 줍니다(`computeStepShare`, `computeFuelShare`).
+- **상태**: 같은 호출은 같은 설정의 모든 머신에서, 모든 플랫폼에서 같은 결과, 메모리, 연료를 냅니다. 머신은 `SnapshotContributor`이자 `StateHashContributor`입니다. 게임이 머신을 상태에 넣으면 저장, 리플레이 탐색, 롤백이 게임과 함께 머신을 복원합니다. 머신에는 게임의 난수 생성기를 줍니다(`setRandom(random)`). `Math.random()`은 한 번에 두 번 뽑으며, 틱 밖처럼 생성기가 거부하는 뽑기는 호출을 트랩합니다. 생성기가 없으면 머신은 설정의 시드로 시작하는 자기 엔진 `PcgRandom`에서 뽑고, 그 상태를 머신의 상태에 담습니다. 게임 밖에 둔 머신은 `ScriptSnapshot`(`capture(machine)`, `restore(machine)`)으로 상태를 메모리에 담고 복원합니다. QuickJS 빌드나 wasmtime 버전이 바뀌면 시뮬레이션이 바뀝니다([API 정책 4절](api-policy.ko.md#4-결정성-리플레이-저장-게임)).
+- **디버깅**: `setDebuggable(true)` 머신은 QuickJS의 디버그 빌드를 실행하며, 메모리, 연료, 상태 해시가 릴리즈 빌드와 다릅니다. `machine.findDebugger()`가 그 `ScriptDebugger`를 줍니다: 중단점, 단계 실행, 프레임과 스코프와 값(`ScriptDebugValue`)이 있는 일시 정지. 자세한 내용은 그 Javadoc에 있습니다.
+
+## 14. 리플레이와 저장 게임
 
 `EngineReplayFormat`(`.sc4r`, 매직 `SC4R`)은 설정, 저장에서 이어 한 게임의 시작 스냅샷, 모든 커맨드를 기록하고 n 틱마다 상태 해시 체크포인트를 남깁니다(`createRecorder(game, interval)`, 게임의 `Simulation`에 설정). `read`, `restoreStart`, `createInputs`가 재생하며 불일치를 셉니다. `ReplayPlayer`는 클라이언트 없이 재생, 일시정지, 속도 변경, 탐색을 합니다. 스냅샷 간격이 뒤로 탐색할 수 있는지를 정합니다. 앞으로만 가는 재생기(`ReplayPlayer.FORWARD_ONLY`)는 게임이 무엇을 할 수 있든 시뮬레이션을 직접 돌리며 돌린 틱을 모두 기록하고(`Simulation`의 기록기가 모든 틱을 받으므로 라이브 게임도 리플레이를 기록할 수 있음) 앞으로만 탐색하며, 시뮬레이션 하나 위에 만든 스냅샷을 못 만드는 게임(`Game.canSnapshot`)의 재생기도 그렇습니다. 시작 팩토리로 만든 그런 재생기는 재시작으로 뒤로 탐색합니다. 라이브 게임, 헤드리스 실행처럼 앞으로만 재생하는 쪽은 이것을 쓰고, 1 이상의 간격은 스냅샷을 만드는 게임을 `Timeline`으로 재생합니다. 타임라인은 틱을 기록하지 않고 돌리며 간격마다 스냅샷을 만듭니다(`new ReplayPlayer(game, inputs, endTick)`은 `DEFAULT_SNAPSHOT_INTERVAL`로 뒤로 탐색). 끝은 입력이 정할 수 있으며(`ReplayEnd`), 일시정지는 틱을 멈추거나 일시정지된 틱을 계속 돌립니다(`ReplayPlayer.PauseMode`). `EngineSaveFormat`(매직 `SC4S`)은 게임 상태를 저장합니다. 둘 다 같은 정체성에서만 불러옵니다. 자기 형식은 `GameFileFormat`(`engine.file`)을 구현하며, 실행의 `GameFileContext`로 만들어집니다(`registerReplayFormat(context -> ...)`: 정체성, 게임 정의, 모드의 리소스 제공자). 리플레이 형식은 기록(`createRecording(start, checkpointInterval)`, 시뮬레이션의 기록기로 두거나 네트워크 게임에서는 `NetworkGameFactory.createRecorder(start)`가 돌려주는 `GameRecording`. `RecordingStart`는 파일 헤더에 쓸 게임, 세션 멤버의 순서와 이름과 플레이어, 네트워크 세션의 규칙, `StartDataKey`별 게임 자신의 시작 데이터를 담음. 세션 없는 게임은 `RecordingStart.of(game)`, 네트워크 게임은 `NetworkGameStart.createRecordingStart(game)`, 모드 데이터는 `with(key, value)`로 더함. 기록기는 채팅 줄처럼 게임이 실행하지 않는 세션 커맨드도 `Simulation.recordSessionCommand`와 `TickRecorder.recordSessionCommand`로 받고, 네트워크 세션은 멤버가 떠날 때마다 그 효력이 나는 틱에 기록기에 넘김(`DepartureCommandType`, 종류와 이유를 가진 `DepartureCommand`, 멤버의 플레이어와 함께, 관전자는 플레이어 없음). 모드는 첫 리플레이 형식 `ModRun.findRecordingFormat()`으로 기록하고, `ModRun.writeReplay(recording, baseName)`이 기본 이름에 형식의 `getFileExtension()`을 붙여 리플레이 폴더에 씀)과 재생(`readPlayback(contents)`, 설정과 `restoreStart`, `createInputs`, 모드의 재생용 게임 같은 `GameFactory`를 받아 요청받은 간격을 재생기에 넘기는 `createPlayer(games, snapshotInterval)`(`play-replay`는 `ReplayPlayer.FORWARD_ONLY`를 요청)을 가진 `GamePlayback`)도 구현합니다. 기본으로 게임마다 자기 설정(`createSetup()`)에서 만들어 리플레이의 시작으로 가져간 뒤 리플레이의 입력으로 끝 틱까지 재생합니다. 재생을 스스로 이끄는 게임은 `createStart(games)`를 재정의해 시뮬레이션에 자기 틱 리스너를 추가한 뒤 준비 틱을 돌리고(그래서 리스너가 준비 틱도 들음, `TickListener.onSetupTick`. 돌려준 시뮬레이션에 추가한 리스너는 준비 틱을 듣지 못함), 그 시뮬레이션과 끝도 정하는 입력으로 `ReplayStart`를 돌려주며 `restoreStart`도 `createInputs`도 필요 없습니다. 재생 하나가 게임 여럿을 재생합니다. 스냅샷을 못 만드는 게임의 뒤로 탐색은 설정에서 새 게임으로 재생을 다시 시작해 목표까지 앞으로 돌립니다. `ReplayPlayer.Listener`가 재시작(`onRestarted`, 화면을 새 게임으로 옮기고 팩토리가 새 시작으로 만든 호스트 자신의 런타임으로 바꿈)과 탐색의 모든 틱(`onSeekProgress`)을 듣고, 스냅샷을 만드는 게임은 계속 스냅샷으로 탐색합니다. 입력을 읽는 열린 스트림처럼 게임이 시뮬레이션 밖의 자원을 쥐는 시작은 그것을 놓는 동작을 가집니다(`new ReplayStart(simulation, inputs, end, closeAction)`): 재생기는 리스너가 재시작을 들은 뒤 재시작이 바꾼 시작을 닫고, 소유자가 재생기를 닫을 때 마지막 시작을 닫습니다(`ReplayPlayer.close()`, 엔진의 리플레이 작업과 리플레이 씬이 그렇게 함). 재생기의 타임라인은 스냅샷을 최대 `ReplayPlayer.DEFAULT_SNAPSHOT_BYTE_LIMIT`(256MiB)까지 둡니다(`Timeline.setSnapshotByteLimit`, `TimelineCosts.getSnapshotBytes`). 이를 넘으면 오래된 스냅샷을 솎아 내되 시작 스냅샷과 가장 새 스냅샷은 남기므로, 먼 과거로 뒤로 탐색하면 그 이전의 가장 가까운 남은 스냅샷을 복원해 거기서부터 앞으로 돌립니다. 실패한 틱이나 그 이전으로 탐색하면 실패가 풀리고(`Simulation.isFailed`, 실패한 틱이나 그 이전으로의 복원 또는 재시작) 거기서부터 재생을 이어 가며, 같은 입력은 같은 틱에서 다시 실패합니다. 뒤로 탐색 방식(`setSeekBackMode`, `ReplayPlayer.SeekBackMode`)이 일시정지된 채로 돈 틱을 정합니다: `REPEAT_HELD_TICKS`(기본값)는 그 틱을 다시 일시정지된 채로 돌리고, `DROP_HELD_TICKS`는 그 틱을 버려 새 진행이 리플레이에 기록된 틱만 돌게 합니다. 재시작은 새 진행을 시작하고, 스냅샷을 만드는 게임은 목표와 첫 일시정지 틱 중 앞선 것 이전에서 복원해 그 뒤의 진행을 버립니다. `ReplayPlayer.seek`은 탐색을 바로 끝내고, `requestSeek`은 복원(목표 이전의 가장 가까운 스냅샷, `Timeline.findSnapshotTick`)이나 재시작만 바로 한 뒤 다음 업데이트들에서 업데이트마다 탐색 예산(`setSeekBudget`, `DEFAULT_SEEK_BUDGET` 50ms, 최소 한 틱)만큼 틱을 돌리므로 클라이언트가 멈추지 않습니다(`isSeeking`, `getSeekTarget`, `cancelSeek`). 탐색은 자기가 돌리는 틱을 보여 주지 않습니다: 그 틱 동안 시뮬레이션의 효과 기록을 끄고(`TickEffects.setPresenting`) 끝나면 전 상태로 되돌리므로, 클라이언트에 탐색의 소리가 한꺼번에 나지 않고 목표 뒤의 틱은 효과를 다시 재생합니다. 재시작도 아무것도 보여 주지 않습니다: 새 시뮬레이션의 기록은 이전 기록의 상태를 이어받고, 리스너가 재시작을 들을 때까지 큐에 든 효과는 새 게임의 준비 틱 효과를 포함해 재생되지 않고 버려집니다(`TickEffects.dropQueued()`). `ReplayPlayer.update(elapsed, tickGate)`는 요청된 탐색의 틱을 포함해 틱마다 먼저 게이트(`BooleanSupplier`)에 묻고 거절한 첫 틱에서 멈추므로, 호스트는 자기 예산 안에서 일시정지된 틱을 갱신으로 돌립니다. 일시정지와 탐색은 틱 사이마다 다시 확인하므로 재개하면 그 갱신의 일시정지된 틱이 멈춥니다. 파일은 저장 폴더(`replays/`, `saves/`)에 두며, `GameFileListScene`이 목록을 보여 줍니다.
 
 저장 게임, 리플레이 탐색, 타임라인 복원은 상태 스냅샷(`StateSnapshot`)에서 게임을 다시 읽습니다. 모드 게임에서 틱 사이에 상태를 가진 부분은 모두 `StateHashContributor`와 함께 `SnapshotContributor`를 구현합니다. 값을 정해진 순서로 `StateSnapshotWriter`로 쓰고(`writeInt`, `writeLong`, `writeBoolean`, 배열 `writeInts`, `writeLongs`, `writeShorts`, `writeBooleans`, `writeBytes`, 참조 `writeType`, `writePlayer`) 같은 순서로 `StateSnapshotReader`로 다시 읽습니다. 어떤 게임에서 스냅샷 형식 없이 상태를 가지는 부분은 그 게임에서 `canSnapshot()`이 `false`를 돌려줍니다. `Game.canSnapshot()`은 모든 시스템에 묻고, 여러 부분으로 된 부분은 `SnapshotContributor.isSnapshotReady(part)`로 자기 부분들에 묻습니다(`SnapshotContributor`가 아니면서 상태를 해시에 섞는 부분도 못 함). 스냅샷을 못 만드는 게임은 모든 캡처와 복원이 거부하므로 앞으로만 돌아갑니다. 배열은 같은 길이인 그 부분의 배열로 읽거나(`readInts`, `readLongs`, `readShorts`, `readBooleans`, `readBytes`) 스냅샷이 길이를 정하는 새 배열로 읽습니다(`readIntArray`, `readByteArray`). 읽기는 그 길이를 아직 읽지 않은 바이트 수와 비교하므로, 깨진 길이는 배열을 만들기 전에 `IOException`으로 실패합니다. 스냅샷이 크기를 정하는 다른 타입의 목록이나 배열은 그 크기를 `readCount(minimumItemSize)`(항목 하나가 차지하는 가장 적은 바이트 수)로 읽은 뒤에 그 크기의 무언가를 만듭니다(엔진 값 코덱 `SplashProfile.CODEC`, `LevelCost.CODEC`, `WeaponMount.LIST_CODEC`, `TargetFilter.CODEC`이 그렇게 함). 게임에 없을 수도 있는 부분(맵이나 설정에 따라 있는 부분)은 값 앞에 있는지를 쓰고(`if (writer.writePresence(part)) { part.writeSnapshot(writer); }`) `if (reader.readPresence(part, "part name")) { part.readSnapshot(reader); }`로 읽습니다. 게임에 없는 부분을 스냅샷이 가졌거나 그 반대이면 읽기는 그 부분의 이름을 담은 `IOException`으로 거부합니다. 스냅샷이 있는지를 정하는 값(값의 선택 필드 등)도 `writePresence`로 쓰고 `readBoolean()`으로 읽습니다. 스냅샷은 공유 값 뒤에 로컬 구역을 가집니다: 로컬이 아닌 풀의 복원되는 로컬 열, `LocalSnapshotContributor`인 시스템, 로컬 동작 기록의 위치이며(`Game.writeLocalSnapshot`), 어떤 상태 해시도 로컬 구역을 덮지 않습니다. `StateSnapshotBuffer.capture(game, hashed)`는 두 부분을 모두 캡처하고 `restore(game, checked)`는 두 부분을 모두 읽으며, `restoreShared(game, checked)`는 공유 부분만 읽어 이 기계의 로컬 상태를 그대로 두고 나머지를 다시 만듭니다(`LocalStateRebuilder`). 다른 기계로 가는 스냅샷은 로컬 구역을 빼고(`StateSnapshot.withoutLocalSection()`) `StateSnapshot.restoreShared(game)`로 복원합니다. 이어서 한 게임의 엔진 리플레이 시작 스냅샷이 그렇고, 저장 게임은 로컬 구역을 유지합니다. 전송 형식(`StateSnapshot.write`)은 틱, 상태 해시, 공유 부분의 길이와 값, 그다음 로컬 구역의 길이와 값입니다(`getSize`, `getLocalSize`).
 
-## 14. 네트워크 플레이
+## 15. 네트워크 플레이
 
 `sc4j-engine-net`은 락스텝 게임을 실행합니다. 모든 컴퓨터가 시뮬레이션을 실행하고 턴마다 커맨드를 주고받습니다.
 
@@ -565,30 +578,30 @@ for (String file : List.of("maps/first-field.json")) {
 
 `BeaconLinkSession.signOutOtherDevices()`는 계정의 다른 연결을 끝냅니다. `ChannelChat`(`beaconlink.chat`, `sc4j-beaconlink-chat`)이 채널 채팅을 실행합니다. `CommunityText`는 커뮤니티 텍스트를 번역 키(`community.*`, `getTranslationKey()`)로 가리키고 카탈로그(`community.properties`, `_ko`, `_zh`. 다른 언어는 영어)에서 읽습니다. 커뮤니티 화면은 방 목록 필터 `RoomFilter`(`engine.app.lobby`, `sc4j-engine`), 위젯 `ChatLogBox`와 `TableBox`(`engine.client.ui`, `sc4j-engine-client`), 호스트한 맵 목록 `RecentMaps`(`engine.map.storage`, `sc4j-engine-sim`)를 씁니다. 와이어: [프로토콜 참조](beaconlink/protocol.ko.md). 공개 피어: [운영 가이드](beaconlink/operator.ko.md).
 
-## 15. 빌드, 설치, 실행
+## 16. 빌드, 설치, 실행
 
 - **설치**: jar를 `<install>/mods/`에 넣습니다. 런처는 `READY`, `WARNING`(고칠 설정), `ERROR`(망가진 jar나 매니페스트, 지원하지 않는 엔진 버전, 없는 그림, 중복 id, `requires`의 모드가 없거나 낮은 버전)로 보여 줍니다.
 - **런타임**: `sc4j-runtime --mod <jar> [--install <dir>] [--settings <json>] [--storage <dir>] [--log <dir>] [--account <dir>] [--seeds <file>] [--seed <host:port>]... [--peers <file>] [--no-port-mapping] [--launcher-link <file>] [--translation-preset <id>] [--translation-device automatic|cpu] [--language <tag>] [--task <name>] [--replay <file>] [--join <host:port>|beaconlink:<room id>] [--input-script <file>] [--tool <id>] [-- <mod or tool arguments>]`(`--help`). 종료 코드: 0 정상, 1 실행 실패, 2 명령줄이나 설정 오류, 3 모드 로드나 검증 실패이며, 끝까지 실행된 도구는 자기 종료 코드를 줍니다. 명령줄과 종료 코드는 `sc4j-runtime-link` 모듈의 한 계약(`RuntimeArguments`, `RuntimeExitCode`)이며 런처가 쓰고 런타임이 읽습니다. 로그: `<install>/userdata/logs/<id>/sc4j.log`.
 - **런처**: 모드의 설정, 저장 폴더, 로그 폴더와 런처의 표시 언어(`--language`)로 런타임을 시작합니다.
 - **릴리즈 상태**: 런타임은 모드에 엔진의 새 SC4J 릴리즈 확인 상태를 줍니다(`ModRun.getServices().findReleaseStatus()`, `sc4j-catalog`의 `ReleaseStatus`, 테스트와 도구에서는 `null`). 상태는 모드가 처음 물을 때 자기 스레드에서 최신 릴리즈를 한 번 읽으므로(`getState()`: `CHECKING`, `UP_TO_DATE`, `UPDATE_AVAILABLE`, 읽기에 실패하면 `UNKNOWN`. `getLatestVersion()`, `getRunningVersion()`), 메뉴는 프레임마다 묻고 자기 확인을 돌리지 않습니다. 런처가 시작한 실행은 런처 링크로 런처 자신의 확인 결과를 받고(`ReleaseStatus.ofReader`의 `ReleaseReader`, 릴리즈 서비스 `ReleaseCodecUtils.SERVICE_NAME`) 런처가 확인하지 않았을 때만 릴리즈를 직접 읽습니다. 테스트는 `ModHostOptions.builder(install).setReleaseStatus(ReleaseStatus.of(running, state, latest))`로 고정된 상태를 줍니다.
-- **네이티브 라이브러리**: 런타임은 네이티브 백엔드가 로드되기 전에 라이브러리를 읽을 곳을 정합니다(LWJGL, FFmpeg와 CTranslate2의 JavaCPP, llama.cpp): 런타임 폴더의 `lib/natives`, 캐시는 그 `.cache`. 이미 정해진 속성(시작 스크립트, Gradle 작업, 명령줄)은 그 값을 지킵니다. 모드는 네이티브 라이브러리 속성을 정하지 않습니다.
+- **네이티브 라이브러리**: 런타임은 네이티브 백엔드가 로드되기 전에 라이브러리를 읽을 곳을 정합니다(LWJGL, FFmpeg와 CTranslate2의 JavaCPP, llama.cpp, 스크립트의 wasmtime): 런타임 폴더의 `lib/natives`, 캐시는 그 `.cache`. 모드 플러그인은 `run`과 모드 테스트용으로 스크립트 호스트의 네이티브 파일을 준비합니다(13장). 이미 정해진 속성(시작 스크립트, Gradle 작업, 명령줄)은 그 값을 지킵니다. 모드는 네이티브 라이브러리 속성을 정하지 않습니다.
 - **모드 도구**: `SC4J.bat tool <mod id> <tool id> [arguments]`(Linux와 macOS는 `SC4J`, Windows 콘솔은 `SC4J-cli.exe`)는 호출한 곳의 현재 폴더에서 `--tool <tool id> -- <arguments>`로 런타임을 시작합니다. 런타임은 게임처럼 모드를 로드하고 클라이언트 대신 모드가 등록한 `ModTool`(`int run(ModRun, List<String>)`)을 실행합니다. 도구의 인수는 모드의 인수가 아니며(`ModContext.getArguments()`는 빈 목록), 반환값이 종료 코드입니다. `tool`은 설치된 모드의 도구를 설명과 함께, `tool <mod id>`는 한 모드의 도구를 보여 줍니다.
 
-## 16. API와 버전
+## 17. API와 버전
 
 자세히: [엔진 API 정책](api-policy.ko.md).
 
-- API는 `sc4j-base`, `sc4j-install`, `sc4j-mod-manifest`, `sc4j-engine-core`, `sc4j-engine-asset`, `sc4j-engine-sim`, `sc4j-net`, `sc4j-beaconlink-api`, `sc4j-beaconlink-chat`, `sc4j-engine-net`, `sc4j-engine-client`, `-client-lwjgl`, `-client-ffmpeg`, `sc4j-engine`, `sc4j-catalog`, `sc4j-translate`의 public, protected 클래스와 멤버이며 `api/*.api`에 나열됩니다. 각 클래스의 Javadoc이 계약입니다.
+- API는 `sc4j-base`, `sc4j-install`, `sc4j-mod-manifest`, `sc4j-engine-core`, `sc4j-engine-asset`, `sc4j-engine-sim`, `sc4j-net`, `sc4j-beaconlink-api`, `sc4j-beaconlink-chat`, `sc4j-engine-net`, `sc4j-engine-client`, `-client-lwjgl`, `-client-ffmpeg`, `sc4j-engine-script`, `sc4j-engine`, `sc4j-catalog`, `sc4j-translate`의 public, protected 클래스와 멤버이며 `api/*.api`에 나열됩니다. 각 클래스의 Javadoc이 계약입니다.
 - API가 아닌 내부 요소(`@ApiStatus.Internal`): `engine.client.lwjgl` 아래 패키지(`gl`, `glfw`, `openal`, `stb`, `windows`). 대신 `engine.client.platform`(`ClientPlatform`, `PlatformExtras`), `engine.client.render`(`HostWindow.getGraphicsDevice()`), `engine.client.audio`(`ClientPlatform.openAudio()`), `engine.client.host` 인터페이스(`ClientPlatform.createHost()`. `HostWindow`: `createInput`, `isKeyDown`, `setPointerMode`, `createCursorSurface`, 포커스, 클립보드, 끌어다 놓은 파일, `getTextInputMethod`. `SystemPointerSpeed`, `HostTickClock`)를 씁니다.
 - SC4J 버전은 유의적 버전이며, 그 `MAJOR.MINOR`가 엔진 API 버전(`EngineVersion.CURRENT`)입니다. 모드 플러그인이 이 값을 매니페스트의 `engine` 필드에 씁니다. major는 모드를 깨뜨릴 수 있고 minor는 추가만 합니다. 0.x에서는 무엇이든 바뀔 수 있으며 `.api` 차이로 드러납니다.
 - 시뮬레이션 결과가 바뀌면 적어도 minor 버전을 올립니다. 리플레이와 저장 게임은 엔진 버전 사이에 호환되지 않습니다.
 
-## 17. 에셋의 라이선스
+## 18. 에셋의 라이선스
 
 - 자기 작업물이나 모드에 담아 재배포할 수 있는 라이선스의 자료(CC0, 또는 조건을 지킬 수 있는 라이선스)를 씁니다. 라이선스 파일과 고지문을 jar에 넣고, 요구되는 표기를 매니페스트의 `license`와 `description`에 넣습니다. 데모: [`mods/demo/THIRD-PARTY.md`](../mods/demo/THIRD-PARTY.md), `demo.jar`에 들어 있음.
 - 다른 게임 설치본의 파일은 jar나 저장소에 넣지 않습니다. 실행할 때 폴더 설정(3장)으로 읽습니다.
 
-## 18. 모드 테스트
+## 19. 모드 테스트
 
 - 테스트 프로세스 안: `testImplementation testFixtures('org.fogofwarlabs.sc4j:sc4j-engine:<version>')`이 `TestModHost`를 줍니다. `TestModHost.open(TestModHost.readManifest(MyMod.class), new MyMod(), folder, arguments...)`는 임시 폴더를 설치본으로 삼아 엔진의 `ModHost`로 모드를 띄웁니다(jar도 가짜 구현도 없음). 그다음 `host.launch(...)`, `host.runTool(...)`이나 화면 밖 클라이언트(10장)를 씁니다. `ModHost.open(JarModSource.read(jar), TestModHost.createOptions(folder).build())`는 빌드한 jar를 런타임처럼 자체 클래스 로더에서 띄웁니다.
 - 입력 스크립트: 런타임의 `--input-script <file>`은 텍스트 파일의 창 입력을 클라이언트 실행에 넣습니다. 한 줄에 한 단계입니다(`wait N`, `pause MS`, `key NAME [shift+ctrl+alt]`, `keydown`, `keyup`, `keyrepeat`, `type TEXT`, `move X,Y`, `click X,Y [left|right|middle]`, `press`, `release`, `scroll N`, `shot FILE`, `exit`. 좌표는 프레임버퍼에 대한 비율이고 `#`은 주석입니다). 이벤트는 창 입력과 같은 경로로 가고, 스크립트가 누르고 있는 키는 `SceneClient.isKeyDown`에서 눌린 키로 셉니다. 형식이 잘못된 스크립트는 종료 코드 2로 실행을 끝냅니다. 테스트에서는 `SceneClient.runInputScript(InputScript.parse(lines))`로 화면 밖 클라이언트에 스크립트를 실행합니다.
@@ -596,7 +609,7 @@ for (String file : List.of("maps/first-field.json")) {
 - 배포되는 테스트 픽스처([API 정책](api-policy.ko.md#1-api란)): `TestModHost`(`sc4j-engine`), `ManualNetworkClock`(`sc4j-net`), `RecordingCommunitySession`, `RecordingBeaconLink`(`sc4j-beaconlink-api`), 127.0.0.1에서 NAT를 에뮬레이션하는 `ClientScenario`(`sc4j-beaconlink`), `FakeInstallationRecords`(`sc4j-install`).
 - 이 저장소 안: `TestModHost`로 띄운 데모와 그 jar(`DemoModTest`), 화면 밖 클라이언트(`DemoClientScenario`), 런타임 JVM 둘(`determinismCheck`).
 
-## 19. 하나의 애플리케이션 모델
+## 20. 하나의 애플리케이션 모델
 
 프로세스는 엔진이 가집니다. 모드는 부품을 등록하며 루프나 `main`을 두지 않습니다.
 

@@ -21,7 +21,7 @@ public final class ScriptMemoryException extends ScriptException {
      * @param message     the message
      * @param scriptStack the script stack of the error, or {@code null} if it has none
      */
-    public ScriptMemoryException(@Nullable String errorName, @NotNull String message, @Nullable String scriptStack) {
+    ScriptMemoryException(@Nullable String errorName, @NotNull String message, @Nullable String scriptStack) {
         super(errorName, message, scriptStack, null);
     }
 }

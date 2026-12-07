@@ -71,12 +71,16 @@ jobs:
       matrix:
         include:
           - platform: windows-x64
+            classifier: windows-x86_64
             runner: windows-latest
           - platform: linux-x64
+            classifier: linux-x86_64
             runner: ubuntu-latest
           - platform: linux-arm64
+            classifier: linux-arm64
             runner: ubuntu-24.04-arm
           - platform: macos-arm64
+            classifier: macosx-arm64
             runner: macos-latest
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 120
@@ -140,9 +144,9 @@ jobs:
       - name: Test and build the user package
         run: |
           if [ "$RUNNER_OS" = Linux ]; then
-            xvfb-run --auto-servernum ./gradlew test distributionTest -Psc4j.render.smoke=false
+            xvfb-run --auto-servernum ./gradlew test distributionTest :sc4j-engine-script:wasmtimeTest :sc4j-engine-script:precompiledTest \n              -Psc4j.render.smoke=false
           else
-            ./gradlew test distributionTest -Psc4j.render.smoke=false
+            ./gradlew test distributionTest :sc4j-engine-script:wasmtimeTest :sc4j-engine-script:precompiledTest -Psc4j.render.smoke=false
           fi
 
       # The checksum file has the sha256sum format: the hash, two spaces and the file name.
@@ -169,6 +173,16 @@ jobs:
           path: |
             build/distributions/SC4J-${{ needs.version.outputs.version }}-${{ matrix.platform }}.zip
             build/distributions/SC4J-${{ needs.version.outputs.version }}-${{ matrix.platform }}.zip.sha256
+          if-no-files-found: error
+          retention-days: 14
+
+      # The wasmtime library and the precompiled QuickJS build of this platform, for the natives jar of sc4j-engine-script with the classifier of
+      # the platform.
+      - name: Upload the script natives
+        uses: actions/upload-artifact@v7
+        with:
+          name: script-natives-${{ matrix.classifier }}
+          path: sc4j-engine-script/build/script-natives/
           if-no-files-found: error
           retention-days: 14
 
@@ -226,6 +240,24 @@ jobs:
           done
           (cd packages && sha256sum --check --strict -- *.sha256)
 
+      - name: Download the script natives
+        uses: actions/download-artifact@v8
+        with:
+          pattern: script-natives-*
+          path: script-natives
+
+      # The Gradle property sc4j.scriptNatives.dir names a folder with one subfolder per platform, named by its classifier.
+      - name: Gather the script natives
+        run: |
+          cd script-natives
+          for classifier in windows-x86_64 linux-x86_64 linux-arm64 macosx-arm64; do
+            if [ ! -f "script-natives-$classifier/quickjs.cwasm" ]; then
+              echo "::error::The release lacks the precompiled QuickJS build of $classifier."
+              exit 1
+            fi
+            mv "script-natives-$classifier" "$classifier"
+          done
+
       - name: Publish and release
         env:
           ORG_GRADLE_PROJECT_mavenCentralUsername: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
@@ -238,7 +270,7 @@ jobs:
           if [ -z "$ORG_GRADLE_PROJECT_signingInMemoryKeyId" ]; then
             unset ORG_GRADLE_PROJECT_signingInMemoryKeyId
           fi
-          ./gradlew publishAndReleaseToMavenCentral
+          ./gradlew publishAndReleaseToMavenCentral -Psc4j.scriptNatives.dir="$GITHUB_WORKSPACE/script-natives"
 
       - name: Tag and create the GitHub release
         env:

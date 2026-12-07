@@ -8,17 +8,20 @@ import java.util.Objects;
 
 /**
  * Tests the script runtime as a distribution loads it: the wasmtime library with the precompiled QuickJS build, from the folder that the
- * system property {@value ScriptRuntime#LIBRARY_PATH_PROPERTY} names. The frames give the digest of the compiled module, and a restore, a trap
- * and a deep recursion work as there. The build task {@code precompiledTest} runs it in a JVM of its own; without the property it is skipped.
+ * system property {@code org.fogofwarlabs.sc4j.wasmtime.librarypath} names. The frames give the digest of the compiled module, and a
+ * restore, a trap and a deep recursion work as there. The build task {@code precompiledTest} runs it in a JVM of its own; without the property
+ * it fails.
  */
 final class ScriptPrecompiledTest {
+    private static final String LIBRARY_PATH_PROPERTY = "org.fogofwarlabs.sc4j.wasmtime.librarypath";
+
     private static @Nullable ScriptRuntime runtime;
 
     @BeforeAll
     static void openRuntime() throws IOException {
-        String folder = System.getProperty(ScriptRuntime.LIBRARY_PATH_PROPERTY, "");
+        String folder = System.getProperty(LIBRARY_PATH_PROPERTY, "");
 
-        Assumptions.assumeFalse(folder.isBlank(), "The system property " + ScriptRuntime.LIBRARY_PATH_PROPERTY + " names no folder");
+        Assertions.assertFalse(folder.isBlank(), "The system property " + LIBRARY_PATH_PROPERTY + " names no folder");
 
         runtime = ScriptRuntime.open();
     }

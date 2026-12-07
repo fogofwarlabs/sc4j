@@ -14,6 +14,7 @@ import java.io.IOException;
  * traps its caller at once; a trap returns the machine to its recovery point, after which it runs as a clean machine; without a recovery
  * point the machine waits for a restored snapshot.
  */
+@RequiresWasmtime
 final class ScriptMachineBudgetTest {
     private static final long SEED = 0x5C4A_2026_1206_00B6L;
 
@@ -82,16 +83,16 @@ final class ScriptMachineBudgetTest {
 
                 machine.call("ok", 2);
 
-                okSteps[index] = machine.getLastCallSteps();
-                okFuels[index] = machine.getLastCallFuel();
+                okSteps[index] = machine.getLastCallUsage().getSteps();
+                okFuels[index] = machine.getLastCallUsage().getFuel();
 
-                machine.setStepLimit(STEP_LIMIT);
+                machine.setBudget(machine.getBudget().withStepLimit(STEP_LIMIT));
 
                 ScriptBudgetException exception = Assertions.assertThrows(ScriptBudgetException.class, () -> machine.call("churn"));
 
                 Assertions.assertEquals(STEP_LIMIT_MESSAGE, exception.getMessage());
 
-                steps[index] = machine.getLastCallSteps();
+                steps[index] = machine.getLastCallUsage().getSteps();
             }
         }
 
@@ -109,7 +110,7 @@ final class ScriptMachineBudgetTest {
             for (int index = 0; index < steps.length; index++) {
                 machine.call("loop", (index % 3 + 1) * LOOP_STEP);
 
-                steps[index] = machine.getLastCallSteps();
+                steps[index] = machine.getLastCallUsage().getSteps();
             }
 
             Assertions.assertEquals(steps[0], steps[3]);
@@ -124,15 +125,15 @@ final class ScriptMachineBudgetTest {
             machine.defineFunction("hostLoop", 1, call -> call.getMachine().call("loop", call.getInt(0)));
             machine.call("loop", 5 * LOOP_STEP);
 
-            long loopSteps = machine.getLastCallSteps();
+            long loopSteps = machine.getLastCallUsage().getSteps();
 
             machine.evaluate("<test>", "hostLoop(5000)");
 
-            Assertions.assertTrue(machine.getLastCallSteps() > loopSteps, "nested call steps " + machine.getLastCallSteps());
+            Assertions.assertTrue(machine.getLastCallUsage().getSteps() > loopSteps, "nested call steps " + machine.getLastCallUsage().getSteps());
 
             machine.evaluate("<test>", "Promise.resolve().then(function () { loop(5000); }); 0");
 
-            Assertions.assertTrue(machine.getLastCallSteps() > loopSteps, "pending job steps " + machine.getLastCallSteps());
+            Assertions.assertTrue(machine.getLastCallUsage().getSteps() > loopSteps, "pending job steps " + machine.getLastCallUsage().getSteps());
         }
     }
 
@@ -146,7 +147,7 @@ final class ScriptMachineBudgetTest {
                     return "swallowed";
                 }
             });
-            machine.setStepLimit(STEP_LIMIT);
+            machine.setBudget(machine.getBudget().withStepLimit(STEP_LIMIT));
 
             Assertions.assertThrows(ScriptBudgetException.class, () -> machine.call("spin"));
             Assertions.assertThrows(ScriptBudgetException.class,
@@ -159,12 +160,12 @@ final class ScriptMachineBudgetTest {
     @Test
     void step_limit_is_checked() throws IOException, ScriptException {
         try (ScriptMachine machine = createMachine(true)) {
-            Assertions.assertEquals(ScriptMachine.UNLIMITED_STEPS, machine.getStepLimit());
-            Assertions.assertThrows(IllegalArgumentException.class, () -> machine.setStepLimit(0));
+            Assertions.assertEquals(ScriptBudget.UNLIMITED_STEPS, machine.getBudget().getStepLimit());
+            Assertions.assertThrows(IllegalArgumentException.class, () -> machine.setBudget(machine.getBudget().withStepLimit(0)));
 
-            machine.setStepLimit(STEP_LIMIT);
+            machine.setBudget(machine.getBudget().withStepLimit(STEP_LIMIT));
 
-            Assertions.assertEquals(STEP_LIMIT, machine.getStepLimit());
+            Assertions.assertEquals(STEP_LIMIT, machine.getBudget().getStepLimit());
         }
     }
 
@@ -176,11 +177,11 @@ final class ScriptMachineBudgetTest {
 
         for (int index = 0; index < 2; index++) {
             try (ScriptMachine machine = createMachine(true)) {
-                machine.setFuelLimits(SOFT_FUEL_LIMIT, HARD_FUEL_LIMIT);
+                machine.setBudget(machine.getBudget().withFuelLimits(SOFT_FUEL_LIMIT, HARD_FUEL_LIMIT));
 
                 Assertions.assertThrows(ScriptBudgetException.class, () -> machine.call("churn"));
 
-                fuels[index]       = machine.getLastCallFuel();
+                fuels[index]       = machine.getLastCallUsage().getFuel();
                 stateHashes[index] = ScriptFrameScenario.computeStateHash(machine);
                 okResults[index]   = String.valueOf(machine.call("ok", 2));
             }
@@ -196,7 +197,7 @@ final class ScriptMachineBudgetTest {
     @Test
     void soft_limit_is_not_caught_by_the_script() throws IOException, ScriptException {
         try (ScriptMachine machine = createMachine(true)) {
-            machine.setFuelLimits(SOFT_FUEL_LIMIT, HARD_FUEL_LIMIT);
+            machine.setBudget(machine.getBudget().withFuelLimits(SOFT_FUEL_LIMIT, HARD_FUEL_LIMIT));
 
             Assertions.assertThrows(ScriptBudgetException.class, () -> machine.call("spin"));
             Assertions.assertTrue(machine.isUsable());
@@ -215,7 +216,7 @@ final class ScriptMachineBudgetTest {
                     return "swallowed";
                 }
             });
-            machine.setFuelLimits(SOFT_FUEL_LIMIT, HARD_FUEL_LIMIT);
+            machine.setBudget(machine.getBudget().withFuelLimits(SOFT_FUEL_LIMIT, HARD_FUEL_LIMIT));
 
             Assertions.assertThrows(ScriptBudgetException.class, () -> machine.evaluate("<test>", "try { hostSpin(); } catch (x) { 'caught ' + x }"));
             Assertions.assertThrows(ScriptBudgetException.class,
@@ -261,7 +262,7 @@ final class ScriptMachineBudgetTest {
 
                 return null;
             });
-            machine.setFuelLimits(SOFT_FUEL_LIMIT, HARD_FUEL_LIMIT);
+            machine.setBudget(machine.getBudget().withFuelLimits(SOFT_FUEL_LIMIT, HARD_FUEL_LIMIT));
 
             long stateHash = ScriptFrameScenario.computeStateHash(machine);
 
@@ -280,7 +281,7 @@ final class ScriptMachineBudgetTest {
     void hard_limit_traps_and_returns_to_the_state_before_the_call() throws IOException, ScriptException {
         try (ScriptMachine machine = createMachine(true);
              ScriptMachine clean = createMachine(true)) {
-            machine.setFuelLimits(SOFT_FUEL_LIMIT, HARD_FUEL_LIMIT);
+            machine.setBudget(machine.getBudget().withFuelLimits(SOFT_FUEL_LIMIT, HARD_FUEL_LIMIT));
 
             long stateHash = ScriptFrameScenario.computeStateHash(machine);
 
@@ -288,7 +289,7 @@ final class ScriptMachineBudgetTest {
 
             Assertions.assertTrue(trap.isOutOfFuel());
             Assertions.assertTrue(trap.isRecovered());
-            Assertions.assertEquals(HARD_FUEL_LIMIT, machine.getLastCallFuel());
+            Assertions.assertEquals(HARD_FUEL_LIMIT, machine.getLastCallUsage().getFuel());
             Assertions.assertEquals(stateHash, ScriptFrameScenario.computeStateHash(machine));
             Assertions.assertEquals(clean.call("ok", 2), machine.call("ok", 2));
             Assertions.assertEquals(ScriptFrameScenario.computeStateHash(clean), ScriptFrameScenario.computeStateHash(machine));
@@ -303,7 +304,7 @@ final class ScriptMachineBudgetTest {
             long stateHash = ScriptFrameScenario.computeStateHash(machine);
 
             machine.call("ok", 1);
-            machine.setFuelLimits(SOFT_FUEL_LIMIT, HARD_FUEL_LIMIT);
+            machine.setBudget(machine.getBudget().withFuelLimits(SOFT_FUEL_LIMIT, HARD_FUEL_LIMIT));
 
             ScriptTrapException trap = Assertions.assertThrows(ScriptTrapException.class, () -> machine.call("flood"));
 
@@ -315,9 +316,9 @@ final class ScriptMachineBudgetTest {
     @Test
     void trap_without_a_recovery_point_waits_for_a_restored_snapshot() throws IOException, ScriptException {
         try (ScriptMachine machine = createMachine(false)) {
-            ScriptSnapshot clean = machine.captureSnapshot();
+            ScriptSnapshot clean = ScriptFrameScenario.captureSnapshot(machine);
 
-            machine.setFuelLimits(SOFT_FUEL_LIMIT, HARD_FUEL_LIMIT);
+            machine.setBudget(machine.getBudget().withFuelLimits(SOFT_FUEL_LIMIT, HARD_FUEL_LIMIT));
 
             ScriptTrapException trap = Assertions.assertThrows(ScriptTrapException.class, () -> machine.call("flood"));
 
@@ -325,9 +326,9 @@ final class ScriptMachineBudgetTest {
             Assertions.assertFalse(trap.isRecovered());
             Assertions.assertFalse(machine.isUsable());
             Assertions.assertThrows(IllegalStateException.class, () -> machine.call("ok", 2));
-            Assertions.assertThrows(IllegalStateException.class, machine::captureSnapshot);
+            Assertions.assertThrows(IllegalStateException.class, () -> ScriptFrameScenario.captureSnapshot(machine));
 
-            machine.restoreSnapshot(clean);
+            clean.restore(machine);
 
             Assertions.assertTrue(machine.isUsable());
             Assertions.assertEquals(OK_RESULT, machine.call("ok", 2));
@@ -337,25 +338,25 @@ final class ScriptMachineBudgetTest {
     @Test
     void fuel_limits_are_checked() throws IOException, ScriptException {
         try (ScriptMachine machine = createMachine(true)) {
-            Assertions.assertThrows(IllegalArgumentException.class, () -> machine.setFuelLimits(0, HARD_FUEL_LIMIT));
-            Assertions.assertThrows(IllegalArgumentException.class, () -> machine.setFuelLimits(HARD_FUEL_LIMIT, SOFT_FUEL_LIMIT));
-            Assertions.assertThrows(IllegalArgumentException.class, () -> machine.setFuelLimits(ScriptMachine.UNLIMITED_FUEL, 0));
+            Assertions.assertThrows(IllegalArgumentException.class, () -> machine.setBudget(machine.getBudget().withFuelLimits(0, HARD_FUEL_LIMIT)));
+            Assertions.assertThrows(IllegalArgumentException.class, () -> machine.setBudget(machine.getBudget().withFuelLimits(HARD_FUEL_LIMIT, SOFT_FUEL_LIMIT)));
+            Assertions.assertThrows(IllegalArgumentException.class, () -> machine.setBudget(machine.getBudget().withFuelLimits(ScriptBudget.UNLIMITED_FUEL, 0)));
 
-            machine.setFuelLimits(SOFT_FUEL_LIMIT, HARD_FUEL_LIMIT);
+            machine.setBudget(machine.getBudget().withFuelLimits(SOFT_FUEL_LIMIT, HARD_FUEL_LIMIT));
 
-            Assertions.assertEquals(SOFT_FUEL_LIMIT, machine.getSoftFuelLimit());
-            Assertions.assertEquals(HARD_FUEL_LIMIT, machine.getHardFuelLimit());
+            Assertions.assertEquals(SOFT_FUEL_LIMIT, machine.getBudget().getSoftFuelLimit());
+            Assertions.assertEquals(HARD_FUEL_LIMIT, machine.getBudget().getHardFuelLimit());
         }
     }
 
     @Test
     void hard_limit_without_a_soft_limit_traps_a_call_that_the_step_limit_does_not_end() throws IOException, ScriptException {
         try (ScriptMachine machine = createMachine(true)) {
-            machine.setStepLimit(STEP_LIMIT);
-            machine.setFuelLimits(ScriptMachine.UNLIMITED_FUEL, HARD_FUEL_LIMIT);
+            machine.setBudget(machine.getBudget().withStepLimit(STEP_LIMIT));
+            machine.setBudget(machine.getBudget().withFuelLimits(ScriptBudget.UNLIMITED_FUEL, HARD_FUEL_LIMIT));
 
-            Assertions.assertEquals(ScriptMachine.UNLIMITED_FUEL, machine.getSoftFuelLimit());
-            Assertions.assertEquals(HARD_FUEL_LIMIT, machine.getHardFuelLimit());
+            Assertions.assertEquals(ScriptBudget.UNLIMITED_FUEL, machine.getBudget().getSoftFuelLimit());
+            Assertions.assertEquals(HARD_FUEL_LIMIT, machine.getBudget().getHardFuelLimit());
 
             ScriptBudgetException budget = Assertions.assertThrows(ScriptBudgetException.class, () -> machine.call("spin"));
             ScriptTrapException trap = Assertions.assertThrows(ScriptTrapException.class, () -> machine.call("flood"));
@@ -363,7 +364,7 @@ final class ScriptMachineBudgetTest {
             Assertions.assertEquals(STEP_LIMIT_MESSAGE, budget.getMessage());
             Assertions.assertTrue(trap.isOutOfFuel());
             Assertions.assertTrue(trap.isRecovered());
-            Assertions.assertEquals(HARD_FUEL_LIMIT, machine.getLastCallFuel());
+            Assertions.assertEquals(HARD_FUEL_LIMIT, machine.getLastCallUsage().getFuel());
             Assertions.assertEquals(OK_RESULT, machine.call("ok", 2));
         }
     }

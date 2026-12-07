@@ -6,10 +6,10 @@ import org.jetbrains.annotations.Nullable;
 import java.io.Serial;
 
 /**
- * Signals that the code of a machine trapped: the call used up its hard fuel limit ({@link ScriptMachine#setFuelLimits}), or the code
+ * Signals that the code of a machine trapped: the call used up its hard fuel limit ({@link ScriptBudget#getHardFuelLimit()}), or the code
  * stopped on a fault or on a failure of a host function. A trap leaves the script state half changed, so the machine returns to its recovery
  * point ({@link ScriptMachine#markRecoveryPoint()}) before this exception reaches the caller; without one the machine refuses every call until a
- * snapshot is restored ({@link ScriptMachine#restoreSnapshot}).
+ * snapshot is restored ({@link ScriptSnapshot#restore}, {@link ScriptMachine#readSnapshot}).
  */
 public final class ScriptTrapException extends ScriptException {
     @Serial
@@ -26,7 +26,7 @@ public final class ScriptTrapException extends ScriptException {
      * @param recovered {@code true} if the machine returned to its recovery point
      * @param cause     the failure of the host function that ended the code, or {@code null} if there is none
      */
-    public ScriptTrapException(@NotNull String message, boolean outOfFuel, boolean recovered, @Nullable Throwable cause) {
+    ScriptTrapException(@NotNull String message, boolean outOfFuel, boolean recovered, @Nullable Throwable cause) {
         super(message, null, cause);
 
         this.outOfFuel = outOfFuel;

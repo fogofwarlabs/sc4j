@@ -1,6 +1,8 @@
 package org.fogofwarlabs.sc4j.engine.script;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.random.DeterministicRandom;
+import org.fogofwarlabs.sc4j.engine.random.PcgRandom;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -13,23 +15,25 @@ public final class ScriptMachineSettings {
     /**
      * The memory limit of the scripts in bytes when the owner sets none.
      */
-    public static final int DEFAULT_MEMORY_LIMIT = 64 * 1024 * 1024;
+    public static final long DEFAULT_MEMORY_LIMIT = 64L * 1024 * 1024;
     /**
      * The largest memory limit of the scripts in bytes; the linear memory of a machine never grows past 256 MiB.
      */
-    public static final int MAXIMUM_MEMORY_LIMIT = 192 * 1024 * 1024;
+    public static final long MAXIMUM_MEMORY_LIMIT = 192L * 1024 * 1024;
 
     /**
      * Builds {@link ScriptMachineSettings} instances. The defaults: a memory limit of {@value #DEFAULT_MEMORY_LIMIT} bytes, a clock at
-     * 1970-01-01T00:00:00Z, the machine's own random generator, a recovery point before every call, and the release build.
+     * 1970-01-01T00:00:00Z, the machine's own random generator, a recovery point before every call, and the release build. Machines that must
+     * agree, such as those of the peers of one game, use the same settings: the same seed, a clock and a random generator derived from the game
+     * state, and the same build.
      */
     public static final class Builder {
         private final long seed;
 
-        private int memoryLimit;
+        private long memoryLimit;
 
         private @NotNull ScriptClock clock;
-        private @Nullable ScriptRandom random;
+        private @Nullable DeterministicRandom random;
 
         private boolean recoveryPointPerCall;
         private boolean debuggable;
@@ -59,7 +63,7 @@ public final class ScriptMachineSettings {
          * @return this instance for chaining
          * @throws IllegalArgumentException if the limit is out of range
          */
-        public @NotNull Builder setMemoryLimit(int memoryLimit) {
+        public @NotNull Builder setMemoryLimit(long memoryLimit) {
             if (memoryLimit < 1 || memoryLimit > MAXIMUM_MEMORY_LIMIT) {
                 throw Exceptions.newIllegalArgumentException("The memory limit {0} is out of 1..{1}", memoryLimit, MAXIMUM_MEMORY_LIMIT);
             }
@@ -82,13 +86,16 @@ public final class ScriptMachineSettings {
         }
 
         /**
-         * Sets the random generator of {@code Math.random()}, whose state its owner keeps. Without one the machine draws from its own
-         * generator (SplitMix64, seeded with the seed), whose state its snapshots hold.
+         * Sets the random generator of {@code Math.random()}, whose state its owner keeps, such as the generator of a game, which the game's
+         * state snapshots and state hash hold. Each {@code Math.random()} takes the high bits of as many draws as make 52 bits, two of the
+         * engine's standard generator; a draw that the generator refuses, such as one outside its active range, traps the calling code.
+         * Without one the machine draws from its own active generator, the engine's standard {@link PcgRandom} seeded with the seed, whose state
+         * the machine's snapshots, state snapshot and state hash hold.
          *
          * @param random the random generator, or {@code null} for the machine's own
          * @return this instance for chaining
          */
-        public @NotNull Builder setRandom(@Nullable ScriptRandom random) {
+        public @NotNull Builder setRandom(@Nullable DeterministicRandom random) {
             this.random = random;
 
             return this;
@@ -109,7 +116,7 @@ public final class ScriptMachineSettings {
         }
 
         /**
-         * Sets whether the machine runs the debug build of QuickJS and has a {@link ScriptDebugger} ({@link ScriptMachine#getDebugger()}).
+         * Sets whether the machine runs the debug build of QuickJS and has a {@link ScriptDebugger} ({@link ScriptMachine#findDebugger()}).
          * The debug build runs the same scripts with the same results, but its memory, fuel and state hash differ from those of the release
          * build, so machines that must agree use the same build.
          *
@@ -135,15 +142,15 @@ public final class ScriptMachineSettings {
 
     private final long seed;
 
-    private final int memoryLimit;
+    private final long memoryLimit;
 
     private final @NotNull ScriptClock clock;
-    private final @Nullable ScriptRandom random;
+    private final @Nullable DeterministicRandom random;
 
     private final boolean recoveryPointPerCall;
     private final boolean debuggable;
 
-    private ScriptMachineSettings(long seed, int memoryLimit, @NotNull ScriptClock clock, @Nullable ScriptRandom random,
+    private ScriptMachineSettings(long seed, long memoryLimit, @NotNull ScriptClock clock, @Nullable DeterministicRandom random,
                                   boolean recoveryPointPerCall, boolean debuggable) {
         this.seed = seed;
 
@@ -166,7 +173,7 @@ public final class ScriptMachineSettings {
     /**
      * @return the memory limit of the scripts in bytes
      */
-    public int getMemoryLimit() {
+    public long getMemoryLimit() {
         return this.memoryLimit;
     }
 
@@ -180,7 +187,7 @@ public final class ScriptMachineSettings {
     /**
      * @return the random generator of {@code Math.random()}, or {@code null} for the machine's own
      */
-    public @Nullable ScriptRandom getRandom() {
+    public @Nullable DeterministicRandom getRandom() {
         return this.random;
     }
 

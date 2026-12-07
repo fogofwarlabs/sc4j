@@ -11,5 +11,5 @@ public interface ScriptClock {
      *
      * @return the time in milliseconds since 1970-01-01T00:00:00Z
      */
-    long getTimeMillis();
+    long getMillis();
 }

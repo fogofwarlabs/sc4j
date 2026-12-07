@@ -8,6 +8,7 @@ import java.io.IOException;
 /**
  * Tests the life of a script runtime: it refuses to close while one of its machines is open, and a closed runtime creates no machine.
  */
+@RequiresWasmtime
 final class ScriptRuntimeTest {
     private static final long SEED = 0x5C4A_2026_1206_00B9L;
 

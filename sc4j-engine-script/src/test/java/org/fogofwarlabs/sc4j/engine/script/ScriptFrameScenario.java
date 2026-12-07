@@ -36,7 +36,7 @@ final class ScriptFrameScenario {
      * The SHA-256 digest of a full run from a new frame machine: the output, the state hash, the steps and the fuel of every frame
      * ({@link #computeDigest}). It is the same on every platform, compiled or precompiled.
      */
-    static final @NotNull String FRAMES_DIGEST = "2ac26a00c956ee84ca56feb4aa2458634e50634a06bf1ef77c6ec76214864062";
+    static final @NotNull String FRAMES_DIGEST = "0568bbbc580d527ab4489ea79e2998f33c8db46eb3c745af9a1c85cf04422127";
 
     private static final @NotNull String FRAME_FUNCTION = "frame";
     private static final @NotNull String SETUP_FILE_NAME = "<setup>";
@@ -164,8 +164,8 @@ final class ScriptFrameScenario {
 
         for (int frame = firstFrame; frame <= lastFrame; frame++) {
             run.outputs.add(String.valueOf(machine.call(FRAME_FUNCTION, frame)));
-            run.steps.add(machine.getLastCallSteps());
-            run.fuels.add(machine.getLastCallFuel());
+            run.steps.add(machine.getLastCallUsage().getSteps());
+            run.fuels.add(machine.getLastCallUsage().getFuel());
             run.stateHashes.add(computeStateHash(machine));
         }
 
@@ -182,10 +182,10 @@ final class ScriptFrameScenario {
     static void checkRestoreTrapAndRecursion(@NotNull ScriptMachine machine) throws ScriptException {
         runFrames(machine, 1, CAPTURE_FRAME);
 
-        ScriptSnapshot snapshot = machine.captureSnapshot();
+        ScriptSnapshot snapshot = captureSnapshot(machine);
         FrameRun first = runFrames(machine, CAPTURE_FRAME + 1, FRAME_COUNT);
 
-        machine.restoreSnapshot(snapshot);
+        snapshot.restore(machine);
 
         FrameRun second = runFrames(machine, CAPTURE_FRAME + 1, FRAME_COUNT);
 
@@ -193,7 +193,7 @@ final class ScriptFrameScenario {
         Assertions.assertEquals(first.getStateHashes(), second.getStateHashes());
 
         machine.evaluate("flood.js", FLOOD_SCRIPT);
-        machine.setFuelLimits(SOFT_FUEL_LIMIT, HARD_FUEL_LIMIT);
+        machine.setBudget(machine.getBudget().withFuelLimits(SOFT_FUEL_LIMIT, HARD_FUEL_LIMIT));
 
         long stateHash = computeStateHash(machine);
 
@@ -203,6 +203,20 @@ final class ScriptFrameScenario {
         Assertions.assertTrue(trap.isRecovered());
         Assertions.assertEquals(stateHash, computeStateHash(machine));
         Assertions.assertEquals("RangeError", machine.evaluate("deep.js", DEEP_RECURSION_SCRIPT));
+    }
+
+    /**
+     * Captures a new snapshot of a machine.
+     *
+     * @param machine the machine
+     * @return the snapshot
+     */
+    static @NotNull ScriptSnapshot captureSnapshot(@NotNull ScriptMachine machine) {
+        ScriptSnapshot snapshot = new ScriptSnapshot();
+
+        snapshot.capture(machine);
+
+        return snapshot;
     }
 
     /**

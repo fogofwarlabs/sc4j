@@ -14,6 +14,7 @@ import java.util.List;
  * two machines from scratch agree on every frame. A trap and a deep recursion after a restore work as on a new machine. A snapshot leaves out
  * the stack of the Wasm code.
  */
+@RequiresWasmtime
 final class ScriptMachineSnapshotTest {
     private static final int CAPTURE_FRAME = 12;
     private static final int SHORT_RUN_FRAMES = 6;
@@ -50,15 +51,15 @@ final class ScriptMachineSnapshotTest {
         try (ScriptMachine machine = ScriptFrameScenario.createMachine(runtime)) {
             ScriptFrameScenario.runFrames(machine, 1, CAPTURE_FRAME);
 
-            ScriptSnapshot snapshot = machine.captureSnapshot();
+            ScriptSnapshot snapshot = ScriptFrameScenario.captureSnapshot(machine);
 
             ScriptFrameScenario.FrameRun first = ScriptFrameScenario.runFrames(machine, CAPTURE_FRAME + 1, ScriptFrameScenario.FRAME_COUNT);
 
             Assertions.assertTrue(machine.getMemorySize() > snapshot.getMemorySize(), "the frames grow the memory");
 
-            machine.restoreSnapshot(snapshot);
+            snapshot.restore(machine);
 
-            assertSameSnapshot(snapshot, machine.captureSnapshot());
+            assertSameSnapshot(snapshot, ScriptFrameScenario.captureSnapshot(machine));
 
             ScriptFrameScenario.FrameRun second = ScriptFrameScenario.runFrames(machine, CAPTURE_FRAME + 1, ScriptFrameScenario.FRAME_COUNT);
 
@@ -73,16 +74,16 @@ final class ScriptMachineSnapshotTest {
         try (ScriptMachine machine = ScriptFrameScenario.createMachine(runtime)) {
             ScriptFrameScenario.runFrames(machine, 1, ScriptFrameScenario.FRAME_COUNT);
 
-            ScriptSnapshot snapshot = machine.captureSnapshot();
+            ScriptSnapshot snapshot = ScriptFrameScenario.captureSnapshot(machine);
             int lastFrame = ScriptFrameScenario.FRAME_COUNT + SHORT_RUN_FRAMES;
 
             ScriptFrameScenario.FrameRun first = ScriptFrameScenario.runFrames(machine, ScriptFrameScenario.FRAME_COUNT + 1, lastFrame);
 
             Assertions.assertEquals(snapshot.getMemorySize(), machine.getMemorySize(), "the short run keeps the memory size");
 
-            machine.restoreSnapshot(snapshot);
+            snapshot.restore(machine);
 
-            assertSameSnapshot(snapshot, machine.captureSnapshot());
+            assertSameSnapshot(snapshot, ScriptFrameScenario.captureSnapshot(machine));
 
             ScriptFrameScenario.FrameRun second = ScriptFrameScenario.runFrames(machine, ScriptFrameScenario.FRAME_COUNT + 1, lastFrame);
 
@@ -97,7 +98,7 @@ final class ScriptMachineSnapshotTest {
         try (ScriptMachine machine = ScriptFrameScenario.createMachine(runtime)) {
             ScriptFrameScenario.runFrames(machine, 1, CAPTURE_FRAME);
 
-            ScriptSnapshot snapshot = machine.captureSnapshot();
+            ScriptSnapshot snapshot = ScriptFrameScenario.captureSnapshot(machine);
 
             ScriptFrameScenario.FrameRun first = ScriptFrameScenario.runFrames(machine, CAPTURE_FRAME + 1, ScriptFrameScenario.FRAME_COUNT);
 
@@ -105,7 +106,7 @@ final class ScriptMachineSnapshotTest {
 
             Assertions.assertTrue(machine.getMemorySize() > snapshot.getMemorySize() + LARGE_GROWTH, "the junk grows the memory a lot");
 
-            machine.restoreSnapshot(snapshot);
+            snapshot.restore(machine);
 
             ScriptFrameScenario.FrameRun second = ScriptFrameScenario.runFrames(machine, CAPTURE_FRAME + 1, ScriptFrameScenario.FRAME_COUNT);
 
@@ -121,13 +122,13 @@ final class ScriptMachineSnapshotTest {
              ScriptMachine target = ScriptFrameScenario.createBareMachine(runtime)) {
             ScriptFrameScenario.runFrames(machine, 1, CAPTURE_FRAME);
 
-            ScriptSnapshot snapshot = machine.captureSnapshot();
+            ScriptSnapshot snapshot = ScriptFrameScenario.captureSnapshot(machine);
 
             ScriptFrameScenario.FrameRun first = ScriptFrameScenario.runFrames(machine, CAPTURE_FRAME + 1, ScriptFrameScenario.FRAME_COUNT);
 
-            target.restoreSnapshot(snapshot);
+            snapshot.restore(target);
 
-            assertSameSnapshot(snapshot, target.captureSnapshot());
+            assertSameSnapshot(snapshot, ScriptFrameScenario.captureSnapshot(target));
 
             ScriptFrameScenario.FrameRun second = ScriptFrameScenario.runFrames(target, CAPTURE_FRAME + 1, ScriptFrameScenario.FRAME_COUNT);
 
@@ -161,7 +162,7 @@ final class ScriptMachineSnapshotTest {
         try (ScriptMachine machine = ScriptFrameScenario.createMachine(ScriptTestResources.requireScriptRuntime())) {
             ScriptFrameScenario.runFrames(machine, 1, CAPTURE_FRAME);
 
-            ScriptSnapshot snapshot = machine.captureSnapshot();
+            ScriptSnapshot snapshot = ScriptFrameScenario.captureSnapshot(machine);
 
             Assertions.assertTrue(snapshot.memoryStart > 0, "the stack lies at the start of the memory");
             Assertions.assertEquals(snapshot.memorySize - snapshot.memoryStart, snapshot.memory.length, "the snapshot holds the memory above it");
@@ -187,9 +188,9 @@ final class ScriptMachineSnapshotTest {
 
         try (ScriptMachine machine = ScriptFrameScenario.createBareMachine(runtime);
              ScriptMachine other = runtime.createMachine(new ScriptMachineSettings.Builder(ScriptFrameScenario.SEED).build())) {
-            ScriptSnapshot snapshot = machine.captureSnapshot();
+            ScriptSnapshot snapshot = ScriptFrameScenario.captureSnapshot(machine);
 
-            Assertions.assertThrows(IllegalArgumentException.class, () -> other.restoreSnapshot(snapshot));
+            Assertions.assertThrows(IllegalArgumentException.class, () -> snapshot.restore(other));
             Assertions.assertThrows(IllegalArgumentException.class, () -> other.restoreSnapshot(new ScriptSnapshot()));
         }
     }

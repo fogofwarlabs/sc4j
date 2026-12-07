@@ -27,6 +27,7 @@ import java.util.concurrent.atomic.AtomicReference;
  * stops a running loop and the machine closes during a pause; values describe their objects without running their getters and a restored
  * snapshot drops them; skipped files never pause, and an error that a skipped caller catches pauses as uncaught.
  */
+@RequiresWasmtime
 final class ScriptDebuggerTest {
     private static final long SEED = 0x5C4A_2026_1207_00D8L;
     private static final long WAIT_SECONDS = 30;
@@ -139,7 +140,7 @@ final class ScriptDebuggerTest {
     }
 
     private static @NotNull ScriptDebugger requireDebugger(@NotNull ScriptMachine machine) {
-        ScriptDebugger debugger = machine.getDebugger();
+        ScriptDebugger debugger = machine.findDebugger();
 
         Assertions.assertNotNull(debugger);
 
@@ -183,7 +184,7 @@ final class ScriptDebuggerTest {
         ScriptRuntime runtime = ScriptTestResources.requireScriptRuntime();
 
         try (ScriptMachine machine = runtime.createMachine(new ScriptMachineSettings.Builder(SEED).build())) {
-            Assertions.assertNull(machine.getDebugger());
+            Assertions.assertNull(machine.findDebugger());
         }
     }
 
@@ -382,8 +383,8 @@ final class ScriptDebuggerTest {
 
                 Assertions.assertEquals(4950, machine.call("counter"));
 
-                steps[index]  = machine.getLastCallSteps();
-                fuels[index]  = machine.getLastCallFuel();
+                steps[index]  = machine.getLastCallUsage().getSteps();
+                fuels[index]  = machine.getLastCallUsage().getFuel();
                 pauses[index] = listener.pauses.size();
             }
 
@@ -477,7 +478,7 @@ final class ScriptDebuggerTest {
             Assertions.assertEquals(ScriptDebugValue.Type.FUNCTION, Objects.requireNonNull(getter.getGetter()).getType());
             Assertions.assertEquals(ScriptDebugValue.Subtype.ARRAY, array.getSubtype());
             Assertions.assertEquals(2, array.getLength());
-            Assertions.assertEquals(List.of(1.0, 2.0), debugger.getPlainValue(array));
+            Assertions.assertEquals(List.of(1, 2), debugger.getPlainValue(array));
             Assertions.assertEquals(ScriptDebugValue.Type.FUNCTION, function.getType());
             Assertions.assertEquals("named", function.getFunctionName());
             Assertions.assertEquals(2.0, debugger.evaluate("1 + 1").getValue().getPrimitive());
@@ -511,10 +512,10 @@ final class ScriptDebuggerTest {
     void a_restored_snapshot_drops_the_values() throws IOException, ScriptException {
         try (ScriptMachine machine = createMachine()) {
             ScriptDebugger debugger = requireDebugger(machine);
-            ScriptSnapshot snapshot = machine.captureSnapshot();
+            ScriptSnapshot snapshot = ScriptFrameScenario.captureSnapshot(machine);
             ScriptDebugValue object = debugger.evaluate("({ a: 1 })").getValue();
 
-            machine.restoreSnapshot(snapshot);
+            snapshot.restore(machine);
 
             Assertions.assertThrows(IllegalArgumentException.class, () -> debugger.getProperties(object, true));
             Assertions.assertEquals(2.0, debugger.evaluate("1 + 1").getValue().getPrimitive());
@@ -524,9 +525,9 @@ final class ScriptDebuggerTest {
 
         try (ScriptMachine release = runtime.createMachine(new ScriptMachineSettings.Builder(SEED).build());
              ScriptMachine debuggable = createMachine()) {
-            ScriptSnapshot snapshot = release.captureSnapshot();
+            ScriptSnapshot snapshot = ScriptFrameScenario.captureSnapshot(release);
 
-            Assertions.assertThrows(IllegalArgumentException.class, () -> debuggable.restoreSnapshot(snapshot));
+            Assertions.assertThrows(IllegalArgumentException.class, () -> snapshot.restore(debuggable));
         }
     }
 
@@ -698,7 +699,7 @@ final class ScriptDebuggerTest {
 
             for (String function : List.of("counter", "caught", "outer")) {
                 Assertions.assertEquals(release.call(function, 3), debuggable.call(function, 3), function);
-                Assertions.assertEquals(release.getLastCallSteps(), debuggable.getLastCallSteps(), function);
+                Assertions.assertEquals(release.getLastCallUsage().getSteps(), debuggable.getLastCallUsage().getSteps(), function);
             }
         }
     }

@@ -1,6 +1,8 @@
 package org.fogofwarlabs.sc4j.engine.script;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.random.DeterministicRandom;
+import org.fogofwarlabs.sc4j.engine.random.PcgRandom;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.jetbrains.annotations.NotNull;
@@ -17,10 +19,11 @@ import java.util.Locale;
  * handles of host objects, 10,000 nested calls on every path, a deep recursion, the clock and the random generator of the settings,
  * canonical NaN bits between host and script, and the most host functions.
  */
+@RequiresWasmtime
 final class ScriptMachineTest {
     private static final long SEED = 0x5C4A_2026_1206_00B7L;
     private static final long DATE_NOW = 1_767_225_600_000L;
-    private static final long FIXED_RANDOM_BITS = 0L;
+    private static final long RANDOM_SEED = 0x5C4A_2026_1207_0001L;
 
     private static final long CANONICAL_NAN_BITS = 0x7FF8_0000_0000_0000L;
     private static final long NEGATIVE_PAYLOAD_NAN_BITS = 0xFFF8_0000_0000_0001L;
@@ -108,8 +111,8 @@ final class ScriptMachineTest {
             Assertions.assertEquals(Boolean.TRUE, machine.evaluate("<test>", "1 < 2"));
             Assertions.assertEquals("text", machine.evaluate("<test>", "'te' + 'xt'"));
             Assertions.assertNull(machine.evaluate("<test>", "undefined"));
-            Assertions.assertNull(machine.evaluate("<test>", "null"));
-            Assertions.assertEquals("1,2", machine.evaluate("<test>", "[1, 2]"));
+            Assertions.assertSame(ScriptNull.INSTANCE, machine.evaluate("<test>", "null"));
+            Assertions.assertEquals(List.of(1, 2), machine.evaluate("<test>", "[1, 2]"));
         }
     }
 
@@ -249,7 +252,7 @@ final class ScriptMachineTest {
     @Test
     void machine_refuses_state_changes_during_a_call() throws IOException, ScriptException {
         try (ScriptMachine machine = createMachine()) {
-            ScriptSnapshot snapshot = machine.captureSnapshot();
+            ScriptSnapshot snapshot = ScriptFrameScenario.captureSnapshot(machine);
 
             machine.defineFunction("hostRestore", 0, call -> {
                 call.getMachine().restoreSnapshot(snapshot);
@@ -269,7 +272,7 @@ final class ScriptMachineTest {
         try (ScriptMachine machine = createMachine()) {
             ScriptHandles<Marker> markers = machine.createHandles(new MarkerCodec());
 
-            machine.defineFunction("hostMarker", 1, call -> call.getHandle(0, markers).id);
+            machine.defineFunction("hostMarker", 1, call -> call.getObject(0, markers).id);
 
             Marker first = new Marker(7);
             int handle = markers.addObject(first);
@@ -331,14 +334,30 @@ final class ScriptMachineTest {
     @Test
     void clock_and_random_come_from_the_settings() throws IOException, ScriptException {
         ScriptRuntime runtime = ScriptTestResources.requireScriptRuntime();
+        DeterministicRandom random = PcgRandom.factory().create(RANDOM_SEED);
+        DeterministicRandom reference = PcgRandom.factory().create(RANDOM_SEED);
         ScriptMachineSettings settings = new ScriptMachineSettings.Builder(SEED).setClock(() -> DATE_NOW)
-                                                                                .setRandom(() -> FIXED_RANDOM_BITS)
+                                                                                .setRandom(random)
                                                                                 .build();
+
+        random.setActive(true);
+        reference.setActive(true);
+
+        long high = reference.next();
+        long low = reference.next();
+        double expected = (high << 21 | low >>> 10) / 0x1p52;
 
         try (ScriptMachine machine = runtime.createMachine(settings)) {
             Assertions.assertEquals((double) DATE_NOW, machine.evaluate("<test>", "Date.now()"));
             Assertions.assertEquals("2026-01-01T00:00:00.000Z", machine.evaluate("<test>", "new Date().toISOString()"));
-            Assertions.assertEquals(Boolean.TRUE, machine.evaluate("<test>", "Math.random() === 0"));
+            Assertions.assertEquals(expected, machine.evaluate("<test>", "Math.random()"));
+            Assertions.assertEquals(reference.saveState(), random.saveState());
+
+            random.setActive(false);
+
+            ScriptTrapException trap = Assertions.assertThrows(ScriptTrapException.class, () -> machine.evaluate("<test>", "Math.random()"));
+
+            Assertions.assertInstanceOf(IllegalStateException.class, trap.getCause());
         }
     }
 

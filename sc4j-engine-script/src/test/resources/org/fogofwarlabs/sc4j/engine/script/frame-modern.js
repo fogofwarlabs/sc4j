@@ -41,3 +41,6 @@ extraFrame = function (n) {
     if (typeof hostLog === 'function') hostLog('frame ' + n);
     return `x[${s.label} ${c.label} l=${launched} ships=${Ship.count} big=${bigN} opt=${opt} log=${log} res=${missionResults.join('/')} host=${host} mr=${Math.random()} now=${Date.now()}]`;
 };
+
+// The completion value of the script is undefined, a plain value.
+void 0;
