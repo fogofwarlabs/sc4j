@@ -136,7 +136,7 @@ public final class NativeStackUtils {
 
     private static void commitPages(long address, long size, int protection) throws Throwable {
         MemorySegment committed = (MemorySegment) Kernel.VIRTUAL_ALLOC.invokeExact(MemorySegment.ofAddress(address), size, Kernel.MEM_COMMIT,
-                                                                                    protection);
+                                                                                   protection);
 
         if (committed.address() == 0) {
             throw Exceptions.newIllegalStateException("The stack of the thread {0} cannot be committed", Thread.currentThread().getName());

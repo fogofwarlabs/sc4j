@@ -31,9 +31,9 @@ public final class WasmtimeEngine implements AutoCloseable {
 
     private static final @NotNull List<@NotNull String> REQUIRED_DISABLED_FLAGS = List.of("epoch_interruption", "wasm_simd", "wasm_relaxed_simd");
     private static final @NotNull List<@NotNull String> OPTIONAL_DISABLED_FLAGS = List.of("cranelift_nan_canonicalization", "wasm_threads",
-                                                                                         "wasm_exceptions", "wasm_gc", "wasm_function_references",
-                                                                                         "wasm_stack_switching", "wasm_component_model", "gc_support",
-                                                                                         "concurrency_support");
+                                                                                          "wasm_exceptions", "wasm_gc", "wasm_function_references",
+                                                                                          "wasm_stack_switching", "wasm_component_model", "gc_support",
+                                                                                          "concurrency_support");
 
     private static final @NotNull String MAX_WASM_STACK_PROPERTY = "max_wasm_stack";
     private static final @NotNull String ASYNC_STACK_SIZE_PROPERTY = "async_stack_size";

@@ -38,11 +38,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 
 /**
  * Holds one running game: the composition root of the simulation. It owns the parts and exposes them; the rules are in the systems and tick
@@ -243,7 +239,7 @@ public final class Game implements SnapshotSubject {
      * definition does not mark as following this machine ({@link GameDefinition#isLocalHash(SystemKey)}).
      */
     private static @NotNull List<@NotNull StateHashContributor> collectSharedContributors(@NotNull GameDefinition definition,
-                                                                                         @NotNull SystemSet systems) {
+                                                                                          @NotNull SystemSet systems) {
         List<StateHashContributor> collected = new ArrayList<>();
 
         for (int index = 0; index < systems.getCount(); index++) {

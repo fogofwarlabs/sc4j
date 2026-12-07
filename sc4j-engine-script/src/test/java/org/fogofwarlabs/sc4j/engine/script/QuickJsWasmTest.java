@@ -63,7 +63,7 @@ final class QuickJsWasmTest {
     }
 
     private static @NotNull LongSupplier newRandom() {
-        long[] next = { FIRST_RANDOM_BITS };
+        long[] next = {FIRST_RANDOM_BITS};
 
         return () -> {
             long bits = next[0];

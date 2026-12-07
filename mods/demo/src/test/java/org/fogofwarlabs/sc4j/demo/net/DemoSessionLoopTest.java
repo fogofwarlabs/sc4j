@@ -18,11 +18,7 @@ import org.fogofwarlabs.sc4j.engine.net.lobby.RoomState;
 import org.fogofwarlabs.sc4j.engine.order.IssueOrderCommand;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.replay.EngineReplayFormat;
-import org.fogofwarlabs.sc4j.engine.rollback.DelayChoice;
-import org.fogofwarlabs.sc4j.engine.rollback.DelayContext;
-import org.fogofwarlabs.sc4j.engine.rollback.DelayPolicy;
-import org.fogofwarlabs.sc4j.engine.rollback.InputPrediction;
-import org.fogofwarlabs.sc4j.engine.rollback.RollbackSession;
+import org.fogofwarlabs.sc4j.engine.rollback.*;
 import org.fogofwarlabs.sc4j.engine.session.InputMode;
 import org.fogofwarlabs.sc4j.engine.session.SessionLoop;
 import org.fogofwarlabs.sc4j.engine.session.SessionRoster;
@@ -209,7 +205,7 @@ final class DemoSessionLoopTest {
      * {@value #SLOW_PERIOD} rounds, and asserts that both played the same game.
      */
     private static @NotNull List<@NotNull Machine> play(@NotNull DemoGameScenario scenario,
-                                                       @NotNull DelayChoice choice) throws IOException, ManifestException {
+                                                        @NotNull DelayChoice choice) throws IOException, ManifestException {
         DemoGames games = scenario.getGames();
         DemoOrders orders = scenario.getContent().getOrders();
         MapReference map = scenario.getMaps().requireReference(DemoMaps.ASHEN_FORD);

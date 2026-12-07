@@ -9,11 +9,7 @@ import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.file.GameRecording;
 import org.fogofwarlabs.sc4j.engine.file.RecordingStart;
-import org.fogofwarlabs.sc4j.engine.game.ControllerKind;
-import org.fogofwarlabs.sc4j.engine.game.Game;
-import org.fogofwarlabs.sc4j.engine.game.GameDefinition;
-import org.fogofwarlabs.sc4j.engine.game.GameSetup;
-import org.fogofwarlabs.sc4j.engine.game.MapReference;
+import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
 import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
 import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
@@ -25,16 +21,8 @@ import org.fogofwarlabs.sc4j.engine.net.lobby.RoomState;
 import org.fogofwarlabs.sc4j.engine.order.IssueOrderCommand;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.replay.EngineReplayFormat;
-import org.fogofwarlabs.sc4j.engine.rollback.DelayChoice;
-import org.fogofwarlabs.sc4j.engine.rollback.DelayContext;
-import org.fogofwarlabs.sc4j.engine.rollback.DelayPolicy;
-import org.fogofwarlabs.sc4j.engine.rollback.InputPrediction;
-import org.fogofwarlabs.sc4j.engine.rollback.RollbackSession;
-import org.fogofwarlabs.sc4j.engine.session.InputMode;
-import org.fogofwarlabs.sc4j.engine.session.NetworkSession;
-import org.fogofwarlabs.sc4j.engine.session.SessionKind;
-import org.fogofwarlabs.sc4j.engine.session.SessionRoster;
-import org.fogofwarlabs.sc4j.engine.session.SessionRules;
+import org.fogofwarlabs.sc4j.engine.rollback.*;
+import org.fogofwarlabs.sc4j.engine.session.*;
 import org.fogofwarlabs.sc4j.engine.simulation.TickListener;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
@@ -243,7 +231,7 @@ final class DemoSharedHashTest {
      * marked as following the local machine or not, the second machine stepping once every {@value #SLOW_PERIOD} rounds.
      */
     private static @NotNull List<@NotNull Machine> play(@NotNull DemoGameScenario scenario, @NotNull SessionKind kind, @NotNull InputMode mode,
-                                                       boolean marked) throws IOException, ManifestException {
+                                                        boolean marked) throws IOException, ManifestException {
         DemoGames games = scenario.getGames();
         DemoOrders orders = scenario.getContent().getOrders();
         MapReference map = scenario.getMaps().requireReference(DemoMaps.ASHEN_FORD);

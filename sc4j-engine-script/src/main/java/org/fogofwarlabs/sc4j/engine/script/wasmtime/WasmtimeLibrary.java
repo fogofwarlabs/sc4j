@@ -45,8 +45,8 @@ public final class WasmtimeLibrary {
 
     private static final @NotNull Linker LINKER = Linker.nativeLinker();
     private static final @NotNull FunctionDescriptor HOST_FUNCTION_DESCRIPTOR = FunctionDescriptor.of(ValueLayout.ADDRESS, ValueLayout.ADDRESS,
-                                                                                                    ValueLayout.ADDRESS, ValueLayout.ADDRESS,
-                                                                                                    ValueLayout.JAVA_LONG);
+                                                                                                      ValueLayout.ADDRESS, ValueLayout.ADDRESS,
+                                                                                                      ValueLayout.JAVA_LONG);
     private static final @NotNull MethodHandle HOST_FUNCTION_CALL;
 
     static {
@@ -179,12 +179,12 @@ public final class WasmtimeLibrary {
         this.engineDelete        = this.bind("wasm_engine_delete", FunctionDescriptor.ofVoid(ValueLayout.ADDRESS));
 
         this.moduleNew                = this.find("wasmtime_module_new", FunctionDescriptor.of(ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS,
-                                                                                              ValueLayout.JAVA_LONG, ValueLayout.ADDRESS), false);
+                                                                                               ValueLayout.JAVA_LONG, ValueLayout.ADDRESS), false);
         this.moduleSerialize          = this.find("wasmtime_module_serialize", FunctionDescriptor.of(ValueLayout.ADDRESS, ValueLayout.ADDRESS,
-                                                                                                    ValueLayout.ADDRESS), false);
+                                                                                                     ValueLayout.ADDRESS), false);
         this.moduleDeserialize        = this.bind("wasmtime_module_deserialize", FunctionDescriptor.of(ValueLayout.ADDRESS, ValueLayout.ADDRESS,
-                                                                                                        ValueLayout.ADDRESS, ValueLayout.JAVA_LONG,
-                                                                                                        ValueLayout.ADDRESS));
+                                                                                                       ValueLayout.ADDRESS, ValueLayout.JAVA_LONG,
+                                                                                                       ValueLayout.ADDRESS));
         this.moduleDelete             = this.bind("wasmtime_module_delete", FunctionDescriptor.ofVoid(ValueLayout.ADDRESS));
         this.moduleImports            = this.bind("wasmtime_module_imports", FunctionDescriptor.ofVoid(ValueLayout.ADDRESS, ValueLayout.ADDRESS));
         this.importTypeVectorDelete   = this.bind("wasm_importtype_vec_delete", FunctionDescriptor.ofVoid(ValueLayout.ADDRESS));

@@ -76,7 +76,7 @@ public final class WasmtimeFunction {
 
         try {
             error = (MemorySegment) library.functionCallUnchecked.invokeExact(this.instance.getContext(), this.handle, this.slots, this.slotCount,
-                                                                               this.trapOutput);
+                                                                              this.trapOutput);
         } catch (Throwable throwable) {
             throw WasmtimeLibrary.propagate(throwable);
         }

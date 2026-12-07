@@ -20,19 +20,19 @@ final class ScriptMachineBudgetTest {
     private static final int SMALL_MEMORY_LIMIT = 4 * 1024 * 1024;
 
     private static final @NotNull String BUDGET_SCRIPT = """
-            function spin() { try { while (true) {} } catch (x) { return 'caught ' + x; } }
-            function churn() {
-                var a = [];
-                try {
-                    while (true) { a.push({ i: a.length, s: 'x' + a.length }); if (a.length > 1000) a = []; }
-                } catch (x) {
-                    return 'caught ' + x;
-                }
-            }
-            function flood() { var a = new Float64Array(1000000); var n = 0; while (true) a.fill(n++); }
-            function grow() { var a = []; while (true) a.push(new Array(1000).fill(a.length)); }
-            function ok(n) { var o = []; for (var i = 0; i < 1000; i++) o.push({ i: i }); return 'ok ' + n + ' ' + JSON.stringify(o.slice(0, 2)); }
-            """;
+                                                         function spin() { try { while (true) {} } catch (x) { return 'caught ' + x; } }
+                                                         function churn() {
+                                                             var a = [];
+                                                             try {
+                                                                 while (true) { a.push({ i: a.length, s: 'x' + a.length }); if (a.length > 1000) a = []; }
+                                                             } catch (x) {
+                                                                 return 'caught ' + x;
+                                                             }
+                                                         }
+                                                         function flood() { var a = new Float64Array(1000000); var n = 0; while (true) a.fill(n++); }
+                                                         function grow() { var a = []; while (true) a.push(new Array(1000).fill(a.length)); }
+                                                         function ok(n) { var o = []; for (var i = 0; i < 1000; i++) o.push({ i: i }); return 'ok ' + n + ' ' + JSON.stringify(o.slice(0, 2)); }
+                                                         """;
 
     private static final @NotNull String OK_RESULT = "ok 2 [{\"i\":0},{\"i\":1}]";
 

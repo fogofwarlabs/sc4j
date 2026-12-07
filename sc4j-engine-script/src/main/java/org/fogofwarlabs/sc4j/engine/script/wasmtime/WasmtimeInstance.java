@@ -209,8 +209,8 @@ public final class WasmtimeInstance implements AutoCloseable {
         MemorySegment stub = this.library.createHostFunctionStub(function, this.arena);
 
         MemorySegment error = (MemorySegment) this.library.linkerDefineFunctionUnchecked.invokeExact(linker, moduleNameText, (long) moduleName.length,
-                                                                                                    nameText, (long) name.length, functionType, stub,
-                                                                                                    MemorySegment.NULL, MemorySegment.NULL);
+                                                                                                     nameText, (long) name.length, functionType, stub,
+                                                                                                     MemorySegment.NULL, MemorySegment.NULL);
 
         this.library.checkError(error);
     }

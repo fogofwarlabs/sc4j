@@ -120,7 +120,7 @@ final class ScriptHandlesTest {
     @Test
     void free_slots_are_reused_last_freed_first() {
         ScriptHandles<Object> handles = createHandles();
-        Object[] objects = { new Object(), new Object(), new Object() };
+        Object[] objects = {new Object(), new Object(), new Object()};
         int[] slotHandles = new int[objects.length];
 
         for (int index = 0; index < objects.length; index++) {

@@ -87,8 +87,8 @@ final class DemoGameSceneTest {
 
     @Test
     void demo_game_scene_tick_rate_command_changes_the_tick_rate_the_game_runs_at(@TempDir @NotNull Path storage) throws IOException,
-                                                                                                                      ManifestException,
-                                                                                                                      ModException {
+                                                                                                                         ManifestException,
+                                                                                                                         ModException {
         try (DemoClientScenario scenario = new DemoClientScenario(storage)) {
             DemoGameScene gameScene = startGame(scenario);
             Game game = gameScene.getGame();

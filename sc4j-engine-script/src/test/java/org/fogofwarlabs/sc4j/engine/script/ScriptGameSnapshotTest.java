@@ -36,17 +36,17 @@ final class ScriptGameSnapshotTest {
     private static final @NotNull SystemKey<BeaconScriptSystem> KEY = SystemKey.of("beacon-script", BeaconScriptSystem.class);
 
     private static final @NotNull String BEACON_SCRIPT = """
-            var beacons = [];
-            var history = [];
-            function addBeacon(handle) { beacons.push(handle); }
-            function replaceBeacon(oldHandle, newHandle) { beacons[beacons.indexOf(oldHandle)] = newHandle; }
-            function step(n) {
-                var sum = 0;
-                for (var i = 0; i < beacons.length; i++) sum += beaconPower(beacons[i]) * (n + i);
-                history.push({ n: n, sum: sum, noise: Math.random() });
-                return sum + history.length;
-            }
-            """;
+                                                         var beacons = [];
+                                                         var history = [];
+                                                         function addBeacon(handle) { beacons.push(handle); }
+                                                         function replaceBeacon(oldHandle, newHandle) { beacons[beacons.indexOf(oldHandle)] = newHandle; }
+                                                         function step(n) {
+                                                             var sum = 0;
+                                                             for (var i = 0; i < beacons.length; i++) sum += beaconPower(beacons[i]) * (n + i);
+                                                             history.push({ n: n, sum: sum, noise: Math.random() });
+                                                             return sum + history.length;
+                                                         }
+                                                         """;
 
     /**
      * Represents a host object of the beacon system.
