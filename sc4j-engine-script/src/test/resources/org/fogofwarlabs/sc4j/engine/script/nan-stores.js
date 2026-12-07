@@ -21,48 +21,16 @@
     ];
     // Stores that return an array whose element 0 holds the value; F is the array type, G another float array type.
     const stores = [
-        ["element", (F, G, x) => {
-            const a = new F(1);
-            a[0] = x;
-            return a;
-        }],
-        ["string-key", (F, G, x) => {
-            const a = new F(1);
-            a["0"] = x;
-            return a;
-        }],
-        ["compound", (F, G, x) => {
-            const a = new F(1);
-            a[0] += x;
-            return a;
-        }],
-        ["defineProperty", (F, G, x) => {
-            const a = new F(1);
-            Object.defineProperty(a, "0", {value: x});
-            return a;
-        }],
-        ["Reflect.set", (F, G, x) => {
-            const a = new F(1);
-            Reflect.set(a, 0, x);
-            return a;
-        }],
-        ["subarray", (F, G, x) => {
-            const a = new F(2);
-            a.subarray(1)[0] = x;
-            return a.subarray(1);
-        }],
+        ["element", (F, G, x) => { const a = new F(1); a[0] = x; return a; }],
+        ["string-key", (F, G, x) => { const a = new F(1); a["0"] = x; return a; }],
+        ["compound", (F, G, x) => { const a = new F(1); a[0] += x; return a; }],
+        ["defineProperty", (F, G, x) => { const a = new F(1); Object.defineProperty(a, "0", { value: x }); return a; }],
+        ["Reflect.set", (F, G, x) => { const a = new F(1); Reflect.set(a, 0, x); return a; }],
+        ["subarray", (F, G, x) => { const a = new F(2); a.subarray(1)[0] = x; return a.subarray(1); }],
         ["fill", (F, G, x) => new F(1).fill(x)],
         ["Array.fill", (F, G, x) => Array.prototype.fill.call(new F(1), x)],
-        ["set-array", (F, G, x) => {
-            const a = new F(1);
-            a.set([x]);
-            return a;
-        }],
-        ["set-typed", (F, G, x) => {
-            const a = new F(1);
-            a.set(new G([x]));
-            return a;
-        }],
+        ["set-array", (F, G, x) => { const a = new F(1); a.set([x]); return a; }],
+        ["set-typed", (F, G, x) => { const a = new F(1); a.set(new G([x])); return a; }],
         ["new-array", (F, G, x) => new F([x])],
         ["new-typed", (F, G, x) => new F(new G([x]))],
         ["from", (F, G, x) => F.from([x])],
