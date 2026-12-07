@@ -208,6 +208,20 @@ final class ScriptPlainValueTest {
     }
 
     @Test
+    void run_drops_a_completion_value_that_is_no_plain_value() throws IOException, ScriptException {
+        try (ScriptMachine machine = createMachine(new ArrayList<>())) {
+            machine.run("loaded.js", "var loaded = 1; var later; later = function () { return loaded + 1; };");
+
+            Assertions.assertEquals(2, machine.evaluate("<test>", "later()"));
+
+            ScriptException thrown = Assertions.assertThrows(ScriptException.class, () -> machine.run("<test>", "null.x"));
+
+            Assertions.assertEquals("TypeError", thrown.getErrorName());
+            Assertions.assertTrue(machine.isUsable());
+        }
+    }
+
+    @Test
     void host_values_that_scripts_cannot_take_are_refused() throws IOException, ScriptException {
         List<Object> self = new ArrayList<>();
 

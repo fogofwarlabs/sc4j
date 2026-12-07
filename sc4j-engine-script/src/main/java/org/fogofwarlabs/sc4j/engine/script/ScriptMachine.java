@@ -489,18 +489,28 @@ public final class ScriptMachine implements SnapshotContributor, StateHashContri
      * @throws IllegalStateException if the machine is closed or waits for a restored snapshot
      */
     public @Nullable Object evaluate(@NotNull String fileName, @NotNull String source) throws ScriptException {
-        return this.runCall(() -> {
-            MachineInstance target = this.current;
-            byte[] sourceBytes = source.getBytes(StandardCharsets.UTF_8);
-            long sourceAddress = this.writeText(sourceBytes);
-            long fileNameAddress = this.writeText(fileName.getBytes(StandardCharsets.UTF_8));
+        return this.runCall(() -> this.takeResult(this.evaluateGlobal(fileName, source), Exceptions.format("The completion value of {0}", fileName)));
+    }
 
-            long result = target.evaluate.call(sourceAddress, sourceBytes.length, fileNameAddress, EVAL_TYPE_GLOBAL, this.getJobMode());
+    /**
+     * Runs global code and drops its completion value, which may be any value.
+     *
+     * @param fileName the file name of the code in error stacks
+     * @param source   the code
+     * @throws ScriptException       if the code throws, does not compile or runs out of memory or budget
+     * @throws IllegalStateException if the machine is closed or waits for a restored snapshot
+     */
+    public void run(@NotNull String fileName, @NotNull String source) throws ScriptException {
+        this.runCall(() -> {
+            long result = this.evaluateGlobal(fileName, source);
 
-            target.free.call(sourceAddress);
-            target.free.call(fileNameAddress);
+            if (ScriptValueUtils.getTag(result) == ScriptValueUtils.TAG_EXCEPTION) {
+                throw this.takeScriptException();
+            }
 
-            return this.takeResult(result, Exceptions.format("The completion value of {0}", fileName));
+            this.current.freeValue.call(result);
+
+            return null;
         });
     }
 
@@ -1674,6 +1684,23 @@ public final class ScriptMachine implements SnapshotContributor, StateHashContri
             case byte[] plainValue -> this.newPlainValue(plainValue);
             default -> throw Exceptions.newIllegalArgumentException("Scripts cannot take a value of {0}", value.getClass().getName());
         };
+    }
+
+    /**
+     * Evaluates global code in the current store and returns the owned result, an exception result if the code throws.
+     */
+    private long evaluateGlobal(@NotNull String fileName, @NotNull String source) {
+        MachineInstance target = this.current;
+        byte[] sourceBytes = source.getBytes(StandardCharsets.UTF_8);
+        long sourceAddress = this.writeText(sourceBytes);
+        long fileNameAddress = this.writeText(fileName.getBytes(StandardCharsets.UTF_8));
+
+        long result = target.evaluate.call(sourceAddress, sourceBytes.length, fileNameAddress, EVAL_TYPE_GLOBAL, this.getJobMode());
+
+        target.free.call(sourceAddress);
+        target.free.call(fileNameAddress);
+
+        return result;
     }
 
     /**

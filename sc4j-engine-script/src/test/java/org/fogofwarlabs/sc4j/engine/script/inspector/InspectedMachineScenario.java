@@ -124,13 +124,13 @@ final class InspectedMachineScenario implements AutoCloseable {
                                                                                                                              .build());
         this.inspector = new ScriptInspector(INSPECTOR_NAME);
 
-        ScriptDebugger debugger = Objects.requireNonNull(this.machine.getDebugger());
+        ScriptDebugger debugger = Objects.requireNonNull(this.machine.findDebugger());
 
         debugger.setSkippedFiles(name -> name.startsWith(HOST_FOLDER));
 
         try {
             for (Map.Entry<String, String> source : sources.entrySet()) {
-                this.machine.evaluate(source.getKey(), source.getValue());
+                this.machine.run(source.getKey(), source.getValue());
             }
 
             this.target = new MachineTarget(TARGET_NAME, debugger, Map.copyOf(sources), contexts);

@@ -502,7 +502,7 @@ final class ScriptInspectorTest {
     void console_code_over_the_step_limit_ends_and_leaves_the_machine_usable() throws Exception {
         try (InspectedMachineScenario scenario = start();
              DevToolsClientScenario client = scenario.connect()) {
-            scenario.getMachine().setStepLimit(SMALL_STEP_LIMIT);
+            scenario.getMachine().setBudget(scenario.getMachine().getBudget().withStepLimit(SMALL_STEP_LIMIT));
 
             Assertions.assertTrue(readExceptionDescription(client.evaluate("while (true) {}")).contains("step limit"));
             Assertions.assertEquals(3L, client.evaluateValue("counter").get("value"));
