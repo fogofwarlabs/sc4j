@@ -7,6 +7,8 @@
         <fileSet type="globPattern" pattern="*.json" />
         <fileSet type="globPattern" pattern="*.md" />
         <fileSet type="globPattern" pattern="*.svg" />
+        <fileSet type="globPattern" pattern="sc4j-engine-script/src/main/c/**" />
+        <fileSet type="globPattern" pattern="sc4j-engine-script/src/test/resources/org/fogofwarlabs/sc4j/engine/script/**" />
       </list>
     </option>
     <JavaCodeStyleSettings>
