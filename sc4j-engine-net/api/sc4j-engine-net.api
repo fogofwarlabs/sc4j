@@ -391,6 +391,7 @@ public interface org.fogofwarlabs.sc4j.engine.net.lobby.RoomRules {
   public abstract boolean isReadyToStart(org.fogofwarlabs.sc4j.engine.net.lobby.RoomState);
   public abstract byte[] describe(org.fogofwarlabs.sc4j.engine.net.lobby.RoomState);
   public abstract org.fogofwarlabs.sc4j.engine.game.GameSetup createSetup(org.fogofwarlabs.sc4j.engine.net.lobby.RoomState, long);
+  public default java.lang.String describeMap(org.fogofwarlabs.sc4j.engine.net.lobby.RoomState);
   public default org.fogofwarlabs.sc4j.engine.net.lobby.RoomChange resolve(org.fogofwarlabs.sc4j.engine.net.lobby.RoomState, org.fogofwarlabs.sc4j.engine.net.lobby.RoomMember, org.fogofwarlabs.sc4j.engine.net.lobby.RoomChange);
 }
 

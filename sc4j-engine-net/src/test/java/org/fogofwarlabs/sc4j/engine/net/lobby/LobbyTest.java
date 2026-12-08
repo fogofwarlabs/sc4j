@@ -48,7 +48,8 @@ import java.util.stream.Stream;
  * reach every member and a kicked guest leaves with the reason; a guest that cannot reach an earlier guest leaves the room and the host does not
  * start; a guest whose host does not answer closes its lobby; a room with more slots than a room message counts does not open; a room a directory
  * refuses stays unpublished, and a published room refuses a change its listing does not take and keeps its last listed description when a join does
- * not fit the listing, while its members still get ready; the host swaps what holds two slots and applies the changes its rules resolve a request
+ * not fit the listing, while its members still get ready; a published room lists the map name its rules give, by default the map reference's
+ * name; the host swaps what holds two slots and applies the changes its rules resolve a request
  * into; every member sees the map progress of a guest that receives the map.
  */
 final class LobbyTest {
@@ -176,6 +177,24 @@ final class LobbyTest {
             }
 
             return null;
+        }
+    }
+
+    /**
+     * Holds rules that list a room's map by its title, for the maps that have one.
+     */
+    private static final class TitledRules extends StandardRoomRules {
+        private final @NotNull Map<@NotNull String, @NotNull String> titles;
+
+        private TitledRules(@NotNull Map<@NotNull String, @NotNull String> titles) {
+            this.titles = titles;
+        }
+
+        @Override
+        public @NotNull String describeMap(@NotNull RoomState room) {
+            String title = this.titles.get(room.getMap().getName());
+
+            return title == null ? super.describeMap(room) : title;
         }
     }
 
@@ -863,6 +882,24 @@ final class LobbyTest {
 
         guest.request(RoomChange.ready(true));
         this.pollUntil(host::isReadyToStart);
+    }
+
+    @Test
+    void a_published_room_lists_the_map_name_its_rules_give() throws IOException {
+        MapReference plains = this.hostMaps.add("plains.map", new byte[]{1});
+        MapReference ford = this.hostMaps.add("ford.map", new byte[]{2});
+        MapReference marsh = this.hostMaps.add("marsh.map", new byte[]{3});
+        TitledRules rules = new TitledRules(Map.of(this.twinRocks.getName(), "Dawn Rocks", plains.getName(), "Open Plains",
+                                                   marsh.getName(), "x".repeat(LISTED_NAME_LENGTH + 1)));
+        LobbyHost<InetSocketAddress> host = this.host(createIdentity("1.0.0", 1), this.createDuelSlots(), 3, "", rules);
+        PublishedRoom published = host.publish(new LimitedDirectory(description -> description.getMapName().length() <= LISTED_NAME_LENGTH), "Duel");
+
+        Assertions.assertEquals("Dawn Rocks", published.getDescription().getMapName(), "the listing shows the map name of the rules");
+        Assertions.assertTrue(host.request(RoomChange.map(plains)));
+        Assertions.assertEquals("Open Plains", published.getDescription().getMapName(), "the listed name follows the room's map");
+        Assertions.assertFalse(host.request(RoomChange.map(marsh)), "the listing does not take the map name of the rules");
+        Assertions.assertTrue(host.request(RoomChange.map(ford)));
+        Assertions.assertEquals("ford.map", published.getDescription().getMapName(), "a map the rules do not name is listed by its reference");
     }
 
     @Test

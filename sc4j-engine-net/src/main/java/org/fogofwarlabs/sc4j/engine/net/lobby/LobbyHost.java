@@ -313,10 +313,10 @@ public final class LobbyHost<A> implements GameLobby<A> {
 
 
     /**
-     * Publishes the room in a directory under a name: the description follows the room (the host's name, the map, the member count, the
-     * capacity and the rules' mod data, {@link RoomRules#describe}) with every change and poll, the room's password makes it private, and the
-     * start withdraws it. The host polls the directory and closes it with itself. A directory that refuses the room stays the caller's, and the
-     * room stays unpublished.
+     * Publishes the room in a directory under a name: the description follows the room (the host's name, the rules' map name
+     * ({@link RoomRules#describeMap}), the member count, the capacity and the rules' mod data ({@link RoomRules#describe})) with every change
+     * and poll, the room's password makes it private, and the start withdraws it. The host polls the directory and closes it with itself. A
+     * directory that refuses the room stays the caller's, and the room stays unpublished.
      *
      * @param roomDirectory the directory, which the host owns once the room is published in it
      * @param name          the room name
@@ -755,8 +755,10 @@ public final class LobbyHost<A> implements GameLobby<A> {
     }
 
     private @NotNull RoomDescription createDescription(@NotNull String name, @NotNull RoomState listedRoom) {
-        return new RoomDescription(name, this.hostName, listedRoom.getMap().getName(), listedRoom.getMembers().size(), listedRoom.getCapacity(),
-                                   this.state != LobbyState.OPEN, false, this.rules.describe(listedRoom));
+        return new RoomDescription(name, this.hostName, this.rules.describeMap(listedRoom),
+                                   listedRoom.getMembers().size(), listedRoom.getCapacity(),
+                                   this.state != LobbyState.OPEN, false,
+                                   this.rules.describe(listedRoom));
     }
 
     /**
