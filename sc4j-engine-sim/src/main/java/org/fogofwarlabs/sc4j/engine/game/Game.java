@@ -81,9 +81,9 @@ import java.util.*;
  * <p>
  * {@link #writeSnapshot} writes the state snapshot ({@link org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshot}) in the same order: the game
  * clock, the random generator's saved state, the content tables, the player relations, the game outcome, whether the game has a terrain and the
- * terrain, the pools, then every system that is a {@link SnapshotContributor}, in registration order. A system that contributes to the state hash
- * but not to the snapshot makes the game unable to write or read one, and so does a system that cannot write and read its state in this game
- * ({@link SnapshotContributor#canSnapshot()}).
+ * terrain, the pools, then every system that is a {@link SnapshotContributor}, in registration order, each as one part of the capture
+ * ({@link StateSnapshotWriter#writePart}). A system that contributes to the state hash but not to the snapshot makes the game unable to write
+ * or read one, and so does a system that cannot write and read its state in this game ({@link SnapshotContributor#canSnapshot()}).
  * <p>
  * Both state hashes and the shared part of the snapshot leave this machine's own state out: the {@link PoolScope#LOCAL} pools and the local
  * columns of the other pools ({@link ColumnScope#LOCAL}). A restore leaves them as they are, so a local reference to a shared entity may name
@@ -1063,27 +1063,27 @@ public final class Game implements SnapshotSubject {
     public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
         this.checkSnapshot();
 
-        this.clock.writeSnapshot(writer);
-        this.random.writeSnapshot(writer);
-        this.content.writeSnapshot(writer);
-        this.relations.writeSnapshot(writer);
-        this.outcome.writeSnapshot(writer);
+        writer.writePart(this.clock);
+        writer.writePart(this.random);
+        writer.writePart(this.content);
+        writer.writePart(this.relations);
+        writer.writePart(this.outcome);
 
         GameTerrain gameTerrain = this.terrain;
 
         if (writer.writePresence(gameTerrain)) {
-            gameTerrain.writeSnapshot(writer);
+            writer.writePart(gameTerrain);
         }
 
         for (int index = 0; index < this.allocators.length; index++) {
             if (!this.localPools[index]) {
-                this.allocators[index].writeSnapshot(writer);
+                writer.writePart(this.allocators[index]);
             }
         }
 
         for (int index = 0; index < this.systems.getCount(); index++) {
             if (this.systems.get(index) instanceof SnapshotContributor contributor) {
-                contributor.writeSnapshot(writer);
+                writer.writePart(contributor);
             }
         }
     }

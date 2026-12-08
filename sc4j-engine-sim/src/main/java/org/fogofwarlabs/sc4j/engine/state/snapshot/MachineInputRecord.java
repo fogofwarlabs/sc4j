@@ -23,10 +23,14 @@ import java.util.List;
  *     tick's frame.</li>
  * </ul>
  * A restore keeps the live values ({@link org.fogofwarlabs.sc4j.engine.simulation.Simulation#restore}), unless the values of a run again
- * replaced them already, so that the values this machine supplies never jump back. A drop of the course drops the frames from the game's tick
+ * replaced them already, so that the values this machine supplies never jump back. A driver that hands the game back to the client after it
+ * ran ticks again applies the kept live values ({@link org.fogofwarlabs.sc4j.engine.simulation.Simulation#applyLiveInputs}): the client reads
+ * and writes the live values between the driver's calls, and the next run or restore keeps what the client wrote as the live values of the
+ * next first run. A drop of the course drops the frames from the game's tick
  * on ({@link org.fogofwarlabs.sc4j.engine.simulation.Simulation#dropCourse}), and a confirmed tick drops the frames below it
  * ({@link org.fogofwarlabs.sc4j.engine.simulation.Simulation#confirm}). A value that the tick code writes in a run again reaches the client
- * only through the tick's effects and is replaced by the next frame or, at the frontier, by the kept live values.
+ * only through the tick's effects and is replaced by the next frame, by the live values when the driver hands the game back, or at the frontier
+ * by the kept live values.
  * <p>
  * Each frame is coded against the frame before it: its length, then runs of bytes equal to the previous frame and runs of new bytes. The oldest
  * kept frame is coded against no frame, and a run again decodes the frames forward from the last decoded one.
@@ -45,10 +49,10 @@ public final class MachineInputRecord {
     private static final int INITIAL_CAPACITY = 64;
 
     private final @NotNull TypeResolver types;
-    private final @NotNull List<@NotNull Player> players;
     private final @NotNull List<@NotNull MachineInputSource> sources;
 
     private final @NotNull StateSnapshotWriter writer;
+    private final @NotNull StateSnapshotReader reader;
 
     private byte @NotNull [] data;
     private byte @NotNull [] spareData;
@@ -66,6 +70,7 @@ public final class MachineInputRecord {
     private byte @NotNull [] liveValues;
     private int liveLength;
     private boolean liveKept;
+    private boolean liveApplied;
 
     private boolean started;
 
@@ -80,10 +85,10 @@ public final class MachineInputRecord {
     public MachineInputRecord(@NotNull TypeResolver types, @NotNull List<@NotNull Player> players,
                               @NotNull List<@NotNull MachineInputSource> sources) {
         this.types   = types;
-        this.players = players;
         this.sources = new ArrayList<>(sources);
 
         this.writer = new StateSnapshotWriter();
+        this.reader = new StateSnapshotReader(types, players, new byte[0], 0);
 
         this.data         = new byte[INITIAL_CAPACITY];
         this.spareData    = new byte[INITIAL_CAPACITY];
@@ -101,6 +106,7 @@ public final class MachineInputRecord {
         this.liveValues   = new byte[INITIAL_CAPACITY];
         this.liveLength   = 0;
         this.liveKept     = false;
+        this.liveApplied  = false;
 
         this.started = false;
     }
@@ -160,6 +166,10 @@ public final class MachineInputRecord {
     public void prepare(int tick, int frontierTick) {
         this.started = true;
 
+        if (this.liveApplied) {
+            this.keepLiveValues();
+        }
+
         if (tick < frontierTick) {
             int frame = tick - this.firstTick;
 
@@ -187,24 +197,32 @@ public final class MachineInputRecord {
     }
 
     /**
-     * Keeps the live values of every source for the next first run at a restore, unless a restore since the last first run kept them already.
-     * Only the game's simulation tells the record of a restore.
+     * Keeps the live values of every source for the next first run at a restore, unless a restore since the last first run kept them already and
+     * the sources hold the values of a run again. Only the game's simulation tells the record of a restore.
      */
     @ApiStatus.Internal
     public void onRestore() {
-        if (this.liveKept || this.sources.isEmpty()) {
+        if (this.sources.isEmpty() || (this.liveKept && !this.liveApplied)) {
             return;
         }
 
-        this.captureValues();
+        this.keepLiveValues();
+    }
 
-        int length = this.writer.getLength();
+    /**
+     * Applies the live values a restore kept when the game's driver hands the game back to the client after it ran ticks again, so that the
+     * client reads and writes the live values until the next run; the next run or restore keeps the values the client wrote then as the live
+     * values. Does nothing unless a restore kept the live values and no first run took them yet. Only the game's simulation applies them.
+     */
+    @ApiStatus.Internal
+    public void applyLiveValues() {
+        if (!this.liveKept || this.liveApplied) {
+            return;
+        }
 
-        this.liveValues = ensureCapacity(this.liveValues, length, 0);
-        System.arraycopy(this.writer.getBuffer(), 0, this.liveValues, 0, length);
+        this.applyValues(this.liveValues, this.liveLength);
 
-        this.liveLength = length;
-        this.liveKept   = true;
+        this.liveApplied = true;
     }
 
     /**
@@ -287,6 +305,22 @@ public final class MachineInputRecord {
     }
 
     /**
+     * Keeps the values of every source as they are now as the live values for the next first run.
+     */
+    private void keepLiveValues() {
+        this.captureValues();
+
+        int length = this.writer.getLength();
+
+        this.liveValues = ensureCapacity(this.liveValues, length, 0);
+        System.arraycopy(this.writer.getBuffer(), 0, this.liveValues, 0, length);
+
+        this.liveLength  = length;
+        this.liveKept    = true;
+        this.liveApplied = false;
+    }
+
+    /**
      * Captures the values of every source as the frame of a tick, coded against the last frame.
      */
     private void captureFrame(int tick) {
@@ -330,14 +364,16 @@ public final class MachineInputRecord {
      * Lets every source read its values, in order, and checks that they read every value.
      */
     private void applyValues(byte @NotNull [] values, int length) {
-        StateSnapshotReader reader = new StateSnapshotReader(this.types, this.players, values, length);
+        StateSnapshotReader valueReader = this.reader;
+
+        valueReader.reset(values, 0, length);
 
         try {
             for (int index = 0; index < this.sources.size(); index++) {
-                this.sources.get(index).readMachineInputs(reader);
+                this.sources.get(index).readMachineInputs(valueReader);
             }
 
-            if (!reader.isFinished()) {
+            if (!valueReader.isFinished()) {
                 throw Exceptions.newIllegalStateException("The machine input sources leave values of their record unread.");
             }
         } catch (IOException exception) {

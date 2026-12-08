@@ -52,8 +52,8 @@ import java.util.function.LongSupplier;
  * {@link InputMode#DELAY} only, whatever the policy chooses: its timeline never captures a snapshot.
  * <p>
  * The exchanged and recorded state hashes are the shared ones ({@link Simulation#computeSharedTickHash()}): they leave out the parts of the
- * game whose state follows this machine, so machines with another local player stay in sync. The snapshots and their checks keep the full
- * state hash.
+ * game that the tick code writes by the machine it runs on, so machines with another local player stay in sync. The snapshots and their checks
+ * keep the full state hash.
  * <p>
  * Determinism contract: the session's inputs are the only inputs of the simulation; the game state must be complete in the game's snapshot,
  * and a tick listener writes nothing the snapshot or the state hash covers.
@@ -327,6 +327,14 @@ public final class RollbackSession implements NetworkSession {
         int present = this.timeline.getPresentTick();
 
         return this.history.getConfirmedTick() >= present && this.timeline.getTick() == present && !this.timeline.isDirty();
+    }
+
+    /**
+     * @return what the session's timeline measured on this machine: the captures, restores and ticks, the kept snapshot bytes and the capture of
+     *         each part of the game's state ({@link TimelineCosts#getPartCosts()})
+     */
+    public @NotNull TimelineCosts getCosts() {
+        return this.timeline.getCosts();
     }
 
     /**

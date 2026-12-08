@@ -19,8 +19,16 @@ import java.io.IOException;
  * Object references are written as their slot or type index ({@link StateSnapshotWriter#writeType}, {@link StateSnapshotWriter#writePlayer}) and read
  * back as the objects of the reading game. A part that a game may lack writes whether it exists in front of its values
  * ({@link StateSnapshotWriter#writePresence}), and the reader checks that against the reading game's part ({@link StateSnapshotReader#readPresence}).
+ * <p>
+ * A contributor may track its changes ({@link #getSnapshotRevision()}): a capture then copies its values from an earlier capture with the same
+ * revision instead of letting it write them again. A contributor that does not track them writes its values at every capture.
  */
 public interface SnapshotContributor {
+    /**
+     * The revision of a contributor that does not track its changes: every capture lets it write its values.
+     */
+    long UNTRACKED_REVISION = -1L;
+
     /**
      * Tests whether a part of a composite is ready for snapshots in its game: a snapshot contributor answers itself ({@link #canSnapshot()}),
      * a {@link StateHashContributor} that is no snapshot contributor cannot, and any other part holds no state the snapshot misses.
@@ -48,6 +56,19 @@ public interface SnapshotContributor {
      */
     default boolean canSnapshot() {
         return true;
+    }
+
+    /**
+     * Returns the revision of the values this part writes: a capture that holds this part with the same revision holds the values this part
+     * would write now, so a later capture copies them from there ({@link StateSnapshotWriter#writePart}). The revision changes whenever a written
+     * value may change, a read of a snapshot ({@link #readSnapshot}) included, and never takes a value it had before with other values, such as
+     * a counter that every change increases.
+     *
+     * @return the revision, {@code 0} or more, or {@link #UNTRACKED_REVISION} if this part does not track its changes
+     * @implSpec {@link #UNTRACKED_REVISION}.
+     */
+    default long getSnapshotRevision() {
+        return UNTRACKED_REVISION;
     }
 
     /**

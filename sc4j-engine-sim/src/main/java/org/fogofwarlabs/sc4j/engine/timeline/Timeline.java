@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.timeline;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.log.LogLevel;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
 import org.fogofwarlabs.sc4j.engine.game.Game;
@@ -8,6 +9,8 @@ import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.engine.simulation.TickEffects;
 import org.fogofwarlabs.sc4j.engine.simulation.TickInputs;
 import org.fogofwarlabs.sc4j.engine.simulation.TickListener;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotPartListener;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotBuffer;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -38,10 +41,13 @@ import java.io.UncheckedIOException;
  * </ul>
  * The timeline runs every tick unrecorded ({@link Simulation#tickUnrecorded}): its owner records each tick once its inputs are final
  * ({@link Simulation#recordTick}). The simulation's {@link TickListener}s hear every run and restore, and its {@link TickEffects} journal
- * keeps the effects of the ticks that may run again; the timeline measures its captures, restores and simulation, and the bytes of the
- * snapshots it keeps, in its {@link TimelineCosts}. An owner that never confirms (a {@link org.fogofwarlabs.sc4j.engine.session.ReplayPlayer})
- * keeps the inputs of every tick and the snapshot of its first tick, so its timeline rewinds to any tick it ran; such an owner confirms the
- * effects of the ticks it reached in the simulation itself ({@link Simulation#confirmEffects}).
+ * keeps the effects of the ticks that may run again; the timeline measures its captures, restores and simulation, the bytes of the snapshots
+ * it keeps and the capture of each part of the game's state in its {@link TimelineCosts}. A capture copies the parts whose revision did not
+ * change from the newest kept snapshot ({@link SnapshotContributor#getSnapshotRevision()}). A re-simulation or a rewind hands the game back to
+ * the client with the live machine inputs a restore kept ({@link Simulation#applyLiveInputs}). An owner that never confirms (a
+ * {@link org.fogofwarlabs.sc4j.engine.session.ReplayPlayer}) keeps the inputs of every tick and the snapshot of its first tick, so its timeline
+ * rewinds to any tick it ran; such an owner confirms the effects of the ticks it reached in the simulation itself
+ * ({@link Simulation#confirmEffects}).
  * <p>
  * The owner may bound the bytes of the snapshots the timeline keeps ({@link #setSnapshotByteLimit}); without a limit the timeline keeps every
  * snapshot until confirmed ticks release it. Past the limit the timeline thins its snapshots: it releases, one at a time, the snapshot between its
@@ -87,6 +93,10 @@ public final class Timeline {
      * The first capacity of the rings of inputs and snapshots, a power of two.
      */
     private static final int INITIAL_CAPACITY = 16;
+    /**
+     * The captures between two DEBUG reports of the costs of the parts.
+     */
+    private static final int PART_COST_LOG_CAPTURES = 1024;
 
     private static final @NotNull Logger LOGGER = Logger.of(Timeline.class);
 
@@ -114,12 +124,48 @@ public final class Timeline {
         }
     }
 
+    /**
+     * Measures the capture of each part of the game's shared state into the timeline's costs.
+     */
+    private final class PartTimer implements SnapshotPartListener {
+        private long partStart;
+
+        private PartTimer() {
+            this.partStart = 0L;
+        }
+
+        /**
+         * Called before a part writes its values or is copied from the reference capture: notes the start time.
+         *
+         * @param index the index of the part in the capture's part order
+         * @param part  the part
+         */
+        @Override
+        public void onPartStarted(int index, @NotNull SnapshotContributor part) {
+            this.partStart = System.nanoTime();
+        }
+
+        /**
+         * Called once a part is in the capture: adds its bytes and the time since its start to the timeline's costs.
+         *
+         * @param index  the index of the part in the capture's part order
+         * @param part   the part
+         * @param bytes  the bytes the part took in the capture
+         * @param copied {@code true} if the part was copied from the reference capture as its revision did not change, {@code false} if it wrote its values
+         */
+        @Override
+        public void onPartWritten(int index, @NotNull SnapshotContributor part, int bytes, boolean copied) {
+            Timeline.this.costs.addPart(index, part, bytes, System.nanoTime() - this.partStart, copied);
+        }
+    }
+
     private int snapshotInterval;
     private long snapshotByteLimit;
     private boolean restoreChecked;
 
     private final @NotNull Simulation simulation;
     private final @NotNull TimelineCosts costs;
+    private final @NotNull PartTimer partTimer;
 
     private @Nullable TickInputs @NotNull [] inputs;
 
@@ -182,7 +228,8 @@ public final class Timeline {
         this.restoreChecked    = false;
 
         this.simulation = simulation;
-        this.costs      = new TimelineCosts(snapshotInterval);
+        this.costs      = new TimelineCosts(this);
+        this.partTimer  = new PartTimer();
 
         this.inputs = new TickInputs[INITIAL_CAPACITY];
 
@@ -210,7 +257,7 @@ public final class Timeline {
     }
 
     /**
-     * Sets the ticks between two snapshots from the next capture on; the measured costs follow it ({@link TimelineCosts#getSnapshotInterval()}).
+     * Sets the ticks between two snapshots from the next capture on; the measured costs name it ({@link TimelineCosts#getSnapshotInterval()}).
      * The snapshots the timeline holds stay: until the confirmed ticks release them, a rewind between snapshots captured before the change runs
      * up to the earlier interval less one tick.
      *
@@ -223,8 +270,6 @@ public final class Timeline {
         }
 
         this.snapshotInterval = snapshotInterval;
-
-        this.costs.setSnapshotInterval(snapshotInterval);
     }
 
     /**
@@ -440,7 +485,8 @@ public final class Timeline {
 
     /**
      * Brings the game up to the present: restores the nearest snapshot at or before the first dirty tick, if a tick is dirty, and runs the ticks
-     * up to the present again, at most a budget of ticks; a longer re-simulation continues at the next call.
+     * up to the present again, at most a budget of ticks; a longer re-simulation continues at the next call. Each call hands the game back to the
+     * client with the live machine inputs a restore kept ({@link Simulation#applyLiveInputs}).
      *
      * @param budget the most ticks this call runs, at least {@code 1}
      * @return {@code true} if the game reached the present, {@code false} if the re-simulation continues at the next call
@@ -461,6 +507,8 @@ public final class Timeline {
 
         while (this.tick < this.present) {
             if (remaining == 0) {
+                this.simulation.applyLiveInputs();
+
                 return false;
             }
 
@@ -469,13 +517,16 @@ public final class Timeline {
             remaining--;
         }
 
+        this.simulation.applyLiveInputs();
+
         return true;
     }
 
     /**
      * Brings the game to a tick of the timeline: restores the nearest snapshot at or before the tick, or at or before the first dirty tick
      * if that is earlier, when the game is past it or failed at it ({@link Simulation#isFailed()}), and runs the ticks up to it. The ticks
-     * after it stay in the timeline; {@link #resimulate} runs them again.
+     * after it stay in the timeline; {@link #resimulate} runs them again. The rewind hands the game back to the client with the live machine
+     * inputs a restore kept ({@link Simulation#applyLiveInputs}).
      *
      * @param tick the tick, from {@link #getOldestTick()} up to {@link #getPresentTick()}
      * @throws IllegalArgumentException if the tick is outside the timeline
@@ -498,6 +549,8 @@ public final class Timeline {
             this.runTick();
             this.resimulatedTicks++;
         }
+
+        this.simulation.applyLiveInputs();
     }
 
     /**
@@ -633,7 +686,9 @@ public final class Timeline {
 
     /**
      * Captures the game before a tick into the next buffer of the snapshot ring, between ticks, with the state hash of the tick only while the
-     * restores are checked. Then thins the snapshots if their bytes exceed the limit.
+     * restores are checked: the parts whose revision did not change since the newest kept snapshot are copied from it, and the capture of each
+     * part is measured. Every {@value #PART_COST_LOG_CAPTURES} captures the costs of the parts are logged at DEBUG. Then thins the snapshots if
+     * their bytes exceed the limit.
      */
     private void capture(@NotNull Game game, int tick) {
         if (this.snapshotCount == this.snapshots.length) {
@@ -649,14 +704,19 @@ public final class Timeline {
             this.snapshots[slot] = snapshot;
         }
 
+        StateSnapshotBuffer reference = this.snapshotCount > 0 ? this.requireSnapshot(this.snapshotCount - 1) : null;
         long start = System.nanoTime();
 
-        snapshot.capture(game, this.restoreChecked);
+        snapshot.capture(game, this.restoreChecked, reference, this.partTimer);
         this.costs.addCapture(System.nanoTime() - start);
 
         this.snapshotTicks[slot] = tick;
         this.snapshotCount++;
         this.costs.addSnapshotBytes(snapshot.getSize());
+
+        if (this.costs.getCaptureCount() % PART_COST_LOG_CAPTURES == 0 && LOGGER.isEnabled(LogLevel.DEBUG)) {
+            LOGGER.debug("TIMELINE: part costs after {0} captures: {1}", this.costs.getCaptureCount(), this.costs.getPartCosts());
+        }
 
         this.thinSnapshots();
     }

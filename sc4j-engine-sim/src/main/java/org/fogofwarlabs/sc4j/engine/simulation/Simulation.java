@@ -31,8 +31,9 @@ import java.util.function.LongSupplier;
  * which every run again of a tick reads as its first run read them, the client's local actions ({@link Game#getLocalActions()}), which a
  * restore that undid them applies again before their tick, and the effect journal. It keeps the frontier for them, the first tick that did not
  * run since the last drop of the course ({@link #getFrontierTick()}): a run of a tick below it is a run again ({@link #isRerun()}). A restore
- * keeps the live machine inputs for the next first run, a confirm drops what no restore reaches any more ({@link #confirm}), and a driver that
- * goes on along a new course after a restore drops the old one ({@link #dropCourse}).
+ * keeps the live machine inputs for the next first run, a driver that hands the game back to the client after it ran ticks again applies them
+ * ({@link #applyLiveInputs}), a confirm drops what no restore reaches any more ({@link #confirm}), and a driver that goes on along a new
+ * course after a restore drops the old one ({@link #dropCourse}).
  * <p>
  * A recorder ({@link #setRecorder}) hears each tick once, at its command point: the tick with its shared hash on demand
  * ({@link #computeSharedTickHash()}), then a copy of every command before it executes. A driver whose ticks may run again with other commands
@@ -464,6 +465,21 @@ public final class Simulation {
      */
     public void confirmEffects(int ticks) {
         this.effects.confirm(ticks);
+    }
+
+    /**
+     * Applies the live machine inputs that a restore kept when a driver hands the game back to the client after it ran ticks again, in the middle
+     * of a re-simulation or at its end: the client reads and writes the live values until the next run, and the next run or restore keeps the
+     * values the client wrote as the live values of the next first run ({@link MachineInputRecord#applyLiveValues()}). A
+     * {@link org.fogofwarlabs.sc4j.engine.timeline.Timeline} calls it at the end of every re-simulation and rewind. Does nothing unless a
+     * restore kept the live values and no first run took them yet, or while a tick is prepared.
+     */
+    public void applyLiveInputs() {
+        if (this.prepared) {
+            return;
+        }
+
+        this.game.getMachineInputs().applyLiveValues();
     }
 
     /**

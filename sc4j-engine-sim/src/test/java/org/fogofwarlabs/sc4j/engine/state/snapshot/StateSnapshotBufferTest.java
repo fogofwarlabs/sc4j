@@ -18,13 +18,18 @@ import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
+import java.io.ByteArrayOutputStream;
+import java.io.DataOutputStream;
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Tests that a buffer keeps the state hash of a capture only when asked, and that a restore checks the read state against it only when asked: a
  * checked restore of a capture that misses hashed state fails, an unchecked one computes no hash and leaves the missed state as it is. On the
  * headless skirmish game, a restore brings the local section back, the restored local columns with it, while a restore of the shared part keeps
- * the local state and rebuilds the rest, and no state hash covers the local section.
+ * the local state and rebuilds the rest, and no state hash covers the local section. A capture with a reference capture copies a part whose
+ * revision did not change from there, with the bytes a full capture writes.
  */
 final class StateSnapshotBufferTest {
     private static final int CAPTURED_COUNT = 3;
@@ -35,8 +40,13 @@ final class StateSnapshotBufferTest {
     private static final int CAPTURED_HOVER = 13;
     private static final int TICK_COUNT = 4;
 
+    private static final int TABLE_SIZE = 64;
+    private static final int CHANGED_INDEX = 5;
+    private static final int CHANGED_VALUE = 17;
+
     private static final @NotNull SystemKey<CounterSystem> KEY = SystemKey.of("counter", CounterSystem.class);
     private static final @NotNull SystemKey<InterfaceSystem> INTERFACE_KEY = SystemKey.of("interface", InterfaceSystem.class);
+    private static final @NotNull SystemKey<TableSystem> TABLE_KEY = SystemKey.of("table", TableSystem.class);
 
     private static final @NotNull ColumnKey<IntColumn> ALERT = ColumnKey.ofInt("alert", 0, ColumnReset.ON_ALLOCATE).withScope(ColumnScope.RESTORED_LOCAL);
     private static final @NotNull ColumnKey<IntColumn> HOVER = ColumnKey.ofInt("hover", 0, ColumnReset.ON_ALLOCATE).withScope(ColumnScope.LOCAL);
@@ -101,6 +111,97 @@ final class StateSnapshotBufferTest {
         public void rebuildLocalState() {
             this.rebuilds++;
         }
+    }
+
+    /**
+     * Keeps a table of values that it hashes and snapshots, with a revision that every change of the table and every read of it increases, and
+     * counts how often it writes its values.
+     */
+    private static final class TableSystem implements GameSystem, StateHashContributor, SnapshotContributor {
+        final int @NotNull [] values;
+        long revision;
+        int writes;
+
+        TableSystem() {
+            this.values   = new int[TABLE_SIZE];
+            this.revision = 0L;
+            this.writes   = 0;
+        }
+
+        void set(int index, int value) {
+            this.values[index] = value;
+            this.revision++;
+        }
+
+        @Override
+        public void attach(@NotNull Game game) {
+        }
+
+        @Override
+        public void contributeStateHash(@NotNull StateHash hash) {
+            hash.mixArray(this.values);
+        }
+
+        @Override
+        public long getSnapshotRevision() {
+            return this.revision;
+        }
+
+        @Override
+        public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+            this.writes++;
+            writer.writeInts(this.values);
+        }
+
+        @Override
+        public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+            reader.readInts(this.values);
+            this.revision++;
+        }
+    }
+
+    /**
+     * Collects the parts that a capture copies from its reference capture.
+     */
+    private static final class CopiedParts implements SnapshotPartListener {
+        final @NotNull List<@NotNull SnapshotContributor> copied;
+
+        CopiedParts() {
+            this.copied = new ArrayList<>();
+        }
+
+        @Override
+        public void onPartStarted(int index, @NotNull SnapshotContributor part) {
+        }
+
+        @Override
+        public void onPartWritten(int index, @NotNull SnapshotContributor part, int bytes, boolean copied) {
+            if (copied) {
+                this.copied.add(part);
+            }
+        }
+    }
+
+    private static @NotNull Game createTableGame() {
+        GameDefinition definition = new GameDefinition.Builder()
+                .useSystem(KEY, context -> new CounterSystem())
+                .useSystem(TABLE_KEY, context -> new TableSystem())
+                .build();
+        GameSetup setup = new GameSetup.Builder(new MapReference("empty", new byte[0]))
+                .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
+                .build();
+
+        return Game.create(definition, setup);
+    }
+
+    private static byte @NotNull [] toWireBytes(@NotNull StateSnapshotBuffer buffer) throws IOException {
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+
+        try (DataOutputStream output = new DataOutputStream(bytes)) {
+            buffer.toSnapshot().write(output);
+        }
+
+        return bytes.toByteArray();
     }
 
     private static @NotNull Game createSkirmishGame() throws IOException {
@@ -281,5 +382,65 @@ final class StateSnapshotBufferTest {
         buffer.restoreShared(game, true);
 
         Assertions.assertEquals(CAPTURED_ALERT + 2, alert.get(index), "a restore of the shared part keeps the restored local column");
+    }
+
+    @Test
+    void capture_copies_a_part_whose_revision_did_not_change_from_the_reference_capture() throws IOException {
+        Game game = createTableGame();
+        TableSystem table = game.getSystem(TABLE_KEY);
+        CopiedParts listener = new CopiedParts();
+        StateSnapshotBuffer first = new StateSnapshotBuffer();
+        StateSnapshotBuffer second = new StateSnapshotBuffer();
+        StateSnapshotBuffer full = new StateSnapshotBuffer();
+
+        table.set(CHANGED_INDEX, CHANGED_VALUE);
+        first.capture(game, true, null, listener);
+
+        Assertions.assertEquals(1, table.writes);
+        Assertions.assertTrue(listener.copied.isEmpty(), "a capture without reference writes every part");
+
+        second.capture(game, true, first, listener);
+        full.capture(game, true);
+
+        Assertions.assertEquals(List.of(table), listener.copied, "only the part with a tracked revision is copied");
+        Assertions.assertEquals(2, table.writes, "the full capture writes the table, the one with the reference does not");
+        Assertions.assertArrayEquals(toWireBytes(full), toWireBytes(second), "the copied part holds the bytes the part writes");
+
+        listener.copied.clear();
+        table.set(CHANGED_INDEX, CHANGED_VALUE + 1);
+        first.capture(game, true, second, listener);
+
+        Assertions.assertTrue(listener.copied.isEmpty(), "a changed part writes its values");
+        Assertions.assertEquals(3, table.writes);
+
+        table.set(CHANGED_INDEX, 0);
+        second.restore(game, true);
+
+        Assertions.assertEquals(CHANGED_VALUE, table.values[CHANGED_INDEX], "the copied capture restores the table");
+
+        first.capture(game, true, second, listener);
+
+        Assertions.assertTrue(listener.copied.isEmpty(), "a read changes the revision, so the next capture writes the part");
+        Assertions.assertEquals(4, table.writes);
+    }
+
+    @Test
+    void capture_copies_nothing_from_the_capture_of_another_game_or_from_itself() {
+        Game game = createTableGame();
+        Game other = createTableGame();
+        TableSystem table = game.getSystem(TABLE_KEY);
+        CopiedParts listener = new CopiedParts();
+        StateSnapshotBuffer buffer = new StateSnapshotBuffer();
+        StateSnapshotBuffer reference = new StateSnapshotBuffer();
+
+        reference.capture(other, true);
+        buffer.capture(game, true, reference, listener);
+
+        Assertions.assertTrue(listener.copied.isEmpty(), "the capture of another game is no reference");
+
+        buffer.capture(game, true, buffer, listener);
+
+        Assertions.assertTrue(listener.copied.isEmpty(), "a buffer is no reference of itself");
+        Assertions.assertEquals(2, table.writes);
     }
 }

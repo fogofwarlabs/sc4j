@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.engine.state.snapshot;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 import java.util.Arrays;
@@ -20,11 +21,16 @@ import java.util.Arrays;
  * shared part keeps this machine's local state as it is ({@link #restoreShared}). Either way the game then brings the local state outside the
  * local section in line with the read state ({@link LocalStateRebuilder}).
  * <p>
+ * A capture may name a reference capture of the same game, such as the previous one of a timeline: a part whose revision did not change since
+ * the reference capture is copied from there instead of written again ({@link SnapshotContributor#getSnapshotRevision()}), with the same bytes.
+ * A {@link SnapshotPartListener} hears every part of a capture.
+ * <p>
  * A buffer is mutable and not thread-safe; {@link #toSnapshot()} copies its capture into an immutable {@link StateSnapshot}.
  */
 public final class StateSnapshotBuffer {
     private final @NotNull StateSnapshotWriter writer;
 
+    private @Nullable SnapshotSubject subject;
     private boolean captured;
     private int tick;
     private long stateHash;
@@ -37,6 +43,7 @@ public final class StateSnapshotBuffer {
     public StateSnapshotBuffer() {
         this.writer = new StateSnapshotWriter();
 
+        this.subject      = null;
         this.captured     = false;
         this.tick         = 0;
         this.stateHash    = 0L;
@@ -89,16 +96,37 @@ public final class StateSnapshotBuffer {
 
     /**
      * Captures the state of a game between two ticks into the buffer, replacing the previous capture: the shared state, then the local section.
-     * The capture keeps the game's state hash if asked.
+     * The capture keeps the game's state hash if asked. Every part writes its values.
      *
      * @param game   the game
      * @param hashed {@code true} to keep the state hash, {@code false} to compute none
      * @throws IllegalStateException if a system of the game contributes to the state hash but writes no snapshot, a system cannot write its state in this game ({@link SnapshotContributor#canSnapshot()}), or the scratch slot of a pool is held ({@link org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool#acquireScratch()})
      */
     public void capture(@NotNull SnapshotSubject game, boolean hashed) {
+        this.capture(game, hashed, null, null);
+    }
+
+    /**
+     * Captures the state of a game between two ticks into the buffer, replacing the previous capture: the shared state, then the local section.
+     * The capture keeps the game's state hash if asked. A part of the shared state that the reference capture holds with the revision the part has
+     * now is copied from it ({@link StateSnapshotWriter#writePart}); a reference that holds no capture of this game, or is this buffer, gives none.
+     * The listener hears every part of the shared state.
+     *
+     * @param game      the game
+     * @param hashed    {@code true} to keep the state hash, {@code false} to compute none
+     * @param reference an earlier capture of the game, or {@code null} to let every part write its values
+     * @param listener  the listener of the parts, or {@code null} for none
+     * @throws IllegalStateException if a system of the game contributes to the state hash but writes no snapshot, a system cannot write its state in this game ({@link SnapshotContributor#canSnapshot()}), or the scratch slot of a pool is held ({@link org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool#acquireScratch()})
+     */
+    public void capture(@NotNull SnapshotSubject game, boolean hashed, @Nullable StateSnapshotBuffer reference, @Nullable SnapshotPartListener listener) {
+        StateSnapshotWriter referenceWriter = reference != null && reference != this && reference.captured && reference.subject == game
+                                              ? reference.writer
+                                              : null;
+
         this.captured = false;
         this.hashed   = false;
-        this.writer.reset(game.getTypes());
+        this.subject  = game;
+        this.writer.reset(game.getTypes(), referenceWriter, listener);
 
         game.writeSnapshot(this.writer);
 
