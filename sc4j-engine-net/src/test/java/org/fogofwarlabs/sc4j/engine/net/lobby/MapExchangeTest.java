@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.engine.net.lobby;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.game.MapReference;
+import org.fogofwarlabs.sc4j.engine.map.storage.MapFolders;
 import org.fogofwarlabs.sc4j.net.InMemoryDatagramNetwork;
 import org.fogofwarlabs.sc4j.net.test.ManualNetworkClock;
 import org.fogofwarlabs.sc4j.net.transfer.*;
@@ -11,21 +12,23 @@ import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.nio.ByteBuffer;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Objects;
-import java.util.SplittableRandom;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.*;
 import java.util.function.BooleanSupplier;
+import java.util.stream.Stream;
 
 /**
  * Tests the exchange of a room's map over the transfer port with maps that generate their contents and check received bytes on the fly, so no
  * map is held in memory: a map larger than 256 MiB streams from the host's source into the member's receiver and is kept, a receiver that
  * holds the first bytes resumes after them, a map larger than the receiver takes stays missing before any byte is written, and contents that
- * do not have the reference's digest are not kept.
+ * do not have the reference's digest are not kept. A member that receives into map folders keeps the partial file of a canceled download
+ * and resumes after its bytes, and drops the partial file of a download whose contents fail the digest.
  */
 final class MapExchangeTest {
     private static final long VAST_MAP_LENGTH = (1L << 28) + (1L << 20);
@@ -35,6 +38,9 @@ final class MapExchangeTest {
     private static final int PATTERN_LENGTH = 1 << 16;
     private static final long PATTERN_SEED = 1L;
     private static final long OTHER_PATTERN_SEED = 2L;
+
+    private static final @NotNull String DOWNLOAD_FOLDER = "downloads";
+    private static final @NotNull String MAP_EXTENSION = ".map";
 
     private static final long ROUND_MILLIS = 16L;
     private static final int ROUND_LIMIT = 100_000;
@@ -189,6 +195,12 @@ final class MapExchangeTest {
         }
     }
 
+    private static @NotNull List<@NotNull String> listNames(@NotNull Path folder) throws IOException {
+        try (Stream<Path> files = Files.list(folder)) {
+            return files.map(path -> path.getFileName().toString()).sorted().toList();
+        }
+    }
+
     private static @NotNull MapReference createReference(@NotNull String name, @NotNull GeneratedContents contents) throws IOException {
         return new MapReference(name, TransferPayload.of(contents).getDigest());
     }
@@ -308,6 +320,44 @@ final class MapExchangeTest {
         Assertions.assertEquals(LobbyMapState.MISSING, guest.getState());
         Assertions.assertEquals(TransferFailure.VERIFICATION_FAILED, download.getFailure());
         Assertions.assertFalse(guestMaps.receivers.getFirst().kept);
+    }
+
+    @Test
+    void request_should_resume_a_canceled_download_and_drop_the_bytes_of_a_failed_one(@TempDir @NotNull Path folder) throws IOException {
+        GeneratedContents contents = new GeneratedContents(PATTERN_SEED, SMALL_MAP_LENGTH);
+        GeneratedContents other = new GeneratedContents(OTHER_PATTERN_SEED, SMALL_MAP_LENGTH);
+        MapReference small = createReference("small plains", contents);
+        MapReference missing = createReference("missing plains", other);
+        MapFolders folders = MapFolders.of(List.of(folder), DOWNLOAD_FOLDER);
+        MapExchange<InetSocketAddress> host = this.open(new GeneratedMaps(small, other, Long.MAX_VALUE, 0L));
+        MapExchange<InetSocketAddress> guest = this.open(new FolderLobbyMaps(folders, MAP_EXTENSION));
+        InetSocketAddress hostAddress = this.networks.getFirst().getLocalAddress();
+        Path partial = folders.getPartialFile(HexFormat.of().formatHex(small.getDigest()));
+
+        host.offer(small);
+        guest.request(hostAddress, small);
+        this.pollUntil(() -> guest.getProgress() > 0);
+
+        Assertions.assertEquals(LobbyMapState.TRANSFERRING, guest.getState());
+        Assertions.assertTrue(Files.size(partial) > 0L, "the download writes into the partial file");
+
+        guest.request(hostAddress, missing);
+
+        long held = Files.size(partial);
+
+        Assertions.assertTrue(held > 0L, "the canceled download leaves its bytes");
+
+        guest.request(hostAddress, small);
+
+        Assertions.assertEquals(held, Files.size(partial), "the next download resumes after the bytes left behind");
+
+        TransferDownload<InetSocketAddress> download = Objects.requireNonNull(guest.getDownload());
+
+        this.pollUntil(() -> guest.getState() != LobbyMapState.TRANSFERRING);
+
+        Assertions.assertEquals(LobbyMapState.MISSING, guest.getState());
+        Assertions.assertEquals(TransferFailure.VERIFICATION_FAILED, download.getFailure());
+        Assertions.assertEquals(List.of(), listNames(folder.resolve(DOWNLOAD_FOLDER)), "the download that failed the digest deletes its partial file");
     }
 
     private @NotNull MapExchange<InetSocketAddress> open(@NotNull LobbyMaps maps) throws IOException {

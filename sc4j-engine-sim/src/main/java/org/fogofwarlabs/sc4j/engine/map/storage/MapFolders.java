@@ -6,6 +6,9 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
+import java.nio.channels.FileChannel;
+import java.nio.channels.FileLock;
+import java.nio.channels.OverlappingFileLockException;
 import java.nio.file.*;
 import java.util.ArrayList;
 import java.util.List;
@@ -19,13 +22,18 @@ import java.util.List;
  * listing order. A save ({@link #saveFile}, {@link #moveFile}) never replaces another file: it reuses a file of the same contents under the
  * received name or a numbered one ({@code "<name> (2)<extension>"}), else a complete file takes the first free name, so two runs that save one
  * map at the same time never write into one file. The partial files of the save folder ({@code map-*.part}: a save's temporary file, or a map
- * being received, {@link #getPartialFile}) are never found.
+ * being received, {@link #getPartialFile}) are never found; a partial file that no run holds and that did not change for
+ * {@value #STALE_PARTIAL_FILE_MILLIS} ms is stale ({@link #deleteStalePartialFiles}).
  */
 public final class MapFolders {
     /**
      * The subfolder of the first map folder that a mod's storage saves received maps to.
      */
     public static final @NotNull String DOWNLOAD_FOLDER = "downloads";
+    /**
+     * The time after its last change from which a partial file that no run holds is stale, in milliseconds.
+     */
+    public static final long STALE_PARTIAL_FILE_MILLIS = 3_600_000L;
 
     private static final @NotNull Logger LOGGER = Logger.of(MapFolders.class);
 
@@ -112,6 +120,32 @@ public final class MapFolders {
         String name = file.getFileName().toString();
 
         return name.startsWith(PARTIAL_PREFIX) && name.endsWith(PARTIAL_SUFFIX);
+    }
+
+    /**
+     * Deletes a partial file unless a run holds it: the file is locked and deleted while the lock is held, so no run opens it meanwhile.
+     *
+     * @return {@code true} if the file was deleted, {@code false} if a run holds it
+     */
+    private static boolean deleteUnheldFile(@NotNull Path file) throws IOException {
+        try (FileChannel channel = FileChannel.open(file, StandardOpenOption.WRITE)) {
+            FileLock lock;
+
+            try {
+                lock = channel.tryLock();
+            } catch (OverlappingFileLockException exception) {
+                // A run of this process holds the file.
+                return false;
+            }
+
+            if (lock == null) {
+                return false;
+            }
+
+            Files.delete(file);
+
+            return true;
+        }
     }
 
     /**
@@ -239,6 +273,47 @@ public final class MapFolders {
         String fileName = PARTIAL_PREFIX + key + PARTIAL_SUFFIX;
 
         return this.requireSaveFolder(fileName).resolve(fileName);
+    }
+
+
+    /**
+     * Deletes the stale partial files of the save folder: the ones that no run holds and that did not change for
+     * {@value #STALE_PARTIAL_FILE_MILLIS} ms, such as the leftovers of a run that ended while it received a map. A file that cannot be checked
+     * or deleted is skipped.
+     *
+     * @param nowMillis the current wall-clock time in milliseconds since the epoch, compared with the files' modification times
+     * @return the number of deleted files; {@code 0} without a save folder or when the folder does not exist
+     */
+    public int deleteStalePartialFiles(long nowMillis) {
+        Path folder = this.saveFolder;
+
+        if (folder == null || !Files.isDirectory(folder)) {
+            return 0;
+        }
+
+        long staleTime = nowMillis - STALE_PARTIAL_FILE_MILLIS;
+        int deleted = 0;
+
+        try (DirectoryStream<Path> children = Files.newDirectoryStream(folder)) {
+            for (Path child : children) {
+                if (!isPartialFile(child) || !Files.isRegularFile(child, LinkOption.NOFOLLOW_LINKS)) {
+                    continue;
+                }
+
+                try {
+                    if (Files.getLastModifiedTime(child).toMillis() < staleTime && deleteUnheldFile(child)) {
+                        deleted++;
+                        LOGGER.debug("MAP FOLDERS: the stale partial file {0} is deleted.", child);
+                    }
+                } catch (IOException exception) {
+                    LOGGER.debug("MAP FOLDERS: the partial file {0} is skipped: {1}", child, exception.getMessage());
+                }
+            }
+        } catch (IOException | RuntimeException exception) {
+            LOGGER.debug("MAP FOLDERS: {0} skipped: {1}", folder, exception.getMessage());
+        }
+
+        return deleted;
     }
 
 

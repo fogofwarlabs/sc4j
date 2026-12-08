@@ -14,6 +14,8 @@ import java.nio.ByteBuffer;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.FileTime;
+import java.util.Arrays;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Objects;
 import java.util.Random;
@@ -21,8 +23,10 @@ import java.util.stream.Stream;
 
 /**
  * Verifies the engine's default lobby maps over map folders: a map is found by the digest of its contents under any file name in the read
- * folders and opened for a member that misses it; a joiner receives a map into a partial file of the save folder that a later receiver resumes,
- * up to the largest map length, and a complete map that passes the check is saved under its name and the file extension.
+ * folders and opened for a member that misses it; a joiner receives a map into a partial file of the save folder, up to the largest map
+ * length, resuming after the bytes a partial file left behind holds; a complete map that passes the check is saved under its name and the
+ * file extension, a receiver closed without keeping its map leaves its partial file to resume after unless it is empty or its bytes are
+ * bad, and a new receiver first deletes the stale partial files.
  */
 final class FolderLobbyMapsTest {
     private static final int MAP_SIZE = 1000;
@@ -44,6 +48,10 @@ final class FolderLobbyMapsTest {
         new Random(seed).nextBytes(contents);
 
         return contents;
+    }
+
+    private static @NotNull Path findPartialFile(@NotNull MapFolders folders, @NotNull MapReference map) throws IOException {
+        return folders.getPartialFile(HexFormat.of().formatHex(map.getDigest()));
     }
 
     private static void receive(@NotNull FolderLobbyMaps maps, @NotNull MapReference map, byte @NotNull [] contents) throws IOException {
@@ -123,18 +131,13 @@ final class FolderLobbyMapsTest {
     }
 
     @Test
-    void create_receiver_should_resume_after_the_bytes_of_an_earlier_receiver(@TempDir @NotNull Path folder) throws IOException {
+    void create_receiver_should_resume_after_the_bytes_of_a_partial_file_left_behind(@TempDir @NotNull Path folder) throws IOException {
         byte[] contents = createMap(MAP_SEED);
-        FolderLobbyMaps maps = new FolderLobbyMaps(MapFolders.of(List.of(folder), SAVE_FOLDER), EXTENSION, MAP_SIZE, MapFileCheck.NONE);
+        MapFolders folders = MapFolders.of(List.of(folder), SAVE_FOLDER);
+        FolderLobbyMaps maps = new FolderLobbyMaps(folders, EXTENSION, MAP_SIZE, MapFileCheck.NONE);
         MapReference duel = MapReference.create("Duel", contents);
 
-        try (FileMapReceiver first = maps.createReceiver(duel);
-             FileMapReceiver second = maps.createReceiver(duel)) {
-            first.write(ByteBuffer.wrap(contents, 0, HELD_BYTES));
-
-            Assertions.assertNotEquals(first.getFile(), second.getFile(), "a receiver of another run takes another partial file");
-            Assertions.assertEquals(0L, second.getLength());
-        }
+        Files.write(findPartialFile(folders, duel), Arrays.copyOf(contents, HELD_BYTES));
 
         try (FileMapReceiver resumed = maps.createReceiver(duel)) {
             Assertions.assertEquals(HELD_BYTES, resumed.getLength());
@@ -147,6 +150,74 @@ final class FolderLobbyMapsTest {
         }
 
         Assertions.assertTrue(maps.hasMap(duel));
+    }
+
+    @Test
+    void close_should_leave_the_partial_file_of_a_map_that_was_not_kept_to_resume_after(@TempDir @NotNull Path folder) throws IOException {
+        byte[] contents = createMap(MAP_SEED);
+        MapFolders folders = MapFolders.of(List.of(folder), SAVE_FOLDER);
+        FolderLobbyMaps maps = new FolderLobbyMaps(folders, EXTENSION, MAP_SIZE, MapFileCheck.NONE);
+        MapReference duel = MapReference.create("Duel", contents);
+        Path partial = findPartialFile(folders, duel);
+
+        try (FileMapReceiver first = maps.createReceiver(duel);
+             FileMapReceiver second = maps.createReceiver(duel)) {
+            first.write(ByteBuffer.wrap(contents, 0, HELD_BYTES));
+
+            Assertions.assertEquals(partial, first.getFile());
+            Assertions.assertNotEquals(first.getFile(), second.getFile(), "a receiver of another run takes another partial file");
+            Assertions.assertEquals(0L, second.getLength());
+            Assertions.assertTrue(Files.exists(first.getFile()) && Files.exists(second.getFile()));
+        }
+
+        Assertions.assertEquals(List.of(partial.getFileName().toString()), listNames(folder.resolve(SAVE_FOLDER)), "the empty file is deleted");
+
+        try (FileMapReceiver again = maps.createReceiver(duel)) {
+            Assertions.assertEquals(HELD_BYTES, again.getLength(), "a later download resumes after the received bytes");
+
+            again.write(ByteBuffer.wrap(contents, HELD_BYTES, contents.length - HELD_BYTES));
+            again.keep();
+        }
+
+        Assertions.assertTrue(maps.hasMap(duel));
+    }
+
+    @Test
+    void close_should_delete_the_partial_file_of_a_map_whose_bytes_are_bad(@TempDir @NotNull Path folder) throws IOException {
+        byte[] contents = createMap(MAP_SEED);
+        FolderLobbyMaps maps = new FolderLobbyMaps(MapFolders.of(List.of(folder), SAVE_FOLDER), EXTENSION, MAP_SIZE, MapFileCheck.NONE);
+        MapReference duel = MapReference.create("Duel", contents);
+
+        try (FileMapReceiver emptied = maps.createReceiver(duel)) {
+            emptied.write(ByteBuffer.wrap(contents, 0, HELD_BYTES));
+            emptied.truncate();
+        }
+
+        Assertions.assertEquals(List.of(), listNames(folder.resolve(SAVE_FOLDER)), "an emptied partial file is deleted");
+
+        try (FileMapReceiver overrun = maps.createReceiver(duel)) {
+            overrun.write(ByteBuffer.wrap(contents, 0, HELD_BYTES));
+
+            Assertions.assertThrows(IOException.class, () -> overrun.write(ByteBuffer.wrap(contents)), "the receiver takes at most the map length");
+        }
+
+        Assertions.assertEquals(List.of(), listNames(folder.resolve(SAVE_FOLDER)), "a partial file whose writing failed is deleted");
+    }
+
+    @Test
+    void create_receiver_should_delete_the_stale_partial_files_first(@TempDir @NotNull Path folder) throws IOException {
+        byte[] contents = createMap(MAP_SEED);
+        MapFolders folders = MapFolders.of(List.of(folder), SAVE_FOLDER);
+        FolderLobbyMaps maps = new FolderLobbyMaps(folders, EXTENSION);
+        MapReference other = MapReference.create("Other", createMap(OTHER_MAP_SEED));
+        Path stale = Files.write(findPartialFile(folders, other), contents);
+
+        Files.setLastModifiedTime(stale, FileTime.fromMillis(System.currentTimeMillis() - 2L * MapFolders.STALE_PARTIAL_FILE_MILLIS));
+
+        try (FileMapReceiver receiver = maps.createReceiver(MapReference.create("Duel", contents))) {
+            Assertions.assertFalse(Files.exists(stale), "the stale partial file is deleted");
+            Assertions.assertEquals(List.of(receiver.getFile().getFileName().toString()), listNames(folder.resolve(SAVE_FOLDER)));
+        }
     }
 
     @Test

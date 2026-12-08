@@ -7,7 +7,10 @@ import java.io.IOException;
 /**
  * Receives a map a joiner misses ({@link LobbyMaps#createReceiver}): the sink the map's download writes into, which takes at most
  * {@link #getMaximumLength()} bytes, and what keeps the map once it is complete. The bytes a receiver holds when the download starts are the
- * bytes it resumes after. The lobby closes the receiver once the download ended, whether the map was kept or not.
+ * bytes it resumes after. The lobby closes the receiver once the download ended, whether the map was kept or not. Before that it empties the
+ * receiver ({@link #truncate()}) when the received bytes are known bad: the contents fail the digest, the map is larger than the receiver
+ * takes, or the receiver could not be read or written. A receiver closed without keeping its map decides what becomes of the bytes it holds:
+ * {@link FileMapReceiver} leaves them for a later download of the map to resume, {@link MemoryMapReceiver} drops them.
  * <p>
  * The engine's receivers are {@link FileMapReceiver}, which holds a map of any size in a file, and {@link MemoryMapReceiver}.
  */

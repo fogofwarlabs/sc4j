@@ -11,8 +11,10 @@ import java.nio.file.Path;
 /**
  * Receives a map into a file ({@link MapReceiver}), so a map of any size is never held in memory: the bytes the file holds when it is opened
  * are the bytes the download resumes after, the file takes at most a largest length, and a keeper takes the complete file. The file is
- * locked against other receivers until the receiver is closed. It stays after a download that did not complete, for a later receiver of the
- * same map to resume after its bytes, and it is deleted after the keeper unless the keeper moved it.
+ * locked against other receivers until the receiver is closed. It is deleted after the keeper unless the keeper moved it. A receiver closed
+ * without keeping its map leaves the file with its bytes, so a later receiver of the same map resumes after them, unless the bytes are known
+ * bad: the file is deleted when it holds no bytes (the lobby empties it, {@link #truncate()}, when the contents fail the digest or the map is
+ * larger than the receiver takes) or when writing or emptying it failed.
  */
 public final class FileMapReceiver implements MapReceiver {
     /**
@@ -47,10 +49,16 @@ public final class FileMapReceiver implements MapReceiver {
     private final @NotNull FileTransferSink sink;
     private final @NotNull Keeper keeper;
 
+    private boolean damaged;
+    private boolean released;
+
     private FileMapReceiver(@NotNull Path file, @NotNull FileTransferSink sink, @NotNull Keeper keeper) {
         this.file   = file;
         this.sink   = sink;
         this.keeper = keeper;
+
+        this.damaged  = false;
+        this.released = false;
     }
 
     /**
@@ -91,24 +99,36 @@ public final class FileMapReceiver implements MapReceiver {
     }
 
     /**
-     * Appends bytes at the file's end.
+     * Appends bytes at the file's end. A write that fails marks the file's bytes bad: closing the receiver deletes it.
      *
      * @param data the bytes, read from their position to their limit
      * @throws IOException if the bytes cannot be written or the file would hold more than it takes
      */
     @Override
     public void write(@NotNull ByteBuffer data) throws IOException {
-        this.sink.write(data);
+        try {
+            this.sink.write(data);
+        } catch (IOException exception) {
+            this.damaged = true;
+
+            throw exception;
+        }
     }
 
     /**
-     * Empties the file.
+     * Empties the file. An emptying that fails marks the file's bytes bad: closing the receiver deletes it.
      *
      * @throws IOException if the file cannot be emptied
      */
     @Override
     public void truncate() throws IOException {
-        this.sink.truncate();
+        try {
+            this.sink.truncate();
+        } catch (IOException exception) {
+            this.damaged = true;
+
+            throw exception;
+        }
     }
 
     /**
@@ -118,6 +138,7 @@ public final class FileMapReceiver implements MapReceiver {
      */
     @Override
     public void keep() throws IOException {
+        this.released = true;
         this.sink.close();
 
         try {
@@ -128,12 +149,26 @@ public final class FileMapReceiver implements MapReceiver {
     }
 
     /**
-     * Closes the file and releases its lock; a file that was not kept stays with its bytes.
+     * Closes the file and releases its lock. A file that holds no bytes, or whose writing or emptying failed, is deleted first, while the
+     * receiver still holds it, so no other receiver opens it meanwhile; any other file stays for a later receiver of the map to resume. Calling
+     * it again or after {@link #keep()} does nothing more.
      *
-     * @throws IOException if the file cannot be closed
+     * @throws IOException if the file cannot be deleted or closed
      */
     @Override
     public void close() throws IOException {
-        this.sink.close();
+        if (this.released) {
+            return;
+        }
+
+        this.released = true;
+
+        try {
+            if (this.damaged || this.sink.getLength() == 0L) {
+                Files.deleteIfExists(this.file);
+            }
+        } finally {
+            this.sink.close();
+        }
     }
 }

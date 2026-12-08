@@ -27,11 +27,14 @@ import java.util.List;
  * participant; a receiver acknowledges what it holds without gap. Lost, duplicated and reordered datagrams therefore change only when a turn
  * arrives, never which turns a receive returns.
  * <p>
- * A participant that leaves ({@link #leave}) sends a departure notice with the number of turns it sent; it keeps answering through
- * {@link #poll()} until every other participant acknowledged its turns and its notice ({@link #isDepartureComplete()}). The transport keeps
- * every other participant reachable ({@link PeerReachability#keep}) until it reports its departure, and releases all of them once it reports
- * the local participant's drop. Its waiting state ({@link #getWaitingState()}) tells the state of the connection to an awaited participant
- * from the network's reachability of its address. Its waiting times are the timing's ({@link TransportTimeouts#getWaitingTimes()}).
+ * A participant that leaves ({@link #leave}) sends a departure notice with the number of turns it sent to every participant that may still
+ * await it: the remaining ones and the ones that left without their departure reported here, so that participants that leave at the same
+ * time learn of each other. It keeps answering through {@link #poll()} until every remaining participant acknowledged its turns and its
+ * notice ({@link #isDepartureComplete()}). A participant that takes a departure notice answers with its acknowledgement and the one of the
+ * sender's turns it holds. The transport keeps every other participant reachable ({@link PeerReachability#keep}) until it reports its
+ * departure, and releases all of them once it reports the local participant's drop. Its waiting state ({@link #getWaitingState()}) tells the
+ * state of the connection to an awaited participant from the network's reachability of its address. Its waiting times are the timing's
+ * ({@link TransportTimeouts#getWaitingTimes()}).
  * <p>
  * Wire format, big-endian. Every datagram starts with the header: {@link #MAGIC} (two bytes), {@link #PROTOCOL_VERSION} (one byte), the
  * message type (one byte), the session id (four bytes) and the sender's peer number (two bytes). A datagram of another session, of an unknown
@@ -416,8 +419,8 @@ public final class DatagramLockstepTransport<A> implements NetworkTransport {
 
     /**
      * Leaves the session: the other participants take the local participant's departure ({@link #takeDepartures()}) once they received every
-     * turn sent before it. The transport then sends and receives no more turns; {@link #poll()} keeps answering until
-     * {@link #isDepartureComplete()}.
+     * turn sent before it. The departure notice also goes to the participants that left without their departure reported here. The transport
+     * then sends and receives no more turns; {@link #poll()} keeps answering until {@link #isDepartureComplete()}.
      *
      * @param reason the departure reason
      * @throws java.io.UncheckedIOException if the link cannot send
@@ -435,7 +438,7 @@ public final class DatagramLockstepTransport<A> implements NetworkTransport {
 
         try {
             for (int index = 0; index < this.addresses.size(); index++) {
-                if (this.isRemaining(index)) {
+                if (this.isAwaitingDeparture(index)) {
                     this.sendDeparture(index, now);
                 }
             }
@@ -542,6 +545,14 @@ public final class DatagramLockstepTransport<A> implements NetworkTransport {
      */
     private boolean isRemaining(int index) {
         return index != this.localIndex && !this.barrier.isDeparting(index);
+    }
+
+    /**
+     * @param index the index of a participant
+     * @return {@code true} if the participant may still await the local departure: it is not the local one, this machine did not drop it and did not report its departure, {@code false} otherwise
+     */
+    private boolean isAwaitingDeparture(int index) {
+        return index != this.localIndex && !this.barrier.isDropped(index) && !this.barrier.isDepartureReported(index);
     }
 
     /**
@@ -698,6 +709,7 @@ public final class DatagramLockstepTransport<A> implements NetworkTransport {
 
         this.barrier.takeDepartureNotice(sender, reason, departureTurns, now);
         this.send(this.codec.begin(TransportCodec.MessageType.DEPARTURE_ACKNOWLEDGEMENT).flip(), sender);
+        this.sendAcknowledgement(sender, sender);
     }
 
     private void handleDropReport(int sender, @NotNull ByteBuffer datagram, long now) {
@@ -712,13 +724,11 @@ public final class DatagramLockstepTransport<A> implements NetworkTransport {
         long resendMillis = this.timeouts.getResendMillis();
 
         for (int index = 0; index < this.addresses.size(); index++) {
-            if (!this.isRemaining(index)) {
-                continue;
+            if (this.isRemaining(index)) {
+                this.delivery.resend(index, now);
             }
 
-            this.delivery.resend(index, now);
-
-            if (this.departure.isDue(index, now, resendMillis)) {
+            if (this.isAwaitingDeparture(index) && this.departure.isDue(index, now, resendMillis)) {
                 this.sendDeparture(index, now);
             }
         }

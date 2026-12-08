@@ -3201,6 +3201,7 @@ public interface org.fogofwarlabs.sc4j.engine.map.storage.MapFileMatch {
 }
 
 public final class org.fogofwarlabs.sc4j.engine.map.storage.MapFolders {
+  public int deleteStalePartialFiles(long);
   public java.nio.file.Path findFile(org.fogofwarlabs.sc4j.engine.map.storage.MapFileMatch);
   public java.nio.file.Path getPartialFile(java.lang.String) throws java.io.IOException;
   public java.nio.file.Path getSaveFolder();
@@ -3209,6 +3210,7 @@ public final class org.fogofwarlabs.sc4j.engine.map.storage.MapFolders {
   public java.util.List<java.nio.file.Path> getReadFolders();
   public org.fogofwarlabs.sc4j.engine.map.storage.MapFolders(java.util.List<java.nio.file.Path>, java.nio.file.Path);
   public static final java.lang.String DOWNLOAD_FOLDER = "downloads";
+  public static final long STALE_PARTIAL_FILE_MILLIS = 3600000l;
   public static org.fogofwarlabs.sc4j.engine.map.storage.MapFolders of(java.util.List<java.nio.file.Path>, java.lang.String);
 }
 

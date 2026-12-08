@@ -107,6 +107,7 @@ public interface org.fogofwarlabs.sc4j.engine.net.lobby.FileMapReceiver$Keeper {
 public final class org.fogofwarlabs.sc4j.engine.net.lobby.FolderLobbyMaps implements org.fogofwarlabs.sc4j.engine.net.lobby.LobbyMaps {
   public boolean hasMap(org.fogofwarlabs.sc4j.engine.game.MapReference);
   public byte[] readMap(org.fogofwarlabs.sc4j.engine.game.MapReference) throws java.io.IOException;
+  public java.nio.file.Path findFile(org.fogofwarlabs.sc4j.engine.game.MapReference);
   public long getMaximumMapLength();
   public org.fogofwarlabs.sc4j.engine.net.lobby.FileMapReceiver createReceiver(org.fogofwarlabs.sc4j.engine.game.MapReference) throws java.io.IOException;
   public org.fogofwarlabs.sc4j.engine.net.lobby.FolderLobbyMaps(org.fogofwarlabs.sc4j.engine.map.storage.MapFolders, java.lang.String);

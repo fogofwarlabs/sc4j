@@ -50,7 +50,9 @@ import java.util.regex.Pattern;
  * session's inputs and create the session, and play the same game over the replaced layers. A factory that gives its game only after a ready
  * stage gets the transport, messages and start barrier at the start and its game, own simulation and wrapper once the stage passed; a leave
  * hands its reason code to the other machine, also from a machine that leaves before its game was created, which departs instead of being
- * dropped. A leave on a closed network, or a network that fails after the leave, does not throw and ends the departure at once.
+ * dropped. A leave on a closed network, or a network that fails after the leave, does not throw and ends the departure at once. Four
+ * machines of which three or all leave at the same time, each closed once it is finished, all finish by a complete departure within one
+ * departure time, turn-based and tick-stamped.
  */
 final class NetworkGameTest {
     private static final int DIGEST_LENGTH = 32;
@@ -63,6 +65,9 @@ final class NetworkGameTest {
     private static final int SESSION_ID = 0x5C4_0001;
     private static final int GUEST_NUMBER = 1;
     private static final @NotNull DepartureReason OWN_LEAVE_REASON = DepartureReason.of(7);
+
+    private static final int MACHINE_COUNT = 4;
+    private static final int LEAVING_MACHINE_COUNT = 3;
 
     private static final int TICK_COUNT = 200;
     private static final long ROUND_MILLIS = 5L;
@@ -440,20 +445,38 @@ final class NetworkGameTest {
     }
 
     /**
-     * Creates one machine's start of a room in which the host plays the scout's slot and the guest observes, with the machine's own
-     * participants.
+     * Creates one machine's start of a room of one member per address in which the host (number {@code 0}) plays the scout's slot and the
+     * guests observe, with the machine's own participants.
      */
     private static @NotNull NetworkGameStart<InetSocketAddress> createStart(@NotNull GameSetup setup, @NotNull SessionRules rules,
                                                                             byte @NotNull [] roomKey,
                                                                             @NotNull List<@NotNull InetSocketAddress> addresses, int localNumber) {
-        LockstepPeer host = new LockstepPeer(0);
-        LockstepPeer guest = new LockstepPeer(GUEST_NUMBER);
-        RoomState room = new RoomState(setup.getMap(), List.of(new RoomSlot(SCOUT_SLOT, SlotState.HUMAN, host, 0, SCOUT_SLOT, null)),
-                                       List.of(new RoomMember(host, "host"), new RoomMember(guest, "guest")), 2, GameOptions.DEFAULTS, rules);
-        List<PeerRoute<InetSocketAddress>> routes = List.of(new PeerRoute<>(host, addresses.get(0)),
-                                                            new PeerRoute<>(guest, addresses.get(GUEST_NUMBER)));
+        List<LockstepPeer> peers = new ArrayList<>(addresses.size());
+        List<RoomMember> members = new ArrayList<>(addresses.size());
+        List<PeerRoute<InetSocketAddress>> routes = new ArrayList<>(addresses.size());
 
-        return new NetworkGameStart<>(SESSION_ID, roomKey, rules, setup, room, routes, localNumber == 0 ? host : guest);
+        for (int number = 0; number < addresses.size(); number++) {
+            LockstepPeer peer = new LockstepPeer(number);
+
+            peers.add(peer);
+            members.add(new RoomMember(peer, number == 0 ? "host" : "guest " + number));
+            routes.add(new PeerRoute<>(peer, addresses.get(number)));
+        }
+
+        LockstepPeer host = peers.getFirst();
+        RoomState room = new RoomState(setup.getMap(), List.of(new RoomSlot(SCOUT_SLOT, SlotState.HUMAN, host, 0, SCOUT_SLOT, null)),
+                                       members, addresses.size(), GameOptions.DEFAULTS, rules);
+
+        return new NetworkGameStart<>(SESSION_ID, roomKey, rules, setup, room, routes, peers.get(localNumber));
+    }
+
+    private static @NotNull List<@NotNull SessionRules> createLeaveRules() {
+        return List.of(SessionRules.TICK_STAMPED_DEFAULTS,
+                       SessionRules.turnBased(new TurnSchedule(LockstepGameScenario.TICKS_PER_TURN, LockstepGameScenario.LATENCY_TURNS)));
+    }
+
+    private static int countDepartures(@NotNull NetworkGame<InetSocketAddress> game) {
+        return Objects.requireNonNull(game.getNetworkSession()).getDepartures().size();
     }
 
     private static void assertStatisticsLine(@NotNull String line, @NotNull LockstepPeer peer, @NotNull SessionStatistics statistics) {
@@ -930,6 +953,107 @@ final class NetworkGameTest {
             Assertions.assertNull(guest.getGame(), "a machine that left creates no game");
             Assertions.assertNull(guestFactory.simulation);
             Assertions.assertFalse(guest.runTick());
+        }
+    }
+
+    @Test
+    void machines_that_leave_at_the_same_time_finish_together_while_another_plays_on() throws IOException {
+        for (SessionRules rules : createLeaveRules()) {
+            this.assertLeavesFinishTogether(LEAVING_MACHINE_COUNT, rules);
+        }
+    }
+
+    @Test
+    void machines_that_all_leave_at_the_same_time_finish_together() throws IOException {
+        for (SessionRules rules : createLeaveRules()) {
+            this.assertLeavesFinishTogether(MACHINE_COUNT, rules);
+        }
+    }
+
+    /**
+     * Plays {@value #MACHINE_COUNT} machines; each of the first ones leaves right after its {@value #TICK_COUNT}th tick, so they leave in the
+     * same rounds, and is polled until it is finished, then closed, as a client does. The others play on. Every leaver must finish by a
+     * complete departure, within one departure time of its leave, and a machine that plays on must take every departure.
+     */
+    private void assertLeavesFinishTogether(int leaverCount, @NotNull SessionRules rules) throws IOException {
+        InMemoryDatagramNetwork memory = new InMemoryDatagramNetwork();
+        ManualNetworkClock clock = new ManualNetworkClock();
+        GameSetup setup = this.scenario.createSetup(LockstepGameScenario.SEED);
+        byte[] roomKey = AuthenticatedDatagramLink.createKey();
+        List<LanNetwork> networks = new ArrayList<>(MACHINE_COUNT);
+        List<NetworkGame<InetSocketAddress>> games = new ArrayList<>(MACHINE_COUNT);
+
+        for (int number = 0; number < MACHINE_COUNT; number++) {
+            networks.add(new LanNetwork(memory.open()));
+        }
+
+        List<InetSocketAddress> addresses = networks.stream().map(LanNetwork::getLocalAddress).toList();
+
+        try {
+            for (int number = 0; number < MACHINE_COUNT; number++) {
+                FixedStartSource source = new FixedStartSource(networks.get(number), createStart(setup, rules, roomKey, addresses, number));
+
+                games.add(new NetworkGame<>(source, clock, new ScenarioGames()));
+                games.getLast().poll();
+            }
+
+            List<NetworkGame<InetSocketAddress>> players = games.subList(leaverCount, MACHINE_COUNT);
+            int[] ticks = new int[MACHINE_COUNT];
+            long[] leftMillis = new long[leaverCount];
+            long[] finishedMillis = new long[leaverCount];
+            boolean[] complete = new boolean[leaverCount];
+
+            Arrays.fill(finishedMillis, -1L);
+
+            for (int round = 0; round < ROUND_LIMIT && (Arrays.stream(finishedMillis).anyMatch(millis -> millis < 0L) ||
+                                                        players.stream().anyMatch(player -> countDepartures(player) < leaverCount)); round++) {
+                for (int number = 0; number < MACHINE_COUNT; number++) {
+                    NetworkGame<InetSocketAddress> game = games.get(number);
+
+                    if (number >= leaverCount) {
+                        game.runTick();
+                    } else if (!game.isLeft()) {
+                        if (game.runTick() && ++ticks[number] == TICK_COUNT) {
+                            game.leave();
+                            leftMillis[number] = clock.getMillis();
+                        }
+                    } else if (finishedMillis[number] < 0L) {
+                        game.poll();
+
+                        if (game.isFinished()) {
+                            finishedMillis[number] = clock.getMillis();
+                            complete[number]       = game.isDepartureComplete();
+                            game.close();
+                        }
+                    }
+                }
+
+                clock.advance(ROUND_MILLIS);
+            }
+
+            for (int index = 0; index < leaverCount; index++) {
+                long departureMillis = finishedMillis[index] - leftMillis[index];
+
+                Assertions.assertTrue(complete[index], rules.getKind() + ": leaver " + index + " finishes by a complete departure");
+                Assertions.assertTrue(departureMillis < NetworkGame.DEPARTURE_MILLIS,
+                                      rules.getKind() + ": leaver " + index + " finishes within one departure time: " + departureMillis + " ms");
+            }
+
+            for (NetworkGame<InetSocketAddress> player : players) {
+                PeerMessages<InetSocketAddress> messages = Objects.requireNonNull(player.getMessages());
+                List<PeerDeparture> departures = Objects.requireNonNull(player.getNetworkSession()).getDepartures();
+
+                Assertions.assertEquals(leaverCount, departures.size(), "a machine that plays on takes every departure");
+
+                for (PeerDeparture departure : departures) {
+                    Assertions.assertEquals(DepartureKind.LEFT, departure.getKind(), "a leave is taken as a departure, not a drop");
+                    Assertions.assertTrue(messages.isDeparted(departure.getPeer()));
+                }
+            }
+        } finally {
+            for (NetworkGame<InetSocketAddress> game : games) {
+                game.close();
+            }
         }
     }
 

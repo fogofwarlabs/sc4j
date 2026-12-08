@@ -18,11 +18,13 @@ import java.util.Map;
 
 /**
  * Gives a lobby the maps of the {@link MapFolders} of a mod, the engine's default {@link LobbyMaps}: a map is any file in the read folders whose
- * contents have the reference's digest, whatever the file's name, and the host sends it from its file. A joiner receives a missing map into a
- * partial file of the save folder ({@link MapFolders#getPartialFile}, named by the map's digest), up to a largest length, and a later receiver
- * of the same map resumes after the bytes the file holds; a complete map that passes the game's {@link MapFileCheck} is saved under the
- * reference's name and the mod's map file extension ({@link MapFolders#moveFile}). No map is held in memory as a whole. The engine's mod
- * context gives a mod's default folders ({@code ModContext.createMapFolders()}).
+ * contents have the reference's digest, whatever the file's name ({@link #findFile}), and the host sends it from its file. A joiner receives a
+ * missing map into a partial file of the save folder ({@link MapFolders#getPartialFile}, named by the map's digest), up to a largest length; a
+ * complete map that passes the game's {@link MapFileCheck} is saved under the reference's name and the mod's map file extension
+ * ({@link MapFolders#moveFile}). A download that failed or was canceled leaves its partial file for the next download of the map to resume
+ * after, unless its bytes are known bad ({@link FileMapReceiver}), and each new receiver first deletes the stale partial files of the save
+ * folder ({@link MapFolders#deleteStalePartialFiles}). No map is held in memory as a whole. The engine's mod context gives a mod's default
+ * folders ({@code ModContext.createMapFolders()}).
  * <p>
  * The digest of a file is kept while the file keeps its size and modification time, so a check reads only new or changed files. The lobby
  * calls it on the thread that polls the lobby; it is not thread-safe.
@@ -156,9 +158,10 @@ public final class FolderLobbyMaps implements LobbyMaps {
     /**
      * Creates the receiver a joiner receives a map it misses into.
      * <p>
-     * The receiver holds the map's partial file of the save folder, which takes at most the longest map length; a partial file another run
-     * holds is passed over for the next one. The complete map passes the check and is saved under the reference's name and the file
-     * extension.
+     * First deletes the stale partial files of the save folder. The receiver holds the map's partial file of the save folder, which takes at
+     * most the longest map length; a partial file another run holds is passed over for the next one. The complete map passes the check and is
+     * saved under the reference's name and the file extension; a receiver closed without keeping the map leaves its file to resume after,
+     * unless its bytes are known bad.
      *
      * @param map the map reference
      * @return the created {@link FileMapReceiver} instance
@@ -167,6 +170,8 @@ public final class FolderLobbyMaps implements LobbyMaps {
     @Override
     public @NotNull FileMapReceiver createReceiver(@NotNull MapReference map) throws IOException {
         String key = HexFormat.of().formatHex(map.getDigest());
+
+        this.folders.deleteStalePartialFiles(System.currentTimeMillis());
 
         for (int number = 1; ; number++) {
             try {
@@ -201,17 +206,24 @@ public final class FolderLobbyMaps implements LobbyMaps {
     }
 
     /**
+     * Finds the file of a map: the first file of the read folders whose contents have the reference's digest, whatever its name. A file's
+     * digest is read again only when its size or modification time changed, so a game that looks up its maps here digests each file once.
+     *
+     * @param map the map reference
+     * @return the first file of the read folders with the reference's digest, or {@code null} if no folder holds one
+     */
+    public @Nullable Path findFile(@NotNull MapReference map) {
+        byte[] wanted = map.getDigest();
+
+        return this.folders.findFile(file -> Arrays.equals(wanted, this.readDigest(file)));
+    }
+
+    /**
      * Checks a received map file and saves it in the save folder under the reference's name and the file extension.
      */
     private void saveMap(@NotNull MapReference map, @NotNull Path file) throws IOException {
         this.check.check(map, file);
         this.folders.moveFile(createFileName(map.getName(), this.fileExtension), file);
-    }
-
-    private @Nullable Path findFile(@NotNull MapReference map) {
-        byte[] wanted = map.getDigest();
-
-        return this.folders.findFile(file -> Arrays.equals(wanted, this.readDigest(file)));
     }
 
     /**

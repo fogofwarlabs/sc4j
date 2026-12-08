@@ -6,8 +6,11 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
+import java.nio.channels.FileChannel;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
+import java.nio.file.attribute.FileTime;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Random;
@@ -16,7 +19,8 @@ import java.util.stream.Stream;
 /**
  * Tests the map folders of a mod: the read folders searched in order with a folder's files before its subfolders and any file name, and the
  * save folder that keeps a received map under a free name, reuses a file of the same contents and never leaves the folder; a received file
- * moves into the save folder by the same rules, and the partial file of a map being received is never found.
+ * moves into the save folder by the same rules, and the partial file of a map being received is never found; only the partial files that no
+ * run holds and that did not change for the stale time are deleted as stale.
  */
 final class MapFoldersTest {
     private static final int MAP_SIZE = 1000;
@@ -167,5 +171,35 @@ final class MapFoldersTest {
         Assertions.assertEquals(saved, folders.moveFile("duel.map", again), "a file of the same contents is taken");
         Assertions.assertEquals(List.of("duel.map"), listNames(save), "the received file of the same contents is deleted");
         Assertions.assertThrows(IOException.class, () -> folders.getPartialFile("../escape"));
+    }
+
+    @Test
+    void delete_stale_partial_files_should_delete_old_partial_files_that_no_run_holds(@TempDir @NotNull Path folder) throws IOException {
+        byte[] contents = createMap(MAP_SEED);
+        MapFolders folders = MapFolders.of(List.of(folder), SAVE_FOLDER);
+
+        long nowMillis = System.currentTimeMillis();
+
+        Assertions.assertEquals(0, folders.deleteStalePartialFiles(nowMillis), "a missing save folder holds none");
+
+        FileTime old = FileTime.fromMillis(nowMillis - 2L * MapFolders.STALE_PARTIAL_FILE_MILLIS);
+        Path stale = Files.write(folders.getPartialFile("stale"), contents);
+        Path held = Files.write(folders.getPartialFile("held"), contents);
+        Path saved = folders.saveFile("duel.map", contents);
+
+        Files.write(folders.getPartialFile("fresh"), contents);
+
+        for (Path file : List.of(stale, held, saved)) {
+            Files.setLastModifiedTime(file, old);
+        }
+
+        try (FileChannel channel = FileChannel.open(held, StandardOpenOption.WRITE)) {
+            channel.lock();
+
+            Assertions.assertEquals(1, folders.deleteStalePartialFiles(nowMillis));
+        }
+
+        Assertions.assertEquals(List.of("duel.map", "map-fresh.part", "map-held.part"), listNames(saved.getParent()),
+                                "a fresh, a held and a complete file stay");
     }
 }
