@@ -134,6 +134,7 @@ public final class org.fogofwarlabs.sc4j.beaconlink.api.LinkNodeState extends ja
 }
 
 public interface org.fogofwarlabs.sc4j.beaconlink.api.LinkOverlay extends java.io.Closeable {
+  public abstract boolean isLost(org.fogofwarlabs.sc4j.beaconlink.api.LinkParticipant);
   public abstract java.util.List<org.fogofwarlabs.sc4j.beaconlink.api.LinkParticipant> getParticipants();
   public abstract org.fogofwarlabs.sc4j.beaconlink.api.LinkParticipant getParticipant();
   public abstract org.fogofwarlabs.sc4j.beaconlink.api.ParticipantChannel addParticipant(org.fogofwarlabs.sc4j.beaconlink.api.LinkParticipant);

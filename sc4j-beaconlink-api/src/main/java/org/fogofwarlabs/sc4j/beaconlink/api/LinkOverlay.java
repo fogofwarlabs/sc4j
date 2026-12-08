@@ -19,6 +19,8 @@ import java.util.List;
  * <p>
  * A participant the overlay keeps ({@link #keepParticipant}) gets a new channel whenever its channel closes, so that a lost connection is
  * repaired instead of ending; a running game keeps its participants until its transport reports their departure, while a lobby only adds them.
+ * A kept participant whose channel closed before it opened, such as one whose program ended, is lost ({@link #isLost}) until a channel to it
+ * opens.
  * <p>
  * The session's {@link BeaconLinkSession#poll()} carries out the channels' work; a port's receive takes what the channels received. The
  * overlay is used by the session's thread and closes with the session.
@@ -40,6 +42,15 @@ public interface LinkOverlay extends Closeable {
      */
     @Nullable ParticipantChannel getChannel(@NotNull LinkParticipant participant);
 
+    /**
+     * Tells whether a kept participant is lost: a channel to it closed before it opened, and no channel to it opened since. A participant
+     * that is not kept is never lost.
+     *
+     * @param participant the participant
+     * @return {@code true} if the participant is kept and lost, {@code false} otherwise
+     */
+    boolean isLost(@NotNull LinkParticipant participant);
+
 
     /**
      * Adds a participant: the overlay takes the session's channel to it, or opens one ({@link BeaconLinkSession#openChannel}); the other
@@ -55,7 +66,8 @@ public interface LinkOverlay extends Closeable {
     /**
      * Keeps a participant: adds it ({@link #addParticipant}), and from then on the overlay opens a new channel to it whenever its channel
      * closes, at each {@link BeaconLinkSession#poll()} and at most once per reopen interval, until the participant is released
-     * ({@link #releaseParticipant}) or removed. Keeping a participant again does nothing more.
+     * ({@link #releaseParticipant}) or removed. A kept participant whose channel closed before it opened is lost ({@link #isLost}) until a
+     * channel to it opens. Keeping a participant again does nothing more.
      *
      * @param participant the participant
      * @return the channel to the participant

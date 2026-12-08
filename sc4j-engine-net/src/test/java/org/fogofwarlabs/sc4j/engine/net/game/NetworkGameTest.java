@@ -50,7 +50,7 @@ import java.util.regex.Pattern;
  * session's inputs and create the session, and play the same game over the replaced layers. A factory that gives its game only after a ready
  * stage gets the transport, messages and start barrier at the start and its game, own simulation and wrapper once the stage passed; a leave
  * hands its reason code to the other machine, also from a machine that leaves before its game was created, which departs instead of being
- * dropped.
+ * dropped. A leave on a closed network, or a network that fails after the leave, does not throw and ends the departure at once.
  */
 final class NetworkGameTest {
     private static final int DIGEST_LENGTH = 32;
@@ -930,6 +930,62 @@ final class NetworkGameTest {
             Assertions.assertNull(guest.getGame(), "a machine that left creates no game");
             Assertions.assertNull(guestFactory.simulation);
             Assertions.assertFalse(guest.runTick());
+        }
+    }
+
+    @Test
+    void leave_should_end_the_departure_at_once_when_the_network_is_closed() throws IOException {
+        InMemoryDatagramNetwork memory = new InMemoryDatagramNetwork();
+        ManualNetworkClock clock = new ManualNetworkClock();
+        LanNetwork hostNetwork = new LanNetwork(memory.open());
+        LanNetwork guestNetwork = new LanNetwork(memory.open());
+        GameSetup setup = this.scenario.createSetup(LockstepGameScenario.SEED);
+        SessionRules rules = SessionRules.turnBased(new TurnSchedule(LockstepGameScenario.TICKS_PER_TURN, LockstepGameScenario.LATENCY_TURNS));
+        byte[] roomKey = AuthenticatedDatagramLink.createKey();
+        List<InetSocketAddress> addresses = List.of(hostNetwork.getLocalAddress(), guestNetwork.getLocalAddress());
+        FixedStartSource hostSource = new FixedStartSource(hostNetwork, createStart(setup, rules, roomKey, addresses, 0));
+        FixedStartSource guestSource = new FixedStartSource(guestNetwork, createStart(setup, rules, roomKey, addresses, GUEST_NUMBER));
+
+        try (NetworkGame<InetSocketAddress> host = new NetworkGame<>(hostSource, clock, new ScenarioGames());
+             NetworkGame<InetSocketAddress> guest = new NetworkGame<>(guestSource, clock, new ScenarioGames())) {
+            host.poll();
+            guest.poll();
+
+            int hostTicks = 0;
+            int guestTicks = 0;
+
+            for (int round = 0; round < ROUND_LIMIT && (hostTicks < TICK_COUNT || guestTicks < TICK_COUNT); round++) {
+                if (hostTicks < TICK_COUNT && host.runTick()) {
+                    hostTicks++;
+                }
+
+                if (guestTicks < TICK_COUNT && guest.runTick()) {
+                    guestTicks++;
+                }
+
+                clock.advance(ROUND_MILLIS);
+            }
+
+            Assertions.assertEquals(TICK_COUNT, guestTicks, "the game runs before the network closes");
+
+            guestNetwork.close();
+
+            Assertions.assertThrows(UncheckedIOException.class, guest::runTick, "a closed network fails a machine that plays");
+            Assertions.assertDoesNotThrow(() -> guest.leave(OWN_LEAVE_REASON), "a closed network does not fail the leave");
+            Assertions.assertTrue(guest.isLeft());
+            Assertions.assertTrue(guest.isDepartureComplete() && guest.isFinished(), "the departure on a closed network ends at once");
+            Assertions.assertDoesNotThrow(guest::poll);
+            Assertions.assertDoesNotThrow(guest::finish);
+            Assertions.assertFalse(guest.runTick(), "a machine that left runs no tick");
+
+            host.leave();
+
+            Assertions.assertFalse(host.isDepartureComplete(), "the host's departure awaits the guest");
+
+            hostNetwork.close();
+
+            Assertions.assertDoesNotThrow(host::poll, "a network that fails after the leave does not fail the poll");
+            Assertions.assertTrue(host.isDepartureComplete() && host.isFinished(), "the departure ends once the network failed");
         }
     }
 }

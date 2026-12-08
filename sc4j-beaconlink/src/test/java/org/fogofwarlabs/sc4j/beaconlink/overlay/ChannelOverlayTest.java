@@ -20,6 +20,8 @@ import org.fogofwarlabs.sc4j.net.DatagramLink;
 import org.fogofwarlabs.sc4j.net.DatagramPorts;
 import org.fogofwarlabs.sc4j.net.GameNetwork;
 import org.fogofwarlabs.sc4j.net.NetworkClock;
+import org.fogofwarlabs.sc4j.net.PeerReachability;
+import org.fogofwarlabs.sc4j.net.Reachability;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
@@ -34,8 +36,9 @@ import java.util.List;
 /**
  * Tests the overlay over participant channels on 127.0.0.1 behind emulated NATs: datagrams go by participant and port, a datagram of a port
  * nobody opened or to a participant not added is dropped, a removed participant's channel closes, a kept participant whose channel was lost
- * gets a new channel while a removed or released one does not, and a game over the overlay plays on after a lost channel and no longer keeps
- * a participant once it reported its departure.
+ * gets a new channel while a removed or released one does not, a kept participant whose channel closed before it opened (a failed reopen, an
+ * ended program) is lost and unreachable until a channel to it opens, and a game over the overlay plays on after a lost channel and no longer
+ * keeps a participant once it reported its departure.
  */
 final class ChannelOverlayTest {
     private static final @NotNull ParticipantIdentity IDENTITY = ClientScenario.createParticipant("1.0.0");
@@ -195,6 +198,16 @@ final class ChannelOverlayTest {
     }
 
     /**
+     * Keeps two clients in each other's overlay and waits until both channels are open.
+     */
+    private void keepEachOther(@NotNull BeaconLinkClient first, @NotNull BeaconLinkClient second) throws IOException {
+        first.getOverlay().keepParticipant(second.getParticipant());
+        second.getOverlay().keepParticipant(first.getParticipant());
+        this.scenario.advanceUntil(() -> isOpen(first, second) && isOpen(second, first), CONNECT_MILLIS, CHANNEL_STEP_MILLIS,
+                                   "the kept participants' channels open");
+    }
+
+    /**
      * Loses every datagram through a NAT until a channel through it is lost, then lets them pass again.
      */
     private void cutUntilLost(@NotNull LoopbackNat nat, @NotNull ParticipantChannel channel) throws IOException {
@@ -292,6 +305,74 @@ final class ChannelOverlayTest {
                                    "the channel nobody answers fails");
         this.scenario.advance(REOPEN_WAIT_MILLIS);
         Assertions.assertSame(released, other.getOverlay().getChannel(cut.getParticipant()), "a released participant gets no new channel");
+    }
+
+    @Test
+    void a_kept_participant_whose_reopen_fails_is_unreachable_until_a_channel_to_it_opens() throws IOException {
+        PeerSocket node = this.scenario.openNode(ClientScenario.createNodeConfiguration());
+        LoopbackNat cutNat = this.scenario.openNat(NatType.FULL_CONE);
+        BeaconLinkClient cut = this.openClient(node, cutNat);
+        BeaconLinkClient other = this.openClient(node, this.scenario.openNat(NatType.PORT_RESTRICTED));
+        LinkParticipant participant = other.getParticipant();
+        LinkOverlay overlay = cut.getOverlay();
+        PeerReachability<LinkParticipant> reachability = new LinkNetwork(cut).getReachability();
+
+        this.keepEachOther(cut, other);
+
+        ParticipantChannel lost = requireChannel(cut, other);
+
+        Assertions.assertFalse(overlay.isLost(participant));
+        Assertions.assertEquals(Reachability.REACHABLE, reachability.getReachability(participant));
+
+        cutNat.setLossRate(ALL_LOST);
+        this.scenario.advanceUntil(() -> lost.getState() == ChannelState.CLOSED, OUTAGE_MILLIS, CHANNEL_STEP_MILLIS,
+                                   "the channel through the cut NAT is lost");
+
+        Assertions.assertNotSame(lost, requireChannel(cut, other), "the lost channel is reopened at once");
+        Assertions.assertFalse(overlay.isLost(participant), "a participant whose channel had opened is not lost while it reconnects");
+        Assertions.assertEquals(Reachability.CONNECTING, reachability.getReachability(participant));
+
+        this.scenario.advanceUntil(() -> overlay.isLost(participant), RECONNECT_MILLIS, CHANNEL_STEP_MILLIS, "the failed reopen loses the participant");
+
+        Assertions.assertEquals(ChannelState.CONNECTING, requireChannel(cut, other).getState(), "a lost participant gets a new channel");
+        Assertions.assertEquals(Reachability.UNREACHABLE, reachability.getReachability(participant), "a lost participant is unreachable while it reopens");
+
+        this.scenario.advance(REOPEN_WAIT_MILLIS);
+
+        Assertions.assertTrue(overlay.isLost(participant), "the participant stays lost while its reopens fail");
+
+        cutNat.setLossRate(NONE_LOST);
+        this.scenario.advanceUntil(() -> isOpen(cut, other), RECONNECT_MILLIS, CHANNEL_STEP_MILLIS, "a reopen succeeds");
+
+        Assertions.assertFalse(overlay.isLost(participant), "a participant whose channel opened is no longer lost");
+        Assertions.assertEquals(Reachability.REACHABLE, reachability.getReachability(participant));
+    }
+
+    @Test
+    void a_kept_participant_whose_program_ended_is_unreachable_while_its_channel_reopens() throws IOException {
+        List<BeaconLinkClient> clients = this.openClients(NatType.FULL_CONE, NatType.PORT_RESTRICTED);
+        BeaconLinkClient kept = clients.get(0);
+        BeaconLinkClient ended = clients.get(1);
+        LinkParticipant participant = ended.getParticipant();
+        LinkOverlay overlay = kept.getOverlay();
+        PeerReachability<LinkParticipant> reachability = new LinkNetwork(kept).getReachability();
+
+        this.keepEachOther(kept, ended);
+        ended.close();
+        this.scenario.advanceUntil(() -> overlay.isLost(participant), RECONNECT_MILLIS, CHANNEL_STEP_MILLIS,
+                                   "the participant whose program ended is lost");
+
+        Assertions.assertEquals(Reachability.UNREACHABLE, reachability.getReachability(participant));
+
+        this.scenario.advance(REOPEN_WAIT_MILLIS);
+
+        Assertions.assertNotNull(overlay.getChannel(participant), "the overlay keeps reopening the channel");
+        Assertions.assertTrue(overlay.isLost(participant), "the participant stays lost");
+        Assertions.assertEquals(Reachability.UNREACHABLE, reachability.getReachability(participant));
+
+        overlay.releaseParticipant(participant);
+
+        Assertions.assertFalse(overlay.isLost(participant), "a released participant is not lost");
     }
 
     @Test

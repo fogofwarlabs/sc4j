@@ -10,8 +10,8 @@ import java.io.IOException;
 /**
  * Connects the machines of a game over Beacon.Link: the engine's {@link GameNetwork} on the {@link LinkOverlay} of a
  * {@link BeaconLinkSession}. A machine's network address is its session's {@link LinkParticipant}; the ports are the overlay's, shared by the
- * participants' channels; a peer is reachable while its channel is open, and connecting, keeping, releasing and disconnecting a peer adds,
- * keeps, releases and removes its participant in the overlay. The network's poll polls the session. The network reads the session's overlay
+ * participants' channels; a peer is reachable while its channel is open and unreachable while it is lost ({@link LinkOverlay#isLost}), and
+ * connecting, keeping, releasing and disconnecting a peer adds, keeps, releases and removes its participant in the overlay. The network's poll polls the session. The network reads the session's overlay
  * ({@link BeaconLinkSession#getOverlay}) only when it opens a port or reaches a peer, so a session that carries no datagrams, for example one
  * that only lists rooms, backs a network and its room directory too.
  * <p>
@@ -67,16 +67,18 @@ public final class LinkNetwork implements GameNetwork<LinkParticipant> {
     private final class ChannelReachability implements PeerReachability<LinkParticipant> {
         /**
          * Returns whether the peer can be reached now, by its channel: {@link Reachability#REACHABLE} while the channel is open,
-         * {@link Reachability#CONNECTING} while it opens, {@link Reachability#UNREACHABLE} otherwise.
+         * {@link Reachability#CONNECTING} while it opens, {@link Reachability#UNREACHABLE} otherwise and while a kept peer is lost
+         * ({@link LinkOverlay#isLost}).
          *
          * @param peer the peer's address
          * @return whether the peer can be reached now
          */
         @Override
         public @NotNull Reachability getReachability(@NotNull LinkParticipant peer) {
-            ParticipantChannel channel = LinkNetwork.this.session.getOverlay().getChannel(peer);
+            LinkOverlay overlay = LinkNetwork.this.session.getOverlay();
+            ParticipantChannel channel = overlay.getChannel(peer);
 
-            if (channel == null) {
+            if (channel == null || overlay.isLost(peer)) {
                 return Reachability.UNREACHABLE;
             }
 

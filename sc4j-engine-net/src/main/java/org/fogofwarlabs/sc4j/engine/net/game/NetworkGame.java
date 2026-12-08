@@ -53,7 +53,8 @@ import java.util.concurrent.locks.LockSupport;
  * its last messages, or is removed {@value #DEPARTURE_MILLIS} ms after the session took its departure. Leaving ({@link #leave(DepartureReason)})
  * hands this machine's departure and its reason to the session, or to the transport before the game exists, and to the messages; the game
  * keeps answering the others until they acknowledged it, dropped this machine or the departure time passed ({@link #isFinished()}, or
- * {@link #finish()} to wait for it).
+ * {@link #finish()} to wait for it). A network that fails at the leave or after it, such as one that is closed already, ends the departure at
+ * once: the leave and the polls do not throw, the game is finished and its polls do nothing more.
  * <p>
  * While this machine plays, a poll logs the session's statistics ({@link NetworkSession#getStatistics()}) at {@code INFO}
  * ({@code NETWORK GAME}) once every {@value #STATISTICS_INTERVAL_MILLIS} ms on the game's clock: the local participant, the tick and the
@@ -99,6 +100,7 @@ public final class NetworkGame<A> implements Closeable {
 
     private long leftMillis;
     private boolean left;
+    private boolean networkLost;
 
     private boolean closed;
 
@@ -142,8 +144,9 @@ public final class NetworkGame<A> implements Closeable {
 
         this.statisticsMillis = 0L;
 
-        this.leftMillis = 0L;
-        this.left       = false;
+        this.leftMillis  = 0L;
+        this.left        = false;
+        this.networkLost = false;
 
         this.closed = false;
     }
@@ -247,9 +250,10 @@ public final class NetworkGame<A> implements Closeable {
      * the start barrier, and until this machine leaves creates the game, its simulation and its session once the factory gives the game. A
      * participant the session dropped is removed from the messages, one that left once it departed from them or {@value #DEPARTURE_MILLIS} ms
      * after the session took its departure. Until this machine leaves, logs the session's statistics once every
-     * {@value #STATISTICS_INTERVAL_MILLIS} ms after the game was created.
+     * {@value #STATISTICS_INTERVAL_MILLIS} ms after the game was created. After this machine left, a network that fails ends the departure
+     * instead of throwing, and a poll after that does nothing.
      *
-     * @throws IOException           if the network or the source fails
+     * @throws IOException           if the network or the source fails before this machine left
      * @throws IllegalStateException if the game is closed
      */
     public void poll() throws IOException {
@@ -257,6 +261,26 @@ public final class NetworkGame<A> implements Closeable {
             throw Exceptions.newIllegalStateException("The network game is closed.");
         }
 
+        if (this.networkLost) {
+            return;
+        }
+
+        try {
+            this.pollParts();
+        } catch (IOException | UncheckedIOException exception) {
+            if (!this.left) {
+                throw exception;
+            }
+
+            this.loseNetwork(exception);
+        }
+    }
+
+    /**
+     * Carries out the network's, the source's, the transport's and the messages' work, takes the start, creates the game and logs the
+     * statistics ({@link #poll()}).
+     */
+    private void pollParts() throws IOException {
         NetworkTransport current = this.transport;
         PeerMessages<A> currentMessages = this.messages;
         StartBarrier currentBarrier = this.startBarrier;
@@ -282,6 +306,15 @@ public final class NetworkGame<A> implements Closeable {
 
         this.createGame();
         this.logStatistics();
+    }
+
+    /**
+     * Ends this machine's departure on a network that failed at the leave or after it: the departure counts as complete.
+     */
+    private void loseNetwork(@NotNull Exception exception) {
+        this.networkLost = true;
+
+        LOGGER.warning("NETWORK GAME: the network failed at or after the leave; the departure ends: {0}", exception.getMessage());
     }
 
     /**
@@ -465,7 +498,8 @@ public final class NetworkGame<A> implements Closeable {
     /**
      * Leaves the game. The other machines take this machine's departure with its reason after its last turns; its messages tell them at once.
      * The polls keep answering them until they acknowledged it ({@link #isFinished()}). Before its game is created the machine leaves through
-     * its transport and creates no game. Leaving again or before the start does nothing.
+     * its transport and creates no game. On a network that cannot send the departure, such as a closed one, the machine counts as left at
+     * once and its departure as complete. Leaving again or before the start does nothing.
      *
      * @param reason the departure reason, which the other machines take with the departure
      */
@@ -481,17 +515,21 @@ public final class NetworkGame<A> implements Closeable {
         this.left       = true;
         this.leftMillis = this.clock.getMillis();
 
-        if (currentSession != null) {
-            currentSession.leave(reason);
-        } else {
-            current.leave(reason);
+        try {
+            if (currentSession != null) {
+                currentSession.leave(reason);
+            } else {
+                current.leave(reason);
+            }
+        } catch (UncheckedIOException exception) {
+            this.loseNetwork(exception);
         }
 
         currentMessages.leave();
     }
 
     /**
-     * @return {@code true} if this machine left and every other machine acknowledged it in the transport and the messages, or the others dropped this machine, {@code false} otherwise
+     * @return {@code true} if this machine left and every other machine acknowledged it in the transport and the messages, the others dropped this machine, or the network failed at the leave or after it, {@code false} otherwise
      */
     public boolean isDepartureComplete() {
         NetworkTransport current = this.transport;
@@ -500,6 +538,10 @@ public final class NetworkGame<A> implements Closeable {
 
         if (current == null || currentMessages == null || !this.left) {
             return false;
+        }
+
+        if (this.networkLost) {
+            return true;
         }
 
         boolean acknowledged = current.isDepartureComplete() && currentMessages.isDepartureComplete();
@@ -517,7 +559,7 @@ public final class NetworkGame<A> implements Closeable {
     /**
      * Leaves the game if this machine has not left yet, then answers the other machines until the departure is complete or
      * {@value #DEPARTURE_MILLIS} ms passed on the game's clock: the others so receive every turn this machine ran, and take its departure instead
-     * of dropping it. Blocks the calling thread for that time at most.
+     * of dropping it. A network that fails ends it at once. Blocks the calling thread for that time at most.
      */
     public void finish() {
         long deadline = this.clock.getMillis() + DEPARTURE_MILLIS;
