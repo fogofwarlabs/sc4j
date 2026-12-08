@@ -31,10 +31,11 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Creates what a {@link NetworkGame} needs beside the game of the start's setup ({@link GameSource}): the game and message links (for example
- * with added latency to try a game under bad network conditions), the transport's timing, the delay policy, the prediction and the snapshot
- * interval of a tick-stamped session, the receivers of desyncs and departures, the policy of the waiting state's countdown and the recorder of
- * the game's ticks. Every method has the engine default, so a mod overrides only where it differs ({@link #defaults()} for none).
+ * Creates what a {@link NetworkGame} needs beside the game of the start's setup ({@link GameSource}): the time this machine's game is created
+ * ({@link #createGame}), the game and message links (for example with added latency to try a game under bad network conditions), the
+ * transport's timing with its waiting times, the delay policy, the prediction and the snapshot interval of a tick-stamped session, the
+ * receivers of desyncs and departures, the policy of the waiting state's countdown and the recorder of the game's ticks. Every method has the
+ * engine default, so a mod overrides only where it differs ({@link #defaults()} for none).
  * <p>
  * Three methods replace a layer of the engine standard and keep the others:
  * <ul>
@@ -88,7 +89,7 @@ public interface NetworkGameFactory<A> {
     }
 
     /**
-     * @return the resend, overdue and drop times of the game's transport, by default {@link TransportTimeouts#DEFAULTS}
+     * @return the resend time and the waiting times of the game's transport, by default {@link TransportTimeouts#DEFAULTS}
      */
     default @NotNull TransportTimeouts getTimeouts() {
         return TransportTimeouts.DEFAULTS;
@@ -117,9 +118,23 @@ public interface NetworkGameFactory<A> {
     }
 
     /**
+     * Creates this machine's game of a start. The network game asks at the start and at every poll until a game is returned; then it creates
+     * the simulation, the session and the recorder. The transport, the messages and the start stages ({@link NetworkGame#getStartBarrier()})
+     * run from the start on. A game that loads later returns {@code null} until it is ready.
+     *
+     * @param start the started game
+     * @param games the source of the game of the start's setup
+     * @return the created game, or {@code null} if it is not ready yet
+     * @implSpec The game of the start's setup ({@link GameSource#createGame}), at once.
+     */
+    default @Nullable Game createGame(@NotNull NetworkGameStart<A> start, @NotNull GameSource games) {
+        return games.createGame(start.getSetup());
+    }
+
+    /**
      * Creates the simulation of this machine's game, which the session runs.
      *
-     * @param game this machine's game, created from the start's setup
+     * @param game this machine's game ({@link #createGame})
      * @return the created simulation without inputs, by default {@code new Simulation(game)}
      */
     default @NotNull Simulation createSimulation(@NotNull Game game) {

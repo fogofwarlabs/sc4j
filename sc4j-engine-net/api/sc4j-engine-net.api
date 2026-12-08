@@ -24,11 +24,13 @@ public final class org.fogofwarlabs.sc4j.engine.net.game.NetworkGame<A> implemen
   public void close();
   public void finish();
   public void leave();
+  public void leave(org.fogofwarlabs.sc4j.engine.lockstep.DepartureReason);
   public void poll() throws java.io.IOException;
 }
 
 public interface org.fogofwarlabs.sc4j.engine.net.game.NetworkGameFactory<A> {
   public default int getSnapshotInterval();
+  public default org.fogofwarlabs.sc4j.engine.game.Game createGame(org.fogofwarlabs.sc4j.engine.net.lobby.NetworkGameStart<A>, org.fogofwarlabs.sc4j.engine.game.GameSource);
   public default org.fogofwarlabs.sc4j.engine.lockstep.DesyncListener getDesyncListener();
   public default org.fogofwarlabs.sc4j.engine.lockstep.PeerDepartureListener getDepartureListener();
   public default org.fogofwarlabs.sc4j.engine.lockstep.WaitPolicy getWaitPolicy();
@@ -514,12 +516,9 @@ public final class org.fogofwarlabs.sc4j.engine.net.transport.ResendDelivery ext
 
 public final class org.fogofwarlabs.sc4j.engine.net.transport.TransportTimeouts {
   public java.lang.String toString();
-  public long getDropMillis();
-  public long getOverdueMillis();
   public long getResendMillis();
-  public org.fogofwarlabs.sc4j.engine.net.transport.TransportTimeouts(long, long, long);
-  public static final long DEFAULT_DROP_MILLIS = 60000l;
-  public static final long DEFAULT_OVERDUE_MILLIS = 2000l;
+  public org.fogofwarlabs.sc4j.engine.lockstep.WaitingTimes getWaitingTimes();
+  public org.fogofwarlabs.sc4j.engine.net.transport.TransportTimeouts(long, org.fogofwarlabs.sc4j.engine.lockstep.WaitingTimes);
   public static final long DEFAULT_RESEND_MILLIS = 100l;
   public static final org.fogofwarlabs.sc4j.engine.net.transport.TransportTimeouts DEFAULTS;
 }

@@ -65,8 +65,8 @@ public final class InMemoryLockstepNetwork {
 
             this.index = index;
 
-            this.barrier = new TurnBarrier(network.peers, peer,
-                                           new WaitingPeers(network.overdueMillis, network.dropMillis), network.dropMillis, this);
+            this.barrier = new TurnBarrier(network.peers, peer, new WaitingPeers(new WaitingTimes(network.overdueMillis, 0L, network.dropMillis)),
+                                           network.dropMillis, this);
             this.reports = new ArrayDeque<>();
 
             this.sent      = 0;

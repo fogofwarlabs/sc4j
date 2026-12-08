@@ -75,10 +75,11 @@ public interface LockstepTransport {
     }
 
     /**
-     * Drops the overdue participants on a person's request. A transport without waiting state ignores it.
+     * Drops the overdue participants a person may drop now ({@link WaitingState#canRequestDrop}), on a person's request. A transport without
+     * waiting state ignores it.
      *
      * @implSpec Requests the drop of every overdue participant of the waiting state ({@link WaitingState#requestDrop}); the transport drops
-     *         them at its next receive.
+     *         the accepted ones at its next receive.
      */
     default void dropWaitingPeers() {
         WaitingState waiting = this.getWaitingState();

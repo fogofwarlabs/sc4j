@@ -7,6 +7,7 @@ import org.fogofwarlabs.sc4j.engine.game.ControllerKind;
 import org.fogofwarlabs.sc4j.engine.game.MapReference;
 import org.fogofwarlabs.sc4j.engine.lockstep.DepartureKind;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer;
+import org.fogofwarlabs.sc4j.engine.lockstep.WaitingTimes;
 import org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity;
 import org.fogofwarlabs.sc4j.engine.net.game.PeerMessages;
 import org.fogofwarlabs.sc4j.engine.net.lobby.LobbyMapState;
@@ -41,8 +42,9 @@ final class DemoGameMessagesTest {
 
     private static final long SHORT_OVERDUE_MILLIS = 250L;
     private static final long SHORT_DROP_MILLIS = 500L;
-    private static final @NotNull TransportTimeouts SHORT_TIMEOUTS = new TransportTimeouts(TransportTimeouts.DEFAULT_RESEND_MILLIS,
-                                                                                           SHORT_OVERDUE_MILLIS, SHORT_DROP_MILLIS);
+    private static final @NotNull TransportTimeouts SHORT_TIMEOUTS = new TransportTimeouts(
+            TransportTimeouts.DEFAULT_RESEND_MILLIS, new WaitingTimes(SHORT_OVERDUE_MILLIS, 0L, SHORT_DROP_MILLIS)
+    );
 
     /**
      * Holds the two started machines of a test.

@@ -129,9 +129,9 @@ public final class DemoNetworkSettings {
     }
 
     /**
-     * Creates these settings with another timing of the games' transport, for example a shorter drop time.
+     * Creates these settings with another timing of the games' transport, for example other waiting times.
      *
-     * @param timeouts the resend, overdue and drop times
+     * @param timeouts the resend time and the waiting times
      * @return the created {@link DemoNetworkSettings} instance
      */
     public @NotNull DemoNetworkSettings withTimeouts(@NotNull TransportTimeouts timeouts) {
@@ -194,7 +194,7 @@ public final class DemoNetworkSettings {
     }
 
     /**
-     * @return the resend, overdue and drop times of the games' transport, the engine defaults ({@link TransportTimeouts#DEFAULTS}) unless set
+     * @return the resend time and the waiting times of the games' transport, the engine defaults ({@link TransportTimeouts#DEFAULTS}) unless set
      */
     public @NotNull TransportTimeouts getTimeouts() {
         return this.timeouts;

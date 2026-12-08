@@ -45,7 +45,10 @@ import java.util.regex.Pattern;
  * pass a ready stage together, exchange a message, create the same game and run the same state hash every tick, log their session statistics
  * at most once a second until they leave, and both leave with a complete departure; the published room is withdrawn at the start. Two
  * machines without a lobby start from their own start sources through factories that wrap the transport, create the simulation, wrap the
- * session's inputs and create the session, and play the same game over the replaced layers.
+ * session's inputs and create the session, and play the same game over the replaced layers. A factory that gives its game only after a ready
+ * stage gets the transport, messages and start barrier at the start and its game, own simulation and wrapper once the stage passed; a leave
+ * hands its reason code to the other machine, also from a machine that leaves before its game was created, which departs instead of being
+ * dropped.
  */
 final class NetworkGameTest {
     private static final int DIGEST_LENGTH = 32;
@@ -56,6 +59,7 @@ final class NetworkGameTest {
 
     private static final int SESSION_ID = 0x5C4_0001;
     private static final int GUEST_NUMBER = 1;
+    private static final @NotNull DepartureReason OWN_LEAVE_REASON = DepartureReason.of(7);
 
     private static final int TICK_COUNT = 200;
     private static final long ROUND_MILLIS = 5L;
@@ -331,6 +335,70 @@ final class NetworkGameTest {
             this.session = created;
 
             return created;
+        }
+    }
+
+    /**
+     * Gives its network game's game only once the ready stage of its start barrier passed, creates the game's simulation with a tick listener
+     * and runs a setup tick on it before the session exists, wraps the session's inputs, and keeps what it created.
+     */
+    private static final class LateGameFactory implements NetworkGameFactory<InetSocketAddress> {
+        private @Nullable NetworkGame<InetSocketAddress> owner;
+        private int askedCount;
+
+        private @Nullable Simulation simulation;
+        private @Nullable CountingInputs inputs;
+        private int heardTicks;
+
+        private LateGameFactory() {
+            this.owner      = null;
+            this.askedCount = 0;
+
+            this.simulation = null;
+            this.inputs     = null;
+            this.heardTicks = 0;
+        }
+
+        @Override
+        public @Nullable Game createGame(@NotNull NetworkGameStart<InetSocketAddress> start, @NotNull GameSource games) {
+            NetworkGame<InetSocketAddress> current = this.owner;
+            StartBarrier barrier = current == null ? null : current.getStartBarrier();
+
+            this.askedCount++;
+
+            if (barrier == null || !barrier.isPassed(READY_STAGE)) {
+                return null;
+            }
+
+            Game created = games.createGame(start.getSetup());
+            Simulation createdSimulation = new Simulation(created);
+
+            createdSimulation.addTickListener((game, tick) -> this.heardTicks++);
+            createdSimulation.setupTick();
+
+            this.simulation = createdSimulation;
+
+            return created;
+        }
+
+        @Override
+        public @NotNull Simulation createSimulation(@NotNull Game game) {
+            Simulation created = Objects.requireNonNull(this.simulation);
+
+            Assertions.assertSame(game, created.getGame(), "the simulation of the factory's own game");
+
+            return created;
+        }
+
+        @Override
+        public @NotNull SessionInputsWrapper getInputsWrapper() {
+            return sessionInputs -> {
+                CountingInputs created = new CountingInputs(sessionInputs);
+
+                this.inputs = created;
+
+                return created;
+            };
         }
     }
 
@@ -698,5 +766,157 @@ final class NetworkGameTest {
         }
 
         Assertions.assertTrue(hostSource.closed && guestSource.closed, "the game closes its start source");
+    }
+
+    @Test
+    void a_game_created_after_its_ready_stage_plays_on_its_factorys_simulation_and_leaves_with_its_reason() throws IOException {
+        InMemoryDatagramNetwork memory = new InMemoryDatagramNetwork();
+        ManualNetworkClock clock = new ManualNetworkClock();
+        LanNetwork hostNetwork = new LanNetwork(memory.open());
+        LanNetwork guestNetwork = new LanNetwork(memory.open());
+        GameSetup setup = this.scenario.createSetup(LockstepGameScenario.SEED);
+        SessionRules rules = SessionRules.turnBased(new TurnSchedule(LockstepGameScenario.TICKS_PER_TURN, LockstepGameScenario.LATENCY_TURNS));
+        byte[] roomKey = AuthenticatedDatagramLink.createKey();
+        List<InetSocketAddress> addresses = List.of(hostNetwork.getLocalAddress(), guestNetwork.getLocalAddress());
+        FixedStartSource hostSource = new FixedStartSource(hostNetwork, createStart(setup, rules, roomKey, addresses, 0));
+        FixedStartSource guestSource = new FixedStartSource(guestNetwork, createStart(setup, rules, roomKey, addresses, GUEST_NUMBER));
+        LateGameFactory hostFactory = new LateGameFactory();
+        LateGameFactory guestFactory = new LateGameFactory();
+
+        try (NetworkGame<InetSocketAddress> host = new NetworkGame<>(hostSource, clock, new ScenarioGames(), hostFactory);
+             NetworkGame<InetSocketAddress> guest = new NetworkGame<>(guestSource, clock, new ScenarioGames(), guestFactory)) {
+            hostFactory.owner  = host;
+            guestFactory.owner = guest;
+
+            host.poll();
+            guest.poll();
+
+            for (NetworkGame<InetSocketAddress> game : List.of(host, guest)) {
+                Assertions.assertNotNull(game.getStart());
+                Assertions.assertNotNull(game.getTransport(), "the transport runs from the start");
+                Assertions.assertNotNull(game.getMessages(), "the messages run from the start");
+                Assertions.assertNotNull(game.getStartBarrier(), "the start barrier runs from the start");
+                Assertions.assertFalse(game.isStarted(), "no game before the factory gives it");
+                Assertions.assertNull(game.getGame());
+                Assertions.assertFalse(game.runTick());
+                Assertions.assertFalse(game.update());
+                Objects.requireNonNull(game.getStartBarrier()).report(READY_STAGE);
+            }
+
+            for (int round = 0; round < ROUND_LIMIT && !(host.isStarted() && guest.isStarted()); round++) {
+                host.poll();
+                guest.poll();
+                clock.advance(ROUND_MILLIS);
+            }
+
+            Assertions.assertTrue(host.isStarted() && guest.isStarted(), "the poll after the ready stage creates the game");
+
+            for (NetworkGame<InetSocketAddress> game : List.of(host, guest)) {
+                LateGameFactory factory = game == host ? hostFactory : guestFactory;
+                Simulation simulation = Objects.requireNonNull(factory.simulation);
+
+                Assertions.assertTrue(factory.askedCount > 1, "the factory is asked at every poll until it gives the game");
+                Assertions.assertSame(simulation, Objects.requireNonNull(game.getNetworkSession()).getSimulation());
+                Assertions.assertSame(game.getGame(), simulation.getGame());
+            }
+
+            List<Long> hostHashes = new ArrayList<>();
+            List<Long> guestHashes = new ArrayList<>();
+
+            for (int round = 0; round < ROUND_LIMIT && (hostHashes.size() < TICK_COUNT || guestHashes.size() < TICK_COUNT); round++) {
+                if (hostHashes.size() < TICK_COUNT && host.runTick()) {
+                    hostHashes.add(Objects.requireNonNull(host.getGame()).computeStateHash());
+                }
+
+                if (guestHashes.size() < TICK_COUNT && guest.runTick()) {
+                    guestHashes.add(Objects.requireNonNull(guest.getGame()).computeStateHash());
+                }
+
+                clock.advance(ROUND_MILLIS);
+            }
+
+            Assertions.assertEquals(TICK_COUNT, hostHashes.size());
+            Assertions.assertEquals(hostHashes, guestHashes, "the same state hash every tick");
+
+            for (LateGameFactory factory : List.of(hostFactory, guestFactory)) {
+                Assertions.assertEquals(TICK_COUNT, Objects.requireNonNull(factory.inputs).preparedTicks, "every tick runs the wrapped inputs");
+                Assertions.assertEquals(TICK_COUNT, factory.heardTicks, "a listener added before the session hears every tick");
+            }
+
+            NetworkSession guestSession = Objects.requireNonNull(guest.getNetworkSession());
+
+            host.leave(OWN_LEAVE_REASON);
+
+            for (int round = 0; round < ROUND_LIMIT && (guestSession.getDepartures().isEmpty() || !host.isDepartureComplete()); round++) {
+                guest.runTick();
+                host.poll();
+                clock.advance(ROUND_MILLIS);
+            }
+
+            PeerDeparture departure = guestSession.getDepartures().getFirst();
+
+            Assertions.assertEquals(0, departure.getPeer().getNumber());
+            Assertions.assertEquals(DepartureKind.LEFT, departure.getKind());
+            Assertions.assertEquals(OWN_LEAVE_REASON, departure.getReason(), "the other machine takes the leave's reason code");
+            Assertions.assertTrue(host.isDepartureComplete());
+        }
+    }
+
+    @Test
+    void a_machine_that_leaves_before_its_game_is_created_departs_with_its_reason_and_creates_no_game() throws IOException {
+        InMemoryDatagramNetwork memory = new InMemoryDatagramNetwork();
+        ManualNetworkClock clock = new ManualNetworkClock();
+        LanNetwork hostNetwork = new LanNetwork(memory.open());
+        LanNetwork guestNetwork = new LanNetwork(memory.open());
+        GameSetup setup = this.scenario.createSetup(LockstepGameScenario.SEED);
+        SessionRules rules = SessionRules.turnBased(new TurnSchedule(LockstepGameScenario.TICKS_PER_TURN, LockstepGameScenario.LATENCY_TURNS));
+        byte[] roomKey = AuthenticatedDatagramLink.createKey();
+        List<InetSocketAddress> addresses = List.of(hostNetwork.getLocalAddress(), guestNetwork.getLocalAddress());
+        FixedStartSource hostSource = new FixedStartSource(hostNetwork, createStart(setup, rules, roomKey, addresses, 0));
+        FixedStartSource guestSource = new FixedStartSource(guestNetwork, createStart(setup, rules, roomKey, addresses, GUEST_NUMBER));
+        LateGameFactory guestFactory = new LateGameFactory();
+
+        try (NetworkGame<InetSocketAddress> host = new NetworkGame<>(hostSource, clock, new ScenarioGames());
+             NetworkGame<InetSocketAddress> guest = new NetworkGame<>(guestSource, clock, new ScenarioGames(), guestFactory)) {
+            guestFactory.owner = guest;
+
+            host.poll();
+            guest.poll();
+
+            Assertions.assertTrue(host.isStarted(), "the default factory gives the game at once");
+            Assertions.assertFalse(guest.isStarted());
+
+            guest.leave(OWN_LEAVE_REASON);
+
+            Assertions.assertTrue(guest.isLeft());
+
+            NetworkSession hostSession = Objects.requireNonNull(host.getNetworkSession());
+            PeerMessages<InetSocketAddress> hostMessages = Objects.requireNonNull(host.getMessages());
+            LockstepPeer guestPeer = findPeer(hostMessages, GUEST_NUMBER);
+            int hostTicks = 0;
+
+            for (int round = 0; round < ROUND_LIMIT && hostTicks < TICK_COUNT; round++) {
+                if (host.runTick()) {
+                    hostTicks++;
+                }
+
+                guest.poll();
+                clock.advance(ROUND_MILLIS);
+            }
+
+            Assertions.assertEquals(TICK_COUNT, hostTicks, "the host plays on without the guest");
+            Assertions.assertEquals(1, hostSession.getDepartures().size());
+
+            PeerDeparture departure = hostSession.getDepartures().getFirst();
+
+            Assertions.assertSame(guestPeer, departure.getPeer());
+            Assertions.assertEquals(DepartureKind.LEFT, departure.getKind(), "the others take a departure, not a drop");
+            Assertions.assertEquals(OWN_LEAVE_REASON, departure.getReason());
+            Assertions.assertTrue(hostMessages.isDeparted(guestPeer), "the guest's leave departs from the messages");
+            Assertions.assertTrue(guest.isDepartureComplete() && guest.isFinished());
+            Assertions.assertNull(guest.getGame(), "a machine that left creates no game");
+            Assertions.assertNull(guestFactory.simulation);
+            Assertions.assertFalse(guest.runTick());
+        }
     }
 }

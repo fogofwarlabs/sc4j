@@ -13,6 +13,7 @@ import org.fogofwarlabs.sc4j.engine.file.RecordingStart;
 import org.fogofwarlabs.sc4j.engine.game.ControllerKind;
 import org.fogofwarlabs.sc4j.engine.game.GameOptions;
 import org.fogofwarlabs.sc4j.engine.game.MapReference;
+import org.fogofwarlabs.sc4j.engine.lockstep.ConnectionState;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer;
 import org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity;
 import org.fogofwarlabs.sc4j.engine.net.game.NetworkGame;
@@ -50,7 +51,8 @@ import java.util.List;
  * simulation ({@link #getRecording()}, {@link GameFileFormat#createRecording} through the network game's recorder). Every machine records the
  * same commands at the same ticks, so the replays of one game are equal on every machine. The first tick waits until every machine reported
  * it is ready ({@link #reportReady()}, the stage {@value #READY_STAGE} of the game's {@link StartBarrier}); a machine that leaves no longer
- * holds it, and a machine that has not reported within the transport's drop time after this machine did is removed from the game's messages
+ * holds it, and a machine that has not reported within the transport's drop time of a disconnected participant after this machine did is
+ * removed from the game's messages
  * ({@link PeerMessages#removePeer}), so the first tick runs and the transport's wait and drop take over. The game's chat runs over the game's
  * messages ({@link #createChat()}).
  * <p>
@@ -118,7 +120,7 @@ public final class DemoLobby<A> implements Closeable {
         }
 
         /**
-         * @return the resend, overdue and drop times of the game's transport: the settings' transport timing
+         * @return the resend time and the waiting times of the game's transport: the settings' transport timing
          */
         @Override
         public @NotNull TransportTimeouts getTimeouts() {
@@ -440,7 +442,7 @@ public final class DemoLobby<A> implements Closeable {
     /**
      * Runs the game's next tick once every machine is ready ({@link #isEveryoneReady()}) and the other machines' turns for it arrived; before
      * every machine is ready it only carries out the network's work, and removes from the game's messages the machines that have not reported
-     * they are ready the transport's drop time after this machine did.
+     * they are ready the transport's drop time of a disconnected participant after this machine did.
      *
      * @return {@code true} if the tick ran, {@code false} otherwise
      * @throws UncheckedIOException if the network fails
@@ -466,7 +468,7 @@ public final class DemoLobby<A> implements Closeable {
         PeerMessages<A> messages = this.game.getMessages();
 
         if (barrier == null || messages == null || messages.isLeft() ||
-            barrier.getWaitingMillis(READY_STAGE) < this.factory.getTimeouts().getDropMillis()) {
+            barrier.getWaitingMillis(READY_STAGE) < this.factory.getTimeouts().getWaitingTimes().getDropMillis(ConnectionState.DISCONNECTED)) {
             return;
         }
 

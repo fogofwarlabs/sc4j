@@ -494,7 +494,7 @@ final class DatagramLockstepTransportTest {
             addresses.add(new PeerRoute<>(new LockstepPeer(number), endpoint.getLocalAddress()));
         }
 
-        TransportTimeouts timeouts = new TransportTimeouts(RESEND_MILLIS, OVERDUE_MILLIS, DROP_MILLIS);
+        TransportTimeouts timeouts = new TransportTimeouts(RESEND_MILLIS, new WaitingTimes(OVERDUE_MILLIS, 0L, DROP_MILLIS));
         List<DatagramLockstepTransport<InetSocketAddress>> transports = new ArrayList<>();
 
         for (int number = 0; number < peerCount; number++) {

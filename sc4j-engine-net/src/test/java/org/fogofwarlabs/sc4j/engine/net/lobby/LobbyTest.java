@@ -10,6 +10,7 @@ import org.fogofwarlabs.sc4j.engine.lockstep.InMemoryLockstepNetwork;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepGameScenario;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer;
 import org.fogofwarlabs.sc4j.engine.lockstep.TurnSchedule;
+import org.fogofwarlabs.sc4j.engine.lockstep.WaitingTimes;
 import org.fogofwarlabs.sc4j.engine.map.MapTestResources;
 import org.fogofwarlabs.sc4j.engine.map.storage.MapFolders;
 import org.fogofwarlabs.sc4j.engine.net.transport.DatagramLockstepTransport;
@@ -67,7 +68,7 @@ final class LobbyTest {
 
     private static final long ROUND_MILLIS = 5L;
     private static final int ROUND_LIMIT = 20_000;
-    private static final @NotNull TransportTimeouts TIMEOUTS = new TransportTimeouts(20L, 200L, 1000L);
+    private static final @NotNull TransportTimeouts TIMEOUTS = new TransportTimeouts(20L, new WaitingTimes(200L, 0L, 1000L));
 
     private static final int LARGE_MAP_LENGTH = 5 * 1024 * 1024;
     private static final @NotNull String MAP_EXTENSION = ".map";

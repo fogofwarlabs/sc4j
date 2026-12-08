@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.engine.lockstep.DepartureReason;
 import org.fogofwarlabs.sc4j.engine.lockstep.InMemoryLockstepNetwork;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer;
+import org.fogofwarlabs.sc4j.engine.lockstep.WaitingTimes;
 import org.fogofwarlabs.sc4j.engine.replay.ReplayRecorder;
 import org.fogofwarlabs.sc4j.engine.rollback.RollbackGameScenario;
 import org.fogofwarlabs.sc4j.engine.rollback.RollbackSession;
@@ -279,7 +280,7 @@ final class RollbackGameTest {
         List<LockstepPeer> peers = this.createPeers(count);
         List<PeerRoute<InetSocketAddress>> addresses = new ArrayList<>(count);
         List<DatagramLink<InetSocketAddress>> opened = new ArrayList<>(count);
-        TransportTimeouts timeouts = new TransportTimeouts(RESEND_MILLIS, OVERDUE_MILLIS, DROP_MILLIS);
+        TransportTimeouts timeouts = new TransportTimeouts(RESEND_MILLIS, new WaitingTimes(OVERDUE_MILLIS, 0L, DROP_MILLIS));
         List<DatagramLockstepTransport<InetSocketAddress>> transports = new ArrayList<>(count);
 
         for (int index = 0; index < count; index++) {

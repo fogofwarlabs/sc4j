@@ -18,16 +18,21 @@ import java.util.function.Function;
 /**
  * Shows the network waiting dialog of a network game as a modal layer: the engine default dialog over the waiting state of the session's
  * barrier of the turns or confirmed inputs ({@link SessionStatus#getWaitingState()}), of an engine session or of a game's own network driver.
- * It is shown while the waiting state's countdown runs ({@link #isWaiting}): the title ({@link HudText#WAITING_TITLE}) with the countdown's
- * seconds ({@link #getCountdownSeconds()}) at its right, the name of each overdue participant under it, and the drop button
- * ({@link HudText#WAITING_DROP}), whose press drops the overdue participants ({@link SessionStatus#dropWaitingPeers()}), in the engine texts
- * of the run's locale
- * ({@link HudTexts}). The names come from the mod ({@link #setPeerNames}), by default {@link HudText#WAITING_PLAYER} of the participant's
- * player. Its host puts it on the client's {@link org.fogofwarlabs.sc4j.engine.client.ui.UiLayerStack} while it waits and lays it
- * out around a point ({@link #placeAt}): its size follows its lines.
+ * It is shown while the waiting state's countdown runs ({@link #isWaiting}).
+ * <p>
+ * The dialog shows the title ({@link HudText#WAITING_TITLE}), one row per overdue participant and the drop button
+ * ({@link HudText#WAITING_DROP}), in the engine texts of the run's locale ({@link HudTexts}). A row shows the participant's name and its
+ * seconds ({@link #getCountdownSeconds(LockstepPeer)}). The names come from the mod ({@link #setPeerNames}), by default
+ * {@link HudText#WAITING_PLAYER} of the participant's player. The drop button is enabled while a person may drop an overdue participant
+ * ({@link WaitingState#canRequestDrop}); its press drops those participants ({@link SessionStatus#dropWaitingPeers()}).
+ * <p>
+ * Its host puts it on the client's {@link org.fogofwarlabs.sc4j.engine.client.ui.UiLayerStack} while it waits and lays it out around a point
+ * at each frame ({@link #placeAt}): its size follows its rows.
  * <p>
  * The dialog draws in the theme's dialog box, padded by its padding ({@link HudStyles#DIALOG}, {@link HudStyles#DIALOG_PADDING}), the names in
- * the theme's {@link HudStyles#NAME_COLOR}; its button is a toolkit {@link Button} in the theme's {@link HudStyles#BUTTON} boxes.
+ * the theme's {@link HudStyles#NAME_COLOR}. A row's seconds until a person may drop it are in {@link HudStyles#STAT_COLOR}, its seconds until
+ * it is dropped by itself in {@link HudStyles#REFUSAL_COLOR}. The button is a toolkit {@link Button} in the theme's {@link HudStyles#BUTTON}
+ * boxes.
  */
 public final class WaitingDialog extends UiLayer {
     /**
@@ -35,7 +40,7 @@ public final class WaitingDialog extends UiLayer {
      */
     public static final @NotNull String NAME = "waiting";
     /**
-     * The seconds of a hidden dialog.
+     * The seconds of a hidden dialog or of a row without seconds.
      */
     public static final int HIDDEN = -1;
 
@@ -46,6 +51,11 @@ public final class WaitingDialog extends UiLayer {
     private static final float MINIMUM_BUTTON_WIDTH = 96;
     private static final float HALF_DIVISOR = 2;
     private static final long MILLISECONDS_PER_SECOND = 1000L;
+
+    private static int toSeconds(long countdownMillis) {
+        return countdownMillis < 0L ? HIDDEN : (int) Math.ceilDiv(countdownMillis, MILLISECONDS_PER_SECOND);
+    }
+
 
     private final @NotNull SessionStatus session;
     private final @NotNull Font font;
@@ -107,16 +117,34 @@ public final class WaitingDialog extends UiLayer {
 
 
     /**
-     * Returns the seconds the dialog shows: the countdown of the waiting state ({@link WaitingState#getCountdownMillis()}), rounded up to whole
-     * seconds.
+     * Returns the countdown of the waiting state ({@link WaitingState#getCountdownMillis()}) in whole seconds, rounded up.
      *
      * @return the seconds, or {@link #HIDDEN} while no countdown runs
      */
     public int getCountdownSeconds() {
         WaitingState waiting = this.session.getWaitingState();
-        long countdownMillis = waiting == null ? -1L : waiting.getCountdownMillis();
 
-        return countdownMillis < 0L ? HIDDEN : (int) Math.ceilDiv(countdownMillis, MILLISECONDS_PER_SECOND);
+        return toSeconds(waiting == null ? WaitingState.NO_COUNTDOWN : waiting.getCountdownMillis());
+    }
+
+    /**
+     * Returns the seconds the row of an overdue participant shows: its drop request countdown while it runs
+     * ({@link WaitingState#getDropRequestCountdownMillis}), else its drop countdown ({@link WaitingState#getDropCountdownMillis}), in whole
+     * seconds, rounded up.
+     *
+     * @param peer an awaited participant
+     * @return the seconds, or {@link #HIDDEN} while the row shows none
+     */
+    public int getCountdownSeconds(@NotNull LockstepPeer peer) {
+        WaitingState waiting = this.session.getWaitingState();
+
+        if (waiting == null) {
+            return HIDDEN;
+        }
+
+        long dropRequestCountdown = waiting.getDropRequestCountdownMillis(peer);
+
+        return toSeconds(dropRequestCountdown > 0L ? dropRequestCountdown : waiting.getDropCountdownMillis(peer));
     }
 
     /**
@@ -127,7 +155,8 @@ public final class WaitingDialog extends UiLayer {
     }
 
     /**
-     * Lays the dialog out centred on a point, as large as its lines need; a dialog that does not wait gets no size.
+     * Lays the dialog out centred on a point, as large as its rows need, and enables the drop button while a person may drop an overdue
+     * participant; a dialog that does not wait gets no size.
      *
      * @param centerX the x of the point on the surface
      * @param centerY the y of the point on the surface
@@ -136,19 +165,24 @@ public final class WaitingDialog extends UiLayer {
         WaitingState waiting = this.session.getWaitingState();
         List<LockstepPeer> overdue = waiting != null && this.isWaiting() ? waiting.getOverduePeers() : List.of();
 
-        if (overdue.isEmpty()) {
+        if (waiting == null || overdue.isEmpty()) {
             this.setBounds(centerX, centerY, 0, 0);
             this.dropButton.setBounds(0, 0, 0, 0);
+            this.dropButton.setEnabled(false);
 
             return;
         }
 
         String dropLabel = this.texts.get(HudText.WAITING_DROP);
         float padding = this.getTheme().getSize(HudStyles.DIALOG_PADDING);
-        float contentWidth = this.font.measure(this.texts.get(HudText.WAITING_TITLE)) + COUNTDOWN_GAP + this.font.measure(this.writeCountdown());
+        float contentWidth = this.font.measure(this.texts.get(HudText.WAITING_TITLE));
+        boolean droppable = false;
 
         for (LockstepPeer peer : overdue) {
-            contentWidth = Math.max(contentWidth, this.font.measure(this.peerNames.apply(peer)));
+            float rowWidth = this.font.measure(this.peerNames.apply(peer)) + COUNTDOWN_GAP + this.font.measure(this.writeCountdown(peer));
+
+            contentWidth = Math.max(contentWidth, rowWidth);
+            droppable    = droppable || waiting.canRequestDrop(peer);
         }
 
         float width = Math.max(contentWidth + 2 * padding, MINIMUM_WIDTH);
@@ -159,6 +193,7 @@ public final class WaitingDialog extends UiLayer {
         this.setBounds(centerX - width / HALF_DIVISOR, centerY - height / HALF_DIVISOR, width, height);
         this.dropButton.setText(dropLabel);
         this.dropButton.setBounds(width - padding - buttonWidth, height - padding - buttonHeight, buttonWidth, buttonHeight);
+        this.dropButton.setEnabled(droppable);
     }
 
     /**
@@ -173,8 +208,8 @@ public final class WaitingDialog extends UiLayer {
     }
 
     /**
-     * Draws the widget itself: the dialog box, the title with the countdown and the overdue participants' names; the drop button draws over it.
-     * Draws nothing while the dialog does not wait.
+     * Draws the widget itself: the dialog box, the title and the overdue participants' rows; the drop button draws over it. Draws nothing while
+     * the dialog does not wait.
      *
      * @param canvas the canvas that draws
      * @param theme  the theme
@@ -191,24 +226,31 @@ public final class WaitingDialog extends UiLayer {
 
         float padding = theme.getSize(HudStyles.DIALOG_PADDING);
         float left = x + padding;
+        float right = x + this.getWidth() - padding;
         float lineHeight = this.font.getLineHeight();
         float lineY = y + padding;
-        StringBuilder countdown = this.writeCountdown();
 
         theme.get(HudStyles.DIALOG).draw(canvas, x, y, this.getWidth(), this.getHeight());
         this.font.draw(canvas, this.texts.get(HudText.WAITING_TITLE), left, lineY, theme.getColor(HudStyles.TEXT_COLOR));
-        this.font.draw(canvas, countdown, x + this.getWidth() - padding - this.font.measure(countdown), lineY,
-                       theme.getColor(HudStyles.REFUSAL_COLOR));
 
         for (LockstepPeer peer : waiting.getOverduePeers()) {
+            StringBuilder countdown = this.writeCountdown(peer);
+            int countdownColor = theme.getColor(waiting.getDropRequestCountdownMillis(peer) > 0L ? HudStyles.STAT_COLOR : HudStyles.REFUSAL_COLOR);
+
             lineY += lineHeight;
             this.font.draw(canvas, this.peerNames.apply(peer), left, lineY, theme.getColor(HudStyles.NAME_COLOR));
+            this.font.draw(canvas, countdown, right - this.font.measure(countdown), lineY, countdownColor);
         }
     }
 
-    private @NotNull StringBuilder writeCountdown() {
+    /**
+     * Writes the seconds of a participant's row, nothing while it shows none.
+     */
+    private @NotNull StringBuilder writeCountdown(@NotNull LockstepPeer peer) {
+        int seconds = this.getCountdownSeconds(peer);
+
         this.countdownText.setLength(0);
 
-        return this.countdownText.append(Math.max(this.getCountdownSeconds(), 0));
+        return seconds == HIDDEN ? this.countdownText : this.countdownText.append(seconds);
     }
 }

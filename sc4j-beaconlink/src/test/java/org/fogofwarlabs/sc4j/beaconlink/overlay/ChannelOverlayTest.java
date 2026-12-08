@@ -11,6 +11,7 @@ import org.fogofwarlabs.sc4j.engine.lockstep.DepartureReason;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer;
 import org.fogofwarlabs.sc4j.engine.lockstep.PeerDeparture;
 import org.fogofwarlabs.sc4j.engine.lockstep.PeerTurn;
+import org.fogofwarlabs.sc4j.engine.lockstep.WaitingTimes;
 import org.fogofwarlabs.sc4j.engine.net.transport.DatagramLockstepTransport;
 import org.fogofwarlabs.sc4j.engine.net.transport.PeerRoute;
 import org.fogofwarlabs.sc4j.engine.net.transport.ResendDelivery;
@@ -58,9 +59,9 @@ final class ChannelOverlayTest {
     /**
      * The timing of the game's transport: its drop time lies far beyond the outage, so only the overlay's new channels keep the game going.
      */
-    private static final @NotNull TransportTimeouts PATIENT_TIMEOUTS = new TransportTimeouts(TransportTimeouts.DEFAULT_RESEND_MILLIS,
-                                                                                             TransportTimeouts.DEFAULT_OVERDUE_MILLIS,
-                                                                                             10 * RECONNECT_MILLIS);
+    private static final @NotNull TransportTimeouts PATIENT_TIMEOUTS = new TransportTimeouts(
+            TransportTimeouts.DEFAULT_RESEND_MILLIS, new WaitingTimes(WaitingTimes.STANDARD_OVERDUE_MILLIS, 0L, 10 * RECONNECT_MILLIS)
+    );
 
     /**
      * Holds one machine's transport of a game over the overlay: it sends turns until it leaves, counts the turn steps it received and keeps

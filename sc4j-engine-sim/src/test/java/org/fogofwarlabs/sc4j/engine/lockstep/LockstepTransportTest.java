@@ -58,7 +58,7 @@ final class LockstepTransportTest {
     void drop_waiting_peers_should_request_the_drop_of_the_overdue_peers_only() {
         LockstepPeer overdue = new LockstepPeer(0);
         LockstepPeer awaited = new LockstepPeer(1);
-        WaitingPeers waiting = new WaitingPeers(OVERDUE_MILLIS, DROP_MILLIS);
+        WaitingPeers waiting = new WaitingPeers(new WaitingTimes(OVERDUE_MILLIS, 0L, DROP_MILLIS));
         LockstepTransport transport = createTransport(waiting);
 
         waiting.update(List.of(overdue), 0L);

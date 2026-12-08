@@ -2913,13 +2913,13 @@ public final class org.fogofwarlabs.sc4j.engine.lockstep.WaitingPeers implements
   public java.util.List<org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer> getAwaitedPeers();
   public java.util.List<org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer> getOverduePeers();
   public java.util.List<org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer> takeDueDrops();
-  public long getCountdownMillis();
-  public long getDropMillis();
-  public long getOverdueMillis();
+  public long getDropCountdownMillis(org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer);
+  public long getDropRequestCountdownMillis(org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer);
   public org.fogofwarlabs.sc4j.engine.lockstep.ConnectionState getConnectionState(org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer);
   public org.fogofwarlabs.sc4j.engine.lockstep.WaitPolicy getWaitPolicy();
-  public org.fogofwarlabs.sc4j.engine.lockstep.WaitingPeers(long, long);
-  public org.fogofwarlabs.sc4j.engine.lockstep.WaitingPeers(long, long, java.util.function.Function<org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer, org.fogofwarlabs.sc4j.engine.lockstep.ConnectionState>);
+  public org.fogofwarlabs.sc4j.engine.lockstep.WaitingPeers(org.fogofwarlabs.sc4j.engine.lockstep.WaitingTimes);
+  public org.fogofwarlabs.sc4j.engine.lockstep.WaitingPeers(org.fogofwarlabs.sc4j.engine.lockstep.WaitingTimes, java.util.function.Function<org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer, org.fogofwarlabs.sc4j.engine.lockstep.ConnectionState>);
+  public org.fogofwarlabs.sc4j.engine.lockstep.WaitingTimes getTimes();
   public void clear();
   public void setWaitPolicy(org.fogofwarlabs.sc4j.engine.lockstep.WaitPolicy);
   public void update(java.util.List<org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer>, long);
@@ -2931,10 +2931,29 @@ public interface org.fogofwarlabs.sc4j.engine.lockstep.WaitingState {
   public abstract boolean requestDrop(org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer);
   public abstract java.util.List<org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer> getAwaitedPeers();
   public abstract java.util.List<org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer> getOverduePeers();
-  public abstract long getCountdownMillis();
+  public abstract long getDropCountdownMillis(org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer);
+  public abstract long getDropRequestCountdownMillis(org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer);
   public abstract org.fogofwarlabs.sc4j.engine.lockstep.ConnectionState getConnectionState(org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer);
   public abstract org.fogofwarlabs.sc4j.engine.lockstep.WaitPolicy getWaitPolicy();
   public abstract void setWaitPolicy(org.fogofwarlabs.sc4j.engine.lockstep.WaitPolicy);
+  public default boolean canRequestDrop(org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer);
+  public default long getCountdownMillis();
+  public static final long NO_COUNTDOWN = -1l;
+}
+
+public final class org.fogofwarlabs.sc4j.engine.lockstep.WaitingTimes {
+  public java.lang.String toString();
+  public long getDropMillis(org.fogofwarlabs.sc4j.engine.lockstep.ConnectionState);
+  public long getDropRequestMillis(org.fogofwarlabs.sc4j.engine.lockstep.ConnectionState);
+  public long getOverdueMillis();
+  public org.fogofwarlabs.sc4j.engine.lockstep.WaitingTimes withDropTimes(org.fogofwarlabs.sc4j.engine.lockstep.ConnectionState, long, long);
+  public org.fogofwarlabs.sc4j.engine.lockstep.WaitingTimes(long, long, long);
+  public static final long NEVER = -1l;
+  public static final long STANDARD_CONNECTED_DROP_REQUEST_MILLIS = 20000l;
+  public static final long STANDARD_CONNECTING_DROP_MILLIS = 90000l;
+  public static final long STANDARD_DISCONNECTED_DROP_MILLIS = 60000l;
+  public static final long STANDARD_OVERDUE_MILLIS = 2000l;
+  public static final org.fogofwarlabs.sc4j.engine.lockstep.WaitingTimes STANDARD;
 }
 
 public final class org.fogofwarlabs.sc4j.engine.map.MapCatalog implements org.fogofwarlabs.sc4j.engine.map.MapSource {

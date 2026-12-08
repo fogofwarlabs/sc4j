@@ -31,7 +31,7 @@ import java.util.List;
  * {@link #poll()} until every other participant acknowledged its turns and its notice ({@link #isDepartureComplete()}). The transport keeps
  * every other participant reachable ({@link PeerReachability#keep}) until it reports its departure, and releases all of them once it reports
  * the local participant's drop. Its waiting state ({@link #getWaitingState()}) tells the state of the connection to an awaited participant
- * from the network's reachability of its address.
+ * from the network's reachability of its address. Its waiting times are the timing's ({@link TransportTimeouts#getWaitingTimes()}).
  * <p>
  * Wire format, big-endian. Every datagram starts with the header: {@link #MAGIC} (two bytes), {@link #PROTOCOL_VERSION} (one byte), the
  * message type (one byte), the session id (four bytes) and the sender's peer number (two bytes). A datagram of another session, of an unknown
@@ -198,8 +198,7 @@ public final class DatagramLockstepTransport<A> implements NetworkTransport {
         this.fragmentLength = maximumLength - TransportCodec.TURN_HEADER_LENGTH;
         this.codec          = new TransportCodec(sessionId, numbers, local, maximumLength);
 
-        this.barrier   = new TurnBarrier(peers, localPeer,
-                                         new WaitingPeers(timeouts.getOverdueMillis(), timeouts.getDropMillis(), this::findConnectionState),
+        this.barrier   = new TurnBarrier(peers, localPeer, new WaitingPeers(timeouts.getWaitingTimes(), this::findConnectionState),
                                          timeouts.getResendMillis(), new Messenger());
         this.outgoing  = new OutgoingTurns(count);
         this.fragments = new TurnFragments(count);

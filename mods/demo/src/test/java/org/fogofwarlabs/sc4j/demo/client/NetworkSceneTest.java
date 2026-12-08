@@ -17,10 +17,13 @@ import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.engine.client.input.PointerButton;
 import org.fogofwarlabs.sc4j.engine.client.ui.*;
 import org.fogofwarlabs.sc4j.engine.game.Game;
+import org.fogofwarlabs.sc4j.engine.lockstep.ConnectionState;
 import org.fogofwarlabs.sc4j.engine.lockstep.TurnSchedule;
+import org.fogofwarlabs.sc4j.engine.lockstep.WaitingTimes;
 import org.fogofwarlabs.sc4j.engine.map.storage.RecentMaps;
 import org.fogofwarlabs.sc4j.engine.mod.ModException;
 import org.fogofwarlabs.sc4j.engine.net.lobby.*;
+import org.fogofwarlabs.sc4j.engine.net.transport.TransportTimeouts;
 import org.fogofwarlabs.sc4j.install.ModFiles;
 import org.fogofwarlabs.sc4j.manifest.ManifestException;
 import org.fogofwarlabs.sc4j.net.LatencyClass;
@@ -110,6 +113,14 @@ final class NetworkSceneTest {
      * The offset from the waiting dialog's bottom right padding corner into its drop button.
      */
     private static final int BUTTON_INSET = 2;
+    /**
+     * The host's settings of the stalled game: the engine standard waiting times, except that a connected participant may be dropped once it is
+     * overdue.
+     */
+    private static final @NotNull DemoNetworkSettings PROMPT_DROP_SETTINGS = DemoNetworkSettings.ANY_PORTS.withTimeouts(new TransportTimeouts(
+            TransportTimeouts.DEFAULT_RESEND_MILLIS,
+            WaitingTimes.STANDARD.withDropTimes(ConnectionState.CONNECTED, WaitingTimes.STANDARD_OVERDUE_MILLIS, WaitingTimes.NEVER)
+    ));
 
     /**
      * The colour of a friend's row in the side table, packed {@code 0xRRGGBBAA}.
@@ -373,7 +384,7 @@ final class NetworkSceneTest {
                                                                                                                                  ModException {
         try (DemoClientScenario host = new DemoClientScenario(directory.resolve("host"));
              DemoClientScenario joiner = new DemoClientScenario(directory.resolve("joiner"))) {
-            host.getClient().getScenes().replace(new NetworkScene(host.getMenu().getDemo(), host.getMenu(), DemoNetworkSettings.ANY_PORTS));
+            host.getClient().getScenes().replace(new NetworkScene(host.getMenu().getDemo(), host.getMenu(), PROMPT_DROP_SETTINGS));
             host.runFrame();
             host.type("h");
             host.runFrame();

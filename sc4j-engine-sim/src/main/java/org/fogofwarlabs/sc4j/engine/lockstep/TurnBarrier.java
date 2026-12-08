@@ -20,11 +20,10 @@ import java.util.List;
  * returns.
  * <p>
  * A participant that announced its departure with the number of turns it sent ({@link #takeDepartureNotice}) is no longer awaited after its
- * last turn; its departure is reported at that receive ({@link #takeDepartures()}), on every machine the same receive. A participant the
- * barrier awaits is overdue after the waiting state's overdue time and dropped after its drop time or when a person requests it; the drop is
- * agreed by all remaining participants (the drop agreement: every machine runs the dropped participant's turns up to the same turn and reports
- * its departure at the same receive). The dropped participant learns it from the reports and receives no more turns
- * ({@link #isLocalDropped()}).
+ * last turn; its departure is reported at that receive ({@link #takeDepartures()}), on every machine the same receive. An awaited
+ * participant is overdue and dropped by the waiting state's {@link WaitingTimes} for its connection state, or dropped when a person requests
+ * it. All remaining participants agree the drop: every machine runs the dropped participant's turns up to the same turn and reports its
+ * departure at the same receive. The dropped participant learns it from the reports and receives no more turns ({@link #isLocalDropped()}).
  * <p>
  * Determinism contract: the turns of one receive are the same on every machine, in the same order. The clock times passed in only decide
  * when a participant is dropped and when a message goes out again. The barrier is not thread-safe.
