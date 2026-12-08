@@ -9,6 +9,7 @@ import org.fogofwarlabs.sc4j.engine.save.EngineSave;
 import org.fogofwarlabs.sc4j.engine.save.EngineSaveFormat;
 import org.fogofwarlabs.sc4j.engine.session.ReplayPlayer;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshot;
 import org.fogofwarlabs.sc4j.engine.timeline.Timeline;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
@@ -23,7 +24,7 @@ import java.util.List;
  * recorded state hash every tick without checkpoint mismatch, a seek forward, back and to the end reaches the recorded state hash of its tick, also
  * through the nearest kept snapshot of a thinned timeline, a game that differs from the recording is reported at every checkpoint, the replay one
  * peer of a two-peer lockstep game recorded reaches both peers' state hashes every tick, and a game resumed from a saved game records a replay that
- * starts from the saved state and plays back to the uninterrupted game's state hashes.
+ * starts from the saved shared state, without the local section, and plays back to the uninterrupted game's state hashes.
  */
 final class ReplayPlayerTest {
     private static final int TICK_COUNT = 1500;
@@ -238,8 +239,12 @@ final class ReplayPlayerTest {
         Game replayed = this.scenario.createGame(replay.getSetup());
         ReplayInputs inputs = this.scenario.play(replay, replayed, null, played);
 
+        StateSnapshot start = replay.getStartSnapshot();
+
         Assertions.assertEquals(SAVE_TICK, replay.getStartTick());
-        Assertions.assertNotNull(replay.getStartSnapshot());
+        Assertions.assertNotNull(start);
+        Assertions.assertEquals(0, start.getLocalSize(), "the start snapshot leaves the recording machine's local section out");
+        Assertions.assertTrue(save.getSnapshot().getLocalSize() > 0, "a save keeps the local section");
         Assertions.assertEquals(TICK_COUNT, replay.getEndTick());
         Assertions.assertEquals(TICK_COUNT, this.format.readSummary(this.format.write(replay)).getTick());
         Assertions.assertEquals(uninterrupted.subList(SAVE_TICK, TICK_COUNT), resumed, "the resumed game plays on as the saved one would have");

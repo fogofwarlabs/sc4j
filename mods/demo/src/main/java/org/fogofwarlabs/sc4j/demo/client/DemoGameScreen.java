@@ -36,6 +36,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.function.Consumer;
 
 /**
  * Shows a demo game on the engine {@link GameScreen}: the map's diamond tileset and the units' sprites in the demo's isometric projection over the
@@ -184,6 +185,7 @@ public final class DemoGameScreen implements AutoCloseable {
 
     private final @NotNull ConsoleCommandRegistry commands;
     private final @NotNull Console console;
+    private @NotNull Consumer<String> chat;
 
     private final @NotNull ContinuousScrollRate scrollRate;
 
@@ -231,7 +233,8 @@ public final class DemoGameScreen implements AutoCloseable {
                                                    this.screen.getTexts());
 
         this.commands = new ConsoleCommandRegistry(PAGE_LINES);
-        this.console  = new Console(this.commands, this::addMessage, MESSAGE_LINES);
+        this.console  = new Console(this.commands, line -> this.chat.accept(line), MESSAGE_LINES);
+        this.chat     = this::addMessage;
 
         this.scrollRate = rate;
 
@@ -294,6 +297,15 @@ public final class DemoGameScreen implements AutoCloseable {
      */
     public @NotNull Console getConsole() {
         return this.console;
+    }
+
+    /**
+     * Sets the receiver of a typed line that is no command, for example the chat of a network game; by default the line shows as a message.
+     *
+     * @param receiver the receiver of the line
+     */
+    public void setChat(@NotNull Consumer<String> receiver) {
+        this.chat = receiver;
     }
 
     /**

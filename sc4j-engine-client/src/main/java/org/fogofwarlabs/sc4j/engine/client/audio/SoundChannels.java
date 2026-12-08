@@ -6,11 +6,13 @@ import org.jetbrains.annotations.Nullable;
 /**
  * Plays sounds on a fixed number of channels of one bus: a {@link ChannelPolicy} chooses the channel of each new sound, which then plays at its
  * own gain and stereo position. A channel either borrows its buffer (installed sounds the caller keeps) or owns it (one-off sounds, released when
- * the channel is reused or stopped).
+ * the channel is reused or stopped). Each played sound tells how long it still plays on the device clock ({@link PlayingSound#getRemainingNanos}).
  * <p>
  * Created by {@link AudioMixer#createChannels}; the voices are created with the channels.
  */
 public final class SoundChannels implements AudioBus.Member {
+    private static final long NANOSECONDS_PER_SECOND = 1_000_000_000L;
+
     /**
      * Creates the voices of the channels; the created ones are released if one fails.
      *
@@ -49,6 +51,7 @@ public final class SoundChannels implements AudioBus.Member {
     private final boolean @NotNull [] ownedBuffers;
     private final float @NotNull [] gains;
     private final long @NotNull [] startSequences;
+    private final long @NotNull [] startTimes;
     private final @Nullable PlayingSound @NotNull [] sounds;
 
     private long nextSequence;
@@ -75,6 +78,7 @@ public final class SoundChannels implements AudioBus.Member {
         this.ownedBuffers   = new boolean[count];
         this.gains          = new float[count];
         this.startSequences = new long[count];
+        this.startTimes     = new long[count];
         this.sounds         = new PlayingSound[count];
 
         this.nextSequence = 1L;
@@ -112,6 +116,24 @@ public final class SoundChannels implements AudioBus.Member {
      */
     boolean isPlaying(@NotNull PlayingSound sound) {
         return this.sounds[sound.getChannel()] == sound && this.isPlaying(sound.getChannel());
+    }
+
+    /**
+     * @param sound a sound of these channels
+     * @return the time the sound still plays in nanoseconds on the device clock, {@code 0} once it ended, was stopped or was replaced
+     * @throws IllegalStateException if the device fails
+     */
+    long getRemainingNanos(@NotNull PlayingSound sound) {
+        int channel = sound.getChannel();
+        AudioBuffer buffer = this.buffers[channel];
+
+        if (buffer == null || !this.isPlaying(sound)) {
+            return 0L;
+        }
+
+        long length = buffer.getFrameCount() * NANOSECONDS_PER_SECOND / buffer.getSampleRate();
+
+        return Math.max(0L, length - (this.mixer.getTime() - this.startTimes[channel]));
     }
 
     /**
@@ -172,6 +194,7 @@ public final class SoundChannels implements AudioBus.Member {
 
         this.cues[channel]           = cue;
         this.startSequences[channel] = this.nextSequence++;
+        this.startTimes[channel]     = this.mixer.getTime();
         this.sounds[channel]         = sound;
 
         return sound;

@@ -13,6 +13,7 @@ import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.entity.pool.SlotPolicy;
 import org.fogofwarlabs.sc4j.engine.entity.pool.StandardSlotPolicy;
 import org.fogofwarlabs.sc4j.engine.game.system.*;
+import org.fogofwarlabs.sc4j.engine.game.tick.GameClock;
 import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
 import org.fogofwarlabs.sc4j.engine.game.tick.TickPhaseList;
 import org.fogofwarlabs.sc4j.engine.game.tick.TickPhaseSelector;
@@ -53,7 +54,7 @@ import java.util.*;
 
 /**
  * Holds what a mod registered for its games: the tick rate, the random generator, the pool capacities, the entity kinds with their factories,
- * slot policies, columns and whether their pools are local or have a scratch slot, the maps and how a map is put into a game, the unit bounds,
+ * slot policies, columns, pool scopes and whether their pools have a scratch slot, the maps and how a map is put into a game, the unit bounds,
  * the systems, the hooks, the tick phases, the initializers and the content. Every game of a session is created from the same definition; the
  * definition is immutable.
  */
@@ -83,7 +84,7 @@ public final class GameDefinition {
         private final @NotNull List<@NotNull SlotPolicy> slotPolicies;
         private final @NotNull List<@Nullable PoolLayout<?>> layouts;
         private final @NotNull List<@NotNull List<@NotNull ColumnKey<?>>> columns;
-        private final @NotNull List<@NotNull Boolean> localPools;
+        private final @NotNull List<@NotNull PoolScope> poolScopes;
         private final @NotNull List<@NotNull Boolean> scratchSlots;
 
         private @Nullable MapSource maps;
@@ -96,6 +97,7 @@ public final class GameDefinition {
         private final @NotNull Map<@NotNull TerrainLayerKey, TerrainStorage.@NotNull Factory> terrainStorages;
 
         private final @NotNull SystemRegistry systems;
+        private final @NotNull List<@NotNull SystemKey<?>> machineSystems;
         private final @NotNull HookRegistry hooks;
         private final TickPhaseList.@NotNull Builder phases;
         private final @NotNull List<@NotNull GameInitializer> initializers;
@@ -117,7 +119,7 @@ public final class GameDefinition {
             this.slotPolicies = new ArrayList<>();
             this.layouts      = new ArrayList<>();
             this.columns      = new ArrayList<>();
-            this.localPools   = new ArrayList<>();
+            this.poolScopes   = new ArrayList<>();
             this.scratchSlots = new ArrayList<>();
 
             this.maps         = null;
@@ -129,10 +131,11 @@ public final class GameDefinition {
             this.terrainLayers   = new ArrayList<>();
             this.terrainStorages = new LinkedHashMap<>();
 
-            this.systems      = new SystemRegistry();
-            this.hooks        = new HookRegistry();
-            this.phases       = new TickPhaseList.Builder();
-            this.initializers = new ArrayList<>();
+            this.systems        = new SystemRegistry();
+            this.machineSystems = new ArrayList<>();
+            this.hooks          = new HookRegistry();
+            this.phases         = new TickPhaseList.Builder();
+            this.initializers   = new ArrayList<>();
 
             this.content = new ContentRegistry();
 
@@ -143,7 +146,7 @@ public final class GameDefinition {
         }
 
         /**
-         * Sets the nominal duration of one tick of every game.
+         * Sets the nominal duration of one tick of every game, the tick rate a game starts at ({@link GameClock#getTickRate()}).
          *
          * @param tickRate the tick rate
          * @return this instance for chaining
@@ -263,8 +266,8 @@ public final class GameDefinition {
 
         /**
          * Registers an entity kind: every game creates a pool of it, with the kind's own factory, {@link StandardSlotPolicy#REUSE_RECENT}, the
-         * kind's pool capacity and no column until they are set, shared with every machine unless it is set local, and without scratch slot
-         * unless one is set.
+         * kind's pool capacity and no column until they are set, shared with every machine unless another scope is set
+         * ({@link #setPoolScope}), and without scratch slot unless one is set.
          *
          * @param kind the entity kind
          * @return this instance for chaining
@@ -285,7 +288,7 @@ public final class GameDefinition {
             this.slotPolicies.add(StandardSlotPolicy.REUSE_RECENT);
             this.layouts.add(null);
             this.columns.add(new ArrayList<>());
-            this.localPools.add(false);
+            this.poolScopes.add(PoolScope.SHARED);
             this.scratchSlots.add(false);
 
             return this;
@@ -343,25 +346,61 @@ public final class GameDefinition {
         }
 
         /**
-         * Sets whether the pool of an entity kind is local: its entities are this machine's own, such as the effects of the local person's
-         * presentation, so the game's state hash and its state snapshot leave the pool out ({@link GameDefinition#isLocalPool}), a restore
-         * leaves it as it is, and machines whose local pools differ stay in sync. The state the machines share must not depend on a local
-         * pool: no shared column of a shared pool may refer to its entities, and {@link Game#create} rejects a definition in which one does;
-         * a local column of a shared pool may ({@link ColumnKey#toLocal()}).
+         * Sets the scope of the pool of an entity kind ({@link PoolScope}), for tick code that reads or writes state of the machine it runs on:
+         * which machines the pool is the same on, and so which state hashes and which part of the state snapshot hold it
+         * ({@link GameDefinition#getPoolScope}). A game whose ticks never depend on the machine they run on needs no other scope than
+         * {@link PoolScope#SHARED}.
+         * <p>
+         * A {@link PoolScope#MACHINE} pool stays out of the shared state hash ({@link Game#computeSharedStateHash()}), which network sessions
+         * exchange and replays record, and in the full state hash and the snapshot. A {@link PoolScope#LOCAL} pool stays out of both state hashes
+         * and the snapshot: a restore leaves it as it is, and machines whose local pools differ stay in sync. A shared column of a pool must
+         * not refer to the entities of a pool of a narrower scope: a shared column of a shared pool to those of a machine or a local pool, a
+         * shared column of a machine pool to those of a local pool; {@link Game#create} rejects a definition in which one does. A local column
+         * of a pool may ({@link ColumnKey#withScope}).
          * <p>
          * A local entity may refer to a shared one, but a restore brings the shared pools back with their generations: once the ticks run
          * again, such a reference may name another entity that the new run put in the same slot. The system that owns the local entities
          * clears or rebuilds them after every restore of a snapshot ({@link org.fogofwarlabs.sc4j.engine.state.snapshot.LocalStateRebuilder}).
          *
          * @param kind  the registered entity kind
-         * @param local {@code true} if the pool is local, {@code false} if it is shared with every machine
+         * @param scope the scope of the pool
          * @return this instance for chaining
          * @throws IllegalArgumentException if the kind is not registered
          * @throws IllegalStateException    if the builder is closed
          */
-        public @NotNull Builder setLocalPool(@NotNull EntityKind<?> kind, boolean local) {
+        public @NotNull Builder setPoolScope(@NotNull EntityKind<?> kind, @NotNull PoolScope scope) {
             this.requireOpen();
-            this.localPools.set(this.requireKindIndex(kind), local);
+            this.poolScopes.set(this.requireKindIndex(kind), scope);
+
+            return this;
+        }
+
+        /**
+         * Sets the scope of the state hash part of a registered system ({@link SystemScope},
+         * {@link org.fogofwarlabs.sc4j.engine.state.StateHashContributor}), for tick code that writes state of the machine it runs on: a
+         * {@link SystemScope#MACHINE} part stays out of the shared state hash ({@link Game#computeSharedStateHash()}), which network sessions
+         * exchange and replays record, so machines whose parts differ stay in sync, and in the full state hash ({@link Game#computeStateHash()})
+         * and the state snapshot. The scope stays when the system's factory is replaced. {@link Game#create} rejects a machine scope of a
+         * system that contributes no state hash part.
+         *
+         * @param key   the key of the registered system
+         * @param scope the scope of the system's state hash part
+         * @return this instance for chaining
+         * @throws IllegalArgumentException if the system is not registered
+         * @throws IllegalStateException    if the builder is closed
+         */
+        public @NotNull Builder setSystemScope(@NotNull SystemKey<?> key, @NotNull SystemScope scope) {
+            this.requireOpen();
+
+            if (!this.systems.contains(key)) {
+                throw Exceptions.newIllegalArgumentException("The system {0} is not registered.", key);
+            }
+
+            this.machineSystems.remove(key);
+
+            if (scope == SystemScope.MACHINE) {
+                this.machineSystems.add(key);
+            }
 
             return this;
         }
@@ -413,6 +452,10 @@ public final class GameDefinition {
 
         /**
          * Registers the factory of a system: appends the key, or replaces the factory of a registered key at its position.
+         * <p>
+         * A system that holds resources outside the game, such as a script machine, implements {@link AutoCloseable}: when the creation of a game
+         * fails once its systems' attach began, {@link Game#create} closes every system whose attach was called, in reverse attach order. A created
+         * game closes none of its systems; its owner releases what they hold.
          *
          * @param <S>     the system type
          * @param key     the key
@@ -598,11 +641,12 @@ public final class GameDefinition {
                                        List.copyOf(this.kinds), List.copyOf(this.factories),
                                        List.copyOf(this.slotPolicies), Collections.unmodifiableList(new ArrayList<>(this.layouts)),
                                        List.copyOf(frozenColumns),
-                                       List.copyOf(this.localPools), List.copyOf(this.scratchSlots),
+                                       List.copyOf(this.poolScopes), List.copyOf(this.scratchSlots),
                                        this.maps, this.mapPopulator, this.unitBounds, this.countingUnits,
                                        List.copyOf(this.terrainLayers),
                                        Map.copyOf(this.terrainStorages),
-                                       new SystemRegistry(this.systems), new HookRegistry(this.hooks), new TickPhaseList.Builder(this.phases),
+                                       new SystemRegistry(this.systems), List.copyOf(this.machineSystems), new HookRegistry(this.hooks),
+                                       new TickPhaseList.Builder(this.phases),
                                        List.copyOf(this.initializers), this.content.build());
 
             this.definition = built;
@@ -654,7 +698,7 @@ public final class GameDefinition {
     private final @NotNull List<@NotNull SlotPolicy> slotPolicies;
     private final @NotNull List<@Nullable PoolLayout<?>> layouts;
     private final @NotNull List<@NotNull List<@NotNull ColumnKey<?>>> columns;
-    private final @NotNull List<@NotNull Boolean> localPools;
+    private final @NotNull List<@NotNull PoolScope> poolScopes;
     private final @NotNull List<@NotNull Boolean> scratchSlots;
 
     private final @Nullable MapSource maps;
@@ -667,6 +711,7 @@ public final class GameDefinition {
     private final @NotNull Map<@NotNull TerrainLayerKey, TerrainStorage.@NotNull Factory> terrainStorages;
 
     private final @NotNull SystemRegistry systems;
+    private final @NotNull List<@NotNull SystemKey<?>> machineSystems;
     private final @NotNull HookRegistry hooks;
     private final TickPhaseList.@NotNull Builder phases;
     private final @NotNull List<@NotNull GameInitializer> initializers;
@@ -677,11 +722,12 @@ public final class GameDefinition {
                            @NotNull List<@NotNull EntityKind<?>> kinds, @NotNull List<@NotNull EntityFactory<?>> factories,
                            @NotNull List<@NotNull SlotPolicy> slotPolicies, @NotNull List<@Nullable PoolLayout<?>> layouts,
                            @NotNull List<@NotNull List<@NotNull ColumnKey<?>>> columns,
-                           @NotNull List<@NotNull Boolean> localPools, @NotNull List<@NotNull Boolean> scratchSlots,
+                           @NotNull List<@NotNull PoolScope> poolScopes, @NotNull List<@NotNull Boolean> scratchSlots,
                            @Nullable MapSource maps, @NotNull MapPopulator mapPopulator, @NotNull UnitBoundsFactory unitBounds, boolean countingUnits,
                            @NotNull List<@NotNull TerrainLayerKey> terrainLayers,
                            @NotNull Map<@NotNull TerrainLayerKey, TerrainStorage.@NotNull Factory> terrainStorages,
-                           @NotNull SystemRegistry systems, @NotNull HookRegistry hooks, TickPhaseList.@NotNull Builder phases,
+                           @NotNull SystemRegistry systems, @NotNull List<@NotNull SystemKey<?>> machineSystems, @NotNull HookRegistry hooks,
+                           TickPhaseList.@NotNull Builder phases,
                            @NotNull List<@NotNull GameInitializer> initializers, @NotNull ContentDefinition content) {
         this.tickRate       = tickRate;
         this.randomFactory  = randomFactory;
@@ -692,7 +738,7 @@ public final class GameDefinition {
         this.slotPolicies = slotPolicies;
         this.layouts      = layouts;
         this.columns      = columns;
-        this.localPools   = localPools;
+        this.poolScopes   = poolScopes;
         this.scratchSlots = scratchSlots;
 
         this.maps         = maps;
@@ -704,16 +750,17 @@ public final class GameDefinition {
         this.terrainLayers   = terrainLayers;
         this.terrainStorages = terrainStorages;
 
-        this.systems      = systems;
-        this.hooks        = hooks;
-        this.phases       = phases;
-        this.initializers = initializers;
+        this.systems        = systems;
+        this.machineSystems = machineSystems;
+        this.hooks          = hooks;
+        this.phases         = phases;
+        this.initializers   = initializers;
 
         this.content = content;
     }
 
     /**
-     * @return the nominal duration of one tick
+     * @return the nominal duration of one tick, the tick rate a game starts at ({@link GameClock#getTickRate()})
      */
     public @NotNull TickRate getTickRate() {
         return this.tickRate;
@@ -813,14 +860,31 @@ public final class GameDefinition {
     }
 
     /**
-     * Tells whether the pool of an entity kind is local ({@link Builder#setLocalPool}): left out of the state hash and the state snapshot.
+     * Returns the scope of the pool of an entity kind ({@link Builder#setPoolScope}): which machines it is the same on, and so which state hashes
+     * and which part of the state snapshot hold it.
      *
      * @param kind the registered entity kind
-     * @return {@code true} if the pool is local, {@code false} if it is shared with every machine
+     * @return the scope of the pool, {@link PoolScope#SHARED} unless another is set
      * @throws IllegalArgumentException if the kind is not registered
      */
-    public boolean isLocalPool(@NotNull EntityKind<?> kind) {
-        return this.localPools.get(this.requireKindIndex(kind));
+    public @NotNull PoolScope getPoolScope(@NotNull EntityKind<?> kind) {
+        return this.poolScopes.get(this.requireKindIndex(kind));
+    }
+
+    /**
+     * Returns the scope of the state hash part of a registered system ({@link Builder#setSystemScope}): which machines it is the same on, and so
+     * which state hashes hold it.
+     *
+     * @param key the key of the registered system
+     * @return the scope of the system's state hash part, {@link SystemScope#SHARED} unless another is set
+     * @throws IllegalArgumentException if the system is not registered
+     */
+    public @NotNull SystemScope getSystemScope(@NotNull SystemKey<?> key) {
+        if (!this.systems.contains(key)) {
+            throw Exceptions.newIllegalArgumentException("The system {0} is not registered.", key);
+        }
+
+        return this.machineSystems.contains(key) ? SystemScope.MACHINE : SystemScope.SHARED;
     }
 
     /**

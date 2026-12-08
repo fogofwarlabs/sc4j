@@ -22,7 +22,7 @@ public final class DropReport {
     private int lastTurns;
 
     private @NotNull DepartureKind kind;
-    private int reason;
+    private @NotNull DepartureReason reason;
 
     private final @NotNull BitSet departedSet;
 
@@ -35,7 +35,7 @@ public final class DropReport {
         this.lastTurns = NOT_AGREED;
 
         this.kind   = DepartureKind.DROPPED;
-        this.reason = PeerDeparture.NO_REASON;
+        this.reason = DepartureReason.NONE;
 
         this.departedSet = new BitSet();
     }
@@ -69,9 +69,9 @@ public final class DropReport {
     }
 
     /**
-     * @return the reason of a participant that left, or {@link PeerDeparture#NO_REASON}
+     * @return the reason of a participant that left, or {@link DepartureReason#NONE}
      */
-    public int getReason() {
+    public @NotNull DepartureReason getReason() {
         return this.reason;
     }
 
@@ -89,9 +89,9 @@ public final class DropReport {
      * @param dropCount the sender's drop count
      * @param lastTurns the agreed last turn count, or {@link #NOT_AGREED}
      * @param kind      the departure the sender knows
-     * @param reason    the reason of a participant that left, or {@link PeerDeparture#NO_REASON}
+     * @param reason    the reason of a participant that left, or {@link DepartureReason#NONE}
      */
-    public void set(int heldTurns, int dropCount, int lastTurns, @NotNull DepartureKind kind, int reason) {
+    public void set(int heldTurns, int dropCount, int lastTurns, @NotNull DepartureKind kind, @NotNull DepartureReason reason) {
         this.heldTurns = heldTurns;
         this.dropCount = dropCount;
         this.lastTurns = lastTurns;

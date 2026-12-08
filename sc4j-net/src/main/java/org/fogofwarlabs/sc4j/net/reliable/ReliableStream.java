@@ -16,8 +16,9 @@ import java.util.TreeMap;
  * {@value #WINDOW_SEGMENTS} segments unacknowledged and sends each one again after the retransmission timeout of its
  * {@link RoundTripEstimator} (from {@value #MINIMUM_RESEND_MILLIS} to {@value #MAXIMUM_RESEND_MILLIS} ms, growing while nothing is
  * acknowledged). A stream that sent nothing for {@value #KEEP_ALIVE_MILLIS} ms sends an acknowledgement, so both ends hear each other; a
- * stream that heard nothing of the remote end for {@value #TIMEOUT_MILLIS} ms fails. Closing a stream tells the remote end. Messages over the
- * stream are framed by {@link MessageFraming}.
+ * stream that heard nothing of the remote end for its timeout ({@value #TIMEOUT_MILLIS} ms unless created with another) fails, a stream
+ * without timeout ({@link #NO_TIMEOUT}) keeps sending until it is closed. Closing a stream tells the remote end. Messages over the stream are
+ * framed by {@link MessageFraming}.
  * <p>
  * The stream does not receive from the link itself: its owner hands it the remote end's datagrams ({@link #handleDatagram}), usually through
  * a {@link ReliablePort}, and calls {@link #flush()} regularly.
@@ -40,9 +41,13 @@ public final class ReliableStream<A> {
      */
     public static final long KEEP_ALIVE_MILLIS = 1000L;
     /**
-     * The time without a datagram of the remote end after which a stream fails.
+     * The time without a datagram of the remote end after which a stream fails, unless it was created with another timeout.
      */
     public static final long TIMEOUT_MILLIS = 10_000L;
+    /**
+     * The timeout of a stream that never fails; its owner decides when the remote end is gone.
+     */
+    public static final long NO_TIMEOUT = Long.MAX_VALUE;
     /**
      * The retransmission timeout before the first round trip was measured.
      */
@@ -92,6 +97,7 @@ public final class ReliableStream<A> {
     private final @NotNull DatagramLink<A> link;
     private final @NotNull A remote;
     private final @NotNull NetworkClock clock;
+    private final long timeoutMillis;
 
     private final @NotNull ArrayDeque<@NotNull ByteBuffer> writes;
     private final @NotNull ArrayDeque<@NotNull Segment> unacknowledged;
@@ -116,7 +122,8 @@ public final class ReliableStream<A> {
     private boolean closed;
 
     /**
-     * Creates a {@link ReliableStream} instance to a remote end, open at once.
+     * Creates a {@link ReliableStream} instance to a remote end, open at once, that fails after {@value #TIMEOUT_MILLIS} ms without a datagram
+     * of the remote end.
      *
      * @param link   the link, which the stream does not own
      * @param remote the remote end's address
@@ -124,15 +131,33 @@ public final class ReliableStream<A> {
      * @throws IllegalArgumentException if a datagram of the link cannot hold a header and a byte
      */
     public ReliableStream(@NotNull DatagramLink<A> link, @NotNull A remote, @NotNull NetworkClock clock) {
+        this(link, remote, clock, TIMEOUT_MILLIS);
+    }
+
+    /**
+     * Creates a {@link ReliableStream} instance to a remote end, open at once.
+     *
+     * @param link          the link, which the stream does not own
+     * @param remote        the remote end's address
+     * @param clock         the clock of the resends and timeouts
+     * @param timeoutMillis the time without a datagram of the remote end after which the stream fails, {@link #NO_TIMEOUT} for never
+     * @throws IllegalArgumentException if a datagram of the link cannot hold a header and a byte, or the timeout is not positive
+     */
+    public ReliableStream(@NotNull DatagramLink<A> link, @NotNull A remote, @NotNull NetworkClock clock, long timeoutMillis) {
         if (link.getMaximumDatagramLength() <= HEADER_LENGTH) {
             throw Exceptions.newIllegalArgumentException("A datagram of {0} bytes holds no stream segment.", link.getMaximumDatagramLength());
         }
 
+        if (timeoutMillis <= 0) {
+            throw Exceptions.newIllegalArgumentException("The timeout {0} ms is not positive.", timeoutMillis);
+        }
+
         long now = clock.getMillis();
 
-        this.link   = link;
-        this.remote = remote;
-        this.clock  = clock;
+        this.link          = link;
+        this.remote        = remote;
+        this.clock         = clock;
+        this.timeoutMillis = timeoutMillis;
 
         this.writes         = new ArrayDeque<>();
         this.unacknowledged = new ArrayDeque<>();
@@ -200,7 +225,14 @@ public final class ReliableStream<A> {
     }
 
     /**
-     * @return {@code true} if the stream heard nothing of the remote end for {@value #TIMEOUT_MILLIS} ms, {@code false} otherwise
+     * @return the time without a datagram of the remote end after which the stream fails, {@link #NO_TIMEOUT} for never
+     */
+    public long getTimeoutMillis() {
+        return this.timeoutMillis;
+    }
+
+    /**
+     * @return {@code true} if the stream heard nothing of the remote end for its timeout, {@code false} otherwise
      */
     public boolean isFailed() {
         return this.failed;
@@ -247,8 +279,8 @@ public final class ReliableStream<A> {
 
     /**
      * Sends what is due: the unacknowledged segments whose timeout expired, new segments within the window, an acknowledgement after
-     * {@value #KEEP_ALIVE_MILLIS} ms without a sent datagram. A stream that heard nothing for {@value #TIMEOUT_MILLIS} ms fails; a stream
-     * marked to close closes once every written byte was acknowledged.
+     * {@value #KEEP_ALIVE_MILLIS} ms without a sent datagram. A stream that heard nothing for its timeout fails; a stream marked to close closes
+     * once every written byte was acknowledged.
      *
      * @throws IOException if the link cannot send
      */
@@ -259,7 +291,7 @@ public final class ReliableStream<A> {
 
         long now = this.clock.getMillis();
 
-        if (now - this.heardMillis >= TIMEOUT_MILLIS) {
+        if (now - this.heardMillis >= this.timeoutMillis) {
             this.failed = true;
             this.clear();
 
@@ -355,6 +387,19 @@ public final class ReliableStream<A> {
         }
     }
 
+    /**
+     * Answers a datagram of the remote end after this end closed the stream or the stream failed: anything but a close gets a close, so a
+     * remote end that missed the close learns it.
+     *
+     * @param datagram the datagram, from its position to its limit
+     * @throws IOException if the link cannot send the close
+     */
+    void answerClosed(@NotNull ByteBuffer datagram) throws IOException {
+        if (datagram.remaining() >= HEADER_LENGTH && Byte.toUnsignedInt(datagram.get(datagram.position())) != CLOSE) {
+            this.sendControl(CLOSE, this.nextSegment, this.clock.getMillis());
+        }
+    }
+
     private void handleData(int number, @NotNull ByteBuffer datagram, long now) throws IOException {
         if (number >= this.expectedSegment && number - this.expectedSegment < WINDOW_SEGMENTS && !this.early.containsKey(number)) {
             byte[] bytes = new byte[datagram.remaining()];
@@ -410,8 +455,9 @@ public final class ReliableStream<A> {
     }
 
     /**
-     * Closes the stream and tells the remote end, unless it closed the stream or the stream failed. A close that cannot be sent is lost; the
-     * remote end's stream then fails.
+     * Closes the stream and tells the remote end, unless it closed the stream or the stream failed. The close goes out once; if it is lost, a
+     * {@link ReliablePort} that does not accept streams answers the remote end's next datagram with another close. Otherwise a remote end that
+     * missed the close fails after its timeout, and one without timeout keeps sending until its owner closes it.
      */
     public void close() {
         if (this.isClosed()) {
@@ -421,7 +467,7 @@ public final class ReliableStream<A> {
         try {
             this.sendControl(CLOSE, this.nextSegment, this.clock.getMillis());
         } catch (IOException exception) {
-            // The link is closed: the remote end's stream fails after its timeout.
+            // The link is closed: the close is lost.
         }
 
         this.closed = true;

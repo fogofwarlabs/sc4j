@@ -31,6 +31,7 @@ final class NativeLibraryUtilsTest {
     private static final @NotNull String JAVACPP_PATHS_FIRST = "org.bytedeco.javacpp.pathsFirst";
     private static final @NotNull String JAVACPP_CACHE_LIBRARIES = "org.bytedeco.javacpp.cacheLibraries";
     private static final @NotNull String LLAMA_LIBRARY_PATH = "org.fogofwarlabs.llama.librarypath";
+    private static final @NotNull String WASMTIME_LIBRARY_PATH = "org.fogofwarlabs.sc4j.wasmtime.librarypath";
 
     private static @NotNull Path createNativeFolder(@NotNull Path parent, @NotNull String listed) throws IOException {
         Path folder = Files.createDirectories(parent);
@@ -53,6 +54,7 @@ final class NativeLibraryUtilsTest {
         Assertions.assertEquals(folder.toString(), properties.getProperty(JAVACPP_LINK_PATH));
         Assertions.assertEquals(folder.toString(), properties.getProperty(JAVACPP_PRELOAD_PATH));
         Assertions.assertEquals(folder.toString(), properties.getProperty(LLAMA_LIBRARY_PATH));
+        Assertions.assertEquals(folder.toString(), properties.getProperty(WASMTIME_LIBRARY_PATH));
         Assertions.assertEquals(runtime.resolve(".cache").resolve("natives").toAbsolutePath().normalize().toString(),
                                 properties.getProperty(LWJGL_EXTRACT_PATH));
         Assertions.assertEquals("true", properties.getProperty(JAVACPP_PATHS_FIRST));

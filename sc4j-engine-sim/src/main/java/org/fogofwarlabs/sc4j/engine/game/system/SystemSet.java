@@ -18,6 +18,7 @@ public final class SystemSet {
     private final @Nullable GameSystem @NotNull [] systemsByLookup;
 
     private boolean attached;
+    private int attachedCount;
 
     /**
      * Creates a {@link SystemSet} instance of created, not yet attached systems.
@@ -36,7 +37,8 @@ public final class SystemSet {
         this.systems         = systems;
         this.systemsByLookup = new GameSystem[lookupLength];
 
-        this.attached = false;
+        this.attached      = false;
+        this.attachedCount = 0;
 
         for (int index = 0; index < keys.length; index++) {
             this.systemsByLookup[keys[index].getLookupPosition()] = systems[index];
@@ -108,6 +110,13 @@ public final class SystemSet {
         return this.attached;
     }
 
+    /**
+     * @return the number of systems in registration order whose attach was called, a system whose attach failed included
+     */
+    public int getAttachedCount() {
+        return this.attachedCount;
+    }
+
 
     /**
      * Creates the context of the hook factories of the game: its setup, its map and every system of this set.
@@ -121,7 +130,8 @@ public final class SystemSet {
     }
 
     /**
-     * Attaches every system to its game, in registration order.
+     * Attaches every system to its game, in registration order. A failure of a system's attach ends the attach; the systems attached up to it,
+     * the failed one included, are counted ({@link #getAttachedCount()}).
      *
      * @param game the game the systems belong to
      * @throws IllegalStateException if the systems are already attached
@@ -134,6 +144,7 @@ public final class SystemSet {
         this.attached = true;
 
         for (GameSystem system : this.systems) {
+            this.attachedCount++;
             system.attach(game);
         }
     }

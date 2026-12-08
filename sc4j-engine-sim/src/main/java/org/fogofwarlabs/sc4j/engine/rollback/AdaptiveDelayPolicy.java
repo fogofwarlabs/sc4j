@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.rollback;
 
+import org.fogofwarlabs.sc4j.engine.game.TickRate;
 import org.fogofwarlabs.sc4j.engine.session.InputMode;
 import org.fogofwarlabs.sc4j.engine.session.PeerTiming;
 import org.fogofwarlabs.sc4j.engine.session.SessionRules;
@@ -11,20 +12,23 @@ import java.util.concurrent.TimeUnit;
 /**
  * Chooses the local input delay and mode from the measured costs, the engine default {@link DelayPolicy}. It starts in rollback mode with a
  * delay of {@value #ROLLBACK_DELAY} tick when the rules allow it, otherwise in delay mode with a delay of {@value #INITIAL_DELAY} ticks. Every
- * {@value #EVALUATION_INTERVAL} ticks it converts the worst round trip time into the ticks an input travels one way and chooses:
+ * {@value #EVALUATION_MILLIS} ms of game time (as many ticks as that time takes at the game's current tick duration, at least one), and at
+ * every tick at which the game's tick duration changed, it converts the worst round trip time into the ticks an input travels one way at the
+ * game's current tick duration and chooses:
  * <ul>
  *     <li>rollback mode, if the rules allow it and this machine can afford it: a delay of {@value #ROLLBACK_DELAY} tick, longer only when the
- *     one-way ticks exceed the rules' rollback depth; affordable means a snapshot capture plus a restore and the re-simulation of the
- *     predicted ticks fit {@value #BUDGET_PERCENT}% of a tick's time;</li>
+ *     one-way ticks exceed the rules' rollback depth; affordable means a tick's share of the snapshot captures (one capture per snapshot
+ *     interval of the timeline's costs), a restore and the re-simulation of the predicted ticks plus the snapshot interval less one tick (a
+ *     restore lies up to that many ticks before the first tick to run again) fit {@value #BUDGET_PERCENT}% of a tick's time;</li>
  *     <li>delay mode otherwise: a delay of the one-way ticks plus {@value #DELAY_MARGIN}, so the remote inputs usually arrive in time.</li>
  * </ul>
  * The delay never exceeds the rules' maximum. Before the first round trip measurement the policy keeps the current choice.
  */
 public final class AdaptiveDelayPolicy implements DelayPolicy {
     /**
-     * The ticks between two choices.
+     * The game time between two choices, in milliseconds.
      */
-    public static final int EVALUATION_INTERVAL = 48;
+    public static final long EVALUATION_MILLIS = 2000L;
     /**
      * The input delay of rollback mode while the one-way ticks fit the rollback depth.
      */
@@ -72,7 +76,8 @@ public final class AdaptiveDelayPolicy implements DelayPolicy {
     /**
      * Chooses the delay and the mode for the local inputs from the context's tick on.
      * <p>
-     * Chooses at every evaluation interval from the measured round trip time and costs, otherwise keeps the current choice.
+     * Chooses every {@value #EVALUATION_MILLIS} ms of game time and at a change of the game's tick duration from the measured round trip time and
+     * costs at the current tick duration, otherwise keeps the current choice.
      *
      * @param context what the session measured, with the current choice
      * @return the choice, the current one to keep it
@@ -80,22 +85,23 @@ public final class AdaptiveDelayPolicy implements DelayPolicy {
     @Override
     public @NotNull DelayChoice choose(@NotNull DelayContext context) {
         long roundTripMillis = context.getRoundTripMillis();
-        long tickMillis = context.getTickRate().getMilliseconds();
+        TickRate tickRate = context.getTickRate();
         SessionRules rules = context.getRules();
         DelayChoice current = context.getCurrent();
+        long evaluationTicks = Math.max(1L, tickRate.toTicks(TimeUnit.MILLISECONDS.toMicros(EVALUATION_MILLIS)));
 
-        if (context.getTick() % EVALUATION_INTERVAL != 0 || roundTripMillis == PeerTiming.UNKNOWN_ROUND_TRIP) {
+        if ((context.getTick() % evaluationTicks != 0 && !context.isTickRateChanged()) || roundTripMillis == PeerTiming.UNKNOWN_ROUND_TRIP) {
             return current;
         }
 
-        int oneWayTicks = (int) Math.ceilDiv(roundTripMillis, 2L * tickMillis);
+        int oneWayTicks = (int) tickRate.toTicks(TimeUnit.MILLISECONDS.toMicros(roundTripMillis) / 2L);
         int maximumDelay = rules.getMaximumDelay();
 
         if (rules.isAllowed(InputMode.ROLLBACK)) {
             int delay = Math.min(Math.max(ROLLBACK_DELAY, oneWayTicks - rules.getMaximumRollbackTicks()), maximumDelay);
             int predictedTicks = Math.max(0, oneWayTicks - delay);
 
-            if (predictedTicks <= rules.getMaximumRollbackTicks() && this.isAffordable(context.getCosts(), tickMillis, predictedTicks)) {
+            if (predictedTicks <= rules.getMaximumRollbackTicks() && this.isAffordable(context.getCosts(), tickRate, predictedTicks)) {
                 return this.choose(current, delay, InputMode.ROLLBACK);
             }
         }
@@ -110,17 +116,23 @@ public final class AdaptiveDelayPolicy implements DelayPolicy {
         return current.getDelay() == delay && current.getMode() == mode ? current : new DelayChoice(delay, mode);
     }
 
-    private boolean isAffordable(@NotNull TimelineCosts costs, long tickMillis, int predictedTicks) {
+    /**
+     * Tests whether the rollback work of one tick fits the budget: a tick's share of the captures, a restore (a capture while none was measured)
+     * and the re-simulation of the predicted ticks and of the ticks between the restored snapshot and the first tick to run again.
+     */
+    private boolean isAffordable(@NotNull TimelineCosts costs, @NotNull TickRate tickRate, int predictedTicks) {
         long capture = costs.getCaptureNanos();
         long restore = costs.getRestoreNanos();
         long simulation = costs.getSimulationNanos();
+        int interval = costs.getSnapshotInterval();
 
         if (capture == TimelineCosts.UNKNOWN || simulation == TimelineCosts.UNKNOWN) {
             return true;
         }
 
-        long work = capture + (restore == TimelineCosts.UNKNOWN ? capture : restore) + predictedTicks * simulation;
-        long budget = TimeUnit.MILLISECONDS.toNanos(tickMillis) * BUDGET_PERCENT / PERCENT;
+        long resimulatedTicks = predictedTicks + interval - 1L;
+        long work = capture / interval + (restore == TimelineCosts.UNKNOWN ? capture : restore) + resimulatedTicks * simulation;
+        long budget = tickRate.toNanoseconds(1L) * BUDGET_PERCENT / PERCENT;
 
         return work <= budget;
     }

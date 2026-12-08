@@ -43,7 +43,8 @@ public final class StateSnapshotWriter {
     private @Nullable TypeResolver types;
 
     /**
-     * Creates a {@link StateSnapshotWriter} instance with no values; {@link #reset} names the content of the game it writes.
+     * Creates a {@link StateSnapshotWriter} instance with no values; {@link #reset} names the content of the game it writes. Only the engine's
+     * snapshot and record classes create writers.
      */
     StateSnapshotWriter() {
         this.bytes  = new ValueBytes();

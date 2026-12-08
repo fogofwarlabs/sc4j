@@ -1,0 +1,146 @@
+package org.fogofwarlabs.sc4j.demo.net;
+
+import org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer;
+import org.fogofwarlabs.sc4j.engine.net.game.PeerMessage;
+import org.fogofwarlabs.sc4j.engine.net.game.PeerMessages;
+import org.fogofwarlabs.sc4j.engine.net.lobby.RoomMember;
+import org.fogofwarlabs.sc4j.engine.net.lobby.RoomState;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+
+/**
+ * Carries the chat of a demo network game over the game's messages ({@link PeerMessages}) on the channel {@value #CHANNEL}: a line goes to
+ * every other machine or to the member of a name, and a received line reads as its writer's name in the room and its text. A line is cut to
+ * {@value #MAXIMUM_TEXT_LENGTH} code points; after this machine left the game a line goes nowhere.
+ */
+public final class DemoChat {
+    /**
+     * The channel of the chat lines.
+     */
+    public static final int CHANNEL = PeerMessages.FIRST_GAME_CHANNEL;
+    /**
+     * The longest text of a chat line, in code points.
+     */
+    public static final int MAXIMUM_TEXT_LENGTH = 120;
+
+    private static final @NotNull String SEPARATOR = ": ";
+
+    private static byte @NotNull [] encode(@NotNull String text) {
+        return cut(text).getBytes(StandardCharsets.UTF_8);
+    }
+
+    private static @NotNull String cut(@NotNull String text) {
+        if (text.codePointCount(0, text.length()) <= MAXIMUM_TEXT_LENGTH) {
+            return text;
+        }
+
+        return text.substring(0, text.offsetByCodePoints(0, MAXIMUM_TEXT_LENGTH));
+    }
+
+
+    private final @NotNull PeerMessages<?> messages;
+    private final @NotNull List<@NotNull RoomMember> members;
+
+    /**
+     * Creates a {@link DemoChat} instance.
+     *
+     * @param messages the messages of the game
+     * @param room     the room as the game started, with the members' names
+     */
+    public DemoChat(@NotNull PeerMessages<?> messages, @NotNull RoomState room) {
+        this.messages = messages;
+        this.members  = room.getMembers();
+    }
+
+    /**
+     * Finds the name of a participant in the room.
+     *
+     * @param peer the participant
+     * @return the member's name, or the participant itself as text if the room has no member of its number
+     */
+    public @NotNull String findName(@NotNull LockstepPeer peer) {
+        for (RoomMember member : this.members) {
+            if (member.getPeer().getNumber() == peer.getNumber()) {
+                return member.getName();
+            }
+        }
+
+        return peer.toString();
+    }
+
+    /**
+     * Finds the other participant of a member's name, ignoring case.
+     *
+     * @param name the member's name
+     * @return the participant, or {@code null} if no other member has the name
+     */
+    public @Nullable LockstepPeer findPeer(@NotNull String name) {
+        for (LockstepPeer peer : this.messages.getPeers()) {
+            if (peer != this.messages.getLocalPeer() && this.findName(peer).equalsIgnoreCase(name)) {
+                return peer;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Sends a line to every other machine.
+     *
+     * @param text the text
+     */
+    public void send(@NotNull String text) {
+        if (!this.messages.isLeft()) {
+            this.messages.sendToAll(CHANNEL, encode(text));
+        }
+    }
+
+    /**
+     * Sends a line to the member of a name.
+     *
+     * @param name the member's name
+     * @param text the text
+     * @return {@code true} if another member has the name, {@code false} otherwise
+     */
+    public boolean sendTo(@NotNull String name, @NotNull String text) {
+        LockstepPeer recipient = this.findPeer(name);
+
+        if (recipient == null) {
+            return false;
+        }
+
+        if (!this.messages.isLeft()) {
+            this.messages.send(CHANNEL, encode(text), List.of(recipient));
+        }
+
+        return true;
+    }
+
+    /**
+     * Takes the next received line.
+     *
+     * @return the line as its writer's name and its text, or {@code null} if none arrived
+     */
+    public @Nullable String receive() {
+        PeerMessage message = this.messages.receive(CHANNEL);
+
+        if (message == null) {
+            return null;
+        }
+
+        return this.findName(message.getSender()) + SEPARATOR + new String(message.getBytes(), StandardCharsets.UTF_8);
+    }
+
+    /**
+     * Creates the line of this machine as the others read it.
+     *
+     * @param text the text
+     * @return the line as this member's name and its cut text
+     */
+    public @NotNull String createLocalLine(@NotNull String text) {
+        return this.findName(this.messages.getLocalPeer()) + SEPARATOR + cut(text);
+    }
+}

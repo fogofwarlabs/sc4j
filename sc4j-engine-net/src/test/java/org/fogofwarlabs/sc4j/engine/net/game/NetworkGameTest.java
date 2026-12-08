@@ -1,16 +1,25 @@
 package org.fogofwarlabs.sc4j.engine.net.game;
 
 import org.fogofwarlabs.sc4j.base.identity.SessionIdentity;
+import org.fogofwarlabs.sc4j.base.log.LogSink;
+import org.fogofwarlabs.sc4j.base.log.Logging;
 import org.fogofwarlabs.sc4j.base.version.SemanticVersion;
 import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
+import org.fogofwarlabs.sc4j.engine.command.CommandSink;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
 import org.fogofwarlabs.sc4j.engine.game.*;
-import org.fogofwarlabs.sc4j.engine.lockstep.LockstepGameScenario;
-import org.fogofwarlabs.sc4j.engine.lockstep.TurnSchedule;
+import org.fogofwarlabs.sc4j.engine.lockstep.*;
 import org.fogofwarlabs.sc4j.engine.map.MapTestResources;
 import org.fogofwarlabs.sc4j.engine.net.lobby.*;
-import org.fogofwarlabs.sc4j.engine.session.SessionRules;
+import org.fogofwarlabs.sc4j.engine.net.transport.NetworkTransport;
+import org.fogofwarlabs.sc4j.engine.net.transport.PeerRoute;
+import org.fogofwarlabs.sc4j.engine.session.*;
+import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
+import org.fogofwarlabs.sc4j.engine.simulation.TickInputs;
+import org.fogofwarlabs.sc4j.net.AuthenticatedDatagramLink;
+import org.fogofwarlabs.sc4j.net.GameNetwork;
 import org.fogofwarlabs.sc4j.net.InMemoryDatagramNetwork;
+import org.fogofwarlabs.sc4j.net.NetworkClock;
 import org.fogofwarlabs.sc4j.net.discovery.LanRoomDirectory;
 import org.fogofwarlabs.sc4j.net.discovery.PublishedRoom;
 import org.fogofwarlabs.sc4j.net.discovery.RoomJoin;
@@ -19,29 +28,43 @@ import org.fogofwarlabs.sc4j.net.test.ManualNetworkClock;
 import org.fogofwarlabs.sc4j.net.udp.LanNetwork;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.net.InetSocketAddress;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Objects;
+import java.util.*;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Tests the headless network game on in-memory local networks with a manual clock: a guest finds the host's published room in the host's
  * directory and joins it, both machines reach the start through their network games alone (no poll order or transport set up by the caller),
- * create the same game and run the same state hash every tick, and both leave with a complete departure; the published room is withdrawn at
- * the start.
+ * pass a ready stage together, exchange a message, create the same game and run the same state hash every tick, log their session statistics
+ * at most once a second until they leave, and both leave with a complete departure; the published room is withdrawn at the start. Two
+ * machines without a lobby start from their own start sources through factories that wrap the transport, create the simulation, wrap the
+ * session's inputs and create the session, and play the same game over the replaced layers.
  */
 final class NetworkGameTest {
     private static final int DIGEST_LENGTH = 32;
     private static final int SCOUT_SLOT = 3;
 
+    private static final @NotNull String READY_STAGE = "ready";
+    private static final byte @NotNull [] GREETING = {4, 2};
+
+    private static final int SESSION_ID = 0x5C4_0001;
+    private static final int GUEST_NUMBER = 1;
+
     private static final int TICK_COUNT = 200;
     private static final long ROUND_MILLIS = 5L;
     private static final int ROUND_LIMIT = 50_000;
+
+    private static final @NotNull Pattern STATISTICS_LINE = Pattern.compile(
+            "NetworkGame - NETWORK GAME: Peer (\\d+) at tick (\\d+), confirmed (\\d+), (\\w+) (\\d+), (\\d+) rollbacks, (\\d+) ticks run again, " +
+            "(\\d+) mispredictions, (\\d+) held ticks\\."
+    );
 
     /**
      * Holds the maps of one machine in memory.
@@ -98,6 +121,220 @@ final class NetworkGameTest {
     }
 
     /**
+     * Starts a game of its own without a lobby: the start it holds is there from its first poll on.
+     */
+    private static final class FixedStartSource implements GameStartSource<InetSocketAddress> {
+        private final @NotNull GameNetwork<InetSocketAddress> network;
+        private final @NotNull NetworkGameStart<InetSocketAddress> start;
+
+        private boolean polled;
+        private boolean closed;
+
+        private FixedStartSource(@NotNull GameNetwork<InetSocketAddress> network, @NotNull NetworkGameStart<InetSocketAddress> start) {
+            this.network = network;
+            this.start   = start;
+
+            this.polled = false;
+            this.closed = false;
+        }
+
+        @Override
+        public @NotNull GameNetwork<InetSocketAddress> getNetwork() {
+            return this.network;
+        }
+
+        @Override
+        public @Nullable NetworkGameStart<InetSocketAddress> getStart() {
+            return this.polled ? this.start : null;
+        }
+
+        @Override
+        public void poll() {
+            this.polled = true;
+        }
+
+        @Override
+        public void close() {
+            this.closed = true;
+        }
+    }
+
+    /**
+     * Carries the turns over the engine's transport and counts the turns it sends and its polls.
+     */
+    private static final class WrappingTransport implements NetworkTransport {
+        private final @NotNull NetworkTransport transport;
+
+        private int sentTurns;
+        private int polls;
+
+        private WrappingTransport(@NotNull NetworkTransport transport) {
+            this.transport = transport;
+
+            this.sentTurns = 0;
+            this.polls     = 0;
+        }
+
+        @Override
+        public int getTurnsInTransit() {
+            return this.transport.getTurnsInTransit();
+        }
+
+        @Override
+        public @NotNull List<@NotNull LockstepPeer> getPeers() {
+            return this.transport.getPeers();
+        }
+
+        @Override
+        public int getHeldTurns(@NotNull LockstepPeer peer) {
+            return this.transport.getHeldTurns(peer);
+        }
+
+        @Override
+        public @Nullable WaitingState getWaitingState() {
+            return this.transport.getWaitingState();
+        }
+
+        @Override
+        public @Nullable PeerDeparture getLocalDeparture() {
+            return this.transport.getLocalDeparture();
+        }
+
+        @Override
+        public @Nullable PeerTiming getPeerTiming() {
+            return this.transport.getPeerTiming();
+        }
+
+        @Override
+        public boolean isDepartureComplete() {
+            return this.transport.isDepartureComplete();
+        }
+
+
+        @Override
+        public void sendTurn(byte @NotNull [] turn) {
+            this.sentTurns++;
+            this.transport.sendTurn(turn);
+        }
+
+        @Override
+        public @Nullable List<@NotNull PeerTurn> receiveTurns() {
+            return this.transport.receiveTurns();
+        }
+
+        @Override
+        public byte @Nullable [] peekTurn(@NotNull LockstepPeer peer, int tick) {
+            return this.transport.peekTurn(peer, tick);
+        }
+
+        @Override
+        public @NotNull List<@NotNull PeerDeparture> takeDepartures() {
+            return this.transport.takeDepartures();
+        }
+
+        @Override
+        public void leave(@NotNull DepartureReason reason) {
+            this.transport.leave(reason);
+        }
+
+        @Override
+        public void dropWaitingPeers() {
+            this.transport.dropWaitingPeers();
+        }
+
+        @Override
+        public void poll() {
+            this.polls++;
+            this.transport.poll();
+        }
+    }
+
+    /**
+     * Runs the session's inputs as they are and counts the runs of a tick that prepare them.
+     */
+    private static final class CountingInputs implements TickInputs {
+        private final @NotNull TickInputs sessionInputs;
+
+        private int preparedTicks;
+
+        private CountingInputs(@NotNull TickInputs sessionInputs) {
+            this.sessionInputs = sessionInputs;
+
+            this.preparedTicks = 0;
+        }
+
+        @Override
+        public void prepare(@NotNull Game game, int tick) {
+            this.preparedTicks++;
+            this.sessionInputs.prepare(game, tick);
+        }
+
+        @Override
+        public void submitInputs(@NotNull Game game, int tick, @NotNull CommandSink sink) {
+            this.sessionInputs.submitInputs(game, tick, sink);
+        }
+    }
+
+    /**
+     * Replaces the transport by a wrapping one, creates the simulation, wraps the session's inputs and creates a lockstep session through its
+     * own hooks, and keeps what it created.
+     */
+    private static final class ReplacingFactory implements NetworkGameFactory<InetSocketAddress> {
+        private @Nullable WrappingTransport transport;
+        private @Nullable Simulation simulation;
+        private @Nullable CountingInputs inputs;
+        private @Nullable NetworkSession session;
+
+        private ReplacingFactory() {
+            this.transport  = null;
+            this.simulation = null;
+            this.inputs     = null;
+            this.session    = null;
+        }
+
+        @Override
+        public @NotNull NetworkTransport createTransport(@NotNull NetworkGameStart<InetSocketAddress> start,
+                                                         @NotNull GameNetwork<InetSocketAddress> network, @NotNull NetworkClock clock) {
+            WrappingTransport created = new WrappingTransport(NetworkGameFactory.super.createTransport(start, network, clock));
+
+            this.transport = created;
+
+            return created;
+        }
+
+        @Override
+        public @NotNull Simulation createSimulation(@NotNull Game game) {
+            Simulation created = new Simulation(game);
+
+            this.simulation = created;
+
+            return created;
+        }
+
+        @Override
+        public @NotNull SessionInputsWrapper getInputsWrapper() {
+            return sessionInputs -> {
+                CountingInputs created = new CountingInputs(sessionInputs);
+
+                this.inputs = created;
+
+                return created;
+            };
+        }
+
+        @Override
+        public @NotNull NetworkSession createSession(@NotNull Simulation simulation, @NotNull NetworkGameStart<InetSocketAddress> start,
+                                                     @NotNull NetworkTransport transport, @NotNull CommandRegistry<? extends CommandType<?>> commands) {
+            NetworkSession created = start.createSession(simulation, this.getInputsWrapper(), transport, commands, this.getDesyncListener(),
+                                                         this.getDepartureListener());
+
+            this.session = created;
+
+            return created;
+        }
+    }
+
+    /**
      * Holds the rules of the test room: the engine's defaults with the scenario's setup.
      */
     private final class ScenarioRules extends StandardRoomRules {
@@ -111,10 +348,83 @@ final class NetworkGameTest {
         }
     }
 
+    private static @NotNull LockstepPeer findPeer(@NotNull PeerMessages<?> messages, int number) {
+        for (LockstepPeer peer : messages.getPeers()) {
+            if (peer.getNumber() == number) {
+                return peer;
+            }
+        }
+
+        return Assertions.fail("no participant " + number);
+    }
+
+    /**
+     * Creates one machine's start of a room in which the host plays the scout's slot and the guest observes, with the machine's own
+     * participants.
+     */
+    private static @NotNull NetworkGameStart<InetSocketAddress> createStart(@NotNull GameSetup setup, @NotNull SessionRules rules,
+                                                                            byte @NotNull [] roomKey,
+                                                                            @NotNull List<@NotNull InetSocketAddress> addresses, int localNumber) {
+        LockstepPeer host = new LockstepPeer(0);
+        LockstepPeer guest = new LockstepPeer(GUEST_NUMBER);
+        RoomState room = new RoomState(setup.getMap(), List.of(new RoomSlot(SCOUT_SLOT, SlotState.HUMAN, host, 0, SCOUT_SLOT, null)),
+                                       List.of(new RoomMember(host, "host"), new RoomMember(guest, "guest")), 2, GameOptions.DEFAULTS, rules);
+        List<PeerRoute<InetSocketAddress>> routes = List.of(new PeerRoute<>(host, addresses.get(0)),
+                                                            new PeerRoute<>(guest, addresses.get(GUEST_NUMBER)));
+
+        return new NetworkGameStart<>(SESSION_ID, roomKey, rules, setup, room, routes, localNumber == 0 ? host : guest);
+    }
+
+    private static void assertStatisticsLine(@NotNull String line, @NotNull LockstepPeer peer, @NotNull SessionStatistics statistics) {
+        Matcher matcher = STATISTICS_LINE.matcher(line);
+
+        Assertions.assertTrue(matcher.find(), line);
+        Assertions.assertEquals(peer.getNumber(), Integer.parseInt(matcher.group(1)), line);
+        Assertions.assertEquals(statistics.getTick(), Integer.parseInt(matcher.group(2)), line);
+        Assertions.assertEquals(statistics.getConfirmedTick(), Integer.parseInt(matcher.group(3)), line);
+        Assertions.assertEquals(statistics.getInputMode().name(), matcher.group(4), line);
+        Assertions.assertEquals(statistics.getInputDelay(), Integer.parseInt(matcher.group(5)), line);
+        Assertions.assertEquals(statistics.getRollbackCount(), Integer.parseInt(matcher.group(6)), line);
+        Assertions.assertEquals(statistics.getResimulatedTicks(), Integer.parseInt(matcher.group(7)), line);
+        Assertions.assertEquals(statistics.getMispredictionCount(), Integer.parseInt(matcher.group(8)), line);
+        Assertions.assertEquals(statistics.getHeldTicks(), Integer.parseInt(matcher.group(9)), line);
+    }
+
+    private static void assertStatisticsIntervals(@NotNull List<@NotNull String> lines, @NotNull List<@NotNull Long> times, long startMillis) {
+        Map<String, Long> previousTimes = new HashMap<>();
+
+        for (int index = 0; index < lines.size(); index++) {
+            String line = lines.get(index);
+            long time = times.get(index);
+            Matcher matcher = STATISTICS_LINE.matcher(line);
+
+            Assertions.assertTrue(matcher.find(), line);
+
+            long previous = previousTimes.getOrDefault(matcher.group(1), startMillis);
+
+            Assertions.assertTrue(time - previous >= NetworkGame.STATISTICS_INTERVAL_MILLIS, "at most one log a second: " + line);
+            previousTimes.put(matcher.group(1), time);
+        }
+    }
+
+
     private final @NotNull LockstepGameScenario scenario;
+
+    private @Nullable LogSink statisticsSink;
 
     NetworkGameTest() {
         this.scenario = new LockstepGameScenario();
+
+        this.statisticsSink = null;
+    }
+
+    @AfterEach
+    void detachStatisticsSink() {
+        LogSink attached = this.statisticsSink;
+
+        if (attached != null) {
+            Logging.removeSink(attached);
+        }
     }
 
     @Test
@@ -131,7 +441,18 @@ final class NetworkGameTest {
         LanNetwork hostNetwork = new LanNetwork(memory.open());
         LanNetwork guestNetwork = new LanNetwork(memory.open());
 
+        List<String> statisticsLines = new ArrayList<>();
+        List<Long> statisticsTimes = new ArrayList<>();
+
         hostMaps.addMap(map, mapContents);
+
+        this.statisticsSink = (level, line) -> {
+            if (STATISTICS_LINE.matcher(line).find()) {
+                statisticsLines.add(line);
+                statisticsTimes.add(clock.getMillis());
+            }
+        };
+        Logging.addSink(this.statisticsSink);
 
         RoomState room = RoomState.create(map, List.of(RoomSlot.open(SCOUT_SLOT, 0, SCOUT_SLOT)), 2, GameOptions.DEFAULTS,
                                           SessionRules.turnBased(new TurnSchedule(LockstepGameScenario.TICKS_PER_TURN, LockstepGameScenario.LATENCY_TURNS)));
@@ -157,11 +478,11 @@ final class NetworkGameTest {
 
             try (NetworkGame<InetSocketAddress> guest = new NetworkGame<>(guestLobby, clock, new ScenarioGames())) {
                 for (int round = 0; round < ROUND_LIMIT && !hostLobby.isReadyToStart(); round++) {
-                    RoomMember local = guest.getLobby().getLocalMember();
+                    RoomMember local = guestLobby.getLocalMember();
 
                     if (local != null && local.getMapState() == LobbyMapState.PRESENT && !local.isReady()) {
-                        guest.getLobby().request(RoomChange.ready(true));
-                        host.getLobby().request(RoomChange.ready(true));
+                        guestLobby.request(RoomChange.ready(true));
+                        hostLobby.request(RoomChange.ready(true));
                     }
 
                     host.poll();
@@ -173,10 +494,36 @@ final class NetworkGameTest {
                 Assertions.assertTrue(hostLobby.isReadyToStart());
                 Assertions.assertNull(host.getGame());
 
+                long startMillis = clock.getMillis();
+
                 host.start(LockstepGameScenario.SEED);
 
                 Assertions.assertTrue(host.isStarted());
                 Assertions.assertTrue(published.isWithdrawn(), "the start withdraws the published room");
+
+                StartBarrier hostBarrier = Objects.requireNonNull(host.getStartBarrier());
+
+                hostBarrier.report(READY_STAGE);
+
+                for (int round = 0; round < ROUND_LIMIT && !(guest.isStarted() && hostBarrier.isPassed(READY_STAGE)); round++) {
+                    StartBarrier guestBarrier = guest.getStartBarrier();
+
+                    if (guestBarrier != null && !guestBarrier.isReported(READY_STAGE)) {
+                        Assertions.assertFalse(hostBarrier.isPassed(READY_STAGE), "the ready stage awaits the guest");
+                        guestBarrier.report(READY_STAGE);
+                    }
+
+                    host.poll();
+                    guest.poll();
+                    clock.advance(ROUND_MILLIS);
+                }
+
+                PeerMessages<InetSocketAddress> hostMessages = Objects.requireNonNull(host.getMessages());
+                PeerMessages<InetSocketAddress> guestMessages = Objects.requireNonNull(guest.getMessages());
+                LockstepPeer guestPeer = findPeer(hostMessages, guestMessages.getLocalPeer().getNumber());
+
+                Assertions.assertTrue(hostBarrier.isPassed(READY_STAGE));
+                hostMessages.send(PeerMessages.FIRST_GAME_CHANNEL, GREETING, List.of(guestPeer));
 
                 List<Long> hostHashes = new ArrayList<>();
                 List<Long> guestHashes = new ArrayList<>();
@@ -197,10 +544,36 @@ final class NetworkGameTest {
                     clock.advance(ROUND_MILLIS);
                 }
 
+                PeerMessage greeting = guestMessages.receive(PeerMessages.FIRST_GAME_CHANNEL);
+
                 Assertions.assertEquals(TICK_COUNT, hostHashes.size());
                 Assertions.assertEquals(hostHashes, guestHashes, "the same state hash every tick");
+                Assertions.assertNotNull(greeting);
+                Assertions.assertSame(findPeer(guestMessages, hostMessages.getLocalPeer().getNumber()), greeting.getSender());
+                Assertions.assertArrayEquals(GREETING, greeting.getBytes());
                 Assertions.assertNull(guest.getLocalPlayer(), "the guest observes");
                 Assertions.assertNotNull(host.getLocalPlayer());
+
+                host.poll();
+                guest.poll();
+
+                int loggedCount = statisticsLines.size();
+
+                host.poll();
+                guest.poll();
+
+                Assertions.assertEquals(loggedCount, statisticsLines.size(), "no second log within a second");
+
+                clock.advance(NetworkGame.STATISTICS_INTERVAL_MILLIS);
+                host.poll();
+                guest.poll();
+
+                Assertions.assertEquals(loggedCount + 2, statisticsLines.size(), "one log per machine once a second passed");
+                assertStatisticsLine(statisticsLines.get(loggedCount), hostMessages.getLocalPeer(),
+                                     Objects.requireNonNull(host.getNetworkSession()).getStatistics());
+                assertStatisticsLine(statisticsLines.get(loggedCount + 1), guestMessages.getLocalPeer(),
+                                     Objects.requireNonNull(guest.getNetworkSession()).getStatistics());
+                assertStatisticsIntervals(statisticsLines, statisticsTimes, startMillis);
 
                 host.leave();
                 guest.leave();
@@ -212,9 +585,118 @@ final class NetworkGameTest {
                 }
 
                 Assertions.assertTrue(host.isDepartureComplete() && guest.isDepartureComplete());
+                Assertions.assertTrue(hostMessages.isDeparted(guestPeer), "the guest's departure leaves the messages");
                 Assertions.assertTrue(host.isFinished() && guest.isFinished());
                 Assertions.assertFalse(host.runTick(), "a machine that left runs no tick");
+
+                int leftCount = statisticsLines.size();
+
+                clock.advance(NetworkGame.STATISTICS_INTERVAL_MILLIS);
+                host.poll();
+                guest.poll();
+
+                Assertions.assertEquals(leftCount, statisticsLines.size(), "a machine that left logs no statistics");
             }
         }
+    }
+
+    @Test
+    void a_game_with_its_own_start_source_plays_over_the_transport_and_session_its_factory_replaced() throws IOException {
+        InMemoryDatagramNetwork memory = new InMemoryDatagramNetwork();
+        ManualNetworkClock clock = new ManualNetworkClock();
+        LanNetwork hostNetwork = new LanNetwork(memory.open());
+        LanNetwork guestNetwork = new LanNetwork(memory.open());
+        GameSetup setup = this.scenario.createSetup(LockstepGameScenario.SEED);
+        SessionRules rules = SessionRules.turnBased(new TurnSchedule(LockstepGameScenario.TICKS_PER_TURN, LockstepGameScenario.LATENCY_TURNS));
+        byte[] roomKey = AuthenticatedDatagramLink.createKey();
+        List<InetSocketAddress> addresses = List.of(hostNetwork.getLocalAddress(), guestNetwork.getLocalAddress());
+        FixedStartSource hostSource = new FixedStartSource(hostNetwork, createStart(setup, rules, roomKey, addresses, 0));
+        FixedStartSource guestSource = new FixedStartSource(guestNetwork, createStart(setup, rules, roomKey, addresses, GUEST_NUMBER));
+        ReplacingFactory hostFactory = new ReplacingFactory();
+        ReplacingFactory guestFactory = new ReplacingFactory();
+
+        try (NetworkGame<InetSocketAddress> host = new NetworkGame<>(hostSource, clock, new ScenarioGames(), hostFactory);
+             NetworkGame<InetSocketAddress> guest = new NetworkGame<>(guestSource, clock, new ScenarioGames(), guestFactory)) {
+            Assertions.assertSame(hostSource, host.getStartSource());
+            Assertions.assertFalse(host.isStarted(), "a source without a start starts nothing");
+
+            host.poll();
+            guest.poll();
+
+            Assertions.assertTrue(host.isStarted() && guest.isStarted(), "the first poll takes the source's start");
+
+            for (NetworkGame<InetSocketAddress> game : List.of(host, guest)) {
+                ReplacingFactory factory = game == host ? hostFactory : guestFactory;
+                NetworkSession session = Objects.requireNonNull(factory.session);
+
+                Assertions.assertSame(factory.transport, game.getTransport());
+                Assertions.assertSame(session, game.getNetworkSession());
+                Assertions.assertSame(factory.simulation, session.getSimulation());
+                Assertions.assertSame(game.getGame(), session.getSimulation().getGame());
+            }
+
+            StartBarrier hostBarrier = Objects.requireNonNull(host.getStartBarrier());
+            StartBarrier guestBarrier = Objects.requireNonNull(guest.getStartBarrier());
+
+            hostBarrier.report(READY_STAGE);
+            guestBarrier.report(READY_STAGE);
+
+            for (int round = 0; round < ROUND_LIMIT && !(hostBarrier.isPassed(READY_STAGE) && guestBarrier.isPassed(READY_STAGE)); round++) {
+                host.poll();
+                guest.poll();
+                clock.advance(ROUND_MILLIS);
+            }
+
+            PeerMessages<InetSocketAddress> hostMessages = Objects.requireNonNull(host.getMessages());
+            PeerMessages<InetSocketAddress> guestMessages = Objects.requireNonNull(guest.getMessages());
+
+            Assertions.assertTrue(hostBarrier.isPassed(READY_STAGE) && guestBarrier.isPassed(READY_STAGE));
+            hostMessages.send(PeerMessages.FIRST_GAME_CHANNEL, GREETING, List.of(findPeer(hostMessages, GUEST_NUMBER)));
+
+            List<Long> hostHashes = new ArrayList<>();
+            List<Long> guestHashes = new ArrayList<>();
+
+            for (int round = 0; round < ROUND_LIMIT && (hostHashes.size() < TICK_COUNT || guestHashes.size() < TICK_COUNT); round++) {
+                if (hostHashes.size() < TICK_COUNT && host.runTick()) {
+                    hostHashes.add(Objects.requireNonNull(host.getGame()).computeStateHash());
+                }
+
+                if (guestHashes.size() < TICK_COUNT && guest.runTick()) {
+                    guestHashes.add(Objects.requireNonNull(guest.getGame()).computeStateHash());
+                }
+
+                clock.advance(ROUND_MILLIS);
+            }
+
+            PeerMessage greeting = guestMessages.receive(PeerMessages.FIRST_GAME_CHANNEL);
+
+            Assertions.assertEquals(TICK_COUNT, hostHashes.size());
+            Assertions.assertEquals(hostHashes, guestHashes, "the same state hash every tick");
+            Assertions.assertNotNull(greeting);
+            Assertions.assertArrayEquals(GREETING, greeting.getBytes());
+            Assertions.assertNotNull(host.getLocalPlayer());
+            Assertions.assertNull(guest.getLocalPlayer(), "the guest observes");
+
+            for (ReplacingFactory factory : List.of(hostFactory, guestFactory)) {
+                WrappingTransport transport = Objects.requireNonNull(factory.transport);
+
+                Assertions.assertTrue(transport.sentTurns > 0, "the session sends its turns through the wrapping transport");
+                Assertions.assertTrue(transport.polls > 0, "the game polls the wrapping transport");
+                Assertions.assertEquals(TICK_COUNT, Objects.requireNonNull(factory.inputs).preparedTicks, "every tick runs the wrapped inputs");
+            }
+
+            host.leave();
+            guest.leave();
+
+            for (int round = 0; round < ROUND_LIMIT && !(host.isDepartureComplete() && guest.isDepartureComplete()); round++) {
+                host.poll();
+                guest.poll();
+                clock.advance(ROUND_MILLIS);
+            }
+
+            Assertions.assertTrue(host.isDepartureComplete() && guest.isDepartureComplete());
+        }
+
+        Assertions.assertTrue(hostSource.closed && guestSource.closed, "the game closes its start source");
     }
 }

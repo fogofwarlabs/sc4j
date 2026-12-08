@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.session;
 
 import org.fogofwarlabs.sc4j.engine.lockstep.DepartureKind;
+import org.fogofwarlabs.sc4j.engine.lockstep.DepartureReason;
 import org.fogofwarlabs.sc4j.engine.lockstep.PeerDeparture;
 import org.jetbrains.annotations.NotNull;
 
@@ -12,15 +13,15 @@ import org.jetbrains.annotations.NotNull;
  */
 public final class DepartureCommand {
     private final @NotNull DepartureKind kind;
-    private final int reason;
+    private final @NotNull DepartureReason reason;
 
     /**
      * Creates a {@link DepartureCommand} instance.
      *
      * @param kind   how the participant left
-     * @param reason the departure reason it sent, the session's own code, or {@link PeerDeparture#NO_REASON}
+     * @param reason the departure reason it sent, or {@link DepartureReason#NONE}
      */
-    public DepartureCommand(@NotNull DepartureKind kind, int reason) {
+    public DepartureCommand(@NotNull DepartureKind kind, @NotNull DepartureReason reason) {
         this.kind   = kind;
         this.reason = reason;
     }
@@ -33,9 +34,9 @@ public final class DepartureCommand {
     }
 
     /**
-     * @return the departure reason the participant sent, the session's own code, or {@link PeerDeparture#NO_REASON}
+     * @return the departure reason the participant sent, or {@link DepartureReason#NONE}
      */
-    public int getReason() {
+    public @NotNull DepartureReason getReason() {
         return this.reason;
     }
 

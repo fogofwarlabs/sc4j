@@ -18,10 +18,10 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Plays a local game of the person at this machine against the computer players of the setup: the engine default game scene. The game runs its ticks
- * through a {@link SimulationPacer} at the tick rate of its definition times the speed, records its replay ({@link StandardClient#createRecording})
- * and stores it when the game ends or is left. The game menu pauses the game while it is open; {@code /speed}, {@code /pause}, {@code /resume} and
- * {@code /leave} are the session commands. When the game is decided the outcome shows as a message and the scene returns to the main menu on the next
- * leave.
+ * through a {@link SimulationPacer} at the game's current tick rate ({@link SimulationPacer#setGameClock}) times the speed, records its replay
+ * ({@link StandardClient#createRecording}) and stores it when the game ends or is left. The game menu pauses the game while it is open;
+ * {@code /speed}, {@code /pause}, {@code /resume} and {@code /leave} are the session commands. When the game is decided the outcome shows as a
+ * message and the scene returns to the main menu on the next leave.
  */
 public final class StandardGameScene extends SessionScene {
     private static int findPersonSlot(@NotNull GameSetup setup) {
@@ -104,6 +104,7 @@ public final class StandardGameScene extends SessionScene {
         this.session   = started;
         this.recording = startedRecording;
 
+        this.pacer.setGameClock(created.getClock());
         this.openScreen(started, this.pacer, this.pacer::setPaused);
 
         GameScreen screen = this.getScreen();

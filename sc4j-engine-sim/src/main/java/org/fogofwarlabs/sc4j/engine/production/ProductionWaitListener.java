@@ -20,7 +20,8 @@ import org.jetbrains.annotations.Nullable;
  * <p>
  * The handler hears the waits at the journal's play step, which the client calls after its ticks ({@link TickEffects#play()}). By then later
  * ticks may have run: a producer freed before the play step, whose slot another unit may have taken, is not told. The waits of a setup tick are
- * submitted with the tick {@link TickEffects#SETUP_TICK} and told at the next play step, for a listener added before the setup ticks.
+ * submitted with the tick {@link TickEffects#SETUP_TICK} and told at the next play step, for a listener added before the setup ticks. A wait
+ * the handler heard stays told when a rollback removes it from its tick: the listener cancels nothing.
  * <p>
  * The listener finds the production system of a game once and keeps it while the game stays the same.
  */

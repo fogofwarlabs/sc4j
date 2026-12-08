@@ -94,8 +94,8 @@ final class NetworkSceneTest {
      */
     private static final int LINES_BEFORE_HELP = 2;
 
-    private static final int FAST_TURN_RATE = 24;
-    private static final int SLOW_TURN_RATE = 8;
+    private static final int FAST_TURN_RATE = 20;
+    private static final int SLOW_TURN_RATE = 5;
     private static final int TURN_RATE_COLUMN = 3;
 
     /**

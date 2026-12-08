@@ -33,9 +33,11 @@ import java.util.function.BooleanSupplier;
  * restoring the nearest earlier snapshot and running the ticks from there. The inputs of a replay never change, so the player never confirms its
  * timeline: the timeline keeps a snapshot every {@link #getSnapshotInterval() snapshot interval} ticks, at most {@link #DEFAULT_SNAPSHOT_BYTE_LIMIT}
  * bytes of them unless the owner sets another limit ({@link Timeline#setSnapshotByteLimit}), past which it thins the older ones and keeps the start
- * snapshot, and a reference to the inputs for every tick it ran. The player confirms the effects of every tick it reached in the simulation's journal
- * ({@link Simulation#confirm}), so the effects of a tick that runs again after a seek play again. A seek to a failed tick or an earlier one ends the
- * failure ({@link Simulation#isFailed()}) and plays on from there; the same inputs fail the same tick again.
+ * snapshot, and a reference to the inputs for every tick it ran. The timeline checks its restores ({@link Timeline#setRestoreChecked}): every
+ * snapshot keeps the state hash of its tick, and a seek back fails when the restored game does not reach it. The player confirms the effects of
+ * every tick it reached in the simulation's journal ({@link Simulation#confirmEffects}), so the effects of a tick that runs again after a seek play
+ * again. A seek to a failed tick or an earlier one ends the failure ({@link Simulation#isFailed()}) and plays on from there; the same inputs fail
+ * the same tick again.
  * <p>
  * A forward-only player ({@link #FORWARD_ONLY} as its interval), whatever the game can do, and a player of a game that cannot snapshot run the
  * simulation directly and confirm each tick ({@link #findTimeline()} is {@code null}). A seeking player created with the factory of the replay's
@@ -74,8 +76,12 @@ import java.util.function.BooleanSupplier;
  * checks before each tick that the playback is still in the state it started in (paused or not, no requested seek), so a playback paused,
  * resumed or sent seeking between two ticks stops the update; a host that has a budget of its own for the ticks of a frame passes a gate the
  * update asks before each tick ({@link #update(long, BooleanSupplier)}). The player is not thread-safe; it runs on the game's thread.
+ * <p>
+ * The player owns its start ({@link ReplayStart}): a restart closes the start it replaces once the listeners heard the restart, and
+ * {@link #close()} closes the last one, so that the game of a start releases what it holds outside the simulation. The owner closes the
+ * player when the playback ends and runs it no more.
  */
-public final class ReplayPlayer implements SimulationDriver {
+public final class ReplayPlayer implements SimulationDriver, AutoCloseable {
     /**
      * The ticks between two snapshots of a player created without its own interval.
      */
@@ -150,7 +156,8 @@ public final class ReplayPlayer implements SimulationDriver {
          * reads the previous game moves to the new one, for example a host's own runtime around the game, which its factory created with the
          * new start. The effect journal of the new simulation presents as the previous one did ({@link TickEffects#isPresenting}); the effects
          * queued in it when the listeners heard the restart, those of the new game's setup ticks and those a listener submits here, are dropped
-         * unplayed, as the seek presents nothing on its way to its target. The default does nothing.
+         * unplayed, as the seek presents nothing on its way to its target. The player closes the previous start once every listener heard the
+         * restart ({@link ReplayStart#close()}). The default does nothing.
          *
          * @param player       the player
          * @param previousGame the game the playback ran before
@@ -230,6 +237,9 @@ public final class ReplayPlayer implements SimulationDriver {
 
     private final ReplayStart.@Nullable Factory starts;
     private final int startTick;
+
+    private @NotNull ReplayStart start;
+    private boolean closed;
 
     private @NotNull Simulation simulation;
     private @NotNull TickInputs inputs;
@@ -320,58 +330,71 @@ public final class ReplayPlayer implements SimulationDriver {
         this(starts.create(), starts, pauseMode, snapshotInterval);
     }
 
+    /**
+     * Creates a {@link ReplayPlayer} instance over a start; a start the player rejects is closed.
+     */
     private ReplayPlayer(@NotNull ReplayStart start, ReplayStart.@Nullable Factory starts, @NotNull PauseMode pauseMode, int snapshotInterval) {
-        Simulation startSimulation = start.getSimulation();
-        Game game = startSimulation.getGame();
-        int firstTick = game.getClock().getTick();
-        int endTick = start.getEnd().getTick();
+        try {
+            Simulation startSimulation = start.getSimulation();
+            Game game = startSimulation.getGame();
+            int firstTick = game.getClock().getTick();
+            int endTick = start.getEnd().getTick();
 
-        if (endTick != ReplayEnd.UNKNOWN_TICK && endTick < firstTick) {
-            throw Exceptions.newIllegalArgumentException("The replay ends at tick {0}, before its start tick {1}.", endTick, firstTick);
-        }
+            if (endTick != ReplayEnd.UNKNOWN_TICK && endTick < firstTick) {
+                throw Exceptions.newIllegalArgumentException("The replay ends at tick {0}, before its start tick {1}.", endTick, firstTick);
+            }
 
-        if (snapshotInterval < FORWARD_ONLY) {
-            throw Exceptions.newIllegalArgumentException("Invalid snapshot interval: {0}", snapshotInterval);
-        }
+            if (snapshotInterval < FORWARD_ONLY) {
+                throw Exceptions.newIllegalArgumentException("Invalid snapshot interval: {0}", snapshotInterval);
+            }
 
-        boolean seekingBack = snapshotInterval != FORWARD_ONLY;
+            boolean seekingBack = snapshotInterval != FORWARD_ONLY;
 
-        this.starts    = seekingBack ? starts : null;
-        this.startTick = firstTick;
+            this.starts    = seekingBack ? starts : null;
+            this.startTick = firstTick;
 
-        this.simulation = startSimulation;
-        this.inputs     = start.getInputs();
-        this.end        = start.getEnd();
+            this.start  = start;
+            this.closed = false;
 
-        this.pauseMode = pauseMode;
+            this.simulation = startSimulation;
+            this.inputs     = start.getInputs();
+            this.end        = start.getEnd();
 
-        this.timeline    = seekingBack && game.canSnapshot() ? new Timeline(startSimulation, snapshotInterval) : null;
-        this.heldTicks   = new BitSet();
-        this.presentTick = firstTick;
+            this.pauseMode = pauseMode;
 
-        this.pacer = new SimulationPacer(game.getDefinition().getTickRate());
+            this.timeline    = seekingBack && game.canSnapshot() ? new Timeline(startSimulation, snapshotInterval) : null;
+            this.heldTicks   = new BitSet();
+            this.presentTick = firstTick;
 
-        this.heldInputs       = new HeldInputs();
-        this.runningInputs    = new RunningInputs();
-        this.tickRunner       = this::runUpdateTick;
-        this.pausedTickRunner = this::runUpdatePausedTick;
+            this.pacer = new SimulationPacer(game.getClock().getTickRate());
 
-        this.listeners = new ArrayList<>();
+            this.heldInputs       = new HeldInputs();
+            this.runningInputs    = new RunningInputs();
+            this.tickRunner       = this::runUpdateTick;
+            this.pausedTickRunner = this::runUpdatePausedTick;
 
-        this.running  = start.getInputs();
-        this.tickGate = OPEN_GATE;
-        this.paused   = false;
+            this.listeners = new ArrayList<>();
 
-        this.seekBackMode = SeekBackMode.REPEAT_HELD_TICKS;
-        this.seekBudget   = DEFAULT_SEEK_BUDGET;
+            this.running  = start.getInputs();
+            this.tickGate = OPEN_GATE;
+            this.paused   = false;
 
-        this.seekTarget    = NO_SEEK_TARGET;
-        this.seekFirstTick = firstTick;
+            this.seekBackMode = SeekBackMode.REPEAT_HELD_TICKS;
+            this.seekBudget   = DEFAULT_SEEK_BUDGET;
 
-        if (this.timeline == null) {
-            startSimulation.setInputs(this.runningInputs);
-        } else {
-            this.timeline.setSnapshotByteLimit(DEFAULT_SNAPSHOT_BYTE_LIMIT);
+            this.seekTarget    = NO_SEEK_TARGET;
+            this.seekFirstTick = firstTick;
+
+            if (this.timeline == null) {
+                startSimulation.setInputs(this.runningInputs);
+            } else {
+                this.timeline.setSnapshotByteLimit(DEFAULT_SNAPSHOT_BYTE_LIMIT);
+                this.timeline.setRestoreChecked(true);
+            }
+        } catch (RuntimeException exception) {
+            start.close();
+
+            throw exception;
         }
     }
 
@@ -398,7 +421,7 @@ public final class ReplayPlayer implements SimulationDriver {
     }
 
     /**
-     * @return the pacer of the playback: its speed and its current tick rate
+     * @return the pacer of the playback: its speed and its current tick rate, at first the game's at the replay's start; once it follows the game's clock ({@link SimulationPacer#setGameClock}) a restart moves it to the new game's
      */
     public @NotNull SimulationPacer getPacer() {
         return this.pacer;
@@ -668,8 +691,9 @@ public final class ReplayPlayer implements SimulationDriver {
      * seek that still runs ends.
      *
      * @param tick the tick, limited to the replay's start tick and to its end tick if known
-     * @throws IOException                   if a snapshot does not restore, the game is then in a partly restored state; or if the replay's
-     *                                       start does not fit the new game of a restart or that game starts at another tick than the replay
+     * @throws IOException                   if a snapshot does not restore or the restored game does not reach its state hash, the game is then
+     *                                       in a partly restored state; or if the replay's start does not fit the new game of a restart or that
+     *                                       game starts at another tick than the replay
      * @throws UnsupportedOperationException if the tick lies before the playback's tick and the playback runs forward only
      */
     public void seek(int tick) throws IOException {
@@ -691,8 +715,9 @@ public final class ReplayPlayer implements SimulationDriver {
      * every tick the seek runs; the simulation's effect journal presents neither the restart nor those ticks.
      *
      * @param tick the tick, limited to the replay's start tick and to its end tick if known
-     * @throws IOException                   if a snapshot does not restore, the game is then in a partly restored state; or if the replay's
-     *                                       start does not fit the new game of a restart or that game starts at another tick than the replay
+     * @throws IOException                   if a snapshot does not restore or the restored game does not reach its state hash, the game is then
+     *                                       in a partly restored state; or if the replay's start does not fit the new game of a restart or that
+     *                                       game starts at another tick than the replay
      * @throws UnsupportedOperationException if the tick lies before the playback's tick and the playback runs forward only
      */
     public void requestSeek(int tick) throws IOException {
@@ -751,8 +776,10 @@ public final class ReplayPlayer implements SimulationDriver {
 
     /**
      * Restarts the playback of a game that cannot snapshot on a new game at the replay's start: binds the new start's simulation to the player's
-     * inputs, gives its effect journal the switch of the previous one, forgets the course of the previous game if the seek back drops the held
-     * ticks ({@link SeekBackMode#DROP_HELD_TICKS}), lets the listeners hear the restart and then drops the effects queued in the new journal.
+     * inputs, gives its effect journal the switch of the previous one, moves the pacer that follows the previous game's clock to the new game's
+     * ({@link SimulationPacer#setGameClock}), forgets the course of the previous game if the seek back drops the held ticks
+     * ({@link SeekBackMode#DROP_HELD_TICKS}), lets the listeners hear the restart, closes the previous start and then drops the effects queued
+     * in the new journal. A new start the player rejects is closed, and the playback stays on the previous one.
      */
     private void restart(int target) throws IOException {
         ReplayStart.Factory factory = this.starts;
@@ -763,32 +790,66 @@ public final class ReplayPlayer implements SimulationDriver {
 
         ReplayStart start = factory.create();
         Simulation restarted = start.getSimulation();
-        int firstTick = restarted.getGame().getClock().getTick();
 
-        if (firstTick != this.startTick) {
-            throw Exceptions.newIOException("The restarted game starts at tick {0}, not at the replay's start tick {1}.", firstTick, this.startTick);
+        try {
+            int firstTick = restarted.getGame().getClock().getTick();
+
+            if (firstTick != this.startTick) {
+                throw Exceptions.newIOException("The restarted game starts at tick {0}, not at the replay's start tick {1}.", firstTick,
+                                                this.startTick);
+            }
+
+            restarted.setInputs(this.runningInputs);
+        } catch (IOException | RuntimeException exception) {
+            start.close();
+
+            throw exception;
         }
 
-        restarted.setInputs(this.runningInputs);
         restarted.getEffects().setPresenting(this.simulation.getEffects().isPresenting());
 
+        ReplayStart previousStart = this.start;
         Game previousGame = this.simulation.getGame();
 
+        this.start      = start;
         this.simulation = restarted;
         this.inputs     = start.getInputs();
         this.end        = start.getEnd();
         this.running    = start.getInputs();
+
+        if (this.pacer.getGameClock() == previousGame.getClock()) {
+            this.pacer.setGameClock(restarted.getGame().getClock());
+        }
 
         if (this.seekBackMode == SeekBackMode.DROP_HELD_TICKS) {
             this.presentTick = this.startTick;
             this.heldTicks.clear();
         }
 
-        for (int index = 0; index < this.listeners.size(); index++) {
-            this.listeners.get(index).onRestarted(this, previousGame);
+        try {
+            for (int index = 0; index < this.listeners.size(); index++) {
+                this.listeners.get(index).onRestarted(this, previousGame);
+            }
+        } finally {
+            previousStart.close();
         }
 
         restarted.getEffects().dropQueued();
+    }
+
+    /**
+     * Closes the playback's current start ({@link ReplayStart#close()}), so that its game releases what it holds outside the simulation. The
+     * owner runs the player no more afterwards; a second close does nothing.
+     */
+    @Override
+    public void close() {
+        if (this.closed) {
+            return;
+        }
+
+        this.closed = true;
+
+        this.start.close();
     }
 
     /**
@@ -867,7 +928,7 @@ public final class ReplayPlayer implements SimulationDriver {
 
         if (current != null) {
             current.advance(tickInputs);
-            this.simulation.confirm(current.getPresentTick());
+            this.simulation.confirmEffects(current.getPresentTick());
 
             return;
         }

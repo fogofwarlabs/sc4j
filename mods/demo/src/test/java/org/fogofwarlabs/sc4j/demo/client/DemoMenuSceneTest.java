@@ -29,7 +29,7 @@ final class DemoMenuSceneTest {
      * The ticks of the shown outcome and their game time at normal speed.
      */
     private static final int OUTCOME_TICKS = 5667;
-    private static final @NotNull String OUTCOME_TIME = "Game time 3:58";
+    private static final @NotNull String OUTCOME_TIME = "Game time 4:43";
 
     private static <S extends ClientScene> @NotNull S show(@NotNull DemoClientScenario scenario, @NotNull S scene) throws IOException {
         scenario.getClient().getScenes().replace(scene);

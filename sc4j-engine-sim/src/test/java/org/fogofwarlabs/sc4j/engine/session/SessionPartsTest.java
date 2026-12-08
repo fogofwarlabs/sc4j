@@ -30,7 +30,7 @@ final class SessionPartsTest {
     private static final int LATENCY_TURNS = 3;
 
     private static final int DEPARTURE_TICK = 9;
-    private static final int LEAVE_REASON = 7;
+    private static final @NotNull DepartureReason LEAVE_REASON = DepartureReason.of(7);
 
     private final @NotNull LockstepPeer local;
     private final @NotNull LockstepPeer remote;

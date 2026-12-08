@@ -100,7 +100,8 @@ def modJar = tasks.named('jar') {
     from('THIRD-PARTY.md')
 }
 
-// The tests of the demo boot the built jar (org.fogofwarlabs.sc4j.demo.DemoModTest).
+// The tests of the demo boot the built jar (org.fogofwarlabs.sc4j.demo.DemoModTest). The script test (DemoScriptTest) loads the script host
+// natives of the engine that the mod plugin stages, which this build has when it has the wasmtime folder (sc4j.wasmtime.dir).
 tasks.withType(Test).configureEach {
     dependsOn modJar
     systemProperty 'sc4j.demo.jar', modJar.get().archiveFile.get().asFile.absolutePath

@@ -2,7 +2,7 @@
 
 [English](api-policy.md) | **한국어**
 
-엔진 API의 범위, 버전이 바뀌는 방식, 호환되는 것을 정합니다. 모드 제작자용 요약: [모드 제작 가이드 16장](mod-guide.ko.md#16-api와-버전).
+엔진 API의 범위, 버전이 바뀌는 방식, 호환되는 것을 정합니다. 모드 제작자용 요약: [모드 제작 가이드 17장](mod-guide.ko.md#17-api와-버전).
 
 ## 1. API란
 
@@ -15,7 +15,7 @@
 | `sc4j-mod-manifest` | 모드 매니페스트 `sc4j-mod.json`, 검증, 타입이 있는 설정(`SettingDefinition<T>`, `SettingKey<T>`, `SettingsSchema`, `SettingValues`)과 엔진 설정, 버전 | `sc4j-mod-manifest/api/sc4j-mod-manifest.api` |
 | `sc4j-engine-core` | 고정소수점 연산, 플레이어와 플레이어 집합, 세션 정체성 | `sc4j-engine-core/api/sc4j-engine-core.api` |
 | `sc4j-engine-asset` | 리소스 모델(그래픽, 오디오, 텍스트), 타입 있는 리소스 제공자(`ResourceType<T>`, `ResourceLoader<T>`, `ResourceProvider`), 표준 데이터 팩 리소스(`PackSource`, `PackManifest`, `PackAssets`) | `sc4j-engine-asset/api/sc4j-engine-asset.api` |
-| `sc4j-engine-sim` | 게임, 유닛과 그 생애 주기, 플레이어 관계와 게임 결과, 엔티티 풀과 열, 상태 해시와 스냅샷, 지형, 맵 격자, 기본 시스템, 콘텐츠 식별자와 id와 레지스트리, 콘텐츠 테이블, 애니메이션 프로그램, 명령, 커맨드, 컴퓨터 플레이어, 트리거, 팩 콘텐츠와 애니메이션 리더, 맵, 락스텝, 리플레이, 저장 | `sc4j-engine-sim/api/sc4j-engine-sim.api` |
+| `sc4j-engine-sim` | 게임, 유닛과 그 생애 주기, 플레이어 관계와 게임 결과, 엔티티 풀과 열, 상태 해시와 스냅샷, 지형, 맵 격자, 기본 시스템, 콘텐츠 식별자와 id와 레지스트리, 콘텐츠 테이블, 애니메이션 프로그램, 명령, 커맨드, 컴퓨터 플레이어, 트리거, 팩 콘텐츠와 애니메이션 리더, 맵, 락스텝, 네트워크 세션, 롤백과 타임라인, 리플레이, 저장 | `sc4j-engine-sim/api/sc4j-engine-sim.api` |
 | `sc4j-net` | 시뮬레이션 없는 네트워크 계층: 데이터그램 링크와 포트, 게임 네트워크 계약, 로컬 네트워크, 방 키 태그, 신뢰 스트림, 페이로드 전송, 방 디렉터리 | `sc4j-net/api/sc4j-net.api` |
 | `sc4j-beaconlink-api` | Beacon.Link 인터페이스(세션, 방, 채널, 오버레이 네트워크와 방 디렉터리)와 커뮤니티 인터페이스 | `sc4j-beaconlink-api/api/sc4j-beaconlink-api.api` |
 | `sc4j-beaconlink-chat` | 채널 채팅 프레젠터와 번역 키로 된 커뮤니티 텍스트, 그 카탈로그 | `sc4j-beaconlink-chat/api/sc4j-beaconlink-chat.api` |
@@ -23,6 +23,7 @@
 | `sc4j-engine-client` | 클라이언트 플랫폼 계약과 헤드리스 플랫폼, 호스트, 씬, 입력, 렌더 API, 투영, 텍스트, UI 툴킷(위젯, 레이어, 테마, 대화 상자 정의), HUD, 커맨드 카드, 콘솔, 커서, 카메라, 월드 뷰, 오디오, 동영상 | `sc4j-engine-client/api/sc4j-engine-client.api` |
 | `sc4j-engine-client-lwjgl` | 데스크톱 클라이언트 플랫폼 `LwjglPlatform`(GLFW, OpenGL, OpenAL, Ogg Vorbis, Windows 부가 기능). 구현은 내부 요소입니다 | `sc4j-engine-client-lwjgl/api/sc4j-engine-client-lwjgl.api` |
 | `sc4j-engine-client-ffmpeg` | FFmpeg 동영상 디코더 `FfmpegVideoDecoder` | `sc4j-engine-client-ffmpeg/api/sc4j-engine-client-ffmpeg.api` |
+| `sc4j-engine-script` | 스크립트 호스트(WebAssembly로 빌드한 QuickJS). wasmtime 바인딩은 내부 요소입니다 | `sc4j-engine-script/api/sc4j-engine-script.api` |
 | `sc4j-engine` | 모드 API(`engine.mod`), 모드 호스트(`engine.mod.host`), 기본 헤드리스 태스크(`engine.mod.task`), 모드 정체성(`engine.mod.identity`), 클라이언트 셸과 저장된 게임 목록(`engine.app`), 엔진 기본 클라이언트와 씬(`engine.app.scene`), 위젯 없는 로비 부품(`engine.app.lobby`) | `sc4j-engine/api/sc4j-engine.api` |
 | `sc4j-catalog` | 공개된 정보: GitHub 릴리즈, 릴리즈 버전, 새 릴리즈 확인, 모드 목록 | `sc4j-catalog/api/sc4j-catalog.api` |
 | `sc4j-translate` | `ModContext.getIssuer()`의 번역 계약: 번역기, 요청, 맥락과 용어집 항목, 번역, 상태, 우선순위 | `sc4j-translate/api/sc4j-translate.api` |
@@ -46,6 +47,7 @@ API 요소의 Javadoc은 계약의 일부입니다. 모든 API 요소에 Javadoc
 | `org.fogofwarlabs.sc4j.engine.client.lwjgl.glfw` | GLFW 호스트, 창, 입력, 커서, 감마 제어, Windows 입력기. 모드는 `engine.client.host` 인터페이스(`ClientPlatform.createHost()`, `HostWindow`, `WindowInput`)와 값 타입을 씁니다 |
 | `org.fogofwarlabs.sc4j.engine.client.lwjgl.stb` | Ogg Vorbis 디코더. 모드는 `ClientPlatform.getSoundDecoder()`를 씁니다 |
 | `org.fogofwarlabs.sc4j.engine.client.lwjgl.windows` | Windows 부가 기능. 모드는 `PlatformExtras.findTickClock()`과 `PlatformExtras.findPointerSpeed()`를 씁니다 |
+| `org.fogofwarlabs.sc4j.engine.script.wasmtime` | Java FFM API로 만든 wasmtime 바인딩. 모드는 `engine.script`의 스크립트 호스트를 씁니다 |
 
 package-info의 애너테이션은 그 패키지(하위 패키지 제외)에, 클래스의 애너테이션은 그 중첩 클래스에 적용됩니다. `apiDump`와 `apiCheck`는 컴파일된 클래스에서 이를 읽으므로, 붙이거나 떼면 목록, 이 표, package-info가 한 커밋에서 바뀝니다. 빌드는 모드가 내부 요소를 쓰는 것을 막지 않습니다.
 
@@ -82,6 +84,8 @@ SC4J 버전은 0.x입니다(엔진 API 버전 `0.MINOR`). 0.x에서는 안정성
 
 시뮬레이션 결과가 바뀌면 API가 그대로여도 락스텝 게임과 리플레이가 깨지므로 적어도 minor 버전을 올립니다. 세션 정체성(`SessionIdentity`, 모드 실행은 `ModIdentity`)에는 엔진 API 버전이 들어 있어, 엔진 버전이 다른 피어는 로비와 방에서 서로를 거부합니다. 엔진 리플레이(`.sc4r`, 매직 `SC4R`)와 저장 게임(매직 `SC4S`)은 같은 정체성에서만 불러옵니다: 엔진 API 버전, 모드 id, 모드 버전, 내용. 리플레이와 저장 게임은 엔진 버전 사이에 호환되지 않습니다.
 
+스크립트 호스트(`sc4j-engine-script`)는 시뮬레이션의 일부입니다. 스크립트 머신의 단계, 연료, 메모리, 상태 해시는 QuickJS 빌드(`quickjs.wasm`과 `quickjs-debug.wasm`: QuickJS 소스, `quickjs-ng.patch`, `sc4j-host.c`, wasi-sdk 버전, 컴파일러와 링커 옵션)와 wasmtime 버전(50.0.3)에 달려 있으며, wasmtime 버전은 고정되어 계약에 속합니다. 둘 중 하나가 바뀌면 적어도 minor 버전을 올립니다.
+
 ## 5. 와이어 형식과 파일 형식
 
 형식마다 자기 버전이 있습니다. 1.0 전에는 모든 번호가 1이고 형식은 번호를 바꾸지 않고 바뀔 수 있으며, 예전 구조는 읽지도 옮기지도 않습니다. 번호가 다른 양 끝은 서로를 거부하고, 읽는 쪽은 번호가 다른 파일을 거부합니다.
@@ -91,6 +95,7 @@ SC4J 버전은 0.x입니다(엔진 API 버전 `0.MINOR`). 0.x에서는 안정성
 | 데이터그램 위의 락스텝 전송: 턴, 재전송, 이탈, 탈락 합의 | 1 | `DatagramLockstepTransport.PROTOCOL_VERSION`(`sc4j-engine-net`) |
 | LAN 방 디렉터리 | 1 | `LanRoomDirectory.PROTOCOL_VERSION`(`sc4j-net`) |
 | 네트워크 로비, 게임 데이터그램의 방 키 | 1 | `JoinCheck.PROTOCOL_VERSION`(`sc4j-engine-net`, 와이어 형식은 `LobbyHost`, 태그는 `AuthenticatedDatagramLink`) |
+| 게임 메시지(메시지와 나가기 레코드, 채널)와 시작 장벽 보고(채널 1, 단계 이름) | 1 | `JoinCheck.PROTOCOL_VERSION`을 함께 씀(`sc4j-engine-net`, 와이어 형식은 `PeerMessages`와 `StartBarrier`) |
 | Beacon.Link 프로토콜: 엔벨로프, 메시지, 레코드, 채널 신호와 데이터그램 | 1 | `Envelope.PROTOCOL_VERSION`(`sc4j-beaconlink-protocol`, [프로토콜 참조](beaconlink/protocol.ko.md)) |
 | Beacon.Link 파일: 노드 목록, 학습한 피어, 키 파일, 계정, 친구와 무시한 플레이어 | 1 | `NodeListFile.FORMAT`, `PeerStore.FORMAT`, `IdentityKeyFileUtils.VERSION`, `AccountStore`, `PlayerListStore.FORMAT`([프로토콜 참조, "파일"](beaconlink/protocol.ko.md#파일)) |
 | Beacon.Link 계정 백업(`.sc4jaccount`) | 1 | `AccountBackup.VERSION`(`sc4j-beaconlink-peer`) |

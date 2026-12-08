@@ -67,7 +67,7 @@ final class SessionFactoryTest {
 
         GameSession localSession = SessionFactory.createLocal(driver, commands, player, local);
         GameSession replay = SessionFactory.createReplay(driver, commands);
-        GameSession network = SessionFactory.createNetwork(driver, commands, null, outgoing);
+        GameSession network = SessionFactory.createNetwork(driver, commands, null, outgoing, null);
 
         Assertions.assertEquals(GameSession.Kind.LOCAL, localSession.getKind());
         Assertions.assertSame(local, localSession.getCommandSink());
@@ -75,7 +75,7 @@ final class SessionFactoryTest {
         Assertions.assertEquals(GameSession.Kind.REPLAY, replay.getKind());
         Assertions.assertNull(replay.getCommandSink());
         Assertions.assertEquals(GameSession.Kind.NETWORK, network.getKind());
-        Assertions.assertNull(network.getNetworkSession(), "the game's own network runs without an engine network session");
+        Assertions.assertNull(network.getNetworkStatus(), "the game's own network runs without a status");
         Assertions.assertSame(outgoing, network.getCommandSink());
         Assertions.assertSame(driver.getSimulation(), replay.getSimulation());
         Assertions.assertSame(game, network.getGame());

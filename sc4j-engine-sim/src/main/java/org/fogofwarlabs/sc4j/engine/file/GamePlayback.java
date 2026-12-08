@@ -84,7 +84,9 @@ public interface GamePlayback {
      * ({@link Simulation}), adds its tick listeners ({@link Simulation#addTickListener}), which then hear the setup ticks too
      * ({@link TickListener#onSetupTick}), runs its setup ticks on it ({@link Simulation#setupTick()}) and returns it with its own inputs and end;
      * inputs that compare checkpoints implement {@link PlaybackInputs} ({@link ReplayPlayer#getMismatchCount()}). A listener added to the
-     * returned simulation hears none of the start's setup ticks.
+     * returned simulation hears none of the start's setup ticks. A game that holds resources outside the simulation, such as an open stream of
+     * its inputs, returns a start with the action that releases them ({@link ReplayStart#close()}); the player closes each start it no longer
+     * runs.
      *
      * @param games creates the game from its setup
      * @return the created start
@@ -102,7 +104,8 @@ public interface GamePlayback {
     /**
      * Creates the player of the replay: the driver that the engine's replay task and replay scene run, over the start of a new game
      * ({@link #createStart}). A seeking player creates another start for every seek back of a game that cannot snapshot; a forward-only player
-     * ({@link ReplayPlayer#FORWARD_ONLY}), which the replay task asks for, runs the simulation directly and records every tick.
+     * ({@link ReplayPlayer#FORWARD_ONLY}), which the replay task asks for, runs the simulation directly and records every tick. The caller
+     * closes the player when the playback ends ({@link ReplayPlayer#close()}).
      * <p>
      * The default creates a player whose pause runs no tick ({@link ReplayPlayer.PauseMode#NO_TICKS}). A playback whose inputs act while paused
      * creates the player with its own pause mode and the interval it is asked for

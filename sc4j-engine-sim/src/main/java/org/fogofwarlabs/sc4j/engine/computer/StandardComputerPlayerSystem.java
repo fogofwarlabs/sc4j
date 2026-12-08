@@ -27,7 +27,9 @@ import java.util.List;
  * at that interval without counting ticks themselves.
  * <p>
  * The state hash mixes every controller that is a {@link StateHashContributor}, and the state snapshot holds every controller that is a
- * {@link SnapshotContributor} (a controller with state between ticks is both), in the order the controllers run.
+ * {@link SnapshotContributor} (a controller with state between ticks is both), in the order the controllers run. A controller that cannot
+ * write its state in the game ({@link SnapshotContributor#canSnapshot()}) or mixes state into the hash without writing it makes the system
+ * unable to as well.
  * <p>
  * Determinism contract: the controllers run in ascending slot index order; the system draws no random value itself and allocates nothing
  * per tick.
@@ -153,6 +155,23 @@ public final class StandardComputerPlayerSystem implements ComputerPlayerSystem,
                 contributor.contributeStateHash(hash);
             }
         }
+    }
+
+    /**
+     * Tests whether this part can write and read its state in its game: every controller that is a {@link SnapshotContributor} can, and every
+     * controller that is a {@link StateHashContributor} is a {@link SnapshotContributor} too.
+     *
+     * @return {@code true} if this part can write and read its state, {@code false} otherwise
+     */
+    @Override
+    public boolean canSnapshot() {
+        for (ComputerController controller : this.controllers) {
+            if (!SnapshotContributor.isSnapshotReady(controller)) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**

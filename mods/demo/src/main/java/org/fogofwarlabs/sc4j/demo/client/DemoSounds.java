@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.engine.client.audio.*;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceKey;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceTypes;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 import java.util.LinkedHashMap;
@@ -92,12 +93,16 @@ public final class DemoSounds implements AutoCloseable {
      * Plays a notification sound.
      *
      * @param id the sound's pack id, one of the constants of this class
-     * @return {@code true} if the sound started, {@code false} if no channel took it or the id names no notification
+     * @return the playing sound, or {@code null} if no channel took it or the id names no notification
      */
-    public boolean play(@NotNull String id) {
+    public @Nullable PlayingSound play(@NotNull String id) {
         AudioBuffer buffer = this.buffers.get(id);
 
-        return buffer != null && this.channels.play(this.cue, buffer, false, id.equals(HOVER) ? HOVER_GAIN : GAIN, CENTER) != null;
+        if (buffer == null) {
+            return null;
+        }
+
+        return this.channels.play(this.cue, buffer, false, id.equals(HOVER) ? HOVER_GAIN : GAIN, CENTER);
     }
 
     /**

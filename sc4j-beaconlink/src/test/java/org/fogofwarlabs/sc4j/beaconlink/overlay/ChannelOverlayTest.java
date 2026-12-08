@@ -7,6 +7,7 @@ import org.fogofwarlabs.sc4j.beaconlink.peer.PeerSocket;
 import org.fogofwarlabs.sc4j.beaconlink.test.client.ClientScenario;
 import org.fogofwarlabs.sc4j.beaconlink.test.nat.LoopbackNat;
 import org.fogofwarlabs.sc4j.beaconlink.test.nat.NatType;
+import org.fogofwarlabs.sc4j.engine.lockstep.DepartureReason;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer;
 import org.fogofwarlabs.sc4j.engine.lockstep.PeerDeparture;
 import org.fogofwarlabs.sc4j.engine.lockstep.PeerTurn;
@@ -53,7 +54,7 @@ final class ChannelOverlayTest {
     private static final int TURNS_IN_TRANSIT = 2;
     private static final int TURNS_BEFORE_OUTAGE = 10;
     private static final int TURNS_PLAYED_ON = 10;
-    private static final int LEAVE_REASON = 3;
+    private static final @NotNull DepartureReason LEAVE_REASON = DepartureReason.of(3);
     /**
      * The timing of the game's transport: its drop time lies far beyond the outage, so only the overlay's new channels keep the game going.
      */

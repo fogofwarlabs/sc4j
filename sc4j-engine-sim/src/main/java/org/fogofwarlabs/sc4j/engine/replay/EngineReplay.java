@@ -72,7 +72,7 @@ public final class EngineReplay implements GamePlayback {
     }
 
     /**
-     * @return the state the recording started from, or {@code null} for a recording from the first tick
+     * @return the state the recording started from without the local section, or {@code null} for a recording from the first tick
      */
     public @Nullable StateSnapshot getStartSnapshot() {
         return this.startSnapshot;
@@ -128,8 +128,8 @@ public final class EngineReplay implements GamePlayback {
      * Brings a game created from {@link #createSetup()}, before its first tick, to the replay's start, such as the state a recording of a resumed
      * game started from.
      * <p>
-     * Restores the start snapshot into the game if the replay has one ({@link StateSnapshot#restore}); a replay from the first tick leaves the
-     * game as it is.
+     * Restores the shared state of the start snapshot into the game if the replay has one ({@link StateSnapshot#restoreShared}), the game
+     * keeping its own local state; a replay from the first tick leaves the game as it is.
      *
      * @param game the game
      * @throws IllegalStateException if the game ran a tick already
@@ -146,7 +146,7 @@ public final class EngineReplay implements GamePlayback {
         StateSnapshot start = this.startSnapshot;
 
         if (start != null) {
-            start.restore(game);
+            start.restoreShared(game);
         }
     }
 

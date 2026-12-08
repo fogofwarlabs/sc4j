@@ -9,26 +9,26 @@ final class OneTickOwedTime implements OwedTimePolicy {
     /**
      * Limits the owed time once an update added the elapsed time, before any tick of the update runs.
      *
-     * @param owedMilliseconds the owed time with the elapsed time added, at least {@code 0}
-     * @param tickMilliseconds the current tick duration
+     * @param owedMicroseconds the owed time with the elapsed time added in microseconds, at least {@code 0}
+     * @param tickMicroseconds the time the next tick uses in microseconds
      * @return the owed time unchanged
      */
     @Override
-    public long limitBeforeTicks(long owedMilliseconds, long tickMilliseconds) {
-        return owedMilliseconds;
+    public long limitBeforeTicks(long owedMicroseconds, long tickMicroseconds) {
+        return owedMicroseconds;
     }
 
     /**
      * Limits the owed time an update leaves after its ticks, and the owed time kept when the tick duration changes.
      *
-     * @param owedMilliseconds the owed time left, at least {@code 0}
-     * @param tickMilliseconds the current tick duration
+     * @param owedMicroseconds the owed time left in microseconds, at least {@code 0}
+     * @param tickMicroseconds the time the next tick uses in microseconds
      * @param stopped          whether a tick could not run and stopped the update
      * @return the owed time, at most one tick duration
      */
     @Override
-    public long limitAfterTicks(long owedMilliseconds, long tickMilliseconds, boolean stopped) {
-        return Math.min(owedMilliseconds, tickMilliseconds);
+    public long limitAfterTicks(long owedMicroseconds, long tickMicroseconds, boolean stopped) {
+        return Math.min(owedMicroseconds, tickMicroseconds);
     }
 
 

@@ -1,10 +1,20 @@
 package org.fogofwarlabs.sc4j.engine.lockstep;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.log.LogLevel;
+import org.fogofwarlabs.sc4j.base.log.LogSink;
+import org.fogofwarlabs.sc4j.base.log.Logging;
 import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
+import org.fogofwarlabs.sc4j.engine.command.CommandSink;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
+import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.session.DepartureCommandType;
+import org.fogofwarlabs.sc4j.engine.session.SessionInputsWrapper;
+import org.fogofwarlabs.sc4j.engine.session.SessionRoster;
+import org.fogofwarlabs.sc4j.engine.session.TickInputTransport;
+import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
+import org.fogofwarlabs.sc4j.engine.simulation.TickInputs;
 import org.fogofwarlabs.sc4j.engine.simulation.TickRecorder;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -14,14 +24,16 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.function.LongSupplier;
 
 /**
  * Tests the engine lockstep session over the in-memory transport: two engine peers playing the skirmish game run the same commands at the same
  * tick and reach the same state hash every tick, a peer waits at the all-turns barrier, a peer whose game differs is reported as a
- * desync by every participant, and a peer that leaves is reported at the same tick by every other participant, whose recorder keeps the
- * departure as a session command.
+ * desync by every participant, and a peer that leaves is reported at the same tick by every other participant, logged at INFO, whose recorder
+ * keeps the departure as a session command. Sessions on simulations the test created, with a wrapper around the session's inputs, reach the
+ * state hashes of unwrapped inputs, and a wrapper that does not hand a tick's inputs over is refused.
  */
 final class LockstepSessionTest {
     private static final int FRAME_COUNT = 1500;
@@ -31,7 +43,7 @@ final class LockstepSessionTest {
     private static final int THIRD_ORDER_TICK = 900;
 
     private static final int LEAVE_TICK = 700;
-    private static final int LEAVE_REASON = 7;
+    private static final @NotNull DepartureReason LEAVE_REASON = DepartureReason.of(7);
     // The departure comes with the leaver's last turns in transit, at the turn step that runs after them.
     private static final int DEPARTURE_TICK = LEAVE_TICK + LockstepGameScenario.LATENCY_TURNS * LockstepGameScenario.TICKS_PER_TURN;
 
@@ -58,6 +70,41 @@ final class LockstepSessionTest {
             Assertions.assertSame(DepartureCommandType.INSTANCE, type);
 
             this.lines.add(tick + " " + player + " " + command);
+        }
+    }
+
+    /**
+     * Keeps the INFO lines written while it is attached to the logging.
+     */
+    private static final class InfoLines implements LogSink, AutoCloseable {
+        private static @NotNull InfoLines attach() {
+            InfoLines lines = new InfoLines();
+
+            Logging.addSink(lines);
+
+            return lines;
+        }
+
+        private final @NotNull List<@NotNull String> lines;
+
+        private InfoLines() {
+            this.lines = new ArrayList<>();
+        }
+
+        @Override
+        public void write(@NotNull LogLevel level, @NotNull String line) {
+            if (level == LogLevel.INFO) {
+                this.lines.add(line);
+            }
+        }
+
+        private boolean contains(@NotNull String message) {
+            return this.lines.stream().anyMatch(line -> line.endsWith(message));
+        }
+
+        @Override
+        public void close() {
+            Logging.removeSink(this);
         }
     }
 
@@ -142,8 +189,14 @@ final class LockstepSessionTest {
 
         machines.get(0).setRecorder(recorded);
         machines.get(1).setLeave(LEAVE_TICK, LEAVE_REASON);
-        LockstepGameScenario.run(machines, FRAME_COUNT, () -> {
-        });
+
+        try (InfoLines lines = InfoLines.attach()) {
+            LockstepGameScenario.run(machines, FRAME_COUNT, () -> {
+            });
+
+            Assertions.assertTrue(lines.contains("LOCKSTEP: Peer 1 LEFT (" + LEAVE_REASON + ") at tick " + DEPARTURE_TICK + "."),
+                                  "the departure is logged at INFO");
+        }
 
         Assertions.assertEquals(machines.get(0).getTickHashes(), machines.get(2).getTickHashes());
         Assertions.assertEquals(LEAVE_TICK, machines.get(1).getTickHashes().size());
@@ -153,6 +206,64 @@ final class LockstepSessionTest {
         Assertions.assertEquals(3, machines.get(0).getExecuted());
         Assertions.assertEquals(List.of(DEPARTURE_TICK + " " + leaver + " LEFT (" + LEAVE_REASON + ")"), recorded.lines,
                                 "the recorder keeps the departure as a session command with the leaver's player");
+    }
+
+    @Test
+    void wrapped_inputs_reach_the_state_hashes_of_unwrapped_inputs() throws IOException {
+        int[] handOvers = {0};
+        SessionInputsWrapper counting = sessionInputs -> new TickInputs() {
+            @Override
+            public void prepare(@NotNull Game game, int tick) {
+                sessionInputs.prepare(game, tick);
+            }
+
+            @Override
+            public void submitInputs(@NotNull Game game, int tick, @NotNull CommandSink sink) {
+                sessionInputs.submitInputs(game, tick, sink);
+                handOvers[0]++;
+            }
+        };
+        List<LockstepGameScenario.Machine> direct = this.createMachines(LockstepGameScenario.SEED, LockstepGameScenario.SEED);
+        LockstepPeer first = new LockstepPeer(0);
+        LockstepPeer second = new LockstepPeer(1);
+        InMemoryLockstepNetwork network = new InMemoryLockstepNetwork(List.of(first, second));
+        List<LockstepGameScenario.Machine> wrapped = List.of(this.createWrappedMachine(first, network.getTransport(first), counting, PATROL_TICK),
+                                                             this.createWrappedMachine(second, network.getTransport(second), counting, MOVE_TICK));
+
+        LockstepGameScenario.run(direct, FRAME_COUNT, () -> {
+        });
+        LockstepGameScenario.run(wrapped, FRAME_COUNT, () -> {
+        });
+
+        Assertions.assertEquals(direct.get(0).getTickHashes(), wrapped.get(0).getTickHashes());
+        Assertions.assertEquals(wrapped.get(0).getTickHashes(), wrapped.get(1).getTickHashes());
+        Assertions.assertEquals(2, wrapped.get(0).getExecuted());
+        Assertions.assertTrue(handOvers[0] >= 2 * FRAME_COUNT, "every tick hands its inputs over through the wrapper");
+    }
+
+    @Test
+    void a_wrapper_that_does_not_hand_the_inputs_over_is_refused() throws IOException {
+        LockstepPeer peer = new LockstepPeer(0);
+        InMemoryLockstepNetwork network = new InMemoryLockstepNetwork(List.of(peer));
+        SessionInputsWrapper withholding = sessionInputs -> new TickInputs() {
+            @Override
+            public void prepare(@NotNull Game game, int tick) {
+                sessionInputs.prepare(game, tick);
+            }
+
+            @Override
+            public void submitInputs(@NotNull Game game, int tick, @NotNull CommandSink sink) {
+                // The session's inputs stay behind.
+            }
+        };
+        LockstepGameScenario.Machine machine = this.createWrappedMachine(peer, network.getTransport(peer), withholding, PATROL_TICK);
+        IllegalStateException refused = Assertions.assertThrows(IllegalStateException.class, () -> {
+            for (int round = 0; round < FRAME_COUNT; round++) {
+                machine.step();
+            }
+        });
+
+        Assertions.assertTrue(refused.getMessage().contains("were not handed over"), refused.getMessage());
     }
 
     private int findFirstCommandId() {
@@ -175,5 +286,21 @@ final class LockstepSessionTest {
         // Both peers play the scout's player, each machine's session with its own game's player object.
         return List.of(this.scenario.createMachine(first, network.getTransport(first), firstSeed, PATROL_TICK),
                        this.scenario.createMachine(second, network.getTransport(second), secondSeed, MOVE_TICK));
+    }
+
+    /**
+     * Creates a machine whose session runs on a simulation created before it, with the wrapper around the session's inputs.
+     */
+    private @NotNull LockstepGameScenario.Machine createWrappedMachine(@NotNull LockstepPeer peer, @NotNull TickInputTransport transport,
+                                                                       @NotNull SessionInputsWrapper wrapper, int orderTick) throws IOException {
+        Simulation simulation = new Simulation(this.scenario.createGame(this.scenario.createSetup(LockstepGameScenario.SEED)));
+        Game game = simulation.getGame();
+        List<LockstepPeer> peers = transport.getPeers();
+        SessionRoster roster = SessionRoster.of(peers, Collections.nCopies(peers.size(), this.scenario.getScoutPlayer(game)), peer);
+        TurnSchedule schedule = new TurnSchedule(LockstepGameScenario.TICKS_PER_TURN, LockstepGameScenario.LATENCY_TURNS);
+
+        return this.scenario.createMachine(game, listener -> new LockstepSession(simulation, wrapper, transport, this.scenario.getCommands(), roster,
+                                                                                 schedule, null, listener),
+                                           orderTick);
     }
 }

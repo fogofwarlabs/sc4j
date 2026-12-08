@@ -20,6 +20,10 @@ import java.util.Set;
  *     <li>In a tick-stamped game ({@link #tickStamped}) every machine chooses its own delay and mode within the rules; nothing is agreed
  *     during the game.</li>
  * </ul>
+ * The rules name the engine's sessions. A game whose network game creates a session of its own
+ * ({@code org.fogofwarlabs.sc4j.engine.net.game.NetworkGameFactory}) runs it under rules of the kind closest to it and reads its own
+ * parameters from the room's game options.
+ * <p>
  * Rules are immutable.
  */
 public final class SessionRules {

@@ -32,9 +32,10 @@ import java.util.List;
  * Plays a replay back: the engine default replay scene. The replay's game runs in a replay session without local player (every unit shown),
  * driven by the {@link ReplayPlayer} the replay creates ({@link GamePlayback#createPlayer}), which keeps a state snapshot every
  * {@value #SNAPSHOT_INTERVAL} ticks for the seeks back, or restarts a game that cannot snapshot: the scene then shows the new game from the next
- * update on. A seek runs over the next updates ({@link ReplayPlayer#requestSeek}), so the scene keeps drawing its frames while a long seek runs.
- * The console's queue region holds the engine {@link ReplayPanel}; the status line names the checkpoints the playback missed. Slash commands: the
- * session commands and {@code /seek} (a game time).
+ * update on. The playback runs at the replayed game's current tick rate times its speed. A seek runs over the next updates
+ * ({@link ReplayPlayer#requestSeek}), so the scene keeps drawing its frames while a long seek runs. The console's queue region holds the engine
+ * {@link ReplayPanel}; the status line names the checkpoints the playback missed. Slash commands: the session commands and {@code /seek} (a game
+ * time).
  */
 public final class StandardReplayScene extends SessionScene implements ReplayPanel.Viewer, ReplayPlayer.Listener {
     /**
@@ -95,7 +96,8 @@ public final class StandardReplayScene extends SessionScene implements ReplayPan
      * Opens the scene: loads what it shows. Called each time a switcher switches to the scene or covers a scene with it, before its next
      * {@link #update}, also while the scene is open: the retained scene that comes back or the current scene switched to again.
      * <p>
-     * Reads the replay, creates its player at the replay's start of a new game in a replay session, and the screen with the replay panel.
+     * Reads the replay, creates its player at the replay's start of a new game in a replay session, and the screen with the replay panel; the
+     * player of an earlier open is closed.
      *
      * @param context the client's shared services
      * @throws IOException if the replay cannot be read, the mod has no map of it or its start does not restore
@@ -112,11 +114,36 @@ public final class StandardReplayScene extends SessionScene implements ReplayPan
             throw Exceptions.newIOException(exception, "The replay {0} is of a map the mod does not have.", this.file);
         }
 
+        ReplayPlayer previous = this.player;
+
         this.player = playing;
+
+        if (previous != null) {
+            previous.close();
+        }
 
         playing.addListener(this);
         this.showGame(playing, false);
         this.addMessage(standard.getTexts().format(AppText.REPLAY_OF, read.getSetup().getMap().getName()));
+    }
+
+    /**
+     * Closes the scene: releases what it holds. A switcher closes a scene it opened when the scene is left or the switcher closes, and the
+     * retained scene ({@link org.fogofwarlabs.sc4j.engine.client.scene.SceneSwitcher#setRetainedScene}) only when the switcher closes,
+     * also if it never opened it. It closes no other scene it never opened, such as a requested scene it never switched to or a scene that
+     * failed to open.
+     * <p>
+     * Releases the screen, the world and the game menu, then closes the replay's player ({@link ReplayPlayer#close()}).
+     */
+    @Override
+    public void close() {
+        super.close();
+
+        ReplayPlayer current = this.player;
+
+        if (current != null) {
+            current.close();
+        }
     }
 
     /**
@@ -132,8 +159,8 @@ public final class StandardReplayScene extends SessionScene implements ReplayPan
     }
 
     /**
-     * Shows the playback's game: the players the viewer follows, the screen of its replay session with the replay panel, and the followed
-     * player; a shown game's screen is replaced, keeping the camera.
+     * Shows the playback's game: the players the viewer follows, the pacing at the game's speed, the screen of its replay session with the replay
+     * panel, and the followed player; a shown game's screen is replaced, keeping the camera.
      */
     private void showGame(@NotNull ReplayPlayer playing, boolean replacing) {
         StandardClient standard = this.getStandard();
@@ -145,6 +172,8 @@ public final class StandardReplayScene extends SessionScene implements ReplayPan
         for (PlayerSlot slot : GameFileSummary.findPlayingSlots(game.getSetup().getPlayers())) {
             this.players.add(game.getPlayer(slot.getSlotIndex()));
         }
+
+        playing.getPacer().setGameClock(game.getClock());
 
         if (replacing) {
             this.replaceScreen(session, playing.getPacer(), playing::setPaused);

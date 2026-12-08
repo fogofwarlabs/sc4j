@@ -17,6 +17,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
@@ -38,7 +39,7 @@ final class InputHistory {
     private final @NotNull CommandRegistry<? extends CommandType<?>> commands;
     private final @NotNull InputPrediction prediction;
 
-    private final @NotNull TickInputSlot @NotNull [] slots;
+    private @NotNull TickInputSlot @NotNull [] slots;
 
     private final @NotNull CommandTurn @NotNull [] latestInputs;
     private final int @NotNull [] latestTicks;
@@ -55,7 +56,7 @@ final class InputHistory {
      * @param roster     the participants of the session
      * @param commands   the command types of the game by id, which decode the inputs
      * @param prediction the prediction of the missing remote inputs
-     * @param capacity   the ticks the ring holds, at least the rollback depth and the ticks about to run and to be recorded
+     * @param capacity   the ticks the ring holds, at least the ticks a rollback runs again and the ticks about to run and to be recorded
      */
     InputHistory(@NotNull SessionRoster roster, @NotNull CommandRegistry<? extends CommandType<?>> commands, @NotNull InputPrediction prediction,
                  int capacity) {
@@ -104,6 +105,38 @@ final class InputHistory {
         return this.mispredictionCount;
     }
 
+
+    /**
+     * Grows the ring so that it holds at least a number of ticks; the slots keep their ticks and inputs. A smaller capacity changes nothing.
+     *
+     * @param capacity the ticks the ring holds, at least the ticks a rollback runs again and the ticks about to run and to be recorded
+     */
+    void ensureCapacity(int capacity) {
+        TickInputSlot[] current = this.slots;
+
+        if (capacity <= current.length) {
+            return;
+        }
+
+        TickInputSlot[] grown = new TickInputSlot[capacity];
+        List<TickInputSlot> unused = new ArrayList<>();
+
+        for (TickInputSlot slot : current) {
+            if (slot.getTick() < 0) {
+                unused.add(slot);
+            } else {
+                grown[slot.getTick() % capacity] = slot;
+            }
+        }
+
+        for (int index = 0; index < capacity; index++) {
+            if (grown[index] == null) {
+                grown[index] = unused.isEmpty() ? new TickInputSlot(this.roster) : unused.removeLast();
+            }
+        }
+
+        this.slots = grown;
+    }
 
     /**
      * Returns the slot of a tick the history holds.

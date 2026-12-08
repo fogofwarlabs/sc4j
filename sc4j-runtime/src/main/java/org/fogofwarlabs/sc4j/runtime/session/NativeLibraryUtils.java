@@ -14,10 +14,10 @@ import java.util.Properties;
 
 /**
  * Sets up where the native backends of the engine load their libraries from before the first of them loads: LWJGL (window, OpenGL, OpenAL),
- * JavaCPP (the FFmpeg video decoder and CTranslate2) and llama.cpp. The runtime's distribution holds the libraries in {@code lib/natives}
- * with their list ({@value #LIBRARY_LIST}); the backends' caches go to {@code .cache} of the distribution. Its start script passes the same
- * properties, and so do the Gradle run and test tasks; a run started another way gets them here. A property that is already set keeps its
- * value, so a mod sets none of them.
+ * JavaCPP (the FFmpeg video decoder and CTranslate2), llama.cpp and wasmtime (the script host). The runtime's distribution holds the
+ * libraries in {@code lib/natives} with their list ({@value #LIBRARY_LIST}); the backends' caches go to {@code .cache} of the distribution.
+ * Its start script passes the same properties, and so do the Gradle run and test tasks; a run started another way gets them here. A property
+ * that is already set keeps its value, so a mod sets none of them.
  */
 final class NativeLibraryUtils {
     /**
@@ -31,6 +31,7 @@ final class NativeLibraryUtils {
     private static final @NotNull String JAVACPP_PATHS_FIRST = "org.bytedeco.javacpp.pathsFirst";
     private static final @NotNull String JAVACPP_CACHE_LIBRARIES = "org.bytedeco.javacpp.cacheLibraries";
     private static final @NotNull String LLAMA_LIBRARY_PATH = "org.fogofwarlabs.llama.librarypath";
+    private static final @NotNull String WASMTIME_LIBRARY_PATH = "org.fogofwarlabs.sc4j.wasmtime.librarypath";
 
     private static final @NotNull String LIBRARY_FOLDER = "lib";
     private static final @NotNull String NATIVE_FOLDER = "natives";
@@ -42,10 +43,10 @@ final class NativeLibraryUtils {
     private static final @NotNull String JAVACPP_CACHE_FOLDER = "javacpp";
 
     /**
-     * Sets every native library property that is not set yet: the library paths of LWJGL, JavaCPP and llama.cpp to the native library folder,
-     * the extraction and cache folders of LWJGL and JavaCPP to the runtime's {@code .cache}, and JavaCPP to load the libraries of the folder
-     * first and copy none of them. Nothing is set without a native library folder, for example in a run whose class path holds the
-     * libraries.
+     * Sets every native library property that is not set yet: the library paths of LWJGL, JavaCPP, llama.cpp and wasmtime to the native
+     * library folder, the extraction and cache folders of LWJGL and JavaCPP to the runtime's {@code .cache}, and JavaCPP to load the libraries
+     * of the folder first and copy none of them. Nothing is set without a native library folder, for example in a run whose class path holds
+     * the libraries.
      *
      * @param properties       the system properties to set, normally {@link System#getProperties()}
      * @param runtimeDirectory the runtime's distribution folder, which holds {@code lib/natives} and {@code .cache}
@@ -73,6 +74,7 @@ final class NativeLibraryUtils {
         setDefault(properties, JAVACPP_PATHS_FIRST, Boolean.TRUE.toString());
         setDefault(properties, JAVACPP_CACHE_LIBRARIES, Boolean.FALSE.toString());
         setDefault(properties, LLAMA_LIBRARY_PATH, libraryPath);
+        setDefault(properties, WASMTIME_LIBRARY_PATH, libraryPath);
 
         return folder;
     }

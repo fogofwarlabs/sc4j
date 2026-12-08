@@ -111,7 +111,7 @@ public final class LockstepGameScenario {
         private final @NotNull List<@NotNull Long> tickHashes;
 
         private int leaveTick;
-        private int leaveReason;
+        private @NotNull DepartureReason leaveReason;
         private boolean left;
 
         private final @NotNull CountingRecorder counter;
@@ -130,7 +130,7 @@ public final class LockstepGameScenario {
             this.tickHashes = new ArrayList<>();
 
             this.leaveTick   = -1;
-            this.leaveReason = PeerDeparture.NO_REASON;
+            this.leaveReason = DepartureReason.NONE;
             this.left        = false;
 
             this.counter = new CountingRecorder();
@@ -201,7 +201,7 @@ public final class LockstepGameScenario {
          * @param tick   the tick it does not run any more
          * @param reason the departure reason
          */
-        public void setLeave(int tick, int reason) {
+        public void setLeave(int tick, @NotNull DepartureReason reason) {
             this.leaveTick   = tick;
             this.leaveReason = reason;
         }
@@ -419,6 +419,16 @@ public final class LockstepGameScenario {
     }
 
     /**
+     * Creates the open definition of the skirmish game on the scenario's map, to which a test may add parts of its own before it builds it.
+     *
+     * @return the created {@link GameDefinition.Builder} instance
+     * @throws IOException if the map cannot be read
+     */
+    public @NotNull GameDefinition.Builder createDefinition() throws IOException {
+        return this.scenario.createDefinition(this.readMap(MapTestResources.read(MapTestResources.TWIN_ROCKS)));
+    }
+
+    /**
      * Creates a skirmish {@link Game} instance of a setup with the map's units placed.
      *
      * @param setup the setup
@@ -426,9 +436,7 @@ public final class LockstepGameScenario {
      * @throws IOException if the map cannot be read
      */
     public @NotNull Game createGame(@NotNull GameSetup setup) throws IOException {
-        MapModel map = this.readMap(MapTestResources.read(MapTestResources.TWIN_ROCKS));
-
-        return Game.create(this.scenario.createDefinition(map).build(), setup);
+        return Game.create(this.createDefinition().build(), setup);
     }
 
     private @NotNull MapModel readMap(byte @NotNull [] contents) throws IOException {

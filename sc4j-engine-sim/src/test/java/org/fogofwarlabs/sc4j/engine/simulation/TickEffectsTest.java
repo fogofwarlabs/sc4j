@@ -12,16 +12,24 @@ import java.util.List;
  * Tests the effect journal: an effect plays at the play step, not at its submission, and once even when its tick runs again; an effect a tick
  * that ran again no longer has is cancelled in submit order if it played and never plays otherwise; a confirmed tick's effects are forgotten;
  * a failing effect leaves the queue so that the next play step goes on; an effect of a tick that is not presented never plays, also when
- * the tick runs again presented, and is forgotten without a cancel; and a dropped effect never plays, while the cancels of played ones stay.
+ * the tick runs again presented, and is forgotten without a cancel; a dropped effect never plays, while the cancels of played ones stay; a
+ * confirmed-only effect plays once its tick is confirmed and never if a run again drops it; and a long effect that a run again moves to a later tick within its match window keeps playing, also when the tick is past the frontier,
+ * while an unmatched one is cancelled once the re-simulation passed the frontier and the window.
  */
 final class TickEffectsTest {
     private static final int FIRST_TICK = 10;
     private static final int SECOND_TICK = 11;
+    private static final int THIRD_TICK = 12;
+    private static final int PAST_FRONTIER_TICK = 13;
+    private static final int MATCH_WINDOW = 4;
+    private static final int WINDOW_END_TICK = FIRST_TICK + MATCH_WINDOW;
 
     private static final @NotNull String SOURCE = "unit";
     private static final @NotNull String READY = "ready";
     private static final @NotNull String ATTACKED = "attacked";
     private static final @NotNull String HIT = "hit";
+    private static final @NotNull String OUTCOME = "outcome";
+    private static final @NotNull String MUSIC = "music";
 
     /**
      * Logs when it plays and when it is cancelled.
@@ -46,13 +54,24 @@ final class TickEffectsTest {
         }
     }
 
+    private int frontierTick;
+
+    /**
+     * Ends a run of a tick as the simulation does: the first run of a tick moves the frontier past it.
+     */
+    private void endTick(@NotNull TickEffects effects, int tick) {
+        this.frontierTick = Math.max(this.frontierTick, tick + 1);
+
+        effects.endTick(tick, this.frontierTick);
+    }
+
     @Test
     void submit_should_queue_an_effect_that_plays_at_the_play_step() {
         TickEffects effects = new TickEffects();
         List<String> log = new ArrayList<>();
 
         Assertions.assertTrue(effects.submit(FIRST_TICK, SOURCE, READY, new LoggedEffect(log, "ready")));
-        effects.endTick(FIRST_TICK);
+        this.endTick(effects, FIRST_TICK);
 
         Assertions.assertEquals(List.of(), log, "the submission plays nothing");
         Assertions.assertEquals(1, effects.getQueuedCount());
@@ -69,11 +88,11 @@ final class TickEffectsTest {
         List<String> log = new ArrayList<>();
 
         Assertions.assertTrue(effects.submit(FIRST_TICK, SOURCE, READY, new LoggedEffect(log, "first")));
-        effects.endTick(FIRST_TICK);
+        this.endTick(effects, FIRST_TICK);
         effects.play();
         effects.rollback(FIRST_TICK);
         Assertions.assertFalse(effects.submit(FIRST_TICK, SOURCE, READY, new LoggedEffect(log, "again")));
-        effects.endTick(FIRST_TICK);
+        this.endTick(effects, FIRST_TICK);
         effects.play();
 
         Assertions.assertEquals(List.of("play first"), log);
@@ -87,15 +106,15 @@ final class TickEffectsTest {
         List<String> log = new ArrayList<>();
 
         effects.submit(FIRST_TICK, SOURCE, READY, new LoggedEffect(log, "ready"));
-        effects.endTick(FIRST_TICK);
+        this.endTick(effects, FIRST_TICK);
         effects.submit(SECOND_TICK, SOURCE, ATTACKED, new LoggedEffect(log, "attacked"));
         effects.submit(SECOND_TICK, SOURCE, HIT, new LoggedEffect(log, "hit"));
-        effects.endTick(SECOND_TICK);
+        this.endTick(effects, SECOND_TICK);
         effects.play();
         effects.rollback(FIRST_TICK);
         effects.submit(FIRST_TICK, SOURCE, READY, new LoggedEffect(log, "ready again"));
-        effects.endTick(FIRST_TICK);
-        effects.endTick(SECOND_TICK);
+        this.endTick(effects, FIRST_TICK);
+        this.endTick(effects, SECOND_TICK);
 
         Assertions.assertEquals(List.of("play ready", "play attacked", "play hit"), log, "the cancels wait for the play step");
 
@@ -113,10 +132,10 @@ final class TickEffectsTest {
 
         effects.submit(FIRST_TICK, SOURCE, READY, new LoggedEffect(log, "ready"));
         effects.submit(FIRST_TICK, SOURCE, ATTACKED, new LoggedEffect(log, "attacked"));
-        effects.endTick(FIRST_TICK);
+        this.endTick(effects, FIRST_TICK);
         effects.rollback(FIRST_TICK);
         Assertions.assertFalse(effects.submit(FIRST_TICK, SOURCE, READY, new LoggedEffect(log, "ready again")));
-        effects.endTick(FIRST_TICK);
+        this.endTick(effects, FIRST_TICK);
 
         Assertions.assertEquals(1, effects.play());
         Assertions.assertEquals(List.of("play ready"), log, "the dropped effect neither plays nor is cancelled");
@@ -150,7 +169,7 @@ final class TickEffectsTest {
         Assertions.assertFalse(effects.isPresenting());
         Assertions.assertFalse(effects.submit(FIRST_TICK, SOURCE, READY, new LoggedEffect(log, "muted")));
         Assertions.assertFalse(effects.submit(TickEffects.SETUP_TICK, SOURCE, READY, new LoggedEffect(log, "muted setup")));
-        effects.endTick(FIRST_TICK);
+        this.endTick(effects, FIRST_TICK);
 
         Assertions.assertEquals(0, effects.getQueuedCount());
         Assertions.assertEquals(1, effects.getPendingCount(), "the journal keeps the key while a restore may reach the tick");
@@ -159,7 +178,7 @@ final class TickEffectsTest {
         effects.rollback(FIRST_TICK);
 
         Assertions.assertFalse(effects.submit(FIRST_TICK, SOURCE, READY, new LoggedEffect(log, "again")));
-        effects.endTick(FIRST_TICK);
+        this.endTick(effects, FIRST_TICK);
 
         Assertions.assertEquals(0, effects.play(), "a run again of the tick skips the effect as a duplicate");
         Assertions.assertEquals(List.of(), log);
@@ -172,14 +191,14 @@ final class TickEffectsTest {
         List<String> log = new ArrayList<>();
 
         effects.submit(FIRST_TICK, SOURCE, READY, new LoggedEffect(log, "ready"));
-        effects.endTick(FIRST_TICK);
+        this.endTick(effects, FIRST_TICK);
         effects.play();
         effects.setPresenting(false);
         effects.submit(SECOND_TICK, SOURCE, ATTACKED, new LoggedEffect(log, "attacked"));
-        effects.endTick(SECOND_TICK);
+        this.endTick(effects, SECOND_TICK);
         effects.rollback(FIRST_TICK);
-        effects.endTick(FIRST_TICK);
-        effects.endTick(SECOND_TICK);
+        this.endTick(effects, FIRST_TICK);
+        this.endTick(effects, SECOND_TICK);
 
         Assertions.assertEquals(0, effects.getPendingCount());
         Assertions.assertEquals(0, effects.play());
@@ -194,13 +213,13 @@ final class TickEffectsTest {
         List<String> log = new ArrayList<>();
 
         effects.submit(FIRST_TICK, SOURCE, READY, new LoggedEffect(log, "ready"));
-        effects.endTick(FIRST_TICK);
+        this.endTick(effects, FIRST_TICK);
         effects.play();
         effects.rollback(FIRST_TICK);
-        effects.endTick(FIRST_TICK);
+        this.endTick(effects, FIRST_TICK);
         effects.submit(TickEffects.SETUP_TICK, SOURCE, HIT, new LoggedEffect(log, "setup"));
         effects.submit(SECOND_TICK, SOURCE, ATTACKED, new LoggedEffect(log, "attacked"));
-        effects.endTick(SECOND_TICK);
+        this.endTick(effects, SECOND_TICK);
 
         Assertions.assertEquals(2, effects.dropQueued());
         Assertions.assertEquals(1, effects.getQueuedCount(), "the cancel of the played effect stays queued");
@@ -210,9 +229,9 @@ final class TickEffectsTest {
         effects.rollback(SECOND_TICK);
 
         Assertions.assertFalse(effects.submit(SECOND_TICK, SOURCE, ATTACKED, new LoggedEffect(log, "again")), "the dropped effect keeps its key");
-        effects.endTick(SECOND_TICK);
+        this.endTick(effects, SECOND_TICK);
         effects.rollback(SECOND_TICK);
-        effects.endTick(SECOND_TICK);
+        this.endTick(effects, SECOND_TICK);
 
         Assertions.assertEquals(0, effects.play(), "a run again without the dropped effect forgets it without a cancel");
         Assertions.assertEquals(List.of("play ready", "cancel ready"), log);
@@ -234,5 +253,136 @@ final class TickEffectsTest {
         Assertions.assertEquals(1, effects.getQueuedCount(), "the failed effect left the queue");
         Assertions.assertEquals(1, effects.play());
         Assertions.assertEquals(List.of("play attacked"), log);
+    }
+
+    @Test
+    void confirmed_effect_plays_once_its_tick_is_confirmed() {
+        TickEffects effects = new TickEffects();
+        List<String> log = new ArrayList<>();
+
+        Assertions.assertTrue(effects.submitConfirmed(FIRST_TICK, SOURCE, OUTCOME, new LoggedEffect(log, "outcome")));
+        this.endTick(effects, FIRST_TICK);
+
+        Assertions.assertEquals(0, effects.getQueuedCount());
+        Assertions.assertEquals(0, effects.play(), "an effect of a tick that is not confirmed waits");
+
+        effects.rollback(FIRST_TICK);
+
+        Assertions.assertFalse(effects.submitConfirmed(FIRST_TICK, SOURCE, OUTCOME, new LoggedEffect(log, "again")));
+        this.endTick(effects, FIRST_TICK);
+        effects.confirm(SECOND_TICK);
+
+        Assertions.assertEquals(1, effects.play());
+        Assertions.assertEquals(List.of("play outcome"), log, "the confirmed effect plays once");
+        Assertions.assertEquals(0, effects.play());
+
+        Assertions.assertTrue(effects.submitConfirmed(FIRST_TICK, SOURCE, OUTCOME, new LoggedEffect(log, "late")));
+        Assertions.assertEquals(1, effects.getQueuedCount(), "an effect of a confirmed tick is queued at once");
+    }
+
+    @Test
+    void confirmed_effect_that_a_rerun_drops_never_plays() {
+        TickEffects effects = new TickEffects();
+        List<String> log = new ArrayList<>();
+
+        effects.submitConfirmed(FIRST_TICK, SOURCE, OUTCOME, new LoggedEffect(log, "outcome"));
+        this.endTick(effects, FIRST_TICK);
+        effects.rollback(FIRST_TICK);
+        this.endTick(effects, FIRST_TICK);
+        effects.confirm(SECOND_TICK);
+
+        Assertions.assertEquals(0, effects.play());
+        Assertions.assertEquals(List.of(), log, "the dropped effect neither plays nor is cancelled");
+        Assertions.assertEquals(1, effects.getDroppedCount());
+        Assertions.assertEquals(0, effects.getPendingCount());
+    }
+
+    @Test
+    void moved_long_effect_keeps_playing_within_the_resimulation() {
+        TickEffects effects = new TickEffects();
+        List<String> log = new ArrayList<>();
+
+        effects.submit(FIRST_TICK, SOURCE, MUSIC, new LoggedEffect(log, "music"), MATCH_WINDOW);
+        this.endTick(effects, FIRST_TICK);
+        this.endTick(effects, SECOND_TICK);
+        this.endTick(effects, THIRD_TICK);
+        effects.play();
+        effects.rollback(FIRST_TICK);
+        this.endTick(effects, FIRST_TICK);
+
+        Assertions.assertEquals(1, effects.getWaitingCount(), "the vanished effect waits for the frontier");
+        Assertions.assertFalse(effects.submit(SECOND_TICK, SOURCE, MUSIC, new LoggedEffect(log, "moved"), MATCH_WINDOW));
+
+        this.endTick(effects, SECOND_TICK);
+        this.endTick(effects, THIRD_TICK);
+
+        Assertions.assertEquals(0, effects.play());
+        Assertions.assertEquals(List.of("play music"), log, "the moved effect goes on, neither cancelled nor started again");
+        Assertions.assertEquals(1, effects.getTakenOverCount());
+        Assertions.assertEquals(0, effects.getWaitingCount());
+        Assertions.assertEquals(1, effects.getPendingCount(), "the moved effect is kept as an effect of its new tick");
+    }
+
+    @Test
+    void unmatched_long_effect_is_cancelled_once_the_frontier_and_its_window_passed() {
+        TickEffects effects = new TickEffects();
+        List<String> log = new ArrayList<>();
+
+        effects.submit(FIRST_TICK, SOURCE, MUSIC, new LoggedEffect(log, "music"), MATCH_WINDOW);
+        this.endTick(effects, FIRST_TICK);
+        this.endTick(effects, SECOND_TICK);
+        this.endTick(effects, THIRD_TICK);
+        effects.play();
+        effects.rollback(FIRST_TICK);
+        this.endTick(effects, FIRST_TICK);
+        this.endTick(effects, SECOND_TICK);
+
+        Assertions.assertEquals(0, effects.getQueuedCount(), "the vanished effect waits before the frontier");
+
+        this.endTick(effects, THIRD_TICK);
+        this.endTick(effects, PAST_FRONTIER_TICK);
+
+        Assertions.assertEquals(0, effects.play());
+        Assertions.assertEquals(1, effects.getWaitingCount(), "the vanished effect waits past the frontier until its window ends");
+
+        this.endTick(effects, WINDOW_END_TICK);
+
+        Assertions.assertEquals(0, effects.play());
+        Assertions.assertEquals(List.of("play music", "cancel music"), log);
+        Assertions.assertEquals(0, effects.getWaitingCount());
+        Assertions.assertEquals(1, effects.getCancelledCount());
+
+        effects.submit(WINDOW_END_TICK + 1, SOURCE, MUSIC, new LoggedEffect(log, "late"), MATCH_WINDOW);
+        effects.play();
+
+        Assertions.assertEquals(List.of("play music", "cancel music", "play late"), log, "past its window the effect starts again");
+    }
+
+    @Test
+    void long_effect_moved_past_the_frontier_keeps_playing() {
+        TickEffects effects = new TickEffects();
+        List<String> log = new ArrayList<>();
+
+        effects.submit(FIRST_TICK, SOURCE, MUSIC, new LoggedEffect(log, "music"), MATCH_WINDOW);
+        this.endTick(effects, FIRST_TICK);
+        this.endTick(effects, SECOND_TICK);
+        this.endTick(effects, THIRD_TICK);
+        effects.play();
+        effects.rollback(FIRST_TICK);
+        this.endTick(effects, FIRST_TICK);
+        this.endTick(effects, SECOND_TICK);
+        this.endTick(effects, THIRD_TICK);
+
+        Assertions.assertEquals(1, effects.getWaitingCount(), "the re-simulation reached the frontier within the window");
+        Assertions.assertFalse(effects.submit(PAST_FRONTIER_TICK, SOURCE, MUSIC, new LoggedEffect(log, "moved"), MATCH_WINDOW));
+
+        this.endTick(effects, PAST_FRONTIER_TICK);
+        this.endTick(effects, WINDOW_END_TICK);
+
+        Assertions.assertEquals(0, effects.play());
+        Assertions.assertEquals(List.of("play music"), log, "the effect moved past the frontier goes on, neither cancelled nor started again");
+        Assertions.assertEquals(1, effects.getTakenOverCount());
+        Assertions.assertEquals(0, effects.getWaitingCount());
+        Assertions.assertEquals(1, effects.getPendingCount(), "the moved effect is kept as an effect of its new tick");
     }
 }

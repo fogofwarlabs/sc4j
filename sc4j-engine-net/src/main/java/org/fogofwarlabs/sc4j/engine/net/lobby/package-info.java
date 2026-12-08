@@ -11,6 +11,7 @@
  * the {@link org.fogofwarlabs.sc4j.engine.map.storage.MapFolders} of a mod), the check that every member reaches every other
  * ({@link org.fogofwarlabs.sc4j.engine.net.lobby.MeshCheck}), and the start that hands every machine the same setup, seed, session rules,
  * participant addresses and, on a network that does not authenticate its datagrams itself, the room key of the game datagrams
- * ({@link org.fogofwarlabs.sc4j.engine.net.lobby.NetworkGameStart}).
+ * ({@link org.fogofwarlabs.sc4j.engine.net.lobby.NetworkGameStart}). A game with a lobby of its own implements the source of the start
+ * ({@link org.fogofwarlabs.sc4j.engine.net.lobby.GameStartSource}) and creates the start itself.
  */
 package org.fogofwarlabs.sc4j.engine.net.lobby;

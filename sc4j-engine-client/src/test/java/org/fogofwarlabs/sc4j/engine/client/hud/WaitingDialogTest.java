@@ -73,7 +73,7 @@ final class WaitingDialogTest {
         }
 
         @Override
-        public @NotNull WaitingPeers getWaitingPeers() {
+        public @NotNull WaitingPeers getWaitingState() {
             return this.waiting;
         }
     }
@@ -189,14 +189,14 @@ final class WaitingDialogTest {
 
             screen.setListener(listener);
             dialog.setPeerNames(peer -> peer == remote ? REMOTE_NAME : "");
-            transport.getWaitingPeers().update(List.of(remote), 0);
+            transport.getWaitingState().update(List.of(remote), 0);
             screen.draw(UiSurface.of(WIDTH, HEIGHT, DisplayScale.ONE));
 
             Assertions.assertFalse(dialog.isWaiting(), "an awaited player is not overdue at once");
             Assertions.assertFalse(layers.contains(dialog));
             Assertions.assertEquals(0, dialog.getWidth());
 
-            transport.getWaitingPeers().update(List.of(remote), LATER_MILLISECONDS);
+            transport.getWaitingState().update(List.of(remote), LATER_MILLISECONDS);
             screen.draw(UiSurface.of(WIDTH, HEIGHT, DisplayScale.ONE));
 
             Assertions.assertTrue(dialog.isWaiting());
@@ -224,9 +224,9 @@ final class WaitingDialogTest {
             press(layers, screen, buttonX, buttonY);
 
             Assertions.assertEquals(1, listener.pressCount, "the drop button counts as a button press");
-            Assertions.assertEquals(List.of(remote), transport.getWaitingPeers().takeDueDrops(), "the press requests the overdue player's drop");
+            Assertions.assertEquals(List.of(remote), transport.getWaitingState().takeDueDrops(), "the press requests the overdue player's drop");
 
-            transport.getWaitingPeers().clear();
+            transport.getWaitingState().clear();
             screen.draw(UiSurface.of(WIDTH, HEIGHT, DisplayScale.ONE));
 
             Assertions.assertFalse(dialog.isWaiting(), "the dialog goes once nobody is awaited");
@@ -249,8 +249,8 @@ final class WaitingDialogTest {
 
             Assertions.assertNotNull(dialog);
 
-            transport.getWaitingPeers().update(List.of(remote), 0);
-            transport.getWaitingPeers().update(List.of(remote), LATER_MILLISECONDS);
+            transport.getWaitingState().update(List.of(remote), 0);
+            transport.getWaitingState().update(List.of(remote), LATER_MILLISECONDS);
             screen.draw(UiSurface.of(WIDTH, HEIGHT, DisplayScale.ONE));
 
             Assertions.assertTrue(dialog.isWaiting());
@@ -314,8 +314,8 @@ final class WaitingDialogTest {
 
             Assertions.assertTrue(area.isPressed());
 
-            transport.getWaitingPeers().update(List.of(remote), 0);
-            transport.getWaitingPeers().update(List.of(remote), LATER_MILLISECONDS);
+            transport.getWaitingState().update(List.of(remote), 0);
+            transport.getWaitingState().update(List.of(remote), LATER_MILLISECONDS);
             screen.layOut(WIDTH, HEIGHT);
 
             Assertions.assertTrue(layers.contains(dialog));

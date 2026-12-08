@@ -30,7 +30,8 @@ import java.util.List;
  * A participant that leaves ({@link #leave}) sends a departure notice with the number of turns it sent; it keeps answering through
  * {@link #poll()} until every other participant acknowledged its turns and its notice ({@link #isDepartureComplete()}). The transport keeps
  * every other participant reachable ({@link PeerReachability#keep}) until it reports its departure, and releases all of them once it reports
- * the local participant's drop.
+ * the local participant's drop. Its waiting state ({@link #getWaitingState()}) tells the state of the connection to an awaited participant
+ * from the network's reachability of its address.
  * <p>
  * Wire format, big-endian. Every datagram starts with the header: {@link #MAGIC} (two bytes), {@link #PROTOCOL_VERSION} (one byte), the
  * message type (one byte), the session id (four bytes) and the sender's peer number (two bytes). A datagram of another session, of an unknown
@@ -39,7 +40,7 @@ import java.util.List;
  *     <li>turn (1): the owner's peer number (two bytes; the sender's own, or a dropped participant's in a relay), the turn's sequence number
  *     (four), the fragment index (two), the fragment count (two) and the fragment's bytes (the rest);</li>
  *     <li>acknowledgement (2): the owner's peer number (two bytes) and the number of the owner's turns the sender holds without gap (four);</li>
- *     <li>departure (3): the departure reason (four bytes) and the number of turns the sender sent before it (four);</li>
+ *     <li>departure (3): the code of the departure reason (four bytes) and the number of turns the sender sent before it (four);</li>
  *     <li>departure acknowledgement (4): no body;</li>
  *     <li>drop report (5): the dropped participant's peer number (two bytes), the number of its turns the sender holds without gap (four),
  *     the sender's drop count (four), the agreed last turn count ({@code -1} while not agreed, four), the departure kind the sender knows
@@ -197,7 +198,8 @@ public final class DatagramLockstepTransport<A> implements NetworkTransport {
         this.fragmentLength = maximumLength - TransportCodec.TURN_HEADER_LENGTH;
         this.codec          = new TransportCodec(sessionId, numbers, local, maximumLength);
 
-        this.barrier   = new TurnBarrier(peers, localPeer, new WaitingPeers(timeouts.getOverdueMillis(), timeouts.getDropMillis()),
+        this.barrier   = new TurnBarrier(peers, localPeer,
+                                         new WaitingPeers(timeouts.getOverdueMillis(), timeouts.getDropMillis(), this::findConnectionState),
                                          timeouts.getResendMillis(), new Messenger());
         this.outgoing  = new OutgoingTurns(count);
         this.fragments = new TurnFragments(count);
@@ -289,11 +291,11 @@ public final class DatagramLockstepTransport<A> implements NetworkTransport {
     }
 
     /**
-     * @return the waiting state of the all-turns barrier (the awaited and overdue participants and since when)
+     * @return the waiting state of the all-turns barrier (the awaited and overdue participants, their connection states and the countdown)
      */
     @Override
-    public @NotNull WaitingPeers getWaitingPeers() {
-        return this.barrier.getWaitingPeers();
+    public @NotNull WaitingPeers getWaitingState() {
+        return this.barrier.getWaitingState();
     }
 
     /**
@@ -418,11 +420,11 @@ public final class DatagramLockstepTransport<A> implements NetworkTransport {
      * turn sent before it. The transport then sends and receives no more turns; {@link #poll()} keeps answering until
      * {@link #isDepartureComplete()}.
      *
-     * @param reason the departure reason, the session's own code
+     * @param reason the departure reason
      * @throws java.io.UncheckedIOException if the link cannot send
      */
     @Override
-    public void leave(int reason) {
+    public void leave(@NotNull DepartureReason reason) {
         if (this.departure.isLeft()) {
             return;
         }
@@ -543,6 +545,24 @@ public final class DatagramLockstepTransport<A> implements NetworkTransport {
         return index != this.localIndex && !this.barrier.isDeparting(index);
     }
 
+    /**
+     * Finds the state of the connection to a participant: the network's reachability of its address, {@link ConnectionState#CONNECTED} for the
+     * local participant and a participant that takes no part.
+     */
+    private @NotNull ConnectionState findConnectionState(@NotNull LockstepPeer peer) {
+        int index = this.barrier.indexOf(peer);
+
+        if (index < 0 || index == this.localIndex) {
+            return ConnectionState.CONNECTED;
+        }
+
+        return switch (this.reachability.getReachability(this.addresses.get(index))) {
+            case CONNECTING -> ConnectionState.CONNECTING;
+            case REACHABLE -> ConnectionState.CONNECTED;
+            case UNREACHABLE -> ConnectionState.DISCONNECTED;
+        };
+    }
+
     private void requireJoined() {
         if (this.departure.isLeft()) {
             throw Exceptions.newIllegalStateException("{0} left the lockstep session.", this.getLocalPeer());
@@ -598,7 +618,7 @@ public final class DatagramLockstepTransport<A> implements NetworkTransport {
     private void sendDeparture(int receiver, long now) throws IOException {
         ByteBuffer datagram = this.codec.begin(TransportCodec.MessageType.DEPARTURE);
 
-        datagram.putInt(this.departure.getReason()).putInt(this.outgoing.getSent());
+        datagram.putInt(this.departure.getReason().getCode()).putInt(this.outgoing.getSent());
         this.send(datagram.flip(), receiver);
         this.departure.markSent(receiver, now);
     }
@@ -674,7 +694,7 @@ public final class DatagramLockstepTransport<A> implements NetworkTransport {
     }
 
     private void handleDeparture(int sender, @NotNull ByteBuffer datagram, long now) throws IOException {
-        int reason = datagram.getInt();
+        DepartureReason reason = DepartureReason.of(datagram.getInt());
         int departureTurns = datagram.getInt();
 
         this.barrier.takeDepartureNotice(sender, reason, departureTurns, now);

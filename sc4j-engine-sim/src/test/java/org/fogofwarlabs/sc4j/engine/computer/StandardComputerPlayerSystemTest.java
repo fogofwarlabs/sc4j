@@ -6,6 +6,9 @@ import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.engine.simulation.TickRecorder;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -16,7 +19,8 @@ import java.util.function.LongSupplier;
 
 /**
  * Tests the engine default computer player system without a mod: one controller per computer slot, run in slot order in its tick phase,
- * each running a small script, and no commands from computer players.
+ * each running a small script, and no commands from computer players. A controller without a snapshot form keeps the game from writing
+ * snapshots.
  */
 final class StandardComputerPlayerSystemTest {
     private static final int OPCODE_LOG = 0;
@@ -101,6 +105,43 @@ final class StandardComputerPlayerSystemTest {
     }
 
     /**
+     * Plays one player without decisions and writes nothing in the snapshot while its state has a snapshot form in the game.
+     */
+    private static final class SnapshotController implements ComputerController, SnapshotContributor {
+        private final @NotNull Player player;
+
+        private boolean snapshotForm;
+
+        private SnapshotController(@NotNull Player player) {
+            this.player = player;
+
+            this.snapshotForm = true;
+        }
+
+        @Override
+        public @NotNull Player getPlayer() {
+            return this.player;
+        }
+
+        @Override
+        public void update(@NotNull Game game) {
+        }
+
+        @Override
+        public boolean canSnapshot() {
+            return this.snapshotForm;
+        }
+
+        @Override
+        public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+        }
+
+        @Override
+        public void readSnapshot(@NotNull StateSnapshotReader reader) {
+        }
+    }
+
+    /**
      * Fails on every command the simulation runs: computer players submit none.
      */
     private static final class FailingRecorder implements TickRecorder {
@@ -149,6 +190,28 @@ final class StandardComputerPlayerSystemTest {
                 .build();
 
         Assertions.assertThrows(IllegalStateException.class, () -> Game.create(definition, createSetup()));
+    }
+
+    @Test
+    void can_snapshot_should_require_every_controller_to_write_its_state() {
+        List<SnapshotController> controllers = new ArrayList<>();
+        GameDefinition definition = new GameDefinition.Builder()
+                .useSystem(ComputerPlayerSystem.KEY, context -> new StandardComputerPlayerSystem((game, player) -> {
+                    SnapshotController controller = new SnapshotController(player);
+
+                    controllers.add(controller);
+
+                    return controller;
+                }))
+                .build();
+        Game game = Game.create(definition, createSetup());
+
+        Assertions.assertEquals(2, controllers.size());
+        Assertions.assertTrue(game.canSnapshot());
+
+        controllers.get(1).snapshotForm = false;
+
+        Assertions.assertFalse(game.canSnapshot());
     }
 
     @Test

@@ -2,7 +2,7 @@
 
 **English** | [한국어](api-policy.ko.md)
 
-What the engine API is, how its version changes and what stays compatible. Summary for mod authors: [mod author guide, chapter 16](mod-guide.md#16-api-and-versions).
+What the engine API is, how its version changes and what stays compatible. Summary for mod authors: [mod author guide, chapter 17](mod-guide.md#17-api-and-versions).
 
 ## 1. What the API is
 
@@ -15,7 +15,7 @@ Every `public` or `protected` class, interface, constructor, method and field (c
 | `sc4j-mod-manifest` | mod manifest `sc4j-mod.json`, validation, typed settings (`SettingDefinition<T>`, `SettingKey<T>`, `SettingsSchema`, `SettingValues`) and the engine settings, versions | `sc4j-mod-manifest/api/sc4j-mod-manifest.api` |
 | `sc4j-engine-core` | fixed-point math, players and player sets, session identity | `sc4j-engine-core/api/sc4j-engine-core.api` |
 | `sc4j-engine-asset` | resource models (graphics, audio, text), typed resource provider (`ResourceType<T>`, `ResourceLoader<T>`, `ResourceProvider`), standard data pack resources (`PackSource`, `PackManifest`, `PackAssets`) | `sc4j-engine-asset/api/sc4j-engine-asset.api` |
-| `sc4j-engine-sim` | game, units and their lifecycle, player relations and game outcome, entity pools and columns, state hash and snapshots, terrain, map grid, default systems, content identities, ids and registries, content tables, animation programs, orders, commands, computer players, triggers, pack content and animation reader, maps, lockstep, replays, saves | `sc4j-engine-sim/api/sc4j-engine-sim.api` |
+| `sc4j-engine-sim` | game, units and their lifecycle, player relations and game outcome, entity pools and columns, state hash and snapshots, terrain, map grid, default systems, content identities, ids and registries, content tables, animation programs, orders, commands, computer players, triggers, pack content and animation reader, maps, lockstep, network sessions, rollback and timeline, replays, saves | `sc4j-engine-sim/api/sc4j-engine-sim.api` |
 | `sc4j-net` | network layer without the simulation: datagram links and ports, game network contract, local network, room key tag, reliable stream, payload transfer, room directory | `sc4j-net/api/sc4j-net.api` |
 | `sc4j-beaconlink-api` | Beacon.Link interfaces (sessions, rooms, channels, overlay network and room directory) and community interfaces | `sc4j-beaconlink-api/api/sc4j-beaconlink-api.api` |
 | `sc4j-beaconlink-chat` | channel chat presenter and community texts by translation key with their catalog | `sc4j-beaconlink-chat/api/sc4j-beaconlink-chat.api` |
@@ -23,6 +23,7 @@ Every `public` or `protected` class, interface, constructor, method and field (c
 | `sc4j-engine-client` | client platform contracts and the headless platform, host, scenes, input, render API, projections, text, UI toolkit (widgets, layers, themes, dialog definitions), HUD, command card, console, cursors, camera, world view, audio, video | `sc4j-engine-client/api/sc4j-engine-client.api` |
 | `sc4j-engine-client-lwjgl` | the desktop client platform `LwjglPlatform` (GLFW, OpenGL, OpenAL, Ogg Vorbis, Windows extras); its implementations are internal | `sc4j-engine-client-lwjgl/api/sc4j-engine-client-lwjgl.api` |
 | `sc4j-engine-client-ffmpeg` | the FFmpeg video decoder `FfmpegVideoDecoder` | `sc4j-engine-client-ffmpeg/api/sc4j-engine-client-ffmpeg.api` |
+| `sc4j-engine-script` | the script host (QuickJS built to WebAssembly); its wasmtime binding is internal | `sc4j-engine-script/api/sc4j-engine-script.api` |
 | `sc4j-engine` | mod API (`engine.mod`), mod host (`engine.mod.host`), default headless tasks (`engine.mod.task`), mod identity (`engine.mod.identity`), client shell and stored game lists (`engine.app`), engine default client and scenes (`engine.app.scene`), lobby parts without widgets (`engine.app.lobby`) | `sc4j-engine/api/sc4j-engine.api` |
 | `sc4j-catalog` | what is published: GitHub releases, release versions, the check for a newer release, the mod catalog | `sc4j-catalog/api/sc4j-catalog.api` |
 | `sc4j-translate` | the translation contract of `ModContext.getIssuer()`: translator, request, context and glossary entry, translation, status, priority | `sc4j-translate/api/sc4j-translate.api` |
@@ -46,6 +47,7 @@ Public for the engine's modules and the runtime, but not API: they may change or
 | `org.fogofwarlabs.sc4j.engine.client.lwjgl.glfw` | GLFW host, windows, input, cursors, gamma control and Windows input method; mods use the `engine.client.host` interfaces (`ClientPlatform.createHost()`, `HostWindow`, `WindowInput`) and value types |
 | `org.fogofwarlabs.sc4j.engine.client.lwjgl.stb` | Ogg Vorbis decoder; mods use `ClientPlatform.getSoundDecoder()` |
 | `org.fogofwarlabs.sc4j.engine.client.lwjgl.windows` | Windows extras; mods use `PlatformExtras.findTickClock()` and `PlatformExtras.findPointerSpeed()` |
+| `org.fogofwarlabs.sc4j.engine.script.wasmtime` | wasmtime binding over the Java FFM API; mods use the script host of `engine.script` |
 
 The annotation on a package-info covers that package (not subpackages); on a class, its nested classes. `apiDump` and `apiCheck` read it from the compiled classes, so adding or removing it changes the listing, this table and the package-info in one commit. The build does not stop a mod from using an internal element.
 
@@ -82,6 +84,8 @@ The SC4J version is 0.x (engine API version `0.MINOR`). At 0.x nothing is stable
 
 A change of simulation results breaks lockstep games and replays even without an API change, so it raises at least the minor version. The session identity (`SessionIdentity`, of a mod run `ModIdentity`) carries the engine API version, so peers of different engine versions refuse each other in a lobby and a room. Engine replays (`.sc4r`, magic `SC4R`) and saves (magic `SC4S`) load only with an equal identity: engine API version, mod id, mod version and content. Replays and saves are not compatible across engine versions.
 
+The script host (`sc4j-engine-script`) is part of the simulation: the steps, fuel, memory and state hash of a script machine depend on its QuickJS build (`quickjs.wasm` and `quickjs-debug.wasm`: the QuickJS sources, `quickjs-ng.patch`, `sc4j-host.c`, the wasi-sdk version and the compiler and linker options) and on the wasmtime version (50.0.3), which is pinned and part of the contract. A change of either raises at least the minor version.
+
 ## 5. Wire and file formats
 
 Each format has its own version. Before 1.0 every number is 1 and a format may change in place; older layouts are neither read nor migrated. Ends with different numbers refuse each other; a reader refuses a file of another number.
@@ -91,6 +95,7 @@ Each format has its own version. Before 1.0 every number is 1 and a format may c
 | Lockstep transport over datagrams: turns, resends, departures, drop agreement | 1 | `DatagramLockstepTransport.PROTOCOL_VERSION` (`sc4j-engine-net`) |
 | LAN room directory | 1 | `LanRoomDirectory.PROTOCOL_VERSION` (`sc4j-net`) |
 | Network lobby, room key of the game datagrams | 1 | `JoinCheck.PROTOCOL_VERSION` (`sc4j-engine-net`, wire format in `LobbyHost`, tag in `AuthenticatedDatagramLink`) |
+| Game messages (message and leave records, channels) and start barrier reports (channel 1, stage name) | 1 | shares `JoinCheck.PROTOCOL_VERSION` (`sc4j-engine-net`, wire format in `PeerMessages` and `StartBarrier`) |
 | Beacon.Link protocol: envelope, messages, records, channel signals and datagrams | 1 | `Envelope.PROTOCOL_VERSION` (`sc4j-beaconlink-protocol`, [protocol reference](beaconlink/protocol.md)) |
 | Beacon.Link files: node list, learned peers, key file, account, friends and ignored players | 1 | `NodeListFile.FORMAT`, `PeerStore.FORMAT`, `IdentityKeyFileUtils.VERSION`, `AccountStore`, `PlayerListStore.FORMAT` ([protocol reference, "Files"](beaconlink/protocol.md#files)) |
 | Beacon.Link account backup (`.sc4jaccount`) | 1 | `AccountBackup.VERSION` (`sc4j-beaconlink-peer`) |

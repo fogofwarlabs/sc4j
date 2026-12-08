@@ -5,12 +5,16 @@ import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.demo.content.DemoContent;
 import org.fogofwarlabs.sc4j.demo.game.DemoGames;
+import org.fogofwarlabs.sc4j.demo.net.DemoChat;
 import org.fogofwarlabs.sc4j.demo.net.DemoLobby;
 import org.fogofwarlabs.sc4j.demo.order.DemoOrders;
+import org.fogofwarlabs.sc4j.demo.order.SetTickRateCommandType;
+import org.fogofwarlabs.sc4j.demo.rules.DemoRules;
 import org.fogofwarlabs.sc4j.engine.app.ClientScene;
 import org.fogofwarlabs.sc4j.engine.app.FrameContext;
 import org.fogofwarlabs.sc4j.engine.app.SceneClient;
 import org.fogofwarlabs.sc4j.engine.client.command.RallyAction;
+import org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommand;
 import org.fogofwarlabs.sc4j.engine.client.game.SessionCommands;
 import org.fogofwarlabs.sc4j.engine.client.hud.CommandHotkeys;
 import org.fogofwarlabs.sc4j.engine.client.hud.OrderButton;
@@ -20,6 +24,7 @@ import org.fogofwarlabs.sc4j.engine.client.input.Hotkey;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
+import org.fogofwarlabs.sc4j.engine.command.CommandSink;
 import org.fogofwarlabs.sc4j.engine.content.type.Faction;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitTag;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
@@ -45,6 +50,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 
@@ -53,20 +59,23 @@ import java.util.Map;
  * two machines, shown on the {@link DemoGameScreen} with the engine command card of the selection ({@link StandardCommandCardSource}: move, stop,
  * attack (attack-move on the ground or the minimap), patrol, hold position, gather, what the requirements let the selected worker build or building
  * train, rally for a producer, and cancel) with the queue panel, whose slots cancel on a press, and the demo's right press ({@link DemoSmartAction}).
- * The game runs its ticks through the engine {@link SimulationPacer} at the tick rate of its definition times the game speed, a local game starting
- * at the speed of the options ({@link DemoOptions#getGameSpeed}); a network game runs a tick only once the other machine's turn for it arrived, and
- * while it waits for an overdue machine the screen's waiting dialog names the room's members ({@link WaitingDialog}). The person's notifications play
- * and show after each game tick through the session's effect journal ({@link DemoNotifications}). The replay is recorded in the demo's replay format
- * ({@link GameFileFormat#createRecording}) and stored in the replay folder of the mod storage when the game ends or is left, for a network game on
- * every machine with the same contents; then the outcome screen shows.
+ * The game runs its ticks through the engine {@link SimulationPacer} at the game's current tick rate (its clock's, which {@code /tickrate}
+ * changes for every player at a tick) times the game speed, a local game starting at the speed of the options ({@link DemoOptions#getGameSpeed});
+ * a network game runs its first tick only once every machine opened its game ({@link DemoLobby#reportReady()}) and a tick only once the
+ * other machine's turn for it arrived, and while it waits for an overdue machine the screen's waiting dialog names the room's members
+ * ({@link WaitingDialog}). A typed line of a network game is chat to every other machine ({@link DemoChat}). The person's notifications play
+ * and show after each game tick through the session's effect journal ({@link DemoNotifications}). The replay is recorded in the demo's replay
+ * format ({@link GameFileFormat#createRecording}) and stored in the replay folder of the mod storage when the game ends or is left, for a network
+ * game on every machine with the same contents; then the outcome screen shows.
  * <p>
  * Escape that cancels nothing, or F10, opens the game menu ({@value #MENU_DIALOG}) over the game, which pauses a local game while it is
  * open: Resume closes it, Options opens the options over it ({@link OptionsPopup}; a changed scroll speed applies to the game at once),
  * Leave game stores the replay and returns to the main menu.
  * <p>
  * Slash commands, besides the camera commands: the engine session commands ({@link SessionCommands}: {@code /speed} among {@link #SPEEDS},
- * {@code /pause}, {@code /resume} in a local game, and {@code /leave}, which stores the replay and returns to the main menu); {@code /help} lists
- * them all.
+ * {@code /pause}, {@code /resume} in a local game, and {@code /leave}, which stores the replay and returns to the main menu) and
+ * {@code /tickrate}, which shows the tick duration or sends the tick rate command ({@link SetTickRateCommandType}), and in a network game
+ * {@code /whisper}, which sends a chat line to one member; {@code /help} lists them all.
  */
 public final class DemoGameScene implements ClientScene {
     /**
@@ -106,6 +115,7 @@ public final class DemoGameScene implements ClientScene {
             Map.entry("smokehouse", 'o'), Map.entry("brawl-pit", 'b'), Map.entry("cleaver", 'c'), Map.entry("stonehurler", 's')
     );
     private static final @NotNull String REPLAY_PREFIX = "game-";
+    private static final @NotNull String WAITING_FOR_PLAYERS = "Waiting for players";
 
     /**
      * Finds the name of the room member a participant is; a participant without member is named by its number.
@@ -118,6 +128,10 @@ public final class DemoGameScene implements ClientScene {
         }
 
         return peer.toString();
+    }
+
+    private static @NotNull String describeTickRate(@NotNull Game game) {
+        return "Tick rate: " + game.getClock().getTickRate().getMilliseconds() + " ms per tick.";
     }
 
 
@@ -190,6 +204,7 @@ public final class DemoGameScene implements ClientScene {
 
     private @Nullable DemoGameScreen screen;
     private @Nullable DemoNotifications notifications;
+    private @Nullable DemoChat chat;
 
     private long lastTime;
     private boolean ended;
@@ -235,6 +250,7 @@ public final class DemoGameScene implements ClientScene {
 
         this.screen        = null;
         this.notifications = null;
+        this.chat          = null;
 
         this.lastTime = -1;
         this.ended    = false;
@@ -366,8 +382,29 @@ public final class DemoGameScene implements ClientScene {
             waitingDialog.setPeerNames(peer -> findMemberName(members, peer));
         }
 
+        String durations = SetTickRateCommandType.MINIMUM_MILLISECONDS + " to " + SetTickRateCommandType.MAXIMUM_MILLISECONDS;
+
         new SessionCommands(this.pacer, this.network == null ? this.pacer::setPaused : null, this::leave).register(startedScreen.getCommands());
+        startedScreen.getCommands().register(ConsoleCommand.of("/tickrate", "[<milliseconds>]", "show or set the tick duration")
+                                                           .describe("Sets how long a tick takes for every player, " + durations + " milliseconds.")
+                                                           .whenEmpty("show the tick duration", arguments -> describeTickRate(created))
+                                                           .otherwise("<milliseconds>", "set the tick duration", this::setTickRate)
+                                                           .availability("in a game.")
+                                                           .example("/tickrate " + 2 * DemoRules.TICK_MILLISECONDS));
         startedScreen.addMessage(this.demo.describe(this.setup) + ".");
+
+        DemoChat startedChat = networkRoom == null ? null : networkRoom.createChat();
+
+        if (startedChat != null) {
+            ConsoleCommand whisperCommand = ConsoleCommand.of("/whisper", "<name> <text>", "send a chat line to one player")
+                                                          .describe("Sends a chat line only to the member of the name.")
+                                                          .otherwise("<name> <text>", "send the line", this::whisper)
+                                                          .availability("in a network game.")
+                                                          .example("/whisper host gg");
+
+            startedScreen.setChat(line -> this.sendChat(startedChat, line));
+            startedScreen.getCommands().register(whisperCommand);
+        }
 
         this.game      = created;
         this.session   = session;
@@ -376,13 +413,20 @@ public final class DemoGameScene implements ClientScene {
         this.screen        = startedScreen;
         this.notifications = person == null ? null : new DemoNotifications(this.demo, startedScreen, person, startedScreen.getView(),
                                                                            session.getSimulation().getEffects());
+        this.chat          = startedChat;
 
         if (this.notifications != null) {
             session.getSimulation().addTickListener(this.notifications);
         }
 
+        this.pacer.setGameClock(created.getClock());
+
         if (networkGame == null) {
             this.pacer.setSpeed(this.demo.getOptions().getGameSpeed());
+        }
+
+        if (networkRoom != null) {
+            networkRoom.reportReady();
         }
 
         this.demo.playMusic(DemoClient.GAME_MUSIC);
@@ -418,6 +462,7 @@ public final class DemoGameScene implements ClientScene {
         GameSession playing = this.requireSession();
 
         this.pacer.update(elapsed, () -> !current.getOutcome().isGameOver() && this.runTick(playing));
+        this.showChat(shown);
         shown.update(elapsed);
 
         NetworkGame<?> networkGame = this.network;
@@ -441,7 +486,9 @@ public final class DemoGameScene implements ClientScene {
         Game current = this.requireGame();
         String time = GameTimeUtils.format(current.getClock().getGameTime(), current.getDefinition().getTickRate());
         int speed = this.pacer.getSpeed();
-        String status = time + (speed > SimulationPacer.NORMAL_SPEED ? "  x" + speed : "") + (this.pacer.isPaused() ? "  Paused" : "");
+        DemoLobby<?> networkRoom = this.room;
+        String waiting = networkRoom != null && !networkRoom.isEveryoneReady() ? "  " + WAITING_FOR_PLAYERS : "";
+        String status = time + (speed > SimulationPacer.NORMAL_SPEED ? "  x" + speed : "") + (this.pacer.isPaused() ? "  Paused" : "") + waiting;
 
         this.requireScreen().draw(surface, status);
     }
@@ -517,9 +564,84 @@ public final class DemoGameScene implements ClientScene {
     }
 
     private boolean runTick(@NotNull GameSession playing) {
-        NetworkGame<?> networkGame = this.network;
+        DemoLobby<?> networkRoom = this.room;
 
-        return networkGame != null ? networkGame.runTick() : playing.runTick();
+        return networkRoom != null ? networkRoom.runTick() : playing.runTick();
+    }
+
+    /**
+     * Shows the chat lines the other machines sent.
+     */
+    private void showChat(@NotNull DemoGameScreen shown) {
+        DemoChat current = this.chat;
+
+        if (current == null) {
+            return;
+        }
+
+        for (String line = current.receive(); line != null; line = current.receive()) {
+            shown.addMessage(line);
+        }
+    }
+
+    /**
+     * Sends a typed line to every other machine and shows it.
+     */
+    private void sendChat(@NotNull DemoChat target, @NotNull String line) {
+        target.send(line);
+        this.requireScreen().addMessage(target.createLocalLine(line));
+    }
+
+    /**
+     * Sends a chat line of a network game to the member whose name is the first argument.
+     */
+    private @NotNull String whisper(@NotNull String @NotNull [] arguments) {
+        DemoChat target = this.chat;
+
+        if (target == null) {
+            return "Only a network game has chat.";
+        }
+
+        if (arguments.length < 2) {
+            return "Use /whisper with a name and a text.";
+        }
+
+        String text = String.join(" ", Arrays.copyOfRange(arguments, 1, arguments.length));
+
+        if (!target.sendTo(arguments[0], text)) {
+            return "No player is named " + arguments[0] + ".";
+        }
+
+        return "To " + arguments[0] + ": " + text;
+    }
+
+    /**
+     * Sends the tick rate command of a tick duration in milliseconds for the person's player.
+     */
+    private @NotNull String setTickRate(@NotNull String @NotNull [] arguments) {
+        GameSession playing = this.requireSession();
+        Player person = playing.getLocalPlayer();
+        CommandSink sink = playing.getCommandSink();
+        SetTickRateCommandType command = this.demo.getContent().getOrders().getTickRateCommand();
+        int milliseconds;
+
+        try {
+            milliseconds = arguments.length == 1 ? Integer.parseInt(arguments[0]) : 0;
+        } catch (NumberFormatException exception) {
+            milliseconds = 0;
+        }
+
+        if (milliseconds < SetTickRateCommandType.MINIMUM_MILLISECONDS || milliseconds > SetTickRateCommandType.MAXIMUM_MILLISECONDS) {
+            return "Use /tickrate with " + SetTickRateCommandType.MINIMUM_MILLISECONDS + " to " + SetTickRateCommandType.MAXIMUM_MILLISECONDS + ".";
+        }
+
+        if (person == null || sink == null) {
+            return "Only a player sets the tick rate.";
+        }
+
+        sink.submit(person, command, command.create(milliseconds));
+
+        return "Tick rate changes to " + milliseconds + " ms per tick.";
     }
 
     private @NotNull String leave() {

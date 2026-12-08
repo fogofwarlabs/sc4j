@@ -12,23 +12,18 @@ import org.jetbrains.annotations.NotNull;
  * rule.
  */
 public final class PeerDeparture {
-    /**
-     * The reason of a departure without a reason of the participant's own, a drop.
-     */
-    public static final int NO_REASON = 0;
-
     private final @NotNull LockstepPeer peer;
     private final @NotNull DepartureKind kind;
-    private final int reason;
+    private final @NotNull DepartureReason reason;
 
     /**
      * Creates a {@link PeerDeparture} instance.
      *
      * @param peer   the participant that left
      * @param kind   how it left
-     * @param reason the departure reason it sent, the session's own code, or {@link #NO_REASON}
+     * @param reason the departure reason it sent, or {@link DepartureReason#NONE}
      */
-    public PeerDeparture(@NotNull LockstepPeer peer, @NotNull DepartureKind kind, int reason) {
+    public PeerDeparture(@NotNull LockstepPeer peer, @NotNull DepartureKind kind, @NotNull DepartureReason reason) {
         this.peer   = peer;
         this.kind   = kind;
         this.reason = reason;
@@ -49,9 +44,9 @@ public final class PeerDeparture {
     }
 
     /**
-     * @return the departure reason the participant sent, the session's own code, or {@link #NO_REASON}
+     * @return the departure reason the participant sent, or {@link DepartureReason#NONE}
      */
-    public int getReason() {
+    public @NotNull DepartureReason getReason() {
         return this.reason;
     }
 

@@ -16,10 +16,7 @@ import org.fogofwarlabs.sc4j.install.InstallLayout;
 import org.fogofwarlabs.sc4j.launcher.i18n.LauncherTexts;
 import org.fogofwarlabs.sc4j.launcher.i18n.UiLanguage;
 import org.fogofwarlabs.sc4j.launcher.release.ReleaseNotesUtils;
-import org.fogofwarlabs.sc4j.launcher.update.LauncherRelease;
-import org.fogofwarlabs.sc4j.launcher.update.LauncherUpdater;
-import org.fogofwarlabs.sc4j.launcher.update.PackagePlatform;
-import org.fogofwarlabs.sc4j.launcher.update.PackageSwap;
+import org.fogofwarlabs.sc4j.launcher.update.*;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
@@ -30,6 +27,7 @@ import org.junit.jupiter.api.io.TempDir;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.time.ZoneId;
@@ -54,6 +52,7 @@ final class LauncherUpdateDialogTest {
     private static final @NotNull String PACKAGE = "SC4J-1.2.0";
     private static final @NotNull PackagePlatform PLATFORM = PackagePlatform.LINUX_X64;
     private static final @NotNull String PACKAGE_FILE = PACKAGE + "-" + PLATFORM.getId() + ".zip";
+    private static final @NotNull String PARTIAL_PACKAGE_FILE = PACKAGE_FILE + ".part";
     private static final @NotNull String RUNNING_VERSION = "1.1.0";
     private static final @NotNull Instant PUBLISHED_AT = Instant.parse("2026-11-16T12:00:00Z");
     private static final @NotNull String NOTES = """
@@ -129,6 +128,7 @@ final class LauncherUpdateDialogTest {
             LauncherUpdater updater = new LauncherUpdater(install, new ReleaseClient(server.getApi()), PLATFORM);
             byte[] packageContents = createPackage(FILLER_SIZE);
             String total = " / " + texts.formatSize(packageContents.length);
+            Path partialPackage = UpdateFolder.of(install).getDownloadFile(PARTIAL_PACKAGE_FILE);
             CountDownLatch resume;
             LauncherRelease release;
             LauncherShell shell;
@@ -165,6 +165,8 @@ final class LauncherUpdateDialogTest {
             } finally {
                 resume.countDown();
             }
+
+            LauncherFxScenario.await(() -> Files.notExists(partialPackage), "the cancelled download removes its part file");
         }
     }
 

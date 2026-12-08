@@ -14,12 +14,11 @@ import org.junit.jupiter.api.Test;
 import java.io.*;
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 
 /**
- * Tests that the systems with local state rebuild it after every restore of a snapshot, once the read is checked and before the tick listeners
- * hear the restore, and that a rebuild that changes the shared state fails the restore.
+ * Tests that the systems with local state rebuild it after every restore of a snapshot, once the values are read and before the tick listeners
+ * hear the restore, and that a rebuild that changes the shared state fails a restore that checks the state hash, but not an unchecked one.
  */
 final class LocalStateRebuilderTest {
     private static final int CAPTURED_COUNT = 3;
@@ -96,12 +95,12 @@ final class LocalStateRebuilderTest {
         });
 
         tally.count = CAPTURED_COUNT;
-        buffer.capture(game);
+        buffer.capture(game, true);
         tally.count = CAPTURED_COUNT + 1;
 
         Assertions.assertEquals(0, tally.rebuilds, "the creation of a game rebuilds nothing");
 
-        simulation.restore(buffer);
+        simulation.restore(buffer, false);
 
         Assertions.assertEquals(List.of("restore " + CAPTURED_COUNT), log, "the listeners hear the rebuilt local state");
         Assertions.assertEquals(1, tally.rebuilds);
@@ -123,10 +122,14 @@ final class LocalStateRebuilderTest {
         snapshot.write(new DataOutputStream(bytes));
 
         byte[] wire = bytes.toByteArray();
-        byte[] longer = Arrays.copyOf(wire, wire.length + 1);
+        int sharedSize = snapshot.getSize() - snapshot.getLocalSize();
+        int sharedEnd = Integer.BYTES + Long.BYTES + Integer.BYTES + sharedSize;
+        byte[] longer = new byte[wire.length + 1];
 
-        // The wire form holds the tick, the state hash and the length of the values in front of the values.
-        ByteBuffer.wrap(longer).putInt(Integer.BYTES + Long.BYTES, snapshot.getSize() + 1);
+        // The wire form holds the tick, the state hash and the length of the shared values in front of them, then the local section.
+        System.arraycopy(wire, 0, longer, 0, sharedEnd);
+        System.arraycopy(wire, sharedEnd, longer, sharedEnd + 1, wire.length - sharedEnd);
+        ByteBuffer.wrap(longer).putInt(Integer.BYTES + Long.BYTES, sharedSize + 1);
         ByteBuffer.wrap(wire).putLong(Integer.BYTES, snapshot.getStateHash() + 1);
 
         StateSnapshot leftover = StateSnapshot.read(new DataInputStream(new ByteArrayInputStream(longer)));
@@ -138,13 +141,38 @@ final class LocalStateRebuilderTest {
     }
 
     @Test
-    void restore_should_fail_when_a_rebuild_changes_the_shared_state() {
+    void restore_should_fail_when_a_rebuild_changes_the_shared_state_and_the_restore_checks_the_state_hash() {
         Game game = createGame();
+        TallySystem tally = game.getSystem(KEY);
+        StateSnapshotBuffer buffer = new StateSnapshotBuffer();
+        StateSnapshot snapshot = StateSnapshot.capture(game);
+
+        buffer.capture(game, true);
+        tally.changingSharedState = true;
+
+        Assertions.assertThrows(IllegalStateException.class, () -> buffer.restore(game, true));
+        Assertions.assertThrows(IllegalStateException.class, () -> snapshot.restore(game), "a snapshot read from elsewhere always checks");
+        Assertions.assertEquals(2, tally.rebuilds);
+    }
+
+    @Test
+    void restore_should_rebuild_without_any_check_when_the_restore_is_unchecked() throws IOException {
+        Game game = createGame();
+        TallySystem tally = game.getSystem(KEY);
         StateSnapshotBuffer buffer = new StateSnapshotBuffer();
 
-        buffer.capture(game);
-        game.getSystem(KEY).changingSharedState = true;
+        tally.count = CAPTURED_COUNT;
+        buffer.capture(game, false);
+        tally.changingSharedState = true;
 
-        Assertions.assertThrows(IllegalStateException.class, () -> buffer.restore(game));
+        Assertions.assertFalse(buffer.isHashed(), "a capture asked without the state hash computes none");
+        Assertions.assertThrows(IllegalStateException.class, () -> buffer.restore(game, true), "a checked restore needs the state hash");
+        Assertions.assertEquals(0, tally.rebuilds, "a refused restore reads and rebuilds nothing");
+
+        buffer.restore(game, false);
+
+        Assertions.assertEquals(1, tally.rebuilds);
+        Assertions.assertEquals(CAPTURED_COUNT, tally.localCopy);
+        Assertions.assertEquals(CAPTURED_COUNT + 1, tally.count, "an unchecked restore does not check the rebuild");
     }
 }

@@ -4,22 +4,21 @@ import org.fogofwarlabs.sc4j.net.GameNetwork;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.io.Closeable;
 import java.io.IOException;
 import java.util.List;
 
 /**
  * Holds this machine's part of a room before its game starts, on a {@link GameNetwork}: the host's ({@link LobbyHost}) or a guest's
- * ({@link LobbyGuest}), the same on every network. It gives the room as the host announced it ({@link RoomState}), this machine's member, the
- * room's chat, why the lobby ended for a guest and the start; it asks for changes of the room ({@link RoomChange}), which the host applies if
- * its rules allow them, and sends chat lines. After the start the lobby keeps answering while it is polled, so that the start reaches every
- * member, and leaves the connections to the peers to the game.
+ * ({@link LobbyGuest}), the same on every network, and the engine's source of a game's start ({@link GameStartSource}). It gives the room as the
+ * host announced it ({@link RoomState}), this machine's member, the room's chat, why the lobby ended for a guest and the start; it asks for
+ * changes of the room ({@link RoomChange}), which the host applies if its rules allow them, and sends chat lines. After the start the lobby keeps
+ * answering while it is polled, so that the start reaches every member, and leaves the connections to the peers to the game.
  * <p>
  * A lobby is not thread-safe and never blocks: its owner polls it ({@link #poll()}) on the thread that polls the network, and closes it.
  *
  * @param <A> the type of the network's addresses
  */
-public interface GameLobby<A> extends Closeable {
+public interface GameLobby<A> extends GameStartSource<A> {
     /**
      * The most chat lines a lobby keeps.
      */
@@ -33,6 +32,7 @@ public interface GameLobby<A> extends Closeable {
     /**
      * @return the network of the lobby
      */
+    @Override
     @NotNull GameNetwork<A> getNetwork();
 
     /**
@@ -61,8 +61,9 @@ public interface GameLobby<A> extends Closeable {
     @Nullable LobbyFailure getFailure();
 
     /**
-     * @return the started game, or {@code null} before the start
+     * @return the started game, the same on every machine, or {@code null} before the start
      */
+    @Override
     @Nullable NetworkGameStart<A> getStart();
 
 
@@ -86,10 +87,12 @@ public interface GameLobby<A> extends Closeable {
     void sendChat(@NotNull String text) throws IOException;
 
     /**
-     * Handles the waiting messages, transfers and reachability of the room's members.
+     * Handles the waiting messages, transfers and reachability of the room's members. After the start the lobby keeps answering while it is
+     * polled, so that the start reaches every member, and leaves the connections to the peers to the game.
      *
      * @throws IOException if the network fails
      */
+    @Override
     void poll() throws IOException;
 
     /**

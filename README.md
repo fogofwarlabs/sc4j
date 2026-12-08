@@ -46,6 +46,7 @@ This repository holds the engine, the runtime, the launcher, Beacon.Link and the
 | `sc4j-engine-client` | platform contracts, headless platform, host, scenes, input, render API, projections, UI toolkit, HUD, console, camera, world view, audio, video |
 | `sc4j-engine-client-lwjgl` | desktop platform: GLFW, OpenGL, OpenAL, Ogg Vorbis |
 | `sc4j-engine-client-ffmpeg` | FFmpeg video decoder |
+| `sc4j-engine-script` | script host: QuickJS built to WebAssembly, run on wasmtime |
 | `sc4j-engine` | the mod API and client application that mods compile against |
 | `sc4j-runtime` | runs one mod jar, in a window or headless |
 | `sc4j-launcher` | the launcher (JavaFX) |

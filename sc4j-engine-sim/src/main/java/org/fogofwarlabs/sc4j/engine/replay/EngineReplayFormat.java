@@ -37,7 +37,7 @@ import java.util.function.LongSupplier;
  * ({@link StateSnapshot#write}) for a recording from a later tick or a byte {@value #NO_START_SNAPSHOT}, then the records in tick order, each
  * a kind byte and the ticks since the previous record (four bytes; the first counts from the start tick): a command ({@value #COMMAND_RECORD})
  * adds the player's slot index (one byte), the command id (two bytes), the payload length (two bytes) and the payload; a checkpoint
- * ({@value #CHECKPOINT_RECORD}) adds the state hash of its tick (eight bytes), between ticks before the tick's commands. The end record
+ * ({@value #CHECKPOINT_RECORD}) adds the shared state hash of its tick (eight bytes), between ticks before the tick's commands. The end record
  * ({@value #END_RECORD}, kind byte only) closes the records; the last four bytes are the CRC-32 of everything before them.
  */
 public final class EngineReplayFormat implements GameFileFormat<GameFileSummary> {
@@ -121,11 +121,22 @@ public final class EngineReplayFormat implements GameFileFormat<GameFileSummary>
          * Called once per recorded tick, before the tick's commands.
          *
          * @param tick     the tick
-         * @param tickHash supplies the state hash of the tick on demand: the game's state hash between ticks, before the tick's commands ({@link org.fogofwarlabs.sc4j.engine.simulation.Simulation#computeTickHash()})
+         * @param tickHash supplies the state hash of the tick on demand: the game's shared state hash between ticks, before the tick's commands ({@link org.fogofwarlabs.sc4j.engine.simulation.Simulation#computeSharedTickHash()})
          */
         @Override
         public void recordTick(int tick, @NotNull LongSupplier tickHash) {
             this.recorder.recordTick(tick, tickHash);
+        }
+
+        /**
+         * Tests whether the recorder reads the state hash of a tick when the tick is recorded ({@link #recordTick}).
+         *
+         * @param tick the tick
+         * @return {@code true} if the tick is a checkpoint tick of the replay, {@code false} otherwise
+         */
+        @Override
+        public boolean isHashTick(int tick) {
+            return this.recorder.isHashTick(tick);
         }
 
         /**
@@ -235,16 +246,17 @@ public final class EngineReplayFormat implements GameFileFormat<GameFileSummary>
 
     /**
      * Creates a recorder of a game from its tick on, set on the game's simulation before the next tick: a game before its first tick is
-     * recorded from its setup, a game at a later tick (resumed from a saved game) from a state snapshot of that tick.
+     * recorded from its setup, a game at a later tick (resumed from a saved game) from a state snapshot of that tick without the local section
+     * ({@link StateSnapshot#withoutLocalSection()}), as the replay's viewer keeps its own local state.
      *
      * @param game               the game, between ticks
      * @param checkpointInterval the ticks between two state hash checkpoints, {@code 0} for none
      * @return the created {@link ReplayRecorder} instance
      * @throws IllegalArgumentException if the interval is negative
-     * @throws IllegalStateException    if a system of the game contributes to the state hash but writes no snapshot, or the scratch slot of a pool is held ({@link org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool#acquireScratch()})
+     * @throws IllegalStateException    if a system of the game contributes to the state hash but writes no snapshot, a system cannot write its state in this game ({@link org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor#canSnapshot()}), or the scratch slot of a pool is held ({@link org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool#acquireScratch()})
      */
     public @NotNull ReplayRecorder createRecorder(@NotNull Game game, int checkpointInterval) {
-        StateSnapshot start = game.getClock().getTick() == 0 ? null : StateSnapshot.capture(game);
+        StateSnapshot start = game.getClock().getTick() == 0 ? null : StateSnapshot.capture(game).withoutLocalSection();
 
         return new ReplayRecorder(this.identity, game.getSetup(), start, checkpointInterval);
     }
@@ -263,7 +275,7 @@ public final class EngineReplayFormat implements GameFileFormat<GameFileSummary>
      * @param checkpointInterval the ticks between two state hash checkpoints, {@code 0} for none; a format without checkpoints ignores it
      * @return the created recording
      * @throws IllegalArgumentException if the interval is negative
-     * @throws IllegalStateException    if a system of the game contributes to the state hash but writes no snapshot, or the scratch slot of a pool is held ({@link org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool#acquireScratch()})
+     * @throws IllegalStateException    if a system of the game contributes to the state hash but writes no snapshot, a system cannot write its state in this game ({@link org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor#canSnapshot()}), or the scratch slot of a pool is held ({@link org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool#acquireScratch()})
      */
     @Override
     public @NotNull GameRecording createRecording(@NotNull RecordingStart start, int checkpointInterval) {

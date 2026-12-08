@@ -7,9 +7,9 @@ import org.fogofwarlabs.sc4j.engine.client.ui.TextAlignment;
 import org.fogofwarlabs.sc4j.engine.client.ui.UiLayer;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer;
-import org.fogofwarlabs.sc4j.engine.lockstep.WaitingPeers;
+import org.fogofwarlabs.sc4j.engine.lockstep.WaitingState;
 import org.fogofwarlabs.sc4j.engine.player.Player;
-import org.fogofwarlabs.sc4j.engine.session.NetworkSession;
+import org.fogofwarlabs.sc4j.engine.session.SessionStatus;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
@@ -17,10 +17,11 @@ import java.util.function.Function;
 
 /**
  * Shows the network waiting dialog of a network game as a modal layer: the engine default dialog over the waiting state of the session's
- * barrier of the turns or confirmed inputs ({@link NetworkSession#getWaitingPeers()}). It is shown while the barrier has overdue participants
- * ({@link #isWaiting}): the title ({@link HudText#WAITING_TITLE}) with the seconds until the first overdue participant is dropped
- * ({@link #getCountdownSeconds()}) at its right, the name of each overdue participant under it, and the drop button ({@link HudText#WAITING_DROP}),
- * whose press drops the overdue participants ({@link NetworkSession#dropWaitingPeers()}), in the engine texts of the run's locale
+ * barrier of the turns or confirmed inputs ({@link SessionStatus#getWaitingState()}), of an engine session or of a game's own network driver.
+ * It is shown while the waiting state's countdown runs ({@link #isWaiting}): the title ({@link HudText#WAITING_TITLE}) with the countdown's
+ * seconds ({@link #getCountdownSeconds()}) at its right, the name of each overdue participant under it, and the drop button
+ * ({@link HudText#WAITING_DROP}), whose press drops the overdue participants ({@link SessionStatus#dropWaitingPeers()}), in the engine texts
+ * of the run's locale
  * ({@link HudTexts}). The names come from the mod ({@link #setPeerNames}), by default {@link HudText#WAITING_PLAYER} of the participant's
  * player. Its host puts it on the client's {@link org.fogofwarlabs.sc4j.engine.client.ui.UiLayerStack} while it waits and lays it
  * out around a point ({@link #placeAt}): its size follows its lines.
@@ -46,7 +47,7 @@ public final class WaitingDialog extends UiLayer {
     private static final float HALF_DIVISOR = 2;
     private static final long MILLISECONDS_PER_SECOND = 1000L;
 
-    private final @NotNull NetworkSession session;
+    private final @NotNull SessionStatus session;
     private final @NotNull Font font;
     private final @NotNull HudTexts texts;
 
@@ -59,12 +60,12 @@ public final class WaitingDialog extends UiLayer {
     /**
      * Creates a {@link WaitingDialog} instance that names the participants by their players.
      *
-     * @param session the network session whose waiting state the dialog shows
+     * @param session the status of the network session whose waiting state the dialog shows
      * @param font    the font of the dialog
      * @param texts   the engine texts of the run's locale
      * @param theme   the theme the dialog draws in
      */
-    public WaitingDialog(@NotNull NetworkSession session, @NotNull Font font, @NotNull HudTexts texts, @NotNull Theme theme) {
+    public WaitingDialog(@NotNull SessionStatus session, @NotNull Font font, @NotNull HudTexts texts, @NotNull Theme theme) {
         super(NAME, theme, true);
 
         this.session = session;
@@ -106,20 +107,20 @@ public final class WaitingDialog extends UiLayer {
 
 
     /**
-     * Returns the seconds the dialog shows: the time from the waiting state's latest update until the first overdue participant is dropped,
-     * rounded up to whole seconds.
+     * Returns the seconds the dialog shows: the countdown of the waiting state ({@link WaitingState#getCountdownMillis()}), rounded up to whole
+     * seconds.
      *
-     * @return the seconds, or {@link #HIDDEN} while no participant is overdue
+     * @return the seconds, or {@link #HIDDEN} while no countdown runs
      */
     public int getCountdownSeconds() {
-        WaitingPeers waiting = this.session.getWaitingPeers();
+        WaitingState waiting = this.session.getWaitingState();
         long countdownMillis = waiting == null ? -1L : waiting.getCountdownMillis();
 
         return countdownMillis < 0L ? HIDDEN : (int) Math.ceilDiv(countdownMillis, MILLISECONDS_PER_SECOND);
     }
 
     /**
-     * @return {@code true} while the session's barrier has overdue participants and the dialog shows, {@code false} otherwise
+     * @return {@code true} while the waiting state's countdown runs and the dialog shows, {@code false} otherwise
      */
     public boolean isWaiting() {
         return this.getCountdownSeconds() != HIDDEN;
@@ -132,7 +133,7 @@ public final class WaitingDialog extends UiLayer {
      * @param centerY the y of the point on the surface
      */
     public void placeAt(float centerX, float centerY) {
-        WaitingPeers waiting = this.session.getWaitingPeers();
+        WaitingState waiting = this.session.getWaitingState();
         List<LockstepPeer> overdue = waiting != null && this.isWaiting() ? waiting.getOverduePeers() : List.of();
 
         if (overdue.isEmpty()) {
@@ -182,7 +183,7 @@ public final class WaitingDialog extends UiLayer {
      */
     @Override
     protected void drawWidget(@NotNull Canvas canvas, @NotNull Theme theme, float x, float y) {
-        WaitingPeers waiting = this.session.getWaitingPeers();
+        WaitingState waiting = this.session.getWaitingState();
 
         if (waiting == null || !this.isWaiting() || this.getWidth() <= 0) {
             return;

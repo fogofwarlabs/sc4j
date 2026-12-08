@@ -321,7 +321,7 @@ final class StandardCommandIssuerTest {
         OrderAction move = new OrderAction(game, skirmish.getOrders(), skirmish.getScenario().getMove(), true);
 
         Assertions.assertEquals(GameSession.Kind.NETWORK, session.getKind());
-        Assertions.assertSame(lockstep, session.getNetworkSession());
+        Assertions.assertSame(lockstep, session.getNetworkStatus());
         Assertions.assertSame(lockstep.getOutgoingSink(), sink);
         Assertions.assertNotNull(sink);
         Assertions.assertNotNull(scout);

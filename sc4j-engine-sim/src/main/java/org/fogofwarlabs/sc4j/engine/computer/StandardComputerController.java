@@ -29,7 +29,8 @@ import java.io.IOException;
  * player's commands, and know what the player sees ({@link ComputerContext#isKnown}).
  * <p>
  * The state hash and the snapshot hold the strategies that are {@link StateHashContributor}s and {@link SnapshotContributor}s, in the order they
- * run.
+ * run. A strategy that cannot write its state in the game ({@link SnapshotContributor#canSnapshot()}) or mixes state into the hash without
+ * writing it makes the controller unable to as well.
  * <p>
  * Determinism contract: the controller decides in every tick its system's schedule runs it in; its strategies visit units in pool order, draw
  * no random value and allocate nothing after they are created.
@@ -171,6 +172,23 @@ public final class StandardComputerController implements ComputerController, Sta
                 contributor.contributeStateHash(hash);
             }
         }
+    }
+
+    /**
+     * Tests whether this part can write and read its state in its game: every strategy that is a {@link SnapshotContributor} can, and every
+     * strategy that is a {@link StateHashContributor} is a {@link SnapshotContributor} too.
+     *
+     * @return {@code true} if this part can write and read its state, {@code false} otherwise
+     */
+    @Override
+    public boolean canSnapshot() {
+        for (ComputerStrategy strategy : this.strategies) {
+            if (!SnapshotContributor.isSnapshotReady(strategy)) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**

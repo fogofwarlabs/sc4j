@@ -12,8 +12,9 @@ import java.util.Arrays;
  * Exchanges the state hashes of a network session: the session records the local hash of each final tick of its {@link HashSchedule}
  * ({@link #record}), the hash exchange puts it on the outgoing turns and compares the hash every received turn carries with the local hash of
  * the same tick ({@link #check}), once per participant and hash tick. A received hash of a tick whose local hash is not recorded yet waits for
- * it. The hashes are those of the one hash point of the engine, the state between ticks before the tick's commands
- * ({@link org.fogofwarlabs.sc4j.engine.simulation.Simulation#computeTickHash()}).
+ * it. The hashes are the shared state hashes of the one hash point of the engine, the state between ticks before the tick's commands
+ * ({@link org.fogofwarlabs.sc4j.engine.simulation.Simulation#computeSharedTickHash()}): they leave out the parts of the game whose state follows
+ * the local machine.
  * <p>
  * Mismatches are counted and reported by the exchange's {@link DesyncMonitor}; a listener ({@link #setHashListener}) hears every recorded
  * local hash.

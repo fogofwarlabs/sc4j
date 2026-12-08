@@ -124,7 +124,7 @@ public final class TurnBarrier {
     /**
      * @return the waiting state of the barrier (the awaited and overdue participants and since when)
      */
-    public @NotNull WaitingPeers getWaitingPeers() {
+    public @NotNull WaitingPeers getWaitingState() {
         return this.waiting;
     }
 
@@ -294,11 +294,11 @@ public final class TurnBarrier {
      * or one whose last turn this machine received past, is ignored.
      *
      * @param sender         the index of the leaving participant
-     * @param reason         the departure reason, the session's own code
+     * @param reason         the departure reason
      * @param departureTurns the number of turns the participant sent
      * @param now            the time of the carrier's clock
      */
-    public void takeDepartureNotice(int sender, int reason, int departureTurns, long now) {
+    public void takeDepartureNotice(int sender, @NotNull DepartureReason reason, int departureTurns, long now) {
         BarrierPeer member = this.members[sender];
 
         if (sender != this.localIndex && !member.isDeparting() && departureTurns >= this.received) {
@@ -329,7 +329,7 @@ public final class TurnBarrier {
             this.localDropped = true;
 
             if (this.localDeparture == null) {
-                this.localDeparture = new PeerDeparture(target.peer, DepartureKind.DROPPED, PeerDeparture.NO_REASON);
+                this.localDeparture = new PeerDeparture(target.peer, DepartureKind.DROPPED, DepartureReason.NONE);
             }
 
             return;
@@ -351,9 +351,9 @@ public final class TurnBarrier {
     /**
      * Notes the local participant's own leave as its local departure.
      *
-     * @param reason the departure reason, the session's own code
+     * @param reason the departure reason
      */
-    public void leave(int reason) {
+    public void leave(@NotNull DepartureReason reason) {
         if (this.localDeparture == null) {
             this.localDeparture = new PeerDeparture(this.members[this.localIndex].peer, DepartureKind.LEFT, reason);
         }
@@ -381,7 +381,7 @@ public final class TurnBarrier {
 
             if (!local.departureReported) {
                 local.departureReported = true;
-                this.departures.add(new PeerDeparture(local.peer, DepartureKind.DROPPED, PeerDeparture.NO_REASON));
+                this.departures.add(new PeerDeparture(local.peer, DepartureKind.DROPPED, DepartureReason.NONE));
             }
 
             return null;

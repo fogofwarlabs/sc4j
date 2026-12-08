@@ -6,6 +6,7 @@ import org.fogofwarlabs.sc4j.engine.command.CommandOutput;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.lockstep.DepartureKind;
+import org.fogofwarlabs.sc4j.engine.lockstep.DepartureReason;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.jetbrains.annotations.NotNull;
@@ -17,7 +18,7 @@ import java.io.IOException;
  * recorder of its game when it hears a departure ({@link DepartureLog}, {@link Simulation#recordSessionCommand}), so that a replay format that
  * keeps session commands keeps when each member left. The command's player is the departed participant's, none for an observer.
  * <p>
- * The payload is the ordinal of the departure kind in one byte, then the departure reason in four. The game does not run session commands:
+ * The payload is the ordinal of the departure kind in one byte, then the code of the departure reason in four ({@link DepartureReason#getCode()}). The game does not run session commands:
  * {@link #execute} changes nothing.
  */
 public final class DepartureCommandType implements CommandType<DepartureCommand> {
@@ -59,7 +60,7 @@ public final class DepartureCommandType implements CommandType<DepartureCommand>
             throw Exceptions.newIOException("Invalid departure kind: {0}", ordinal);
         }
 
-        return new DepartureCommand(KINDS[ordinal], input.readInt());
+        return new DepartureCommand(KINDS[ordinal], DepartureReason.of(input.readInt()));
     }
 
     /**
@@ -71,7 +72,7 @@ public final class DepartureCommandType implements CommandType<DepartureCommand>
     @Override
     public void write(@NotNull DepartureCommand command, @NotNull CommandOutput output) {
         output.writeByte(command.getKind().ordinal())
-              .writeInt(command.getReason());
+              .writeInt(command.getReason().getCode());
     }
 
     /**

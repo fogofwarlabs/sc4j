@@ -33,7 +33,7 @@ import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.production.ProductionWaitListener;
 import org.fogofwarlabs.sc4j.engine.session.GameSession;
-import org.fogofwarlabs.sc4j.engine.session.NetworkSession;
+import org.fogofwarlabs.sc4j.engine.session.SessionStatus;
 import org.fogofwarlabs.sc4j.engine.session.SimulationPacer;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.jetbrains.annotations.NotNull;
@@ -84,8 +84,8 @@ import java.util.function.BooleanSupplier;
  * The screen works the parts through their contracts at every update, frame and input event, so a part a game supplies takes the place of the
  * engine's in all of them. Its update runs in steps ({@link #update(long, int)}: the tick effects, the parts, the placement footprint, the cursor)
  * that a game calls itself in an order of its own or takes over, and its layout runs without drawing ({@link #layOut}) for a game whose own renderer
- * draws the world and the HUD. A network session ({@link GameSession#getNetworkSession()}) puts the {@link WaitingDialog} on the client's layer
- * stack, a modal layer over the centre of the world the HUD leaves free, while the session waits for overdue participants
+ * draws the world and the HUD. A network session's status ({@link GameSession#getNetworkStatus()}) puts the {@link WaitingDialog} on the client's
+ * layer stack, a modal layer over the centre of the world the HUD leaves free, while the session waits for overdue participants
  * ({@link #getWaitingDialog}); opening it cancels the press the HUD holds ({@link HudLayer#cancelPress}), whose release goes to the dialog. A
  * replay session has no local player: its screen shows everything, issues nothing and gives the command display no room; the resource display
  * and the selection display's overview show the viewed player ({@link #setViewedPlayer}).
@@ -703,7 +703,7 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
         PartContext context = new PartContext(this);
         GameSession shownSession = builder.session;
         GameView shownView = builder.view;
-        NetworkSession network = shownSession.getNetworkSession();
+        SessionStatus network = shownSession.getNetworkStatus();
         PartFactory<WorldView> worldViewFactory = builder.worldViewFactory;
         Camera givenCamera = builder.camera;
         ScreenPointer givenPointer = builder.pointer;
@@ -925,7 +925,7 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
     }
 
     /**
-     * @return the network waiting dialog of a session over a lockstep session, or {@code null} for a local game or a replay
+     * @return the network waiting dialog of a session with a network status, or {@code null} for a local game or a replay
      */
     public @Nullable WaitingDialog getWaitingDialog() {
         return this.waitingDialog;

@@ -14,21 +14,89 @@ import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.rules.StandardRulesetSettings;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
+import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 
 /**
  * Tests the engine default computer player on the skirmish content in an engine-only game: from a town hall and four workers it gathers,
  * trains workers, builds a supply and a production building away from its gold, trains fighting units of the requirement graph and sends them
- * off as an attack wave at the enemy's town hall; the larger next wave is part of the state hash. A game replaces one of its strategies.
+ * off as an attack wave at the enemy's town hall; the larger next wave is part of the state hash. A game replaces one of its strategies, and a
+ * strategy without a snapshot form keeps the controller from writing its state.
  */
 final class StandardComputerControllerTest {
     private static final int MAP_TILES = 40;
     private static final int FRAME_LIMIT = 9000;
+
+    /**
+     * Counts its decisions and writes the count in the snapshot while its state has a snapshot form in the game.
+     */
+    private static final class CountingArmyStrategy implements ArmyStrategy, StateHashContributor, SnapshotContributor {
+        private int decisions;
+
+        private boolean snapshotForm;
+
+        private CountingArmyStrategy() {
+            this.decisions = 0;
+
+            this.snapshotForm = true;
+        }
+
+        @Override
+        public void decide(@NotNull ComputerContext context) {
+            this.decisions++;
+        }
+
+        @Override
+        public void contributeStateHash(@NotNull StateHash hash) {
+            hash.mix(this.decisions);
+        }
+
+        @Override
+        public boolean canSnapshot() {
+            return this.snapshotForm;
+        }
+
+        @Override
+        public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+            writer.writeInt(this.decisions);
+        }
+
+        @Override
+        public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+            this.decisions = reader.readInt();
+        }
+    }
+
+    /**
+     * Counts its decisions in the state hash without writing them in the snapshot.
+     */
+    private static final class HashOnlyArmyStrategy implements ArmyStrategy, StateHashContributor {
+        private int decisions;
+
+        private HashOnlyArmyStrategy() {
+            this.decisions = 0;
+        }
+
+        @Override
+        public void decide(@NotNull ComputerContext context) {
+            this.decisions++;
+        }
+
+        @Override
+        public void contributeStateHash(@NotNull StateHash hash) {
+            hash.mix(this.decisions);
+        }
+    }
+
 
     private final @NotNull SkirmishScenario scenario;
 
@@ -124,6 +192,29 @@ final class StandardComputerControllerTest {
         Assertions.assertNotNull(controller);
         Assertions.assertFalse(controller.getArmy() instanceof StandardArmyStrategy);
         Assertions.assertEquals(List.of(game.getPlayer(0), game.getPlayer(0)), decisions);
+    }
+
+    @Test
+    void can_snapshot_should_require_every_strategy_to_write_its_state() {
+        GameSetup setup = new GameSetup.Builder(new MapReference("open field", new byte[0]))
+                .addPlayer(new PlayerSlot(0, ControllerKind.COMPUTER, 0, 0, this.scenario.getWardens()))
+                .addPlayer(new PlayerSlot(1, ControllerKind.HUMAN, 1, 1, this.scenario.getRaiders()))
+                .build();
+        StandardRulesetSettings settings = this.scenario.createSettings().build();
+        Game game = Game.create(this.scenario.createDefinition(SkirmishScenario.createOpenMap(MAP_TILES, MAP_TILES), settings).build(), setup);
+        ComputerContext context = new ComputerContext(game, game.getPlayer(0), settings.getComputerSettings());
+        CountingArmyStrategy counting = new CountingArmyStrategy();
+        StandardComputerController controller = new StandardComputerController(context, new StandardEconomyStrategy(), new StandardBuildStrategy(),
+                                                                               new StandardResearchStrategy(context), counting);
+        StandardComputerController hashOnly = new StandardComputerController(context, new StandardEconomyStrategy(), new StandardBuildStrategy(),
+                                                                             new StandardResearchStrategy(context), new HashOnlyArmyStrategy());
+
+        Assertions.assertTrue(controller.canSnapshot());
+        Assertions.assertFalse(hashOnly.canSnapshot());
+
+        counting.snapshotForm = false;
+
+        Assertions.assertFalse(controller.canSnapshot());
     }
 
     private int countWithTag(@NotNull Game game, @NotNull Player player, @NotNull TypeTable<UnitType> table, @NotNull UnitTag tag) {

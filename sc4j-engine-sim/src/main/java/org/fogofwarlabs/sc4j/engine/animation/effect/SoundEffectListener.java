@@ -6,6 +6,7 @@ import org.fogofwarlabs.sc4j.engine.content.type.SoundType;
 import org.fogofwarlabs.sc4j.engine.entity.Entity;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
+import org.fogofwarlabs.sc4j.engine.simulation.TickEffect;
 import org.fogofwarlabs.sc4j.engine.simulation.TickEffects;
 import org.fogofwarlabs.sc4j.engine.simulation.TickListener;
 import org.jetbrains.annotations.NotNull;
@@ -25,6 +26,11 @@ import java.util.Objects;
  * which the client calls after its ticks ({@link TickEffects#play()}). The sounds of a setup tick are submitted with the tick
  * {@link TickEffects#SETUP_TICK} and play at the next play step, for a listener added before the setup ticks.
  * <p>
+ * The listener plays each sound through the player ({@link SoundPlayer#play}) and keeps the playback the player returns: when the new run of
+ * the sound's tick no longer has the sound, the journal cancels it and the listener stops its playback if at least the minimum stopped
+ * remainder of the sound is left ({@link #getMinimumStoppedRemainderNanos()}, {@value #DEFAULT_MINIMUM_STOPPED_REMAINDER_NANOS} nanoseconds
+ * unless the listener is created with another). A shorter rest and a sound without playback finish.
+ * <p>
  * The play step may come after later ticks: the position and the values are those of the sound's tick, while the source entity may by then be
  * freed and its slot taken by another entity, whose state a player that reads the source sees ({@link SoundPlayer}).
  * <p>
@@ -38,6 +44,12 @@ import java.util.Objects;
  * neither plays nothing through it. The listener finds the sound effects of a game once and keeps them while the game stays the same.
  */
 public final class SoundEffectListener implements TickListener {
+    /**
+     * The least time in nanoseconds a sound must still play for a cancel to stop it unless the listener is created with another: a quarter
+     * second.
+     */
+    public static final long DEFAULT_MINIMUM_STOPPED_REMAINDER_NANOS = 250_000_000L;
+
     /**
      * The journal source of every sound without a source entity: no entity equals it.
      */
@@ -77,6 +89,50 @@ public final class SoundEffectListener implements TickListener {
         @Override
         public int hashCode() {
             return HASH_MULTIPLIER * this.sound.hashCode() + this.index;
+        }
+    }
+
+    /**
+     * Plays one sound of a tick through the player and takes it back through the playback the player returned.
+     */
+    private static final class SoundTickEffect implements TickEffect {
+        private final @NotNull SoundPlayer player;
+        private final @NotNull SoundEffect effect;
+        private final long minimumStoppedRemainderNanos;
+
+        private @Nullable SoundPlayback playback;
+
+        private SoundTickEffect(@NotNull SoundPlayer player, @NotNull SoundEffect effect, long minimumStoppedRemainderNanos) {
+            this.player                       = player;
+            this.effect                       = effect;
+            this.minimumStoppedRemainderNanos = minimumStoppedRemainderNanos;
+
+            this.playback = null;
+        }
+
+        /**
+         * Plays the effect.
+         * <p>
+         * Plays the sound through the player and keeps its playback.
+         */
+        @Override
+        public void play() {
+            this.playback = this.player.play(this.effect);
+        }
+
+        /**
+         * Cancels the effect after a rollback removed it from its tick, where it can still be taken back (a long sound that still plays).
+         * <p>
+         * Stops the playback the player returned if at least the minimum stopped remainder of the sound is left; a shorter rest and a sound
+         * without playback finish.
+         */
+        @Override
+        public void cancel() {
+            SoundPlayback started = this.playback;
+
+            if (started != null && started.getRemainingNanos() >= this.minimumStoppedRemainderNanos) {
+                started.stop();
+            }
         }
     }
 
@@ -124,22 +180,48 @@ public final class SoundEffectListener implements TickListener {
 
     private final @NotNull TickEffects journal;
     private final @NotNull SoundPlayer player;
+    private final long minimumStoppedRemainderNanos;
 
     private @Nullable Game game;
     private @Nullable SoundEffects sounds;
 
     /**
-     * Creates a {@link SoundEffectListener} instance.
+     * Creates a {@link SoundEffectListener} instance that stops a cancelled sound with at least
+     * {@value #DEFAULT_MINIMUM_STOPPED_REMAINDER_NANOS} nanoseconds left.
      *
      * @param journal the tick effect journal of the simulation
      * @param player  plays a sound on the client
      */
     public SoundEffectListener(@NotNull TickEffects journal, @NotNull SoundPlayer player) {
-        this.journal = journal;
-        this.player  = player;
+        this(journal, player, DEFAULT_MINIMUM_STOPPED_REMAINDER_NANOS);
+    }
+
+    /**
+     * Creates a {@link SoundEffectListener} instance.
+     *
+     * @param journal                      the tick effect journal of the simulation
+     * @param player                       plays a sound on the client
+     * @param minimumStoppedRemainderNanos the least time in nanoseconds a cancelled sound must still play to be stopped, {@code 0} or more
+     * @throws IllegalArgumentException if the time is negative
+     */
+    public SoundEffectListener(@NotNull TickEffects journal, @NotNull SoundPlayer player, long minimumStoppedRemainderNanos) {
+        if (minimumStoppedRemainderNanos < 0L) {
+            throw Exceptions.newIllegalArgumentException("Invalid minimum stopped remainder: {0} ns", minimumStoppedRemainderNanos);
+        }
+
+        this.journal                      = journal;
+        this.player                       = player;
+        this.minimumStoppedRemainderNanos = minimumStoppedRemainderNanos;
 
         this.game   = null;
         this.sounds = null;
+    }
+
+    /**
+     * @return the least time in nanoseconds a sound must still play for a cancel after a rollback to stop it
+     */
+    public long getMinimumStoppedRemainderNanos() {
+        return this.minimumStoppedRemainderNanos;
     }
 
 
@@ -216,7 +298,7 @@ public final class SoundEffectListener implements TickListener {
             Object sourceKey = source != null ? source : NO_SOURCE;
             Object kind = occurrence == 0 ? sound : new Occurrence(sound, occurrence);
 
-            this.journal.submit(tick, sourceKey, kind, () -> this.player.play(effect));
+            this.journal.submit(tick, sourceKey, kind, new SoundTickEffect(this.player, effect, this.minimumStoppedRemainderNanos));
         }
 
         gameSounds.clear();

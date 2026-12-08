@@ -28,7 +28,7 @@ final class LockstepTransportTest {
              * @return the waiting state of the all-turns barrier (the awaited and overdue participants, the drop countdown), or {@code null} if the transport never drops one
              */
             @Override
-            public @Nullable WaitingPeers getWaitingPeers() {
+            public @Nullable WaitingPeers getWaitingState() {
                 return waiting;
             }
 
