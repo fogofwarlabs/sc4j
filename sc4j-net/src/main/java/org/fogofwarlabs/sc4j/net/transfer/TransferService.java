@@ -229,7 +229,29 @@ public final class TransferService<A> implements Closeable {
     public @NotNull TransferOffer offer(@NotNull TransferKey key, @NotNull TransferSource source) throws IOException {
         this.checkOpen();
 
-        TransferOffer offer = new TransferOffer(key, TransferPayload.of(source), source);
+        return this.offer(key, TransferPayload.of(source), source);
+    }
+
+    /**
+     * Offers a payload of a known size and digest under a key, without reading the source now: every peer that requests the key gets it until
+     * the offer is withdrawn ({@link TransferOffer#withdraw()}), and a download of bytes that do not have the digest fails. A payload offered
+     * under the same key before is withdrawn.
+     *
+     * @param key     the key
+     * @param payload the size and digest of the source's bytes
+     * @param source  the payload's bytes, read whenever a chunk is sent; the caller closes it after the offer is withdrawn
+     * @return the created {@link TransferOffer} instance
+     * @throws IllegalArgumentException if the source's size is not the payload's
+     * @throws IllegalStateException    if the service is closed
+     */
+    public @NotNull TransferOffer offer(@NotNull TransferKey key, @NotNull TransferPayload payload, @NotNull TransferSource source) {
+        this.checkOpen();
+
+        if (source.getSize() != payload.getSize()) {
+            throw Exceptions.newIllegalArgumentException("The source holds {0} bytes and the payload {1}.", source.getSize(), payload.getSize());
+        }
+
+        TransferOffer offer = new TransferOffer(key, payload, source);
 
         for (TransferOffer existing : this.offers) {
             if (existing.getKey().equals(key)) {

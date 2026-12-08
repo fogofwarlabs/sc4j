@@ -3,6 +3,8 @@ package org.fogofwarlabs.sc4j.engine.game;
 import org.fogofwarlabs.sc4j.base.io.DigestUtils;
 import org.jetbrains.annotations.NotNull;
 
+import java.io.IOException;
+import java.nio.file.Path;
 import java.util.Arrays;
 
 /**
@@ -24,6 +26,19 @@ public final class MapReference {
      */
     public static @NotNull MapReference create(@NotNull String name, byte @NotNull [] contents) {
         return new MapReference(name, DigestUtils.sha256(contents));
+    }
+
+    /**
+     * Creates the reference of a map file read in blocks, so the file is never held in memory as a whole: its name and the
+     * {@value #DIGEST_ALGORITHM} digest of its contents.
+     *
+     * @param name the map name
+     * @param file the map file
+     * @return the created {@link MapReference} instance
+     * @throws IOException if the file cannot be read
+     */
+    public static @NotNull MapReference create(@NotNull String name, @NotNull Path file) throws IOException {
+        return new MapReference(name, DigestUtils.sha256(file));
     }
 
 

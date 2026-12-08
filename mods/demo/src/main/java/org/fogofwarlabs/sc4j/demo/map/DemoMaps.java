@@ -9,21 +9,25 @@ import org.fogofwarlabs.sc4j.engine.map.MapModel;
 import org.fogofwarlabs.sc4j.engine.map.MapSource;
 import org.fogofwarlabs.sc4j.engine.map.format.json.JsonMapLoader;
 import org.fogofwarlabs.sc4j.engine.map.storage.MapFolders;
+import org.fogofwarlabs.sc4j.engine.net.lobby.FileMapReceiver;
 import org.fogofwarlabs.sc4j.engine.net.lobby.FolderLobbyMaps;
 import org.fogofwarlabs.sc4j.engine.net.lobby.LobbyMaps;
+import org.fogofwarlabs.sc4j.net.transfer.ByteArrayTransferSource;
+import org.fogofwarlabs.sc4j.net.transfer.TransferSource;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.file.Files;
 import java.util.List;
 
 /**
  * Holds the built-in maps of the demo, files of the engine map format in the demo's resources, in an engine {@link MapCatalog}: a game setup names
  * its map by {@link MapReference}, and the game definition takes them as its {@link MapSource}: every game is played on its setup's map. They are the
  * maps of the demo's network lobby ({@link LobbyMaps}) together with the map files of the demo's map folders, through the engine's
- * {@link FolderLobbyMaps}: the host sends a map's file to a member that misses it, and a member saves a received map in its map folders and keeps it
- * next to the built-in ones. A map file of the folders is loaded into the maps once a lobby names it.
+ * {@link FolderLobbyMaps}: the host sends a map's file to a member that misses it, and a member receives the map into its map folders, loads it and
+ * keeps it next to the built-in ones. A map file of the folders is loaded into the maps once a lobby names it.
  * <p>
  * Ashen Ford: 64 x 64 tiles, a base with three gold mines in the north-west and the south-east corner, a rocky ridge across the middle with a
  * ford in the west and one in the east, annihilation victory.
@@ -77,7 +81,13 @@ public final class DemoMaps implements LobbyMaps, MapSource {
             catalog.add(map.getName(), contents, map);
         }
 
-        return new DemoMaps(mapLoader, catalog, new FolderLobbyMaps(folders, MAP_FILE_EXTENSION));
+        FolderLobbyMaps files = new FolderLobbyMaps(folders, MAP_FILE_EXTENSION, FolderLobbyMaps.DEFAULT_MAXIMUM_MAP_LENGTH, (map, file) -> {
+            byte[] contents = Files.readAllBytes(file);
+
+            catalog.add(map.getName(), contents, mapLoader.read(contents, map.getName()));
+        });
+
+        return new DemoMaps(mapLoader, catalog, files);
     }
 
 
@@ -130,34 +140,35 @@ public final class DemoMaps implements LobbyMaps, MapSource {
     }
 
     /**
-     * Reads the file contents of a map for a member that misses it.
+     * Opens the file contents of a map for the members that miss it: the lobby reads them while it offers the map and closes the source when
+     * the offer ends.
+     * <p>
+     * A built-in map is sent from memory, any other from its file in the map folders.
      *
      * @param map the map reference
-     * @return the contents of the map of the reference's name and digest, or {@code null} if this machine cannot send it
-     * @throws IOException if the map cannot be read
+     * @return the source of the contents of the map of the reference's name and digest, or {@code null} if this machine cannot send it
+     * @throws IOException if the map cannot be opened
      */
     @Override
-    public byte @Nullable [] readMap(@NotNull MapReference map) throws IOException {
+    public @Nullable TransferSource openMap(@NotNull MapReference map) throws IOException {
         byte[] contents = this.catalog.findContents(map);
 
-        return contents != null ? contents : this.files.readMap(map);
+        return contents != null ? new ByteArrayTransferSource(contents) : this.files.openMap(map);
     }
 
     /**
-     * Keeps a map a joiner received; the lobby checked that the contents have the reference's digest.
+     * Creates the receiver a joiner receives a map it misses into.
      * <p>
-     * Loads the map of the engine format, saves it in the map folders ({@link FolderLobbyMaps#addMap}) and adds it to the demo's maps.
+     * The map is received into the map folders ({@link FolderLobbyMaps#createReceiver}); once complete it is loaded as a map of the engine
+     * format, added to the demo's maps and saved.
      *
-     * @param map      the map reference
-     * @param contents the map file contents
-     * @throws IOException if the contents are no map of the engine format over the demo's content or cannot be saved
+     * @param map the map reference
+     * @return the created {@link FileMapReceiver} instance
+     * @throws IOException if the receiver cannot be created
      */
     @Override
-    public void addMap(@NotNull MapReference map, byte @NotNull [] contents) throws IOException {
-        MapModel loaded = this.mapLoader.read(contents, map.getName());
-
-        this.files.addMap(map, contents);
-        this.catalog.add(map.getName(), contents, loaded);
+    public @NotNull FileMapReceiver createReceiver(@NotNull MapReference map) throws IOException {
+        return this.files.createReceiver(map);
     }
 
     /**

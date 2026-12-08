@@ -22,6 +22,8 @@ import org.fogofwarlabs.sc4j.net.*;
 import org.fogofwarlabs.sc4j.net.discovery.*;
 import org.fogofwarlabs.sc4j.net.reliable.ReliableStream;
 import org.fogofwarlabs.sc4j.net.test.ManualNetworkClock;
+import org.fogofwarlabs.sc4j.net.transfer.ByteArrayTransferSource;
+import org.fogofwarlabs.sc4j.net.transfer.TransferSource;
 import org.fogofwarlabs.sc4j.net.udp.LanNetwork;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -72,6 +74,7 @@ final class LobbyTest {
     private static final @NotNull TransportTimeouts TIMEOUTS = new TransportTimeouts(20L, new WaitingTimes(200L, 0L, 1000L));
 
     private static final int LARGE_MAP_LENGTH = 5 * 1024 * 1024;
+    private static final int MAXIMUM_MAP_LENGTH = 1 << 24;
     private static final @NotNull String MAP_EXTENSION = ".map";
 
     private static final int STARTING_GOLD = 500;
@@ -105,11 +108,22 @@ final class LobbyTest {
 
         @Override
         public boolean hasMap(@NotNull MapReference map) {
-            return this.readMap(map) != null;
+            return this.findContents(map) != null;
         }
 
         @Override
-        public byte @Nullable [] readMap(@NotNull MapReference map) {
+        public @Nullable TransferSource openMap(@NotNull MapReference map) {
+            byte[] found = this.findContents(map);
+
+            return found == null ? null : new ByteArrayTransferSource(found);
+        }
+
+        @Override
+        public @NotNull MapReceiver createReceiver(@NotNull MapReference map) {
+            return new MemoryMapReceiver(MAXIMUM_MAP_LENGTH, received -> this.addMap(map, received));
+        }
+
+        private byte @Nullable [] findContents(@NotNull MapReference map) {
             for (int index = 0; index < this.references.size(); index++) {
                 if (this.references.get(index).isSameMap(map)) {
                     return this.contents.get(index);
@@ -119,8 +133,7 @@ final class LobbyTest {
             return null;
         }
 
-        @Override
-        public void addMap(@NotNull MapReference map, byte @NotNull [] mapContents) {
+        private void addMap(@NotNull MapReference map, byte @NotNull [] mapContents) {
             this.references.add(map);
             this.contents.add(mapContents);
             this.receivedCount++;
@@ -539,7 +552,7 @@ final class LobbyTest {
         this.pollUntil(() -> this.findMapState(host, 1) == LobbyMapState.PRESENT);
 
         Assertions.assertEquals(2, guestMaps.receivedCount);
-        Assertions.assertArrayEquals(largeContents, guestMaps.readMap(large));
+        Assertions.assertArrayEquals(largeContents, guestMaps.findContents(large));
         Assertions.assertFalse(host.getRoom().getMembers().get(1).isReady());
 
         guest.request(RoomChange.ready(true));

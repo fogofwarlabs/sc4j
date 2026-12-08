@@ -15,7 +15,8 @@ import java.util.stream.Stream;
 
 /**
  * Tests the map folders of a mod: the read folders searched in order with a folder's files before its subfolders and any file name, and the
- * save folder that keeps a received map under a free name, reuses a file of the same contents and never leaves the folder.
+ * save folder that keeps a received map under a free name, reuses a file of the same contents and never leaves the folder; a received file
+ * moves into the save folder by the same rules, and the partial file of a map being received is never found.
  */
 final class MapFoldersTest {
     private static final int MAP_SIZE = 1000;
@@ -144,5 +145,27 @@ final class MapFoldersTest {
         Assertions.assertFalse(Files.exists(folder.resolve("x.map")));
         Assertions.assertEquals(save.toAbsolutePath().normalize().resolve("duel.map"), folders.saveFile("duel.map", contents));
         Assertions.assertThrows(IOException.class, () -> new MapFolders(List.of(folder), null).saveFile("duel.map", contents), "no save folder");
+    }
+
+    @Test
+    void move_file_should_save_a_received_partial_file_that_find_file_skips(@TempDir @NotNull Path folder) throws IOException {
+        byte[] contents = createMap(MAP_SEED);
+        MapFolders folders = MapFolders.of(List.of(folder), SAVE_FOLDER);
+        Path save = folder.resolve(SAVE_FOLDER).toAbsolutePath().normalize();
+        Path partial = Files.write(folders.getPartialFile("duel"), contents);
+
+        Assertions.assertEquals(save.resolve("map-duel.part"), partial);
+        Assertions.assertNull(folders.findFile(matchContents(contents)), "a partial file is never found");
+
+        Path saved = folders.moveFile("duel.map", partial);
+
+        Assertions.assertEquals(save.resolve("duel.map"), saved);
+        Assertions.assertEquals(saved, folders.findFile(matchContents(contents)));
+
+        Path again = Files.write(folders.getPartialFile("again"), contents);
+
+        Assertions.assertEquals(saved, folders.moveFile("duel.map", again), "a file of the same contents is taken");
+        Assertions.assertEquals(List.of("duel.map"), listNames(save), "the received file of the same contents is deleted");
+        Assertions.assertThrows(IOException.class, () -> folders.getPartialFile("../escape"));
     }
 }

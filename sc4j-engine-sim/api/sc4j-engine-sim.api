@@ -2355,6 +2355,7 @@ public final class org.fogofwarlabs.sc4j.engine.game.MapReference {
   public org.fogofwarlabs.sc4j.engine.game.MapReference(java.lang.String, byte[]);
   public static final java.lang.String DIGEST_ALGORITHM = "SHA-256";
   public static org.fogofwarlabs.sc4j.engine.game.MapReference create(java.lang.String, byte[]);
+  public static org.fogofwarlabs.sc4j.engine.game.MapReference create(java.lang.String, java.nio.file.Path) throws java.io.IOException;
 }
 
 public final class org.fogofwarlabs.sc4j.engine.game.PlayerOutcome extends java.lang.Enum<org.fogofwarlabs.sc4j.engine.game.PlayerOutcome> {
@@ -3201,7 +3202,9 @@ public interface org.fogofwarlabs.sc4j.engine.map.storage.MapFileMatch {
 
 public final class org.fogofwarlabs.sc4j.engine.map.storage.MapFolders {
   public java.nio.file.Path findFile(org.fogofwarlabs.sc4j.engine.map.storage.MapFileMatch);
+  public java.nio.file.Path getPartialFile(java.lang.String) throws java.io.IOException;
   public java.nio.file.Path getSaveFolder();
+  public java.nio.file.Path moveFile(java.lang.String, java.nio.file.Path) throws java.io.IOException;
   public java.nio.file.Path saveFile(java.lang.String, byte[]) throws java.io.IOException;
   public java.util.List<java.nio.file.Path> getReadFolders();
   public org.fogofwarlabs.sc4j.engine.map.storage.MapFolders(java.util.List<java.nio.file.Path>, java.nio.file.Path);

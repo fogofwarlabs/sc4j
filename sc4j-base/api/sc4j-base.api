@@ -95,6 +95,7 @@ public final class org.fogofwarlabs.sc4j.base.io.AtomicFileUtils {
 
 public final class org.fogofwarlabs.sc4j.base.io.DigestUtils {
   public static byte[] sha256(byte[]);
+  public static byte[] sha256(java.nio.file.Path) throws java.io.IOException;
   public static final int SHA_256_LENGTH = 32;
   public static final java.lang.String SHA_256 = "SHA-256";
   public static java.lang.String sha256Hex(byte[]);

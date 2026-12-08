@@ -25,6 +25,8 @@ import org.fogofwarlabs.sc4j.net.discovery.PublishedRoom;
 import org.fogofwarlabs.sc4j.net.discovery.RoomJoin;
 import org.fogofwarlabs.sc4j.net.discovery.RoomSearch;
 import org.fogofwarlabs.sc4j.net.test.ManualNetworkClock;
+import org.fogofwarlabs.sc4j.net.transfer.ByteArrayTransferSource;
+import org.fogofwarlabs.sc4j.net.transfer.TransferSource;
 import org.fogofwarlabs.sc4j.net.udp.LanNetwork;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -52,6 +54,7 @@ import java.util.regex.Pattern;
  */
 final class NetworkGameTest {
     private static final int DIGEST_LENGTH = 32;
+    private static final int MAXIMUM_MAP_LENGTH = 1 << 24;
     private static final int SCOUT_SLOT = 3;
 
     private static final @NotNull String READY_STAGE = "ready";
@@ -84,11 +87,22 @@ final class NetworkGameTest {
 
         @Override
         public boolean hasMap(@NotNull MapReference map) {
-            return this.readMap(map) != null;
+            return this.findContents(map) != null;
         }
 
         @Override
-        public byte @Nullable [] readMap(@NotNull MapReference map) {
+        public @Nullable TransferSource openMap(@NotNull MapReference map) {
+            byte[] found = this.findContents(map);
+
+            return found == null ? null : new ByteArrayTransferSource(found);
+        }
+
+        @Override
+        public @NotNull MapReceiver createReceiver(@NotNull MapReference map) {
+            return new MemoryMapReceiver(MAXIMUM_MAP_LENGTH, received -> this.addMap(map, received));
+        }
+
+        private byte @Nullable [] findContents(@NotNull MapReference map) {
             for (int index = 0; index < this.references.size(); index++) {
                 if (this.references.get(index).isSameMap(map)) {
                     return this.contents.get(index);
@@ -98,8 +112,7 @@ final class NetworkGameTest {
             return null;
         }
 
-        @Override
-        public void addMap(@NotNull MapReference map, byte @NotNull [] mapContents) {
+        private void addMap(@NotNull MapReference map, byte @NotNull [] mapContents) {
             this.references.add(map);
             this.contents.add(mapContents);
         }

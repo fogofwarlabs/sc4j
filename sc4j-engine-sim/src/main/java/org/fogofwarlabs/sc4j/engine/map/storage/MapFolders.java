@@ -8,7 +8,6 @@ import org.jetbrains.annotations.Nullable;
 import java.io.IOException;
 import java.nio.file.*;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 
 /**
@@ -17,9 +16,10 @@ import java.util.List;
  * <p>
  * A search ({@link #findFile}) takes the first file, in folder order, that the given {@link MapFileMatch} accepts; the file name is not
  * compared, so a renamed copy is found. Within a folder its files come before its subfolders, which are searched the same way in their
- * listing order. A save ({@link #saveFile}) never replaces another file: it reuses a file of the same contents under the received name or a
- * numbered one ({@code "<name> (2)<extension>"}), else writes a temporary {@code .part} file that then takes the first free name, so two runs
- * that save one map at the same time never write into one file.
+ * listing order. A save ({@link #saveFile}, {@link #moveFile}) never replaces another file: it reuses a file of the same contents under the
+ * received name or a numbered one ({@code "<name> (2)<extension>"}), else a complete file takes the first free name, so two runs that save one
+ * map at the same time never write into one file. The partial files of the save folder ({@code map-*.part}: a save's temporary file, or a map
+ * being received, {@link #getPartialFile}) are never found.
  */
 public final class MapFolders {
     /**
@@ -38,7 +38,7 @@ public final class MapFolders {
      */
     private static final int FIRST_NAME_NUMBER = 2;
     /**
-     * The prefix and suffix of the temporary file a save is written to before it takes its name.
+     * The prefix and suffix of a partial file: the temporary file a save is written to before it takes its name, or a map being received.
      */
     private static final @NotNull String PARTIAL_PREFIX = "map-";
     private static final @NotNull String PARTIAL_SUFFIX = ".part";
@@ -72,7 +72,7 @@ public final class MapFolders {
         }
 
         for (Path entry : entries) {
-            if (Files.isRegularFile(entry) && isMatchingFile(entry, match)) {
+            if (Files.isRegularFile(entry) && !isPartialFile(entry) && isMatchingFile(entry, match)) {
                 return entry;
             }
         }
@@ -106,11 +106,20 @@ public final class MapFolders {
     }
 
     /**
-     * Checks whether a file holds the given contents; a file that cannot be read does not.
+     * Checks whether a file is a partial file of a save folder.
      */
-    private static boolean hasContents(@NotNull Path file, byte @NotNull [] contents) {
+    private static boolean isPartialFile(@NotNull Path file) {
+        String name = file.getFileName().toString();
+
+        return name.startsWith(PARTIAL_PREFIX) && name.endsWith(PARTIAL_SUFFIX);
+    }
+
+    /**
+     * Checks whether two files hold the same contents, compared in blocks; a file that cannot be read does not.
+     */
+    private static boolean hasSameContents(@NotNull Path file, @NotNull Path other) {
         try {
-            return Files.size(file) == contents.length && Arrays.equals(contents, Files.readAllBytes(file));
+            return Files.size(file) == Files.size(other) && Files.mismatch(file, other) < 0L;
         } catch (IOException exception) {
             return false;
         }
@@ -129,6 +138,40 @@ public final class MapFolders {
         String extension = dot > 0 ? name.substring(dot) : "";
 
         return stem + " (" + number + ")" + extension;
+    }
+
+    /**
+     * Moves a complete file to the first save name that is free or holds the same contents; a file moved onto the same contents is deleted.
+     */
+    private static @NotNull Path placeFile(@NotNull Path folder, @NotNull String fileName, @NotNull Path file) throws IOException {
+        for (int number = 1; number <= SAVE_NAME_LIMIT; number++) {
+            Path target = folder.resolve(getSaveName(fileName, number));
+
+            if (Files.exists(target, LinkOption.NOFOLLOW_LINKS)) {
+                if (hasSameContents(target, file)) {
+                    Files.delete(file);
+
+                    return target;
+                }
+
+                continue;
+            }
+
+            try {
+                Files.move(file, target);
+
+                return target;
+            } catch (FileAlreadyExistsException exception) {
+                // Another run took the name meanwhile: its file is taken when it holds the same contents, else the next name is tried.
+                if (hasSameContents(target, file)) {
+                    Files.delete(file);
+
+                    return target;
+                }
+            }
+        }
+
+        throw Exceptions.newIOException("Every name of the map file {0} holds another file.", fileName);
     }
 
 
@@ -185,6 +228,21 @@ public final class MapFolders {
     }
 
     /**
+     * Returns the partial file a map being received is written to until it is complete: a file of the save folder, created if missing, named
+     * by a key. A search never finds it ({@link #findFile}).
+     *
+     * @param key the key of the received map, for example its digest, which must make one name directly inside the folder
+     * @return the absolute, normalized partial file, which may exist with the bytes received before
+     * @throws IOException if there is no save folder, the key makes no single name inside it, or the folder cannot be created
+     */
+    public @NotNull Path getPartialFile(@NotNull String key) throws IOException {
+        String fileName = PARTIAL_PREFIX + key + PARTIAL_SUFFIX;
+
+        return this.requireSaveFolder(fileName).resolve(fileName);
+    }
+
+
+    /**
      * Saves a received map into the save folder, created if missing, under its file name, which must be one name directly inside the folder.
      * A file of that name and the same contents is taken as it is; a file of other contents is never replaced (another run or the host may
      * have it open), the map takes the next free name {@code "<stem> (<number>)<extension>"} instead. The bytes go to a temporary file of a
@@ -196,6 +254,37 @@ public final class MapFolders {
      * @throws IOException if there is no save folder, the name is no single name inside it, writing fails, or every name holds another file
      */
     public @NotNull Path saveFile(@NotNull String fileName, byte @NotNull [] contents) throws IOException {
+        Path folder = this.requireSaveFolder(fileName);
+        Path partial = Files.createTempFile(folder, PARTIAL_PREFIX, PARTIAL_SUFFIX);
+
+        try {
+            Files.write(partial, contents);
+
+            return placeFile(folder, fileName, partial);
+        } finally {
+            Files.deleteIfExists(partial);
+        }
+    }
+
+    /**
+     * Moves a received map file into the save folder, created if missing, under its file name, which must be one name directly inside the
+     * folder, by the rules of {@link #saveFile}: a file of that name and the same contents is taken as it is and the received file is deleted, a
+     * file of other contents is never replaced. A received file in the save folder, such as its partial file ({@link #getPartialFile}), takes
+     * its name without being copied.
+     *
+     * @param fileName the received file name
+     * @param file     the complete received file, which stays where it is if the move fails
+     * @return the absolute, normalized file that holds the contents
+     * @throws IOException if there is no save folder, the name is no single name inside it, moving fails, or every name holds another file
+     */
+    public @NotNull Path moveFile(@NotNull String fileName, @NotNull Path file) throws IOException {
+        return placeFile(this.requireSaveFolder(fileName), fileName, file);
+    }
+
+    /**
+     * Returns the save folder, created if missing, after checking that a file name is one name directly inside it.
+     */
+    private @NotNull Path requireSaveFolder(@NotNull String fileName) throws IOException {
         Path folder = this.saveFolder;
 
         if (folder == null) {
@@ -214,45 +303,6 @@ public final class MapFolders {
             throw Exceptions.newIOException(exception, "Invalid map file name: {0}", fileName);
         }
 
-        Files.createDirectories(base);
-
-        Path partial = null;
-
-        try {
-            for (int number = 1; number <= SAVE_NAME_LIMIT; number++) {
-                Path target = base.resolve(getSaveName(fileName, number));
-
-                if (Files.exists(target, LinkOption.NOFOLLOW_LINKS)) {
-                    if (hasContents(target, contents)) {
-                        return target;
-                    }
-
-                    continue;
-                }
-
-                if (partial == null) {
-                    partial = Files.createTempFile(base, PARTIAL_PREFIX, PARTIAL_SUFFIX);
-                    Files.write(partial, contents);
-                }
-
-                try {
-                    Files.move(partial, target);
-                    partial = null;
-
-                    return target;
-                } catch (FileAlreadyExistsException exception) {
-                    // Another run took the name meanwhile: its file is taken when it holds the same contents, else the next name is tried.
-                    if (hasContents(target, contents)) {
-                        return target;
-                    }
-                }
-            }
-        } finally {
-            if (partial != null) {
-                Files.deleteIfExists(partial);
-            }
-        }
-
-        throw Exceptions.newIOException("Every name of the map file {0} holds another file.", fileName);
+        return Files.createDirectories(base);
     }
 }

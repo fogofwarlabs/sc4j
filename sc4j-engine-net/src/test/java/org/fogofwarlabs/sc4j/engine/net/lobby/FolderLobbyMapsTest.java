@@ -1,26 +1,32 @@
 package org.fogofwarlabs.sc4j.engine.net.lobby;
 
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.game.MapReference;
 import org.fogofwarlabs.sc4j.engine.map.storage.MapFolders;
+import org.fogofwarlabs.sc4j.net.transfer.TransferSource;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
+import java.nio.ByteBuffer;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.FileTime;
 import java.util.List;
+import java.util.Objects;
 import java.util.Random;
 import java.util.stream.Stream;
 
 /**
  * Verifies the engine's default lobby maps over map folders: a map is found by the digest of its contents under any file name in the read
- * folders, read for a member that misses it, and a received map is saved in the save folder under its name and the file extension.
+ * folders and opened for a member that misses it; a joiner receives a map into a partial file of the save folder that a later receiver resumes,
+ * up to the largest map length, and a complete map that passes the check is saved under its name and the file extension.
  */
 final class FolderLobbyMapsTest {
     private static final int MAP_SIZE = 1000;
+    private static final int HELD_BYTES = 400;
 
     private static final long MAP_SEED = 5;
     private static final long OTHER_MAP_SEED = 6;
@@ -40,6 +46,19 @@ final class FolderLobbyMapsTest {
         return contents;
     }
 
+    private static void receive(@NotNull FolderLobbyMaps maps, @NotNull MapReference map, byte @NotNull [] contents) throws IOException {
+        try (MapReceiver receiver = maps.createReceiver(map)) {
+            receiver.write(ByteBuffer.wrap(contents));
+            receiver.keep();
+        }
+    }
+
+    private static @NotNull List<@NotNull String> listNames(@NotNull Path folder) throws IOException {
+        try (Stream<Path> files = Files.list(folder)) {
+            return files.map(path -> path.getFileName().toString()).sorted().toList();
+        }
+    }
+
 
     @Test
     void has_map_should_find_the_contents_under_any_file_name(@TempDir @NotNull Path folder) throws IOException {
@@ -55,6 +74,15 @@ final class FolderLobbyMapsTest {
         Assertions.assertTrue(maps.hasMap(duel));
         Assertions.assertArrayEquals(contents, maps.readMap(duel));
         Assertions.assertNull(maps.readMap(MapReference.create("Duel", new byte[MAP_SIZE])));
+        Assertions.assertNull(maps.openMap(MapReference.create("Duel", new byte[MAP_SIZE])));
+
+        try (TransferSource source = maps.openMap(duel)) {
+            ByteBuffer read = ByteBuffer.allocate(MAP_SIZE);
+
+            Objects.requireNonNull(source).read(0L, read);
+
+            Assertions.assertArrayEquals(contents, read.array(), "the host sends the file's contents");
+        }
     }
 
     @Test
@@ -76,12 +104,12 @@ final class FolderLobbyMapsTest {
     }
 
     @Test
-    void add_map_should_save_the_map_under_its_name_in_the_save_folder(@TempDir @NotNull Path folder) throws IOException {
+    void create_receiver_should_save_a_complete_map_under_its_name_in_the_save_folder(@TempDir @NotNull Path folder) throws IOException {
         byte[] contents = createMap(MAP_SEED);
         FolderLobbyMaps maps = new FolderLobbyMaps(MapFolders.of(List.of(folder), SAVE_FOLDER), EXTENSION);
         MapReference duel = MapReference.create("Duel: Two/Three", contents);
 
-        maps.addMap(duel, contents);
+        receive(maps, duel, contents);
 
         Path saved = folder.resolve(SAVE_FOLDER).resolve("Duel_ Two_Three.map");
 
@@ -89,18 +117,57 @@ final class FolderLobbyMapsTest {
         Assertions.assertTrue(maps.hasMap(duel));
         Assertions.assertTrue(maps.hasMap(MapReference.create("Another name", contents)), "the digest names the contents");
 
-        maps.addMap(duel, contents);
+        receive(maps, duel, contents);
 
-        try (Stream<Path> files = Files.list(folder.resolve(SAVE_FOLDER))) {
-            Assertions.assertEquals(1L, files.count(), "the same map is not saved twice");
-        }
+        Assertions.assertEquals(List.of(saved.getFileName().toString()), listNames(saved.getParent()), "the same map is saved once");
     }
 
     @Test
-    void add_map_should_fail_without_a_save_folder() {
+    void create_receiver_should_resume_after_the_bytes_of_an_earlier_receiver(@TempDir @NotNull Path folder) throws IOException {
+        byte[] contents = createMap(MAP_SEED);
+        FolderLobbyMaps maps = new FolderLobbyMaps(MapFolders.of(List.of(folder), SAVE_FOLDER), EXTENSION, MAP_SIZE, MapFileCheck.NONE);
+        MapReference duel = MapReference.create("Duel", contents);
+
+        try (FileMapReceiver first = maps.createReceiver(duel);
+             FileMapReceiver second = maps.createReceiver(duel)) {
+            first.write(ByteBuffer.wrap(contents, 0, HELD_BYTES));
+
+            Assertions.assertNotEquals(first.getFile(), second.getFile(), "a receiver of another run takes another partial file");
+            Assertions.assertEquals(0L, second.getLength());
+        }
+
+        try (FileMapReceiver resumed = maps.createReceiver(duel)) {
+            Assertions.assertEquals(HELD_BYTES, resumed.getLength());
+            Assertions.assertEquals(MAP_SIZE, resumed.getMaximumLength());
+            Assertions.assertThrows(IOException.class, () -> resumed.write(ByteBuffer.wrap(contents)), "the receiver takes at most the map length");
+            Assertions.assertFalse(maps.hasMap(duel), "a partial file is no map");
+
+            resumed.write(ByteBuffer.wrap(contents, HELD_BYTES, contents.length - HELD_BYTES));
+            resumed.keep();
+        }
+
+        Assertions.assertTrue(maps.hasMap(duel));
+    }
+
+    @Test
+    void create_receiver_should_drop_a_map_that_fails_the_check(@TempDir @NotNull Path folder) throws IOException {
+        byte[] contents = createMap(MAP_SEED);
+        MapFileCheck refusing = (map, file) -> {
+            throw Exceptions.newIOException("The file {0} is no map.", file);
+        };
+        FolderLobbyMaps maps = new FolderLobbyMaps(MapFolders.of(List.of(folder), SAVE_FOLDER), EXTENSION, MAP_SIZE, refusing);
+        MapReference duel = MapReference.create("Duel", contents);
+
+        Assertions.assertThrows(IOException.class, () -> receive(maps, duel, contents));
+        Assertions.assertEquals(List.of(), listNames(folder.resolve(SAVE_FOLDER)), "neither the map nor its partial file stays");
+        Assertions.assertFalse(maps.hasMap(duel));
+    }
+
+    @Test
+    void create_receiver_should_fail_without_a_save_folder() {
         byte[] contents = createMap(MAP_SEED);
         FolderLobbyMaps maps = new FolderLobbyMaps(MapFolders.of(List.of(), SAVE_FOLDER), EXTENSION);
 
-        Assertions.assertThrows(IOException.class, () -> maps.addMap(MapReference.create("Duel", contents), contents));
+        Assertions.assertThrows(IOException.class, () -> maps.createReceiver(MapReference.create("Duel", contents)));
     }
 }

@@ -39,6 +39,14 @@ public final class ByteArrayTransferSink implements TransferSink {
     }
 
     /**
+     * @return the most bytes the sink takes
+     */
+    @Override
+    public long getMaximumLength() {
+        return this.maximumLength;
+    }
+
+    /**
      * @return a copy of the bytes held
      */
     public byte @NotNull [] toByteArray() {
