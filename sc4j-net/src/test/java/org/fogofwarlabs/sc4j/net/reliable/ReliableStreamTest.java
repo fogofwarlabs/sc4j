@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.net.reliable;
 
 import org.fogofwarlabs.sc4j.net.DelayedDatagramLink;
 import org.fogofwarlabs.sc4j.net.InMemoryDatagramNetwork;
+import org.fogofwarlabs.sc4j.net.LinkConditions;
 import org.fogofwarlabs.sc4j.net.test.ManualNetworkClock;
 import org.fogofwarlabs.sc4j.net.udp.DatagramEndpoint;
 import org.jetbrains.annotations.NotNull;
@@ -242,7 +243,7 @@ final class ReliableStreamTest {
 
     private @NotNull ReliablePort<InetSocketAddress> openLossyPort(@NotNull DatagramEndpoint endpoint, int seedOffset, boolean accepting) {
         return new ReliablePort<>(new DelayedDatagramLink<>(endpoint, this.clock, LINK_SEED + seedOffset,
-                                                            LATENCY_MILLIS, JITTER_MILLIS, LOSS_PERCENT),
+                                                            new LinkConditions(LATENCY_MILLIS, JITTER_MILLIS, LOSS_PERCENT)),
                                   this.clock, accepting);
     }
 }

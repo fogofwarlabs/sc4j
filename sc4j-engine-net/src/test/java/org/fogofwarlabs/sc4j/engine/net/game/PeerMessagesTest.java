@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer;
 import org.fogofwarlabs.sc4j.engine.net.transport.PeerRoute;
 import org.fogofwarlabs.sc4j.net.DelayedDatagramLink;
 import org.fogofwarlabs.sc4j.net.InMemoryDatagramNetwork;
+import org.fogofwarlabs.sc4j.net.LinkConditions;
 import org.fogofwarlabs.sc4j.net.test.ManualNetworkClock;
 import org.fogofwarlabs.sc4j.net.udp.DatagramEndpoint;
 import org.jetbrains.annotations.NotNull;
@@ -245,7 +246,7 @@ final class PeerMessagesTest {
 
         for (int index = 0; index < PARTICIPANT_COUNT; index++) {
             DelayedDatagramLink<InetSocketAddress> link = new DelayedDatagramLink<>(endpoints.get(index), this.clock, LINK_SEED + index,
-                                                                                    LATENCY_MILLIS, JITTER_MILLIS, lossPercent);
+                                                                                    new LinkConditions(LATENCY_MILLIS, JITTER_MILLIS, lossPercent));
 
             this.machines.add(new PeerMessages<>(link, this.clock, routes, routes.get(index).getPeer()));
         }

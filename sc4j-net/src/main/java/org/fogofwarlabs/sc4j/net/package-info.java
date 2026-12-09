@@ -7,7 +7,8 @@
  * ({@link org.fogofwarlabs.sc4j.net.AuthenticatedDatagramLink}), the clock of the timeouts and resends
  * ({@link org.fogofwarlabs.sc4j.net.NetworkClock}), the estimated round trip time to a peer before a channel to it exists
  * ({@link org.fogofwarlabs.sc4j.net.LatencyEstimate}) and the in-memory and delayed links of tests
- * ({@link org.fogofwarlabs.sc4j.net.InMemoryDatagramNetwork}, {@link org.fogofwarlabs.sc4j.net.DelayedDatagramLink}).
+ * ({@link org.fogofwarlabs.sc4j.net.InMemoryDatagramNetwork}, {@link org.fogofwarlabs.sc4j.net.DelayedDatagramLink}) with their latency, jitter
+ * and loss ({@link org.fogofwarlabs.sc4j.net.LinkConditions}).
  * <p>
  * The layers above are in the subpackages: the local network over one UDP socket ({@code udp}), the reliable stream ({@code reliable}), the
  * transfer of payloads ({@code transfer}) and the room directory of every network ({@code discovery}). Each layer is usable alone: a reliable

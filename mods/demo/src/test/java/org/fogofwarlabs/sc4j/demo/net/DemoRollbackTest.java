@@ -30,6 +30,7 @@ import org.fogofwarlabs.sc4j.engine.session.SessionKind;
 import org.fogofwarlabs.sc4j.engine.session.SessionRules;
 import org.fogofwarlabs.sc4j.engine.timeline.Timeline;
 import org.fogofwarlabs.sc4j.manifest.ManifestException;
+import org.fogofwarlabs.sc4j.net.LinkConditions;
 import org.fogofwarlabs.sc4j.net.NetworkClock;
 import org.fogofwarlabs.sc4j.net.discovery.FoundRoom;
 import org.jetbrains.annotations.NotNull;
@@ -182,7 +183,7 @@ final class DemoRollbackTest {
     void two_machines_with_sparse_snapshots_start_from_the_lobby_and_play_the_same_ticks_over_jittery_udp() throws IOException, ManifestException {
         try (DemoGameScenario scenario = new DemoGameScenario()) {
             DemoGames games = scenario.getGames();
-            DemoNetworkSettings settings = DemoNetworkSettings.ANY_PORTS.withLink(LATENCY_MILLIS, JITTER_MILLIS, LOSS_PERCENT);
+            DemoNetworkSettings settings = DemoNetworkSettings.ANY_PORTS.withLink(new LinkConditions(LATENCY_MILLIS, JITTER_MILLIS, LOSS_PERCENT));
             DemoNetworkSettings joinerSettings = settings.withSnapshotInterval(SNAPSHOT_INTERVAL);
             DemoOrders orders = scenario.getContent().getOrders();
             ModIdentity identity = DemoGameScenario.createIdentity();

@@ -562,6 +562,21 @@ public final class org.fogofwarlabs.sc4j.engine.net.transport.ResendDelivery ext
   public org.fogofwarlabs.sc4j.engine.net.transport.ResendDelivery();
 }
 
+public final class org.fogofwarlabs.sc4j.engine.net.transport.SimulatedLockstepNetwork implements java.io.Closeable {
+  public int getLostCount();
+  public java.util.List<org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer> getPeers();
+  public long getMillis();
+  public org.fogofwarlabs.sc4j.engine.net.transport.DatagramLockstepTransport<java.net.InetSocketAddress> getTransport(org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer);
+  public org.fogofwarlabs.sc4j.engine.net.transport.SimulatedLockstepNetwork(java.util.List<org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer>, org.fogofwarlabs.sc4j.engine.session.SessionKind, org.fogofwarlabs.sc4j.engine.net.transport.TransportTimeouts, long);
+  public org.fogofwarlabs.sc4j.net.LinkConditions getConditions(org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer, org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer);
+  public org.fogofwarlabs.sc4j.net.NetworkClock getClock();
+  public void advance(long);
+  public void close();
+  public void disconnect(org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer);
+  public void setConditions(org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer, org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer, org.fogofwarlabs.sc4j.net.LinkConditions);
+  public void setConditions(org.fogofwarlabs.sc4j.net.LinkConditions);
+}
+
 public final class org.fogofwarlabs.sc4j.engine.net.transport.TransportTimeouts {
   public java.lang.String toString();
   public long getResendMillis();
