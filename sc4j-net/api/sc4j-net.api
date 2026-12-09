@@ -271,6 +271,7 @@ public final class org.fogofwarlabs.sc4j.net.reliable.ReliableStream<A> {
   public boolean isClosedByPeer();
   public boolean isFailed();
   public boolean isFlushed();
+  public boolean isOwnDatagram(java.nio.ByteBuffer);
   public int getAvailable();
   public int read(java.nio.ByteBuffer);
   public long getTimeoutMillis();
@@ -280,7 +281,8 @@ public final class org.fogofwarlabs.sc4j.net.reliable.ReliableStream<A> {
   public static final int ACKNOWLEDGEMENT = 2;
   public static final int CLOSE = 3;
   public static final int DATA = 1;
-  public static final int HEADER_LENGTH = 5;
+  public static final int HEADER_LENGTH = 13;
+  public static final int NO_STREAM_ID = 0;
   public static final int WINDOW_SEGMENTS = 64;
   public static final long INITIAL_RESEND_MILLIS = 250l;
   public static final long KEEP_ALIVE_MILLIS = 1000l;

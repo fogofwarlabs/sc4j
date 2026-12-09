@@ -55,9 +55,10 @@ import java.util.stream.Stream;
  * not fit the listing, while its members still get ready; a published room lists the map name its rules give, by default the map reference's
  * name; the host swaps what holds two slots and applies the changes its rules resolve a request
  * into; every member sees the map progress of a guest that receives the map. On a network over connections, a guest that leaves during its
- * download and joins again before the host hears the close of its old connection keeps its new connection and receives the map; a guest that
- * joined again keeps its place when an earlier member disconnects its address from an older room and connects it again; a guest whose host
- * announces the room without it leaves with the lost connection.
+ * download and joins again before the host hears the close of its old connection keeps its new connection and receives the map, and one whose
+ * old connection's close is lost is welcomed on its new connection; a guest that joined again keeps its place when an earlier member
+ * disconnects its address from an older room and connects it again; a guest whose host announces the room without it leaves with the lost
+ * connection.
  */
 final class LobbyTest {
     private static final int DIGEST_LENGTH = 32;
@@ -311,7 +312,7 @@ final class LobbyTest {
      * Holds a local network whose peers are reached over connections, as a network over channels: two machines reach each other while the
      * connection of their pair is open, connecting from either machine opens it, disconnecting from either machine closes it for both, and a
      * datagram of a pair without connection is lost. The network holds the datagrams it receives from the senders it is told to hold, and takes
-     * them later one at a time ({@link #releaseHeld()}).
+     * them later one at a time ({@link #releaseHeld()}); it loses the stream closes it sends on the lobby port while it is told to.
      */
     private static final class ConnectedNetwork implements GameNetwork<InetSocketAddress> {
         /**
@@ -351,17 +352,19 @@ final class LobbyTest {
         }
 
         /**
-         * Carries the datagrams of one port over the connections: a datagram of a pair without connection is lost, and a datagram of a held
-         * sender waits until the network takes it.
+         * Carries the datagrams of one port over the connections: a datagram of a pair without connection is lost, a stream close on the lobby
+         * port is lost while the network loses them, and a datagram of a held sender waits until the network takes it.
          */
         private final class ConnectedLink implements DatagramLink<InetSocketAddress> {
             private final @NotNull DatagramLink<InetSocketAddress> link;
+            private final int port;
 
             private final @NotNull ArrayDeque<@NotNull HeldDatagram> held;
             private final @NotNull ArrayDeque<@NotNull HeldDatagram> released;
 
-            private ConnectedLink(@NotNull DatagramLink<InetSocketAddress> link) {
+            private ConnectedLink(@NotNull DatagramLink<InetSocketAddress> link, int port) {
                 this.link = link;
+                this.port = port;
 
                 this.held     = new ArrayDeque<>();
                 this.released = new ArrayDeque<>();
@@ -374,11 +377,16 @@ final class LobbyTest {
 
             @Override
             public void send(@NotNull ByteBuffer datagram, @NotNull InetSocketAddress target) throws IOException {
-                if (ConnectedNetwork.this.isConnected(target)) {
+                if (ConnectedNetwork.this.isConnected(target) && !this.isLostClose(datagram)) {
                     this.link.send(datagram, target);
                 } else {
                     datagram.position(datagram.limit());
                 }
+            }
+
+            private boolean isLostClose(@NotNull ByteBuffer datagram) {
+                return ConnectedNetwork.this.streamClosesLost && this.port == GameNetwork.LOBBY_PORT && datagram.hasRemaining() &&
+                       Byte.toUnsignedInt(datagram.get(datagram.position())) == ReliableStream.CLOSE;
             }
 
             @Override
@@ -426,6 +434,8 @@ final class LobbyTest {
         private final @NotNull Set<@NotNull InetSocketAddress> heldSenders;
         private final @NotNull List<@NotNull ConnectedLink> links;
 
+        private boolean streamClosesLost;
+
         private ConnectedNetwork(@NotNull LanNetwork network, @NotNull Set<@NotNull Set<@NotNull InetSocketAddress>> connections) {
             this.network      = network;
             this.connections  = connections;
@@ -434,6 +444,8 @@ final class LobbyTest {
 
             this.heldSenders = new HashSet<>();
             this.links       = new ArrayList<>();
+
+            this.streamClosesLost = false;
         }
 
         @Override
@@ -468,7 +480,7 @@ final class LobbyTest {
 
         @Override
         public @NotNull DatagramLink<InetSocketAddress> openPort(int port) {
-            ConnectedLink link = new ConnectedLink(this.network.openPort(port));
+            ConnectedLink link = new ConnectedLink(this.network.openPort(port), port);
 
             this.links.add(link);
 
@@ -499,6 +511,13 @@ final class LobbyTest {
             }
 
             return false;
+        }
+
+        /**
+         * Sets whether the network loses the stream closes it sends on the lobby port.
+         */
+        private void setStreamClosesLost(boolean streamClosesLost) {
+            this.streamClosesLost = streamClosesLost;
         }
 
         /**
@@ -1273,6 +1292,31 @@ final class LobbyTest {
         Assertions.assertEquals(2, host.getRoom().getMembers().size(), "the host and the guest that joined again");
         Assertions.assertArrayEquals(largeContents, maps.findContents(large));
         Assertions.assertEquals(LobbyState.OPEN, again.getLobbyState());
+    }
+
+    @Test
+    void a_guest_joining_again_is_welcomed_when_the_close_of_its_old_connection_is_lost() throws IOException {
+        SessionIdentity identity = createIdentity("1.0.0", 1);
+        Set<Set<InetSocketAddress>> connections = new HashSet<>();
+        ConnectedNetwork guestNetwork = this.openConnected(connections);
+        LobbyHost<InetSocketAddress> host = this.host(this.openConnected(connections), identity, this.createDuelSlots(), 3, "", new ScenarioRules());
+        LobbyGuest<InetSocketAddress> leaving = this.join(guestNetwork, host, identity, this.hostMaps, "");
+
+        this.pollUntil(() -> leaving.getLocalMember() != null);
+
+        int leavingNumber = Objects.requireNonNull(leaving.getLocalMember()).getPeer().getNumber();
+
+        // The guest leaves and joins again before the host polls: the host hears neither the close nor the disconnect of the old connection.
+        guestNetwork.setStreamClosesLost(true);
+        leaving.close();
+        guestNetwork.setStreamClosesLost(false);
+
+        LobbyGuest<InetSocketAddress> again = this.join(guestNetwork, host, identity, this.hostMaps, "");
+
+        this.pollUntil(() -> again.getLocalMember() != null && host.getRoom().getMembers().size() == 2);
+
+        Assertions.assertEquals(LobbyState.OPEN, again.getLobbyState());
+        Assertions.assertNull(findMember(host, leavingNumber), "the old connection's member left the room");
     }
 
     @Test
