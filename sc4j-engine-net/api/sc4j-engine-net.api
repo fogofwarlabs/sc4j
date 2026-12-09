@@ -193,6 +193,8 @@ public final class org.fogofwarlabs.sc4j.engine.net.lobby.LobbyGuest<A> implemen
   public org.fogofwarlabs.sc4j.engine.net.lobby.RoomState getRoom();
   public org.fogofwarlabs.sc4j.net.GameNetwork<A> getNetwork();
   public org.fogofwarlabs.sc4j.net.discovery.JoinRefusal getRefusal();
+  public static final long MEMBER_RETRY_MILLIS = 2000l;
+  public static final long MEMBER_TIMEOUT_MILLIS = 10000l;
   public void close();
   public void poll() throws java.io.IOException;
   public void sendChat(java.lang.String) throws java.io.IOException;

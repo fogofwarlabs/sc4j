@@ -20,12 +20,12 @@ public enum LobbyFailureKind implements TranslatedText {
      */
     HOST_UNREACHABLE,
     /**
-     * Another member of the room could not be reached ({@link LobbyFailure#getMemberName()}); the later member of a pair that cannot connect
+     * Another member of the room stayed unreachable ({@link LobbyFailure#getMemberName()}); the later member of a pair that cannot connect
      * leaves.
      */
     MEMBER_UNREACHABLE,
     /**
-     * The connection to the host ended after the join: the host closed the room or stopped answering.
+     * The connection to the host ended after the join: the host closed the room, stopped answering or announced the room without this member.
      */
     CONNECTION_LOST,
     /**

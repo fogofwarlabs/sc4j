@@ -460,7 +460,8 @@ public final class LobbyHost<A> implements GameLobby<A> {
     /**
      * Handles the waiting guests and messages: polls the directory of the published room, accepts guests and answers their greetings, applies
      * their changes, takes their map states and reach reports, relays their chat, removes the guests whose connection ended, announces a
-     * changed room and keeps the published description up to date.
+     * changed room and keeps the published description up to date. Before the start, the network disconnects the address of a removed guest
+     * unless the guest closed its connection itself or another open guest connection comes from the same address.
      *
      * @throws IOException if the lobby or transfer port fails
      */
@@ -502,7 +503,7 @@ public final class LobbyHost<A> implements GameLobby<A> {
             guest.connection.close();
             this.guests.remove(index);
 
-            if (this.state != LobbyState.STARTED) {
+            if (this.state != LobbyState.STARTED && this.isDisconnectable(guest.connection)) {
                 this.network.getReachability().disconnect(guest.connection.getRemote());
             }
 
@@ -523,6 +524,24 @@ public final class LobbyHost<A> implements GameLobby<A> {
      */
     private boolean isEnded(@NotNull LobbyConnection<A> connection) {
         return connection.isClosed() || this.network.getReachability().getReachability(connection.getRemote()) == Reachability.UNREACHABLE;
+    }
+
+    /**
+     * Tests whether the network may close the connection to the other end of an ended guest connection: the guest did not close the connection
+     * itself (a guest that leaves disconnects on its own side), and no other open guest connection comes from the address.
+     */
+    private boolean isDisconnectable(@NotNull LobbyConnection<A> ended) {
+        if (ended.isClosedByPeer()) {
+            return false;
+        }
+
+        for (Guest<A> guest : this.guests) {
+            if (!guest.connection.isClosed() && guest.connection.getRemote().equals(ended.getRemote())) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private void removeMember(@NotNull Guest<A> guest, @Nullable LockstepPeer peer) {

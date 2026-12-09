@@ -43,6 +43,13 @@ final class LobbyConnection<A> {
     }
 
     /**
+     * @return {@code true} if the other end closed the connection, {@code false} otherwise
+     */
+    boolean isClosedByPeer() {
+        return this.stream.isClosedByPeer();
+    }
+
+    /**
      * @return {@code true} if the other end never answered within the stream's timeout, {@code false} otherwise
      */
     boolean isFailed() {
