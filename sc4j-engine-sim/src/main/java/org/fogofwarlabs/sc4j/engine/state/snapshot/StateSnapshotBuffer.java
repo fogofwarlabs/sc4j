@@ -9,8 +9,8 @@ import java.util.Arrays;
 
 /**
  * Holds the state of one game between two ticks like a {@link StateSnapshot}, in an array that every capture reuses: a capture overwrites the
- * previous one and grows the array only when the state needs more room. A rollback timeline keeps a ring of buffers and captures one at each of
- * its snapshot ticks without allocating a new array each time.
+ * previous one and grows the array only when the state needs more room. A rollback timeline captures into the buffers of the snapshots it
+ * released without allocating a new array each time.
  * <p>
  * A capture keeps the game's state hash when asked; a capture without it computes no state hash. A restore checks the restored state against
  * the captured state hash when asked, as the restore of a {@link StateSnapshot} always does, which needs a capture with the hash; an unchecked
@@ -91,6 +91,13 @@ public final class StateSnapshotBuffer {
      */
     public int getLocalSize() {
         return this.writer.getLength() - this.sharedLength;
+    }
+
+    /**
+     * @return the number of bytes of the array that holds the captured values, at least {@link #getSize()}: the array grows when a capture needs more
+     */
+    public int getCapacity() {
+        return this.writer.getBuffer().length;
     }
 
 

@@ -17,13 +17,14 @@ import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.util.ArrayDeque;
 
 /**
  * Runs one game along a timeline of ticks that it can rewind and run again, without any network: the core of a rollback session, a replay
  * seek and anything else that rewinds a game. The timeline runs the ticks of its game through the game's {@link Simulation}, which it creates
  * or takes before its first regular tick (after the game's setup ticks), with each tick's {@link TickInputs}, and keeps the inputs
- * of every tick it can still reach. Before a run of a tick whose inputs are not confirmed yet it captures the game's state into a ring of reused
- * {@link StateSnapshotBuffer}s: every {@link #getSnapshotInterval()}-th tick, and any tick with no snapshot within one interval before it, so
+ * of every tick it can still reach. Before a run of a tick whose inputs are not confirmed yet it captures the game's state into a reused
+ * {@link StateSnapshotBuffer}: every {@link #getSnapshotInterval()}-th tick, and any tick with no snapshot within one interval before it, so
  * that a restore for a tick that ran with inputs not confirmed yet runs at most the interval less one tick before it. A snapshot is captured
  * between ticks, before the tick's commands. Unless the owner asks for checked restores ({@link #setRestoreChecked}), a capture and a restore
  * compute no state hash; with them, a capture keeps the state hash of the tick, and a restore checks that the restored game reaches it and that
@@ -56,6 +57,13 @@ import java.io.UncheckedIOException;
  * than the limit when those two alone exceed it. A rewind to a tick whose near snapshots were thinned restores the nearest earlier kept snapshot and
  * runs the ticks from there; a confirm keeps the newest snapshot at or before the first tick whose inputs may still change if that tick ran.
  * <p>
+ * A released snapshot leaves its buffer to the timeline's spare buffers, from which the next captures take theirs before they create one. A
+ * restore or a {@link #truncate} keeps the buffers of the snapshots it releases, which the runs of the ticks after it capture again; a confirm
+ * or a thinning that releases snapshots drops the spare buffers beyond the snapshots of the rewind depth ({@link #setRewindDepth}) less the
+ * kept snapshots, plus {@value #SPARE_BUFFERS}. An owner that runs at most that depth past the confirmed ticks so holds no more buffers than
+ * the snapshots of the depth plus {@value #SPARE_BUFFERS}, and captures without creating a buffer once it holds them. The timeline's costs count
+ * the buffers and the bytes of their arrays ({@link TimelineCosts#getBufferCount()}, {@link TimelineCosts#getBufferBytes()}).
+ * <p>
  * A timeline of a game that cannot snapshot ({@link Game#canSnapshot()}) captures nothing while the inputs of every tick are final before it
  * runs, such as those of a session that only delays its inputs; a capture, for a tick whose inputs are not final, fails with an
  * {@link IllegalStateException} that names the system that keeps the game from a snapshot.
@@ -80,6 +88,15 @@ public final class Timeline {
      * The snapshot byte limit of a timeline whose owner sets none: the timeline thins no snapshot.
      */
     public static final long NO_SNAPSHOT_BYTE_LIMIT = Long.MAX_VALUE;
+    /**
+     * The rewind depth of a timeline whose owner sets none: the snapshots of the depth are only the one at or before the first tick whose inputs
+     * may still change.
+     */
+    public static final int NO_REWIND_DEPTH = 0;
+    /**
+     * The spare buffers a timeline keeps beyond the snapshots of its rewind depth: the buffer of the next capture.
+     */
+    public static final int SPARE_BUFFERS = 1;
 
     /**
      * The value of a tick that names none, above every tick.
@@ -161,6 +178,7 @@ public final class Timeline {
 
     private int snapshotInterval;
     private long snapshotByteLimit;
+    private int rewindDepth;
     private boolean restoreChecked;
 
     private final @NotNull Simulation simulation;
@@ -173,6 +191,7 @@ public final class Timeline {
     private int @NotNull [] snapshotTicks;
     private int snapshotStart;
     private int snapshotCount;
+    private final @NotNull ArrayDeque<@NotNull StateSnapshotBuffer> spareBuffers;
 
     private int tick;
     private int present;
@@ -225,6 +244,7 @@ public final class Timeline {
 
         this.snapshotInterval  = snapshotInterval;
         this.snapshotByteLimit = NO_SNAPSHOT_BYTE_LIMIT;
+        this.rewindDepth       = NO_REWIND_DEPTH;
         this.restoreChecked    = false;
 
         this.simulation = simulation;
@@ -237,6 +257,7 @@ public final class Timeline {
         this.snapshotTicks = new int[INITIAL_CAPACITY];
         this.snapshotStart = 0;
         this.snapshotCount = 0;
+        this.spareBuffers  = new ArrayDeque<>();
 
         this.tick      = game.getClock().getTick();
         this.present   = this.tick;
@@ -294,6 +315,31 @@ public final class Timeline {
         this.snapshotByteLimit = bytes;
 
         this.thinSnapshots();
+    }
+
+    /**
+     * @return the most ticks the owner runs past the confirmed ticks, which a re-simulation or a rewind reaches back over, {@link #NO_REWIND_DEPTH} unless set
+     */
+    public int getRewindDepth() {
+        return this.rewindDepth;
+    }
+
+    /**
+     * Sets the most ticks the owner runs past the confirmed ticks, which a re-simulation or a rewind reaches back over: from then on the timeline
+     * keeps spare buffers for the snapshots of that depth, one at or before the first tick whose inputs may still change and one per snapshot
+     * interval in the depth, less the kept snapshots, plus {@value #SPARE_BUFFERS}, and drops the spare buffers beyond them at once.
+     *
+     * @param ticks the depth in ticks, {@code 0} or more
+     * @throws IllegalArgumentException if the depth is negative
+     */
+    public void setRewindDepth(int ticks) {
+        if (ticks < 0) {
+            throw Exceptions.newIllegalArgumentException("Invalid rewind depth: {0}", ticks);
+        }
+
+        this.rewindDepth = ticks;
+
+        this.dropSpareBuffers();
     }
 
     /**
@@ -685,10 +731,10 @@ public final class Timeline {
     }
 
     /**
-     * Captures the game before a tick into the next buffer of the snapshot ring, between ticks, with the state hash of the tick only while the
-     * restores are checked: the parts whose revision did not change since the newest kept snapshot are copied from it, and the capture of each
-     * part is measured. Every {@value #PART_COST_LOG_CAPTURES} captures the costs of the parts are logged at DEBUG. Then thins the snapshots if
-     * their bytes exceed the limit.
+     * Captures the game before a tick into the next slot of the snapshot ring, between ticks, with the state hash of the tick only while the
+     * restores are checked: the slot takes a spare buffer, or a new one if there is none; the parts whose revision did not change since the newest
+     * kept snapshot are copied from it, and the capture of each part is measured. Every {@value #PART_COST_LOG_CAPTURES} captures the costs of
+     * the parts are logged at DEBUG. Then thins the snapshots if their bytes exceed the limit.
      */
     private void capture(@NotNull Game game, int tick) {
         if (this.snapshotCount == this.snapshots.length) {
@@ -699,16 +745,24 @@ public final class Timeline {
         StateSnapshotBuffer snapshot = this.snapshots[slot];
 
         if (snapshot == null) {
-            snapshot = new StateSnapshotBuffer();
-
-            this.snapshots[slot] = snapshot;
+            snapshot = this.spareBuffers.pollFirst();
         }
 
+        if (snapshot == null) {
+            snapshot = new StateSnapshotBuffer();
+
+            this.costs.addBuffer(snapshot.getCapacity());
+        }
+
+        this.snapshots[slot] = snapshot;
+
+        int capacity = snapshot.getCapacity();
         StateSnapshotBuffer reference = this.snapshotCount > 0 ? this.requireSnapshot(this.snapshotCount - 1) : null;
         long start = System.nanoTime();
 
         snapshot.capture(game, this.restoreChecked, reference, this.partTimer);
-        this.costs.addCapture(System.nanoTime() - start);
+        this.costs.addCapture(System.nanoTime() - start, snapshot.getSize());
+        this.costs.addBufferBytes(snapshot.getCapacity() - capacity);
 
         this.snapshotTicks[slot] = tick;
         this.snapshotCount++;
@@ -724,7 +778,7 @@ public final class Timeline {
     /**
      * Thins the snapshots while their bytes exceed the limit: releases, one at a time, the snapshot between the oldest and the newest one with
      * the smallest ratio of the ticks between its two neighbours to the ticks from it to the newest snapshot, the oldest of them on a tie. After a
-     * release, drops the spare buffers of the ring but the one the next capture reuses, so that the ring holds no buffer the limit leaves out.
+     * release, drops the spare buffers beyond those the timeline keeps.
      */
     private void thinSnapshots() {
         boolean released = false;
@@ -757,13 +811,11 @@ public final class Timeline {
     }
 
     /**
-     * Releases a snapshot between the oldest and the newest one: the later snapshots move up in the ring order, and the released buffer stays in
-     * the ring after them for a later capture.
+     * Releases a snapshot between the oldest and the newest one: its buffer goes to the spare buffers, and the later snapshots move up in the
+     * ring order.
      */
     private void releaseSnapshot(int index) {
-        StateSnapshotBuffer released = this.requireSnapshot(index);
-
-        this.costs.removeSnapshotBytes(released.getSize());
+        this.releaseBuffer(index);
 
         for (int moved = index + 1; moved < this.snapshotCount; moved++) {
             int from = this.toSnapshotSlot(moved);
@@ -773,55 +825,81 @@ public final class Timeline {
             this.snapshotTicks[to] = this.snapshotTicks[from];
         }
 
-        this.snapshots[this.toSnapshotSlot(this.snapshotCount - 1)] = released;
+        this.snapshots[this.toSnapshotSlot(this.snapshotCount - 1)] = null;
         this.snapshotCount--;
     }
 
     /**
-     * Releases the snapshots from an index in the ring order on, the newest ones; their buffers stay in the ring for later captures.
+     * Releases the snapshots from an index in the ring order on, the newest ones; their buffers go to the spare buffers for the captures of the
+     * ticks that run again.
      */
     private void releaseSnapshotsFrom(int index) {
         for (int released = index; released < this.snapshotCount; released++) {
-            this.costs.removeSnapshotBytes(this.requireSnapshot(released).getSize());
+            this.releaseBuffer(released);
         }
 
         this.snapshotCount = index;
     }
 
     /**
-     * Drops the spare buffers the ring holds after the kept snapshots, all but the first one, which the next capture reuses.
-     */
-    private void dropSpareBuffers() {
-        for (int spare = this.snapshotCount + 1; spare < this.snapshots.length; spare++) {
-            this.snapshots[this.toSnapshotSlot(spare)] = null;
-        }
-    }
-
-    /**
      * Releases the snapshots that no rewind needs: those before the newest snapshot at or before the first tick whose commands may still
-     * change, and that one too when it lies one snapshot interval or more before that tick and no tick from that tick on ran. Their buffers
-     * stay in the ring for later captures.
+     * change, and that one too when it lies one snapshot interval or more before that tick and no tick from that tick on ran. Their buffers go
+     * to the spare buffers; after a release, drops the spare buffers beyond those the timeline keeps.
      */
     private void releaseSnapshots() {
         int reach = Math.min(this.confirmed, this.dirty);
+        boolean released = false;
 
         while (this.snapshotCount > 0) {
             int oldest = this.getSnapshotTick(0);
 
             if (oldest > reach) {
-                return;
+                break;
             }
 
             boolean newer = this.snapshotCount > 1 && this.getSnapshotTick(1) <= reach;
 
             if (!newer && (oldest > reach - this.snapshotInterval || reach < this.present)) {
-                return;
+                break;
             }
 
-            this.costs.removeSnapshotBytes(this.requireSnapshot(0).getSize());
+            this.releaseBuffer(0);
 
             this.snapshotStart = this.toSnapshotSlot(1);
             this.snapshotCount--;
+
+            released = true;
+        }
+
+        if (released) {
+            this.dropSpareBuffers();
+        }
+    }
+
+    /**
+     * Moves the buffer of a kept snapshot, by its index in the ring order, out of the ring to the front of the spare buffers, without its bytes in
+     * the kept ones.
+     */
+    private void releaseBuffer(int index) {
+        int slot = this.toSnapshotSlot(index);
+        StateSnapshotBuffer buffer = this.requireSnapshot(index);
+
+        this.costs.removeSnapshotBytes(buffer.getSize());
+
+        this.snapshots[slot] = null;
+        this.spareBuffers.addFirst(buffer);
+    }
+
+    /**
+     * Drops the spare buffers, the ones released longest ago first, beyond those the timeline keeps: the snapshots of the rewind depth less the
+     * kept snapshots, plus {@value #SPARE_BUFFERS}.
+     */
+    private void dropSpareBuffers() {
+        int depthSnapshots = (this.rewindDepth + this.snapshotInterval - 1) / this.snapshotInterval + 1;
+        int spares = Math.max(depthSnapshots - this.snapshotCount, 0) + SPARE_BUFFERS;
+
+        while (this.spareBuffers.size() > spares) {
+            this.costs.removeBuffer(this.spareBuffers.removeLast().getCapacity());
         }
     }
 
@@ -866,7 +944,7 @@ public final class Timeline {
     }
 
     /**
-     * Doubles the snapshot ring, keeping the order of its snapshots and the buffers it holds for later captures.
+     * Doubles the snapshot ring, keeping the order of its snapshots.
      */
     private void growSnapshots() {
         int capacity = this.snapshots.length;

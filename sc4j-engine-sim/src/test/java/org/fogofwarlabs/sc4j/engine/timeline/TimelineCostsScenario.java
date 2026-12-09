@@ -18,7 +18,7 @@ public final class TimelineCostsScenario {
     public static @NotNull TimelineCosts createCosts(@NotNull Timeline timeline, long captureNanos, long restoreNanos, long simulationNanos) {
         TimelineCosts costs = new TimelineCosts(timeline);
 
-        costs.addCapture(captureNanos);
+        costs.addCapture(captureNanos, 0L);
         costs.addRestore(restoreNanos);
         costs.addSimulation(simulationNanos);
 

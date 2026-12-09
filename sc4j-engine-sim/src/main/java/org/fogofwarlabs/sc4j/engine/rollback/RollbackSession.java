@@ -37,7 +37,9 @@ import java.util.function.LongSupplier;
  * <p>
  * The timeline captures a snapshot every {@link #getSnapshotInterval()} ticks, a choice of this machine that needs no agreement since it changes
  * no confirmed tick: a rollback restores the nearest snapshot at or before the first tick to run again, so it runs up to the rules' rollback
- * depth plus the interval less one tick, and the delay policy sees the interval in the timeline's costs. A tick that runs before it is confirmed
+ * depth plus the interval less one tick, and the delay policy sees the interval in the timeline's costs. The timeline's rewind depth is the rules'
+ * rollback depth ({@link Timeline#setRewindDepth}): it holds snapshot buffers for the snapshots of that depth plus {@value Timeline#SPARE_BUFFERS},
+ * whatever the length of the game, and reuses them for its captures. A tick that runs before it is confirmed
  * takes its state hash only where the hash exchange or the simulation's recorder reads it ({@link TickRecorder#isHashTick}); the recorder is
  * set before the first tick. A rollback restores without computing a state hash unless this machine asks for checked restores
  * ({@link #setRestoreChecked}).
@@ -247,6 +249,8 @@ public final class RollbackSession implements NetworkSession {
         this.preparedTick  = NOT_PREPARED;
         this.finalized     = 0;
         this.left          = false;
+
+        this.timeline.setRewindDepth(depth);
     }
 
     /**

@@ -9,7 +9,8 @@ import java.util.List;
 
 /**
  * Holds what a {@link Timeline} measured on this machine: the running averages of a snapshot capture, a snapshot restore and the simulation of
- * one tick, the bytes of the snapshots it keeps, and the capture of each part of the game's state ({@link SnapshotPartCost}), with the
+ * one tick, the bytes of the last capture and of the snapshots it keeps, the snapshot buffers it holds, kept and spare, with the bytes of their
+ * arrays, and the capture of each part of the game's state ({@link SnapshotPartCost}), with the
  * timeline's current snapshot interval: a timeline captures one snapshot per interval, and a restore runs up to the interval less one tick more
  * than the ticks it must run again. A time not measured yet is {@link #UNKNOWN}.
  * <p>
@@ -44,7 +45,12 @@ public final class TimelineCosts {
     private long simulationNanos;
     private long captureCount;
 
+    private long captureBytes;
     private long snapshotBytes;
+
+    private int bufferCount;
+    private long bufferBytes;
+    private long createdBufferCount;
 
     private final @NotNull List<@NotNull SnapshotPartCost> partCosts;
     private final @NotNull List<@NotNull SnapshotPartCost> partCostView;
@@ -62,9 +68,14 @@ public final class TimelineCosts {
         this.simulationNanos = UNKNOWN;
         this.captureCount    = 0L;
 
+        this.captureBytes  = 0L;
         this.snapshotBytes = 0L;
 
-        this.partCosts    = new ArrayList<>();
+        this.bufferCount        = 0;
+        this.bufferBytes        = 0L;
+        this.createdBufferCount = 0L;
+
+        this.partCosts   = new ArrayList<>();
         this.partCostView = Collections.unmodifiableList(this.partCosts);
     }
 
@@ -104,10 +115,38 @@ public final class TimelineCosts {
     }
 
     /**
+     * @return the bytes of the captured values of the last capture, the shared state and the local section, {@code 0} before the first capture
+     */
+    public long getCaptureBytes() {
+        return this.captureBytes;
+    }
+
+    /**
      * @return the bytes of the captured values of the snapshots the timeline keeps, {@code 0} without snapshot
      */
     public long getSnapshotBytes() {
         return this.snapshotBytes;
+    }
+
+    /**
+     * @return the snapshot buffers the timeline holds: those of its kept snapshots and its spare ones
+     */
+    public int getBufferCount() {
+        return this.bufferCount;
+    }
+
+    /**
+     * @return the bytes of the value arrays of the snapshot buffers the timeline holds, at least the bytes of its kept snapshots
+     */
+    public long getBufferBytes() {
+        return this.bufferBytes;
+    }
+
+    /**
+     * @return the snapshot buffers the timeline created so far, those it dropped since included
+     */
+    public long getCreatedBufferCount() {
+        return this.createdBufferCount;
     }
 
     /**
@@ -120,13 +159,15 @@ public final class TimelineCosts {
 
 
     /**
-     * Adds the measured time of a snapshot capture to its average.
+     * Adds the measured time of a snapshot capture to its average and keeps its bytes as those of the last capture.
      *
      * @param nanos the time in nanoseconds
+     * @param bytes the bytes of the capture's values
      */
-    void addCapture(long nanos) {
+    void addCapture(long nanos, long bytes) {
         this.captureNanos = average(this.captureNanos, nanos);
         this.captureCount++;
+        this.captureBytes = bytes;
     }
 
     /**
@@ -188,5 +229,35 @@ public final class TimelineCosts {
      */
     void removeSnapshotBytes(long bytes) {
         this.snapshotBytes -= bytes;
+    }
+
+    /**
+     * Adds a snapshot buffer the timeline created and holds from now on.
+     *
+     * @param bytes the bytes of the buffer's value array
+     */
+    void addBuffer(long bytes) {
+        this.bufferCount++;
+        this.bufferBytes += bytes;
+        this.createdBufferCount++;
+    }
+
+    /**
+     * Adds the bytes by which a held snapshot buffer's value array grew.
+     *
+     * @param bytes the bytes, {@code 0} if the array did not grow
+     */
+    void addBufferBytes(long bytes) {
+        this.bufferBytes += bytes;
+    }
+
+    /**
+     * Removes a snapshot buffer the timeline dropped.
+     *
+     * @param bytes the bytes of the buffer's value array
+     */
+    void removeBuffer(long bytes) {
+        this.bufferCount--;
+        this.bufferBytes -= bytes;
     }
 }

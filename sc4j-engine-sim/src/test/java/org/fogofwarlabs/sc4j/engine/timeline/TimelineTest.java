@@ -27,7 +27,8 @@ import java.util.List;
  * snapshot, a changed interval captures by the new one and keeps the earlier snapshots, a timeline captures the state hash only while it checks
  * its restores, confirmed ticks release their snapshots, the effects of ticks that run again are skipped as duplicates or cancelled, a rewind to or
  * before a failed tick ends the failure, past its byte limit a timeline thins its older snapshots, a confirm into a gap of thinned snapshots
- * keeps the snapshot a rewind needs, and a timeline measures every part of its captures and copies the parts whose revision did not change.
+ * keeps the snapshot a rewind needs, a timeline measures every part of its captures and copies the parts whose revision did not change, and a
+ * timeline holds no more buffers than the snapshots of its rewind depth plus its spare ones and captures into them once it holds them.
  */
 final class TimelineTest {
     private static final int TICK_COUNT = 300;
@@ -57,6 +58,10 @@ final class TimelineTest {
 
     private static final int STEP_TICKS = 25;
     private static final int STEP_REWIND_TICK = 65;
+
+    private static final int REWIND_DEPTH = 8;
+    private static final int REWIND_PERIOD = 15;
+    private static final int WARM_TICKS = 50;
 
     private static final @NotNull SystemKey<StepSystem> STEP_KEY = SystemKey.of("step", StepSystem.class);
 
@@ -625,6 +630,54 @@ final class TimelineTest {
 
         Assertions.assertEquals(reference.get(FIRST_ORDER_TICK), game.computeStateHash());
         Assertions.assertEquals(findStepBefore(FIRST_ORDER_TICK), steps.step, "the copied captures restore the step");
+    }
+
+    @Test
+    void a_timeline_holds_the_buffers_of_its_rewind_depth_and_creates_none_once_it_holds_them() throws IOException {
+        ScoutOrders orders = new ScoutOrders(FIRST_ORDER_TICK, SECOND_ORDER_TICK, THIRD_ORDER_TICK);
+        List<Long> reference = this.runStraight(orders);
+        Game game = this.createGame();
+        Timeline timeline = new Timeline(game, Timeline.DEFAULT_SNAPSHOT_INTERVAL);
+        TimelineCosts costs = timeline.getCosts();
+        int bufferLimit = REWIND_DEPTH + 1 + Timeline.SPARE_BUFFERS;
+        long createdBuffers = 0L;
+        long bufferBytes = 0L;
+
+        Assertions.assertEquals(Timeline.NO_REWIND_DEPTH, timeline.getRewindDepth());
+        Assertions.assertThrows(IllegalArgumentException.class, () -> timeline.setRewindDepth(-1));
+
+        timeline.setRewindDepth(REWIND_DEPTH);
+
+        for (int tick = 0; tick < TICK_COUNT; tick++) {
+            timeline.advance(orders);
+            timeline.confirm(timeline.getPresentTick() - REWIND_DEPTH);
+
+            if (tick % REWIND_PERIOD == 0) {
+                timeline.setInputs(timeline.getConfirmedTick(), orders);
+
+                Assertions.assertTrue(timeline.resimulate(TICK_COUNT));
+            }
+
+            Assertions.assertTrue(costs.getBufferCount() <= bufferLimit, "buffers at tick " + tick + ": " + costs.getBufferCount());
+
+            if (tick == WARM_TICKS) {
+                createdBuffers = costs.getCreatedBufferCount();
+                bufferBytes    = costs.getBufferBytes();
+            }
+        }
+
+        Assertions.assertEquals(reference.get(TICK_COUNT), game.computeStateHash());
+        Assertions.assertEquals(TICK_COUNT / REWIND_PERIOD, timeline.getRestoreCount());
+        Assertions.assertTrue(createdBuffers <= bufferLimit, "the timeline created no more buffers than it holds at most: " + createdBuffers);
+        Assertions.assertEquals(createdBuffers, costs.getCreatedBufferCount(), "the captures after the warm-up take released buffers");
+        Assertions.assertEquals(bufferBytes, costs.getBufferBytes(), "the buffers keep their arrays");
+        Assertions.assertTrue(costs.getBufferBytes() >= costs.getSnapshotBytes());
+
+        timeline.setRewindDepth(Timeline.NO_REWIND_DEPTH);
+        timeline.confirm(TICK_COUNT);
+
+        Assertions.assertEquals(0, timeline.getSnapshotCount());
+        Assertions.assertEquals(1 + Timeline.SPARE_BUFFERS, costs.getBufferCount(), "the confirmed ticks drop the buffers beyond the depth");
     }
 
     private @NotNull Game createGame() throws IOException {

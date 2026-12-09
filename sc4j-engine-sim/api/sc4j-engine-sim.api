@@ -5424,6 +5424,7 @@ public final class org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshot {
 public final class org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotBuffer {
   public boolean isCaptured();
   public boolean isHashed();
+  public int getCapacity();
   public int getLocalSize();
   public int getSize();
   public int getTick();
@@ -5598,6 +5599,7 @@ public final class org.fogofwarlabs.sc4j.engine.timeline.Timeline {
   public int getPresentTick();
   public int getResimulatedTicks();
   public int getRestoreCount();
+  public int getRewindDepth();
   public int getSnapshotCount();
   public int getSnapshotInterval();
   public int getTick();
@@ -5609,23 +5611,30 @@ public final class org.fogofwarlabs.sc4j.engine.timeline.Timeline {
   public org.fogofwarlabs.sc4j.engine.timeline.Timeline(org.fogofwarlabs.sc4j.engine.simulation.Simulation, int);
   public org.fogofwarlabs.sc4j.engine.timeline.TimelineCosts getCosts();
   public static final int DEFAULT_SNAPSHOT_INTERVAL = 1;
+  public static final int NO_REWIND_DEPTH = 0;
   public static final int NO_SNAPSHOT_TICK = -1;
+  public static final int SPARE_BUFFERS = 1;
   public static final long NO_SNAPSHOT_BYTE_LIMIT = 9223372036854775807l;
   public void advance(org.fogofwarlabs.sc4j.engine.simulation.TickInputs);
   public void confirm(int);
   public void rewind(int);
   public void setInputs(int, org.fogofwarlabs.sc4j.engine.simulation.TickInputs);
   public void setRestoreChecked(boolean);
+  public void setRewindDepth(int);
   public void setSnapshotByteLimit(long);
   public void setSnapshotInterval(int);
   public void truncate();
 }
 
 public final class org.fogofwarlabs.sc4j.engine.timeline.TimelineCosts {
+  public int getBufferCount();
   public int getSnapshotInterval();
   public java.util.List<org.fogofwarlabs.sc4j.engine.timeline.SnapshotPartCost> getPartCosts();
+  public long getBufferBytes();
+  public long getCaptureBytes();
   public long getCaptureCount();
   public long getCaptureNanos();
+  public long getCreatedBufferCount();
   public long getRestoreNanos();
   public long getSimulationNanos();
   public long getSnapshotBytes();
