@@ -20,15 +20,15 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Keeps one rally point per producing unit in unit columns and sends each unit a producer makes there with a rally order: the engine default
- * {@link RallyPoints}. A mod registers it under {@link RallyPoints#KEY} with the order type of its moves; the system declares its unit columns
+ * {@link RallyPoints}. A mod registers it under {@link RallyPoints#KEY} with its rally order type; the system declares its unit columns
  * ({@link #declareColumns}).
  * {@snippet :
  * builder.useSystem(RallyPoints.KEY, context -> new StandardRallyPoints(move));
  *}
  * <p>
  * Every unit with an owner may have a rally point, on a point or on any unit. A unit sent to its producer's rally point gets the rally order on
- * the point, or on the target unit at its position ({@link OrderSystem#assignOrder}); a target that left the game leaves the point where it was
- * last set.
+ * the point, or on the target unit at its position ({@link OrderSystem#assignOrder}). A target that left the game leaves the point where it
+ * was last set.
  * <p>
  * Determinism contract: the system draws no random value and allocates nothing after it is attached. Its state is in its unit columns, which the
  * unit pool mixes into the state hash.
@@ -73,7 +73,7 @@ public final class StandardRallyPoints implements RallyPoints {
     private @Nullable EntityRefColumn<Unit> rallyTargets;
 
     /**
-     * Creates a {@link StandardRallyPoints} instance; it is attached to its game afterwards.
+     * Creates a {@link StandardRallyPoints} instance.
      *
      * @param rallyOrder the order a made unit gets towards its producer's rally point
      */
@@ -140,9 +140,8 @@ public final class StandardRallyPoints implements RallyPoints {
 
 
     /**
-     * Declares the columns this system keeps per entity, such as its per-unit state; the game creates them in its pools after the columns of
-     * the game definition, in system registration order. Called once per game, after every system is created and before the pools exist; the
-     * default declares nothing.
+     * Declares the columns this system keeps per entity; the game creates them in its pools after the columns of the game definition, in system
+     * registration order. Called once per game, after every system is created and before the pools exist.
      * <p>
      * Declares the unit columns of the rally points: whether one is set, its coordinates and its target unit.
      *
@@ -177,7 +176,7 @@ public final class StandardRallyPoints implements RallyPoints {
     }
 
     /**
-     * Checks whether a producer may have a rally point. The owner of the producer is the player the check is for.
+     * Checks whether a producer may have a rally point, for the producer's owner.
      * <p>
      * Every unit with an owner may have one.
      *
@@ -190,7 +189,7 @@ public final class StandardRallyPoints implements RallyPoints {
     }
 
     /**
-     * Sets the rally point of a producer after checking it ({@link #checkRallyPoint}): the units it makes from now on are sent there.
+     * Sets the rally point of a producer after checking it ({@link #checkRallyPoint}).
      *
      * @param producer the producing unit
      * @param x        the x coordinate of the rally point
@@ -217,10 +216,9 @@ public final class StandardRallyPoints implements RallyPoints {
     }
 
     /**
-     * Sets the rally point of a producer to a unit after checking it ({@link #checkRallyPoint}): the units it makes from now on are sent to the
-     * unit.
+     * Sets the rally point of a producer to a unit after checking it ({@link #checkRallyPoint}).
      * <p>
-     * The rally point keeps the target's position as its point, for when the target leaves the game.
+     * The rally point keeps the target's position as its point; the point stays when the target leaves the game.
      *
      * @param producer the producing unit
      * @param target   the target unit
@@ -246,7 +244,7 @@ public final class StandardRallyPoints implements RallyPoints {
     }
 
     /**
-     * Removes the rally point of a producer: the units it makes stay where they appear.
+     * Removes the rally point of a producer.
      *
      * @param producer the producing unit
      * @throws IllegalStateException if the system is not attached

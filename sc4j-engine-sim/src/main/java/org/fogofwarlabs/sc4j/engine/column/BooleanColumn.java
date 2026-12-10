@@ -77,8 +77,8 @@ public final class BooleanColumn extends Column {
     }
 
     /**
-     * Changes the number of entries of a pool column when its pool changes its capacity (a growable pool grows, or reads a snapshot of another
-     * capacity): the entries both lengths have keep their values, the added entries get the column default; counts one write.
+     * Changes the number of entries of a pool column to a new pool capacity. The entries both lengths have keep their values, added entries get
+     * the column default. Counts one write.
      *
      * @param length the number of entries, the highest entity index of the pool plus one
      */

@@ -24,8 +24,8 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Tests reading the content definitions of the engine standard data pack: a pack in class loader resources whose every kind section is read
- * through the content schema and registered in a content registry, a kind and properties a mod adds, and the failures of broken content files.
+ * Tests that the content definitions of a standard pack read through the content schema, including a mod's kind and properties, and that broken
+ * content files fail.
  */
 final class PackContentReaderTest {
     private static final @NotNull String RESOURCE_ROOT = "packs/valley";
@@ -36,7 +36,7 @@ final class PackContentReaderTest {
     private static final int CAPTAIN_FRAMES = 12;
 
     /**
-     * Identifies one portrait, the identity of the kind a mod adds in these tests.
+     * Identifies one portrait, of the kind a mod adds.
      */
     private static final class Portrait extends ContentType {
         private static final @NotNull ContentKind<Portrait> KIND = new ContentKind<>("portraits", Portrait::new);

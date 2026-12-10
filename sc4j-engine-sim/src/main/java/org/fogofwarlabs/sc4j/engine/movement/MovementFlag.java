@@ -1,8 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.movement;
 
 /**
- * Names one movement flag of a moving object that the motion model ({@link MotionModel}) reads and writes; a set of them is a
- * {@link MovementFlags} value.
+ * Names one movement flag of a moving object that the {@link MotionModel} reads and writes. A set of flags is a {@link MovementFlags} value.
  */
 public enum MovementFlag {
     /**
@@ -14,9 +13,8 @@ public enum MovementFlag {
      */
     ACCELERATING,
     /**
-     * The object is braking, as a game's own motion algorithm marks it. The engine's motion model never sets it: it clears it when it stops an
-     * object at once ({@link MovementControl#INSTANT_STOP}); the standard movement system clears it with a new destination and a stop, the
-     * standard projectile system with a new destination.
+     * The object is braking. The motion model never sets it and clears it on an instant stop ({@link MovementControl#INSTANT_STOP}); the
+     * standard movement system clears it on a new destination and a stop, the standard projectile system on a new destination.
      */
     BRAKING,
     /**

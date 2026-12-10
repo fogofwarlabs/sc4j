@@ -16,16 +16,15 @@ import java.util.List;
 
 /**
  * Holds one participant's decoded turn of the engine network sessions: the sender's latest state hash, if it had one, and the commands of the
- * player it plays in the order it submitted them. {@link CommandTurnWriter} writes the turns; {@link #read} decodes them with the session's
+ * player it plays in submission order. {@link CommandTurnWriter} writes the turns; {@link #read} decodes them with the session's
  * {@link CommandRegistry}.
  * <p>
- * A turn is reusable: a session keeps one per participant and tick and decodes each received turn into it ({@link #read}), so decoding
- * allocates nothing but the decoded commands. A new or cleared turn ({@link #clear}) carries no state hash and no command.
+ * A turn is reusable: {@link #read} decodes a received turn into it, replacing what it held. A new or cleared turn ({@link #clear}) carries no
+ * state hash and no command.
  * <p>
  * The turn bytes are little-endian: a flags byte ({@link #STATE_HASH_FLAG} when a state hash follows), then the hash's tick (four bytes) and
  * the hash (eight bytes) if present, the number of commands (two bytes), and for each command its type id (two bytes), its payload length
- * (two bytes) and its payload as the type's codec writes it. A turn names no player: the commands are those of the player the sending peer
- * plays.
+ * (two bytes) and its payload as the type's codec writes it. The commands belong to the player the sending peer plays.
  */
 public final class CommandTurn {
     /**
@@ -58,7 +57,7 @@ public final class CommandTurn {
     private static final byte @NotNull [] EMPTY_TURN = {0, 0, 0};
 
     /**
-     * Holds one decoded command with its type, so that it is handed on with its own type parameter.
+     * Holds one decoded command with its type.
      *
      * @param <C> the command class
      */
@@ -115,8 +114,7 @@ public final class CommandTurn {
     private int commandsOffset;
 
     /**
-     * Creates a {@link CommandTurn} instance of a participant without state hash and without command, for example the turn of a participant that
-     * sent nothing.
+     * Creates a {@link CommandTurn} instance of a participant without state hash and without command.
      *
      * @param peer   the participant
      * @param player the player the participant plays, or {@code null} for an observer, whose turns carry no command
@@ -184,7 +182,7 @@ public final class CommandTurn {
     /**
      * Decodes turn bytes of the engine format into this turn, replacing what it held. A turn is invalid if it names a command id without type,
      * holds a payload its type does not read exactly ({@link CommandRegistry#readCommand}), or carries commands of an observer; an invalid
-     * turn leaves this turn cleared, so that none of its commands reaches a tick.
+     * turn leaves this turn cleared.
      *
      * @param bytes    the turn bytes, kept without copying
      * @param commands the command types of the session by id

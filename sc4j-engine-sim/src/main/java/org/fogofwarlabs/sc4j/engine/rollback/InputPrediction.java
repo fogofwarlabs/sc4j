@@ -7,12 +7,10 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Predicts the commands of a remote participant for a tick whose input did not arrive yet, so that a rollback session runs the tick at once:
- * the default {@link #NO_COMMANDS} predicts that the participant gave no command, {@link #REPEAT_LATEST} that it gave its latest commands
- * again. A prediction that turns out wrong costs a rollback, never a wrong result: the session runs the tick again with the input that arrived.
+ * Predicts the commands of a remote participant for a tick whose input did not arrive yet. A wrong prediction causes a rollback that runs the
+ * tick again with the arrived input. The default is {@link #NO_COMMANDS}.
  * <p>
- * Determinism contract: a prediction only decides what the local machine shows until the input arrives; it depends on nothing but its
- * arguments and never changes the game.
+ * Determinism contract: a prediction depends only on its arguments and changes nothing in the game.
  */
 @FunctionalInterface
 public interface InputPrediction {
@@ -22,7 +20,7 @@ public interface InputPrediction {
     @NotNull InputPrediction NO_COMMANDS = (participant, tick, latest, sink) -> {
     };
     /**
-     * Predicts that the participant gave the commands of its latest input that arrived again.
+     * Predicts that the participant repeats the commands of its latest arrived input.
      */
     @NotNull InputPrediction REPEAT_LATEST = (participant, tick, latest, sink) -> {
         if (latest != null) {

@@ -7,7 +7,6 @@ import org.fogofwarlabs.sc4j.engine.command.CommandType;
 import org.fogofwarlabs.sc4j.engine.file.PlaybackInputs;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.player.Player;
-import org.fogofwarlabs.sc4j.engine.simulation.TickInputs;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -16,20 +15,18 @@ import java.util.List;
 
 /**
  * Hands the recorded commands of an {@link EngineReplay} to the simulation of a game brought to the replay's start
- * ({@link EngineReplay#restoreStart}): the {@link TickInputs} of a replay player
- * ({@link org.fogofwarlabs.sc4j.engine.session.ReplayPlayer}). At each tick it compares the game's shared state hash
- * ({@link Game#computeSharedStateHash()}) with the tick's checkpoint, if the recording took one, then hands over the recorded commands of the
- * tick, every player's, in their recorded order. A mismatch is counted and reported to its {@link CheckpointMismatchListener}. A tick outside
- * the recording has no command.
+ * ({@link EngineReplay#restoreStart}). At each tick it compares the game's shared state hash ({@link Game#computeSharedStateHash()}) with the
+ * tick's checkpoint, if any, then hands over the tick's recorded commands in their recorded order. A mismatch is counted and reported to the
+ * {@link CheckpointMismatchListener}. A tick outside the recording has no command.
  * <p>
- * The checkpoints are compared where the recorder took them, at the command point before any command of the tick, once each, at the first run
- * of its tick. The inputs hand over the commands of any tick of the replay in any order, so a player that rewinds runs the ticks again with
- * them. {@link EngineReplay#createInputs} creates one per playback.
+ * Each checkpoint is compared once, at the first run of its tick. The inputs hand over the commands of any tick in any order, so a player may
+ * rewind. {@link EngineReplay#createInputs} creates one per playback.
  * <p>
  * Determinism contract: what the inputs hand over at a tick depends only on the replay.
  */
 public final class ReplayInputs implements PlaybackInputs {
-    private static <C> void submit(@NotNull CommandType<C> type, @NotNull CommandInput input, @NotNull Player player, @NotNull CommandSink sink) throws IOException {
+    private static <C> void submit(@NotNull CommandType<C> type, @NotNull CommandInput input,
+                                   @NotNull Player player, @NotNull CommandSink sink) throws IOException {
         sink.submit(player, type, type.read(input));
     }
 
@@ -73,7 +70,7 @@ public final class ReplayInputs implements PlaybackInputs {
     }
 
     /**
-     * @return the checkpoints the replayed game did not reach so far: it runs differently from the recorded game, {@code 0} for a format without checkpoints
+     * @return the checkpoints that did not match so far, {@code 0} for a format without checkpoints
      */
     @Override
     public int getMismatchCount() {
@@ -82,8 +79,9 @@ public final class ReplayInputs implements PlaybackInputs {
 
 
     /**
-     * Hands over the commands of a tick of the replay at its command point, in their recorded order, after the tick's checkpoint, if any,
-     * was compared with the game's shared state hash at the first run of the tick.
+     * Hands over the commands of a tick at its command point, in their order.
+     * <p>
+     * At the first run of the tick, the tick's checkpoint, if any, is compared first.
      *
      * @param game the game in its state before the tick's commands
      * @param tick the tick; a tick outside the recording has no command
@@ -113,7 +111,7 @@ public final class ReplayInputs implements PlaybackInputs {
             try {
                 submit(command.getType(), this.input.reset(payload, 0, payload.length), game.getPlayer(command.getPlayerIndex()), sink);
             } catch (IOException exception) {
-                // The format read every payload with its type when it read the replay.
+                // The format validated every payload when it read the replay.
                 throw Exceptions.newUncheckedIOException(exception);
             }
         }
@@ -122,7 +120,7 @@ public final class ReplayInputs implements PlaybackInputs {
     }
 
     /**
-     * Moves the read position to a tick: the next command and checkpoint are the first ones of that tick or later.
+     * Moves the read position to the first command and checkpoint at or after a tick.
      */
     private void moveTo(int tick) {
         if (tick < this.tick) {

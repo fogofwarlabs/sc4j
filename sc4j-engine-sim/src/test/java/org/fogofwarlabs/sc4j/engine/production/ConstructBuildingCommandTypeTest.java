@@ -21,8 +21,8 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 
 /**
- * Tests the engine construction command: its payload reads back into an equal command, and it refuses another player's worker and a type
- * that is no building and orders the construction otherwise.
+ * Tests the engine construction command: its payload round trip and the construction order for the issuing player's worker and building types
+ * only.
  */
 final class ConstructBuildingCommandTypeTest {
     private static final int CONSTRUCT_ID = 2;

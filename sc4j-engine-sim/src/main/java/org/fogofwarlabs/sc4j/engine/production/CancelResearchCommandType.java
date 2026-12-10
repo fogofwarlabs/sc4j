@@ -15,17 +15,16 @@ import org.jetbrains.annotations.NotNull;
 import java.io.IOException;
 
 /**
- * Cancels the research of a player's producing unit: the engine default command of a person's research cancel. A mod registers it in its
- * {@link org.fogofwarlabs.sc4j.engine.command.CommandRegistry} under the id of its command stream.
+ * Cancels the research of a player's producing unit. A mod registers it in its {@link org.fogofwarlabs.sc4j.engine.command.CommandRegistry}
+ * under the id of its command stream.
  * {@snippet :
  * CancelResearchCommandType cancelResearch = new CancelResearchCommandType(8);
  * sink.submit(player, cancelResearch, cancelResearch.create(game, producer));
  *}
  * <p>
  * The payload is {@value #PAYLOAD_LENGTH} little-endian bytes: a reference to the producer (eight bytes, {@link EntityRef#encode()}). Executing a
- * command resolves the handle against the game's unit pool: a unit whose slot was freed or reused since does nothing. Otherwise the game's player
- * actions cancel the research ({@link PlayerActions#cancelResearch}), which refuses a unit the issuing player does not own; a producer without
- * research does nothing. The refund is the research system's.
+ * command resolves the reference against the game's unit pool and does nothing for a freed or reused slot. Otherwise it cancels the research
+ * through {@link PlayerActions#cancelResearch}, which refuses a unit the issuing player does not own.
  * <p>
  * Determinism contract: executing a command changes only the producer's research and the owner's resources, through the game's player actions.
  */
@@ -61,7 +60,7 @@ public final class CancelResearchCommandType implements CommandType<CancelResear
 
 
     /**
-     * Creates a {@link CancelResearchCommand} instance that cancels the research of a producer, encoding the producer for the game.
+     * Creates a {@link CancelResearchCommand} instance that cancels the research of a producer.
      *
      * @param game     the game the producer belongs to
      * @param producer the producing unit

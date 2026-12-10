@@ -27,10 +27,9 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Reads maps of the engine map format, a JSON file, into the engine map model with {@link StandardMapData} as its extension
- * ({@link StandardMapData#KEY}): the engine default {@link MapLoader}. A mod creates it over a content schema, its built content or its open
- * content registry with the types the map may name; the map names types by their content ids ({@code namespace:name}, for example
- * {@code "demo:gold-mine"}) and properties by their names.
+ * Reads maps of the engine JSON map format into the engine map model with {@link StandardMapData} as its extension
+ * ({@link StandardMapData#KEY}); the engine default {@link MapLoader}. A map names types by content id ({@code namespace:name}, such as
+ * {@code "demo:gold-mine"}) and properties by name, resolved against a content schema.
  * {@snippet :
  * MapModel map = new JsonMapLoader(definition.getContent()).load(file);
  *}
@@ -46,25 +45,24 @@ import java.util.Set;
  *     pass the tile, such as {@code ["sc4j:ground"]}; default none), {@code buildable} (default {@code false}) and {@code elevation} ({@code 0} up to
  *     {@value TerrainLayer#MAXIMUM_VALUE}, default {@code 0}); and {@code rows}, one string of {@code columns} codes per grid row, the first row
  *     first. Every walk cell of a tile gets the tile's passability and elevation; the tile's code is its value in the terrain's tile layer
- *     ({@link TerrainLayerKey#TILE}), which a {@link org.fogofwarlabs.sc4j.engine.resource.graphics.TilesetLegend} gives pictures.</li>
- *     <li>{@code neutralSlot}: the player slot that owns the resources, the map's neutral slot ({@link MapModel#getNeutralSlots()}).</li>
+ *     ({@link TerrainLayerKey#TILE}).</li>
+ *     <li>{@code neutralSlot}: the map's neutral slot, which owns the resources ({@link MapModel#getNeutralSlots()}).</li>
  *     <li>{@code startLocations}: objects with {@code slot}, {@code x}, {@code y}.</li>
  *     <li>{@code units}: preplaced units, objects with {@code type}, {@code slot}, {@code x}, {@code y}.</li>
- *     <li>{@code resources}: resource containers, objects with {@code type}, {@code kind}, {@code amount} ({@code 0} or more, {@code 0} for an
- *     emptied container that keeps its kind), {@code x}, {@code y}, preplaced units of the neutral slot that come before the {@code units}.</li>
+ *     <li>{@code resources}: resource containers, objects with {@code type}, {@code kind}, {@code amount} ({@code 0} or more), {@code x},
+ *     {@code y}; preplaced units of the neutral slot, placed before the {@code units}.</li>
  *     <li>{@code locations}: objects with {@code name}, {@code left}, {@code top}, {@code right}, {@code bottom} (world units, inclusive), read as
  *     {@link RectangleRegion}s.</li>
- *     <li>{@code victory}: {@code "annihilation"}, {@code "elimination"} or {@code "none"} (default): the triggers of {@link StandardTriggerUtils}
- *     that come before the map's own.</li>
+ *     <li>{@code victory}: {@code "annihilation"}, {@code "elimination"} or {@code "none"} (default); the triggers of
+ *     {@link StandardTriggerUtils} placed before the map's own.</li>
  *     <li>{@code content}: optional content settings, an object from kind names to objects from type ids to objects from property names to values,
- *     like the content file of a pack ({@link org.fogofwarlabs.sc4j.engine.pack.PackContentReader}): each value replaces the initial value of the
- *     property of the type in every game of the map.</li>
+ *     as in a pack's content file ({@link org.fogofwarlabs.sc4j.engine.pack.PackContentReader}); each value replaces the property's initial
+ *     value.</li>
  *     <li>{@code playerContent}: optional per-player settings, objects with {@code slot} and, like {@code content}, kind names to type ids to
  *     per-player property names to values, such as {@code "units": {"demo:pikeward": {"available": false}}}.</li>
  *     <li>{@code triggers}: objects with {@code players} ({@code "all"} or an array of slots), {@code repeating} (default {@code false}),
- *     {@code conditions} and {@code actions}. A condition or action names its {@code type}, a name of the loader's {@link JsonTriggerTypes} (by
- *     default {@link JsonTriggerTypes#STANDARD}, which lists the standard types and their fields), and the fields its reader reads
- *     ({@link JsonTriggerFields}); the loader builds the condition and action objects.</li>
+ *     {@code conditions} and {@code actions}. A condition or action names its {@code type} among the loader's {@link JsonTriggerTypes}
+ *     (default {@link JsonTriggerTypes#STANDARD}) and the fields its reader reads ({@link JsonTriggerFields}).</li>
  * </ul>
  * Positions are world units and must lie in a cell of the map.
  * <p>
@@ -90,6 +88,7 @@ public final class JsonMapLoader implements MapLoader {
      * The field names of the grid object.
      */
     private static final @NotNull Set<@NotNull String> GRID_FIELDS = Set.of("shape", "cellWidth", "cellHeight", "columns", "rows", "walkDivisions");
+
     /**
      * The grid shape of square cells.
      */
@@ -98,10 +97,12 @@ public final class JsonMapLoader implements MapLoader {
      * The grid shape of diamond cells.
      */
     private static final @NotNull String ISOMETRIC_SHAPE = "isometric";
+
     /**
-     * The slot of a type setting, which holds for every player.
+     * The slot of a type setting that holds for every player.
      */
     private static final int NO_SLOT = -1;
+
     /**
      * The value of {@code players} that names every player that is not neutral.
      */
@@ -132,9 +133,7 @@ public final class JsonMapLoader implements MapLoader {
     private final @NotNull JsonTriggerTypes triggerTypes;
 
     /**
-     * Creates a {@link JsonMapLoader} instance over a content schema: the kinds and properties the content settings of a map may name, and the
-     * types the map may name. A map read before the game definition is built (for example to list the maps of a menu) is read over the mod's
-     * open content registry once the types are registered in it.
+     * Creates a {@link JsonMapLoader} instance over a content schema with the standard trigger types.
      *
      * @param schema the content schema, which also resolves the types
      */
@@ -143,7 +142,7 @@ public final class JsonMapLoader implements MapLoader {
     }
 
     /**
-     * Creates a {@link JsonMapLoader} instance over a content schema and the trigger types of a game: the standard ones with the game's own
+     * Creates a {@link JsonMapLoader} instance over a content schema and the trigger types of a game
      * ({@link JsonTriggerTypes#createStandardBuilder()}).
      *
      * @param schema       the content schema, which also resolves the types
@@ -266,7 +265,7 @@ public final class JsonMapLoader implements MapLoader {
     }
 
     /**
-     * Creates the map's topology of the shape and the cell size of the grid object.
+     * Creates the topology of the grid object's shape and cell size.
      */
     private static @NotNull GridTopology readGrid(@NotNull JsonObjectReader grid, int columns, int rows) throws IOException {
         String shape = grid.getText("shape");

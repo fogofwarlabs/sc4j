@@ -14,21 +14,20 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Moves a unit to the target point of the current order and fights every enemy it meets on the way with the standard combat system: the
- * engine default behavior of an attack-move order. A mod registers it for its attack-move order type with the arrival distance and, for
- * groups, a {@link GroupArrival}.
+ * Moves a unit to the target point of the current order and fights every enemy it meets on the way with the combat system: the engine default
+ * behavior of an attack-move order.
  * {@snippet :
  * behaviors.register(attackMove, new AttackMoveBehavior(game.getSystem(CombatSystem.KEY), 16));
  *}
  * <p>
  * When the order starts, the target point becomes the unit's destination and the order has no target unit. Each update keeps the engaged enemy
- * in the order's target unit: an engaged enemy the unit can no longer attack ({@link CombatSystem#canAttack}) is dropped and the unit heads for
- * the target point again; without an engaged enemy the unit acquires one ({@link CombatSystem#findTarget}). An engaged enemy is pursued
- * ({@link CombatSystem#pursueTarget}) and fired at when the weapon is ready ({@link CombatSystem#fireWeapon}); when the pursuit ends,
- * the enemy is dropped. Without an enemy the unit moves on; the order ends when the unit is within the arrival distance of the target point
- * (the unit stops there), arrived with its group ({@link GroupArrival#hasArrived}), cannot reach it, or stands still while it has no enemy: at
- * its destination, or where the movement stopped it short of the point (at the nearest point it can reach). A unit without weapons acquires
- * nothing and just moves.
+ * as the order's target unit: an enemy the unit cannot attack ({@link CombatSystem#canAttack}) is dropped and the unit heads for the target
+ * point again; without an engaged enemy the unit acquires one ({@link CombatSystem#findTarget}). An engaged enemy is pursued
+ * ({@link CombatSystem#pursueTarget}) and fired at when the weapon is ready ({@link CombatSystem#fireWeapon}); when the pursuit ends, the enemy
+ * is dropped.
+ * <p>
+ * Without an enemy, the order ends when the unit is within the arrival distance of the target point (the unit stops there), arrived with its
+ * group ({@link GroupArrival#hasArrived}), cannot reach the point, or stands still at its destination or short of the point.
  * <p>
  * Determinism contract: the behavior draws no random value and allocates nothing.
  */
@@ -61,10 +60,10 @@ public final class AttackMoveBehavior implements OrderBehavior<OrderContext> {
     }
 
     /**
-     * Starts the order of a unit when it becomes the unit's current order: the engine
-     * {@link org.fogofwarlabs.sc4j.engine.order.StandardOrderSystem} calls it right after an {@link OrderSystem#issue} or
-     * {@link OrderSystem#finishOrder} made the order current, with the order's target already on the unit. An order system of a mod may run its
-     * own start rules instead.
+     * Starts the order of a unit when it becomes the unit's current order.
+     * <p>
+     * {@link org.fogofwarlabs.sc4j.engine.order.StandardOrderSystem} calls it right after {@link OrderSystem#issue} or
+     * {@link OrderSystem#finishOrder} made the order current, with the order's target on the unit.
      * <p>
      * The target point becomes the unit's destination and the order engages no enemy yet.
      *
@@ -98,7 +97,7 @@ public final class AttackMoveBehavior implements OrderBehavior<OrderContext> {
     }
 
     /**
-     * Fights the engaged or a newly acquired enemy, or heads the unit for the target point again when it fights none.
+     * Fights the engaged or an acquired enemy, or heads the unit for the target point again when it fights none.
      *
      * @param context the context of the dispatch
      * @param unit    the unit whose order runs
@@ -138,8 +137,8 @@ public final class AttackMoveBehavior implements OrderBehavior<OrderContext> {
     }
 
     /**
-     * Checks whether a unit that fights no enemy has reached the target point, and heads it there again when a fight moved it off its way. The
-     * unit has arrived when it is within the arrival distance of the target point, arrived with its group, cannot reach it
+     * Checks whether a unit that fights no enemy has reached the target point, and heads it there again when it moves elsewhere. The unit has
+     * arrived when it is within the arrival distance of the target point, arrived with its group, cannot reach it
      * ({@link PathfindingSystem#isReachable}) or stands still at its destination or where the movement stopped it.
      *
      * @param context the context of the dispatch
@@ -168,7 +167,7 @@ public final class AttackMoveBehavior implements OrderBehavior<OrderContext> {
         }
 
         if (motion.getMovementDestinationX(unit) != targetX || motion.getMovementDestinationY(unit) != targetY) {
-            // A fight ends with the unit heading for the point again, so a unit that stands still here was stopped short of the point.
+            // A unit standing still with another destination was stopped short of the point.
             if (movement.isAtDestination(unit)) {
                 return true;
             }
@@ -182,8 +181,7 @@ public final class AttackMoveBehavior implements OrderBehavior<OrderContext> {
     }
 
     /**
-     * Heads a unit for the target point again when its last fight left it heading elsewhere: the engaged target is gone, and a reference to a
-     * freed unit reads as none.
+     * Heads a unit for the target point again when its last fight left it heading elsewhere.
      */
     private void resumeAfterFight(@NotNull OrderContext context, @NotNull MovementSystem movement, @NotNull Unit unit) {
         OrderSystem orders = context.getOrders();

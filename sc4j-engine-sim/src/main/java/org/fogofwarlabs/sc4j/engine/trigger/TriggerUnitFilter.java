@@ -13,9 +13,7 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Names the units a trigger condition counts or a trigger action acts on: the units of a player, optionally of one unit type, with one tag of
- * their type, and whose position lies in a region. The count and unit actions share it, so they select units the same way. A run reads the
- * region as the game has it then ({@link #findCurrentRegion}, {@link TriggerContext#resolveRegion}), so a region the game moves selects at its
- * new place.
+ * their type and with their position in a region. Each run reads the region's current bounds ({@link #findCurrentRegion}).
  */
 public final class TriggerUnitFilter {
     private final @NotNull PlayerSelector player;
@@ -67,8 +65,7 @@ public final class TriggerUnitFilter {
     }
 
     /**
-     * Returns the region as the game has it now ({@link TriggerContext#resolveRegion}), what {@link #matches} compares the unit positions with
-     * in one run.
+     * Returns the region with its current bounds ({@link TriggerContext#resolveRegion}) for {@link #matches}.
      *
      * @param context the context of the evaluation
      * @return the region with its current bounds, or {@code null} for the whole map
@@ -81,7 +78,7 @@ public final class TriggerUnitFilter {
 
 
     /**
-     * Counts the units of the filter's player in a running trigger, in pool order.
+     * Counts the units the filter names.
      *
      * @param context the context of the evaluation
      * @return the number of units, or {@code -1} if the player selector names no player of the game
@@ -108,7 +105,7 @@ public final class TriggerUnitFilter {
     }
 
     /**
-     * Finds the first unit of the filter's player in pool order that the filter names in a running trigger.
+     * Finds the first unit in pool order that the filter names.
      *
      * @param context the context of the evaluation
      * @return the unit, or {@code null} if the filter names none or its player selector names no player of the game
@@ -138,7 +135,7 @@ public final class TriggerUnitFilter {
      *
      * @param table the unit type table of the game
      * @param owner the player the filter's selector names
-     * @param area  the filter's region as the game has it in the run ({@link #findCurrentRegion}), or {@code null} for the whole map
+     * @param area  the filter's region with its current bounds ({@link #findCurrentRegion}), or {@code null} for the whole map
      * @param unit  the unit
      * @return {@code true} if the unit has a type, is owned by the player and matches the type, tag and region, {@code false} otherwise
      */

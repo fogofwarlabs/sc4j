@@ -29,9 +29,8 @@ import java.util.function.LongSupplier;
 
 /**
  * Runs engine lockstep machines on the skirmish map: every machine has its own game and session over a transport, every participant plays the
- * scout's player, and the person at each machine orders the scout once at the machine's order tick. A machine may leave the session at a
- * tick; a machine the others dropped stops. The machines record the state hash after every tick and the departures their sessions report,
- * and a machine's simulation may have a recorder, for example a replay recorder.
+ * scout's player, and each machine orders the scout once at its order tick. A machine may leave the session at a tick and stops once dropped.
+ * The machines record the state hash after every tick and the departures their sessions report.
  */
 public final class LockstepGameScenario {
     /**
@@ -249,7 +248,7 @@ public final class LockstepGameScenario {
      *
      * @param machines   the machines, stepped in their order
      * @param frameCount the ticks every machine runs
-     * @param round      called after every round of steps, for example to advance a clock and poll the transports
+     * @param round      called after every round of steps
      */
     public static void run(@NotNull List<@NotNull Machine> machines, int frameCount, @NotNull Runnable round) {
         int rounds = 0;
@@ -349,7 +348,7 @@ public final class LockstepGameScenario {
     }
 
     /**
-     * Changes the scout's hit points outside the game's commands, so that the game no longer matches the others.
+     * Changes the scout's hit points outside the game's commands.
      *
      * @param game the game
      */
@@ -377,15 +376,13 @@ public final class LockstepGameScenario {
         Game game = this.createGame(this.createSetup(seed));
         List<LockstepPeer> peers = transport.getPeers();
         SessionRoster roster = SessionRoster.of(peers, Collections.nCopies(peers.size(), game.getPlayer(SCOUT_SLOT)), peer);
+        TurnSchedule schedule = new TurnSchedule(TICKS_PER_TURN, LATENCY_TURNS);
 
-        return new Machine(game,
-                           listener -> new LockstepSession(game, transport, this.commands, roster, new TurnSchedule(TICKS_PER_TURN, LATENCY_TURNS),
-                                                           null, listener),
-                           orderTick);
+        return new Machine(game, listener -> new LockstepSession(game, transport, this.commands, roster, schedule, null, listener), orderTick);
     }
 
     /**
-     * Creates a {@link Machine} instance of a game whose session another part creates, for example a network lobby's start.
+     * Creates a {@link Machine} instance of a game whose session a factory creates.
      *
      * @param game           the machine's game
      * @param sessionFactory creates the machine's session with the listener of its departures
@@ -419,7 +416,7 @@ public final class LockstepGameScenario {
     }
 
     /**
-     * Creates the open definition of the skirmish game on the scenario's map, to which a test may add parts of its own before it builds it.
+     * Creates the open definition of the skirmish game on the scenario's map.
      *
      * @return the created {@link GameDefinition.Builder} instance
      * @throws IOException if the map cannot be read

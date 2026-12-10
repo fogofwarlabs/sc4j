@@ -16,29 +16,27 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Builds buildings with workers: a worker gets the order to construct a building at a site, walks there and places it by the placement rules
- * ({@link #getPlacementRules()}); the building then stands under construction until the system's tick phase completes it, unless its construction
- * is cancelled. Commands and computer players order and cancel constructions through the player actions
- * ({@link org.fogofwarlabs.sc4j.engine.action.PlayerActions}), which hand the system the request of the action
+ * ({@link #getPlacementRules()}). The building stands under construction until the system's tick phase completes it or the construction is
+ * cancelled. Commands and computer players order and cancel constructions through the player actions
+ * ({@link org.fogofwarlabs.sc4j.engine.action.PlayerActions}), which pass the request of the action
  * ({@link #orderConstruction(ActionRequest, Unit, UnitType, int, int, OrderType)}, {@link #cancelConstruction(ActionRequest, Unit)}).
  * <p>
- * The interface is the view of the constructions (types, buildings, times, costs), their checks and their orders. The steps of a worker's build
- * order are optional ({@link #findSteps()}): the engine build order ({@link BuildBehavior}) carries them out with a system that has them, and a
- * game whose workers build by orders of its own implements the view, the checks and the orders alone.
+ * The interface covers the state of the constructions (types, buildings, times, costs), their checks and their orders. The build-order steps
+ * are optional ({@link #findSteps()}): the engine build order ({@link BuildBehavior}) needs them; a game whose workers build by orders of its
+ * own leaves them out.
  * <p>
- * Whether a worker may build a type is one check ({@link #checkConstruction}), with the site's verdict when a site is named; the order, the
- * placement, the client's buttons and footprint and the computer players read it. Whether the order checks the site as well is the
- * implementation's ({@link #isSiteCheckedOnOrder()}). A game without construction system gets {@link NoConstruction}, under which no worker
- * builds.
+ * {@link #checkConstruction} decides whether a worker may build a type, with the site's verdict when a site is named. Whether the order checks
+ * the site as well is up to the implementation ({@link #isSiteCheckedOnOrder()}). A game without construction system gets
+ * {@link NoConstruction}.
  * <p>
  * Positions are world units; a site is the center of the building's footprint.
  * <p>
- * Determinism contract: a placement checks the building and spends its cost in that order and changes nothing when the check fails;
- * {@link #cancelConstruction(Unit)} refunds in the implementation's documented share; an operation with a preview request changes nothing; the
+ * Determinism contract: a placement checks the building, then spends its cost, and changes nothing when the check fails;
+ * {@link #cancelConstruction(Unit)} refunds the implementation's documented share; an operation with a preview request changes nothing; the
  * operations draw no random value and allocate nothing. The queries and checks change nothing.
  * <p>
- * The interface does not force a tick phase: the standard implementation is also a {@link TickPhase} that the mod lists by the system's key
- * (the default), and a game that runs this step inside its own sequence of another system implements the interface alone and calls its own
- * implementation where its sequence needs it.
+ * The standard implementation is also a {@link TickPhase} that the mod lists by the system's key. A game that runs this step inside the
+ * sequence of another system implements the interface alone and calls its implementation from there.
  */
 public interface ConstructionSystem extends GameSystem {
     /**
@@ -76,7 +74,7 @@ public interface ConstructionSystem extends GameSystem {
     int getConstructionRemainingTime(@NotNull Unit building);
 
     /**
-     * Returns the ticks the construction of a building takes in all, so that its progress is the share of this time that has passed.
+     * Returns the total ticks of the construction of a building.
      *
      * @param building the building
      * @return the ticks of the construction, {@code 0} for a unit that is not under construction
@@ -92,9 +90,9 @@ public interface ConstructionSystem extends GameSystem {
     @NotNull ResourceCost getCost(@NotNull UnitType type);
 
     /**
-     * Tells whether an order to construct checks the site ({@link #orderConstruction}). When it does, an order is refused whose site the check
-     * with the site refuses now ({@link #checkConstruction(Unit, UnitType, int, int)}); otherwise the order checks the worker and the type alone
-     * and the site is checked when the building is placed.
+     * Checks whether an order to construct checks the site ({@link #orderConstruction}). If so, the order applies
+     * {@link #checkConstruction(Unit, UnitType, int, int)}; otherwise it checks the worker and the type, and the site is checked when the building
+     * is placed.
      * <p>
      * The default returns {@code false}: the site is checked when the worker places the building.
      *
@@ -106,8 +104,7 @@ public interface ConstructionSystem extends GameSystem {
 
 
     /**
-     * Checks whether a worker may construct a building type now, wherever its site will be, by the rules {@link #orderConstruction} applies. The
-     * owner of the worker is the player the check is for.
+     * Checks whether a worker may construct a building type for its owner, wherever its site is, by the rules {@link #orderConstruction} applies.
      *
      * @param worker the worker
      * @param type   the building type
@@ -116,8 +113,8 @@ public interface ConstructionSystem extends GameSystem {
     @NotNull ActionVerdict checkConstruction(@NotNull Unit worker, @NotNull UnitType type);
 
     /**
-     * Checks whether a worker may construct a building type at a site now: {@link #checkConstruction(Unit, UnitType)}, then the site by the
-     * placement rules with the worker as the builder of the site, as the placement of the building checks it ({@link ConstructionSteps}).
+     * Checks whether a worker may construct a building type at a site: {@link #checkConstruction(Unit, UnitType)}, then the site by the placement
+     * rules with the worker as builder, as the placement of the building checks it ({@link ConstructionSteps}).
      *
      * @param worker the worker
      * @param type   the building type
@@ -155,13 +152,13 @@ public interface ConstructionSystem extends GameSystem {
     }
 
     /**
-     * Orders a worker to construct a building at a site after checking it ({@link #checkConstruction(Unit, UnitType)}, with the site when the
-     * system checks it on order, {@link #isSiteCheckedOnOrder()}): the worker goes there and places the building; the cost is spent when the
-     * building is placed. The build order is issued with the request, its target carrying the building type as operand. A preview request
-     * ({@link ActionRequest#isPreview()}) is only checked and changes nothing.
+     * Orders a worker to construct a building at a site after checking it ({@link #checkConstruction(Unit, UnitType)}, with the site if
+     * {@link #isSiteCheckedOnOrder()}). The worker goes there and places the building; the cost is spent at the placement. The build order is
+     * issued with the request and the building type as target operand. A preview request ({@link ActionRequest#isPreview()}) is only checked and
+     * changes nothing.
      * <p>
-     * The build order is the order the request asks for, or without one the order the system chooses: a game whose commands build by different
-     * orders passes each command's order with its request, and the system gives the worker that order or refuses it.
+     * The build order is the order the request asks for or, without one, the order the system chooses. The system gives the worker that order
+     * or refuses it.
      *
      * @param request   the request of the order: the issuing player, the command that carries it and whether it is a preview
      * @param worker    the worker
@@ -184,13 +181,13 @@ public interface ConstructionSystem extends GameSystem {
     boolean cancelConstruction(@NotNull Unit building);
 
     /**
-     * Cancels the construction of a building under construction for the request of an action: the cancel of the player actions
-     * ({@link org.fogofwarlabs.sc4j.engine.action.PlayerActions#cancel}) for a building under construction, which checked before that the
-     * request's player owns the building. A preview request ({@link ActionRequest#isPreview()}) is only checked and changes nothing. A game whose
-     * construction rules depend on the command that carries the request overrides this form.
+     * Cancels the construction of a building for the request of an action ({@link org.fogofwarlabs.sc4j.engine.action.PlayerActions#cancel} for
+     * a building under construction), which has checked that the request's player owns the building. A preview request
+     * ({@link ActionRequest#isPreview()}) is only checked and changes nothing. A game whose construction rules depend on the command that carries
+     * the request overrides this method.
      * <p>
      * The default answers a preview by whether the building is under construction ({@link UnitLifecycleState#UNDER_CONSTRUCTION}) and cancels
-     * the construction of an executing request ({@link #cancelConstruction(Unit)}), whatever command carries it.
+     * the construction of an executing request ({@link #cancelConstruction(Unit)}).
      *
      * @param request  the request of the action: the issuing player, the command that carries it and whether it is a preview
      * @param building the building
@@ -208,7 +205,7 @@ public interface ConstructionSystem extends GameSystem {
     /**
      * Finds the steps of a worker's build order this system carries out.
      * <p>
-     * The default returns {@code null}: a system whose workers build by orders of the game's own.
+     * The default returns {@code null}.
      *
      * @return the build-order steps, or {@code null} if the system carries out none
      */

@@ -8,9 +8,8 @@ import org.fogofwarlabs.sc4j.engine.trigger.TriggerTimers;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Holds when the time that advanced the game compares with a time, both in the time unit of the trigger system: the elapsed time of the timers of
- * the context ({@link TriggerTimers#getElapsedTime}), or the game time in ticks
- * ({@link org.fogofwarlabs.sc4j.engine.game.tick.GameClock#getGameTime()}) for a context without timers.
+ * Holds when the elapsed time of the game compares with a time in the time unit of the trigger system: {@link TriggerTimers#getElapsedTime}, or
+ * the game time in ticks ({@link org.fogofwarlabs.sc4j.engine.game.tick.GameClock#getGameTime()}) for a context without timers.
  */
 public final class ElapsedTimeCondition implements TriggerCondition {
     private final @NotNull Comparison comparison;

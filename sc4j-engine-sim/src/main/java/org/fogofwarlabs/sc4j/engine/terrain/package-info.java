@@ -1,6 +1,6 @@
 /**
- * Defines the terrain of a map ({@link org.fogofwarlabs.sc4j.engine.terrain.TerrainGrid}): layers
- * ({@link org.fogofwarlabs.sc4j.engine.terrain.TerrainLayer}) over the map's tile grid and its finer walk grid, the buildability of every tile,
- * the elevation of every walk cell and the passability of every walk cell for each movement layer the map names.
+ * Defines the terrain of a map ({@link org.fogofwarlabs.sc4j.engine.terrain.TerrainGrid}) and of a game
+ * ({@link org.fogofwarlabs.sc4j.engine.terrain.GameTerrain}): value layers ({@link org.fogofwarlabs.sc4j.engine.terrain.TerrainLayer}) over the
+ * tile grid and the finer walk grid, such as buildability, elevation and passability per movement layer.
  */
 package org.fogofwarlabs.sc4j.engine.terrain;

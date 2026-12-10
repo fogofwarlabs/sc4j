@@ -22,8 +22,7 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 
 /**
- * Tests the engine default attack-move, patrol and hold position behaviors in an engine-only game: an attack-moving soldier kills the enemy on
- * its way and then arrives, a patrolling soldier turns back at both ends, and a holding soldier fires only at enemies in range and never moves.
+ * Tests that the attack-move, patrol and hold position behaviors fight enemies on the way, turn back at both ends and hold the position.
  */
 final class AttackMoveBehaviorTest {
     private static final int UNIT_LIMIT = 8;
@@ -170,9 +169,11 @@ final class AttackMoveBehaviorTest {
                                                                                                .set(WeaponProperties.MAXIMUM_RANGE, WEAPON_RANGE)
                                                                                                .set(WeaponProperties.TARGETS, GROUND_TARGETS)
                                                                                                .build());
+        List<WeaponMount> soldierMounts = List.of(WeaponMount.of(this.rifle));
+
         builder.getContent().register(this.soldier, new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.MOTION_PROFILE, this.walker)
                                                                                                .set(UnitProperties.HIT_POINTS, 40)
-                                                                                               .set(UnitProperties.WEAPONS, List.of(WeaponMount.of(this.rifle)))
+                                                                                               .set(UnitProperties.WEAPONS, soldierMounts)
                                                                                                .set(UnitProperties.TARGET_ACQUISITION_RANGE, ACQUISITION_RANGE)
                                                                                                .set(UnitProperties.IDLE_ORDER, this.idle)
                                                                                                .build());

@@ -32,31 +32,26 @@ import org.jetbrains.annotations.Nullable;
 import java.util.List;
 
 /**
- * Holds the resources of containers and workers in unit columns and carries out the gathering trip steps ({@link HarvestTrips}) of the engine
- * {@link GatherBehavior} and {@link ReturnResourcesBehavior}: the engine default {@link HarvestSystem}. A mod registers it under
- * {@link HarvestSystem#KEY} with the reach of its workers and registers the two behaviors for its gather and return orders; the system declares
- * its unit columns ({@link #declareColumns}) and measures the reach between the unit bounds of the game ({@link Game#getUnitBounds()}).
+ * Holds the resources of containers and workers in unit columns and carries out the gathering trip steps ({@link HarvestTrips}): the default
+ * {@link HarvestSystem}. The reach is measured between the unit bounds of the game ({@link UnitBounds#getGap}).
  * {@snippet :
  * builder.useSystem(HarvestSystem.KEY, context -> new StandardHarvestSystem(4))
  *        .addHook(CollisionSystem.BLOCKING, HarvestSystem.KEY);
  *}
  * <p>
- * A worker gathers from a container within its reach: the gap between their bounds ({@link UnitBounds#getGap}) is at most the reach. One trip takes
- * the gather time of the container's resource kind in ticks ({@link ResourceKindProperties#GATHER_TIME}, at least one), then the worker carries the
- * gather amount, or what the container has left, of the kind: the worker type's amount of the kind ({@link UnitProperties#GATHER_AMOUNTS}) or,
- * without one, the kind's amount ({@link ResourceKindProperties#GATHER_AMOUNT}), at least one; a container that is emptied leaves the game
- * ({@link UnitLifecycle#remove} with {@link RemovalCause#DEPLETED}). A worker delivers at a drop-off within its reach: the nearest completed unit of
- * its owner whose type has the tag {@link UnitTag#RESOURCE_DEPOT} and accepts the carried kind ({@link UnitProperties#ACCEPTED_RESOURCES}, every kind
- * when it names none); what it carries is added to the owner's amount of the kind ({@link EconomySystem#setAmount}). Distances of the searches are
- * the Euclidean distances between the unit positions; the searches visit the units in the allocation order of the unit pool
- * ({@link EntityPool#getFirstUsed()}), and the first visited of equally near units is found.
+ * One trip takes the gather time of the container's resource kind in ticks ({@link ResourceKindProperties#GATHER_TIME}, at least one). The
+ * worker then carries the worker type's amount of the kind ({@link UnitProperties#GATHER_AMOUNTS}) or else the kind's amount
+ * ({@link ResourceKindProperties#GATHER_AMOUNT}), at least one and at most what the container holds. An emptied container leaves the game
+ * ({@link UnitLifecycle#remove} with {@link RemovalCause#DEPLETED}).
  * <p>
- * As a {@link CollisionSystem#BLOCKING} hook, the system lets two harvesting workers (each has a container to gather from or carries
- * resources) pass each other, so that workers going to and coming from a container do not block each other; for any other pair it gives no
- * answer.
+ * A drop-off is a completed unit of the worker's owner whose type has the tag {@link UnitTag#RESOURCE_DEPOT} and accepts the carried kind
+ * ({@link UnitProperties#ACCEPTED_RESOURCES}, every kind if it names none). A delivery adds to the owner's amount
+ * ({@link EconomySystem#setAmount}). Searches use the Euclidean distance between unit positions and visit the unit pool in allocation order
+ * ({@link EntityPool#getFirstUsed()}); the first of equally near units is found.
  * <p>
- * Determinism contract: the system draws no random value and allocates nothing after it is attached; searches visit the pool in allocation
- * order. Its state is in its unit columns, which the unit pool mixes into the state hash.
+ * As a {@link CollisionSystem#BLOCKING} hook, the system lets two harvesting workers pass each other and gives no answer for any other pair.
+ * <p>
+ * Determinism contract: the system draws no random value and allocates nothing after it is attached. Its state is in its unit columns.
  */
 public final class StandardHarvestSystem implements HarvestSystem, HarvestTrips, BlockingHook {
     /**
@@ -140,9 +135,9 @@ public final class StandardHarvestSystem implements HarvestSystem, HarvestTrips,
     private @Nullable IntColumn gatherRemainingTimes;
 
     /**
-     * Creates a {@link StandardHarvestSystem} instance; it serves nothing until it is attached.
+     * Creates a {@link StandardHarvestSystem} instance that serves nothing until it is attached.
      *
-     * @param reach the largest gap in world units between a worker's bounds and a container's or drop-off's bounds at which it gathers or delivers, at least {@code 0}
+     * @param reach the largest gap in world units between the bounds of a worker and its target, at least {@code 0}
      * @throws IllegalArgumentException if the reach is negative
      */
     public StandardHarvestSystem(int reach) {
@@ -177,9 +172,8 @@ public final class StandardHarvestSystem implements HarvestSystem, HarvestTrips,
     }
 
     /**
-     * Declares the columns this system keeps per entity, such as its per-unit state; the game creates them in its pools after the columns of
-     * the game definition, in system registration order. Called once per game, after every system is created and before the pools exist; the
-     * default declares nothing.
+     * Declares the columns this system keeps per entity; the game creates them in its pools after the columns of the game definition, in system
+     * registration order. Called once per game, after every system is created and before the pools exist.
      * <p>
      * Declares the unit columns of this system: the resource and carried kinds and amounts, the gather target and the gathering time.
      *
@@ -195,8 +189,7 @@ public final class StandardHarvestSystem implements HarvestSystem, HarvestTrips,
     /**
      * Resolves what this system uses from the game. Called once, after every system exists.
      * <p>
-     * Binds the unit bounds of the game, the unit pool with this system's columns, the unit type table, the resource kinds of the content and
-     * the table columns of the harvest rates, tags and accepted resources.
+     * Binds the unit bounds, the unit pool and its columns, the unit type table, the resource kinds and the table columns this system reads.
      *
      * @param game the game
      * @throws IllegalArgumentException if the unit pool lacks a column of this system ({@link #declareColumns})
@@ -333,7 +326,7 @@ public final class StandardHarvestSystem implements HarvestSystem, HarvestTrips,
     }
 
     /**
-     * Answers whether another unit blocks the movement of a unit. The rule asks after it found that both units collide at all.
+     * Answers whether another unit blocks the movement of a unit. Called only for units that collide.
      * <p>
      * Two harvesting workers pass each other; any other pair gets no answer.
      *
@@ -350,7 +343,7 @@ public final class StandardHarvestSystem implements HarvestSystem, HarvestTrips,
     /**
      * Checks whether a worker is close enough to a container or drop-off to gather or deliver.
      * <p>
-     * The standard reach is the reach of the settings between the bounds of the two units.
+     * Compares the gap between the bounds of the two units with the reach.
      *
      * @param worker the worker
      * @param target the container or drop-off
@@ -403,10 +396,10 @@ public final class StandardHarvestSystem implements HarvestSystem, HarvestTrips,
     }
 
     /**
-     * Runs one tick of a worker's gathering trip at a container in reach; the step of the worker's gather order.
+     * Runs one tick of a worker's gathering at a container in reach.
      * <p>
-     * The first tick starts the trip, and when the gather time of the container's kind has passed the worker takes its gather amount of the
-     * kind, or what is left, adding it to what it carries; an emptied container leaves the game.
+     * Once the gather time of the container's kind has passed, the worker adds its gather amount, or what is left, to what it carries. An
+     * emptied container leaves the game.
      *
      * @param worker    the worker, which carries nothing of another kind
      * @param container the container, which holds resources
@@ -447,9 +440,9 @@ public final class StandardHarvestSystem implements HarvestSystem, HarvestTrips,
     }
 
     /**
-     * Delivers what a worker carries to its owner; the step of the worker's return order at a drop-off.
+     * Delivers what a worker carries to its owner.
      * <p>
-     * The owner's amount of the kind grows by it in the game's economy system, and the worker carries nothing afterwards.
+     * Adds the carried amount to the owner's amount in the game's {@link EconomySystem}; the worker carries nothing afterwards.
      *
      * @param worker the worker
      * @return the delivered amount, {@code 0} if the worker carried nothing or has no owner
@@ -482,8 +475,7 @@ public final class StandardHarvestSystem implements HarvestSystem, HarvestTrips,
     /**
      * Finds where a worker delivers what it carries.
      * <p>
-     * The standard drop-off is the nearest completed unit of the worker's owner whose type has the tag {@link UnitTag#RESOURCE_DEPOT} and accepts
-     * the kind the worker carries.
+     * Finds the nearest completed unit of the worker's owner whose type has the tag {@link UnitTag#RESOURCE_DEPOT} and accepts the carried kind.
      *
      * @param worker the worker
      * @return the drop-off, the first in allocation order among equally near ones, or {@code null} if the owner has none
@@ -533,7 +525,7 @@ public final class StandardHarvestSystem implements HarvestSystem, HarvestTrips,
     }
 
     /**
-     * Returns the amount a worker carries from one trip of a kind: the worker type's amount of the kind, or the kind's amount, at least one.
+     * Returns the amount of one trip of a kind: the worker type's amount of the kind or else the kind's amount, at least one.
      */
     private int getGatherAmount(@NotNull Unit worker, int kindIndex) {
         if (kindIndex < 0) {

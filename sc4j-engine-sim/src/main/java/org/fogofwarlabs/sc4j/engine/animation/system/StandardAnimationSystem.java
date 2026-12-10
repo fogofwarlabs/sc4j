@@ -25,8 +25,7 @@ import java.util.List;
 
 /**
  * Gives the entities of the bound kinds their visuals and runs their animations, the engine default {@link AnimationSystem} and its own tick
- * phase: a game registers it under {@link AnimationSystem#KEY} and adds the phase where the animations run in its tick, usually after every
- * phase that changes what the units do.
+ * phase. A game registers it under {@link AnimationSystem#KEY} and adds its phase to the tick.
  * {@snippet :
  * AnimationServices services = new AnimationServices.Builder()
  *         .add(SoundEffects.class, new StandardSoundEffects())
@@ -42,20 +41,14 @@ import java.util.List;
  *}
  * The services belong to one game, so the system factory creates them for each game.
  * <p>
- * Each {@link VisualBinding} names a kind the system animates; the system declares the visual columns of that kind ({@link VisualState}), reset
- * on allocation or kept as the binding says ({@link VisualBinding#getColumnReset()}), when the game has a pool of it. Every tick the phase goes
- * through the bound kinds in binding order, the used slots of each pool in pool order and then its retired slots in retire order (the dying
- * units, which play their death), taking the next slot before each entity, so an update may free its own entity. For each entity it gives the
- * entity the visual type the binding finds (a new visual type starts at frame {@code 0} without animation, which is how a new or reused slot gets
- * its visual, unless the binding keeps the animation across a change, {@link VisualBinding#isAnimationKeptOnVisualChange()}), starts the
- * animation the binding selects when it differs from the started one ({@link AnimationKind#IDLE} for a kind the entity's set does not have), and
- * updates the entity's program. The set of an entity is the set its visual type names ({@link VisualProperties#ANIMATION_SET}).
+ * The system declares the visual columns ({@link VisualState}) of each bound kind the game has a pool of. Every tick the phase goes through the
+ * bound kinds in binding order, the used slots of each pool in pool order and then its retired slots in retire order; an update may free its
+ * own entity. For each entity it sets the visual type the binding finds ({@link VisualBinding#isAnimationKeptOnVisualChange()}), starts the
+ * selected animation when it differs from the started one ({@link AnimationKind#IDLE} if the set lacks it) and updates the program. The set of
+ * an entity is the one its visual type names ({@link VisualProperties#ANIMATION_SET}).
  * <p>
- * The programs run on the system's interpreter, the engine {@link AnimationRunner} unless the builder sets the factory of a game's own
- * ({@link Builder#setInterpreter}); the system creates it when it is attached.
- * <p>
- * Determinism contract: the bindings read game state only; the programs draw from the game generator and change the game only through the
- * effect services; the visual state is columns of the pools, hashed and snapshotted with them.
+ * The programs run on the {@link AnimationRunner} unless the builder sets another interpreter ({@link Builder#setInterpreter}). The visual
+ * state is pool columns, hashed and snapshotted with them.
  */
 public final class StandardAnimationSystem implements AnimationSystem, TickPhase {
     /**
@@ -89,7 +82,7 @@ public final class StandardAnimationSystem implements AnimationSystem, TickPhase
         }
 
         /**
-         * Adds a kind the system animates; the kinds are updated in the order they are added.
+         * Adds a kind the system animates. The kinds are updated in the order they are added.
          *
          * @param binding the binding of the kind
          * @return this instance for chaining
@@ -120,7 +113,7 @@ public final class StandardAnimationSystem implements AnimationSystem, TickPhase
         }
 
         /**
-         * Sets the interpreter that runs the programs: the factory the system creates it with, for each game, when it is attached.
+         * Sets the factory of the interpreter that runs the programs, called for each game when the system is attached.
          *
          * @param interpreter the factory of the interpreter, {@link AnimationRunner#FACTORY} for the engine runner
          * @return this instance for chaining
@@ -233,9 +226,8 @@ public final class StandardAnimationSystem implements AnimationSystem, TickPhase
 
 
     /**
-     * Declares the columns this system keeps per entity, such as its per-unit state; the game creates them in its pools after the columns of
-     * the game definition, in system registration order. Called once per game, after every system is created and before the pools exist; the
-     * default declares nothing.
+     * Declares the columns this system keeps per entity; the game creates them in its pools after the columns of the game definition, in system
+     * registration order. Called once per game, after every system is created and before the pools exist.
      * <p>
      * Declares the visual columns of every bound kind the game has a pool of, reset on allocation or kept as its binding says.
      *
@@ -294,7 +286,7 @@ public final class StandardAnimationSystem implements AnimationSystem, TickPhase
     }
 
     /**
-     * Finds the visual component of an entity kind, which the client draws from.
+     * Finds the visual component of an entity kind.
      *
      * @param kind the entity kind
      * @return the visual state of the kind's pool, or {@code null} if the system does not animate the kind or is not attached
@@ -315,7 +307,7 @@ public final class StandardAnimationSystem implements AnimationSystem, TickPhase
      *
      * @param entity the allocated entity of an animated kind
      * @param kind   the kind
-     * @return {@code true} if the entity's set has the animation and it was started, {@code false} if the entity has no visual, its visual no set or the set no animation of the kind
+     * @return {@code true} if the entity's set has the animation and it was started, {@code false} otherwise
      * @throws IllegalArgumentException if the system does not animate the entity's kind
      * @throws IllegalStateException    if the system is not attached
      */
@@ -352,8 +344,8 @@ public final class StandardAnimationSystem implements AnimationSystem, TickPhase
     }
 
     /**
-     * Updates the animation of one entity outside the tick phase, for example right after it is started; an update that an instruction starts
-     * runs inside the budget of the instruction's update.
+     * Updates the animation of one entity outside the tick phase. An update started by an instruction runs within the budget of the
+     * instruction's update.
      *
      * @param entity the entity of an animated kind
      * @throws IllegalArgumentException if the system does not animate the entity's kind
@@ -367,7 +359,7 @@ public final class StandardAnimationSystem implements AnimationSystem, TickPhase
     /**
      * Runs this phase of the current tick.
      * <p>
-     * Gives every used and retired slot of every bound kind its visual and animation and updates its program, as the class description says.
+     * Gives every used and retired slot of every bound kind its visual and animation and updates its program.
      *
      * @param game the game
      * @throws IllegalStateException if the system is not attached, or an update fails

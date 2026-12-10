@@ -14,12 +14,12 @@ import org.jetbrains.annotations.NotNull;
 import java.io.IOException;
 
 /**
- * Encodes a participant's departure from a network session ({@link DepartureCommand}): the session command a network session hands to the
- * recorder of its game when it hears a departure ({@link DepartureLog}, {@link Simulation#recordSessionCommand}), so that a replay format that
- * keeps session commands keeps when each member left. The command's player is the departed participant's, none for an observer.
+ * Encodes a participant's departure from a network session ({@link DepartureCommand}): the session command a network session records for a
+ * departure ({@link DepartureLog}, {@link Simulation#recordSessionCommand}). The command's player is the departed participant's, none for an
+ * observer.
  * <p>
- * The payload is the ordinal of the departure kind in one byte, then the code of the departure reason in four ({@link DepartureReason#getCode()}). The game does not run session commands:
- * {@link #execute} changes nothing.
+ * The payload is the ordinal of the departure kind in one byte, then the code of the departure reason in four bytes
+ * ({@link DepartureReason#getCode()}). {@link #execute} changes nothing.
  */
 public final class DepartureCommandType implements CommandType<DepartureCommand> {
     /**

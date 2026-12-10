@@ -6,15 +6,12 @@ import java.util.List;
 
 /**
  * Tells whom the all-turns barrier of a lockstep transport awaits ({@link LockstepTransport#getWaitingState()}): the awaited and overdue
- * participants, the state of the connection to each of them and, per overdue participant, the time until a person may drop it and until it is
- * dropped by itself. A client presents it (a waiting dialog), and a person may drop the overdue participants it allows
- * ({@link LockstepTransport#dropWaitingPeers()}). The engine standard is {@link WaitingPeers}; a transport with a waiting rule of its own
- * implements the interface.
+ * participants, their connection states and, per overdue participant, the time until a person may drop it and until it is dropped
+ * automatically. The engine standard is {@link WaitingPeers}.
  * <p>
- * The countdowns follow the state's {@link WaitPolicy}, which may hold them; by default it never holds ({@link WaitPolicy#NEVER_HOLDS}).
+ * The countdowns follow the state's {@link WaitPolicy}; the default is {@link WaitPolicy#NEVER_HOLDS}.
  * <p>
- * The waiting state is not part of the simulation: a drop changes the game only through the transport's departure, which every machine takes
- * at the same turn step.
+ * The waiting state is not part of the simulation; a drop reaches the game only as the transport's departure.
  */
 public interface WaitingState {
     /**
@@ -47,11 +44,11 @@ public interface WaitingState {
     long getDropRequestCountdownMillis(@NotNull LockstepPeer peer);
 
     /**
-     * Returns the time until a participant is dropped by itself.
+     * Returns the time until a participant is dropped automatically.
      *
      * @param peer an awaited participant
-     * @return the time in milliseconds, {@code 0} or more, or {@link #NO_COUNTDOWN} while it is not overdue or is not dropped by itself in its
-     *         current connection state
+     * @return the time in milliseconds, {@code 0} or more, or {@link #NO_COUNTDOWN} while it is not overdue or is not dropped automatically in
+     *         its current connection state
      */
     long getDropCountdownMillis(@NotNull LockstepPeer peer);
 
@@ -65,8 +62,8 @@ public interface WaitingState {
     }
 
     /**
-     * Returns the countdown of the wait: the least next time over the overdue participants. The next time of a participant is its drop request
-     * countdown while it runs, else its drop countdown, else {@code 0}.
+     * Returns the countdown of the wait: the least next time over the overdue participants. The next time of a participant is its running drop
+     * request countdown, else its drop countdown, else {@code 0}.
      *
      * @return the time in milliseconds, {@code 0} or more, or {@link #NO_COUNTDOWN} while no participant is overdue
      * @implSpec Computes it from {@link #getOverduePeers()}, {@link #getDropRequestCountdownMillis} and {@link #getDropCountdownMillis}.
@@ -104,7 +101,7 @@ public interface WaitingState {
 
 
     /**
-     * Requests the drop of an overdue participant on a person's request; the transport drops it at its next receive.
+     * Requests the drop of an overdue participant; the transport drops it at its next receive.
      *
      * @param peer the participant
      * @return {@code true} if the participant will be dropped, {@code false} if a person may not drop it now ({@link #canRequestDrop})

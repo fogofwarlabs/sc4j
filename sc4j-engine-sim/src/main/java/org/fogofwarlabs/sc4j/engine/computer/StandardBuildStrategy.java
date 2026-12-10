@@ -20,18 +20,17 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Builds the buildings of a computer player by simple rules: the engine default {@link BuildStrategy}. With a base, in this order: the capacity
- * provider is built when the free capacity of a kind it provides is below the margin ({@link ComputerSettings#getCapacityMargin()}) and none is
- * being built; then production building types are built in content order, one of each, until the target number of production buildings is reached
- * ({@link ComputerSettings#getProductionBuildingTarget()}). Without a base it does nothing.
+ * Builds the buildings of a computer player by simple rules. Implements {@link BuildStrategy}. With a base, it builds the capacity provider if
+ * the free capacity of a kind it provides is below the margin ({@link ComputerSettings#getCapacityMargin()}) and none is being built, then one
+ * production building of each type in content order up to the target ({@link ComputerSettings#getProductionBuildingTarget()}). Without a base
+ * it does nothing.
  * <p>
  * A building is ordered from the player's worker of the lowest slot that is not building and may build it
- * ({@link org.fogofwarlabs.sc4j.engine.action.PlayerActions#checkConstruction}), at the first free site of rings of growing size around the base
- * ({@link #findBuildSite}).
+ * ({@link org.fogofwarlabs.sc4j.engine.action.PlayerActions#checkConstruction}), at the first free site around the base ({@link #findBuildSite}).
  */
 public final class StandardBuildStrategy implements BuildStrategy {
     /**
-     * The distance in rings from the base at which the building search starts, so that buildings keep the base's surroundings free.
+     * The distance in rings from the base at which the building search starts.
      */
     private static final int FIRST_BUILD_RING = 2;
     /**
@@ -39,7 +38,7 @@ public final class StandardBuildStrategy implements BuildStrategy {
      */
     private static final int HALF = 2;
     /**
-     * The square lattice of one world unit the build site search walks in a game without a map, scaled to the site step of the placement rules.
+     * The lattice the build site search walks in a game without a map, scaled to the site step of the placement rules.
      */
     private static final @NotNull GridTopology PLAIN_LATTICE = new SquareGridTopology(1, 1, 1);
 
@@ -54,9 +53,9 @@ public final class StandardBuildStrategy implements BuildStrategy {
 
 
     /**
-     * Makes this strategy's decisions of one decision of the computer player.
+     * Makes this strategy's part of one decision of the computer player.
      * <p>
-     * Builds the capacity provider and the production buildings, as the class description says.
+     * Builds the capacity provider and the production buildings.
      *
      * @param context what the computer player knows and acts through, refreshed for this decision
      */
@@ -73,13 +72,11 @@ public final class StandardBuildStrategy implements BuildStrategy {
     }
 
     /**
-     * Finds a free site for a building around a base: the positions on the rings of the map's topology around the base
-     * ({@link GridTopology#getRingColumn}), from ring {@value #FIRST_BUILD_RING} up to the build radius, each ring in the topology's ring order;
-     * ring cell {@code (column, row)} lies at the world offset of the centre of cell {@code (column, row)} from the centre of cell
-     * {@code (0, 0)}, one tile apart. A game without a map walks the square lattice of the site step of the placement rules
-     * ({@link PlacementRules#getSiteStep}) instead. A site is free when the construction system's placement rules take the building there
+     * Finds a free site for a building around a base. The search walks the rings of the map's topology around the base
+     * ({@link GridTopology#getRingColumn}) from ring {@value #FIRST_BUILD_RING} up to the build radius, one tile apart; a game without a map
+     * walks a square lattice of the site step ({@link PlacementRules#getSiteStep}). A site is free if the placement rules take the building there
      * ({@link PlacementRules#checkSite}), it keeps the building spacing from every other building and the resource clearance from every resource
-     * container, and lies farther from the container nearest to the base than the base itself, so that buildings stay out of the workers' way.
+     * container, and lies farther from the container nearest to the base than the base itself.
      *
      * @param context what the computer player knows and acts through
      * @param type    the building type

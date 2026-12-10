@@ -18,9 +18,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
- * Tests the engine default harvest system with the gather and return behaviors in an engine-only game: a worker carries trips from a container
- * to the drop-off until the container is empty and leaves the game, then takes the next container near it, and idles when none is left; a trip
- * takes the gather time and amount of the resource kind unless the worker type names its own amount, and a drop-off may accept only some kinds.
+ * Tests the gathering trips, rates and drop-offs of the {@link StandardHarvestSystem} with the gather and return behaviors.
  */
 final class StandardHarvestSystemTest {
     private static final int UNIT_LIMIT = 8;
@@ -173,12 +171,17 @@ final class StandardHarvestSystemTest {
                 .addTickPhase(StandardHarvestSystemTest::updateOrders)
                 .addTickPhase(MovementSystem.KEY);
 
-        builder.getContent().register(this.gold, new TypeDefinition.Builder<>(ResourceKind.KIND).set(ResourceKindProperties.GATHER_AMOUNT, GATHER_AMOUNT)
-                                                                                                .set(ResourceKindProperties.GATHER_TIME, GATHER_TIME)
-                                                                                                .build());
-        builder.getContent().register(this.wood, new TypeDefinition.Builder<>(ResourceKind.KIND).set(ResourceKindProperties.GATHER_AMOUNT, WOOD_GATHER_AMOUNT)
-                                                                                                .set(ResourceKindProperties.GATHER_TIME, WOOD_GATHER_TIME)
-                                                                                                .build());
+        TypeDefinition<ResourceKind> goldDefinition = new TypeDefinition.Builder<>(ResourceKind.KIND)
+                .set(ResourceKindProperties.GATHER_AMOUNT, GATHER_AMOUNT)
+                .set(ResourceKindProperties.GATHER_TIME, GATHER_TIME)
+                .build();
+        TypeDefinition<ResourceKind> woodDefinition = new TypeDefinition.Builder<>(ResourceKind.KIND)
+                .set(ResourceKindProperties.GATHER_AMOUNT, WOOD_GATHER_AMOUNT)
+                .set(ResourceKindProperties.GATHER_TIME, WOOD_GATHER_TIME)
+                .build();
+
+        builder.getContent().register(this.gold, goldDefinition);
+        builder.getContent().register(this.wood, woodDefinition);
         builder.getContent().register(this.idle);
         builder.getContent().register(this.gather);
         builder.getContent().register(this.returnResources);

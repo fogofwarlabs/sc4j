@@ -20,11 +20,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Tests replay playback through the engine replay format and the engine replay player: a recorded skirmish game played back from its file reaches the
- * recorded state hash every tick without checkpoint mismatch, a seek forward, back and to the end reaches the recorded state hash of its tick, also
- * through the nearest kept snapshot of a thinned timeline, a game that differs from the recording is reported at every checkpoint, the replay one
- * peer of a two-peer lockstep game recorded reaches both peers' state hashes every tick, and a game resumed from a saved game records a replay that
- * starts from the saved shared state, without the local section, and plays back to the uninterrupted game's state hashes.
+ * Tests that engine replays played back by a {@link ReplayPlayer} reach the recorded state hashes, also after seeks and from a saved game.
  */
 final class ReplayPlayerTest {
     private static final int TICK_COUNT = 1500;
@@ -32,7 +28,7 @@ final class ReplayPlayerTest {
     private static final int PATROL_TICK = 40;
     private static final int MOVE_TICK = 600;
     /**
-     * The tick of the forward seek: just after the person queued the scout's third order.
+     * The tick of the forward seek, just after the scout's third order.
      */
     private static final int SEEK_TICK = 302;
     /**

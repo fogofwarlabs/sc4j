@@ -12,16 +12,16 @@ import org.jetbrains.annotations.Nullable;
 import java.util.regex.Pattern;
 
 /**
- * Names what a player asks to do with a type when a requirement is checked: an open key a mod declares once, as a constant, with the content kind
- * of the types it applies to and an optional built-in condition every check of the action tests first. The engine actions are the constants of
- * this class; a mod declares its own the same way. Actions compare by identity.
+ * Names what a player asks to do with a type in a requirement check: an open key declared once as a constant, with the content kind of the
+ * types it applies to and an optional built-in condition every check of the action tests first. The engine actions are the constants of this
+ * class. Actions compare by identity.
  *
  * @param <T> the identity type of the types the action applies to
  */
 public final class RequirementAction<T extends ContentType> {
     /**
-     * The pattern of an action name: letters, digits, {@code _}, {@code -} and {@code .}; declared before the engine actions, whose creation
-     * checks their names.
+     * The pattern of an action name: letters, digits, {@code _}, {@code -} and {@code .}. It is declared before the engine actions, whose
+     * constructors read it.
      */
     private static final @NotNull Pattern NAME_PATTERN = Pattern.compile("[A-Za-z0-9_.-]+");
 

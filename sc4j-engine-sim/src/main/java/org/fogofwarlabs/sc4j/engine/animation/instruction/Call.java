@@ -5,8 +5,8 @@ import org.fogofwarlabs.sc4j.engine.animation.*;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Calls a shared block: pushes the next position on the call stack and continues at a fixed position. A {@link Return}
- * in the block goes back.
+ * Calls a shared block: pushes the next position on the call stack and continues at a fixed position. A {@link Return} in the block goes
+ * back.
  */
 public final class Call extends AnimationInstruction implements BranchInstruction {
     private final int targetPosition;

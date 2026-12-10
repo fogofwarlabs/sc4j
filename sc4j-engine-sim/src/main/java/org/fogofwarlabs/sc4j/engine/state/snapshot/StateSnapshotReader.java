@@ -17,16 +17,13 @@ import java.nio.ByteOrder;
 import java.util.List;
 
 /**
- * Reads the values of a state snapshot back into one game ({@link StateSnapshot#restore}), for its {@link SnapshotContributor}s, in the
- * encoding of {@link StateSnapshotWriter}. References are read back as the objects of the reading game: an entity of a pool, a content type
- * of the game's content ({@link #getTypes()}), a player of the game. The reader knows the game only through these three; it hands no game
- * object to the contributors.
+ * Reads the values of a state snapshot back into one game for its {@link SnapshotContributor}s, in the encoding of {@link StateSnapshotWriter}.
+ * References are read back as the content types ({@link #getTypes()}) and players of the reading game.
  * <p>
- * Every read checks what it reads: an array must have the length of the part it is read into, an array or a list whose size the snapshot decides
- * must fit in the bytes not read yet ({@link #readCount}), a reference must name an object of the game, and the game and the snapshot must agree
- * on whether an optional part exists. A snapshot that ends early is reported as an {@link IOException} too.
+ * Every read is checked: an array must have the length of its target, a count must fit in the bytes left ({@link #readCount}), a reference must
+ * name an object of the game, and an optional part must exist on both sides. A failed check or an early end throws an {@link IOException}.
  * <p>
- * The reader reads the values in place from their array; a record of the engine reuses one reader for every read ({@link #reset}).
+ * The reader reads in place from its array and can be reused ({@link #reset}).
  */
 public final class StateSnapshotReader {
     private static final @NotNull VarHandle SHORTS = MethodHandles.byteArrayViewVarHandle(short[].class, ByteOrder.BIG_ENDIAN);
@@ -41,8 +38,7 @@ public final class StateSnapshotReader {
     private int limit;
 
     /**
-     * Creates a {@link StateSnapshotReader} instance over the values of a snapshot. Only the engine's snapshot and record classes create
-     * readers.
+     * Creates a {@link StateSnapshotReader} instance over the values of a snapshot.
      *
      * @param types   the content of the game the snapshot is read into
      * @param players the players of the game, by slot index
@@ -77,6 +73,14 @@ public final class StateSnapshotReader {
     public @NotNull TypeResolver getTypes() {
         return this.types;
     }
+
+    /**
+     * @return {@code true} if every value of the snapshot was read, {@code false} otherwise
+     */
+    boolean isFinished() {
+        return this.position == this.limit;
+    }
+
 
     /**
      * Reads an {@code int} value.
@@ -119,8 +123,8 @@ public final class StateSnapshotReader {
     }
 
     /**
-     * Reads the number of items of an array or a list whose size the snapshot decides, such as the entries of a value, and checks it against the
-     * bytes not read yet before the caller creates anything of that size: every item takes at least the given number of bytes.
+     * Reads the number of items of an array or a list whose size the snapshot decides and checks it against the bytes left, each item taking at
+     * least the given number of bytes.
      *
      * @param minimumItemSize the fewest bytes one item takes in the snapshot, at least {@code 1}
      * @return the count, {@code 0} or more
@@ -273,8 +277,7 @@ public final class StateSnapshotReader {
     }
 
     /**
-     * Reads whether an optional part of the state exists, as {@link StateSnapshotWriter#writePresence} wrote it in front of the part's values,
-     * and checks it against the part of the game the snapshot is read into.
+     * Reads whether an optional part of the state exists ({@link StateSnapshotWriter#writePresence}) and checks it against the part of the game.
      *
      * @param part the part of the game, or {@code null} if the game does not have it
      * @param name the name of the part in the failure message
@@ -353,15 +356,7 @@ public final class StateSnapshotReader {
     }
 
     /**
-     * @return {@code true} if every value of the snapshot was read, {@code false} otherwise
-     */
-    boolean isFinished() {
-        return this.position == this.limit;
-    }
-
-
-    /**
-     * Sets the values the next reads read, from their start; the reader keeps the game it reads into.
+     * Sets the values of the next reads; the reader keeps its game.
      *
      * @param values the array that holds the values
      * @param offset the index of the first byte of the values

@@ -11,19 +11,17 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Tells the presentation of each producer whose front entry started to wait ({@link ProductionSystem#getWaitStarts()}) through the tick effect
- * journal of a simulation: each wait is an effect keyed by its tick and its producer, so a tick that a rollback runs again tells no wait twice. A
- * client adds it to the simulation that runs its game instead of scanning the producers every frame.
+ * Passes each producer whose front entry started to wait ({@link ProductionSystem#getWaitStarts()}) to a handler through the tick effect journal
+ * of a simulation. Each wait is an effect keyed by its tick and its producer; a tick that runs again after a rollback passes no wait twice.
  * {@snippet :
  * simulation.addTickListener(new ProductionWaitListener(simulation.getEffects(), handler));
  *}
  * <p>
- * The handler hears the waits at the journal's play step, which the client calls after its ticks ({@link TickEffects#play()}). By then later
- * ticks may have run: a producer freed before the play step, whose slot another unit may have taken, is not told. The waits of a setup tick are
- * submitted with the tick {@link TickEffects#SETUP_TICK} and told at the next play step, for a listener added before the setup ticks. A wait
- * the handler heard stays told when a rollback removes it from its tick: the listener cancels nothing.
+ * The handler receives the waits at the journal's play step ({@link TickEffects#play()}); a producer freed before the play step is skipped. The
+ * waits of a setup tick are submitted with the tick {@link TickEffects#SETUP_TICK}. A wait the handler received is not cancelled when a
+ * rollback removes it from its tick.
  * <p>
- * The listener finds the production system of a game once and keeps it while the game stays the same.
+ * The listener keeps the waits of the production system of the last game it saw.
  */
 public final class ProductionWaitListener implements TickListener {
     /**
@@ -37,8 +35,8 @@ public final class ProductionWaitListener implements TickListener {
     @FunctionalInterface
     public interface Handler {
         /**
-         * Called once for each producer whose front entry started to wait, when the journal plays the effect at its play step, while the
-         * producer is still the unit that started to wait.
+         * Called once for each producer whose front entry started to wait, at the journal's play step, while the producer is still alive in
+         * its slot.
          *
          * @param producer the producer
          * @param verdict  the verdict the entry waits on, such as the capacity its owner lacks
@@ -68,8 +66,8 @@ public final class ProductionWaitListener implements TickListener {
 
 
     /**
-     * Called after a setup tick ran, before the first tick ({@link Simulation#setupTick}). A setup tick runs once and never again: the effects
-     * it raised are final, and a listener submits them with the tick {@link TickEffects#SETUP_TICK}.
+     * Called after a setup tick ran, before the first tick ({@link Simulation#setupTick}). A setup tick never runs again; its effects are
+     * submitted with the tick {@link TickEffects#SETUP_TICK}.
      * <p>
      * Submits every wait that started in the setup tick to the journal and drops them.
      *
@@ -83,8 +81,8 @@ public final class ProductionWaitListener implements TickListener {
     /**
      * Called after a tick ran, for the first time or again after a restore.
      * <p>
-     * Submits every wait that started in the tick to the journal and drops them. Each wait keeps a reference to its producer and tells the
-     * handler only while the reference still resolves to the producer.
+     * Submits every wait that started in the tick to the journal and drops them. A wait reaches the handler only while the reference to its
+     * producer still resolves to it.
      *
      * @param game the game in its state after the tick
      * @param tick the tick, {@code 0} for the first
@@ -95,7 +93,7 @@ public final class ProductionWaitListener implements TickListener {
     }
 
     /**
-     * Called after the game was restored to its state before a tick, which runs next: state derived from the later ticks is stale.
+     * Called after the game is restored to its state before a tick, which runs next. The systems have rebuilt their local state.
      * <p>
      * Drops the waits of the run the restore discarded.
      *

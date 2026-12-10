@@ -7,7 +7,7 @@ import java.util.Arrays;
 
 /**
  * Holds the saved state of a {@link DeterministicRandom} as a sequence of {@code 32}-bit words. The implementation that
- * saved it defines the meaning of the words; the words can be written to a save game or a replay as they are.
+ * saved it defines the meaning of the words.
  */
 public final class RandomState {
     /**

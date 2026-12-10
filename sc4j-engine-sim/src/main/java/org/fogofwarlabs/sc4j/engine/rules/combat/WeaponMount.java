@@ -18,10 +18,9 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Mounts one weapon on a unit type: the weapon type and, optionally, a target filter that narrows the targets of the weapon's own filter for this
- * mount (a weapon that hits any layer mounted to fire at air units only, for example). A unit type has a list of mounts; its units keep a
- * cooldown per mount index, and a unit attacks a target with the first mount whose filters select it. A data file writes a mount as the weapon id
- * or as {@code {"weapon": "bow", "targets": {...}}}.
+ * Mounts one weapon on a unit type: the weapon type and an optional target filter that narrows the targets of the weapon's own filter for this
+ * mount. A unit type has a list of mounts; its units keep a cooldown per mount index and attack a target with the first mount whose filters
+ * select it. A data file writes a mount as the weapon id or as {@code {"weapon": "bow", "targets": {...}}}.
  */
 public final class WeaponMount {
     /**

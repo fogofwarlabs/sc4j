@@ -11,8 +11,8 @@ import org.jetbrains.annotations.NotNull;
 import java.io.IOException;
 
 /**
- * Holds the timers of a trigger system in arrays of its own: the engine default {@link TriggerTimers}, a fixed number of countdowns in ticks, the
- * time unit of its triggers; the elapsed time is the game time in ticks. A timer at {@code 0} has run out or was never set.
+ * Holds a fixed number of timers in ticks in an array of its own: the engine default {@link TriggerTimers}. The elapsed time is the game time in
+ * ticks. A timer at {@code 0} has run out or was never set.
  * <p>
  * Determinism contract: the timers change only through {@link #set} and {@link #countDown}, allocate nothing and are part of the state hash and
  * the snapshot of their trigger system.

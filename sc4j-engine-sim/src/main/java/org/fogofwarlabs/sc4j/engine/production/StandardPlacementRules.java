@@ -26,15 +26,15 @@ import org.jetbrains.annotations.Nullable;
  * Places buildings on the buildable tiles of the game's terrain, away from units that cannot be pushed aside: the engine default
  * {@link PlacementRules}, which the {@link StandardConstructionSystem} creates for its game.
  * <p>
- * A building's footprint is the block of cells of its type's footprint ({@link UnitProperties#FOOTPRINT}) on the tile grid of the game's terrain
+ * A building's footprint is its type's footprint cells ({@link UnitProperties#FOOTPRINT}) on the tile grid of the game's terrain
  * ({@link Game#findTerrain()}), centered on the site; without a map, or for a type without footprint, it is the type's collision bounds
- * ({@link UnitProperties#COLLISION}). A site takes the building when the footprint lies on the map, every tile that overlaps the footprint
- * ({@link GridTopology#overlaps}) is buildable on the terrain (any site without a map) and no placement blocker overlaps the footprint by its bounds
- * in the spatial index. A placement blocker is an obstacle ({@link UnitLayerRules#isObstacle}) or a unit the movement state marks immovable
- * ({@link MotionState#isImmovable}); a check for a viewer counts the blockers the game's {@link VisibilitySystem} shows the viewer, and the
- * builder of a check blocks only when it is an obstacle, which stays where it stands, such as a building: a worker goes to the site or becomes
- * the building. The site grid is the terrain's tile grid; a cell's check reads the cell's buildability and the blockers over the cell's bounds
- * within the footprint. A site has no attached footprint.
+ * ({@link UnitProperties#COLLISION}). A site takes the building when the footprint lies on the map, every tile overlapping it
+ * ({@link GridTopology#overlaps}) is buildable and no placement blocker overlaps it in the spatial index; without a map only the blockers count.
+ * <p>
+ * A placement blocker is an obstacle ({@link UnitLayerRules#isObstacle}) or an immovable unit ({@link MotionState#isImmovable}). A check with a
+ * viewer counts only the blockers the game's {@link VisibilitySystem} shows the viewer; the builder blocks only when it is an obstacle. The site
+ * grid is the terrain's tile grid; a cell check reads the cell's buildability and the blockers over the cell's bounds within the footprint. No
+ * site has an attached footprint.
  * <p>
  * Determinism contract: the checks read the game state, draw no random value and allocate nothing.
  */
@@ -61,8 +61,7 @@ public final class StandardPlacementRules implements PlacementRules {
     private @Nullable Unit builder;
 
     /**
-     * Creates a {@link StandardPlacementRules} instance for a game whose systems exist; it reads the game's terrain, the unit types, the movement
-     * state, the spatial index and the visibility of the game.
+     * Creates a {@link StandardPlacementRules} instance for a game whose systems exist.
      *
      * @param game the game
      * @throws IllegalStateException if the game has no movement system or no spatial index
@@ -86,9 +85,7 @@ public final class StandardPlacementRules implements PlacementRules {
     }
 
     /**
-     * Returns the terrain of the game whose buildable tiles buildings are placed on; without a map buildings are placed anywhere free of blockers.
-     *
-     * @return the terrain, or {@code null} if the game has no map
+     * @return the terrain whose buildable tiles take buildings, or {@code null} if the game has no map
      */
     public @Nullable GameTerrain getTerrain() {
         return this.terrain;
@@ -123,8 +120,7 @@ public final class StandardPlacementRules implements PlacementRules {
     }
 
     /**
-     * Returns the distance between two neighbouring sites of a building type that a search for a site tries, for example the computer players'
-     * search around their base.
+     * Returns the distance between two neighbouring sites of a building type that a site search tries.
      * <p>
      * The step is the cell width of the terrain's tile grid, or the footprint width without a map.
      *
@@ -141,7 +137,7 @@ public final class StandardPlacementRules implements PlacementRules {
     /**
      * Checks whether a unit keeps a building from being placed over it.
      * <p>
-     * An obstacle or an immovable unit blocks, since it cannot be pushed aside; a unit without type does not.
+     * An obstacle or an immovable unit blocks; a unit without type does not.
      *
      * @param unit the unit
      * @return {@code true} if the unit blocks a building's placement, {@code false} otherwise
@@ -154,8 +150,8 @@ public final class StandardPlacementRules implements PlacementRules {
     }
 
     /**
-     * Returns the grid whose cells a building's footprint covers and on which sites line up, for example the tile grid of the terrain of the
-     * game's map; a client snaps its placement footprint to the grid and shows the verdict of each covered cell ({@link #checkCell}).
+     * Returns the grid whose cells a building's footprint covers and on which sites line up, such as the terrain's tile grid. A client snaps
+     * its placement footprint to the grid and checks each covered cell ({@link #checkCell}).
      *
      * @return the tile grid of the terrain, or {@code null} without a map
      */
@@ -171,9 +167,9 @@ public final class StandardPlacementRules implements PlacementRules {
      * Checks whether a site takes a building that a builder places, as a viewer knows it: the terrain under its footprint and the units on it
      * that the viewer sees, the builder only when it stays where it stands.
      * <p>
-     * The terrain is checked first: a site whose footprint leaves the map or overlaps a tile that is not buildable is
-     * {@link PlacementVerdict#NOT_BUILDABLE}, a site a placement blocker overlaps {@link PlacementVerdict#BLOCKED}; the builder counts only when it
-     * is an obstacle.
+     * The terrain is checked first: a footprint that leaves the map or overlaps a tile that is not buildable gives
+     * {@link PlacementVerdict#NOT_BUILDABLE}, a footprint a placement blocker overlaps gives {@link PlacementVerdict#BLOCKED}. The builder counts
+     * only when it is an obstacle.
      *
      * @param builder the unit that places the building, or {@code null} for a site without builder
      * @param type    the building type
@@ -273,8 +269,8 @@ public final class StandardPlacementRules implements PlacementRules {
     }
 
     /**
-     * Checks whether a unit the spatial index finds blocks the checked site: a placement blocker the viewer sees, the builder only when it is an
-     * obstacle, which stays where it stands.
+     * Checks whether a unit found by the spatial index blocks the checked site: a placement blocker the viewer sees, the builder only when it is
+     * an obstacle.
      */
     private boolean isViewedBlocker(@NotNull Unit unit) {
         Player currentViewer = this.viewer;

@@ -11,16 +11,18 @@ import org.fogofwarlabs.sc4j.engine.order.OrderContext;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Brings what a worker carries to the nearest drop-off with a harvest system that carries out the gathering trips
- * ({@link HarvestSystem#requireTrips()}) and sends the worker back to its container: the engine default behavior of a worker's return order. A mod
- * registers it for its return order type with the gather order ({@link GatherBehavior}).
+ * Brings what a worker carries to the nearest drop-off and sends the worker back to gathering: the default behavior of a worker's return
+ * order, registered with a {@link GatherBehavior}. The harvest system must carry out the gathering trips ({@link HarvestSystem#requireTrips()}).
  * <p>
- * When the order starts, the nearest drop-off ({@link HarvestSystem#findDropOff}) becomes the order's target unit. Each update: a worker
- * that carries nothing goes back to gathering; a worker whose drop-off is gone looks for the nearest one again and ends the order without one; a
- * worker out of reach walks to the drop-off; a worker in reach delivers ({@link HarvestTrips#deliver}) and gets the gather order on its
- * container. Going back to gathering: a worker whose container still holds resources gets the gather order on it
- * ({@link HarvestSystem#getGatherTarget}); any other gets the gather order at its own position without a container, so that it looks
- * for the nearest container from there.
+ * When the order starts, the nearest drop-off ({@link HarvestSystem#findDropOff}) becomes the order's target unit. Each update:
+ * <ul>
+ *     <li>a worker that carries nothing goes back to gathering;</li>
+ *     <li>a worker whose drop-off is gone takes the nearest one, or ends the order;</li>
+ *     <li>a worker out of reach walks to the drop-off;</li>
+ *     <li>a worker in reach delivers ({@link HarvestTrips#deliver}) and goes back to gathering.</li>
+ * </ul>
+ * Going back to gathering gives the gather order on the worker's container ({@link HarvestSystem#getGatherTarget}), or without a target if
+ * the worker has none.
  * <p>
  * Determinism contract: the behavior draws no random value and allocates nothing.
  */
@@ -32,7 +34,7 @@ public final class ReturnResourcesBehavior implements OrderBehavior<OrderContext
     /**
      * Creates a {@link ReturnResourcesBehavior} instance.
      *
-     * @param harvest     the harvest system of the game, which carries out the gathering trips
+     * @param harvest     the harvest system of the game
      * @param gatherOrder the order type a worker gets to go back to its container
      * @throws IllegalStateException if the harvest system carries out no gathering trips
      */
@@ -44,6 +46,10 @@ public final class ReturnResourcesBehavior implements OrderBehavior<OrderContext
 
     /**
      * Starts the order of a unit when it becomes the unit's current order.
+     * <p>
+     * {@link org.fogofwarlabs.sc4j.engine.order.StandardOrderSystem} calls it right after
+     * {@link org.fogofwarlabs.sc4j.engine.order.OrderSystem#issue} or {@link org.fogofwarlabs.sc4j.engine.order.OrderSystem#finishOrder} made
+     * the order current, with the order's target on the unit.
      * <p>
      * The nearest drop-off of the worker's owner becomes the order's target unit.
      *

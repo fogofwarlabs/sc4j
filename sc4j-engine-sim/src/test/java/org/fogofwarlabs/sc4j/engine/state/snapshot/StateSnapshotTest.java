@@ -17,18 +17,14 @@ import java.io.*;
 import java.util.Arrays;
 
 /**
- * Tests state snapshots of an engine-only skirmish game (the engine default systems and pools, two computer players): a snapshot restored into
- * another game of the same definition, even one that already ran with another seed, reaches the captured game's state hash in every later
- * tick, a snapshot whose wire form is cut short or whose values were changed is refused, the wire form reads back from an input that reports
- * no available bytes, and a snapshot without the local section restores the shared state and keeps the local state of the game it restores into.
+ * Tests capture, wire form and restore of state snapshots of an engine-only skirmish game.
  */
 final class StateSnapshotTest {
     private static final int SNAPSHOT_TICK = 900;
     private static final int LATER_TICK_COUNT = 900;
     private static final int DISTURBING_TICK_COUNT = 50;
     /**
-     * The position of the lowest byte of the captured tick number in the wire form: after the tick, the state hash and the values length come
-     * the values, which start with the tick clock.
+     * The position in the wire form of the lowest byte of the clock tick, the first shared value.
      */
     private static final int CLOCK_TICK_LOW_BYTE = Integer.BYTES + Long.BYTES + Integer.BYTES + Integer.BYTES - 1;
 

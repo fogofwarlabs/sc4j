@@ -3,13 +3,12 @@ package org.fogofwarlabs.sc4j.engine.entity.pool;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Holds the engine slot policies. Both start with the slots in ascending order, so a new pool allocates {@code 1, 2, 3,
- * ...}; they differ in where a freed slot goes.
+ * Holds the engine slot policies. Both start with the slots in ascending order, so a new pool allocates {@code 1, 2, 3, ...}; they differ
+ * in where a freed slot goes.
  */
 public enum StandardSlotPolicy implements SlotPolicy {
     /**
-     * A freed slot is the next one allocated: the most recently freed slot is reused first, which keeps the used slots
-     * dense. The engine default.
+     * A freed slot is the next one allocated: the most recently freed slot is reused first. The engine default.
      */
     REUSE_RECENT {
         /**
@@ -24,8 +23,7 @@ public enum StandardSlotPolicy implements SlotPolicy {
         }
     },
     /**
-     * A freed slot is allocated after every slot that is already free: the slot that has been free longest is reused
-     * first, which delays the reuse of an index that stale references may still name.
+     * A freed slot is allocated after every slot that is already free: the slot free for the longest time is reused first.
      */
     REUSE_OLDEST {
         /**

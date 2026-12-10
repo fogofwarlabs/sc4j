@@ -8,10 +8,9 @@ import org.fogofwarlabs.sc4j.engine.animation.BranchInstruction;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Continues the program at a fixed position with a chance of {@code chance} in {@value #CHANCE_RANGE}, otherwise at the
- * next position. It draws exactly one value from {@code 0} up to {@value #CHANCE_RANGE} minus one with
- * {@link org.fogofwarlabs.sc4j.engine.random.DeterministicRandom#nextRange} from the game generator, also when the
- * chance is {@code 0} or {@value #CHANCE_RANGE}, and jumps when the value is below the chance.
+ * Continues the program at a fixed position with a chance of {@code chance} in {@value #CHANCE_RANGE}, otherwise at the next position. It
+ * always draws exactly one value from {@code 0} up to {@value #CHANCE_RANGE} minus one
+ * ({@link org.fogofwarlabs.sc4j.engine.random.DeterministicRandom#nextRange}) and jumps when the value is below the chance.
  */
 public final class RandomJump extends AnimationInstruction implements BranchInstruction {
     /**

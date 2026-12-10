@@ -7,10 +7,8 @@ import org.fogofwarlabs.sc4j.engine.timeline.TimelineCosts;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Holds what a {@link DelayPolicy} chooses from: the tick whose local input the session stamps next, the session's rules, the game's current
- * tick duration and whether it changed since the previous choice, the worst round trip time to the other participants, the measured costs of
- * the session's timeline and the current choice. The session keeps one context and updates it before each choice; a policy reads it only during
- * the call.
+ * Holds the values a {@link DelayPolicy} chooses from. The session updates one context before each choice; a policy reads it only during the
+ * call.
  */
 public final class DelayContext {
     private final @NotNull SessionRules rules;
@@ -19,7 +17,9 @@ public final class DelayContext {
     private int tick;
     private @NotNull TickRate tickRate;
     private boolean tickRateChanged;
+
     private long roundTripMillis;
+
     private @NotNull DelayChoice current;
 
     /**
@@ -37,8 +37,10 @@ public final class DelayContext {
         this.tick            = 0;
         this.tickRate        = tickRate;
         this.tickRateChanged = false;
+
         this.roundTripMillis = PeerTiming.UNKNOWN_ROUND_TRIP;
-        this.current         = current;
+
+        this.current = current;
     }
 
     /**
@@ -63,7 +65,7 @@ public final class DelayContext {
     }
 
     /**
-     * @return the duration of a tick at the game's current speed ({@link org.fogofwarlabs.sc4j.engine.game.tick.GameClock#getTickRate()}) before the tick
+     * @return the duration of a tick at the game's current speed
      */
     public @NotNull TickRate getTickRate() {
         return this.tickRate;
@@ -102,9 +104,11 @@ public final class DelayContext {
     void update(int tick, @NotNull TickRate tickRate, long roundTripMillis, @NotNull DelayChoice current) {
         this.tickRateChanged = !tickRate.equals(this.tickRate);
 
-        this.tick            = tick;
-        this.tickRate        = tickRate;
+        this.tick     = tick;
+        this.tickRate = tickRate;
+
         this.roundTripMillis = roundTripMillis;
-        this.current         = current;
+
+        this.current = current;
     }
 }

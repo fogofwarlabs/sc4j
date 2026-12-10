@@ -4,15 +4,15 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Holds the times of a {@link WaitingPeers} wait in milliseconds of the transport's clock. They count from the time a participant was first
+ * Holds the times of a {@link WaitingPeers} wait in milliseconds of the transport's clock, counted from the time a participant was first
  * awaited, without held time.
  * <p>
- * One overdue time holds for every participant. The drop request time and the drop time depend on the {@link ConnectionState}; a drop time of
- * {@link #NEVER} leaves the drop to a person. A participant whose connection state changes takes the times of its new state.
+ * One overdue time holds for every participant. The drop request time and the drop time depend on the participant's current
+ * {@link ConnectionState}; a drop time of {@link #NEVER} leaves the drop to a person.
  */
 public final class WaitingTimes {
     /**
-     * The drop time of a participant that is never dropped by itself.
+     * The drop time of a participant that is never dropped automatically.
      */
     public static final long NEVER = -1L;
 
@@ -33,7 +33,7 @@ public final class WaitingTimes {
      */
     public static final long STANDARD_DISCONNECTED_DROP_MILLIS = 60000L;
     /**
-     * The engine standard times. A connected participant is dropped only by a person; others may be dropped at once.
+     * The engine standard times. A connected participant is dropped only by a person; a person may drop others at once.
      */
     public static final @NotNull WaitingTimes STANDARD = new WaitingTimes(STANDARD_OVERDUE_MILLIS, 0L, STANDARD_DISCONNECTED_DROP_MILLIS)
             .withDropTimes(ConnectionState.CONNECTED, STANDARD_CONNECTED_DROP_REQUEST_MILLIS, NEVER)
@@ -56,7 +56,7 @@ public final class WaitingTimes {
      *
      * @param overdueMillis     the time after which an awaited participant is overdue, {@code 0} or more
      * @param dropRequestMillis the time from which a person may drop an overdue participant, {@code 0} or more
-     * @param dropMillis        the time after which an awaited participant is dropped by itself, at least the overdue and the drop request time, or {@link #NEVER}
+     * @param dropMillis        the time after which an awaited participant is dropped, at least the other two times, or {@link #NEVER}
      * @throws IllegalArgumentException if a time breaks these rules
      */
     public WaitingTimes(long overdueMillis, long dropRequestMillis, long dropMillis) {
@@ -101,7 +101,7 @@ public final class WaitingTimes {
 
     /**
      * @param state the state of the connection to an awaited participant
-     * @return the time after which the participant is dropped by itself, or {@link #NEVER}
+     * @return the time after which the participant is dropped automatically, or {@link #NEVER}
      */
     public long getDropMillis(@NotNull ConnectionState state) {
         return this.dropMillis[state.ordinal()];
@@ -113,7 +113,7 @@ public final class WaitingTimes {
      *
      * @param state             the connection state
      * @param dropRequestMillis the time from which a person may drop an overdue participant in the state, {@code 0} or more
-     * @param dropMillis        the time after which an awaited participant in the state is dropped by itself, at least the overdue and the drop request time, or {@link #NEVER}
+     * @param dropMillis        the time after which an awaited participant in the state is dropped, at least the other two times, or {@link #NEVER}
      * @return the created {@link WaitingTimes} instance
      * @throws IllegalArgumentException if a time breaks these rules
      */

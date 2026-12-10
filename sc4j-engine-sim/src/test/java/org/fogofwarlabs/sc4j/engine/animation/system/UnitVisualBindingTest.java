@@ -17,9 +17,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
- * Tests the animation the unit visual binding selects in an engine-only skirmish game with the standard animation system: a moving unit walks and
- * idles again after its move, a unit under construction constructs, a unit with an enemy target in range attacks, an idle unit idles and a unit
- * type without visual shows nothing.
+ * Tests the animation the unit visual binding selects for moving, constructing, attacking and idle units, and a unit type without visual.
  */
 final class UnitVisualBindingTest {
     private static final int MAP_TILES = 40;
@@ -92,7 +90,9 @@ final class UnitVisualBindingTest {
 
     private @NotNull Game createGame() {
         GameDefinition.Builder builder = this.scenario.createDefinition(SkirmishScenario.createOpenMap(MAP_TILES, MAP_TILES))
-                                                      .useSystem(AnimationSystem.KEY, context -> new StandardAnimationSystem.Builder().addBinding(new UnitVisualBinding()).build())
+                                                      .useSystem(AnimationSystem.KEY,
+                                                                 context -> new StandardAnimationSystem.Builder().addBinding(new UnitVisualBinding())
+                                                                                                                 .build())
                                                       .addTickPhase(AnimationSystem.KEY);
         GameSetup setup = new GameSetup.Builder(new MapReference("open field", new byte[0]))
                 .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, this.scenario.getWardens()))

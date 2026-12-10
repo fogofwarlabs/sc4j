@@ -10,15 +10,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Tests the waiting state of the all-turns barrier. Awaited participants keep the time they were first awaited, become overdue and count down
- * to their drop; a person can drop an overdue participant early. Each overdue participant tells the time until a person may drop it and until
- * it is dropped by itself.
- * <p>
- * With the engine standard times a silent connected participant may be dropped by a person after 20 seconds and is never dropped by itself. A
- * reconnecting one is held up to 90 seconds. A disconnected one may be dropped at once and is dropped after 60 seconds. A participant whose
- * connection changes takes the times of its new state.
- * <p>
- * A policy that holds the countdown keeps its value and delays the drop by the held time; a person's drop still works while it holds.
+ * Tests the waiting state of the all-turns barrier: overdue and drop countdowns, drop requests, the standard times per connection state and
+ * holding policies.
  */
 final class WaitingPeersTest {
     private static final long OVERDUE_MILLIS = 100L;

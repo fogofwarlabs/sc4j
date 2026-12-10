@@ -12,8 +12,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Tests the walk clearance of the standard pathfinding: an update after scattered terrain and structure changes, which recomputes only what the
- * changed cells reach, gives the clearance and the components of a recompute of every cell, also where a change splits or joins components.
+ * Tests that an update of {@link WalkClearance} after terrain and structure changes equals a recompute of every cell.
  */
 final class WalkClearanceTest {
     private static final int MAP_TILES = 12;

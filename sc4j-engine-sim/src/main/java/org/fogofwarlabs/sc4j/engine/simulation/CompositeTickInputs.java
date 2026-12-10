@@ -7,10 +7,7 @@ import org.jetbrains.annotations.NotNull;
 import java.util.List;
 
 /**
- * Runs several {@link TickInputs} of one simulation in a fixed order: each tick it prepares them and asks them for their commands in list
- * order, for example a mod's own input stream after the local person's queue.
- * <p>
- * Determinism contract: the order is the list order, fixed when the inputs are created.
+ * Runs several {@link TickInputs} in list order, fixed at creation.
  */
 public final class CompositeTickInputs implements TickInputs {
     private final @NotNull TickInputs @NotNull [] inputs;
@@ -33,7 +30,9 @@ public final class CompositeTickInputs implements TickInputs {
 
 
     /**
-     * Called before every run of a tick, between ticks: prepares every input in list order.
+     * Called before every run of a tick, between ticks. The inputs may complete the tick's commands here, such as with predicted ones.
+     * <p>
+     * Prepares every input in list order.
      *
      * @param game the game in its state before the tick
      * @param tick the tick
@@ -46,7 +45,9 @@ public final class CompositeTickInputs implements TickInputs {
     }
 
     /**
-     * Hands over the commands of a tick at its command point, in their order: those of every input, in list order.
+     * Hands over the commands of a tick at its command point, in their order.
+     * <p>
+     * Hands over the commands of every input in list order.
      *
      * @param game the game in its state before the tick's commands
      * @param tick the tick

@@ -4,12 +4,10 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Identifies one fixed place in a system where a mod's hooks run, with the interface the hooks implement and how the system combines them. The system
- * that owns the point declares it once, as a constant, and documents in the constant's Javadoc when it calls the point and what the hook arguments
- * mean; points compare by identity.
+ * Identifies a fixed place in a system where hooks run, with the hook interface and how the system combines the hooks. The owning system
+ * declares each point as a constant whose Javadoc says when the point is called and what the hook arguments mean. Points compare by identity.
  * <p>
- * A point declared on a system interface is called by every implementation of the interface; a point that only one implementation calls is
- * declared on that implementation.
+ * A point declared on a system interface is called by every implementation; a point that only one implementation calls is declared on it.
  *
  * @param <H> the hook interface
  */

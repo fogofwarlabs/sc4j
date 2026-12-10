@@ -17,11 +17,10 @@ import org.jetbrains.annotations.Nullable;
 import java.io.IOException;
 
 /**
- * Sends the local participant's inputs of a tick-stamped session, one per tick: at each new tick it asks the {@link DelayPolicy} for the delay
- * and the mode within the session's rules and stamps the queued local commands with the tick plus the delay. A shorter delay never stamps an
- * input before one already sent (the commands wait for the next tick that may carry them), and the ticks a longer delay skips get empty inputs.
- * The stamper keeps every sent input decoded until its tick ran, so that the session never reads its own input back from the transport. A game
- * that cannot snapshot keeps {@link InputMode#DELAY}, whatever the policy chooses.
+ * Sends the local participant's inputs of a tick-stamped session, one per tick. At each new tick it asks the {@link DelayPolicy} for the delay
+ * and the mode and stamps the queued local commands with the tick plus the delay. An input is never stamped before one already sent, and the
+ * ticks a longer delay skips get empty inputs. Every sent input stays decoded until its tick ran. A game that cannot snapshot keeps
+ * {@link InputMode#DELAY}.
  */
 final class LocalInputStamper {
     private static final int INITIAL_CAPACITY = 16;
@@ -71,8 +70,7 @@ final class LocalInputStamper {
     private @NotNull DelayChoice choice;
 
     /**
-     * Creates a {@link LocalInputStamper} instance before the first tick, with the policy's initial choice, and logs the choice and the clamp of a
-     * game that cannot snapshot under rules that allow {@link InputMode#ROLLBACK}.
+     * Creates a {@link LocalInputStamper} instance before the first tick with the context's initial choice, and logs the choice.
      *
      * @param transport   the transport of the session
      * @param outgoing    the queue of the local commands
@@ -145,8 +143,7 @@ final class LocalInputStamper {
 
 
     /**
-     * Stamps the local commands at a new tick plus the delay the policy chooses: never before an input already sent; the ticks a longer delay
-     * skips get empty inputs. A tick stamped before is not stamped again.
+     * Stamps the local commands at a new tick plus the delay the policy chooses. A tick stamped before is not stamped again.
      *
      * @param tick            the new tick
      * @param tickRate        the game's tick duration before the tick, for the policy
@@ -181,7 +178,7 @@ final class LocalInputStamper {
     }
 
     /**
-     * Releases the sent inputs of the ticks below a count, which ran with them.
+     * Releases the sent inputs of the ticks below a count.
      *
      * @param ticks the ticks that ran
      */
@@ -217,7 +214,7 @@ final class LocalInputStamper {
     }
 
     /**
-     * Doubles the ring of the sent inputs, keeping the inputs of the ticks not released and the decoded inputs for later ticks.
+     * Doubles the ring of the sent inputs, keeping the inputs of the ticks not released.
      */
     private void growSentInputs() {
         int capacity = this.sentInputs.length;

@@ -6,8 +6,8 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Holds one participant of a network game on this machine: its peer on the transport and the player of this machine's game it plays, or none
- * for an observer, whose inputs carry no command. Several participants may play the same player.
+ * Holds one participant of a network game: its peer on the transport and the player it plays, or none for an observer. Several participants
+ * may play the same player.
  * <p>
  * A participant is immutable; a {@link SessionRoster} holds the participants of one session in execution order.
  */

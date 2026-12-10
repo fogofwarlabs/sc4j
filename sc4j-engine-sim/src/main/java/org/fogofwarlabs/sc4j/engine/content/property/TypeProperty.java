@@ -13,18 +13,15 @@ import java.util.regex.Pattern;
 
 /**
  * Declares one property of the types of a content kind: its name in data files, its default value, how a per-game table stores it and how a
- * data file writes it. A mod declares each property once, as a constant, and registers it for a kind in the content registry; the engine
- * registers its own properties the same way. Properties compare by identity.
+ * data file writes it. A property is declared once, as a constant, and registered for one kind. Properties compare by identity.
  * <p>
- * A stored property has one column in the per-game table of its kind ({@link #createColumn}); {@link #getWidth} values per row, row-major. A
- * constant property ({@link #createColumn} returns {@code null}) has no column; its values stay in the type definitions.
+ * A stored property has one column in the per-game table of its kind ({@link #createColumn}), {@link #getWidth} values per row, row-major. A
+ * constant property has no column; its values stay in the type definitions.
  * <p>
- * The content registry gives a property its index when the property is registered: its position among the properties (or the per-player
- * properties) of its kind ({@link #getIndex}). A table finds the column of a property through that index, without a search. A property
- * therefore belongs to one kind and has the same position in every content it is registered in; the engine properties are registered first,
- * in a fixed order, and a mod registers its own properties in a fixed order too.
+ * The content registry gives a property its index, its position among the properties or the per-player properties of its kind
+ * ({@link #getIndex}). The index is the same in every content the property is registered in.
  * <p>
- * Determinism contract: a column and the values written to it depend only on the content definition and the values of the definitions.
+ * A column and the values written to it depend only on the content definition.
  *
  * @param <V> the value type
  */
@@ -88,17 +85,17 @@ public abstract class TypeProperty<V> {
     }
 
     /**
-     * @return the position of the property among the properties of its kind, which the content registry gave it, or {@link #NO_INDEX} before its first registration
+     * @return the position of the property among the properties of its kind, or {@link #NO_INDEX} before its first registration
      */
     public final int getIndex() {
         return this.index;
     }
 
     /**
-     * Gives the property its position among the properties of its kind. The content registry calls it when it registers the property.
+     * Sets the position of the property among the properties of its kind. The content registry calls it when it registers the property.
      *
      * @param index the position, at least {@code 0}
-     * @throws IllegalArgumentException if the property already has another position: it is registered for another kind, or at another position in another content
+     * @throws IllegalArgumentException if the property already has another position
      */
     @ApiStatus.Internal
     public final synchronized void bindIndex(int index) {

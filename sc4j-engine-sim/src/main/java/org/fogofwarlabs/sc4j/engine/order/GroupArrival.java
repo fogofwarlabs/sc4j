@@ -16,19 +16,16 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Decides when a unit of a group sent to one point has arrived although it does not stand on the point: the move orders' rule that keeps a
- * group from pushing forever for the one point. A mod passes it to its move behaviors ({@link MoveBehavior},
- * {@link org.fogofwarlabs.sc4j.engine.combat.AttackMoveBehavior}) with the group distance; it measures the unit bounds of the game
- * ({@link Game#getUnitBounds()}).
+ * Decides when a unit of a group sent to one point has arrived without standing on the point. Move behaviors ({@link MoveBehavior},
+ * {@link org.fogofwarlabs.sc4j.engine.combat.AttackMoveBehavior}) use it; it measures the unit bounds of the game ({@link Game#getUnitBounds()}).
  * {@snippet :
  * GroupArrival arrival = new GroupArrival(96);
  * behaviors.register(move, new MoveBehavior(16, arrival));
  *}
  * <p>
- * A unit within the group distance of the point has arrived when its bounds touch (overlap or share an edge with) the bounds of a unit that already
- * stands there: a unit of its owner that is nearer to the point and stands still at its destination ({@link MovementSystem#isAtDestination}), or a
- * structure ({@link UnitTag#STRUCTURE}, of any owner) whose bounds hold the point. So the units that come later stop at the edge of the group, and a
- * unit sent onto a structure stops at it.
+ * A unit within the group distance of the point has arrived when its bounds touch (overlap or share an edge with) the bounds of either a unit
+ * of its owner that is nearer to the point and stands still at its destination ({@link MovementSystem#isAtDestination}), or a structure
+ * ({@link UnitTag#STRUCTURE}, of any owner) whose bounds hold the point.
  * <p>
  * Determinism contract: the test reads the game state only, draws no random value and allocates nothing; the touching units are searched in
  * spatial index order.
@@ -77,7 +74,7 @@ public final class GroupArrival {
 
 
     /**
-     * Checks whether a unit sent to a point has arrived with its group, as the class description says.
+     * Checks whether a unit sent to a point has arrived with its group.
      *
      * @param game    the game
      * @param unit    the unit

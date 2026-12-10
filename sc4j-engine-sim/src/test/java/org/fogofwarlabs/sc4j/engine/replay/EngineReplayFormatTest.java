@@ -21,9 +21,7 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * Tests the engine replay format: a recorded skirmish game survives it with its identity, setup, end tick, commands and checkpoints, its
- * summary names its map, length and players, a replay of another mod identity is refused with the differing part as its reason, and a
- * truncated, damaged, foreign or newer file is refused with an error that says so.
+ * Tests that the {@link EngineReplayFormat} writes and reads a recorded game and refuses foreign, damaged or newer files.
  */
 final class EngineReplayFormatTest {
     private static final int TICK_COUNT = 700;

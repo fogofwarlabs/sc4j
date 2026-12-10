@@ -21,9 +21,8 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Decides what the units of the standard combat may attack, the targeting role of {@link StandardCombatSystem}: enemies by the player relations,
- * detection by the visibility system, the first mount whose filters select the target, the range between the unit bounds and the nearest
- * target through the spatial index. The rules are those of {@link StandardCombatSystem}.
+ * Decides what units may attack: the targeting role of {@link StandardCombatSystem}. It uses the player relations, detection by the visibility
+ * system, the first mount whose filters select the target, the range between the unit bounds and the nearest target in the spatial index.
  */
 final class CombatTargeting implements Targeting {
     private final @NotNull CombatTables tables;

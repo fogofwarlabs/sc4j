@@ -5,16 +5,13 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Holds the duration of one tick of a game, in microseconds. A game definition's tick rate is the nominal one, the time a tick takes at normal
- * game speed, by which a client shows game time; a running game holds its current one in its clock
- * ({@link org.fogofwarlabs.sc4j.engine.game.tick.GameClock#getTickRate()}), which starts at the nominal one and changes with the game's speed. A
- * client paces the ticks by the current one (a speed multiplier fast-forwards on top of it) and a network session sizes its delays by it; the
- * engine runs a tick the same at any tick rate.
+ * Holds the duration of one tick of a game, in microseconds. A game definition's tick rate is the nominal one, the duration of a tick at normal
+ * game speed; a running game holds its current one in its clock ({@link org.fogofwarlabs.sc4j.engine.game.tick.GameClock#getTickRate()}). A
+ * tick runs the same at any tick rate.
  * <p>
- * The rate is held as a period: a number of ticks ({@link #getPeriodTicks()}) that take a whole number of microseconds
- * ({@link #getPeriodMicroseconds()}), in lowest terms. A tick of a whole number of microseconds is a period of one tick; a rate of a whole
- * number of ticks per second, such as 60 or 30, is exact as well ({@link #ofTicksPerSecond}), so the duration of any number of ticks
- * ({@link #toMicroseconds(long)}) does not drift. Two rates of the same period are equal.
+ * The rate is held as a period in lowest terms: a number of ticks ({@link #getPeriodTicks()}) that take a whole number of microseconds
+ * ({@link #getPeriodMicroseconds()}). A whole number of ticks per second is exact ({@link #ofTicksPerSecond}), and the duration of any number of
+ * ticks ({@link #toMicroseconds(long)}) does not drift. Two rates of the same period are equal.
  */
 public final class TickRate {
     /**

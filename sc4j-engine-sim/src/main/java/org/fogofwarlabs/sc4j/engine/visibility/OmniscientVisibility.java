@@ -7,9 +7,8 @@ import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Lets every player see everything: the {@link VisibilitySystem} of a game without fog, which the game definition registers when the mod registers
- * none. Every point is visible and explored, every unit visible and detected, no unit has a sight range, and cloaking hides nothing. It keeps no
- * state, and its phase does nothing.
+ * Implements {@link VisibilitySystem} without fog: every point is visible and explored, every unit visible and detected, no unit has a sight
+ * range, and cloaking hides nothing. Keeps no state; its phase does nothing.
  */
 public final class OmniscientVisibility implements VisibilitySystem, TickPhase {
     /**
@@ -21,7 +20,7 @@ public final class OmniscientVisibility implements VisibilitySystem, TickPhase {
     /**
      * Resolves what this system uses from the game. Called once, after every system exists.
      * <p>
-     * The omniscient visibility uses nothing.
+     * Uses nothing.
      *
      * @param game the game
      */
@@ -35,7 +34,7 @@ public final class OmniscientVisibility implements VisibilitySystem, TickPhase {
      * @param player the player
      * @param x      the x coordinate
      * @param y      the y coordinate
-     * @return {@code true}: every player sees every point
+     * @return {@code true}
      */
     @Override
     public boolean isVisible(@NotNull Player player, int x, int y) {
@@ -48,7 +47,7 @@ public final class OmniscientVisibility implements VisibilitySystem, TickPhase {
      * @param player the player
      * @param x      the x coordinate
      * @param y      the y coordinate
-     * @return {@code true}: every point is explored
+     * @return {@code true}
      */
     @Override
     public boolean isExplored(@NotNull Player player, int x, int y) {
@@ -60,7 +59,7 @@ public final class OmniscientVisibility implements VisibilitySystem, TickPhase {
      *
      * @param player the player
      * @param unit   the unit
-     * @return {@code true}: every player sees every unit
+     * @return {@code true}
      */
     @Override
     public boolean isUnitVisible(@NotNull Player player, @NotNull Unit unit) {
@@ -72,7 +71,7 @@ public final class OmniscientVisibility implements VisibilitySystem, TickPhase {
      *
      * @param player the player
      * @param unit   the unit
-     * @return {@code true}: no unit is hidden
+     * @return {@code true}
      */
     @Override
     public boolean isDetected(@NotNull Player player, @NotNull Unit unit) {
@@ -83,7 +82,7 @@ public final class OmniscientVisibility implements VisibilitySystem, TickPhase {
      * Returns the current sight range of a unit, after its stat modifiers.
      *
      * @param unit the unit
-     * @return {@code 0}: sight does not limit what a player sees
+     * @return {@code 0}
      */
     @Override
     public int getSightRange(@NotNull Unit unit) {
@@ -93,7 +92,7 @@ public final class OmniscientVisibility implements VisibilitySystem, TickPhase {
     /**
      * Updates the sight a unit gives its owner after it moved, changed type or changed its sight range.
      * <p>
-     * The omniscient visibility has no sight to update.
+     * Does nothing.
      *
      * @param unit the unit
      */
@@ -104,7 +103,7 @@ public final class OmniscientVisibility implements VisibilitySystem, TickPhase {
     /**
      * Sets whether a unit is cloaked: hidden from the players that do not detect it.
      * <p>
-     * The omniscient visibility ignores it: every player detects every unit.
+     * Does nothing.
      *
      * @param unit    the unit
      * @param cloaked whether the unit is cloaked
@@ -116,7 +115,7 @@ public final class OmniscientVisibility implements VisibilitySystem, TickPhase {
     /**
      * Runs this phase of the current tick.
      * <p>
-     * The omniscient visibility has nothing to update.
+     * Does nothing.
      *
      * @param game the game
      */

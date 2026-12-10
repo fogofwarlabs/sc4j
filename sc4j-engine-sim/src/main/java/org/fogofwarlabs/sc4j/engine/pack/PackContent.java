@@ -14,10 +14,9 @@ import org.jetbrains.annotations.Nullable;
 import java.util.List;
 
 /**
- * Holds the content definitions of a standard pack ({@link PackContentReader#read}): the types the content file declares, kind by kind in
- * the order of the schema it was read with, each with its definition and named by its content id in the pack's namespace, the declarative
- * requirements of the unit types and the animation library of the file's animation kinds and sets. The types are new identities, not yet
- * registered; {@link #register} registers them with their definitions, and the library, in a content registry.
+ * Holds the content definitions of a standard pack ({@link PackContentReader#read}): the declared types with their definitions, kind by kind
+ * in schema order, the declarative requirements of the unit types and the animation library. The types are not registered until
+ * {@link #register}.
  */
 public final class PackContent {
     /**
@@ -79,7 +78,7 @@ public final class PackContent {
     }
 
     /**
-     * @return the content namespace of the pack: every type the content file declares has a content id in it
+     * @return the content namespace of the pack and of its declared types
      */
     public @NotNull String getNamespace() {
         return this.namespace;
@@ -134,7 +133,7 @@ public final class PackContent {
     }
 
     /**
-     * @return the animation library of the content file: its animation kinds and sets with their programs, or {@code null} if the file declares no animation kinds and sets
+     * @return the animation library of the content file, or {@code null} if the file declares no animation kinds and sets
      */
     public @Nullable AnimationLibrary getAnimations() {
         return this.animations;
@@ -161,9 +160,8 @@ public final class PackContent {
     }
 
     /**
-     * Registers the content in a content registry: the animation library of the file, if it declares one, as the library of the content, then
-     * every type with its definition, kind by kind in schema order and within a kind in file order. A mod calls it once, while it registers its
-     * content.
+     * Registers the content in a content registry: the animation library, if any, then every type with its definition, kind by kind in schema
+     * order and within a kind in file order.
      *
      * @param content the content registry of the mod's games
      * @throws IllegalArgumentException if a kind is not registered or a type is already registered

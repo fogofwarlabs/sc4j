@@ -5,16 +5,12 @@ import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Supplies what enters a tick of a {@link Simulation}: the commands of players, from a person at this machine ({@link LocalInputs}), a network
- * session, a replay or a mod's own input stream. Several inputs run in a fixed order through {@link CompositeTickInputs}. The simulation calls
- * {@link #prepare} before each run of a tick, between ticks, and {@link #submitInputs} at the tick's command point; every submitted command
- * executes at once, in submission order.
+ * Supplies the commands of players for the ticks of a {@link Simulation}. The simulation calls {@link #prepare} before each run of a tick and
+ * {@link #submitInputs} at the tick's command point; every submitted command executes at once, in submission order. Several inputs run in a
+ * fixed order through {@link CompositeTickInputs}.
  * <p>
- * Computer players are no inputs: they act in their system's tick phase.
- * <p>
- * Determinism contract: what the inputs hand over at a tick depends only on the tick, on the game in its state before the tick and on their
- * command stream (recorded input, the turns of a network session, a replay), never on a clock of this machine. A tick that runs again (a
- * rollback, a replay seek) gets the same commands unless their owner replaced them.
+ * Determinism contract: the commands of a tick depend only on the tick, the game state before the tick and the command stream of the inputs,
+ * never on a clock. A tick that runs again gets the same commands unless their owner replaced them.
  */
 public interface TickInputs {
     /**
@@ -24,7 +20,7 @@ public interface TickInputs {
     };
 
     /**
-     * Called before every run of a tick, between ticks: the inputs may complete the tick's commands here, for example with predicted ones.
+     * Called before every run of a tick, between ticks. The inputs may complete the tick's commands here, such as with predicted ones.
      *
      * @param game the game in its state before the tick
      * @param tick the tick

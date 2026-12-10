@@ -12,13 +12,11 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Says whether an action of a player may happen now, and why not: the one answer the systems give for an order, a training, a research, a
- * construction, a cancel or a rally point. The systems check their rules once and return a verdict; the commands and the computer players act
- * through {@link PlayerActions}, which returns the verdict of what it did, and the client shows the verdict of a check as the reason a button is
- * disabled. A refused action changes nothing.
+ * Says whether an action of a player may happen now, and why not, for an order, a training, a research, a construction, a cancel or a rally
+ * point. {@link PlayerActions} returns the verdict of what it did or checked. A refused action changes nothing.
  * <p>
- * Verdicts are immutable. The verdicts without detail are shared constants; a verdict that names a resource or capacity kind, a requirement result
- * or a site is created by its factory, and the systems keep the verdicts they return, so a check allocates nothing.
+ * Verdicts are immutable. The verdicts without detail are shared constants; a verdict that names a resource or capacity kind, a requirement
+ * result or a site is created by its factory.
  */
 public final class ActionVerdict {
     /**
@@ -153,10 +151,7 @@ public final class ActionVerdict {
 
     /**
      * Returns the verdict of a site: {@link #ALLOWED} for a site that takes the building, else the shared verdict of the refused site, also of a
-     * refusal the game defines ({@link PlacementVerdict#ofRefusal}).
-     * <p>
-     * The first refusal of a placement verdict creates its verdict; later ones find it by identity among the few refusals there are, so that a
-     * game keeps each refusal as a constant.
+     * refusal the game defines ({@link PlacementVerdict#ofRefusal}). Refusals are matched by identity. Thread-safe.
      *
      * @param placement the verdict of the placement rules for the site
      * @return the shared verdict of the site
@@ -217,10 +212,8 @@ public final class ActionVerdict {
     }
 
     /**
-     * Returns whether the action is allowed or refused only for now: a requirement the player may still meet
-     * ({@link RequirementResult#isAttainable}), a missing resource or capacity, a full queue, a busy or incomplete actor, a site that does not take
-     * the building. A client offers the action of an attainable verdict and shows it refused until it is allowed. The actor can never do the
-     * action when it is not owned, the action is unsupported, its target is invalid or a requirement is never met for the actor.
+     * Checks whether the action is allowed or refused only for now. A verdict is not attainable if the actor is not owned, the action is
+     * unsupported, its target is invalid or a requirement can never be met ({@link RequirementResult#isAttainable}).
      *
      * @return {@code true} if the action is allowed or may be allowed later, {@code false} if the actor can never do it
      */

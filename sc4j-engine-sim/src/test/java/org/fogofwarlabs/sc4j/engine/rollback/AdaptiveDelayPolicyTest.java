@@ -13,9 +13,7 @@ import org.junit.jupiter.api.Test;
 import java.util.EnumSet;
 
 /**
- * Tests that the {@link AdaptiveDelayPolicy} converts the round trip to ticks at the tick rate of its context and chooses again at a tick whose
- * rate changed, between its evaluation ticks, that it counts the longer re-simulation of a longer snapshot interval, that the one-way ticks
- * beyond its rollback target and its opening target become delay, and that a game over its budget stays in delay mode.
+ * Tests the delay and mode choices of {@link AdaptiveDelayPolicy} for tick rates, snapshot intervals, targets and budgets.
  */
 final class AdaptiveDelayPolicyTest {
     private static final @NotNull TickRate NOMINAL_RATE = TickRate.ofMilliseconds(50);
@@ -48,8 +46,34 @@ final class AdaptiveDelayPolicyTest {
      */
     private static final long OPENING_MILLIS = 3000L;
     private static final int OPENING_END_TICK = 60;
+
     private static final long EXPENSIVE_SIMULATION_NANOS = 40_000_000L;
     private static final int GENEROUS_BUDGET_PERCENT = 400;
+
+    /**
+     * Chooses at an evaluation tick of the nominal rate with the round trip and the measured costs of a timeline with a snapshot interval.
+     */
+    private static @NotNull InputMode chooseMode(@NotNull AdaptiveDelayPolicy policy, @NotNull SessionRules rules, int snapshotInterval) {
+        DelayChoice initial = policy.chooseInitial(rules);
+        Timeline timeline = new Timeline(createGame(), snapshotInterval);
+        TimelineCosts costs = TimelineCostsScenario.createCosts(timeline, CAPTURE_NANOS, RESTORE_NANOS, SIMULATION_NANOS);
+        DelayContext context = new DelayContext(rules, costs, NOMINAL_RATE, initial);
+
+        context.update(EVALUATION_TICK, NOMINAL_RATE, ROUND_TRIP_MILLIS, initial);
+
+        return policy.choose(context).getMode();
+    }
+
+    private static @NotNull SessionRules createRollbackRules() {
+        return SessionRules.tickStamped(SessionRules.DEFAULT_MAXIMUM_DELAY, EnumSet.allOf(InputMode.class),
+                                        SessionRules.DEFAULT_MAXIMUM_ROLLBACK_TICKS, SessionRules.DEFAULT_HASH_INTERVAL);
+    }
+
+    private static @NotNull Game createGame() {
+        GameDefinition definition = new GameDefinition.Builder().setTickRate(NOMINAL_RATE).build();
+
+        return Game.create(definition, new GameSetup.Builder(new MapReference("empty", new byte[0])).build());
+    }
 
     @Test
     void a_tick_rate_change_chooses_again_at_the_new_tick_rate_between_evaluation_ticks() {
@@ -163,31 +187,5 @@ final class AdaptiveDelayPolicyTest {
         Assertions.assertSame(InputMode.DELAY, policy.choose(cheapContext).getMode(), "the game stays in delay mode once over the budget");
         Assertions.assertSame(InputMode.ROLLBACK, new AdaptiveDelayPolicy().choose(cheapContext).getMode());
         Assertions.assertThrows(IllegalArgumentException.class, () -> policy.setBudgetPercent(0));
-    }
-
-
-    /**
-     * Chooses at an evaluation tick of the nominal rate with the round trip and the measured costs of a timeline with a snapshot interval.
-     */
-    private static @NotNull InputMode chooseMode(@NotNull AdaptiveDelayPolicy policy, @NotNull SessionRules rules, int snapshotInterval) {
-        DelayChoice initial = policy.chooseInitial(rules);
-        Timeline timeline = new Timeline(createGame(), snapshotInterval);
-        TimelineCosts costs = TimelineCostsScenario.createCosts(timeline, CAPTURE_NANOS, RESTORE_NANOS, SIMULATION_NANOS);
-        DelayContext context = new DelayContext(rules, costs, NOMINAL_RATE, initial);
-
-        context.update(EVALUATION_TICK, NOMINAL_RATE, ROUND_TRIP_MILLIS, initial);
-
-        return policy.choose(context).getMode();
-    }
-
-    private static @NotNull SessionRules createRollbackRules() {
-        return SessionRules.tickStamped(SessionRules.DEFAULT_MAXIMUM_DELAY, EnumSet.allOf(InputMode.class),
-                                        SessionRules.DEFAULT_MAXIMUM_ROLLBACK_TICKS, SessionRules.DEFAULT_HASH_INTERVAL);
-    }
-
-    private static @NotNull Game createGame() {
-        GameDefinition definition = new GameDefinition.Builder().setTickRate(NOMINAL_RATE).build();
-
-        return Game.create(definition, new GameSetup.Builder(new MapReference("empty", new byte[0])).build());
     }
 }

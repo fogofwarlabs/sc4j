@@ -11,13 +11,11 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Names what a stat value is computed for: the game (its content with the player tables, and every other part of its state a modifier reads,
- * such as a system's per-unit state), the player, the subject of the stat (a unit type for a unit stat, a weapon type for a weapon stat), the unit
- * type the value is for and the unit, if there is one. A system keeps one query per subject kind and sets it before every computation
- * ({@link #set}), so a computation allocates nothing.
+ * Names what a stat value is computed for: the game, the player, the subject of the stat (a unit type for a unit stat, a weapon type for a
+ * weapon stat), the unit type and the unit, if any. A system reuses one query per subject kind ({@link #set}).
  * <p>
- * A query may name no subject ({@link #findSubject()}): a stat of a subject kind asked for a unit type alone, such as a weapon factor of a unit
- * type whatever weapon it fires. A modifier that applies to every subject applies to it; one that selects subjects does not.
+ * A query may name no subject ({@link #findSubject()}), such as a weapon factor of a unit type whatever weapon it fires. A modifier that applies
+ * to every subject applies to it; one that selects subjects does not.
  *
  * @param <S> the subject identity type
  */
@@ -30,7 +28,7 @@ public final class StatQuery<S extends ContentType> {
     private @Nullable Unit unit;
 
     /**
-     * Creates a {@link StatQuery} instance over a game; it is set before use ({@link #set}).
+     * Creates a {@link StatQuery} instance over a game.
      *
      * @param game the game
      */
@@ -51,7 +49,7 @@ public final class StatQuery<S extends ContentType> {
     }
 
     /**
-     * @return the content of the game: its type tables and player tables
+     * @return the content of the game
      */
     public @NotNull GameContent getContent() {
         return this.game.getContent();

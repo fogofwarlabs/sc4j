@@ -8,8 +8,8 @@ import org.jetbrains.annotations.Nullable;
 import java.io.IOException;
 
 /**
- * Names what an order type is aimed at: the target kind of the order types ({@code OrderProperties.TARGET_KIND}). The order validator refuses a
- * target without what the kind needs, and the order system keeps of a target only what the kind takes. A data file writes the kind by its name.
+ * Names what an order type is aimed at ({@code OrderProperties.TARGET_KIND}). An order keeps only the parts of its target that its kind
+ * takes. A data file writes the kind by its name.
  */
 public enum OrderTargetKind {
     /**

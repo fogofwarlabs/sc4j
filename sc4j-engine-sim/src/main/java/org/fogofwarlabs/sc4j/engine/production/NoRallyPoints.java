@@ -8,8 +8,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Keeps no rally points: the {@link RallyPoints} of a game without them, which the game definition registers when the mod registers none. Setting
- * a rally point is {@link ActionVerdict#UNSUPPORTED} and made units stay where they appear. It keeps no state.
+ * Implements {@link RallyPoints} for a game without rally points: setting one returns {@link ActionVerdict#UNSUPPORTED}. Keeps no state.
  */
 public final class NoRallyPoints implements RallyPoints {
     /**
@@ -45,7 +44,7 @@ public final class NoRallyPoints implements RallyPoints {
     /**
      * Resolves what this system uses from the game. Called once, after every system exists.
      * <p>
-     * The system without rally points uses nothing.
+     * Uses nothing.
      *
      * @param game the game
      */
@@ -54,7 +53,7 @@ public final class NoRallyPoints implements RallyPoints {
     }
 
     /**
-     * Checks whether a producer may have a rally point. The owner of the producer is the player the check is for.
+     * Checks whether a producer may have a rally point, for the producer's owner.
      *
      * @param producer the producing unit
      * @return {@link ActionVerdict#UNSUPPORTED}: no producer has a rally point
@@ -65,7 +64,7 @@ public final class NoRallyPoints implements RallyPoints {
     }
 
     /**
-     * Sets the rally point of a producer after checking it ({@link #checkRallyPoint}): the units it makes from now on are sent there.
+     * Sets the rally point of a producer after checking it ({@link #checkRallyPoint}).
      *
      * @param producer the producing unit
      * @param x        the x coordinate of the rally point
@@ -78,8 +77,7 @@ public final class NoRallyPoints implements RallyPoints {
     }
 
     /**
-     * Sets the rally point of a producer to a unit after checking it ({@link #checkRallyPoint}): the units it makes from now on are sent to the
-     * unit.
+     * Sets the rally point of a producer to a unit after checking it ({@link #checkRallyPoint}).
      *
      * @param producer the producing unit
      * @param target   the target unit
@@ -91,9 +89,9 @@ public final class NoRallyPoints implements RallyPoints {
     }
 
     /**
-     * Removes the rally point of a producer: the units it makes stay where they appear.
+     * Removes the rally point of a producer.
      * <p>
-     * No producer has a rally point, so nothing changes.
+     * Does nothing.
      *
      * @param producer the producing unit
      */
@@ -104,7 +102,7 @@ public final class NoRallyPoints implements RallyPoints {
     /**
      * Sends a unit a producer made to the producer's rally point, if it has one.
      * <p>
-     * No producer has a rally point, so the unit stays.
+     * Does nothing.
      *
      * @param producer the producing unit
      * @param unit     the unit it made

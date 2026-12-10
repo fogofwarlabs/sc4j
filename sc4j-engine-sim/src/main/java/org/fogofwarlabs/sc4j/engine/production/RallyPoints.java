@@ -9,12 +9,11 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Keeps the rally points of producing units and sends the units they make there. Commands set and clear rally points through the player actions
- * ({@link org.fogofwarlabs.sc4j.engine.action.PlayerActions}); a production system sends each unit it makes ({@link #sendToRallyPoint}). A game
- * without rally points gets {@link NoRallyPoints}, under which made units stay where they appear.
+ * Keeps the rally points of producing units and sends the units they make there ({@link #sendToRallyPoint}). A game without rally points gets
+ * {@link NoRallyPoints}.
  * <p>
- * A rally point is a point or a unit ({@link #setRallyTarget}), such as a unit the made units follow or a resource they gather from; the point of
- * a unit target is the unit's position, and a target that left the game leaves the point where it was last set.
+ * A rally point is a point or a unit ({@link #setRallyTarget}). The point of a unit target is the unit's position; a target that left the game
+ * leaves the point where it was last set.
  * <p>
  * Positions are world units.
  * <p>
@@ -46,7 +45,7 @@ public interface RallyPoints extends GameSystem {
 
 
     /**
-     * Checks whether a producer may have a rally point. The owner of the producer is the player the check is for.
+     * Checks whether a producer may have a rally point, for the producer's owner.
      *
      * @param producer the producing unit
      * @return {@link ActionVerdict#ALLOWED} if a rally point can be set, else why not
@@ -54,7 +53,7 @@ public interface RallyPoints extends GameSystem {
     @NotNull ActionVerdict checkRallyPoint(@NotNull Unit producer);
 
     /**
-     * Sets the rally point of a producer after checking it ({@link #checkRallyPoint}): the units it makes from now on are sent there.
+     * Sets the rally point of a producer after checking it ({@link #checkRallyPoint}).
      *
      * @param producer the producing unit
      * @param x        the x coordinate of the rally point
@@ -64,8 +63,7 @@ public interface RallyPoints extends GameSystem {
     @NotNull ActionVerdict setRallyPoint(@NotNull Unit producer, int x, int y);
 
     /**
-     * Sets the rally point of a producer to a unit after checking it ({@link #checkRallyPoint}): the units it makes from now on are sent to the
-     * unit.
+     * Sets the rally point of a producer to a unit after checking it ({@link #checkRallyPoint}).
      *
      * @param producer the producing unit
      * @param target   the target unit
@@ -74,7 +72,7 @@ public interface RallyPoints extends GameSystem {
     @NotNull ActionVerdict setRallyTarget(@NotNull Unit producer, @NotNull Unit target);
 
     /**
-     * Removes the rally point of a producer: the units it makes stay where they appear.
+     * Removes the rally point of a producer.
      *
      * @param producer the producing unit
      */

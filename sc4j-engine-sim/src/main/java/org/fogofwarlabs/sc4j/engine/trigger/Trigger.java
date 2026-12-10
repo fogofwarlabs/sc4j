@@ -9,10 +9,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Describes one trigger, as a map or a mod defines it: the players it runs for, its conditions and actions ({@link TriggerRecords}, objects with
- * their own fields) and whether it repeats (runs again each time its conditions hold) or runs once per player. A trigger with a fixed list of
- * conditions and actions is immutable and shared by every game of its map; a trigger on records the game changes ({@link Builder#setRecords}) belongs
- * to the game whose records it reads. The trigger system keeps the execution state of each player's run in a {@link RunningTrigger}.
+ * Describes one trigger: the players it runs for, its conditions and actions ({@link TriggerRecords}) and whether it repeats or runs once per
+ * player. A trigger with a fixed list is immutable and shared by every game of its map; a trigger on game records ({@link Builder#setRecords})
+ * belongs to one game. The execution state of each player's run is a {@link RunningTrigger}.
  * {@snippet :
  * Trigger trigger = new Trigger.Builder().forAllPlayers()
  *                                         .addCondition(new ElapsedTimeCondition(Comparison.AT_LEAST, 600))
@@ -101,8 +100,7 @@ public final class Trigger {
         }
 
         /**
-         * Sets the records the trigger system reads the conditions and actions from on every run, in place of a fixed list: records the game
-         * changes while it runs.
+         * Sets records the game changes while it runs, read on every run in place of a fixed list of conditions and actions.
          *
          * @param records the records of one game
          * @return this instance for chaining
@@ -226,7 +224,7 @@ public final class Trigger {
     }
 
     /**
-     * @return the conditions and actions, as the trigger system reads them on every run
+     * @return the conditions and actions
      */
     public @NotNull TriggerRecords getRecords() {
         return this.records;

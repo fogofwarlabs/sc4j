@@ -21,8 +21,7 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 
 /**
- * Tests the engine training command: its payload reads back into an equal command, and it queues the type at the issuing player's producer
- * only and ignores an unknown unit type.
+ * Tests the engine training command: its payload round trip and the training at the issuing player's producer only.
  */
 final class TrainUnitCommandTypeTest {
     private static final int TRAIN_ID = 1;

@@ -25,9 +25,8 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 
 /**
- * Tests the standard weapon effects in an engine-only skirmish game: the weapon instruction of a unit's animation fires the weapon of a mount at the
- * unit's order target through the combat system, dealing its damage or launching its projectile once per cooldown, and does nothing without a
- * target or mount.
+ * Tests the standard weapon effects: a fire instruction fires the mount's weapon at the order target once per cooldown, and does nothing
+ * without a target or mount.
  */
 final class StandardWeaponEffectsTest {
     private static final int MAP_TILES = 40;
@@ -159,9 +158,10 @@ final class StandardWeaponEffectsTest {
     private @NotNull Game createGame() {
         AnimationServices services = new AnimationServices.Builder().add(WeaponEffects.class, new StandardWeaponEffects()).build();
         GameDefinition.Builder builder = this.scenario.createDefinition(SkirmishScenario.createOpenMap(MAP_TILES, MAP_TILES))
-                                                      .useSystem(AnimationSystem.KEY, context -> new StandardAnimationSystem.Builder().addBinding(new UnitVisualBinding())
-                                                                                                                                      .setServices(services)
-                                                                                                                                      .build());
+                                                      .useSystem(AnimationSystem.KEY,
+                                                                 context -> new StandardAnimationSystem.Builder().addBinding(new UnitVisualBinding())
+                                                                                                                 .setServices(services)
+                                                                                                                 .build());
         GameSetup setup = new GameSetup.Builder(new MapReference("open field", new byte[0]))
                 .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, this.scenario.getWardens()))
                 .addPlayer(new PlayerSlot(1, ControllerKind.HUMAN, 1, 1, this.scenario.getRaiders()))

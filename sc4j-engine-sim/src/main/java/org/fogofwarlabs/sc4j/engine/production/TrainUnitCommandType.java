@@ -18,18 +18,17 @@ import org.jetbrains.annotations.NotNull;
 import java.io.IOException;
 
 /**
- * Queues a unit type at a player's producing unit: the engine default command of a person's training. A mod registers it in its
- * {@link org.fogofwarlabs.sc4j.engine.command.CommandRegistry} under the id of its command stream.
+ * Queues a unit type at a player's producing unit. A mod registers it in its {@link org.fogofwarlabs.sc4j.engine.command.CommandRegistry}
+ * under the id of its command stream.
  * {@snippet :
  * TrainUnitCommandType train = new TrainUnitCommandType(1);
  * sink.submit(player, train, train.create(game, producer, type));
  *}
  * <p>
  * The payload is {@value #PAYLOAD_LENGTH} little-endian bytes: a reference to the producer (eight bytes, {@link EntityRef#encode()}) and the unit
- * type index (two bytes). Executing a command resolves the handle against the game's unit pool: a unit whose slot was freed or reused since or a
- * unit type index outside the content does nothing. Otherwise the game's player actions validate and queue the type
- * ({@link PlayerActions#train}), which refuses a unit the issuing player does not own, what the requirements do not allow, a full queue or a
- * cost the player cannot pay.
+ * type index (two bytes). Executing a command does nothing for a freed or reused producer slot or a unit type index outside the content.
+ * Otherwise it queues the type through {@link PlayerActions#train}, which refuses a unit the issuing player does not own, what the
+ * requirements do not allow, a full queue and a cost the player cannot pay.
  * <p>
  * Determinism contract: executing a command changes only the producer's queue and the owner's resources, through the game's player actions.
  */
@@ -65,7 +64,7 @@ public final class TrainUnitCommandType implements CommandType<TrainUnitCommand>
 
 
     /**
-     * Creates a {@link TrainUnitCommand} instance that queues a unit type at a producer, encoding both for the game.
+     * Creates a {@link TrainUnitCommand} instance that queues a unit type at a producer.
      *
      * @param game     the game the producer belongs to
      * @param producer the producing unit
@@ -81,7 +80,7 @@ public final class TrainUnitCommandType implements CommandType<TrainUnitCommand>
      *
      * @param input the payload of one command, positioned at its first byte
      * @return the command
-     * @throws IOException if the payload is not a command of this type
+     * @throws IOException if the payload is not a well-formed command of this type
      */
     @Override
     public @NotNull TrainUnitCommand read(@NotNull CommandInput input) throws IOException {

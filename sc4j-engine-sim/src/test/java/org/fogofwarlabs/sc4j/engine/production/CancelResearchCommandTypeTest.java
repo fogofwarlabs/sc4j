@@ -12,8 +12,7 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 
 /**
- * Tests the engine research cancel command: its payload reads back into an equal command, and it cancels the research of the issuing player's
- * producer only, refunding the research system's share.
+ * Tests the engine research cancel command: its payload round trip and the cancel at the issuing player's producer only.
  */
 final class CancelResearchCommandTypeTest {
     private static final int CANCEL_ID = 8;

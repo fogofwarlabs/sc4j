@@ -9,9 +9,9 @@ import org.jetbrains.annotations.Nullable;
 import java.util.Arrays;
 
 /**
- * Holds what a group action did with each unit of the group ({@link PlayerActions#issueGroupOrder}): the units in the order of the group, the
- * order each one was resolved to and the verdict each one got. The caller keeps one instance and passes it to every group action; the action
- * clears it first, so an instance allocates only when a group is larger than every group before it.
+ * Holds what a group action did with each unit of the group ({@link PlayerActions#issueGroupOrder}): the units in group order, the order each
+ * one was resolved to and the verdict each one got. A group action clears the instance first; the instance grows only for a group larger than
+ * every group before.
  */
 public final class GroupVerdicts {
     /**
@@ -84,7 +84,7 @@ public final class GroupVerdicts {
      * Returns the verdict a unit of the last group action got.
      *
      * @param index the position of the unit in the group, {@code 0} up to {@link #getCount()} exclusive
-     * @return the verdict: {@link ActionVerdict#ALLOWED} if the unit took the order (or would take it, for a preview), else why not
+     * @return {@link ActionVerdict#ALLOWED} if the unit took the order, or would take it for a preview, else why not
      * @throws IndexOutOfBoundsException if the position is outside the group
      */
     public @NotNull ActionVerdict getVerdict(int index) {
@@ -99,7 +99,7 @@ public final class GroupVerdicts {
 
 
     /**
-     * Drops every entry, so the instance holds no unit.
+     * Drops every entry.
      */
     public void clear() {
         Arrays.fill(this.units, 0, this.count, null);

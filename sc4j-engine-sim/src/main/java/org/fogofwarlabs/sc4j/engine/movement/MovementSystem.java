@@ -9,22 +9,18 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Moves units: destinations, target following, stopping, turning and the speed of a unit. Orders and other systems ask it to move a unit; it
- * asks the path finding and collision systems how.
+ * Moves units: destinations, target following, stopping, turning and speed. It uses the pathfinding and collision systems.
  * <p>
- * Units are the entities of the unit pool ({@link Unit#KIND}), of the mod's subclass if it sets one. Positions are world units. The motion of the
- * units is the motion state ({@link MotionState}) the implementation declares as unit columns; other systems and the client read it there.
- * <p>
- * The motion step of a tick is the system's own tick phase, which the mod lists where units move; no other system advances a unit's motion.
+ * Units are the entities of the unit pool ({@link Unit#KIND}). Positions are world units. The motion of the units is the {@link MotionState}
+ * the implementation declares as unit columns.
  * <p>
  * Determinism contract: the motion step runs once per unit and running tick, in pool order, and draws random values only from the game
  * generator with the sources the implementation documents. The operations of the interface change only the moved unit's movement state and
  * allocate nothing; only {@link #recalculateSpeed} may run an animation program, within the run budget of the animation system, and draw what
  * that program draws.
  * <p>
- * The interface does not force a tick phase: the standard implementation is also a {@link TickPhase} that the mod lists by the system's key
- * (the default), and a game that runs this step inside its own sequence of another system implements the interface alone and calls its own
- * implementation where its sequence needs it.
+ * The standard implementation is also a {@link TickPhase} listed by the system's key; an implementation may instead run the step from another
+ * system's phase.
  */
 public interface MovementSystem extends GameSystem {
     /**
@@ -38,7 +34,7 @@ public interface MovementSystem extends GameSystem {
     @Nullable MotionState getMotionState();
 
     /**
-     * Returns the engine motion state of the units, for a part that works only with it, such as the standard behaviors.
+     * Returns the engine motion state of the units.
      *
      * @return the motion state of the units
      * @throws IllegalStateException if the system keeps its own motion model
@@ -55,9 +51,8 @@ public interface MovementSystem extends GameSystem {
 
 
     /**
-     * Puts a unit at a position at once, without a motion step: its position, its place in the spatial index and its exact position in the
-     * motion state change together. Every system that sets the position of a unit in the game uses it, such as a collision push or an
-     * animation step. The destination, the speed and the heading stay.
+     * Puts a unit at a position without a motion step: its position, its place in the spatial index and its exact position in the motion state
+     * change together. The destination, the speed and the heading stay.
      *
      * @param unit the unit in the game
      * @param x    the x coordinate in world units

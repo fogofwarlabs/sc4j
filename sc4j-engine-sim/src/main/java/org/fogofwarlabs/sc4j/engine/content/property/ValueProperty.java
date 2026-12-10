@@ -8,14 +8,10 @@ import org.jetbrains.annotations.Nullable;
 import java.io.IOException;
 
 /**
- * Declares a per-game property of an immutable value object, such as the weapon mounts of a unit type or the splash profile of a weapon type:
- * the values of the definitions are copied into a {@link ValueColumn} of the per-game table, so a game may replace the value of a type during
- * the game (a trigger, a mod rule or a game that mirrors its own memory) without touching the definitions or another game. The column is
- * mixed into the state hash and written to the state snapshot with the table, through the codec of the value type ({@link ValueCodec}).
- * <p>
- * A system that resolves the values into its own form reads the column once, keeps its write count ({@link Column#getWriteCount()}) and
- * resolves again only when the count changed, so the unchanged path allocates nothing. A data file writes the value in the form its reader
- * reads. A property whose value never changes during a game may stay a {@link ConstantProperty}, which has no column.
+ * Declares a per-game property of an immutable value object, such as the weapon mounts of a unit type. The values of the definitions are
+ * copied into a {@link ValueColumn} of the per-game table, where a game may replace the value of a type. The column is hashed and
+ * snapshotted through the codec of the value type ({@link ValueCodec}); {@link Column#getWriteCount()} tells a reader that a value changed. A
+ * data file writes the value in the form its reader reads.
  *
  * @param <V> the value type, immutable
  */

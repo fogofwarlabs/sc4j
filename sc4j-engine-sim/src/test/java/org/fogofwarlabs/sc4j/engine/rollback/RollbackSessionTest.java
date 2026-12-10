@@ -38,16 +38,8 @@ import java.util.List;
 import java.util.function.LongSupplier;
 
 /**
- * Tests the rollback session over the in-memory transport: machines that predict while the others run behind roll back and reach the same
- * confirmed state hashes and replay as a reference run that waits for every input, also with mixed modes and delays, and with snapshots less
- * often than every tick, which rewinds from older snapshots, also with an interval changed while the game runs, with a state hash less often
- * than every tick and with restores checked against the captured state hashes; a delay change never stamps an input before one already sent
- * and fills the ticks it skips with empty inputs; an altered game is reported as a desync by every participant; a participant that leaves is
- * reported at the same tick by every other one; the effects of ticks that run again are skipped as duplicates or cancelled. Sessions on
- * simulations the test created, with a wrapper of their own around the session's inputs, reach the confirmed hashes and replay of unwrapped
- * inputs, and a wrapper that hands a tick's inputs over without their prepare or twice is refused; a game that cannot snapshot runs in delay mode
- * whatever its policy chooses. The choices and the departures are logged at INFO. A long game whose snapshots grow holds no more snapshot buffers
- * than the snapshots of the rollback depth plus the spare one, and creates none after a warm-up.
+ * Tests that rollback sessions over the in-memory transport reach the confirmed state hashes and replays of a reference run in every mode,
+ * delay and snapshot interval, and report desyncs, departures and effects of repeated ticks consistently.
  */
 final class RollbackSessionTest {
     private static final int FRAME_COUNT = 600;
@@ -60,6 +52,7 @@ final class RollbackSessionTest {
     private static final @NotNull DepartureReason LEAVE_REASON = DepartureReason.of(7);
 
     private static final int SLOW_PERIOD = 3;
+    private static final int SLOW_MACHINE = 2;
     private static final int ROLLBACK_DELAY = 1;
     private static final int DELAY = 3;
     private static final int SHORT_DELAY = 2;
@@ -76,7 +69,6 @@ final class RollbackSessionTest {
     private static final int SNAPSHOT_INTERVAL = 4;
     private static final int LONG_SNAPSHOT_INTERVAL = 11;
     private static final int SPARSE_HASH_INTERVAL = 3;
-    private static final int SLOW_MACHINE = 2;
     private static final int LONG_INTERVAL_TICK = 150;
     private static final int SHORT_INTERVAL_TICK = 300;
 
@@ -114,8 +106,7 @@ final class RollbackSessionTest {
     }
 
     /**
-     * Submits two effects per tick: one whose kind is the game's state hash after the tick, which a tick that runs again with another input
-     * changes, and one whose kind is the game's player count, which no input changes.
+     * Submits two effects per tick: one keyed by the game's state hash after the tick and one keyed by the game's player count.
      */
     private static final class StateEffects implements TickListener {
         private final @NotNull RollbackSession session;
@@ -134,8 +125,7 @@ final class RollbackSessionTest {
     }
 
     /**
-     * Wraps the session's inputs: it counts the prepares and hand-overs of every run of a tick and passes the session's
-     * commands through a queue of its own to the simulation's sink at the command point.
+     * Wraps the session's inputs, counts the prepares and hand-overs and passes the commands through a queue of its own.
      */
     private static final class QueueingWrapper implements SessionInputsWrapper {
         private int prepareCount;
@@ -168,7 +158,7 @@ final class RollbackSessionTest {
     }
 
     /**
-     * Keeps state that has no snapshot form in its game, so that the game cannot snapshot; it hashes nothing.
+     * Keeps state without snapshot form; its game cannot snapshot.
      */
     private static final class UnsnapshotSystem implements GameSystem, SnapshotContributor {
         @Override
@@ -192,8 +182,7 @@ final class RollbackSessionTest {
     }
 
     /**
-     * Writes a snapshot part of {@value #GROWTH_BYTES} bytes per tick of its game, out of the state hash, so that the snapshots grow with the
-     * game.
+     * Writes a snapshot part of {@value #GROWTH_BYTES} bytes per tick of its game, outside the state hash.
      */
     private static final class GrowingSystem implements GameSystem, SnapshotContributor {
         private @Nullable Game game;
@@ -593,7 +582,8 @@ final class RollbackSessionTest {
             for (int index = 0; index < peers.size(); index++) {
                 LockstepPeer peer = peers.get(index);
 
-                machines.add(this.scenario.createMachine(peer, network.getTransport(peer), this.createUnsnapshotSimulation(), SessionInputsWrapper.NONE,
+                machines.add(this.scenario.createMachine(peer, network.getTransport(peer),
+                                                         this.createUnsnapshotSimulation(), SessionInputsWrapper.NONE,
                                                          RollbackGameScenario.RULES,
                                                          RollbackGameScenario.createFixedPolicy(delays[index], InputMode.ROLLBACK),
                                                          orderTicks[index]));
@@ -629,7 +619,8 @@ final class RollbackSessionTest {
         DelayPolicy policy = RollbackGameScenario.createFixedPolicy(ROLLBACK_DELAY, InputMode.ROLLBACK);
 
         Assertions.assertThrows(IllegalArgumentException.class,
-                                () -> this.scenario.createMachine(peer, network.getTransport(peer), simulation, SessionInputsWrapper.NONE, rules, policy));
+                                () -> this.scenario.createMachine(peer, network.getTransport(peer), simulation, SessionInputsWrapper.NONE,
+                                                                  rules, policy));
     }
 
     @Test
@@ -711,14 +702,16 @@ final class RollbackSessionTest {
 
             Assertions.assertEquals(hashes, machines.get(index).getConfirmedHashes().subList(0, LONG_FRAME_COUNT), "machine " + index);
             Assertions.assertEquals(0, session.getHashExchange().getDesyncMonitor().getMismatchCount(), "machine " + index);
-            Assertions.assertEquals(createdBuffers[index], session.getCosts().getCreatedBufferCount(), "machine " + index + " created a buffer after the warm-up");
+            Assertions.assertEquals(createdBuffers[index], session.getCosts().getCreatedBufferCount(),
+                                    "machine " + index + " created a buffer after the warm-up");
         }
 
         for (int index = 0; index < SLOW_MACHINE; index++) {
             TimelineCosts costs = machines.get(index).getSession().getCosts();
 
             Assertions.assertTrue(machines.get(index).getSession().getStatistics().getRollbackCount() > 0, "machine " + index);
-            Assertions.assertTrue(costs.getCaptureBytes() > (long) GROWTH_BYTES * (LONG_FRAME_COUNT - WARM_TICKS), "machine " + index + " snapshots grew");
+            Assertions.assertTrue(costs.getCaptureBytes() > (long) GROWTH_BYTES * (LONG_FRAME_COUNT - WARM_TICKS),
+                                  "machine " + index + " snapshots grew");
         }
     }
 
@@ -804,7 +797,8 @@ final class RollbackSessionTest {
         for (LockstepPeer peer : peers) {
             Simulation simulation = new Simulation(Game.create(definition, lockstep.createSetup(LockstepGameScenario.SEED)));
 
-            machines.add(this.scenario.createMachine(peer, network.getTransport(peer), simulation, SessionInputsWrapper.NONE, RollbackGameScenario.RULES,
+            machines.add(this.scenario.createMachine(peer, network.getTransport(peer), simulation, SessionInputsWrapper.NONE,
+                                                     RollbackGameScenario.RULES,
                                                      RollbackGameScenario.createFixedPolicy(ROLLBACK_DELAY, InputMode.ROLLBACK), orderTicks));
         }
 
@@ -858,7 +852,7 @@ final class RollbackSessionTest {
     }
 
     /**
-     * Runs the reference of a game: the same machines in delay mode, stepped together, so that no machine predicts.
+     * Runs the reference of a game: the same machines in delay mode, stepped together.
      */
     private @NotNull List<@NotNull Long> runReference(int @NotNull [] delays) throws IOException {
         InputMode[] modes = new InputMode[delays.length];

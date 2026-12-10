@@ -25,11 +25,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Tests that a buffer keeps the state hash of a capture only when asked, and that a restore checks the read state against it only when asked: a
- * checked restore of a capture that misses hashed state fails, an unchecked one computes no hash and leaves the missed state as it is. On the
- * headless skirmish game, a restore brings the local section back, the restored local columns with it, while a restore of the shared part keeps
- * the local state and rebuilds the rest, and no state hash covers the local section. A capture with a reference capture copies a part whose
- * revision did not change from there, with the bytes a full capture writes.
+ * Tests captures and checked, unchecked and shared-only restores of a state snapshot buffer, and the copy of unchanged parts from a reference
+ * capture.
  */
 final class StateSnapshotBufferTest {
     private static final int CAPTURED_COUNT = 3;
@@ -80,8 +77,7 @@ final class StateSnapshotBufferTest {
     }
 
     /**
-     * Keeps local interface values of this machine: a mark in the local section, a restored local alert column and a local hover column of the
-     * units, and the number of its local state rebuilds.
+     * Keeps a mark in the local section, a restored local alert column and a local hover column, and counts its local state rebuilds.
      */
     private static final class InterfaceSystem implements GameSystem, LocalSnapshotContributor, LocalStateRebuilder {
         int mark;
@@ -114,8 +110,7 @@ final class StateSnapshotBufferTest {
     }
 
     /**
-     * Keeps a table of values that it hashes and snapshots, with a revision that every change of the table and every read of it increases, and
-     * counts how often it writes its values.
+     * Keeps a hashed and snapshotted table with a tracked revision, and counts its writes.
      */
     private static final class TableSystem implements GameSystem, StateHashContributor, SnapshotContributor {
         final int @NotNull [] values;

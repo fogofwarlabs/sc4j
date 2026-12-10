@@ -22,8 +22,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
- * Tests the projectiles that do not home of the engine default projectile system: such a projectile lands where its target stood at the launch,
- * hits a target still standing there, misses a target that moved away and splashes the units around the landing point.
+ * Tests that a projectile that does not home lands where its target stood at the launch and hits or splashes the units at the landing point.
  */
 final class ProjectileLandingTest {
     private static final int SPLASH_RADIUS = 20;

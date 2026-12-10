@@ -24,21 +24,19 @@ import java.util.List;
 import java.util.function.LongSupplier;
 
 /**
- * Writes and reads the engine replay format, the default replay {@link GameFileFormat} of a mod without its own: the identity of the recording
- * mod, the game setup ({@link GameSetupCodec}), the state snapshot the recording started from when it did not start at the first tick, the
- * commands with their tick, player and payload (each command type's codec), and the state hash checkpoints. A mod creates one format with its
- * identity, its command types and its setup codec; {@link #createRecorder} records a game, {@link #write} writes the replay, {@link #read}
- * reads it back and refuses a replay of another identity ({@link SessionIdentityException}) or a damaged one; {@link EngineReplay#createInputs}
- * plays it back.
+ * Writes and reads the engine replay format, the default replay {@link GameFileFormat} of a mod without its own. A replay holds the identity
+ * of the recording mod, the game setup ({@link GameSetupCodec}), the optional start snapshot, the commands and the state hash checkpoints.
+ * {@link #createRecorder} records a game, {@link #write} writes the replay and {@link #read} reads it back, refusing a replay of another
+ * identity ({@link SessionIdentityException}) or a damaged one.
  * <p>
  * File layout ({@link DataOutputStream}, big-endian), inside the frame of the engine file formats ({@link IdentityFileFrame}): the magic
  * {@code SC4R} (four bytes), the format version (two bytes), the session identity ({@link SessionIdentity#write}), the setup
  * ({@link GameSetupCodec#write}), the end tick (four bytes), a byte {@value #START_SNAPSHOT} and the start snapshot
- * ({@link StateSnapshot#write}) for a recording from a later tick or a byte {@value #NO_START_SNAPSHOT}, then the records in tick order, each
- * a kind byte and the ticks since the previous record (four bytes; the first counts from the start tick): a command ({@value #COMMAND_RECORD})
- * adds the player's slot index (one byte), the command id (two bytes), the payload length (two bytes) and the payload; a checkpoint
- * ({@value #CHECKPOINT_RECORD}) adds the shared state hash of its tick (eight bytes), between ticks before the tick's commands. The end record
- * ({@value #END_RECORD}, kind byte only) closes the records; the last four bytes are the CRC-32 of everything before them.
+ * ({@link StateSnapshot#write}) or a byte {@value #NO_START_SNAPSHOT}, then the records in tick order. Each record is a kind byte and the
+ * ticks since the previous record (four bytes; the first counts from the start tick). A command ({@value #COMMAND_RECORD}) adds the player's
+ * slot index (one byte), the command id (two bytes), the payload length (two bytes) and the payload; a checkpoint ({@value #CHECKPOINT_RECORD})
+ * adds the shared state hash of its tick (eight bytes). The end record ({@value #END_RECORD}, kind byte only) closes the records; the last
+ * four bytes are the CRC-32 of everything before them.
  */
 public final class EngineReplayFormat implements GameFileFormat<GameFileSummary> {
     /**
@@ -100,7 +98,7 @@ public final class EngineReplayFormat implements GameFileFormat<GameFileSummary>
     private static final int START_SNAPSHOT = 1;
 
     /**
-     * Records a game in the engine replay format: a replay recorder whose replay the format writes.
+     * Records a game in the engine replay format.
      */
     private static final class Recording implements GameRecording {
         private final @NotNull EngineReplayFormat format;
@@ -121,7 +119,7 @@ public final class EngineReplayFormat implements GameFileFormat<GameFileSummary>
          * Called once per recorded tick, before the tick's commands.
          *
          * @param tick     the tick
-         * @param tickHash supplies the state hash of the tick on demand: the game's shared state hash between ticks, before the tick's commands ({@link org.fogofwarlabs.sc4j.engine.simulation.Simulation#computeSharedTickHash()})
+         * @param tickHash supplies the shared state hash before the tick's commands ({@link org.fogofwarlabs.sc4j.engine.simulation.Simulation#computeSharedTickHash()})
          */
         @Override
         public void recordTick(int tick, @NotNull LongSupplier tickHash) {
@@ -210,8 +208,8 @@ public final class EngineReplayFormat implements GameFileFormat<GameFileSummary>
     /**
      * Creates an {@link EngineReplayFormat} instance.
      *
-     * @param identity   the identity of the running mod: the recorders record it, a replay of another identity is refused
-     * @param commands   the command types of the mod's games by id, which decode the recorded commands
+     * @param identity   the identity of the running mod; a replay of another identity is refused
+     * @param commands   the command types of the mod's games by id
      * @param setupCodec the codec of the mod's game setups
      */
     public EngineReplayFormat(@NotNull SessionIdentity identity, @NotNull CommandRegistry<? extends CommandType<?>> commands,
@@ -222,7 +220,7 @@ public final class EngineReplayFormat implements GameFileFormat<GameFileSummary>
     }
 
     /**
-     * @return the identity of the running mod, which the recorders record and the reader requires
+     * @return the identity of the running mod
      */
     public @NotNull SessionIdentity getIdentity() {
         return this.identity;
@@ -245,15 +243,14 @@ public final class EngineReplayFormat implements GameFileFormat<GameFileSummary>
     }
 
     /**
-     * Creates a recorder of a game from its tick on, set on the game's simulation before the next tick: a game before its first tick is
-     * recorded from its setup, a game at a later tick (resumed from a saved game) from a state snapshot of that tick without the local section
-     * ({@link StateSnapshot#withoutLocalSection()}), as the replay's viewer keeps its own local state.
+     * Creates a recorder of a game from its tick on, to set on the game's simulation before the next tick. A game at a later tick than
+     * {@code 0} is recorded from a state snapshot without the local section ({@link StateSnapshot#withoutLocalSection()}).
      *
      * @param game               the game, between ticks
      * @param checkpointInterval the ticks between two state hash checkpoints, {@code 0} for none
      * @return the created {@link ReplayRecorder} instance
      * @throws IllegalArgumentException if the interval is negative
-     * @throws IllegalStateException    if a system of the game contributes to the state hash but writes no snapshot, a system cannot write its state in this game ({@link org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor#canSnapshot()}), or the scratch slot of a pool is held ({@link org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool#acquireScratch()})
+     * @throws IllegalStateException    if a game at a later tick cannot be captured ({@link StateSnapshot#capture})
      */
     public @NotNull ReplayRecorder createRecorder(@NotNull Game game, int checkpointInterval) {
         StateSnapshot start = game.getClock().getTick() == 0 ? null : StateSnapshot.capture(game).withoutLocalSection();
@@ -262,20 +259,16 @@ public final class EngineReplayFormat implements GameFileFormat<GameFileSummary>
     }
 
     /**
-     * Creates the recording of a game from its tick on, set as the recorder of the game's simulation before the next tick; a format that
-     * records no games, such as a saved game format, has none. The start holds what the file needs beside the ticks: the game with its setup and
-     * players, the members of its session with their names, the session's rules and the game's own start data, such as the records of a lobby
-     * that a file header holds. The recording hears the game's ticks and commands and the commands of its session
-     * ({@link org.fogofwarlabs.sc4j.engine.simulation.TickRecorder#recordSessionCommand}).
+     * Creates the recording of a game from its current tick on. The caller sets it as the recorder of the game's simulation before the next
+     * tick. The start holds what the file needs beside the ticks: the game, the session members, the session rules and the game's own start data.
      * <p>
-     * The recording is a {@link #createRecorder recorder} of the engine replay format of the start's game that writes its replay with
-     * {@link #write}; the engine replay keeps the game's setup and ticks only, so it records neither the members nor the session's commands.
+     * The recording is a {@link #createRecorder recorder} of the start's game; it records neither the session members nor the session commands.
      *
      * @param start              the start of the game, between ticks
      * @param checkpointInterval the ticks between two state hash checkpoints, {@code 0} for none; a format without checkpoints ignores it
      * @return the created recording
      * @throws IllegalArgumentException if the interval is negative
-     * @throws IllegalStateException    if a system of the game contributes to the state hash but writes no snapshot, a system cannot write its state in this game ({@link org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor#canSnapshot()}), or the scratch slot of a pool is held ({@link org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool#acquireScratch()})
+     * @throws IllegalStateException    if a game at a later tick cannot be captured ({@link StateSnapshot#capture})
      */
     @Override
     public @NotNull GameRecording createRecording(@NotNull RecordingStart start, int checkpointInterval) {
@@ -283,7 +276,7 @@ public final class EngineReplayFormat implements GameFileFormat<GameFileSummary>
     }
 
     /**
-     * Reads a replay file for playback; a format that records no games, such as a saved game format, plays none back.
+     * Reads a replay file for playback.
      * <p>
      * The playback is the replay {@link #read} reads.
      *
@@ -298,10 +291,12 @@ public final class EngineReplayFormat implements GameFileFormat<GameFileSummary>
     }
 
     /**
-     * Tests whether file contents start like a replay of this format: with the magic {@code SC4R}; the contents may still be damaged.
+     * Tests whether file contents start like a file of this format; the contents may still be damaged.
+     * <p>
+     * The file starts with the magic {@code SC4R}.
      *
      * @param contents the file contents
-     * @return {@code true} if the contents start like a replay of this format, {@code false} otherwise
+     * @return {@code true} if the contents start like a file of this format, {@code false} otherwise
      */
     @Override
     public boolean matches(byte @NotNull [] contents) {
@@ -313,20 +308,19 @@ public final class EngineReplayFormat implements GameFileFormat<GameFileSummary>
      *
      * @param replay the replay
      * @return the file contents
-     * @throws IllegalArgumentException if the replay's setup names a faction or an option the setup codec cannot write ({@link GameSetupCodec#write})
+     * @throws IllegalArgumentException if the setup codec cannot write the replay's setup ({@link GameSetupCodec#write})
      */
     public byte @NotNull [] write(@NotNull EngineReplay replay) {
         return FRAME.write(replay.getIdentity(), output -> this.writeBody(replay, output));
     }
 
     /**
-     * Reads a replay of the engine replay format recorded by the running mod's identity. A command is unknown when the mod's command types do
-     * not read its id.
+     * Reads a replay of the engine replay format recorded by the running mod's identity.
      *
      * @param contents the file contents
      * @return the created {@link EngineReplay} instance
      * @throws SessionIdentityException if the replay was recorded by another session identity
-     * @throws IOException              if the contents are no engine replay, have another format version, are truncated or damaged, or name an unknown command
+     * @throws IOException              if the contents are no engine replay of this version, are damaged or name an unknown command
      */
     public @NotNull EngineReplay read(byte @NotNull [] contents) throws IOException {
         DataInputStream input = FRAME.openBody(contents, this.identity);
@@ -351,13 +345,14 @@ public final class EngineReplayFormat implements GameFileFormat<GameFileSummary>
     }
 
     /**
-     * Reads what a replay list shows of a replay: its map, its end tick and the slots of the players who played (not the neutral slot). The
-     * summary of a replay of another session identity is refused like the replay.
+     * Reads the summary of a file: its map, its tick and its players.
+     * <p>
+     * The tick is the replay's end tick; the players are those of the playing slots.
      *
      * @param contents the file contents
-     * @return the created {@link GameFileSummary} instance, whose tick is the replay's end tick
+     * @return the created {@link GameFileSummary} instance
      * @throws SessionIdentityException if the replay was recorded by another session identity
-     * @throws IOException              if the contents are no engine replay, have another format version, or are truncated or damaged
+     * @throws IOException              if the contents are no engine replay of this version or are damaged
      */
     @Override
     public @NotNull GameFileSummary readSummary(byte @NotNull [] contents) throws IOException {
@@ -390,7 +385,7 @@ public final class EngineReplayFormat implements GameFileFormat<GameFileSummary>
             output.writeByte(NO_START_SNAPSHOT);
         }
 
-        // A checkpoint goes before the commands of its tick: it was taken before them.
+        // A checkpoint goes before the commands of its tick.
         while (commandIndex < recorded.size() || checkpointIndex < checkpoints.size()) {
             if (checkpointIndex < checkpoints.size() &&
                 (commandIndex == recorded.size() || checkpoints.get(checkpointIndex).getTick() <= recorded.get(commandIndex).getTick())) {
@@ -415,7 +410,8 @@ public final class EngineReplayFormat implements GameFileFormat<GameFileSummary>
     }
 
     private void readRecords(@NotNull DataInputStream input, int startTick, int endTick,
-                             @NotNull List<@NotNull RecordedCommand> recordedCommands, @NotNull List<@NotNull StateCheckpoint> checkpoints) throws IOException {
+                             @NotNull List<@NotNull RecordedCommand> recordedCommands,
+                             @NotNull List<@NotNull StateCheckpoint> checkpoints) throws IOException {
         CommandInput payloadInput = new CommandInput();
         int tick = startTick;
 

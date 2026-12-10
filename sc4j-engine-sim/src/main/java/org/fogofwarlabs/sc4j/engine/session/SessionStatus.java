@@ -10,11 +10,9 @@ import org.jetbrains.annotations.Nullable;
 import java.util.List;
 
 /**
- * Tells a client how this machine's part of a network game stands and takes a person's network actions: the participants, the departures,
- * whom the session awaits ({@link #getWaitingState()}), the statistics, the drop of the overdue participants and the leave. A client reads a
- * game's network through it ({@link GameSession#getNetworkStatus()}), for example the engine's waiting dialog, whatever drives the game: every
- * {@link NetworkSession} is one, and a game with its own network driver and turn format implements it for its driver and passes it to the
- * network session of the driver ({@link SessionFactory}).
+ * Reports the state of this machine's part of a network game and takes a person's network actions: participants, departures, waiting state,
+ * statistics, the drop of overdue participants and the leave. Every {@link NetworkSession} implements it; a game with its own network driver
+ * implements it for that driver ({@link SessionFactory}). A client reads it through {@link GameSession#getNetworkStatus()}.
  */
 public interface SessionStatus {
     /**

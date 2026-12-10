@@ -8,14 +8,13 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * Tests the simulation watchdog: a tick that runs past the stall time runs the stall listener once on the watchdog's thread, ticks that end in
- * time run nothing, and invalid times are refused.
+ * Tests that the {@link SimulationWatchdog} runs the stall listener once per stalled tick on its own thread.
  */
 final class SimulationWatchdogTest {
     private static final long STALL_MILLISECONDS = 50;
     private static final long CHECK_MILLISECONDS = 10;
     /**
-     * The longest wait for the listener; far above the stall time so a busy machine does not fail the test.
+     * The longest wait for the listener, far above the stall time.
      */
     private static final long LISTENER_TIMEOUT_SECONDS = 10;
     /**

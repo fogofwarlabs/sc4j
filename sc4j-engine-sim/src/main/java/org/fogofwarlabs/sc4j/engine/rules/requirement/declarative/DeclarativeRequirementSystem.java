@@ -16,10 +16,9 @@ import java.util.List;
 /**
  * Checks requirements from data: the engine default {@link RequirementSystem}.
  * <p>
- * A check tests the built-in condition of the action first ({@link RequirementAction#getBaseCondition}: for the engine actions, the
- * availability, level and research state in the game's player tables) and then the {@link Requirement} the mod declared for the action and the
- * type, if any. The declared requirements are resolved to arrays by type index when the system is attached; a check is then a lookup of the
- * action among the actions with requirements, an array read and the conditions, without allocation.
+ * A check tests the built-in condition of the action ({@link RequirementAction#getBaseCondition}) first, then the declared {@link Requirement}
+ * of the action and the type, if any. The declared requirements are resolved by type index when the system is attached; a check allocates
+ * nothing.
  */
 public final class DeclarativeRequirementSystem implements RequirementSystem {
     private final @NotNull DeclarativeRequirements requirements;
@@ -31,7 +30,7 @@ public final class DeclarativeRequirementSystem implements RequirementSystem {
     private @Nullable Requirement @NotNull [] @NotNull [] resolved;
 
     /**
-     * Creates a {@link DeclarativeRequirementSystem} instance; it is attached to its game afterwards.
+     * Creates a {@link DeclarativeRequirementSystem} instance.
      *
      * @param requirements the declared requirements, shared by every game
      */
@@ -46,8 +45,9 @@ public final class DeclarativeRequirementSystem implements RequirementSystem {
     }
 
     /**
-     * Resolves what this system uses from the game: the game content and the declared requirements by type index. Called once, after every
-     * system exists.
+     * Resolves what this system uses from the game. Called once, after every system exists.
+     * <p>
+     * Resolves the declared requirements by type index.
      *
      * @param game the game
      * @throws IllegalArgumentException if a requirement names a type that is not registered
@@ -79,7 +79,7 @@ public final class DeclarativeRequirementSystem implements RequirementSystem {
      * @param type   the type
      * @param player the player
      * @param actor  the acting unit, which the declared requirement may test, or {@code null} without one
-     * @return the result; {@link RequirementResult#isMet()} if the player may do it
+     * @return the result, met ({@link RequirementResult#isMet()}) if the player may do the action
      * @throws IllegalArgumentException if the type is not registered in the content
      * @throws IllegalStateException    if the system is not attached
      */

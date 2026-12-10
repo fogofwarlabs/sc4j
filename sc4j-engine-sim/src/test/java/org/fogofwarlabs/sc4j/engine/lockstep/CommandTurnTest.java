@@ -13,9 +13,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Tests the engine turn format: a {@link CommandTurnWriter} turn decodes into the same commands with the sender's state hash, and malformed
- * turns, unknown command ids, commands of an observer and commands of another player are refused; a turn is reused and compares its commands
- * with other turns and with turn bytes.
+ * Tests the engine turn format: writing, decoding, refusal of invalid turns, reuse and command comparison.
  */
 final class CommandTurnTest {
     private static final int NOTE_ID = 1;

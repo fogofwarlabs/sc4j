@@ -7,8 +7,7 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Holds the decoded payload of one command of a {@link SetRallyPointCommandType}: a reference to the producing unit, the rally point and, for a
- * rally point on a unit, a reference to the target unit. A command carries references, because it is read without a game;
- * {@link SetRallyPointCommandType#create} makes it from the units and {@link SetRallyPointCommandType#execute} resolves them against the game.
+ * rally point on a unit, a reference to the target unit. {@link SetRallyPointCommandType#execute} resolves the references against the game.
  */
 public final class SetRallyPointCommand {
     private final @NotNull EntityRef<Unit> producer;

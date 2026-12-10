@@ -5,8 +5,8 @@ import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Holds the settings of the engine default computer player ({@link StandardComputerController}) and its default strategies: the orders it gives,
- * the numbers its decisions follow and whether it sees the whole map.
+ * Holds the settings of {@link StandardComputerController} and its default strategies: the orders it gives, the numbers its decisions follow
+ * and whether it sees the whole map.
  */
 public final class ComputerSettings {
     /**
@@ -21,6 +21,7 @@ public final class ComputerSettings {
      * The number of production buildings when the mod sets none.
      */
     public static final int DEFAULT_PRODUCTION_BUILDING_TARGET = 2;
+
     /**
      * The size of the first attack wave when the mod sets none.
      */
@@ -33,6 +34,7 @@ public final class ComputerSettings {
      * The largest attack wave size when the mod sets none.
      */
     public static final int DEFAULT_MAXIMUM_WAVE_SIZE = 16;
+
     /**
      * The building search radius in tiles when the mod sets none.
      */
@@ -51,12 +53,8 @@ public final class ComputerSettings {
     public static final int DEFAULT_RESOURCE_SEARCH_RANGE = 640;
 
     /**
-     * Builds {@link ComputerSettings} instances. The defaults: {@value #DEFAULT_WORKER_TARGET} workers, a capacity margin of
-     * {@value #DEFAULT_CAPACITY_MARGIN}, {@value #DEFAULT_PRODUCTION_BUILDING_TARGET} production buildings, a first wave of
-     * {@value #DEFAULT_FIRST_WAVE_SIZE} fighting units growing by {@value #DEFAULT_WAVE_GROWTH} per wave up to {@value #DEFAULT_MAXIMUM_WAVE_SIZE},
-     * a building search radius of {@value #DEFAULT_BUILD_RADIUS} tiles, a spacing of {@value #DEFAULT_BUILDING_SPACING} world units between
-     * buildings, a clearance of {@value #DEFAULT_RESOURCE_CLEARANCE} world units from resource containers, a resource search range of
-     * {@value #DEFAULT_RESOURCE_SEARCH_RANGE} world units, and a computer player that knows only what its player sees.
+     * Builds {@link ComputerSettings} instances. A builder starts with the {@code DEFAULT_*} numbers and a computer player that knows only what
+     * its player sees.
      */
     public static final class Builder {
         private final @NotNull OrderType gatherOrder;
@@ -224,7 +222,7 @@ public final class ComputerSettings {
         }
 
         /**
-         * Sets whether the computer player knows every unit of the map, instead of the units its player sees ({@link ComputerContext#isKnown}).
+         * Sets whether the computer player knows every unit of the map or only the units its player sees ({@link ComputerContext#isKnown}).
          *
          * @param omniscient {@code true} to know every unit, {@code false} to know what the player sees
          * @return this instance for chaining

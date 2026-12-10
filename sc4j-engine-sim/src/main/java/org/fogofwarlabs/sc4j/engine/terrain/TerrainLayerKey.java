@@ -10,12 +10,9 @@ import java.util.TreeMap;
 import java.util.regex.Pattern;
 
 /**
- * Names one layer of a terrain: an open key a game declares once, as a constant, with the grid its cells lie on and the largest value a cell
- * holds, such as ground that spreads under buildings, the amount left in a resource field or the damage marks of a cell. A game registers its
- * own layers in its definition ({@code GameDefinition.Builder.addTerrainLayer}); the engine layers ({@link #BUILDABILITY}, {@link #ELEVATION},
- * {@link #TILE} and one passability layer per movement layer of a map, {@link #ofPassability}) are layers of the same kind that every terrain
- * has, with the same key on every map, so that a game names them in its definition, for example to put them into its own storage
- * ({@code GameDefinition.Builder.setTerrainStorage}). Keys compare by identity.
+ * Names one layer of a terrain with the grid its cells lie on and the largest value a cell holds. A game declares its own keys as constants and
+ * registers them in its definition ({@code GameDefinition.Builder.addTerrainLayer}). Every terrain has the engine layers {@link #BUILDABILITY},
+ * {@link #ELEVATION}, {@link #TILE} and one passability layer per movement layer ({@link #ofPassability}). Keys compare by identity.
  */
 public final class TerrainLayerKey {
     /**
@@ -41,8 +38,7 @@ public final class TerrainLayerKey {
      */
     public static final @NotNull TerrainLayerKey ELEVATION = new TerrainLayerKey("sc4j.elevation", Grid.WALK_CELLS, TerrainLayer.MAXIMUM_VALUE);
     /**
-     * The layer over the tiles that holds the tile each cell shows: the map's tiles start it, and a game changes what a cell looks like by
-     * changing it; the client draws the tile of the current value.
+     * The layer over the tiles that holds the tile code each cell shows, initialized from the map's tiles.
      */
     public static final @NotNull TerrainLayerKey TILE = new TerrainLayerKey("sc4j.tile", Grid.TILES, LARGEST_MAXIMUM_VALUE);
 
@@ -67,7 +63,7 @@ public final class TerrainLayerKey {
 
     /**
      * Returns the key of the passability of a movement layer: the layer over the walk cells that is {@code 1} where the units of the movement
-     * layer pass. Every map's terrain and every game use the same key for movement layers of the same content id.
+     * layer pass. Movement layers of the same content id share one key.
      *
      * @param layer the movement layer
      * @return the key

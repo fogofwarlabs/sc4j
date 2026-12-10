@@ -23,10 +23,8 @@ import java.util.Arrays;
  * ({@link org.fogofwarlabs.sc4j.engine.entity.EntityRef#encode()}), an entity as its slot index ({@code 0} for none), a content type as its index
  * in the content of the game ({@link TypeRegistry#NO_INDEX} for none), a player as its slot index ({@link #NO_PLAYER} for none).
  * <p>
- * The writer keeps one growable array that every capture reuses, and writes arrays of values in bulk. A game writes each of its contributors as
- * one part ({@link #writePart}): the writer notes where each part starts and ends, tells the capture's {@link SnapshotPartListener} about it, and
- * copies the bytes of a part whose revision did not change from the reference capture instead of letting the part write them again
- * ({@link SnapshotContributor#getSnapshotRevision()}).
+ * The writer reuses one growable array across captures. A game writes each contributor as one part ({@link #writePart}); a part whose revision
+ * did not change is copied from the reference capture ({@link SnapshotContributor#getSnapshotRevision()}).
  */
 public final class StateSnapshotWriter {
     /**
@@ -59,11 +57,11 @@ public final class StateSnapshotWriter {
     private int @NotNull [] partOffsets;
     private int @NotNull [] partLengths;
     private int partCount;
+
     private int partDepth;
 
     /**
-     * Creates a {@link StateSnapshotWriter} instance with no values; {@link #reset} names the content of the game it writes. Only the engine's
-     * snapshot and record classes create writers.
+     * Creates a {@link StateSnapshotWriter} instance with no values; {@link #reset} sets the content of the game it writes.
      */
     StateSnapshotWriter() {
         this.values = new byte[INITIAL_CAPACITY];
@@ -78,7 +76,22 @@ public final class StateSnapshotWriter {
         this.partOffsets   = new int[INITIAL_PART_CAPACITY];
         this.partLengths   = new int[INITIAL_PART_CAPACITY];
         this.partCount     = 0;
-        this.partDepth     = 0;
+
+        this.partDepth = 0;
+    }
+
+    /**
+     * @return the array that holds the values written so far from index {@code 0}, without copying; it may be longer than the values
+     */
+    byte @NotNull [] getBuffer() {
+        return this.values;
+    }
+
+    /**
+     * @return the number of bytes written so far
+     */
+    int getLength() {
+        return this.length;
     }
 
     /**
@@ -192,9 +205,8 @@ public final class StateSnapshotWriter {
     }
 
     /**
-     * Writes whether an optional part of the state exists, in front of the part's values, as a {@code boolean} value. The reader of a part that
-     * the game decides checks it against its own part ({@link StateSnapshotReader#readPresence}); the reader of a value that the snapshot
-     * decides reads it with {@link StateSnapshotReader#readBoolean}.
+     * Writes whether an optional part of the state exists as a {@code boolean} value in front of the part's values
+     * ({@link StateSnapshotReader#readPresence}).
      *
      * @param part the part, or {@code null} if it does not exist
      * @return {@code true} if the part exists and the caller writes its values next, {@code false} otherwise
@@ -234,11 +246,9 @@ public final class StateSnapshotWriter {
     }
 
     /**
-     * Writes a contributor of the game as one part of the capture, the same values as its {@link SnapshotContributor#writeSnapshot}. The writer
-     * notes the part's place in the part table of the capture and tells the capture's listener when the part starts and how many bytes it wrote.
-     * A part with a tracked revision ({@link SnapshotContributor#getSnapshotRevision()}) that the reference capture holds at the same place with
-     * the same revision is copied from there instead of written again. A part written from inside another part is written as it is, inside the
-     * enclosing part.
+     * Writes a contributor of the game as one part of the capture, with the values of its {@link SnapshotContributor#writeSnapshot}, and notifies
+     * the listener. A part with a tracked revision that the reference capture holds at the same index with the same revision is copied from it.
+     * A part written from inside another part is written inline.
      *
      * @param part the contributor
      */
@@ -285,22 +295,7 @@ public final class StateSnapshotWriter {
     }
 
     /**
-     * @return the array that holds the values written so far from index {@code 0}, without copying; it may be longer than the values
-     */
-    byte @NotNull [] getBuffer() {
-        return this.values;
-    }
-
-    /**
-     * @return the number of bytes written so far
-     */
-    int getLength() {
-        return this.length;
-    }
-
-    /**
-     * Discards the values written so far and keeps the array for the next ones, which name the types of a content; no reference capture and no
-     * listener.
+     * Discards the values written so far and keeps the array, without reference capture and listener.
      *
      * @param types the content of the game the next values are written from
      */
@@ -309,7 +304,7 @@ public final class StateSnapshotWriter {
     }
 
     /**
-     * Discards the values and the part table written so far and keeps the arrays for the next ones, which name the types of a content.
+     * Discards the values and the part table written so far and keeps the arrays.
      *
      * @param types     the content of the game the next values are written from
      * @param reference the writer of an earlier capture of the same game whose unchanged parts are copied, or {@code null} for none

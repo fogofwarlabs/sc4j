@@ -42,19 +42,19 @@ import java.util.List;
  *}
  * <p>
  * A launched projectile starts at its source with the top speed, acceleration and turn rate of the weapon's projectile motion profile
- * ({@link WeaponProperties#PROJECTILE}), facing its target; a projectile whose source stands on its target takes the source's heading, or faces up
- * when the movement system keeps its own motion model and gives no engine heading ({@link MovementSystem#getMotionState()}). Each tick a homing
- * projectile ({@link WeaponProperties#HOMING}) homes on its target while the target lives (its unit slot still allocated in the generation of the
- * launch, with hit points above {@code 0} in a game with a combat system): its destination, waypoint and direction target become the target's
- * position; a projectile that does not home keeps the target's position at the launch. Then it makes one motion step ({@link StandardMotionStep}) and
- * turns. A projectile standing on its destination hits: a homing projectile's living target takes the weapon hit from the source
- * ({@link CombatSystem#dealWeaponDamage}; the source only while it lives); a projectile that does not home lands at its position
- * ({@link CombatSystem#dealWeaponDamageAt}) and hits its target only if the target still lives and its collision bounds hold the landing point. Then
- * the projectile's slot is freed. A projectile whose motion profile cannot move hits at once; one that has flown the maximum flight time vanishes
- * without a hit.
+ * ({@link WeaponProperties#PROJECTILE}), facing its target. A projectile whose source stands on its target takes the source's heading, or faces
+ * up when the movement system gives no engine motion state ({@link MovementSystem#getMotionState()}).
  * <p>
- * The system declares the motion columns of the projectiles ({@link MotionState}) and the projectile columns of the weapon, the source and the
- * target unit (references that read as {@code null} once the unit is freed), the flight time and the homing flag.
+ * Each tick a homing projectile ({@link WeaponProperties#HOMING}) aims at the position of its target while the target lives (its unit slot is
+ * allocated in the generation of the launch and it has hit points left); a projectile that does not home keeps the target's position at the
+ * launch. Then it makes one motion step ({@link StandardMotionStep}) and turns. A projectile on its destination hits: a homing projectile deals the
+ * weapon hit to its living target ({@link CombatSystem#dealWeaponDamage}), a projectile that does not home lands at its position
+ * ({@link CombatSystem#dealWeaponDamageAt}) and hits its target only if the target lives and its collision bounds hold the landing point. The
+ * source counts only while it lives. A projectile that cannot move hits at once; one that has flown the maximum flight time vanishes without a
+ * hit.
+ * <p>
+ * The system declares the motion columns of the projectiles ({@link MotionState}) and projectile columns for the weapon, the source and target
+ * units, the flight time and the homing flag.
  * <p>
  * Determinism contract: the system draws no random value and allocates nothing after it is attached; the projectiles move in slot order. Its
  * state is columns of the projectile pool, part of the pool's hash and snapshot.
@@ -66,8 +66,7 @@ public final class StandardProjectileSystem implements ProjectileSystem, TickPha
     public static final int DEFAULT_MAXIMUM_FLIGHT_TIME = 120;
 
     /**
-     * The heading step of a projectile that starts on its target from a source without engine heading: up, the step a new motion state starts
-     * with.
+     * The heading step of a projectile that starts on its target from a source without engine heading: up.
      */
     private static final int UP_HEADING_STEP = 0;
 
@@ -154,7 +153,7 @@ public final class StandardProjectileSystem implements ProjectileSystem, TickPha
     }
 
     /**
-     * @return the motion state of the projectiles, with the direction resolution of this system
+     * @return the motion state of the projectiles
      * @throws IllegalStateException if the system is not attached
      */
     @Override
@@ -179,9 +178,8 @@ public final class StandardProjectileSystem implements ProjectileSystem, TickPha
 
 
     /**
-     * Declares the columns this system keeps per entity, such as its per-unit state; the game creates them in its pools after the columns of
-     * the game definition, in system registration order. Called once per game, after every system is created and before the pools exist; the
-     * default declares nothing.
+     * Declares the columns this system keeps per entity; the game creates them in its pools after the columns of the game definition, in system
+     * registration order. Called once per game, after every system is created and before the pools exist.
      * <p>
      * Declares the motion columns of the projectiles and the projectile columns of the weapon, source, target, flight time and homing flag.
      *
@@ -199,8 +197,8 @@ public final class StandardProjectileSystem implements ProjectileSystem, TickPha
     /**
      * Resolves what this system uses from the game. Called once, after every system exists.
      * <p>
-     * Claims the allocator of the projectile pool and binds the pool with its motion state and columns, the motion profile table, the combat and
-     * movement systems and the {@link ProjectileSystem#PROJECTILE_ENDED} hooks.
+     * Claims the allocator of the projectile pool and binds its motion state and columns, the motion profile table, the combat and movement
+     * systems and the {@link ProjectileSystem#PROJECTILE_ENDED} hooks.
      *
      * @param game the game
      * @throws IllegalStateException if the game has no combat system or no movement system
@@ -232,8 +230,7 @@ public final class StandardProjectileSystem implements ProjectileSystem, TickPha
     /**
      * Launches the projectile of a weapon from a unit at a target unit.
      * <p>
-     * The projectile starts at the source facing the target (the source's heading when it stands on the target, or up for a source without
-     * engine heading), with the values of the weapon's projectile motion profile, heading for the target's position.
+     * The projectile starts at the source with the values of the weapon's projectile motion profile and heads for the target's position.
      *
      * @param weapon     the weapon, which names the projectile's motion profile
      * @param sourceUnit the attacking unit, where the projectile starts
@@ -295,8 +292,7 @@ public final class StandardProjectileSystem implements ProjectileSystem, TickPha
     /**
      * Runs this phase of the current tick.
      * <p>
-     * Homes, moves and turns every projectile in slot order, lets the projectiles on their destination hit and those that flew the maximum flight
-     * time vanish.
+     * Homes, moves and turns every projectile in slot order; projectiles on their destination hit and those past the maximum flight time vanish.
      *
      * @param game the game
      * @throws IllegalStateException if the system is not attached
@@ -422,7 +418,7 @@ public final class StandardProjectileSystem implements ProjectileSystem, TickPha
     }
 
     /**
-     * Returns a unit the projectile remembers if it still lives: its slot is allocated in the same generation and it has hit points left.
+     * Returns the unit if it still lives: its slot is allocated in the same generation and it has hit points left.
      */
     private @Nullable Unit findLiving(@Nullable Unit unit) {
         return unit != null && requireAttached(this.combat).getHitPoints(unit) > 0 ? unit : null;

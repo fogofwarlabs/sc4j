@@ -25,10 +25,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Tests the engine default path finding over the walk cells of a terrain: a path around a wall in a few straight legs that keep the unit's size
- * off the wall, structures that block their cells while they stand, a destination on a structure, on unwalkable terrain and in an enclosed area,
- * a search around the end of a wall that keeps near its way, a unit whose way a new structure cuts searching only its way back to the path, the
- * same paths in two games, and naval units that path over the water of their own movement layer only.
+ * Tests the paths of {@link StandardPathfindingSystem} around terrain and structures.
  */
 final class StandardPathfindingSystemTest {
     private static final int TILE_SIZE = 32;

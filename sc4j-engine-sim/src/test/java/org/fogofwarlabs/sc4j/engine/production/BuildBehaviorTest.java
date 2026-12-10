@@ -36,10 +36,8 @@ import org.junit.jupiter.api.Test;
 import java.util.function.Function;
 
 /**
- * Tests the construction of the engine default construction system with the build behavior in an engine-only game: the placement check on the
- * terrain and the units, a builder that blocks its site only when it stays, the game's own placement rules and refusals, a worker that walks to
- * the site and places the building, the build order a construction asks for, the construction time with growing hit points and the completed
- * counts and supply, a cancelled construction refunding its share, units changing their owner, and a complete unit back under construction.
+ * Tests the engine default construction system with the build behavior: site checks, the worker build order, the construction time, cancel
+ * refunds and units that change owner or return to construction.
  */
 final class BuildBehaviorTest {
     private static final int UNIT_LIMIT = 8;

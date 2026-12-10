@@ -112,8 +112,10 @@ final class AnimationProgramTest {
         Assertions.assertThrows(IllegalArgumentException.class, () -> new AnimationLibrary(List.of(IDLE, IDLE), List.of(program), List.of()));
         Assertions.assertThrows(IllegalArgumentException.class, () -> new AnimationLibrary(List.of(IDLE, WALK), List.of(foreign), List.of(set)));
         Assertions.assertThrows(IllegalArgumentException.class,
-                                () -> new AnimationLibrary(List.of(new AnimationKind(ContentId.of("test", "idle"))), List.of(program), List.of(set)));
+                                () -> new AnimationLibrary(List.of(new AnimationKind(ContentId.of("test", "idle"))),
+                                                           List.of(program), List.of(set)));
         Assertions.assertThrows(IllegalArgumentException.class,
-                                () -> new AnimationLibrary(List.of(IDLE, new AnimationKind(ContentId.of("test", "idle"))), List.of(program), List.of()));
+                                () -> new AnimationLibrary(List.of(IDLE, new AnimationKind(ContentId.of("test", "idle"))),
+                                                           List.of(program), List.of()));
     }
 }

@@ -17,7 +17,7 @@ import org.jetbrains.annotations.NotNull;
 import java.io.IOException;
 
 /**
- * Starts the next level of an upgrade at a player's producing unit: the engine default command of a person's upgrade. A mod registers it in its
+ * Starts the next level of an upgrade at a player's producing unit. A mod registers it in its
  * {@link org.fogofwarlabs.sc4j.engine.command.CommandRegistry} under the id of its command stream.
  * {@snippet :
  * ResearchUpgradeCommandType upgrade = new ResearchUpgradeCommandType(7);
@@ -25,10 +25,9 @@ import java.io.IOException;
  *}
  * <p>
  * The payload is {@value #PAYLOAD_LENGTH} little-endian bytes: a reference to the producer (eight bytes, {@link EntityRef#encode()}) and the
- * upgrade index (two bytes). Executing a command resolves the handle against the game's unit pool: a unit whose slot was freed or reused since or
- * an upgrade index outside the content does nothing. Otherwise the game's player actions validate and start the upgrade
- * ({@link PlayerActions#upgrade}), which refuses a unit the issuing player does not own and what the research system does not allow for the
- * command's request ({@link ResearchSystem#startUpgrade(ActionRequest, Unit, UpgradeType)}).
+ * upgrade index (two bytes). Executing a command does nothing for a freed or reused producer slot or an upgrade index outside the content.
+ * Otherwise it starts the upgrade through {@link PlayerActions#upgrade}, which refuses a unit the issuing player does not own and what
+ * {@link ResearchSystem#startUpgrade(ActionRequest, Unit, UpgradeType)} does not allow.
  * <p>
  * Determinism contract: executing a command changes only the producer's research and the owner's resources, through the game's player actions.
  */
@@ -64,7 +63,7 @@ public final class ResearchUpgradeCommandType implements CommandType<ResearchUpg
 
 
     /**
-     * Creates a {@link ResearchUpgradeCommand} instance that researches the next level of an upgrade at a producer, encoding both for the game.
+     * Creates a {@link ResearchUpgradeCommand} instance that researches the next level of an upgrade at a producer.
      *
      * @param game     the game the producer belongs to
      * @param producer the producing unit

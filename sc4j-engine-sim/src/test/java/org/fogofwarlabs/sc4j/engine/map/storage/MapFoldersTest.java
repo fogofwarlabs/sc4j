@@ -17,10 +17,7 @@ import java.util.Random;
 import java.util.stream.Stream;
 
 /**
- * Tests the map folders of a mod: the read folders searched in order with a folder's files before its subfolders and any file name, and the
- * save folder that keeps a received map under a free name, reuses a file of the same contents and never leaves the folder; a received file
- * moves into the save folder by the same rules, and the partial file of a map being received is never found; only the partial files that no
- * run holds and that did not change for the stale time are deleted as stale.
+ * Tests the search, save, move and stale partial file rules of {@link MapFolders}.
  */
 final class MapFoldersTest {
     private static final int MAP_SIZE = 1000;

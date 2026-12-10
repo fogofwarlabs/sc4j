@@ -14,17 +14,15 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Moves the regions of a fixed list, such as the locations of a map: the engine default {@link TriggerRegions}. A moved region keeps the shape of
- * its region of the list, offset so that its centre lies where the game moved it; it may lie partly off the map. Every other region never moves.
- * The regions are found by identity, in list order.
+ * Moves the regions of a fixed list by an offset: the engine default {@link TriggerRegions}. A moved region keeps its shape and may lie partly
+ * off the map. Every other region never moves. The regions are found by identity.
  * <p>
- * Determinism contract: the offsets change only through {@link #move} and {@link #readSnapshot}, which tell the listeners of every region whose
- * bounds changed, in list order once all offsets are read; queries and moves allocate nothing. The offsets are part of the state hash and
- * the snapshot of their trigger system, in list order; regions that never moved contribute their zero offsets, a list without regions nothing.
+ * Determinism contract: the offsets change only through {@link #move} and {@link #readSnapshot}; the latter notifies the listeners in list
+ * order after all offsets are read. Queries and moves allocate nothing. The state hash and the snapshot hold every offset in list order.
  */
 public final class StandardTriggerRegions implements TriggerRegions, StateHashContributor, SnapshotContributor {
     /**
-     * Reads a region of the list at its current offset: the region's shape moved by the offset.
+     * Reads a region of the list moved by its current offset.
      */
     private static final class MovedRegion implements WorldRegion {
         private final @NotNull WorldRegion region;
@@ -42,7 +40,7 @@ public final class StandardTriggerRegions implements TriggerRegions, StateHashCo
         }
 
         /**
-         * @return the x coordinate of the point units are created at in the region, usually its centre, moved by the offset
+         * @return the x coordinate of the point units are created at in the region, usually its centre
          */
         @Override
         public int getCenterX() {
@@ -50,7 +48,7 @@ public final class StandardTriggerRegions implements TriggerRegions, StateHashCo
         }
 
         /**
-         * @return the y coordinate of the point units are created at in the region, usually its centre, moved by the offset
+         * @return the y coordinate of the point units are created at in the region, usually its centre
          */
         @Override
         public int getCenterY() {
@@ -84,7 +82,7 @@ public final class StandardTriggerRegions implements TriggerRegions, StateHashCo
     private final @NotNull List<@NotNull RegionChangeListener> listeners;
 
     /**
-     * Creates a {@link StandardTriggerRegions} instance with every region where its list region lies.
+     * Creates a {@link StandardTriggerRegions} instance with every region at offset zero.
      *
      * @param regions the regions the game moves, in a fixed order, each once
      * @throws IllegalArgumentException if a region is listed twice
@@ -117,10 +115,10 @@ public final class StandardTriggerRegions implements TriggerRegions, StateHashCo
 
 
     /**
-     * Returns a region as the game has it now: for a region the game moves, the region with its current bounds, which reads them on every
-     * query; any other region itself.
+     * Returns a region with its current bounds: a view that reads them on every query for a region the game moves, the region itself
+     * otherwise.
      * <p>
-     * A region of the list comes back as one view of it, the same object for every call.
+     * Every call returns the same view for a region of the list.
      *
      * @param region the region as the map names it
      * @return the region with its current bounds
@@ -174,7 +172,7 @@ public final class StandardTriggerRegions implements TriggerRegions, StateHashCo
     }
 
     /**
-     * Adds a receiver of the moves; it hears each move after the receivers added before it.
+     * Adds a receiver of the moves, called after the receivers added before it.
      *
      * @param listener the receiver
      */
@@ -219,7 +217,7 @@ public final class StandardTriggerRegions implements TriggerRegions, StateHashCo
     }
 
     /**
-     * Reads this part of the simulation state back, replacing the current offsets, then tells the listeners of every region whose bounds
+     * Reads this part of the simulation state back, replacing the current values, then notifies the listeners of every region whose bounds
      * changed, in list order.
      *
      * @param reader the reader of the snapshot

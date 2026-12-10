@@ -11,26 +11,17 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 
 /**
- * Paces the ticks of a game in real time: from the time elapsed between two updates, the current {@link TickRate} and a speed multiplier it
- * says how many ticks are due and runs them, at most the most ticks per update times the speed. The elapsed time that no tick used yet is the
- * owed time, kept in microseconds; a tick that could not run (a network wait, the end of a game) uses none. A tick uses its share of the tick
- * rate's period in whole microseconds ({@link TickRate#toMicroseconds(long)}), so the ticks of one period use the period exactly: at sixty
- * ticks per second a tick uses {@code 16666} or {@code 16667} microseconds and sixty ticks use one second.
+ * Paces the ticks of a game in real time. From the time elapsed between two updates, the current {@link TickRate} and a speed multiplier it
+ * runs the due ticks, at most the most ticks per update times the speed. The elapsed time that no tick used yet is the owed time, in
+ * microseconds; a tick that could not run uses none. A tick uses its share of the tick rate's period in whole microseconds
+ * ({@link TickRate#toMicroseconds(long)}), so the ticks of one period use the period exactly.
  * <p>
- * The pacer's {@link OwedTimePolicy} says how much owed time stays: by default ({@link OwedTimePolicy#ONE_TICK}) what an update leaves is
- * dropped down to one tick duration, so a client that falls behind does not catch up in a burst; a game with a schedule of its own sets its
- * own policy ({@link #setOwedTimePolicy}). A paused pacer runs no tick and gathers no time.
+ * The {@link OwedTimePolicy} ({@link #setOwedTimePolicy}) limits the owed time; a paused pacer runs no tick and gathers no time. A pacer that
+ * follows a game clock ({@link #setGameClock}) takes the clock's tick rate at the start of every update and after every tick; otherwise the
+ * client sets the tick rate ({@link #setTickRate}). An unpaced pacer ({@link #setUnpaced}) runs ticks regardless of the time, still bound by
+ * the most ticks per update. {@link #increaseSpeed} and {@link #decreaseSpeed} step through the speed steps ({@link #setSpeedSteps}).
  * <p>
- * The pacer starts at the game's nominal tick rate ({@link org.fogofwarlabs.sc4j.engine.game.GameDefinition#getTickRate()}). A pacer that
- * follows the clock of its game ({@link #setGameClock}) takes the game's current tick rate ({@link GameClock#getTickRate()}) after every tick
- * that ran and at the start of every update, so a command that changes the game's speed paces the ticks after it and a restore paces at the
- * restored tick's rate; a client whose speed is a tick duration of its own sets the current tick rate at run time ({@link #setTickRate}), at
- * any duration. The speed multiplier fast-forwards on top of it. An unpaced pacer ({@link #setUnpaced}) runs ticks
- * as fast as they run, regardless of the time, for a fastest speed or a test harness; the most ticks per update ({@link #setMaximumTicksPerUpdate})
- * still bound one update. The speed steps ({@link #setSpeedSteps}) are the multipliers that {@link #increaseSpeed} and {@link #decreaseSpeed} step
- * through, for the speed controls of a game or a replay.
- * <p>
- * The pacer is not thread-safe; a client updates it on its own thread.
+ * The pacer is not thread-safe.
  */
 public final class SimulationPacer {
     /**
@@ -71,7 +62,7 @@ public final class SimulationPacer {
      * Creates a {@link SimulationPacer} instance at normal speed with {@value #DEFAULT_MAXIMUM_TICKS_PER_UPDATE} ticks per update at most and
      * the default {@link OwedTimePolicy#ONE_TICK}.
      *
-     * @param tickRate the tick duration of the game at the start, its nominal one or that of its game speed
+     * @param tickRate the tick duration at the start
      */
     public SimulationPacer(@NotNull TickRate tickRate) {
         this(tickRate, DEFAULT_MAXIMUM_TICKS_PER_UPDATE);
@@ -80,7 +71,7 @@ public final class SimulationPacer {
     /**
      * Creates a {@link SimulationPacer} instance at normal speed with the default {@link OwedTimePolicy#ONE_TICK}.
      *
-     * @param tickRate              the tick duration of the game at the start, its nominal one or that of its game speed
+     * @param tickRate              the tick duration at the start
      * @param maximumTicksPerUpdate the most ticks one update runs at normal speed, at least {@code 1}
      * @throws IllegalArgumentException if the most ticks are below {@code 1}
      */
@@ -110,7 +101,7 @@ public final class SimulationPacer {
     }
 
     /**
-     * Sets the most ticks one update runs at normal speed, from the next update on; at a higher speed the most is that many times the speed.
+     * Sets the most ticks one update runs at normal speed; at a higher speed the most is that many times the speed.
      *
      * @param maximumTicksPerUpdate the most ticks, at least {@code 1}
      * @throws IllegalArgumentException if the most ticks are below {@code 1}
@@ -129,7 +120,7 @@ public final class SimulationPacer {
     }
 
     /**
-     * Sets the policy that says how much owed time stays across updates, from the next update on; the owed time is kept.
+     * Sets the policy that says how much owed time stays across updates. The current owed time is kept.
      *
      * @param owedTimePolicy the policy
      */
@@ -138,18 +129,17 @@ public final class SimulationPacer {
     }
 
     /**
-     * @return the clock of the game whose tick rate the pacer follows, or {@code null} if the pacer keeps the tick rate set ({@link #setTickRate})
+     * @return the clock of the game whose tick rate the pacer follows, or {@code null} if the pacer keeps the set tick rate
      */
     public @Nullable GameClock getGameClock() {
         return this.gameClock;
     }
 
     /**
-     * Sets the clock of the game whose tick rate the pacer follows: the pacer takes the clock's tick rate now and at the start of every update as
-     * {@link #setTickRate} does, and after every tick that ran within an update, so the ticks after one that changed the game's speed run at the
-     * new tick rate within the same update. A followed clock replaces the tick rate set by {@link #setTickRate} at the next update.
+     * Sets the clock of the game whose tick rate the pacer follows. The pacer takes the clock's tick rate at once and at the start of every
+     * update as {@link #setTickRate} does, and after every tick that ran within an update.
      *
-     * @param gameClock the clock of the game the pacer runs, or {@code null} to keep the tick rate set from now on
+     * @param gameClock the clock of the game the pacer runs, or {@code null} to keep the current tick rate
      */
     public void setGameClock(@Nullable GameClock gameClock) {
         this.gameClock = gameClock;
@@ -167,9 +157,8 @@ public final class SimulationPacer {
     }
 
     /**
-     * Sets the current tick duration, for example when the game speed setting or a game rule changes the speed: from the next update on the
-     * ticks run at it. The owed time is limited by the policy as after an update ({@link OwedTimePolicy#limitAfterTicks}), so with the default
-     * policy a shorter duration starts no burst. Another tick rate starts its period with the next tick.
+     * Sets the current tick duration and limits the owed time by the policy as after an update ({@link OwedTimePolicy#limitAfterTicks}).
+     * Another tick rate starts its period with the next tick.
      *
      * @param tickRate the tick duration
      */
@@ -284,7 +273,7 @@ public final class SimulationPacer {
 
     /**
      * Sets whether the pacer runs ticks regardless of the elapsed time: an unpaced update runs ticks until one cannot run or the update ran its
-     * most ticks, and gathers no owed time. Either way the owed time starts again at none.
+     * most ticks, and gathers no owed time. Resets the owed time.
      *
      * @param unpaced whether the pacer runs ticks regardless of the elapsed time
      */
@@ -301,8 +290,7 @@ public final class SimulationPacer {
     }
 
     /**
-     * Returns the time the next tick uses: its share of the current tick rate's period, the duration of the ticks of the period up to and
-     * including it less that of the ticks before it, in whole microseconds.
+     * Returns the time the next tick uses, its share of the current tick rate's period, in whole microseconds.
      */
     private long getTickMicroseconds() {
         return this.tickRate.toMicroseconds(this.periodTick + 1L) - this.tickRate.toMicroseconds(this.periodTick);
@@ -310,17 +298,16 @@ public final class SimulationPacer {
 
 
     /**
-     * Runs the ticks due after some time elapsed: the time times the speed is added to the owed time and limited by the policy
-     * ({@link OwedTimePolicy#limitBeforeTicks}); while at least the next tick's time is owed a tick runs and uses it, at most the
-     * most ticks per update times the speed. A tick that does not run stops the update and uses no time. The policy then limits the owed time
-     * left ({@link OwedTimePolicy#limitAfterTicks}). An unpaced pacer runs ticks until one does not run or the update ran its most ticks.
+     * Runs the ticks due after some time elapsed. The time times the speed is added to the owed time and limited by the policy
+     * ({@link OwedTimePolicy#limitBeforeTicks}); while the next tick's time is owed, a tick runs and uses it, at most the most ticks per update
+     * times the speed. A tick that does not run stops the update. The policy then limits the owed time left
+     * ({@link OwedTimePolicy#limitAfterTicks}). An unpaced pacer runs ticks until one does not run or the update ran its most ticks.
      * <p>
-     * A pacer that follows a game clock takes a tick rate changed since the last update first, as {@link #setTickRate} does, so the policy limits
-     * the owed time at the new rate before the update adds its time. After each tick that ran it takes the clock's tick rate for the next tick
-     * without limiting the owed time, which still holds the update's own time; the policy limits what the update leaves at the latest rate.
+     * A pacer that follows a game clock first takes a changed tick rate as {@link #setTickRate} does, and after each tick takes the clock's tick
+     * rate without limiting the owed time.
      *
      * @param elapsedMilliseconds the time since the last update in milliseconds, a negative time counts as none
-     * @param tick                runs one tick: {@code true} if it ran, {@code false} if it could not run now (the update stops)
+     * @param tick                runs one tick: {@code true} if it ran, {@code false} if it could not run and the update stops
      * @return the ticks that ran
      */
     public int update(long elapsedMilliseconds, @NotNull BooleanSupplier tick) {
@@ -375,7 +362,7 @@ public final class SimulationPacer {
     }
 
     /**
-     * Drops the owed time, for example when the playback restarts or a seek ends: the next update counts only its own elapsed time.
+     * Drops the owed time: the next update counts only its own elapsed time.
      */
     public void reset() {
         this.owedMicroseconds = 0L;

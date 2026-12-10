@@ -17,8 +17,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Tests that the systems with local state rebuild it after every restore of a snapshot, once the values are read and before the tick listeners
- * hear the restore, and that a rebuild that changes the shared state fails a restore that checks the state hash, but not an unchecked one.
+ * Tests that systems with local state rebuild it after every restore, before the tick listeners hear the restore, and that a rebuild that
+ * changes the shared state fails a checked restore only.
  */
 final class LocalStateRebuilderTest {
     private static final int CAPTURED_COUNT = 3;
@@ -26,7 +26,7 @@ final class LocalStateRebuilderTest {
     private static final @NotNull SystemKey<TallySystem> KEY = SystemKey.of("tally", TallySystem.class);
 
     /**
-     * Keeps a shared count and a local copy of it, which it rebuilds from the count after every read of a snapshot.
+     * Keeps a shared count and a local copy of it rebuilt after every restore.
      */
     private static final class TallySystem implements GameSystem, StateHashContributor, SnapshotContributor, LocalStateRebuilder {
         int count;

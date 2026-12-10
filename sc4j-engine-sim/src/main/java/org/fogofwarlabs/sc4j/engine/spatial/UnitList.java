@@ -8,12 +8,11 @@ import org.jetbrains.annotations.Nullable;
 import java.util.Arrays;
 
 /**
- * Collects the units a query returns, in the order the query found them. The caller creates one list with a capacity and passes it to every
- * query, which clears it first; a query allocates nothing. Units beyond the capacity are not collected. A caller whose list holds every unit of a
- * growable pool raises the capacity when the pool grows ({@link #ensureCapacity}).
+ * Collects the units a query returns, in the order the query found them. A query clears the list first and allocates nothing; units beyond the
+ * capacity are not collected ({@link #ensureCapacity}).
  */
 public final class UnitList {
-    // Only the slots below the size hold collected units; the others are null until a query first fills them.
+    // Only the entries below the size hold collected units.
     private @Nullable Unit @NotNull [] units;
 
     private int size;
@@ -79,7 +78,7 @@ public final class UnitList {
 
 
     /**
-     * Raises the capacity to at least a number of units, keeping the collected units; a list of that capacity or more is left as it is.
+     * Raises the capacity to at least a number of units, keeping the collected units.
      *
      * @param capacity the smallest capacity afterwards
      */

@@ -5,16 +5,16 @@ import org.jetbrains.annotations.NotNull;
 import java.util.List;
 
 /**
- * Identifies one value that {@link org.fogofwarlabs.sc4j.engine.rules.modifier.StatModifier}s change: the effective value a system computes from a
- * table value for a subject, such as the armor of a unit type or the damage of a weapon type. The subject kind names the kind of the types the
- * stat is computed for; a modifier of the stat receives the subject in its query ({@link org.fogofwarlabs.sc4j.engine.rules.modifier.StatQuery}).
- * Every content registers the engine stats first, in the order of {@link #getEngineStats()}; a mod registers its own stats after them, in code.
+ * Identifies one value that {@link org.fogofwarlabs.sc4j.engine.rules.modifier.StatModifier}s change, such as the armor of a unit type or
+ * the damage of a weapon type. The subject kind is the kind of the types the stat is computed for
+ * ({@link org.fogofwarlabs.sc4j.engine.rules.modifier.StatQuery}). Every content registers the engine stats first, in the order of
+ * {@link #getEngineStats()}, and the stats of a mod after them.
  *
  * @param <S> the subject identity type
  */
 public final class Stat<S extends ContentType> extends ContentType {
     /**
-     * The kind of the stats; data files cannot declare stats, since a stat names the kind of its subject.
+     * The kind of the stats; data files cannot declare stats.
      */
     public static final @NotNull ContentKind<Stat<?>> KIND = new ContentKind<>("stats");
 

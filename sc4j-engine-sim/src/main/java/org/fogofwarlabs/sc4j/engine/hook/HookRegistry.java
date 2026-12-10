@@ -10,10 +10,47 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Lists the hook factories of a game definition in registration order. Unlike a system, a hook never replaces another:
- * every registration adds one hook to its point, except at a point of {@link HookComposition#AT_MOST_ONE}.
+ * Lists the hook factories of a game definition in registration order. A hook never replaces another: every registration adds one hook
+ * to its point, except at a point of {@link HookComposition#AT_MOST_ONE}.
  */
 public final class HookRegistry {
+    /**
+     * Gives a system of the game as a hook. The game attaches and closes the system as a system, never as a hook.
+     */
+    private static final class SystemHookFactory<H> implements HookFactory<H> {
+        private final @NotNull HookPoint<H> point;
+        private final @NotNull SystemKey<?> key;
+
+        /**
+         * Creates a {@link SystemHookFactory} instance.
+         *
+         * @param point the point
+         * @param key   the key of the system that is the hook
+         */
+        SystemHookFactory(@NotNull HookPoint<H> point, @NotNull SystemKey<?> key) {
+            this.point = point;
+            this.key   = key;
+        }
+
+        /**
+         * Creates the hook of a game.
+         *
+         * @param context the setup and the created, not yet attached systems of the game
+         * @return the created hook
+         * @throws IllegalStateException if the system of the key does not implement the point's interface
+         */
+        @Override
+        public @NotNull H create(@NotNull SystemContext context) {
+            GameSystem system = context.require(this.key);
+
+            if (!this.point.getType().isInstance(system)) {
+                throw Exceptions.newIllegalStateException("The system {0} is no hook of {1}.", this.key, this.point);
+            }
+
+            return this.point.getType().cast(system);
+        }
+    }
+
     private final @NotNull List<@NotNull HookPoint<?>> points;
     private final @NotNull List<@NotNull HookFactory<?>> factories;
 
@@ -62,7 +99,7 @@ public final class HookRegistry {
 
 
     /**
-     * Registers the factory of one hook: appends it after the hooks already registered, at any point.
+     * Registers the factory of one hook after the hooks already registered.
      *
      * @param <H>     the hook interface
      * @param point   the point
@@ -79,8 +116,8 @@ public final class HookRegistry {
     }
 
     /**
-     * Registers a system of the game as one hook: appends the system of a key, which must implement the point's interface, after the hooks
-     * already registered at any point. The system is looked up and checked when a game is created.
+     * Registers the system of a key as one hook after the hooks already registered. The system must implement the point's interface; it is
+     * looked up and checked when a game is created.
      *
      * @param <H>   the hook interface
      * @param point the point
@@ -92,7 +129,7 @@ public final class HookRegistry {
     }
 
     /**
-     * Creates every registered hook for a new game, in registration order. The hooks are not attached yet.
+     * Creates every registered hook of a game in registration order, without attaching them.
      *
      * @param context the setup of the game and its created systems
      * @return the created hooks
@@ -115,35 +152,5 @@ public final class HookRegistry {
         }
 
         return new HookTable(createdPoints, hooks, owned);
-    }
-
-    /**
-     * Gives a system of the game as a hook. The game attaches and closes the system as a system, never as a hook.
-     */
-    private static final class SystemHookFactory<H> implements HookFactory<H> {
-        private final @NotNull HookPoint<H> point;
-        private final @NotNull SystemKey<?> key;
-
-        /**
-         * Creates a {@link SystemHookFactory} instance.
-         *
-         * @param point the point
-         * @param key   the key of the system that is the hook
-         */
-        SystemHookFactory(@NotNull HookPoint<H> point, @NotNull SystemKey<?> key) {
-            this.point = point;
-            this.key   = key;
-        }
-
-        @Override
-        public @NotNull H create(@NotNull SystemContext context) {
-            GameSystem system = context.require(this.key);
-
-            if (!this.point.getType().isInstance(system)) {
-                throw Exceptions.newIllegalStateException("The system {0} is no hook of {1}.", this.key, this.point);
-            }
-
-            return this.point.getType().cast(system);
-        }
     }
 }

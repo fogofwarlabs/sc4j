@@ -14,8 +14,7 @@ import java.util.List;
 
 /**
  * Declares the engine properties of the upgrade types ({@link UpgradeType#KIND}), which every content registers in the order of
- * {@link #getProperties()}. A data file names each property by its name; a mod adds its own properties to the kind through the content registry.
- * What a level of an upgrade changes is a stat modifier, not a property of the upgrade.
+ * {@link #getProperties()}. The effect of a level is a stat modifier, not a property.
  */
 public final class UpgradeProperties {
     /**

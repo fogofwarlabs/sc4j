@@ -26,24 +26,15 @@ import java.util.List;
  * Holds the per-game values of a list of properties of one content kind: one column per stored property, in registration order, each with
  * a fixed number of rows. The type table has one row per type; the player table one row per player and type.
  * <p>
- * Write rules (determinism contract):
- * <ul>
- *     <li>Only the simulation writes: tick phases, systems, commands, triggers and the loading of map settings or a saved game before the first
- *     tick. A write takes effect for every later read; there is no notification and no undo.</li>
- *     <li>A write never changes the rows or the columns; a value is any {@code int} (or {@code boolean}, or immutable value object of a
- *     {@link ValueProperty}) the column holds, and the engine does not validate it. A mod that needs narrower values (its own storage widths)
- *     clamps or wraps them before it writes.</li>
- *     <li>The state hash mixes one {@code 64}-bit digest of the table: the hash of every column in registration order, each value in index
- *     order. The digest is recomputed only after a write: every write to a column counts one ({@link Column#getWriteCount()}), and an unchanged
- *     count reuses the last digest. A table without rows or columns mixes nothing.</li>
- *     <li>The state snapshot holds the row count, the column count and every column whole, in the order of the hash.</li>
- * </ul>
+ * Only the simulation writes the values. A write never changes the rows or the columns, and the engine does not validate the values.
  * <p>
- * The values are reached in one of two forms. The typed accessors of the subclasses name the type (and the player) and find the column of
- * the property through the property's index ({@link TypeProperty#getIndex}) in an array, without a search; they are for code that reads a few
- * values. A system that reads values every tick resolves the column of each property once, when it is attached ({@code getColumn}), and reads
- * it by index: a row of a type is its index ({@link #indexOf}); a property of width {@code n} ({@link TypeProperty#getWidth}) holds {@code n}
- * values per row, row-major.
+ * The state hash mixes one {@code 64}-bit digest of the table: every column in registration order, each value in index order. The digest is
+ * recomputed only after a write ({@link Column#getWriteCount()}). A table without rows or columns mixes nothing. The state snapshot holds the
+ * row count, the column count and every column whole, in the order of the hash.
+ * <p>
+ * The typed accessors of the subclasses take the type (and the player). The column accessors ({@code getColumn}) give the column of a
+ * property to read by index: the row of a type is its index ({@link #indexOf}); a property of width {@code n} ({@link TypeProperty#getWidth})
+ * holds {@code n} values per row, row-major.
  *
  * @param <T> the identity type
  */
@@ -270,8 +261,9 @@ public abstract sealed class PropertyTable<T extends ContentType> implements Sta
 
 
     /**
-     * Mixes this table into the hash: its digest, recomputed from every column if the table was written since the last digest, as the class
-     * description says. Allocates nothing.
+     * Mixes this part of the simulation state into the hash.
+     * <p>
+     * Mixes the digest of this table, recomputed if the table was written since the last digest. Allocates nothing.
      *
      * @param hash the hash being computed
      */
@@ -299,7 +291,7 @@ public abstract sealed class PropertyTable<T extends ContentType> implements Sta
     }
 
     /**
-     * Writes this table: the row count, the column count, then every column whole.
+     * Writes this part of the simulation state: the row count, the column count, then every column whole.
      *
      * @param writer the writer of the snapshot
      */
@@ -314,7 +306,7 @@ public abstract sealed class PropertyTable<T extends ContentType> implements Sta
     }
 
     /**
-     * Reads this table back, replacing the current values; the next state hash recomputes the digest.
+     * Reads this part of the simulation state back, replacing the current values. The next state hash recomputes the digest.
      *
      * @param reader the reader of the snapshot
      * @throws IOException if the snapshot ends early or holds other rows or columns

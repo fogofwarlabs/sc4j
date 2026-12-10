@@ -16,10 +16,8 @@ import java.util.List;
 
 /**
  * Holds how the players of a game treat each other: the relation of each player to each other player ({@link PlayerRelation}) and whether a
- * player shares its vision with another. Relations are directed: a player may treat another as an ally while the other treats it as an enemy.
- * A player is always its own ally and always shares its vision with itself. The game owns one instance, created with every pair neutral and
- * without shared vision, then set from the teams of the setup ({@link Game#create}); triggers, commands and the mod's rules change it during the
- * game. Combat, visibility, triggers and computer players read it; no system keeps a copy.
+ * player shares its vision with another. Relations are directed. A player is always its own ally and always shares its vision with itself.
+ * {@link Game#create} sets the relations from the teams of the setup; rules may change them during the game.
  * <p>
  * Determinism contract: the queries read the state only and allocate nothing; the sets of {@link #getAllies}, {@link #getEnemies} and
  * {@link #getVisionRecipients} are kept per player and replaced only when a change touches them. The relations and the shared vision of every
@@ -46,8 +44,7 @@ public final class PlayerRelations implements StateHashContributor, SnapshotCont
     private final @NotNull PlayerSet @NotNull [] visionRecipients;
 
     /**
-     * Creates a {@link PlayerRelations} instance for the players of a game: every pair of players neutral and without shared vision. The game
-     * creates its relations when it is created.
+     * Creates a {@link PlayerRelations} instance for the players of a game, with every pair of players neutral and without shared vision.
      *
      * @param players the players of the game, in slot index order
      * @throws IllegalArgumentException if a player's slot index is not its position in the list
@@ -284,7 +281,7 @@ public final class PlayerRelations implements StateHashContributor, SnapshotCont
     }
 
     /**
-     * Replaces the ally and enemy sets of a player if its relations no longer match them.
+     * Replaces the ally and enemy sets of a player if they differ from the player's relations.
      */
     private void refreshRelations(int index) {
         if (!this.matches(this.allies[index], this.relations, index, PlayerRelation.ALLY.ordinal())) {
@@ -297,7 +294,7 @@ public final class PlayerRelations implements StateHashContributor, SnapshotCont
     }
 
     /**
-     * Replaces the vision recipient set of a player if its shared vision no longer matches it.
+     * Replaces the vision recipient set of a player if it differs from the player's shared vision.
      */
     private void refreshVision(int index) {
         if (!this.matches(this.visionRecipients[index], this.vision, index, SHARED)) {

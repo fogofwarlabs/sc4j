@@ -8,16 +8,13 @@ import java.util.List;
 import java.util.function.Function;
 
 /**
- * Tracks the participants a lockstep session waits for at its all-turns barrier; the engine standard {@link WaitingState}. The transport that
- * owns the state updates it at every receive that misses a turn, with the time of its clock in milliseconds, and drops the participants that
- * are due ({@link #takeDueDrops()}).
+ * Tracks the participants a lockstep session waits for at its all-turns barrier; the engine standard {@link WaitingState}. The owning
+ * transport updates it at every receive that misses a turn, with its clock time in milliseconds, and drops the due participants
+ * ({@link #takeDueDrops()}).
  * <p>
- * The {@link WaitingTimes} decide the times of each participant by its current connection state. They count from the time it was first
- * awaited. While the {@link WaitPolicy} holds the countdowns, the time since the previous update does not count. A person's drop request does
- * not depend on the policy ({@link #requestDrop}).
- * <p>
- * The connection state of each participant comes from the transport ({@link #WaitingPeers(WaitingTimes, Function)}); without one every
- * participant is {@link ConnectionState#CONNECTED}.
+ * The {@link WaitingTimes} give the times of each participant by its current connection state, counted from the time it was first awaited.
+ * While the {@link WaitPolicy} holds the countdowns, the time since the previous update does not count. A person's drop request
+ * ({@link #requestDrop}) does not depend on the policy.
  */
 public final class WaitingPeers implements WaitingState {
     /**
@@ -60,7 +57,7 @@ public final class WaitingPeers implements WaitingState {
      * Creates a {@link WaitingPeers} instance that awaits nobody.
      *
      * @param times       the times of the wait
-     * @param connections the state of the connection to each participant, as the transport's network tells it
+     * @param connections the state of the connection to each participant
      */
     public WaitingPeers(@NotNull WaitingTimes times, @NotNull Function<@NotNull LockstepPeer, @NotNull ConnectionState> connections) {
         this.times       = times;
@@ -118,8 +115,7 @@ public final class WaitingPeers implements WaitingState {
     }
 
     /**
-     * Returns the time from the latest update until a person may drop a participant: until its drop request time by its connection state,
-     * without the time its countdown held.
+     * Returns the time from the latest update until a person may drop a participant, without the time its countdown held.
      *
      * @param peer an awaited participant
      * @return the time in milliseconds, {@code 0} while a person may drop it, or {@link #NO_COUNTDOWN} while it is not overdue
@@ -136,8 +132,7 @@ public final class WaitingPeers implements WaitingState {
     }
 
     /**
-     * Returns the time from the latest update until a participant is dropped by itself: until its drop time by its connection state, without
-     * the time its countdown held.
+     * Returns the time from the latest update until a participant is dropped automatically, without the time its countdown held.
      *
      * @param peer an awaited participant
      * @return the time in milliseconds, {@code 0} or more, or {@link #NO_COUNTDOWN} while it is not overdue or its drop time is
@@ -184,8 +179,8 @@ public final class WaitingPeers implements WaitingState {
 
 
     /**
-     * Updates the awaited participants after a receive that missed a turn: a participant awaited before keeps its start, a new one starts
-     * now, and one no longer missing is no longer awaited.
+     * Updates the awaited participants after a receive that missed a turn; a newly awaited participant starts now
+     * ({@link #update(List, long, long)}).
      *
      * @param awaited the participants the receive missed
      * @param now     the time of the transport's clock
@@ -195,10 +190,9 @@ public final class WaitingPeers implements WaitingState {
     }
 
     /**
-     * Updates the awaited participants after a receive that missed a turn, for a transport that counts the wait of its barrier from an
-     * earlier time (for example its last receive that took every turn): a participant awaited before keeps its start, a new one starts at
-     * the wait's start, and one no longer missing is no longer awaited. While a participant is overdue the state asks its policy whether the
-     * countdown holds; a held countdown does not count the time since the previous update.
+     * Updates the awaited participants after a receive that missed a turn: a participant awaited before keeps its start, a new one starts at
+     * {@code waitStart}, and one no longer missing is no longer awaited. While a participant is overdue, the policy decides whether the time
+     * since the previous update counts.
      *
      * @param awaited   the participants the receive missed
      * @param waitStart the time of the transport's clock from which a newly awaited participant counts, at most {@code now}
@@ -236,7 +230,7 @@ public final class WaitingPeers implements WaitingState {
     }
 
     /**
-     * Requests the drop of an overdue participant on a person's request; the transport drops it at its next receive.
+     * Requests the drop of an overdue participant; the transport drops it at its next receive.
      *
      * @param peer the participant
      * @return {@code true} if the participant will be dropped, {@code false} if a person may not drop it now ({@link #canRequestDrop})
@@ -255,8 +249,8 @@ public final class WaitingPeers implements WaitingState {
     }
 
     /**
-     * Takes the participants that are due to be dropped at the latest update: awaited for the drop time of their connection state without the
-     * time their countdown held, or overdue with a requested drop. They are no longer awaited afterwards.
+     * Takes the participants due to be dropped at the latest update: those whose counted wait reached their drop time, and those with a
+     * requested drop. They are no longer awaited afterwards.
      *
      * @return the participants to drop, in the order they were first awaited
      */

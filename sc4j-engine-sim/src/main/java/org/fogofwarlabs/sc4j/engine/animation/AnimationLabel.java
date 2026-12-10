@@ -4,8 +4,8 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Names a position of an {@link AnimationProgram}, such as the start of an animation or of a shared block. Labels are
- * resolved when the program is created; instructions hold positions, and the labels remain for tools and diagnostics.
+ * Names a position of an {@link AnimationProgram}, such as the start of an animation or of a shared block. Instructions hold positions; labels
+ * serve tools and diagnostics.
  */
 public final class AnimationLabel {
     private final @NotNull String name;

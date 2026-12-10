@@ -5,12 +5,12 @@ import org.fogofwarlabs.sc4j.engine.session.SessionRules;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Chooses the input delay and the mode of the local machine in a tick-stamped network game from what its session measured: the default is
- * {@link AdaptiveDelayPolicy}. The session takes the initial choice before the first tick and asks the policy again at every new tick; it clamps
- * the delay to the rules' maximum and replaces a mode the rules do not allow by an allowed one ({@link InputMode}).
+ * Chooses the input delay and the mode of the local machine in a tick-stamped network game from what its session measured. The session asks
+ * before the first tick and at every new tick, clamps the delay to the rules' maximum and replaces a mode the rules do not allow
+ * ({@link InputMode}).
  * <p>
- * Determinism contract: the choice only decides at which tick a local command runs and whether this machine waits or predicts; every
- * machine runs the confirmed inputs the same way whatever each one chose.
+ * Determinism contract: the choice decides only at which tick a local command runs and whether this machine waits or predicts; the confirmed
+ * game does not depend on it.
  */
 public interface DelayPolicy {
     /**

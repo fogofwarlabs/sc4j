@@ -7,8 +7,7 @@ import org.jetbrains.annotations.NotNull;
 import java.io.IOException;
 
 /**
- * Resolves the content ids a property value names in a data file: the reader of a pack or a map, which knows the namespace of bare ids and
- * the types declared so far.
+ * Resolves the content ids a property value names in a data file.
  */
 public interface PropertyReadContext {
     /**

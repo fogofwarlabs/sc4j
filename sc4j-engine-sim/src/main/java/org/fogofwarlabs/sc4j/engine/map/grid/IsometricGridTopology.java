@@ -5,18 +5,15 @@ import org.fogofwarlabs.sc4j.engine.math.IntegerMathUtils;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Lays diamond cells over the world plane: an isometric map whose cells are diamonds of one width and height in world units (for example
- * {@code 64} by {@code 32}), so that the client can show the world plane as it is. The columns run down to the right and the rows down to the
- * left: cell {@code (0, 0)} is the top corner of the map, cell {@code (columnCount - 1, 0)} its right corner, cell {@code (0, rowCount - 1)} its
- * left corner. The map is a diamond itself; its world bounds are {@code (columnCount + rowCount) * cellWidth / 2} wide and
- * {@code (columnCount + rowCount) * cellHeight / 2} high, and the positions of the bounds outside the diamond lie in no cell of the grid.
+ * Lays diamond cells of one width and height in world units over the world plane. Columns run down to the right and rows down to the left:
+ * cell {@code (0, 0)} is the top corner of the map, {@code (columnCount - 1, 0)} its right corner and {@code (0, rowCount - 1)} its left corner.
+ * The world bounds are {@code (columnCount + rowCount) * cellWidth / 2} wide and {@code (columnCount + rowCount) * cellHeight / 2} high;
+ * positions of the bounds outside the map diamond lie in no cell.
  * <p>
  * The centre of cell {@code (column, row)} lies at x {@code rowCount * cellWidth / 2 + (column - row) * cellWidth / 2} and y
  * {@code (column + row + 1) * cellHeight / 2}. A position on the edge between two cells belongs to the cell with the higher column or row.
- * Every cell has eight neighbours, clockwise from the one up-right: the cells that share an edge (up-right, down-right, down-left, up-left)
- * and those that share a corner (right, down, left, up) in turn. Ring {@code d} around a cell holds the cells whose column and row differ by at
- * most {@code d}, one of them by exactly {@code d}, in the order of {@link SquareGridTopology}'s rings over the columns and rows. The corners of a
- * cell go clockwise from the top.
+ * Neighbours go clockwise from the one up-right; rings follow the column and row order of {@link SquareGridTopology}. Corners go clockwise
+ * from the top.
  */
 public final class IsometricGridTopology implements GridTopology {
     private static final int HALF_DIVISOR = 2;
@@ -31,6 +28,7 @@ public final class IsometricGridTopology implements GridTopology {
             throw Exceptions.newIndexOutOfBoundsException("A diamond cell has no corner {0}", corner);
         }
     }
+
 
     private final int cellWidth;
     private final int cellHeight;
@@ -119,8 +117,8 @@ public final class IsometricGridTopology implements GridTopology {
 
 
     /**
-     * Creates the grid of the diamonds that divide every cell of this grid into equal diamonds, over the same world plane: cell
-     * {@code (column, row)} of the created grid lies in cell {@code (column / divisions, row / divisions)} of this one.
+     * Creates the grid that divides every cell of this grid into equal diamonds over the same world plane: cell {@code (column, row)} of the
+     * created grid lies in cell {@code (column / divisions, row / divisions)} of this one.
      *
      * @param divisions the number of cells of the created grid along each edge of a cell of this one
      * @return the created {@link IsometricGridTopology} instance
@@ -281,12 +279,9 @@ public final class IsometricGridTopology implements GridTopology {
     }
 
     /**
-     * Counts the rings around a cell that hold every cell whose centre lies within a world distance of the cell's centre: a search that walks
-     * that many rings outward meets every cell within the distance.
+     * Counts the rings around a cell that hold every cell whose centre lies within a world distance of the cell's centre.
      * <p>
-     * The centres of ring {@code d} lie on a diamond whose corners are {@code d} cell widths and {@code d} cell heights from the centre; its sides
-     * lie {@code d * cellWidth * cellHeight / sqrt(cellWidth^2 + cellHeight^2)} from the centre, so the count is the distance divided by that
-     * spacing, rounded up.
+     * The count is the distance divided by the ring spacing {@code cellWidth * cellHeight / sqrt(cellWidth^2 + cellHeight^2)}, rounded up.
      *
      * @param worldDistance the distance in world units, at least {@code 0}
      * @return the number of rings beyond the cell itself
@@ -357,10 +352,9 @@ public final class IsometricGridTopology implements GridTopology {
     }
 
     /**
-     * Checks whether a cell overlaps a world rectangle: whether a world position of the rectangle lies in the cell or on its edge.
+     * Checks whether a cell overlaps a world rectangle, edges included.
      * <p>
-     * The diamond and the rectangle overlap when the point of the rectangle nearest to the cell's centre, measured along each axis apart, lies in
-     * the diamond or on its edge.
+     * The cell overlaps when the point of the rectangle nearest to its centre lies in the diamond or on its edge.
      *
      * @param column the column
      * @param row    the row

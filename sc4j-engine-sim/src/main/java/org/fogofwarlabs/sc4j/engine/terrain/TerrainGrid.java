@@ -10,21 +10,14 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Holds the terrain of a map as layers over two grids of the same world plane: the tile grid, the map's topology, whose cells take buildings,
- * and the finer walk grid, whose cells units stand on. Every layer has a key ({@link TerrainLayerKey}). The engine layers are the buildability of
- * every tile ({@link #getBuildability()}), the elevation of every walk cell ({@link #getElevations()}, {@code 0} for the lowest ground; a higher
- * level hides the lower ones from sight), the tile every tile cell shows ({@link TerrainLayerKey#TILE}) and, for every movement layer the map names,
- * the passability of every walk cell for the units of that layer ({@link #findPassability}): ground units pass over land, naval units over water.
- * A game's own layers ({@link #addLayer}) follow, such as ground a map starts with that spreads under buildings. A movement layer the terrain
- * has no passability for passes no walk cell; a movement layer without pathing ({@code MovementLayerProperties.PATHING}), such as the air,
- * ignores the terrain.
+ * Holds the terrain of a map as layers ({@link TerrainLayerKey}) over two grids of the same world plane: the tile grid, the map's topology,
+ * whose cells take buildings, and the finer walk grid, whose cells units stand on. The engine layers are the buildability of every tile
+ * ({@link #getBuildability()}), the elevation of every walk cell ({@link #getElevations()}, {@code 0} for the lowest ground), the tile code of
+ * every tile ({@link TerrainLayerKey#TILE}) and the passability of every walk cell per movement layer ({@link #findPassability}). A game's own
+ * layers follow ({@link #addLayer}). A movement layer without passability passes no walk cell.
  * <p>
- * A new terrain passes no cell, takes no building and is at elevation {@code 0} everywhere until the map loader fills it. The systems find a cell
- * through the grids ({@link #getTileGrid()}, {@link #getWalkGrid()}), so the cell layout is stated in one place.
- * <p>
- * A loaded map is shared by every game of it, so its terrain is sealed when the map is built ({@link #seal()},
- * {@link org.fogofwarlabs.sc4j.engine.map.MapModel.Builder#build()}): every later set fails. A game that changes its terrain while it runs changes
- * its own copy ({@link GameTerrain}, {@link org.fogofwarlabs.sc4j.engine.game.Game#getTerrain()}).
+ * A new terrain passes no cell, takes no building and is at elevation {@code 0} everywhere. The terrain is sealed when its map is built
+ * ({@link #seal()}, {@link org.fogofwarlabs.sc4j.engine.map.MapModel.Builder#build()}); a game changes its own copy ({@link GameTerrain}).
  * <p>
  * Determinism contract: the queries change nothing and allocate nothing. A cell outside the map passes nothing, takes no building and is at
  * elevation {@code 0}.
@@ -111,7 +104,7 @@ public final class TerrainGrid {
     }
 
     /**
-     * @return the keys of every layer in the order they were added: the buildability, the elevations, the tiles, then the passabilities and the game's layers in the order they were first set or added
+     * @return the keys of every layer in the order they were added: buildability, elevations, tiles, then passabilities and game layers
      */
     public @NotNull List<@NotNull TerrainLayerKey> getLayerKeys() {
         return List.copyOf(this.layerKeys);
@@ -138,7 +131,7 @@ public final class TerrainGrid {
     }
 
     /**
-     * Adds a layer of a game's own, {@code 0} in every cell until the map loader sets its cells; adding a layer the terrain has returns it.
+     * Adds a layer of a game's own, {@code 0} in every cell; adding a layer the terrain has returns it.
      *
      * @param key the layer key
      * @return the layer of the key
@@ -180,7 +173,7 @@ public final class TerrainGrid {
      * Finds the passability of a movement layer.
      *
      * @param layer the movement layer
-     * @return the layer over the walk cells that is {@code 1} where the units of the movement layer pass, or {@code null} if the terrain has no passability for it and they pass nowhere
+     * @return the layer over the walk cells that is {@code 1} where the units of the movement layer pass, or {@code null} if the terrain has none
      */
     public @Nullable TerrainLayer findPassability(@NotNull MovementLayer layer) {
         TerrainLayerKey key = this.findPassabilityKey(layer);
@@ -281,7 +274,7 @@ public final class TerrainGrid {
     }
 
     /**
-     * Seals the terrain and its layers once the map is loaded: every later set fails. Sealing again has no effect.
+     * Seals the terrain and its layers; every later set fails. Sealing again has no effect.
      */
     public void seal() {
         this.sealed = true;

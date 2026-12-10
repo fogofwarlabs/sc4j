@@ -12,9 +12,8 @@ import org.fogofwarlabs.sc4j.engine.trigger.*;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Gives units to another player: the units a filter names, in pool order, at most a number of them ({@link RemoveUnitsAction#ALL_UNITS} for
- * all), each through the unit lifecycle ({@link UnitLifecycle#transfer}). It does nothing when a player selector names no player of the game, and
- * always finishes.
+ * Gives the units a filter names to another player, in pool order, up to a limit ({@link UnitLifecycle#transfer}). It does nothing when a
+ * player selector names no player of the game, and always finishes.
  */
 public final class GiveUnitsAction implements TriggerAction {
     private final @NotNull TriggerUnitFilter units;
@@ -59,7 +58,7 @@ public final class GiveUnitsAction implements TriggerAction {
     /**
      * Runs the action for the player whose triggers run.
      * <p>
-     * Gives the units as the class description says.
+     * Transfers the units the filter names to the target player, up to the limit.
      *
      * @param context the context of the evaluation
      * @param trigger the running trigger

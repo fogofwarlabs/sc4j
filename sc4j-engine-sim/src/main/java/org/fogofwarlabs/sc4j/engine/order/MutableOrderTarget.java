@@ -6,9 +6,8 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Holds an {@link OrderTarget} whose values change: the reusable form a behavior, a system or a computer player keeps for the orders it gives in a
- * hot path. It is refilled before each order; the order system copies what it keeps, so the same instance serves the next order. Aiming the target
- * drops its operand; an operand is set after the aim ({@link #setOperand}).
+ * Holds an {@link OrderTarget} whose values change, for reuse in hot paths. The order system copies what it keeps, so one instance serves every
+ * order. Aiming the target drops its operand; an operand is set after the aim ({@link #setOperand}).
  */
 public final class MutableOrderTarget extends OrderTarget {
     /**

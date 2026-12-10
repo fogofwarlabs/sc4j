@@ -11,8 +11,8 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Researches nothing: the {@link ResearchSystem} of a game without research, which the game definition registers when the mod registers none. No
- * producer researches, and every research is {@link ActionVerdict#UNSUPPORTED}. It keeps no state, and its phase does nothing.
+ * Implements {@link ResearchSystem} for a game without research: no producer researches and every research is
+ * {@link ActionVerdict#UNSUPPORTED}. Keeps no state; its phase does nothing.
  */
 public final class NoResearch implements ResearchSystem, TickPhase {
     /**
@@ -66,7 +66,7 @@ public final class NoResearch implements ResearchSystem, TickPhase {
     }
 
     /**
-     * Returns the ticks a producer's research takes in all, so that its progress is the share of this time that has passed.
+     * Returns the total ticks of a producer's research.
      *
      * @param producer the producing unit
      * @return {@code 0}: no producer researches
@@ -103,7 +103,7 @@ public final class NoResearch implements ResearchSystem, TickPhase {
     /**
      * Resolves what this system uses from the game. Called once, after every system exists.
      * <p>
-     * The system without research uses nothing.
+     * Uses nothing.
      *
      * @param game the game
      */
@@ -112,8 +112,7 @@ public final class NoResearch implements ResearchSystem, TickPhase {
     }
 
     /**
-     * Checks whether a producer may start researching a tech now, by the rules {@link #startResearch} applies. The owner of the producer is the
-     * player the check is for.
+     * Checks whether a producer may start researching a tech for its owner, by the rules {@link #startResearch} applies.
      *
      * @param producer the producing unit
      * @param tech     the tech
@@ -125,8 +124,7 @@ public final class NoResearch implements ResearchSystem, TickPhase {
     }
 
     /**
-     * Checks whether a producer may start the next level of an upgrade now, by the rules {@link #startUpgrade} applies. The owner of the producer
-     * is the player the check is for.
+     * Checks whether a producer may start the next level of an upgrade for its owner, by the rules {@link #startUpgrade} applies.
      *
      * @param producer the producing unit
      * @param upgrade  the upgrade
@@ -175,7 +173,7 @@ public final class NoResearch implements ResearchSystem, TickPhase {
     /**
      * Runs this phase of the current tick.
      * <p>
-     * No research advances.
+     * Does nothing.
      *
      * @param game the game
      */

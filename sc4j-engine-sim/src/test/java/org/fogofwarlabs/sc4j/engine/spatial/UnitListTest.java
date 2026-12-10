@@ -5,7 +5,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
- * Tests the unit list of the spatial queries: only the positions below the size hold collected units, whatever the slots past it hold.
+ * Tests that a {@link UnitList} returns only the units below its size.
  */
 final class UnitListTest {
     private static final int CAPACITY = 3;

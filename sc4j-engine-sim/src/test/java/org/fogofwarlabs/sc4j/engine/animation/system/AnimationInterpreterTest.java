@@ -19,9 +19,8 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 
 /**
- * Tests a game's own interpreter on the engine visual columns: a small interpreter of a byte script addressed by byte offset runs in place of
- * the engine runner, with raw program and kind values, a call stack of byte offsets that its starts keep, a visual type change that keeps the
- * animation and columns that keep their values when a slot is allocated again.
+ * Tests a game's own interpreter of a byte script on the engine visual columns, with raw values, a kept call stack, a visual type change that
+ * keeps the animation and columns kept on allocation.
  */
 final class AnimationInterpreterTest {
     private static final int SHOW = 1;

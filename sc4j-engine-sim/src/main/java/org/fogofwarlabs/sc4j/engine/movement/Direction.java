@@ -3,8 +3,8 @@ package org.fogofwarlabs.sc4j.engine.movement;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Holds one direction of a {@link DirectionResolution}: a step of a full turn, clockwise from up. The resolution creates each direction once,
- * so directions of one resolution compare by identity.
+ * Holds one direction of a {@link DirectionResolution}: a step of a full turn, clockwise from up. Directions of one resolution are unique and
+ * compare by identity.
  */
 public final class Direction {
     /**

@@ -10,8 +10,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Tests the recently hosted maps: a hosted map goes first, a hosted map again moves first, the oldest give way beyond the most kept, the
- * list is read back from its file, and a map's text must be one line.
+ * Tests that {@link RecentMaps} keeps the hosted maps newest first in its file.
  */
 final class RecentMapsTest {
     @Test

@@ -8,10 +8,9 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Balances the speed of a tick-stamped session against the other participants from their reported timing ({@link PeerTiming}): a machine that
- * runs ahead of the slowest other participant by {@value #THRESHOLD} tick or more holds a tick, at most every {@value #SPACING} ticks, so the
- * others' inputs do not arrive late all the time. The advantage is the balanced estimate of both sides' reports. Without timing the session
- * never holds and knows no round trip time.
+ * Balances the speed of a tick-stamped session against the other participants from their reported timing ({@link PeerTiming}). A machine
+ * that runs ahead of the slowest other participant by {@value #THRESHOLD} tick or more holds a tick, at most every {@value #SPACING} ticks. The
+ * advantage is half the difference of both sides' reports. Without timing the session never holds and knows no round trip time.
  */
 final class TimeSync {
     /**
@@ -36,7 +35,7 @@ final class TimeSync {
      * Creates a {@link TimeSync} instance that held no tick.
      *
      * @param roster     the participants of the session
-     * @param departures the departures of the session, whose participants no longer count
+     * @param departures the departures of the session, whose participants are skipped
      * @param timing     the transport's timing of the other participants, or {@code null} for none
      */
     TimeSync(@NotNull SessionRoster roster, @NotNull DepartureLog departures, @Nullable PeerTiming timing) {
@@ -51,7 +50,7 @@ final class TimeSync {
     }
 
     /**
-     * @return the ticks this machine ran ahead of the slowest other participant at the latest test, {@code 0} or less when it does not run ahead
+     * @return the ticks this machine ran ahead of the slowest other participant at the latest test, {@code 0} or less if it does not run ahead
      */
     int getTickAdvantage() {
         return this.tickAdvantage;

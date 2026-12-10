@@ -8,9 +8,8 @@ import org.fogofwarlabs.sc4j.engine.math.MutablePoint;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Lets units pass through each other: the {@link CollisionSystem} of a game without collision, which the game definition registers when the mod
- * registers none. No unit blocks another, a new unit stands exactly where it is put down, and no unit is pushed, so making one immovable changes
- * nothing. It keeps no state, and its phase does nothing.
+ * Lets units pass through each other: the {@link CollisionSystem} the game definition registers when the mod registers none. No unit blocks
+ * another, a new unit stands exactly where it is put down, and no unit is pushed. It keeps no state, and its phase does nothing.
  */
 public final class NoCollision implements CollisionSystem, TickPhase {
     /**
@@ -22,7 +21,7 @@ public final class NoCollision implements CollisionSystem, TickPhase {
     /**
      * Resolves what this system uses from the game. Called once, after every system exists.
      * <p>
-     * The system without collision uses nothing.
+     * Uses nothing.
      *
      * @param game the game
      */
@@ -43,11 +42,11 @@ public final class NoCollision implements CollisionSystem, TickPhase {
     }
 
     /**
-     * Finds a free position for a unit near a position, within the search area of the implementation: the requested position itself if the unit can
-     * stand there, else the nearest free one the search meets. The unit lifecycle asks it for a new unit ({@link UnitPlacement}), before the unit is
-     * in the spatial index.
+     * Finds a free position for a unit near a position, within the implementation's search area: the requested position if the unit can stand
+     * there, else the nearest free one found. The unit lifecycle calls it for a new unit ({@link UnitPlacement}) before the unit is in the spatial
+     * index.
      * <p>
-     * Without collision a unit can stand anywhere: the requested position is the free position.
+     * The requested position is the free position.
      *
      * @param unit     the unit to put down
      * @param x        the x coordinate to search around
@@ -65,7 +64,7 @@ public final class NoCollision implements CollisionSystem, TickPhase {
     /**
      * Makes a unit immovable for other units: pushing does not move it until it moves again by itself.
      * <p>
-     * Without collision no unit is pushed, so nothing changes.
+     * Does nothing.
      *
      * @param unit the unit
      */
@@ -76,7 +75,7 @@ public final class NoCollision implements CollisionSystem, TickPhase {
     /**
      * Runs this phase of the current tick.
      * <p>
-     * The system without collision has no overlaps to resolve.
+     * Does nothing.
      *
      * @param game the game
      */

@@ -3,10 +3,9 @@ package org.fogofwarlabs.sc4j.engine.map.grid;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Holds the columns and rows of a grid around a world rectangle: the smallest and largest column and row of the cells that hold the rectangle's
- * four corners, limited to the grid. Every cell of the grid that overlaps the rectangle lies in the range, whatever the cell shape; for square
- * cells the range is exactly those cells, for other shapes {@link GridTopology#overlaps} tells the cells of the range that overlap it. A caller
- * keeps one range and sets it per query ({@link #set}), so the range allocates nothing.
+ * Holds the column and row bounds of the cells that hold the four corners of a world rectangle, limited to the grid. Every cell that overlaps
+ * the rectangle lies in the range; for square cells the range holds exactly those cells, for other shapes {@link GridTopology#overlaps}
+ * filters them. A range is reused per query ({@link #set}) and allocates nothing.
  * {@snippet :
  * range.set(grid, left, top, right, bottom);
  *
@@ -85,6 +84,7 @@ public final class CellRange {
         int topRightColumn = grid.findColumn(right, top);
         int bottomLeftColumn = grid.findColumn(left, bottom);
         int bottomRightColumn = grid.findColumn(right, bottom);
+
         int topLeftRow = grid.findRow(left, top);
         int topRightRow = grid.findRow(right, top);
         int bottomLeftRow = grid.findRow(left, bottom);

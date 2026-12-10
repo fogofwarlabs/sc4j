@@ -10,25 +10,19 @@ import org.jetbrains.annotations.Nullable;
 import java.util.Arrays;
 
 /**
- * Holds the clearance of the walk cells of a terrain for the units of one movement layer for the {@link StandardPathfindingSystem}: which cells
- * are blocked (terrain the layer does not pass or the footprint of a structure), how many neighbour steps each free cell lies from the nearest
- * blocked cell, and which free cells are connected. It goes through the terrain's walk {@link GridTopology} only (cells, centres and
- * neighbours), so it serves any grid layout.
+ * Holds the clearance of the walk cells of a terrain for one movement layer: which cells are blocked by terrain or structures, how many
+ * neighbour steps each free cell lies from the nearest blocked cell, and which free cells are connected. Works on any walk {@link GridTopology}.
  * <p>
- * The clearance of a blocked cell is {@code 0}; a free cell next to a blocked cell, or next to the edge of the map, has clearance {@code 1}, its
- * other neighbours {@code 2}, and so on up to {@value #MAXIMUM_CLEARANCE}. A step between two neighbouring free cells is allowed unless it cuts
- * through the corner where two blocked cells meet; the components join two neighbouring free cells when a step between them is allowed in
- * either direction, and a component is named by its lowest cell index plus one. Structures are counted per cell, so overlapping footprints add
- * and remove independently.
+ * A blocked cell has clearance {@code 0}; a free cell next to a blocked cell or the map edge has {@code 1}, its other neighbours {@code 2}, up
+ * to {@value #MAXIMUM_CLEARANCE}. A step between two neighbouring free cells is allowed unless it cuts through the corner where two blocked
+ * cells meet. Two neighbouring free cells share a component if a step between them is allowed in either direction; a component is named by
+ * its lowest cell index plus one. Structures are counted per cell, so overlapping footprints add and remove independently.
  * <p>
- * A terrain change reads the rectangle of cells it names ({@link #readTerrain(GameTerrain, TerrainLayerKey, int, int, int, int)}), and
- * {@link #update()} recomputes what the cells whose blocked state changed since the last update reach: the clearance of the cells less than
- * {@value #MAXIMUM_CLEARANCE} steps from them, then the components that hold a cell within {@value #JOIN_REACH} steps of a cell whose
- * clearance changed. The result equals a recompute of every cell; a grid whose neighbours are not mutual, or a change of more than one cell in
- * {@value #FULL_UPDATE_DIVISOR}, is recomputed whole, and an update without a changed cell recomputes nothing.
+ * {@link #update()} recomputes only what the cells whose blocked state changed reach, with the same result as a full recompute. A grid whose
+ * neighbours are not mutual, or a change of more than one cell in {@value #FULL_UPDATE_DIVISOR}, is recomputed whole.
  * <p>
- * Determinism contract: the values depend only on the terrain and the structures added; every computation visits cells in index order or in
- * breadth-first order from them, draws no random value and allocates nothing after creation.
+ * The values depend only on the terrain and the structures; every computation visits cells in index or breadth-first order, draws no random
+ * value and allocates nothing after creation.
  */
 final class WalkClearance {
     /**
@@ -49,7 +43,7 @@ final class WalkClearance {
      */
     private static final int SAMPLES_PER_CELL = 2;
     /**
-     * The number of steps around a cell whose clearance changed within which a step between two cells may have changed.
+     * The number of steps around a cell whose clearance changed within which the components are labelled again.
      */
     private static final int JOIN_REACH = 2;
     /**
@@ -263,9 +257,8 @@ final class WalkClearance {
     }
 
     /**
-     * Reads which cells of a rectangle the terrain blocks for the movement layer again after a change of a terrain layer; a change of another
-     * layer than the movement layer's passability reads nothing. The next {@link #update} recomputes what the cells whose blocked state changed
-     * reach.
+     * Reads again which cells of a rectangle the terrain blocks for the movement layer. A change of a layer other than the movement layer's
+     * passability reads nothing. The next {@link #update} applies the change.
      *
      * @param terrain     the terrain of the game
      * @param key         the key of the changed layer
@@ -299,8 +292,8 @@ final class WalkClearance {
     }
 
     /**
-     * Recomputes the clearance and the components that the cells whose blocked state changed since the last update reach, as the class
-     * description says; without such a cell it recomputes nothing.
+     * Recomputes the clearance and the components that the cells whose blocked state changed since the last update reach. Does nothing if no
+     * cell changed.
      */
     void update() {
         if (!this.wholeUpdate && this.changedCount == 0) {
@@ -334,9 +327,8 @@ final class WalkClearance {
     }
 
     /**
-     * Checks whether a straight walk between two points keeps to cells of at least a clearance: the points along it, one sample distance (half
-     * the smaller cell side) apart, after the start point; in the cells of the two end points a free cell is enough. A strict test also rejects
-     * a point within one world unit of a blocked cell, so that a walk through the corner where two blocked cells meet is not clear.
+     * Checks whether a straight walk between two points keeps to cells of at least a clearance. The test samples the points after the start,
+     * half the smaller cell side apart; in the cells of the two end points a free cell is enough.
      *
      * @param fromX       the world x of the start
      * @param fromY       the world y of the start
@@ -373,8 +365,8 @@ final class WalkClearance {
     }
 
     /**
-     * Finds the free cell nearest to a world position: the position's cell if it is free, else the first free cell of a breadth-first search over
-     * the neighbours from the cell (from the nearest cell of the grid for a position outside it), in neighbour order.
+     * Finds the free cell nearest to a world position: the position's cell if it is free, else the first free cell of a breadth-first search
+     * from it in neighbour order. A position outside the grid starts from the nearest cell of the grid.
      *
      * @param x     the world x
      * @param y     the world y
@@ -439,8 +431,7 @@ final class WalkClearance {
     }
 
     /**
-     * Adds or removes a structure on the cells that the points of its rectangle lie in, sampled half a cell apart and along its edges, each cell
-     * once.
+     * Adds or removes a structure on the cells that the points of its rectangle lie in, sampled half a cell apart and along its edges.
      */
     private void changeStructure(int left, int top, int right, int bottom, int change) {
         int footprintMark = this.nextMark();
@@ -488,7 +479,7 @@ final class WalkClearance {
     }
 
     /**
-     * Checks whether every neighbour of every cell has the cell as a neighbour, so that a change reaches the same cells in both directions.
+     * Checks whether every neighbour of every cell has the cell as a neighbour.
      */
     private boolean hasMutualNeighbours() {
         for (int cell = 0; cell < this.cellCount; cell++) {
@@ -530,8 +521,8 @@ final class WalkClearance {
     }
 
     /**
-     * Recomputes the clearance of the cells less than {@value #MAXIMUM_CLEARANCE} steps from a changed cell, level by level from the values
-     * around them, then labels again the components that hold a cell within {@value #JOIN_REACH} steps of a cell whose clearance changed.
+     * Recomputes the clearance of the cells less than {@value #MAXIMUM_CLEARANCE} steps from a changed cell, then labels again the components
+     * that hold a cell within {@value #JOIN_REACH} steps of a cell whose clearance changed.
      */
     private void updateChanged() {
         int regionMark = this.nextMark();
@@ -570,8 +561,8 @@ final class WalkClearance {
     }
 
     /**
-     * Lists the changed cells and every cell less than {@value #MAXIMUM_CLEARANCE} steps from one in the queue, marked with a mark, and empties
-     * the changed cells.
+     * Lists the changed cells and every cell less than {@value #MAXIMUM_CLEARANCE} steps from one in the queue, marks them and empties the
+     * changed cells.
      *
      * @return the number of listed cells
      */
@@ -749,8 +740,7 @@ final class WalkClearance {
     }
 
     /**
-     * Labels the component of a free cell by a breadth-first search along the joined neighbours, marking its cells: every cell gets the lowest
-     * cell index of the component plus one.
+     * Labels the component of a free cell with the lowest cell index of the component plus one and marks its cells.
      */
     private void labelComponent(int seed, int componentMark) {
         int head = 0;
@@ -769,7 +759,7 @@ final class WalkClearance {
                 if (other != OUTSIDE && this.marks[other] != componentMark && this.isJoined(cell, other)) {
                     this.marks[other]  = componentMark;
                     this.queue[tail++] = other;
-                                         lowest = Math.min(lowest, other);
+                    lowest             = Math.min(lowest, other);
                 }
             }
         }

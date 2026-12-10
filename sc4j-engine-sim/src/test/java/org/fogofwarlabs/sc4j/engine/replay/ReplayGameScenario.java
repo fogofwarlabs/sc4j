@@ -25,9 +25,8 @@ import java.io.IOException;
 import java.util.List;
 
 /**
- * Records and replays engine-only skirmish games through the engine replay format: a local client session of the skirmish map whose person
- * orders the scout a few times while the two computer players play, recorded by the game's simulation, and replay sessions whose replay
- * player plays the recordings back.
+ * Records skirmish games in the engine replay format and plays the recordings back. The person orders the scout at {@link #ORDER_TICKS} while
+ * two computer players play.
  */
 public final class ReplayGameScenario {
     /**
@@ -174,8 +173,8 @@ public final class ReplayGameScenario {
     }
 
     /**
-     * Plays a local game of the skirmish setup from its tick on and records it: the person orders the scout through the session's command
-     * sink at the {@link #ORDER_TICKS} from the game's tick on, and the recorder of the game's simulation records every command.
+     * Plays a local game of the skirmish setup from its tick on and records it. The person orders the scout at the {@link #ORDER_TICKS} from
+     * the game's tick on.
      *
      * @param format     the replay format
      * @param game       the game, new or resumed from a saved game
@@ -183,7 +182,8 @@ public final class ReplayGameScenario {
      * @param tickHashes receives the state hash after every tick
      * @return the recorded replay
      */
-    public @NotNull EngineReplay record(@NotNull EngineReplayFormat format, @NotNull Game game, int endTick, @NotNull List<@NotNull Long> tickHashes) {
+    public @NotNull EngineReplay record(@NotNull EngineReplayFormat format, @NotNull Game game, int endTick,
+                                        @NotNull List<@NotNull Long> tickHashes) {
         Player person = game.getPlayer(SCOUT_SLOT);
         GameSession session = SessionFactory.createLocal(game, this.getCommands(), person);
         ReplayRecorder recorder = format.createRecorder(game, CHECKPOINT_INTERVAL);
@@ -215,7 +215,7 @@ public final class ReplayGameScenario {
     }
 
     /**
-     * Plays a replay back in the replay session of a game, brought to the replay's start, until the replay's end tick.
+     * Plays a replay back in a replay session of a game, from the replay's start to its end tick.
      *
      * @param replay     the replay
      * @param game       the game, created from the replay's setup or, to test a mismatch, from another one

@@ -6,14 +6,11 @@ import org.jetbrains.annotations.Nullable;
 import java.util.List;
 
 /**
- * Runs the turn exchange of one turn step of a lockstep session over its transport: it tops the local turns in transit up to the session's
- * count, sending a turn of the outgoing source for each missing one, takes the next turn of every participant if all of them arrived, and tops
- * the turns in transit up again (the receive took one back). A step whose receive misses a turn sends nothing more and is retried as a whole.
- * A session that must keep its turns flowing without receiving, for example while it waits for a participant or runs no turn step in a frame,
- * tops them up alone ({@link #sendMissingTurns(int)}).
+ * Runs the turn exchange of one turn step of a lockstep session over its transport: tops the local turns in transit up to a count, receives
+ * the next turn of every participant once all of them arrived, and tops the turns in transit up again. A step whose receive misses a turn is
+ * retried as a whole. {@link #sendMissingTurns(int)} tops the turns up without receiving.
  * <p>
  * The count of turns in transit is the latency in turn steps: a command the source took in a step runs that many steps later on every machine.
- * The first step therefore sends that many turns at once, the first one with the commands queued before it.
  */
 public final class TurnExchange {
     private final @NotNull LockstepTransport transport;

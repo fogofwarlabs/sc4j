@@ -6,15 +6,14 @@ import org.jetbrains.annotations.NotNull;
 /**
  * Declares the wait unit of a game's triggers: converts the ticks between two updates of the standard trigger system into the time its waits
  * count down by ({@link StandardTriggerSystem.Builder#setWaitUnit}, {@link TriggerContext#getWaitCountdown()}). The engine default is
- * {@link #TICKS}; a game whose waits count another unit, such as milliseconds of game time at a game speed the game keeps, returns the time of
- * the ticks in that unit, so its wait actions and running triggers hold their waits in its unit and nothing converts them.
+ * {@link #TICKS}.
  * <p>
  * Determinism contract: the time depends only on the game state and the ticks.
  */
 @FunctionalInterface
 public interface TriggerWaitUnit {
     /**
-     * Waits in ticks: the time of a number of ticks is that number.
+     * Waits in ticks.
      */
     @NotNull TriggerWaitUnit TICKS = (game, ticks) -> ticks;
 

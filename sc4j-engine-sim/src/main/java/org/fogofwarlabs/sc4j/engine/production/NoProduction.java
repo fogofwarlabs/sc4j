@@ -12,8 +12,8 @@ import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Trains nothing: the {@link ProductionSystem} of a game without training, which the game definition registers when the mod registers none. Every
- * queue is empty and holds nothing, and every training is {@link ActionVerdict#UNSUPPORTED}. It keeps no state, and its phase does nothing.
+ * Implements {@link ProductionSystem} for a game without training: every queue is empty and every training is {@link ActionVerdict#UNSUPPORTED}.
+ * Keeps no state; its phase does nothing.
  */
 public final class NoProduction implements ProductionSystem, TickPhase {
     /**
@@ -49,8 +49,8 @@ public final class NoProduction implements ProductionSystem, TickPhase {
      *
      * @param producer the producing unit
      * @param slot     the queue slot, below the queue length
-     * @return never: every queue is empty
-     * @throws IndexOutOfBoundsException always, as the slot is not below the queue length
+     * @return never returns normally
+     * @throws IndexOutOfBoundsException if called, as every queue is empty
      */
     @Override
     public @NotNull UnitType getQueuedType(@NotNull Unit producer, int slot) {
@@ -80,7 +80,7 @@ public final class NoProduction implements ProductionSystem, TickPhase {
     }
 
     /**
-     * Returns the ticks the front entry of a producer's queue takes in all, so that its progress is the share of this time that has passed.
+     * Returns the total ticks of the front entry of a producer's queue.
      *
      * @param producer the producing unit
      * @return {@code 0}: every queue is empty
@@ -127,7 +127,7 @@ public final class NoProduction implements ProductionSystem, TickPhase {
     /**
      * Resolves what this system uses from the game. Called once, after every system exists.
      * <p>
-     * The system without training uses nothing.
+     * Uses nothing.
      *
      * @param game the game
      */
@@ -136,8 +136,7 @@ public final class NoProduction implements ProductionSystem, TickPhase {
     }
 
     /**
-     * Checks whether a producer may queue a unit type now, by the rules {@link #enqueueUnit} applies. The owner of the producer is the player
-     * the check is for.
+     * Checks whether a producer may queue a unit type for its owner, by the rules {@link #enqueueUnit} applies.
      *
      * @param producer the producing unit
      * @param type     the unit type to make
@@ -149,8 +148,7 @@ public final class NoProduction implements ProductionSystem, TickPhase {
     }
 
     /**
-     * Checks whether an accepted entry of a unit type would wait for its owner's capacity when it comes to the front, for a warning before the
-     * player queues it.
+     * Checks whether an accepted entry of a unit type would wait for its owner's capacity when it comes to the front.
      *
      * @param producer the producing unit
      * @param type     the unit type to make
@@ -162,7 +160,7 @@ public final class NoProduction implements ProductionSystem, TickPhase {
     }
 
     /**
-     * Adds a unit to train, build or morph at the end of a producer's queue after checking it ({@link #checkTraining}); the cost is spent now.
+     * Adds a unit to train, build or morph at the end of a producer's queue after checking it ({@link #checkTraining}); its cost is spent at once.
      *
      * @param producer the producing unit
      * @param type     the unit type to make
@@ -188,7 +186,7 @@ public final class NoProduction implements ProductionSystem, TickPhase {
     /**
      * Runs this phase of the current tick.
      * <p>
-     * No queue advances.
+     * Does nothing.
      *
      * @param game the game
      */

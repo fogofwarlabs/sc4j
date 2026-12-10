@@ -14,11 +14,10 @@ import java.util.List;
 /**
  * Holds the columns of one pool in registration order.
  * <p>
- * Determinism contract: allocation resets the {@link ColumnReset#ON_ALLOCATE} columns of the slot and the state hash mixes every shared column of a
- * slot, both in registration order; the state snapshot holds every shared column whole, in registration order. The hash and the shared part of the
- * snapshot leave the local columns out ({@link ColumnKey#isLocal()}): a read of a snapshot leaves their values as they are, and only a change of the
- * capacity changes their length ({@link #resize}). The local section of the snapshot holds every restored local column whole, in registration order
- * ({@link ColumnKey#isRestored()}, {@link #writeLocalSnapshot}).
+ * Determinism contract: allocation resets the {@link ColumnReset#ON_ALLOCATE} columns of the slot, the state hash mixes every shared column of
+ * a slot and the state snapshot holds every shared column whole, each in registration order. The hash and the shared part of the snapshot
+ * leave the local columns out ({@link ColumnKey#isLocal()}); a snapshot read leaves their values as they are. The local section of the
+ * snapshot holds every restored local column whole, in registration order ({@link ColumnKey#isRestored()}, {@link #writeLocalSnapshot}).
  */
 public final class ColumnTable implements SnapshotContributor, LocalSnapshotContributor {
     private final @NotNull ColumnKey<?> @NotNull [] keys;
@@ -130,7 +129,7 @@ public final class ColumnTable implements SnapshotContributor, LocalSnapshotCont
     }
 
     /**
-     * Returns the column of a key. A system calls this once, when it is attached, and keeps the column.
+     * Returns the column of a key. Meant for a system's attach, not for the tick.
      *
      * @param <C> the column type
      * @param key the key
@@ -176,7 +175,7 @@ public final class ColumnTable implements SnapshotContributor, LocalSnapshotCont
     }
 
     /**
-     * Sets every column of one entity to its default, in registration order, whatever its reset rule: the shared and the local columns.
+     * Sets every column of one entity to its default in registration order, whatever its reset rule or scope.
      *
      * @param index the entity index
      */
@@ -200,7 +199,7 @@ public final class ColumnTable implements SnapshotContributor, LocalSnapshotCont
     }
 
     /**
-     * Returns the number of writes to the columns of this table: the sum of their {@link Column#getWriteCount()}, which only grows.
+     * Returns the sum of the {@link Column#getWriteCount()} of the columns of this table.
      *
      * @return the write count
      */

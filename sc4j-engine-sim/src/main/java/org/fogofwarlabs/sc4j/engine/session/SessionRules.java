@@ -11,19 +11,13 @@ import java.util.EnumSet;
 import java.util.Set;
 
 /**
- * Holds the rules of a network game that are fixed at its start, the same on every machine: the {@link SessionKind}, the longest input delay
- * a machine may choose, the input modes a machine may use, the most ticks a machine runs ahead of its confirmed ticks, and the ticks between
- * two state hashes of the desync check.
+ * Holds the rules of a network game, fixed at its start and the same on every machine: the {@link SessionKind}, the longest input delay, the
+ * allowed input modes, the most ticks a machine runs ahead of its confirmed ticks and the ticks between two state hashes.
  * <ul>
  *     <li>A turn-based game ({@link #turnBased}) runs on its {@link TurnSchedule}: the delay is the latency of its turns, the mode is
  *     {@link InputMode#DELAY}, nothing runs ahead, and the hash interval is one turn.</li>
- *     <li>In a tick-stamped game ({@link #tickStamped}) every machine chooses its own delay and mode within the rules; nothing is agreed
- *     during the game.</li>
+ *     <li>In a tick-stamped game ({@link #tickStamped}) every machine chooses its own delay and mode within the rules.</li>
  * </ul>
- * The rules name the engine's sessions. A game whose network game creates a session of its own
- * ({@code org.fogofwarlabs.sc4j.engine.net.game.NetworkGameFactory}) runs it under rules of the kind closest to it and reads its own
- * parameters from the room's game options.
- * <p>
  * Rules are immutable.
  */
 public final class SessionRules {

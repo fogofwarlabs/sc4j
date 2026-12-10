@@ -37,18 +37,16 @@ import org.jetbrains.annotations.Nullable;
  *}
  * <p>
  * A research starts ({@link #checkResearch}, {@link #checkUpgrade}) when the producer has an owner, is complete and researches nothing, no other
- * producer of the owner researches the same tech or upgrade ({@link ActionVerdict#BUSY}), the game's requirement system allows
- * {@link RequirementAction#RESEARCH_TECH} or {@link RequirementAction#RESEARCH_UPGRADE} for the owner and the producer (the actions' own
- * conditions: a tech not researched yet, an upgrade below the player's maximum level), and the owner can pay the tech's cost or the upgrade's cost
- * of the next level ({@link UpgradeProperties#COST}), which is spent at once. The checks and the payment are the game's {@link ProductionRules}.
- * The producer keeps the level an upgrade researches: its time ({@link UpgradeProperties#TIME}), its refund and the level it finishes at are those
- * of that level, whatever the owner's level does meanwhile; an upgrade research without a kept level, such as one written to the public columns,
- * researches the owner's next level. A research takes the tech's research time or the upgrade's time of its level, at least one tick; a finished
- * tech is researched for the owner, a finished upgrade raises the owner's level to its level unless the owner has that level already or the
- * level is above the owner's maximum level. Cancelling a research refunds the refund share of its cost ({@link #StandardResearchSystem(int)}, the
- * whole cost by default).
+ * producer of the owner researches the same tech or upgrade ({@link ActionVerdict#BUSY}), the requirement system allows
+ * {@link RequirementAction#RESEARCH_TECH} or {@link RequirementAction#RESEARCH_UPGRADE}, and the owner can pay the cost (for an upgrade, of its
+ * next level, {@link UpgradeProperties#COST}), which is spent at once. The checks and the payment use the game's {@link ProductionRules}.
  * <p>
- * The system hears the unit lifecycle ({@link UnitLifecycleListener}): a producer that leaves the game loses its research and its spent cost.
+ * The producer keeps the upgrade level it researches; the time ({@link UpgradeProperties#TIME}), refund and result are those of that level. An
+ * upgrade research without a kept level researches the owner's next level. A research takes at least one tick. A finished tech is researched
+ * for the owner; a finished upgrade raises the owner's level to its level unless the owner has that level already or it is above the owner's
+ * maximum level. Cancelling refunds the refund share of the cost ({@link #StandardResearchSystem(int)}, the whole cost by default).
+ * <p>
+ * A producer that leaves the game ({@link UnitLifecycleListener}) loses its research and its spent cost.
  * <p>
  * Determinism contract: the phase visits the producers that are not under construction in unit slot order; the system draws no random value and
  * allocates nothing after it is attached. Its state is in its unit columns, which the unit pool mixes into the state hash.
@@ -193,7 +191,7 @@ public final class StandardResearchSystem implements ResearchSystem, UnitLifecyc
     }
 
     /**
-     * Returns the ticks a producer's research takes in all, so that its progress is the share of this time that has passed.
+     * Returns the total ticks of a producer's research.
      * <p>
      * The time is the tech's research time or the upgrade's time of the level it researches, at least one tick.
      *
@@ -241,9 +239,8 @@ public final class StandardResearchSystem implements ResearchSystem, UnitLifecyc
 
 
     /**
-     * Declares the columns this system keeps per entity, such as its per-unit state; the game creates them in its pools after the columns of
-     * the game definition, in system registration order. Called once per game, after every system is created and before the pools exist; the
-     * default declares nothing.
+     * Declares the columns this system keeps per entity; the game creates them in its pools after the columns of the game definition, in system
+     * registration order. Called once per game, after every system is created and before the pools exist.
      * <p>
      * Declares the unit columns of this system: the researched tech, the researched upgrade, its level and the remaining time.
      *
@@ -284,8 +281,7 @@ public final class StandardResearchSystem implements ResearchSystem, UnitLifecyc
     }
 
     /**
-     * Checks whether a producer may start researching a tech now, by the rules {@link #startResearch} applies. The owner of the producer is the
-     * player the check is for.
+     * Checks whether a producer may start researching a tech for its owner, by the rules {@link #startResearch} applies.
      * <p>
      * In this order: the producer has an owner, is complete and researches nothing, no other producer of the owner researches the tech
      * ({@link ActionVerdict#BUSY}), the requirement, the cost.
@@ -318,8 +314,7 @@ public final class StandardResearchSystem implements ResearchSystem, UnitLifecyc
     }
 
     /**
-     * Checks whether a producer may start the next level of an upgrade now, by the rules {@link #startUpgrade} applies. The owner of the producer
-     * is the player the check is for.
+     * Checks whether a producer may start the next level of an upgrade for its owner, by the rules {@link #startUpgrade} applies.
      * <p>
      * In this order: the producer has an owner, is complete and researches nothing, no other producer of the owner researches the upgrade
      * ({@link ActionVerdict#BUSY}), the requirement, the cost of the next level.
@@ -412,7 +407,7 @@ public final class StandardResearchSystem implements ResearchSystem, UnitLifecyc
     /**
      * Cancels the research of a producer.
      * <p>
-     * The standard research refunds the refund share of the research's cost, for an upgrade the cost of the level it researches.
+     * Refunds the refund share of the research's cost; for an upgrade, the cost of the level it researches.
      *
      * @param producer the producing unit
      * @return {@code true} if a research was cancelled, {@code false} if the producer researches nothing

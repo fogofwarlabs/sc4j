@@ -26,22 +26,21 @@ import org.jetbrains.annotations.Nullable;
 import java.io.IOException;
 
 /**
- * Trains and sends the army of a computer player by simple rules: the engine default {@link ArmyStrategy}. In every decision:
+ * Trains and sends the army of a computer player by simple rules. Implements {@link ArmyStrategy}. In every decision:
  * <ul>
  *     <li>every completed structure of the player with an empty queue trains the fighting unit type the player has fewest of (content order
- *     among equal counts) that it may train now without waiting for capacity;</li>
- *     <li>when the idle fighting units reach the wave size, they all get the attack-move order of the settings to the target, and the next wave
- *     is larger by the growth, up to the largest wave size ({@link ComputerSettings#getFirstWaveSize()},
- *     {@link ComputerSettings#getWaveGrowth()}, {@link ComputerSettings#getMaximumWaveSize()}). Without a base of its own, or when the target is
- *     an enemy unit and no enemy building is known, every idle fighting unit goes at once.</li>
+ *     among equal counts) that it may train without waiting for capacity;</li>
+ *     <li>once the idle fighting units reach the wave size, they all get the attack-move order of the settings to the target, and the wave
+ *     size grows up to its maximum ({@link ComputerSettings#getFirstWaveSize()}, {@link ComputerSettings#getWaveGrowth()},
+ *     {@link ComputerSettings#getMaximumWaveSize()}). Without a base, or if the target is an enemy unit, every idle fighting unit goes at
+ *     once.</li>
  * </ul>
- * The target is what the player knows ({@link ComputerContext#isKnown}), nearest first: an enemy building nearest to the base (or to the first
- * idle fighting unit without base), else an enemy unit; without either, the start location of an enemy that the player does not see now
- * ({@link VisibilitySystem#isVisible}), then the centre of the cell of the map's topology nearest to the first idle fighting unit that the player
- * has not explored ({@link VisibilitySystem#isExplored}). Once the whole map is explored and no enemy is in sight, the target is the enemy unit
- * nearest to the base wherever it is, so that a game still ends.
+ * The target, nearest first among what the player knows ({@link ComputerContext#isKnown}), is an enemy building, else an enemy unit, else the
+ * start location of an enemy that the player does not see ({@link VisibilitySystem#isVisible}), else the nearest unexplored cell of the map
+ * ({@link VisibilitySystem#isExplored}), else the nearest enemy unit wherever it is. Distances count from the base, or from the first idle
+ * fighting unit without base.
  * <p>
- * The size of the next wave is the strategy's state, mixed into the state hash and written to the snapshot.
+ * The size of the next wave is part of the state hash and the snapshot.
  */
 public final class StandardArmyStrategy implements ArmyStrategy, StateHashContributor, SnapshotContributor {
     /**
@@ -95,9 +94,9 @@ public final class StandardArmyStrategy implements ArmyStrategy, StateHashContri
 
 
     /**
-     * Makes this strategy's decisions of one decision of the computer player.
+     * Makes this strategy's part of one decision of the computer player.
      * <p>
-     * Trains fighting units and sends a wave, as the class description says.
+     * Trains fighting units and sends a wave.
      *
      * @param context what the computer player knows and acts through, refreshed for this decision
      */
@@ -131,7 +130,7 @@ public final class StandardArmyStrategy implements ArmyStrategy, StateHashContri
      * Reads this part of the simulation state back, replacing the current values.
      *
      * @param reader the reader of the snapshot
-     * @throws IOException if the snapshot ends early
+     * @throws IOException if the snapshot ends early or its values do not fit this part
      */
     @Override
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
@@ -203,7 +202,7 @@ public final class StandardArmyStrategy implements ArmyStrategy, StateHashContri
     }
 
     /**
-     * Finds the target of the wave as the class description says and writes its point.
+     * Finds the target of the wave and writes its point.
      *
      * @param reference the base, or the first idle fighting unit without base
      * @param army      the first idle fighting unit, from which unexplored cells are searched

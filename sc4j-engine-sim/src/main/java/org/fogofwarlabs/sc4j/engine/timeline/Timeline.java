@@ -20,81 +20,64 @@ import java.io.UncheckedIOException;
 import java.util.ArrayDeque;
 
 /**
- * Runs one game along a timeline of ticks that it can rewind and run again, without any network: the core of a rollback session, a replay
- * seek and anything else that rewinds a game. The timeline runs the ticks of its game through the game's {@link Simulation}, which it creates
- * or takes before its first regular tick (after the game's setup ticks), with each tick's {@link TickInputs}, and keeps the inputs
- * of every tick it can still reach. Before a run of a tick whose inputs are not confirmed yet it captures the game's state into a reused
- * {@link StateSnapshotBuffer}: every {@link #getSnapshotInterval()}-th tick, and any tick with no snapshot within one interval before it, so
- * that a restore for a tick that ran with inputs not confirmed yet runs at most the interval less one tick before it. A snapshot is captured
- * between ticks, before the tick's commands. Unless the owner asks for checked restores ({@link #setRestoreChecked}), a capture and a restore
- * compute no state hash; with them, a capture keeps the state hash of the tick, and a restore checks that the restored game reaches it and that
- * the game's systems keep it when they bring their local state in line ({@link Simulation#restore(StateSnapshotBuffer, boolean)}).
+ * Runs one game along a timeline of ticks that it can rewind and run again. The timeline runs the ticks through the game's
+ * {@link Simulation}, unrecorded ({@link Simulation#tickUnrecorded}), with each tick's {@link TickInputs}, and keeps the inputs of every tick
+ * it can still reach. Before a run of a tick whose inputs are not confirmed, it captures the game into a reused {@link StateSnapshotBuffer}:
+ * every {@link #getSnapshotInterval()}-th tick and any tick without a snapshot within one interval before it. With checked restores
+ * ({@link #setRestoreChecked}), a capture keeps the tick's state hash and a restore checks it
+ * ({@link Simulation#restore(StateSnapshotBuffer, boolean)}).
  * <ul>
  *     <li>{@link #advance} runs the next new tick with its inputs;</li>
- *     <li>{@link #setInputs} replaces the inputs of a tick; a tick that ran is dirty from then on;</li>
+ *     <li>{@link #setInputs} replaces the inputs of a tick; a tick that ran becomes dirty;</li>
  *     <li>{@link #resimulate} restores the nearest snapshot at or before the first dirty tick and runs the ticks up to the present again, at
  *     most a budget of ticks per call;</li>
  *     <li>{@link #rewind} restores the nearest snapshot at or before a tick and runs the ticks up to it;</li>
- *     <li>{@link #confirm} makes the inputs of the ticks below a count final: the timeline releases the snapshots no rewind needs any more and
- *     confirms the ticks that ran with final inputs in the simulation;</li>
- *     <li>{@link #truncate} drops the ticks after the game's tick, so that a rewound game goes on along a new course, and drops that course
- *     in the simulation ({@link Simulation#dropCourse}).</li>
+ *     <li>{@link #confirm} makes the inputs of the ticks below a count final, releases the snapshots no rewind needs and confirms the ticks in
+ *     the simulation;</li>
+ *     <li>{@link #truncate} drops the ticks after the game's tick ({@link Simulation#dropCourse}).</li>
  * </ul>
- * The timeline runs every tick unrecorded ({@link Simulation#tickUnrecorded}): its owner records each tick once its inputs are final
- * ({@link Simulation#recordTick}). The simulation's {@link TickListener}s hear every run and restore, and its {@link TickEffects} journal
- * keeps the effects of the ticks that may run again; the timeline measures its captures, restores and simulation, the bytes of the snapshots
- * it keeps and the capture of each part of the game's state in its {@link TimelineCosts}. A capture copies the parts whose revision did not
- * change from the newest kept snapshot ({@link SnapshotContributor#getSnapshotRevision()}). A re-simulation or a rewind hands the game back to
- * the client with the live machine inputs a restore kept ({@link Simulation#applyLiveInputs}). An owner that never confirms (a
- * {@link org.fogofwarlabs.sc4j.engine.session.ReplayPlayer}) keeps the inputs of every tick and the snapshot of its first tick, so its timeline
- * rewinds to any tick it ran; such an owner confirms the effects of the ticks it reached in the simulation itself
- * ({@link Simulation#confirmEffects}).
+ * A capture copies the parts whose revision did not change from the newest kept snapshot ({@link SnapshotContributor#getSnapshotRevision()}).
+ * The timeline measures its captures, restores, simulation and snapshot bytes in its {@link TimelineCosts}. A re-simulation or a rewind ends
+ * with {@link Simulation#applyLiveInputs}. The simulation's {@link TickListener}s and {@link TickEffects} journal follow every run and restore.
  * <p>
- * The owner may bound the bytes of the snapshots the timeline keeps ({@link #setSnapshotByteLimit}); without a limit the timeline keeps every
- * snapshot until confirmed ticks release it. Past the limit the timeline thins its snapshots: it releases, one at a time, the snapshot between its
- * oldest and its newest one whose neighbours lie closest together for its distance from the newest snapshot, so that the kept snapshots lie further
- * apart the older they are. The oldest snapshot, the start of a timeline that never confirms, and the newest one stay, so the timeline keeps more
- * than the limit when those two alone exceed it. A rewind to a tick whose near snapshots were thinned restores the nearest earlier kept snapshot and
- * runs the ticks from there; a confirm keeps the newest snapshot at or before the first tick whose inputs may still change if that tick ran.
+ * With a snapshot byte limit ({@link #setSnapshotByteLimit}), the timeline thins its snapshots past the limit: it releases the snapshot
+ * between the oldest and the newest one whose neighbours lie closest together relative to its age, so older snapshots lie further apart. The
+ * oldest and the newest snapshot stay.
  * <p>
- * A released snapshot leaves its buffer to the timeline's spare buffers, from which the next captures take theirs before they create one. A
- * restore or a {@link #truncate} keeps the buffers of the snapshots it releases, which the runs of the ticks after it capture again; a confirm
- * or a thinning that releases snapshots drops the spare buffers beyond the snapshots of the rewind depth ({@link #setRewindDepth}) less the
- * kept snapshots, plus {@value #SPARE_BUFFERS}. An owner that runs at most that depth past the confirmed ticks so holds no more buffers than
- * the snapshots of the depth plus {@value #SPARE_BUFFERS}, and captures without creating a buffer once it holds them. The timeline's costs count
- * the buffers and the bytes of their arrays ({@link TimelineCosts#getBufferCount()}, {@link TimelineCosts#getBufferBytes()}).
+ * Released snapshots leave their buffers as spare buffers for the next captures. A confirm or a thinning drops the spare buffers beyond the
+ * snapshots of the rewind depth ({@link #setRewindDepth}) less the kept snapshots, plus {@value #SPARE_BUFFERS}.
  * <p>
- * A timeline of a game that cannot snapshot ({@link Game#canSnapshot()}) captures nothing while the inputs of every tick are final before it
- * runs, such as those of a session that only delays its inputs; a capture, for a tick whose inputs are not final, fails with an
- * {@link IllegalStateException} that names the system that keeps the game from a snapshot.
+ * A timeline of a game that cannot snapshot ({@link Game#canSnapshot()}) works only while the inputs of every tick are final before it runs;
+ * a capture fails with an {@link IllegalStateException} that names the system that cannot snapshot.
  * <p>
- * A tick that fails ({@link Simulation#isFailed()}) stops the timeline at that tick. A rewind to that tick or an earlier one, or a
- * re-simulation from an earlier dirty tick, restores a snapshot at or before the failed tick and so ends the failure: the timeline runs its
- * ticks again from there, and the same inputs fail the same tick again.
+ * A tick that fails ({@link Simulation#isFailed()}) stops the timeline at that tick. A rewind or re-simulation that restores a snapshot at or
+ * before the failed tick clears the failure.
  * <p>
- * Determinism contract: the game state is complete in the game's snapshot, the inputs of a tick depend only on the tick and the game, and a
- * tick listener writes nothing the snapshot or the state hash covers. The timeline is not thread-safe; it runs on the game's thread.
+ * Determinism contract: the game state is complete in the game's snapshot, and the inputs of a tick depend only on the tick and the game. The
+ * timeline is not thread-safe.
  */
 public final class Timeline {
     /**
-     * The ticks between two snapshots of a timeline created without its own interval: a snapshot before every tick.
+     * The default ticks between two snapshots: a snapshot before every tick.
      */
     public static final int DEFAULT_SNAPSHOT_INTERVAL = 1;
+
     /**
      * The snapshot tick {@link #findSnapshotTick} gives when the timeline holds no snapshot at or before a tick.
      */
     public static final int NO_SNAPSHOT_TICK = -1;
+
     /**
-     * The snapshot byte limit of a timeline whose owner sets none: the timeline thins no snapshot.
+     * The snapshot byte limit that thins no snapshot.
      */
     public static final long NO_SNAPSHOT_BYTE_LIMIT = Long.MAX_VALUE;
+
     /**
-     * The rewind depth of a timeline whose owner sets none: the snapshots of the depth are only the one at or before the first tick whose inputs
-     * may still change.
+     * The default rewind depth: only the snapshot at or before the first tick whose inputs may still change.
      */
     public static final int NO_REWIND_DEPTH = 0;
     /**
-     * The spare buffers a timeline keeps beyond the snapshots of its rewind depth: the buffer of the next capture.
+     * The spare buffers a timeline keeps beyond the snapshots of its rewind depth.
      */
     public static final int SPARE_BUFFERS = 1;
 
@@ -106,10 +89,12 @@ public final class Timeline {
      * The value of a snapshot tick when the timeline holds no snapshot, below every tick.
      */
     private static final int NO_SNAPSHOT = Integer.MIN_VALUE;
+
     /**
      * The first capacity of the rings of inputs and snapshots, a power of two.
      */
     private static final int INITIAL_CAPACITY = 16;
+
     /**
      * The captures between two DEBUG reports of the costs of the parts.
      */
@@ -118,11 +103,13 @@ public final class Timeline {
     private static final @NotNull Logger LOGGER = Logger.of(Timeline.class);
 
     /**
-     * Hands over the commands of the running tick: the inputs of the timeline's simulation.
+     * Hands over the commands of the running tick to the timeline's simulation.
      */
     private final class RunningInputs implements TickInputs {
         /**
-         * Hands over the commands of a tick at its command point, in their order: those of the running tick's inputs.
+         * Hands over the commands of a tick at its command point, in their order.
+         * <p>
+         * Hands over the commands of the running tick's inputs.
          *
          * @param game the game in its state before the tick's commands
          * @param tick the tick
@@ -152,7 +139,9 @@ public final class Timeline {
         }
 
         /**
-         * Called before a part writes its values or is copied from the reference capture: notes the start time.
+         * Called before a part writes its values or is copied from the reference capture.
+         * <p>
+         * Notes the start time.
          *
          * @param index the index of the part in the capture's part order
          * @param part  the part
@@ -163,12 +152,14 @@ public final class Timeline {
         }
 
         /**
-         * Called once a part is in the capture: adds its bytes and the time since its start to the timeline's costs.
+         * Called once a part is in the capture.
+         * <p>
+         * Adds the part's bytes and time to the timeline's costs.
          *
          * @param index  the index of the part in the capture's part order
          * @param part   the part
          * @param bytes  the bytes the part took in the capture
-         * @param copied {@code true} if the part was copied from the reference capture as its revision did not change, {@code false} if it wrote its values
+         * @param copied {@code true} if the part was copied from the reference capture, {@code false} if it wrote its values
          */
         @Override
         public void onPartWritten(int index, @NotNull SnapshotContributor part, int bytes, boolean copied) {
@@ -204,8 +195,8 @@ public final class Timeline {
     private int resimulatedTicks;
 
     /**
-     * Creates a {@link Timeline} instance of a game between ticks, with a snapshot before every tick that is not confirmed yet. The timeline
-     * starts at the game's tick: the ticks before it are confirmed.
+     * Creates a {@link Timeline} instance of a game between ticks with {@link #DEFAULT_SNAPSHOT_INTERVAL}. The timeline starts at the game's
+     * tick; the ticks before it are confirmed.
      *
      * @param game the game, whose simulation the timeline creates
      */
@@ -214,10 +205,10 @@ public final class Timeline {
     }
 
     /**
-     * Creates a {@link Timeline} instance of a game between ticks. The timeline starts at the game's tick: the ticks before it are confirmed.
+     * Creates a {@link Timeline} instance of a game between ticks. The timeline starts at the game's tick; the ticks before it are confirmed.
      *
      * @param game             the game, whose simulation the timeline creates
-     * @param snapshotInterval the ticks between two snapshots, at least {@code 1}: a rewind runs at most that many ticks, more after thinning
+     * @param snapshotInterval the ticks between two snapshots, at least {@code 1}
      * @throws IllegalArgumentException if the interval is below {@code 1}
      */
     public Timeline(@NotNull Game game, int snapshotInterval) {
@@ -225,11 +216,11 @@ public final class Timeline {
     }
 
     /**
-     * Creates a {@link Timeline} instance over a simulation created without inputs, before its first regular tick (after the game's setup
-     * ticks): the timeline binds the simulation's inputs. The timeline starts at the game's tick: the ticks before it are confirmed.
+     * Creates a {@link Timeline} instance over a simulation created without inputs, before its first regular tick. The timeline sets the
+     * simulation's inputs and starts at the game's tick; the ticks before it are confirmed.
      *
      * @param simulation       the simulation of the game, created without inputs
-     * @param snapshotInterval the ticks between two snapshots, at least {@code 1}: a rewind runs at most that many ticks, more after thinning
+     * @param snapshotInterval the ticks between two snapshots, at least {@code 1}
      * @throws IllegalArgumentException if the interval is below {@code 1}
      * @throws IllegalStateException    if the simulation is bound to its inputs already or ran a regular tick
      */
@@ -278,9 +269,7 @@ public final class Timeline {
     }
 
     /**
-     * Sets the ticks between two snapshots from the next capture on; the measured costs name it ({@link TimelineCosts#getSnapshotInterval()}).
-     * The snapshots the timeline holds stay: until the confirmed ticks release them, a rewind between snapshots captured before the change runs
-     * up to the earlier interval less one tick.
+     * Sets the ticks between two snapshots from the next capture on. The snapshots the timeline holds stay.
      *
      * @param snapshotInterval the ticks between two snapshots, at least {@code 1}
      * @throws IllegalArgumentException if the interval is below {@code 1}
@@ -301,8 +290,8 @@ public final class Timeline {
     }
 
     /**
-     * Sets the most bytes of captured values the kept snapshots hold ({@link TimelineCosts#getSnapshotBytes()}): past it, the timeline thins
-     * its snapshots, at once and after every capture, as the class description says.
+     * Sets the most bytes the kept snapshots hold ({@link TimelineCosts#getSnapshotBytes()}). Past it, the timeline thins its snapshots, at
+     * once and after every capture.
      *
      * @param bytes the limit in bytes, {@code 0} or more, or {@link #NO_SNAPSHOT_BYTE_LIMIT} for none
      * @throws IllegalArgumentException if the limit is negative
@@ -318,16 +307,15 @@ public final class Timeline {
     }
 
     /**
-     * @return the most ticks the owner runs past the confirmed ticks, which a re-simulation or a rewind reaches back over, {@link #NO_REWIND_DEPTH} unless set
+     * @return the most ticks the owner runs past the confirmed ticks, {@link #NO_REWIND_DEPTH} unless set
      */
     public int getRewindDepth() {
         return this.rewindDepth;
     }
 
     /**
-     * Sets the most ticks the owner runs past the confirmed ticks, which a re-simulation or a rewind reaches back over: from then on the timeline
-     * keeps spare buffers for the snapshots of that depth, one at or before the first tick whose inputs may still change and one per snapshot
-     * interval in the depth, less the kept snapshots, plus {@value #SPARE_BUFFERS}, and drops the spare buffers beyond them at once.
+     * Sets the most ticks the owner runs past the confirmed ticks. The timeline keeps spare buffers for the snapshots of that depth less the
+     * kept snapshots, plus {@value #SPARE_BUFFERS}, and drops the spare buffers beyond them at once.
      *
      * @param ticks the depth in ticks, {@code 0} or more
      * @throws IllegalArgumentException if the depth is negative
@@ -343,19 +331,15 @@ public final class Timeline {
     }
 
     /**
-     * @return {@code true} if the captures keep the state hash of their tick and the restores of those snapshots check it, {@code false} (the
-     *         default) if they compute no state hash
+     * @return {@code true} if the captures keep the state hash of their tick and the restores check it, {@code false} otherwise
      */
     public boolean isRestoreChecked() {
         return this.restoreChecked;
     }
 
     /**
-     * Sets whether the restores check the restored state against the state hash of the snapshot's tick, from the next capture on: such a capture
-     * keeps the state hash, and a restore of a snapshot that holds it checks that the restored game reaches it and that the game's systems keep it
-     * when they bring their local state in line ({@link Simulation#restore(StateSnapshotBuffer, boolean)}). A snapshot captured without the state
-     * hash restores without check. The check costs a state hash at every capture and at least one at every restore, and changes no tick the
-     * timeline runs.
+     * Sets whether the captures from the next one on keep the state hash of their tick, which a restore of the snapshot then checks
+     * ({@link Simulation#restore(StateSnapshotBuffer, boolean)}). A snapshot without the state hash restores without check.
      *
      * @param restoreChecked {@code true} to check the restores, {@code false} to compute no state hash for them
      */
@@ -364,7 +348,7 @@ public final class Timeline {
     }
 
     /**
-     * @return the simulation of the game, which the timeline creates and runs; its listeners hear every run and restore
+     * @return the simulation of the game
      */
     public @NotNull Simulation getSimulation() {
         return this.simulation;
@@ -378,14 +362,14 @@ public final class Timeline {
     }
 
     /**
-     * @return the tick of the game in the current timeline, the tick that runs next
+     * @return the tick that runs next
      */
     public int getTick() {
         return this.tick;
     }
 
     /**
-     * @return the ticks of the timeline: the present that a re-simulation reaches, {@link #getTick()} or later after a restore
+     * @return the present tick that a re-simulation reaches, {@link #getTick()} or later
      */
     public int getPresentTick() {
         return this.present;
@@ -406,7 +390,7 @@ public final class Timeline {
     }
 
     /**
-     * @return {@code true} if a tick that ran got other inputs since, so that the ticks from there run again, {@code false} otherwise
+     * @return {@code true} if a tick that ran got other inputs since, {@code false} otherwise
      */
     public boolean isDirty() {
         return this.dirty != NO_TICK;
@@ -447,8 +431,7 @@ public final class Timeline {
     }
 
     /**
-     * Finds the nearest snapshot at or before a tick: a {@link #rewind} to the snapshot's tick restores it and runs no tick, unless an earlier
-     * tick is dirty.
+     * Finds the nearest snapshot at or before a tick.
      *
      * @param tick the tick
      * @return the tick of the newest snapshot the timeline holds at or before the tick, or {@link #NO_SNAPSHOT_TICK} if it holds none there
@@ -460,8 +443,7 @@ public final class Timeline {
     }
 
     /**
-     * Tests whether the timeline holds a snapshot of a tick with the tick's state hash: a snapshot captured while the restores are checked
-     * ({@link #isRestoreChecked()}).
+     * Tests whether the timeline holds a snapshot of a tick with the tick's state hash ({@link #isRestoreChecked()}).
      *
      * @param tick the tick
      * @return {@code true} if the timeline holds a snapshot of the tick with its state hash, {@code false} otherwise
@@ -473,7 +455,7 @@ public final class Timeline {
     }
 
     /**
-     * Returns the state hash of the snapshot of a tick: the game's state hash at the tick's command point.
+     * Returns the state hash of the snapshot of a tick, taken before the tick's commands.
      *
      * @param tick the tick
      * @return the state hash
@@ -491,7 +473,7 @@ public final class Timeline {
 
 
     /**
-     * Runs the next new tick at the present with its inputs: the timeline keeps them for the runs again of the tick.
+     * Runs the next new tick at the present with its inputs and keeps the inputs.
      *
      * @param inputs the inputs of the tick
      * @throws IllegalStateException if the game is not at the present or a tick is dirty
@@ -509,8 +491,8 @@ public final class Timeline {
     }
 
     /**
-     * Replaces the inputs of a tick of the timeline. A tick that ran is dirty from then on: the next {@link #resimulate} restores the game to
-     * it and runs it again, also when the same inputs object holds other commands now.
+     * Replaces the inputs of a tick of the timeline. A tick that ran becomes dirty, also for the same inputs object; the next
+     * {@link #resimulate} runs it again.
      *
      * @param tick   the tick, from {@link #getConfirmedTick()} and {@link #getOldestTick()} up to before {@link #getPresentTick()}
      * @param inputs the inputs of the tick
@@ -530,15 +512,14 @@ public final class Timeline {
     }
 
     /**
-     * Brings the game up to the present: restores the nearest snapshot at or before the first dirty tick, if a tick is dirty, and runs the ticks
-     * up to the present again, at most a budget of ticks; a longer re-simulation continues at the next call. Each call hands the game back to the
-     * client with the live machine inputs a restore kept ({@link Simulation#applyLiveInputs}).
+     * Brings the game up to the present: restores the nearest snapshot at or before the first dirty tick, if any, and runs the ticks up to the
+     * present, at most a budget of ticks per call. Each call ends with {@link Simulation#applyLiveInputs}.
      *
      * @param budget the most ticks this call runs, at least {@code 1}
      * @return {@code true} if the game reached the present, {@code false} if the re-simulation continues at the next call
      * @throws IllegalArgumentException if the budget is below {@code 1}
-     * @throws IllegalStateException    if the timeline holds no snapshot at or before the dirty tick, or a checked restore's local state rebuild changed the state hash
-     * @throws UncheckedIOException     if a snapshot does not restore or a checked restore does not reach the snapshot's state hash
+     * @throws IllegalStateException    if the timeline holds no snapshot at or before the dirty tick, or a checked restore fails its local check
+     * @throws UncheckedIOException     if a snapshot does not restore or a checked restore misses the snapshot's state hash
      */
     public boolean resimulate(int budget) {
         if (budget < 1) {
@@ -569,15 +550,14 @@ public final class Timeline {
     }
 
     /**
-     * Brings the game to a tick of the timeline: restores the nearest snapshot at or before the tick, or at or before the first dirty tick
-     * if that is earlier, when the game is past it or failed at it ({@link Simulation#isFailed()}), and runs the ticks up to it. The ticks
-     * after it stay in the timeline; {@link #resimulate} runs them again. The rewind hands the game back to the client with the live machine
-     * inputs a restore kept ({@link Simulation#applyLiveInputs}).
+     * Brings the game to a tick of the timeline. If the game is past the tick, or the earlier dirty tick, or failed at it
+     * ({@link Simulation#isFailed()}), restores the nearest snapshot at or before it; then runs the ticks up to it. The later ticks stay. Ends
+     * with {@link Simulation#applyLiveInputs}.
      *
      * @param tick the tick, from {@link #getOldestTick()} up to {@link #getPresentTick()}
      * @throws IllegalArgumentException if the tick is outside the timeline
-     * @throws IllegalStateException    if the timeline holds no snapshot at or before the restored tick, or a checked restore's local state rebuild changed the state hash
-     * @throws UncheckedIOException     if a snapshot does not restore or a checked restore does not reach the snapshot's state hash
+     * @throws IllegalStateException    if the timeline holds no snapshot at or before the restored tick, or a checked restore fails its local check
+     * @throws UncheckedIOException     if a snapshot does not restore or a checked restore misses the snapshot's state hash
      */
     public void rewind(int tick) {
         if (tick < this.getOldestTick() || tick > this.present) {
@@ -600,11 +580,10 @@ public final class Timeline {
     }
 
     /**
-     * Makes the inputs of the ticks below a count final: no {@link #setInputs} reaches them any more, and the ticks from there on are
-     * captured before they run. The timeline releases the snapshots that no rewind needs any more and confirms the ticks that ran with final
-     * inputs in the simulation ({@link Simulation#confirm}).
+     * Makes the inputs of the ticks below a count final. The timeline releases the snapshots that no rewind needs and confirms the ticks that
+     * ran with final inputs in the simulation ({@link Simulation#confirm}).
      *
-     * @param ticks the ticks whose inputs are final, a count lower than the current one changes nothing
+     * @param ticks the ticks whose inputs are final; a count lower than the current one changes nothing
      */
     public void confirm(int ticks) {
         if (ticks <= this.confirmed) {
@@ -618,9 +597,8 @@ public final class Timeline {
     }
 
     /**
-     * Drops the ticks after the game's tick: the present becomes the game's tick, the snapshots after it are released, the simulation drops the
-     * course from there ({@link Simulation#dropCourse}), and the next {@link #advance} runs a new tick there with new inputs. An owner calls it
-     * when a rewound game goes on along a new course, for example a replay player that runs a paused tick after a seek back.
+     * Drops the ticks after the game's tick: the present becomes the game's tick, the later snapshots are released and the simulation drops
+     * the course ({@link Simulation#dropCourse}). The next {@link #advance} runs a new tick there.
      *
      * @throws IllegalStateException if a tick is dirty or the game's tick lies before the confirmed ticks
      */
@@ -642,9 +620,8 @@ public final class Timeline {
     }
 
     /**
-     * Runs the tick {@link #tick}: prepares the tick's local state in the simulation ({@link Simulation#prepareTick}), lets its inputs prepare,
-     * captures its snapshot if its inputs are not final and the snapshot interval asks for one, and runs the tick unrecorded through the
-     * simulation; the timeline's tick then follows the game's clock.
+     * Runs the tick {@link #tick}: prepares it ({@link Simulation#prepareTick}) and its inputs, captures a snapshot if needed and runs the tick
+     * unrecorded.
      */
     private void runTick() {
         Game game = this.simulation.getGame();
@@ -686,8 +663,7 @@ public final class Timeline {
     }
 
     /**
-     * Restores the nearest snapshot at or before a tick through the simulation, checked if the snapshot holds its state hash, and drops the later
-     * ones; the ticks from there up to the present run again.
+     * Restores the nearest snapshot at or before a tick, checked if the snapshot holds its state hash, and releases the later ones.
      */
     private void restore(int target) {
         int index = this.findSnapshot(target);
@@ -717,8 +693,8 @@ public final class Timeline {
     }
 
     /**
-     * Tests whether a run of a tick captures its snapshot: unless the timeline holds one of the tick, at every snapshot interval and when no
-     * snapshot lies within one interval before the tick.
+     * Tests whether a run of a tick captures its snapshot: at every snapshot interval and when no snapshot lies within one interval before the
+     * tick, unless the timeline holds one of the tick.
      */
     private boolean isCaptureTick(int tick) {
         int newest = this.snapshotCount > 0 ? this.getSnapshotTick(this.snapshotCount - 1) : NO_SNAPSHOT;
@@ -731,10 +707,8 @@ public final class Timeline {
     }
 
     /**
-     * Captures the game before a tick into the next slot of the snapshot ring, between ticks, with the state hash of the tick only while the
-     * restores are checked: the slot takes a spare buffer, or a new one if there is none; the parts whose revision did not change since the newest
-     * kept snapshot are copied from it, and the capture of each part is measured. Every {@value #PART_COST_LOG_CAPTURES} captures the costs of
-     * the parts are logged at DEBUG. Then thins the snapshots if their bytes exceed the limit.
+     * Captures the game before a tick into the next slot of the snapshot ring, using a spare buffer if one exists, and thins the snapshots.
+     * Every {@value #PART_COST_LOG_CAPTURES} captures the part costs are logged at DEBUG.
      */
     private void capture(@NotNull Game game, int tick) {
         if (this.snapshotCount == this.snapshots.length) {
@@ -776,9 +750,8 @@ public final class Timeline {
     }
 
     /**
-     * Thins the snapshots while their bytes exceed the limit: releases, one at a time, the snapshot between the oldest and the newest one with
-     * the smallest ratio of the ticks between its two neighbours to the ticks from it to the newest snapshot, the oldest of them on a tie. After a
-     * release, drops the spare buffers beyond those the timeline keeps.
+     * Thins the snapshots while their bytes exceed the limit: releases, one at a time, the inner snapshot with the smallest ratio of the ticks
+     * between its neighbours to the ticks from it to the newest snapshot, the oldest on a tie. Then drops the surplus spare buffers.
      */
     private void thinSnapshots() {
         boolean released = false;
@@ -811,8 +784,7 @@ public final class Timeline {
     }
 
     /**
-     * Releases a snapshot between the oldest and the newest one: its buffer goes to the spare buffers, and the later snapshots move up in the
-     * ring order.
+     * Releases an inner snapshot to the spare buffers and moves the later snapshots up in the ring order.
      */
     private void releaseSnapshot(int index) {
         this.releaseBuffer(index);
@@ -830,8 +802,7 @@ public final class Timeline {
     }
 
     /**
-     * Releases the snapshots from an index in the ring order on, the newest ones; their buffers go to the spare buffers for the captures of the
-     * ticks that run again.
+     * Releases the snapshots from an index in the ring order on to the spare buffers.
      */
     private void releaseSnapshotsFrom(int index) {
         for (int released = index; released < this.snapshotCount; released++) {
@@ -842,9 +813,8 @@ public final class Timeline {
     }
 
     /**
-     * Releases the snapshots that no rewind needs: those before the newest snapshot at or before the first tick whose commands may still
-     * change, and that one too when it lies one snapshot interval or more before that tick and no tick from that tick on ran. Their buffers go
-     * to the spare buffers; after a release, drops the spare buffers beyond those the timeline keeps.
+     * Releases the snapshots that no rewind needs: those before the newest snapshot at or before the first tick whose inputs may still change,
+     * and that one too when it lies one snapshot interval or more before that tick and no later tick ran. Then drops the surplus spare buffers.
      */
     private void releaseSnapshots() {
         int reach = Math.min(this.confirmed, this.dirty);
@@ -877,8 +847,8 @@ public final class Timeline {
     }
 
     /**
-     * Moves the buffer of a kept snapshot, by its index in the ring order, out of the ring to the front of the spare buffers, without its bytes in
-     * the kept ones.
+     * Moves the buffer of a kept snapshot, by its index in the ring order, to the front of the spare buffers and removes its bytes from the kept
+     * bytes.
      */
     private void releaseBuffer(int index) {
         int slot = this.toSnapshotSlot(index);
@@ -891,8 +861,7 @@ public final class Timeline {
     }
 
     /**
-     * Drops the spare buffers, the ones released longest ago first, beyond those the timeline keeps: the snapshots of the rewind depth less the
-     * kept snapshots, plus {@value #SPARE_BUFFERS}.
+     * Drops the oldest spare buffers beyond the snapshots of the rewind depth less the kept snapshots, plus {@value #SPARE_BUFFERS}.
      */
     private void dropSpareBuffers() {
         int depthSnapshots = (this.rewindDepth + this.snapshotInterval - 1) / this.snapshotInterval + 1;
@@ -962,7 +931,7 @@ public final class Timeline {
     }
 
     /**
-     * Grows the ring of the inputs so that it holds a number of ticks from the oldest reachable one on.
+     * Grows the ring of the inputs to hold a number of ticks from the oldest reachable one on.
      */
     private void ensureInputCapacity(int ticks) {
         int capacity = this.inputs.length;

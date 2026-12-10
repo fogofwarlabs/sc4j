@@ -19,9 +19,7 @@ import java.util.Map;
 import java.util.function.LongSupplier;
 
 /**
- * Tests that a {@link Simulation} runs the commands of its inputs at each tick, in input order and submission order, before the game time
- * advances; that its recorder hears each recorded tick once at the command point; and that its listeners, periodic hashes and effect journal
- * follow its setup ticks, ticks and restores.
+ * Tests that a {@link Simulation} runs the commands of its inputs in order and calls its recorder, listeners, hash listener and effect journal.
  */
 final class SimulationTest {
     private static final int TICK_COUNT = 4;
@@ -29,7 +27,7 @@ final class SimulationTest {
     private static final int RESTORED_TICK = 2;
 
     /**
-     * A test command type: a note with an int value; it logs every executed note with its game time and player.
+     * Logs every executed note with its game time and player.
      */
     private static final class NoteType implements CommandType<Integer> {
         private final @NotNull List<String> log;

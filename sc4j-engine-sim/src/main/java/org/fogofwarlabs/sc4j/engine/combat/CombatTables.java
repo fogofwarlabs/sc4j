@@ -27,11 +27,9 @@ import org.jetbrains.annotations.Nullable;
 import java.util.List;
 
 /**
- * Holds what the standard combat reads from the content of one game: the weapon mounts of every unit type with their filters, the filter and the
- * splash profile of every weapon type, the unit and weapon tables, and the stat modifiers of the content. The mounts, filters and splash profiles
- * are per-game values of the game's tables; they are resolved when the combat is attached and again when one of their columns was written since
- * (a game changes them during the game), which a reader checks by three write counts. The targeting, the weapons and the unit health of the
- * standard combat share it.
+ * Holds what the standard combat system reads from the content of one game: the weapon mounts of every unit type with their filters, the
+ * filter and the splash profile of every weapon type, the unit and weapon tables, and the stat modifiers of the content. The mounts, filters
+ * and splash profiles are resolved on creation and again on a read after one of their columns is written.
  * <p>
  * A game may change the mounts of a unit type up to the largest mount count of the content's definitions, the width of the cooldown column.
  */

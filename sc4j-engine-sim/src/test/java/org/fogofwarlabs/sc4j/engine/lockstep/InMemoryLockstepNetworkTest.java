@@ -9,9 +9,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Tests the in-memory lockstep transport and the turn exchange over it: the all-turns barrier, the execution order of the participants, the
- * turns kept in transit, also topped up without receiving, a departure that the others stop waiting for once its turns were received, and a
- * disconnected participant that is overdue and then dropped by the agreement of the others at the same turn step.
+ * Tests the in-memory lockstep transport and the turn exchange over it: the all-turns barrier, the turns in transit, departures and drops.
  */
 final class InMemoryLockstepNetworkTest {
     private static final int LATENCY_TURNS = 2;

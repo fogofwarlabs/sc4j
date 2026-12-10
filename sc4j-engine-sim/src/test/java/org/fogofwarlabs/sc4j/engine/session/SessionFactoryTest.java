@@ -13,8 +13,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
- * Tests that the {@link SessionFactory} builds a session of every kind around a game's own {@link SimulationDriver}, with the game's command
- * types.
+ * Tests that the {@link SessionFactory} builds a session of every kind around a game's own {@link SimulationDriver}.
  */
 final class SessionFactoryTest {
     private static final int TICK_LIMIT = 3;

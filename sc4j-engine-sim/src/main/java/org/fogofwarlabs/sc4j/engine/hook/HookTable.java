@@ -6,8 +6,8 @@ import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Holds the hooks of one game in registration order. Lookups by point search the registrations; they are meant for {@link GameSystem#attach} and game
- * creation, not for the tick.
+ * Holds the hooks of one game in registration order. Lookups by point search the registrations and are meant for
+ * {@link GameSystem#attach} and game creation, not for the tick.
  */
 public final class HookTable {
     private final @NotNull HookPoint<?> @NotNull [] points;
@@ -48,7 +48,7 @@ public final class HookTable {
     }
 
     /**
-     * @return the number of hooks of every point in registration order up to the last one whose attach was called, a hook whose attach failed included
+     * @return the number of hooks up to the last one whose attach was called, a failed one included
      */
     public int getAttachedCount() {
         return this.attachedCount;
@@ -98,9 +98,8 @@ public final class HookTable {
     }
 
     /**
-     * Attaches every hook that is also a {@link GameSystem} to its game, in registration order, except a system of the game registered as a
-     * hook, which the game attached as a system. The game calls this after it attached its systems. A failure of a hook's attach ends the attach; the hooks up to it, the failed one included, are counted
-     * ({@link #getAttachedCount()}).
+     * Attaches every hook that is a {@link GameSystem} in registration order, except a system of the game registered as a hook. A failed
+     * attach ends the call; the hooks up to it, the failed one included, are counted ({@link #getAttachedCount()}).
      *
      * @param game the game the hooks belong to
      * @throws IllegalStateException if the hooks are already attached

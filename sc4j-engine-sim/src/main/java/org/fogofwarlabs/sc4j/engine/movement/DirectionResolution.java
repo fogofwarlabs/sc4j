@@ -4,8 +4,8 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Holds the resolution of the directions of a motion model: the number of direction steps of a full turn, growing clockwise from up, and the
- * arithmetic of steps. Every {@link Direction} of the resolution exists once ({@link #get}), so reading a direction allocates nothing.
+ * Holds the number of direction steps of a full turn, clockwise from up, and the step arithmetic of a motion model. Each {@link Direction} of
+ * the resolution exists once; {@link #get} allocates nothing.
  */
 public final class DirectionResolution {
     /**

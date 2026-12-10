@@ -21,12 +21,11 @@ import java.util.*;
 
 /**
  * Reads the content definitions file of a standard pack into a {@link PackContent}, driven by a content schema: every registered kind is a
- * section and every registered property of the kind a field, and the animation kinds and sets of the file form its animation library
+ * section and every registered property of the kind a field. The animation kinds and sets form the animation library
  * ({@link PackAnimationReader}). The package description gives the file format.
  * <p>
- * The reader creates the identities of every section first, so a definition may name a type that comes later in the file (a faction names its
- * worker, which is a unit type after it, an animation plays a sound type, a visual type names its animation set); a content id the file does
- * not declare names a type registered in the schema before the file was read.
+ * The reader creates the identities of every section first, so a definition may name a type that comes later in the file. A content id the
+ * file does not declare names a type registered in the schema before.
  */
 public final class PackContentReader implements PropertyReadContext {
     /**
@@ -55,24 +54,24 @@ public final class PackContentReader implements PropertyReadContext {
      * Reads the content definitions file of a pack with the engine instructions.
      *
      * @param pack   the pack
-     * @param schema the kinds and properties the file may name, and the types it may name without declaring them, usually the mod's open content registry
+     * @param schema the kinds, properties and registered types the file may name, usually the mod's open content registry
      * @return the content
-     * @throws IOException if the pack has no content definitions file or no valid namespace, or the file cannot be read, is not a content file of the format or names a missing type or sprite sheet
+     * @throws IOException if the pack has no content file or valid namespace, or the file is unreadable, invalid or names a missing type
      */
     public static @NotNull PackContent read(@NotNull PackAssets pack, @NotNull ContentSchema schema) throws IOException {
         return read(pack, schema, List.of());
     }
 
     /**
-     * Reads the content definitions file of a pack with the engine instructions and the instruction types of a mod. Each call reads the file
-     * again and creates new types.
+     * Reads the content definitions file of a pack with the engine instructions and the instruction types of a mod. Each call creates new
+     * types.
      *
      * @param pack             the pack
-     * @param schema           the kinds and properties the file may name, and the types it may name without declaring them, usually the mod's open content registry
+     * @param schema           the kinds, properties and registered types the file may name, usually the mod's open content registry
      * @param instructionTypes the mod's instruction types of the animations
      * @return the content
      * @throws IllegalArgumentException if a keyword of the mod's types is used twice, by an engine type or by inline labels
-     * @throws IOException              if the pack has no content definitions file or no valid namespace, or the file cannot be read, is not a content file of the format or names a missing type or sprite sheet
+     * @throws IOException              if the pack has no content file or valid namespace, or the file is unreadable, invalid or names a missing type
      */
     public static @NotNull PackContent read(@NotNull PackAssets pack, @NotNull ContentSchema schema,
                                             @NotNull List<@NotNull PackInstructionType> instructionTypes) throws IOException {
@@ -145,7 +144,7 @@ public final class PackContentReader implements PropertyReadContext {
     }
 
     /**
-     * @return the namespace of the pack, the namespace of the ids the file declares and of the bare ids it names
+     * @return the namespace of the pack and of the bare ids in the file
      */
     @NotNull String getNamespace() {
         return this.namespace;
@@ -300,13 +299,14 @@ public final class PackContentReader implements PropertyReadContext {
     }
 
     /**
-     * Returns the identity a content id names: a type of the kind the file declares, or else one registered in the schema before the file
-     * was read; a bare id that names no type in the namespace of the pack names the type of the engine namespace
-     * ({@link ContentId#ENGINE_NAMESPACE}), such as the engine tag {@code "worker"}.
+     * Returns the identity a content id names.
+     * <p>
+     * The id names a type of the kind the file declares, or else one registered in the schema. A bare id that names no type in the namespace
+     * of the pack names the type of the engine namespace ({@link ContentId#ENGINE_NAMESPACE}).
      *
      * @param <T>      the identity type
      * @param kind     the kind of the identity
-     * @param text     the content id, bare in the namespace of the pack or full
+     * @param text     the content id, bare in the namespace of the data file or full
      * @param location the location of the id, for diagnostics
      * @return the identity
      * @throws IOException if the text is not a content id or no identity of the kind has it

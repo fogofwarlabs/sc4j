@@ -18,18 +18,17 @@ import org.jetbrains.annotations.NotNull;
 import java.io.IOException;
 
 /**
- * Orders a player's worker to construct a building at a site: the engine default command of a person's construction. A mod registers it in
- * its {@link org.fogofwarlabs.sc4j.engine.command.CommandRegistry} under the id of its command stream.
+ * Orders a player's worker to construct a building at a site. A mod registers it in its
+ * {@link org.fogofwarlabs.sc4j.engine.command.CommandRegistry} under the id of its command stream.
  * {@snippet :
  * ConstructBuildingCommandType construct = new ConstructBuildingCommandType(2);
  * sink.submit(player, construct, construct.create(game, worker, type, siteX, siteY));
  *}
  * <p>
  * The payload is {@value #PAYLOAD_LENGTH} little-endian bytes: a reference to the worker (eight bytes, {@link EntityRef#encode()}), the building type
- * index (two bytes) and the site's center (four bytes each). Executing a command resolves the handle against the game's unit pool: a unit whose slot
- * was freed or reused since or a type index outside the content does nothing. Otherwise the game's player actions validate and order the
- * construction ({@link PlayerActions#build}), which refuses a unit the issuing player does not own and what the construction system does not
- * allow ({@link ConstructionSystem#checkConstruction(Unit, UnitType)}); the cost is paid when the building is placed.
+ * index (two bytes) and the site's center (four bytes each). Executing a command does nothing for a freed or reused worker slot or a type index
+ * outside the content. Otherwise it orders the construction through {@link PlayerActions#build}, which refuses a unit the issuing player does
+ * not own and what {@link ConstructionSystem#checkConstruction(Unit, UnitType)} does not allow. The cost is paid when the building is placed.
  * <p>
  * Determinism contract: executing a command changes only the worker's orders and construction state, through the game's player actions.
  */
@@ -65,7 +64,7 @@ public final class ConstructBuildingCommandType implements CommandType<Construct
 
 
     /**
-     * Creates a {@link ConstructBuildingCommand} instance that orders a worker to construct a building, encoding both for the game.
+     * Creates a {@link ConstructBuildingCommand} instance that orders a worker to construct a building.
      *
      * @param game   the game the worker belongs to
      * @param worker the worker

@@ -15,21 +15,26 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Receives the content a mod registers for its games: the content kinds and the properties of their types, the types with their definitions,
- * the animation library and the rules (stat modifiers and damage layers). A mod reaches it through {@code ModRegistration.getContent()};
- * {@link #build()} freezes every registry, builds the rule set and closes the registration.
+ * Receives the content a mod registers: the content kinds and the properties of their types, the types with their definitions, the animation
+ * library and the rules (stat modifiers and damage layers). {@link #build()} freezes every registry, builds the rule set and closes the
+ * registration.
  * <p>
  * Every content starts with the engine kinds ({@link UnitType#KIND}, {@link WeaponType#KIND}, {@link MotionProfile#KIND},
  * {@link VisualType#KIND}, {@link UpgradeType#KIND}, {@link TechType#KIND}, {@link OrderType#KIND},
  * {@link SoundType#KIND}, {@link Faction#KIND}, {@link ResourceKind#KIND}, {@link DamageKind#KIND}, {@link Stat#KIND}, {@link UnitTag#KIND},
- * {@link MovementLayer#KIND}, {@link CapacityKind#KIND}, in this order), their engine properties ({@link UnitProperties} and the other property
- * declarations of {@code content.definition}), the engine per-player properties ({@link PlayerProperties}) and the engine types: the stats
- * ({@link Stat#getEngineStats()}), the unit tags ({@link UnitTag#getEngineTags()}) and the movement layers
- * ({@link MovementLayer#getEngineLayers()}, the air without pathing and collision). A mod adds its own kinds after them and its own properties
- * to any kind, then registers its types; it registers each kind in a fixed order, so the registration-order indices are the same on every
- * machine.
+ * {@link MovementLayer#KIND}, {@link CapacityKind#KIND}, in this order), their engine properties ({@link UnitProperties} and the other
+ * {@code *Properties} classes), the engine per-player properties ({@link PlayerProperties}), the engine stats ({@link Stat#getEngineStats()}),
+ * the engine unit tags ({@link UnitTag#getEngineTags()}) and the engine movement layers ({@link MovementLayer#getEngineLayers()}, the air
+ * without pathing and collision). Indices follow registration order.
  */
 public final class ContentRegistry implements ContentSchema {
+    @SuppressWarnings("unchecked")
+    private static <T extends ContentType> @NotNull ContentKind<T> getKindOf(@NotNull T type) {
+        // The kind of an identity holds identities of the identity's class.
+        return (ContentKind<T>) type.getKind();
+    }
+
+
     private final @NotNull List<@NotNull KindEntry<?>> kinds;
     private final @NotNull ContentRules.Builder rules;
     private @NotNull AnimationLibrary animations;
@@ -157,11 +162,11 @@ public final class ContentRegistry implements ContentSchema {
     }
 
     /**
-     * Adds a property to the types of a kind, after the properties registered before it; its column follows theirs in the per-game table.
+     * Adds a property to the types of a kind, after the properties registered before it.
      *
      * @param kind     the kind
      * @param property the property
-     * @throws IllegalArgumentException if the kind is not registered, or the property, or another property of the same name, is already registered for the kind
+     * @throws IllegalArgumentException if the kind is not registered or already has a property of the same name
      * @throws IllegalStateException    if the registration is closed
      */
     public void addProperty(@NotNull ContentKind<?> kind, @NotNull TypeProperty<?> property) {
@@ -181,7 +186,7 @@ public final class ContentRegistry implements ContentSchema {
      *
      * @param kind     the kind
      * @param property the per-player property
-     * @throws IllegalArgumentException if the kind is not registered, or the property, or another per-player property of the same name, is already registered for the kind
+     * @throws IllegalArgumentException if the kind is not registered or already has a per-player property of the same name
      * @throws IllegalStateException    if the registration is closed
      */
     public void addPlayerProperty(@NotNull ContentKind<?> kind, @NotNull TypeProperty<?> property) {
@@ -189,14 +194,13 @@ public final class ContentRegistry implements ContentSchema {
     }
 
     /**
-     * Adds a per-player property to the types of a kind; every player starts at the definition value of a property of the type, such as the
-     * maximum upgrade level of a player at the maximum level of the upgrade type.
+     * Adds a per-player property to the types of a kind; every player starts at the definition value of a property of the type.
      *
      * @param <V>           the value type
      * @param kind          the kind
      * @param property      the per-player property
      * @param initialValues the property of the types whose definition values every player starts at
-     * @throws IllegalArgumentException if the kind is not registered, the initial values are not a property of the kind, or the property, or another per-player property of the same name, is already registered for the kind
+     * @throws IllegalArgumentException if the kind is not registered, has no property {@code initialValues} or already has a per-player property of the same name
      * @throws IllegalStateException    if the registration is closed
      */
     public <V> void addPlayerProperty(@NotNull ContentKind<?> kind, @NotNull TypeProperty<V> property, @NotNull TypeProperty<V> initialValues) {
@@ -225,7 +229,7 @@ public final class ContentRegistry implements ContentSchema {
      * @param <T>  the identity type
      * @param type the type
      * @return the registered type, for constant declarations
-     * @throws IllegalArgumentException if the kind of the type is not registered, or the type or another one of its content id is already registered
+     * @throws IllegalArgumentException if the kind of the type is not registered, or the type or its content id is already registered
      * @throws IllegalStateException    if the registration is closed
      */
     public <T extends ContentType> @NotNull T register(@NotNull T type) {
@@ -239,7 +243,7 @@ public final class ContentRegistry implements ContentSchema {
      * @param type       the type
      * @param definition the definition; every property it sets must be registered for the kind when the content is built
      * @return the registered type, for constant declarations
-     * @throws IllegalArgumentException if the kind of the type is not registered or is not the kind of the definition, or the type or another one of its content id is already registered
+     * @throws IllegalArgumentException if the kind of the type is not registered or not the kind of the definition, or the type or its content id is already registered
      * @throws IllegalStateException    if the registration is closed
      */
     public <T extends ContentType> @NotNull T register(@NotNull T type, @NotNull TypeDefinition<T> definition) {
@@ -261,8 +265,7 @@ public final class ContentRegistry implements ContentSchema {
     }
 
     /**
-     * Sets the animation library of the content: the animation sets the visual types name, with the kinds and programs they use. The content
-     * starts with an empty library, which holds the engine animation kinds.
+     * Sets the animation library of the content. The content starts with an empty library, which holds the engine animation kinds.
      *
      * @param animations the animation library
      * @throws IllegalStateException if the registration is closed
@@ -306,11 +309,11 @@ public final class ContentRegistry implements ContentSchema {
     }
 
     /**
-     * Freezes every registry and builds the {@link ContentDefinition} instance; the first call closes the registration and later calls return the
+     * Freezes every registry and builds the {@link ContentDefinition} instance. The first call closes the registration; later calls return the
      * same instance.
      *
      * @return the built {@link ContentDefinition} instance
-     * @throws IllegalArgumentException if a definition sets a property that is not registered for its kind, or a damage layer names a unit type that is not registered
+     * @throws IllegalArgumentException if a definition sets a property not registered for its kind, or a damage layer names an unregistered unit type
      */
     public @NotNull ContentDefinition build() {
         ContentDefinition built = this.definition;
@@ -340,12 +343,6 @@ public final class ContentRegistry implements ContentSchema {
         this.definition = built;
 
         return built;
-    }
-
-    @SuppressWarnings("unchecked")
-    private static <T extends ContentType> @NotNull ContentKind<T> getKindOf(@NotNull T type) {
-        // The kind of an identity holds identities of the identity's class.
-        return (ContentKind<T>) type.getKind();
     }
 
     private <T extends ContentType> @NotNull KindEntry<T> requireEntry(@NotNull ContentKind<T> kind) {

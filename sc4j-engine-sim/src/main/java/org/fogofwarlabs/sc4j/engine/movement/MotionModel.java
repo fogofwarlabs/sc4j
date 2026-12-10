@@ -7,30 +7,24 @@ import org.fogofwarlabs.sc4j.engine.math.IntegerMathUtils;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Moves objects by their motion profiles: the engine's general motion model, whose constants are the data of its {@link Builder}. The standard
- * movement and projectile systems move their units and projectiles with the model the mod gives them, over the motion state of their pools
- * ({@link MotionState}); a mod with its own motion algorithm moves its objects over the same state and {@link MotionStep} instead.
+ * Moves objects by their motion profiles over a {@link MotionState} and a {@link MotionStep}, with the constants of its {@link Builder}. The
+ * standard movement and projectile systems use it for their units and projectiles.
  * <p>
  * Directions have the steps of {@link #getDirectionResolution()} per full turn, growing clockwise from up; the direction toward a point is the
  * nearest step. Speeds, accelerations, exact positions and the components of a direction vector are fixed-point values of the engine's format
  * ({@link FixedPointUtils#FRACTION_BITS} fraction bits); positions are {@code int} world units, so an exact position reaches
  * {@code 2^(31 - FixedPointUtils.FRACTION_BITS)} world units on either side of {@code 0}. Distances are Euclidean, rounded toward zero.
  * <p>
- * One motion step ({@link #update}, the step's commit, then {@link #updateFacing}): the desired movement direction points at the waypoint, or at
- * the direction target when the object stands on its waypoint, and the movement direction turns toward it by the turn rate; the speed changes by
- * the movement control ({@link #updateSpeed}); an accelerating object moves by its velocity and stops on its waypoint when the step would pass it;
- * then the heading turns toward the desired direction by the turn rate, and the turn rate of a motion profile with an accelerating turn grows by
- * one.
- * <p>
- * The model is neutral: the speed follows the motion profile, or drops to {@code 0} at the destination with {@link MovementControl#INSTANT_STOP}.
- * A game whose speed follows rules of its own, such as a speed its animations give or a stop before a sharp turn, keeps them in its own motion
- * algorithm over {@link MotionState} and {@link MotionStep}.
+ * One motion step is {@link #update}, the step's commit, then {@link #updateFacing}. The desired movement direction points at the waypoint, or at
+ * the direction target when the object stands on its waypoint, and the movement direction turns toward it by the turn rate. The speed changes by
+ * the movement control ({@link #updateSpeed}): it follows the motion profile, or drops to {@code 0} at the destination with
+ * {@link MovementControl#INSTANT_STOP}. An accelerating object moves by its velocity and stops on its waypoint when the step would pass it. The
+ * heading then turns toward the desired direction by the turn rate, and the turn rate of a motion profile with an accelerating turn grows by one.
  * <p>
  * Determinism contract: the tables are computed once in integer arithmetic (a sine series in fixed point); every operation reads and writes
  * only the moved object and the step it is given, draws no random value and allocates nothing.
  */
 public final class MotionModel {
-
     /**
      * The number of half turns of a full turn.
      */
@@ -39,6 +33,7 @@ public final class MotionModel {
      * The number of quarter turns of a full turn.
      */
     private static final int QUARTERS = 4;
+
     /**
      * The fraction bits of the fixed-point angles and sines the tables are computed with.
      */
@@ -55,6 +50,7 @@ public final class MotionModel {
      * The fraction bits of the slopes the direction search compares.
      */
     private static final int SLOPE_BITS = 16;
+
     /**
      * The whole in percent.
      */
@@ -288,8 +284,8 @@ public final class MotionModel {
     }
 
     /**
-     * Calculates the prospective motion of one movement step into a step: turns the object, updates its speed and computes the next position,
-     * then restores the movement flags the calculation changed.
+     * Calculates the prospective motion of one movement step into a step: turns the object, updates its speed and computes the next position.
+     * The movement flags of the object stay as they were; the step receives the flags after the step.
      *
      * @param step       receives the prospective values
      * @param motion     the motion state of the object
@@ -554,7 +550,7 @@ public final class MotionModel {
     /**
      * Calculates the stopping distance of a moving object: {@code 0} at rest, without acceleration or with a movement control other than
      * {@link MovementControl#MOTION_PROFILE}, the motion profile's stopping distance at its top speed and acceleration, else the squared next speed
-     * divided by twice the acceleration. The motion profile values are read only as far as the rule needs them.
+     * divided by twice the acceleration.
      *
      * @param properties reads the motion profile values of the object
      * @param motion     the motion state of the object

@@ -23,9 +23,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Tests reading the animation library of a pack's content file: the animation kinds and sets, the JSON animations of the sets' sprite sheets
- * with their labels and keywords, the engine kinds their names bind, the sound and visual types they name by content id, mod instruction types
- * and the failures of broken animations.
+ * Tests that a pack's content file reads into an animation library with its kinds, sets, labels, keywords and mod instruction types, and that
+ * broken animations fail.
  */
 final class PackAnimationReaderTest {
     private static final @NotNull String MANIFEST = """
@@ -47,7 +46,7 @@ final class PackAnimationReaderTest {
                                                             """;
 
     /**
-     * A mod instruction that ends the program; the pack reads it from {@code {"vanish": true}}.
+     * A mod instruction that ends the program, read from {@code {"vanish": true}}.
      */
     private static final class Vanish extends AnimationInstruction {
         @Override

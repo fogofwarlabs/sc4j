@@ -9,12 +9,12 @@ import java.util.List;
 
 /**
  * Declares the engine properties of the capacity kinds ({@link CapacityKind#KIND}), which every content registers in the order of
- * {@link #getProperties()}. The economy system reads them from the definitions when it is attached.
+ * {@link #getProperties()}.
  */
 public final class CapacityKindProperties {
     /**
-     * Whether a player has the capacity of the kind once per faction: the units of a faction provide and use only the capacity of their
-     * faction; {@code false} by default, one capacity for all the player's units.
+     * Whether a player has the capacity of the kind once per faction, provided and used only by the units of that faction; {@code false}
+     * by default.
      */
     public static final @NotNull BooleanProperty PER_FACTION = new BooleanProperty("perFaction", false);
 

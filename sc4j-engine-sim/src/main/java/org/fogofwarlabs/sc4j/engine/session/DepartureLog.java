@@ -12,11 +12,10 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * Keeps the departures a network session took from its transport, in their order, and which participants departed; its
- * {@link PeerDepartureListener} hears each departure at the tick it takes effect, with the game in its state before that tick. A session takes
- * a departure with the tick it takes effect at ({@link #take}) and tells the log before every run of a tick ({@link #notifyDue}); a departure
- * of the local participant itself is heard at once ({@link #report}). Before the listener, the recorder of the session's simulation hears each
- * departure as a session command ({@link DepartureCommandType}, {@link Simulation#recordSessionCommand}) with the departed participant's player.
+ * Keeps the departures a network session took from its transport, in their order, and which participants departed. The
+ * {@link PeerDepartureListener} hears each departure before the tick it takes effect at ({@link #take}, {@link #notifyDue}), or at once
+ * ({@link #report}). Before the listener, the simulation records each departure as a session command ({@link DepartureCommandType},
+ * {@link Simulation#recordSessionCommand}).
  */
 public final class DepartureLog {
     private final @NotNull SessionRoster roster;
@@ -33,7 +32,7 @@ public final class DepartureLog {
      * Creates a {@link DepartureLog} instance without departure.
      *
      * @param roster     the participants of the session
-     * @param simulation the simulation of the session, whose recorder hears the departures, or {@code null} to record none
+     * @param simulation the simulation that records the departures, or {@code null} to record none
      * @param listener   the receiver of the departures, or {@code null} to only keep them
      */
     public DepartureLog(@NotNull SessionRoster roster, @Nullable Simulation simulation, @Nullable PeerDepartureListener listener) {
@@ -79,7 +78,7 @@ public final class DepartureLog {
 
 
     /**
-     * Takes a departure that takes effect at a tick: the listener hears it at the next {@link #notifyDue} of that tick.
+     * Takes a departure that takes effect at a tick; the listener hears it at the {@link #notifyDue} of that tick.
      *
      * @param departure the departure
      * @param tick      the tick it takes effect at, the same on every machine for another participant's departure
@@ -99,7 +98,7 @@ public final class DepartureLog {
     }
 
     /**
-     * Takes a departure the listener hears at once, for example the local participant's own.
+     * Takes a departure the listener hears at once, such as the local participant's own.
      *
      * @param departure the departure
      * @param tick      the tick about to run, with the game in its state before it
@@ -110,7 +109,7 @@ public final class DepartureLog {
     }
 
     /**
-     * Tells the listener the departures that take effect at a tick, before the tick runs, in the order they were taken.
+     * Hands the departures that take effect at a tick to the listener, in the order taken. Called before the tick runs.
      *
      * @param tick the tick about to run, with the game in its state before it
      */
@@ -135,7 +134,7 @@ public final class DepartureLog {
     }
 
     /**
-     * Hands a departure to the recorder of the session's simulation as a session command, then to the listener.
+     * Records a departure as a session command, then hands it to the listener.
      */
     private void hear(@NotNull PeerDeparture departure, int tick) {
         Simulation recorded = this.simulation;

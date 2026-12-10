@@ -42,65 +42,36 @@ import java.util.*;
  * Holds one running game: the composition root of the simulation. It owns the parts and exposes them; the rules are in the systems and tick
  * phases the mod registered.
  * <p>
- * {@link #create} builds a game in this fixed order: the pool capacities (the definition's, with those of the setup replacing them), the random
- * generator from the setup seed, the game clock, the content tables, one {@link Player} per player slot of the setup, the player relations from the
- * teams of the setup ({@link #getRelations}), the map of the setup from the definition's maps ({@link #findMap},
- * {@link org.fogofwarlabs.sc4j.engine.map.MapSource}), the systems in registration order, the game's copy of the map's terrain with the definition's
- * terrain layers ({@link #getTerrain}) and every system that is a {@link TerrainChangeListener} subscribed to it in registration order, the unit
- * bounds ({@link #getUnitBounds}), the column declarations of the systems in registration order ({@link GameSystem#declareColumns}), one pool per
- * entity kind in kind registration order with the definition's columns of the kind and then the declared ones (through the kind's {@link PoolLayout}
- * when the definition sets one), the binding of every reference column to the pool of its target kind, the hooks in registration order, the game
- * outcome ({@link #getOutcome}), the unit lifecycle with every system that is a {@link UnitLifecycleListener} subscribed in registration order, the
- * player actions ({@link #getPlayerActions}), the tick phases, the tick runner, then the attach of every system in registration order, the attach of
- * every hook that is a system in registration order, the definition's initializers in registration order, and last, for a game with a map, the
- * definition's map populator ({@link org.fogofwarlabs.sc4j.engine.map.MapPopulator}).
+ * {@link #create} builds the parts in this order: pool capacities (the definition's, replaced by the setup's), random generator, game clock,
+ * content tables, players, player relations, map ({@link #findMap}), systems, terrain ({@link #getTerrain}), unit bounds, column declarations
+ * ({@link GameSystem#declareColumns}), pools, reference column bindings, hooks, game outcome, unit lifecycle, player actions, tick phases and
+ * tick runner. It then attaches the systems and the hooks that are systems, runs the definition's initializers and, for a game with a map, the
+ * map populator ({@link org.fogofwarlabs.sc4j.engine.map.MapPopulator}). Each step over systems, hooks or entity kinds follows registration
+ * order. A game that builds its own map attaches it during creation ({@link #attachMap}).
  * <p>
- * A game that builds its map from its own setup or systems, after they are created, attaches it while it is created ({@link #attachMap}): a system
- * or hook does so in its attach, or an initializer does so for a game whose own world initialization builds the terrain and the map objects (with
- * its own order of random draws). The game then has its terrain, its terrain listeners and its map populator as if the definition's maps had
- * served the map; the populator runs after the last initializer. A system that reads the map in its attach sees only a map attached before it:
- * the definition's, or one an earlier system or hook attached.
+ * The player relations start from the setup: the players of non-neutral slots are allies with shared vision within a team and enemies across
+ * teams; every other pair is neutral. The players of non-neutral slots are the participants of the game outcome.
  * <p>
- * The player relations start from the setup: two players whose setup slots are not neutral are allies sharing their vision when the slots'
- * teams are equal and enemies otherwise; every other pair is neutral. The participants of the game outcome are the players of the setup slots
- * that are not neutral.
+ * A system is reached by its key ({@link #getSystem}, {@link #findSystem}) in {@link GameSystem#attach}, not per tick. The definition registers
+ * a default for every required engine system the mod leaves out ({@link GameDefinition.Builder#build()}).
  * <p>
- * Every system, engine default or the mod's own, is reached by its key ({@link #getSystem}, {@link #findSystem}); a system resolves what it
- * needs in {@link GameSystem#attach} and keeps it, so nothing looks a system up per tick. The engine systems a game cannot do without are
- * always there: the game definition registers the default of each one the mod leaves out ({@link GameDefinition.Builder#build()}), so a system
- * gets them with {@link #getSystem} and needs no check whether they exist.
+ * {@link #computeStateHash()} mixes the game clock, the random generator state, the content tables, the player relations, the game outcome, the
+ * terrain, the pools in kind registration order and the {@link StateHashContributor} systems in registration order. Taken between ticks with the
+ * clock at tick {@code n}, it is the state hash of tick {@code n}. {@link #computeSharedStateHash()} leaves out the {@link PoolScope#MACHINE}
+ * pools and the {@link SystemScope#MACHINE} systems ({@link #hasMachineState()}).
  * <p>
- * {@link #computeStateHash()} mixes, in this order: the game clock, the random generator (its state, not its active flag), the content tables
- * (nothing for an empty content), the player relations, the game outcome, the game's terrain (nothing for a game without map), the pools in kind
- * registration order, then every system that is a {@link StateHashContributor}, in registration order. Taken between ticks with the clock at tick
- * {@code n}, it is the state hash of tick {@code n}, before the tick's commands: the hash that state snapshots and their checks use.
- * {@link #computeSharedStateHash()} mixes the same in the same order without the parts that the tick code writes by the machine it runs on: the
- * {@link PoolScope#MACHINE} pools and the {@link SystemScope#MACHINE} systems ({@link GameDefinition.Builder#setPoolScope},
- * {@link GameDefinition.Builder#setSystemScope}). It is the hash that network sessions exchange and replay checkpoints record, the same on
- * every machine that runs the game with the same inputs. A game without such a part has one hash for both ({@link #hasMachineState()}).
+ * {@link #writeSnapshot} writes the same parts in the same order, each as one part ({@link StateSnapshotWriter#writePart}), with the
+ * {@link SnapshotContributor} systems last. A system that contributes to the state hash but not to the snapshot, or cannot snapshot in this
+ * game ({@link SnapshotContributor#canSnapshot()}), makes the game unable to snapshot.
  * <p>
- * {@link #writeSnapshot} writes the state snapshot ({@link org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshot}) in the same order: the game
- * clock, the random generator's saved state, the content tables, the player relations, the game outcome, whether the game has a terrain and the
- * terrain, the pools, then every system that is a {@link SnapshotContributor}, in registration order, each as one part of the capture
- * ({@link StateSnapshotWriter#writePart}). A system that contributes to the state hash but not to the snapshot makes the game unable to write
- * or read one, and so does a system that cannot write and read its state in this game ({@link SnapshotContributor#canSnapshot()}).
+ * Both state hashes and the shared snapshot leave out the {@link PoolScope#LOCAL} pools and the {@link ColumnScope#LOCAL} columns; a restore
+ * keeps them. {@link #create} rejects a shared column that refers to a pool of a later scope. The local section of the snapshot
+ * ({@link #writeLocalSnapshot}) holds the {@link ColumnScope#RESTORED_LOCAL} columns, the {@link LocalSnapshotContributor} systems and the
+ * position of the local action journal ({@link #getLocalActions()}). After a restore, every {@link LocalStateRebuilder} brings its local state in
+ * line ({@link #rebuildLocalState()}).
  * <p>
- * Both state hashes and the shared part of the snapshot leave this machine's own state out: the {@link PoolScope#LOCAL} pools and the local
- * columns of the other pools ({@link ColumnScope#LOCAL}). A restore leaves them as they are, so a local reference to a shared entity may name
- * another entity once the ticks run again after the restore. {@link #create} rejects a definition in which a shared column refers to the
- * entities of a pool that the hashes or the snapshot leave out while they hold the column's own pool: a shared column of a shared pool
- * that refers to a machine or local pool, or one of a machine pool that refers to a local pool. {@link #writeLocalSnapshot} writes the local section of the snapshot after the shared part,
- * which no state hash covers: the restored local columns ({@link ColumnScope#RESTORED_LOCAL}) of the pools that are not local, in kind
- * registration order, then every system that is a {@link LocalSnapshotContributor}, in registration order, then the position of the local
- * action journal ({@link #getLocalActions()}). Once a restore read the shared state and the local section from a snapshot, every system that
- * is a {@link LocalStateRebuilder} brings the rest of its local state in line with it, in registration order ({@link #rebuildLocalState()},
- * or {@link #rebuildLocalState(long)} with a check of each rebuild after a restore that checks the state hash), and a failure of the
- * restored tick or a later one ends ({@link TickRunner#isFailed()}).
- * <p>
- * The game owns the records of its per-machine state across restores, which its
- * {@link org.fogofwarlabs.sc4j.engine.simulation.Simulation} drives: the per-tick machine inputs of the systems that are
- * {@link MachineInputSource}s, in registration order ({@link #getMachineInputs()}), and the journal of the client's local actions
- * ({@link #getLocalActions()}).
+ * The game also keeps the per-tick machine inputs ({@link #getMachineInputs()}) and the local action journal, which its
+ * {@link org.fogofwarlabs.sc4j.engine.simulation.Simulation} drives across restores.
  */
 public final class Game implements SnapshotSubject {
     /**
@@ -185,17 +156,15 @@ public final class Game implements SnapshotSubject {
     }
 
     /**
-     * Creates a {@link Game} instance from a definition and a setup, in the order of the class description, attaches its systems and
-     * hooks and runs the definition's initializers ({@link GameInitializer}) in registration order inside an active random range. The setup or
-     * definition is rejected if a phase system is not registered, a column names an entity kind that is not registered, a shared column refers
-     * to a pool whose scope comes later than its own pool's ({@link PoolScope}), a machine scope is set for a system that contributes to no state hash
-     * ({@link SystemScope#MACHINE}), a pool with a scratch slot is zero-based or a definition refers to a type that is not registered in the
-     * content.
+     * Creates a {@link Game} instance from a definition and a setup in the order of the class description, attaches its systems and hooks and
+     * runs the definition's initializers ({@link GameInitializer}) in registration order inside an active random range.
      * <p>
-     * A failure once the attach of the systems began closes every system whose attach was called, a system whose attach failed included, that
-     * implements {@link AutoCloseable}: the systems and the hooks that are systems in reverse attach order, each object once. A failure while
-     * closing one is added to the thrown failure as suppressed, and the others are closed still. A created game closes none of its systems;
-     * its owner releases what they hold.
+     * The definition or setup is rejected if a phase system, a column's entity kind or a referenced content type is not registered, a shared
+     * column refers to a pool of a later scope ({@link PoolScope}), a {@link SystemScope#MACHINE} system contributes to no state hash, or a
+     * zero-based pool has a scratch slot.
+     * <p>
+     * A failure after the attach began closes every attached system and hook system that implements {@link AutoCloseable}, the failing one
+     * included, in reverse attach order; close failures are added as suppressed. A created game closes none of its systems.
      *
      * @param definition the definition the mod registered
      * @param setup      the inputs of this game
@@ -230,8 +199,8 @@ public final class Game implements SnapshotSubject {
     }
 
     /**
-     * Closes an attached system or hook once if it is a system that implements {@link AutoCloseable}; a failure while closing is added to the
-     * failure of the creation as suppressed.
+     * Closes an attached system or hook once if it is a system that implements {@link AutoCloseable}. A close failure is added to
+     * {@code failure} as suppressed.
      */
     private static void closeAttachedSystem(@NotNull Object attached, @NotNull List<@NotNull Object> closed, @NotNull Throwable failure) {
         if (!(attached instanceof GameSystem) || !(attached instanceof AutoCloseable closeable) ||
@@ -399,8 +368,8 @@ public final class Game implements SnapshotSubject {
             this.nonSharedPools[index] = this.poolScopes[index] != PoolScope.SHARED;
         }
 
-        this.machineState = Arrays.asList(this.poolScopes).contains(PoolScope.MACHINE)
-                            || this.sharedContributors.length < this.systemContributors.length;
+        this.machineState = Arrays.asList(this.poolScopes).contains(PoolScope.MACHINE) ||
+                            this.sharedContributors.length < this.systemContributors.length;
 
         this.bindReferences();
 
@@ -443,8 +412,8 @@ public final class Game implements SnapshotSubject {
     }
 
     /**
-     * Creates the game's copy of the terrain of a map with the definition's terrain layers, its layers in the game's storage over the storages
-     * their factories create, and subscribes every system that hears the terrain changes, in registration order.
+     * Creates the game's copy of the terrain of a map with the definition's terrain layers and subscribes every {@link TerrainChangeListener}
+     * system in registration order.
      */
     private @NotNull GameTerrain createTerrain(@NotNull MapModel gameMap) {
         TerrainGrid mapTerrain = gameMap.getTerrain();
@@ -494,8 +463,8 @@ public final class Game implements SnapshotSubject {
     }
 
     /**
-     * Creates the allocator of the pool of one kind, with a scratch slot when the definition sets one: with the factory and the slot policy of the
-     * definition, or those and the growth the kind's pool layout creates for this game, which then hears of the created pool.
+     * Creates the allocator of the pool of one kind, with a scratch slot when the definition sets one, from the definition's factory and slot
+     * policy, or from the kind's pool layout, which then receives the created pool.
      */
     private <E extends Entity> @NotNull EntityAllocator<E> createAllocator(@NotNull EntityKind<E> kind, @NotNull List<@NotNull ColumnKey<?>> columns,
                                                                            @NotNull SystemContext layoutContext) {
@@ -551,8 +520,8 @@ public final class Game implements SnapshotSubject {
     }
 
     /**
-     * Closes every attached system and every attached hook that is a system that implements {@link AutoCloseable}, in reverse attach order,
-     * each object once; a failure while closing is added to the failure of the creation as suppressed.
+     * Closes every attached system and every attached hook that is a system and implements {@link AutoCloseable}, in reverse attach order and
+     * each object once. Close failures are added to {@code failure} as suppressed.
      */
     private void closeAttachedSystems(@NotNull Throwable failure) {
         List<Object> closed = new ArrayList<>();
@@ -567,8 +536,8 @@ public final class Game implements SnapshotSubject {
     }
 
     /**
-     * Runs the definition's initializers in registration order, then the map populator for a game with a map, the definition's or one attached
-     * up to the last initializer, inside an active random range. From the populator on the map can no longer be attached ({@link #attachMap}).
+     * Runs the definition's initializers in registration order, then the map populator for a game with a map, inside an active random range.
+     * Once the initializers ran, {@link #attachMap} is refused.
      */
     private void runInitializers() {
         List<GameInitializer> initializers = this.definition.getInitializers();
@@ -635,7 +604,7 @@ public final class Game implements SnapshotSubject {
     }
 
     /**
-     * @return the number of players: the player count of the setup
+     * @return the number of players the player references of the state name: the player count of the setup
      */
     @Override
     public int getPlayerCount() {
@@ -643,8 +612,7 @@ public final class Game implements SnapshotSubject {
     }
 
     /**
-     * Returns the player of a slot index. This is the decoding point for an index read from a command, a replay or a saved game; every engine
-     * API names players by the returned object.
+     * Returns the player of a slot index.
      *
      * @param index the player slot index, {@code 0} up to {@link #getPlayerCount()} minus one
      * @return the player
@@ -691,7 +659,7 @@ public final class Game implements SnapshotSubject {
     }
 
     /**
-     * @return the tick the game is at: the tick of the game clock ({@link GameClock#getTick()})
+     * @return the tick the state is at, between two ticks: the tick of the game clock
      */
     @Override
     public int getTick() {
@@ -699,7 +667,7 @@ public final class Game implements SnapshotSubject {
     }
 
     /**
-     * @return the frozen content definition of the game, whose registries the type references of its state name
+     * @return the frozen content definition of the game
      */
     public @NotNull ContentDefinition getContentDefinition() {
         return this.definition.getContentDefinition();
@@ -721,7 +689,7 @@ public final class Game implements SnapshotSubject {
     }
 
     /**
-     * Returns the pool of an entity kind, the read view of its entities. A system calls this in {@link GameSystem#attach} and keeps the result.
+     * Returns the pool of an entity kind, the read view of its entities, for use in {@link GameSystem#attach}.
      *
      * @param <E>  the entity type of the kind
      * @param kind the entity kind
@@ -733,8 +701,8 @@ public final class Game implements SnapshotSubject {
     }
 
     /**
-     * Hands the owner of an entity kind the allocator of its pool, which allocates and frees its entities. The owner claims it once, when it
-     * is created or attached, and keeps it; the unit lifecycle owns the units ({@link Unit#KIND}).
+     * Returns the allocator of the pool of an entity kind to the owner of the kind, which claims it once. The unit lifecycle owns the units
+     * ({@link Unit#KIND}).
      *
      * @param <E>  the entity type of the kind
      * @param kind the entity kind
@@ -787,8 +755,8 @@ public final class Game implements SnapshotSubject {
     }
 
     /**
-     * Returns the scope of the pool of an entity kind ({@link GameDefinition#getPoolScope}): which machines it is the same on, and so which
-     * state hashes and which part of the state snapshot hold it.
+     * Returns the scope of the pool of an entity kind ({@link GameDefinition#getPoolScope}), which decides the state hashes and the snapshot part
+     * that hold the pool.
      *
      * @param kind the entity kind
      * @return the scope of the pool
@@ -806,7 +774,7 @@ public final class Game implements SnapshotSubject {
     }
 
     /**
-     * Returns a system the mod registered. A system calls this in {@link GameSystem#attach} and keeps the result; it is not meant for the tick.
+     * Returns a system the mod registered, for use in {@link GameSystem#attach} rather than per tick.
      *
      * @param <S> the system type
      * @param key the key of the system
@@ -868,14 +836,14 @@ public final class Game implements SnapshotSubject {
     }
 
     /**
-     * @return the terrain of the game, its own copy of the map's terrain that changes while it runs, or {@code null} if the game has no map
+     * @return the game's own copy of the map's terrain, or {@code null} if the game has no map
      */
     public @Nullable GameTerrain findTerrain() {
         return this.terrain;
     }
 
     /**
-     * Returns the terrain of the game: its own copy of the map's terrain, which every system reads and which changes while the game runs.
+     * Returns the terrain of the game: its own copy of the map's terrain, which changes while the game runs.
      *
      * @return the terrain of the game
      * @throws IllegalStateException if the game has no map
@@ -891,11 +859,9 @@ public final class Game implements SnapshotSubject {
     }
 
     /**
-     * Attaches the map of a game that builds its map from its own setup or systems: the game takes the map, creates its own copy of the map's
-     * terrain with the definition's terrain layers ({@link #getTerrain}), subscribes every system that is a {@link TerrainChangeListener} to it in
-     * registration order and runs the definition's map populator after its initializers. A system or hook calls this in its attach, or an
-     * initializer once the game's own world initialization built the terrain the map needs; the systems attached before the call see no map in
-     * their attach, and the initializers before it see none either.
+     * Attaches the map of a game that builds its map from its own setup or systems. Creates the game's terrain with the definition's terrain
+     * layers ({@link #getTerrain}), subscribes every {@link TerrainChangeListener} system in registration order and runs the map populator after
+     * the initializers. Called from the attach of a system or hook or from an initializer; the systems attached before the call see no map.
      *
      * @param map the map of the game
      * @throws IllegalStateException if the game has a map already or its initializers ran
@@ -921,35 +887,35 @@ public final class Game implements SnapshotSubject {
     }
 
     /**
-     * @return how the players treat each other: relations and shared vision, changeable during the game
+     * @return the player relations and shared vision, changeable during the game
      */
     public @NotNull PlayerRelations getRelations() {
         return this.relations;
     }
 
     /**
-     * @return where each player stands and whether the game is over
+     * @return the game outcome: each player's standing and whether the game is over
      */
     public @NotNull GameOutcome getOutcome() {
         return this.outcome;
     }
 
     /**
-     * @return the unit lifecycle of the game: spawning, completing, removing and transferring units, and the listeners of these places
+     * @return the unit lifecycle: spawning, completing, removing and transferring units
      */
     public @NotNull UnitLifecycle getUnitLifecycle() {
         return this.unitLifecycle;
     }
 
     /**
-     * @return what the players may do in the game: the actions the commands and the computer players take, each validated once
+     * @return the player actions that commands and computer players take
      */
     public @NotNull PlayerActions getPlayerActions() {
         return this.playerActions;
     }
 
     /**
-     * Returns the hooks of a point. A system calls this in {@link GameSystem#attach} and keeps the result; it is not meant for the tick.
+     * Returns the hooks of a point, for use in {@link GameSystem#attach} rather than per tick.
      *
      * @param <H>   the hook interface
      * @param point the hook point
@@ -960,25 +926,26 @@ public final class Game implements SnapshotSubject {
     }
 
     /**
-     * @return the per-tick machine inputs of the game, which every run again of a tick reads as its first run read them
+     * @return the per-tick machine inputs, which a tick that runs again reads as its first run read them
      */
     public @NotNull MachineInputRecord getMachineInputs() {
         return this.machineInputs;
     }
 
     /**
-     * @return the journal of the client's writes to the local state between ticks, which a restore that undid them applies again
+     * @return the journal of the client's local state writes between ticks, applied again after a restore that undid them
      */
     public @NotNull LocalActionJournal getLocalActions() {
         return this.localActions;
     }
 
     /**
-     * Tests whether the game can write and read a state snapshot: every system that contributes to the state hash also contributes to the
-     * snapshot, and every system that contributes to the snapshot can write and read its state in this game
-     * ({@link SnapshotContributor#canSnapshot()}). A game that cannot snapshot runs forward only: no timeline, rollback or restore.
+     * Tests whether this part can write and read its state in its game.
+     * <p>
+     * The game can snapshot if every system that contributes to the state hash contributes to the snapshot and can snapshot in this game
+     * ({@link SnapshotContributor#canSnapshot()}). A game that cannot snapshot runs forward only.
      *
-     * @return {@code true} if the game can snapshot, {@code false} otherwise
+     * @return {@code true} if this part can write and read its state, {@code false} otherwise
      */
     @Override
     public boolean canSnapshot() {
@@ -992,8 +959,9 @@ public final class Game implements SnapshotSubject {
     }
 
     /**
-     * Computes the full state hash in the order of the class description, with the parts that the tick code writes by the machine it runs on.
-     * The computation reuses one {@link StateHash} and allocates nothing.
+     * Computes the state hash of the state.
+     * <p>
+     * Mixes the parts in the order of the class description and allocates nothing.
      *
      * @return the state hash
      */
@@ -1003,9 +971,8 @@ public final class Game implements SnapshotSubject {
     }
 
     /**
-     * Computes the shared state hash in the order of the class description: the full state hash without the {@link PoolScope#MACHINE} pools
-     * and the {@link SystemScope#MACHINE} systems, the same on every machine that runs the game with the same inputs. Without such a part it
-     * equals {@link #computeStateHash()}. The computation reuses one {@link StateHash} and allocates nothing.
+     * Computes the shared state hash: the full state hash without the {@link PoolScope#MACHINE} pools and the {@link SystemScope#MACHINE}
+     * systems, the same on every machine that runs the game with the same inputs. Allocates nothing.
      *
      * @return the shared state hash
      */
@@ -1014,17 +981,16 @@ public final class Game implements SnapshotSubject {
     }
 
     /**
-     * Tests whether the tick code writes a part of the game's state by the machine it runs on: a {@link PoolScope#MACHINE} pool or a
-     * {@link SystemScope#MACHINE} system.
+     * Checks whether the game has a {@link PoolScope#MACHINE} pool or a {@link SystemScope#MACHINE} system.
      *
-     * @return {@code true} if the shared state hash leaves a part of the full one out, {@code false} if both are the same
+     * @return {@code true} if the shared state hash leaves a part of the full one out, {@code false} otherwise
      */
     public boolean hasMachineState() {
         return this.machineState;
     }
 
     /**
-     * Computes a state hash in the order of the class description, without the left out pools and with the given systems.
+     * Computes a state hash without the left out pools and with the given systems.
      */
     private long computeStateHash(boolean @NotNull [] leftOutPools, @NotNull StateHashContributor @NotNull [] contributors) {
         StateHash hash = this.stateHash.reset();
@@ -1053,11 +1019,12 @@ public final class Game implements SnapshotSubject {
     }
 
     /**
-     * Writes the state of the game in the order of the class description. A game that cannot snapshot ({@link #canSnapshot()}) is refused before
-     * anything is written.
+     * Writes this part of the simulation state.
+     * <p>
+     * Writes the parts of the game in the order of the class description.
      *
      * @param writer the writer of the snapshot
-     * @throws IllegalStateException if a system contributes to the state hash but writes no snapshot, a system cannot write its state in this game ({@link SnapshotContributor#canSnapshot()}), or a pool's scratch slot is held ({@link EntityPool#acquireScratch()})
+     * @throws IllegalStateException if the game cannot snapshot ({@link #canSnapshot()}) or a pool's scratch slot is held ({@link EntityPool#acquireScratch()})
      */
     @Override
     public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
@@ -1089,13 +1056,13 @@ public final class Game implements SnapshotSubject {
     }
 
     /**
-     * Reads the state of the game back in the order of the class description, replacing the current state. A game that cannot snapshot
-     * ({@link #canSnapshot()}) is refused before anything is read. The local state stays as it is until the restore brings it in line
-     * ({@link #rebuildLocalState()}).
+     * Reads this part of the simulation state back, replacing the current values.
+     * <p>
+     * Reads the parts of the game in the order of {@link #writeSnapshot}. The local state stays as it is until {@link #rebuildLocalState()}.
      *
      * @param reader the reader of the snapshot
      * @throws IOException           if the snapshot ends early or its values do not fit this game
-     * @throws IllegalStateException if a system contributes to the state hash but reads no snapshot, or a system cannot read its state in this game ({@link SnapshotContributor#canSnapshot()})
+     * @throws IllegalStateException if the game cannot snapshot ({@link #canSnapshot()})
      */
     @Override
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
@@ -1127,8 +1094,10 @@ public final class Game implements SnapshotSubject {
     }
 
     /**
-     * Writes the local section of the state snapshot after the shared state, in the order of the class description: the restored local columns
-     * of the shared pools, the systems that are {@link LocalSnapshotContributor}s, then the position of the local action journal.
+     * Writes the local values of this part into the local section of a state snapshot.
+     * <p>
+     * Writes the restored local columns of the pools that are not local, the {@link LocalSnapshotContributor} systems, then the position of the
+     * local action journal.
      *
      * @param writer the writer of the snapshot
      */
@@ -1148,8 +1117,9 @@ public final class Game implements SnapshotSubject {
     }
 
     /**
-     * Reads the local section of the state snapshot back in the order of the class description, replacing the local values it holds; the
-     * rest of the local state stays as it is until the restore brings it in line ({@link #rebuildLocalState()}).
+     * Reads the local values of this part back from the local section of a state snapshot, replacing the current values.
+     * <p>
+     * Reads in the order of {@link #writeLocalSnapshot}. The rest of the local state stays as it is until {@link #rebuildLocalState()}.
      *
      * @param reader the reader of the snapshot
      * @throws IOException if the local section ends early or its values do not fit this game
@@ -1189,13 +1159,11 @@ public final class Game implements SnapshotSubject {
     }
 
     /**
-     * Brings the local state outside the local section, which the state hash and the state snapshot leave out and a read of a snapshot leaves
-     * as it is, in line with the shared state that a restore just read from a snapshot without checking it
-     * ({@link org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotBuffer#restore(SnapshotSubject, boolean)}).
+     * Rebuilds the local state outside the snapshot from the shared state just read by an unchecked restore
+     * ({@link StateSnapshotBuffer#restore(SnapshotSubject, boolean)}).
      * <p>
-     * Lets every system that is a {@link LocalStateRebuilder} rebuild its local state, in registration order, without computing the state hash.
-     * Then ends a failure of the tick runner at the restored tick or a later one ({@link TickRunner#onRestore}), so that the restored game runs
-     * its ticks again from there.
+     * Calls every {@link LocalStateRebuilder} in registration order, then clears a tick runner failure at the restored tick or a later one
+     * ({@link TickRunner#onRestore}).
      */
     @Override
     public void rebuildLocalState() {
@@ -1207,17 +1175,13 @@ public final class Game implements SnapshotSubject {
     }
 
     /**
-     * Brings the local state in line with the shared state as {@link #rebuildLocalState()} does, for a restore that checked the read state against
-     * the captured state hash ({@link org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshot#restore},
-     * {@link org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotBuffer#restore(SnapshotSubject, boolean)}), and checks that the state hash
-     * is still the captured one afterwards.
+     * Rebuilds the local state as {@link #rebuildLocalState()} does after a checked restore, then checks that the state hash is still the
+     * captured one.
      * <p>
-     * Lets every system that is a {@link LocalStateRebuilder} rebuild its local state, in registration order, and checks after each rebuild that
-     * the state hash is still the captured one. A game without such a system computes no hash. Then ends a failure of the tick runner at the
-     * restored tick or a later one ({@link TickRunner#onRestore}), so that the restored game runs its ticks again from there.
+     * Checks the state hash after each {@link LocalStateRebuilder}. A game without such a system computes no hash.
      *
-     * @param capturedHash the state hash of the captured game, which the read state has
-     * @throws IllegalStateException if a rebuild changed the state hash
+     * @param capturedHash the state hash of the captured game
+     * @throws IllegalStateException if the rebuild changed the state hash
      */
     @Override
     public void rebuildLocalState(long capturedHash) {

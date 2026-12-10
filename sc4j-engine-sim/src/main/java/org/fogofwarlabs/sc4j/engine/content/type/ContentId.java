@@ -9,8 +9,8 @@ import org.jetbrains.annotations.Nullable;
  * and a name inside it, written {@code namespace:name} (for example {@code demo:tiller}).
  * <p>
  * A namespace holds lower-case ASCII letters, digits, {@code _}, {@code -} and {@code .}; a name holds the same characters and {@code /}.
- * Both are at least one character long. Ids compare by value; the simulation never orders anything by them. The hash code is a fixed
- * function of the text, the same on every machine, so a state hash may mix it ({@link ContentType#hashOf}).
+ * Both are at least one character long. Ids compare by value. The hash code is a fixed function of the text, the same on every machine
+ * ({@link ContentType#hashOf}).
  */
 public final class ContentId {
     /**
@@ -65,8 +65,7 @@ public final class ContentId {
     }
 
     /**
-     * Parses a content id written {@code namespace:name}, or a bare {@code name} inside a default namespace, as a data file that declares
-     * the elements of one namespace writes its own ids.
+     * Parses a content id written {@code namespace:name}, or a bare {@code name} inside a default namespace.
      *
      * @param text             the written id
      * @param defaultNamespace the namespace of a bare name

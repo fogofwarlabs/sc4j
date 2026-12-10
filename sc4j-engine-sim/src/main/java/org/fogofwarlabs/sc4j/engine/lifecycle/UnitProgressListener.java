@@ -9,10 +9,9 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Keeps the unit counts of the players in the player table of the unit types: a unit counts towards its owner's unit count
- * ({@link PlayerProperties#UNIT_COUNT}) from its spawn and towards the completed unit count ({@link PlayerProperties#COMPLETED_UNIT_COUNT}) while
- * it is complete, until it leaves the game, changes owner or changes type; a unit without owner counts towards no player. The unit lifecycle
- * subscribes it before every system unless the game keeps the counts itself.
+ * Keeps the players' unit counts in the player table of the unit types. A unit counts towards its owner's unit count
+ * ({@link PlayerProperties#UNIT_COUNT}) while in the game and towards the completed unit count ({@link PlayerProperties#COMPLETED_UNIT_COUNT})
+ * while complete; a unit without owner or type counts towards nothing.
  */
 final class UnitProgressListener implements UnitLifecycleListener {
     private final @NotNull PlayerTable<UnitType> progress;
@@ -124,7 +123,7 @@ final class UnitProgressListener implements UnitLifecycleListener {
     }
 
     /**
-     * Adds a unit to the unit count of an owner and type, and to the completed unit count if it is complete, or takes it away with a negative change.
+     * Adds a change to the unit count of an owner and type, and to the completed unit count if the unit is complete.
      */
     private void addCounts(@Nullable Player owner, @Nullable UnitType type, boolean completed, int change) {
         if (owner == null || type == null) {

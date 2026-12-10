@@ -13,8 +13,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 /**
- * Tests the map catalog: maps under the name and digest of their files with their contents, the lookup of a setup's map, the refusal of a
- * missing, renamed or changed map, and two versions of one map name.
+ * Tests that {@link MapCatalog} finds maps by the name and digest of their files.
  */
 final class MapCatalogTest {
     private static final @NotNull String MAP = """

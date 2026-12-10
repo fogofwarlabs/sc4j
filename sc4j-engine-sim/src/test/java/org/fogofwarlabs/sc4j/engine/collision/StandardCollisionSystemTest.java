@@ -25,9 +25,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Tests the unit separation of the engine default collision system with the table bounds in an engine-only game: stacked idle units spread
- * until they overlap by at most the idle tolerance and then stand still in every tick, a moving unit pushes an idle unit out of its way and
- * arrives, and a unit slides along a building that does not move.
+ * Tests the unit separation of the {@link StandardCollisionSystem}: stacked idle units spread and settle, a moving unit pushes an idle unit
+ * aside, and a unit slides along a building.
  */
 final class StandardCollisionSystemTest {
     private static final int UNIT_LIMIT = 8;
@@ -231,6 +230,8 @@ final class StandardCollisionSystemTest {
     }
 
     private @NotNull Game createGame() {
+        CollisionShape unitShape = CollisionShape.box(UNIT_EXTENT);
+        CollisionShape buildingShape = CollisionShape.box(BUILDING_EXTENT);
         GameDefinition.Builder builder = new GameDefinition.Builder()
                 .setPoolCapacity(Unit.KIND, UNIT_LIMIT)
                 .useSystem(SpatialIndex.KEY, context -> new StandardSpatialIndex())
@@ -245,10 +246,10 @@ final class StandardCollisionSystemTest {
                                                                                                    .set(MotionProperties.TURN_RATE, 40)
                                                                                                    .build());
         builder.getContent().register(this.soldier, new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.MOTION_PROFILE, this.walker)
-                                                                                               .set(UnitProperties.COLLISION, CollisionShape.box(UNIT_EXTENT))
+                                                                                               .set(UnitProperties.COLLISION, unitShape)
                                                                                                .build());
         builder.getContent().register(this.tower, new TypeDefinition.Builder<>(UnitType.KIND).add(UnitProperties.TAGS, UnitTag.STRUCTURE)
-                                                                                             .set(UnitProperties.COLLISION, CollisionShape.box(BUILDING_EXTENT))
+                                                                                             .set(UnitProperties.COLLISION, buildingShape)
                                                                                              .build());
 
         GameSetup setup = new GameSetup.Builder(new MapReference("empty", new byte[0])).addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))

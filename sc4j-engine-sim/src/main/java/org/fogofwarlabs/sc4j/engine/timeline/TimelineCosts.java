@@ -8,13 +8,11 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * Holds what a {@link Timeline} measured on this machine: the running averages of a snapshot capture, a snapshot restore and the simulation of
- * one tick, the bytes of the last capture and of the snapshots it keeps, the snapshot buffers it holds, kept and spare, with the bytes of their
- * arrays, and the capture of each part of the game's state ({@link SnapshotPartCost}), with the
- * timeline's current snapshot interval: a timeline captures one snapshot per interval, and a restore runs up to the interval less one tick more
- * than the ticks it must run again. A time not measured yet is {@link #UNKNOWN}.
+ * Holds the costs a {@link Timeline} measured: the running averages of a snapshot capture, a snapshot restore and the simulation of one tick,
+ * the bytes of the last capture and of the kept snapshots, the snapshot buffers it holds with their bytes, and the capture costs of each part
+ * of the game's state ({@link SnapshotPartCost}). A time not measured yet is {@link #UNKNOWN}.
  * <p>
- * The timeline updates the costs on the game's thread; the averages weigh each new measurement by {@code 1/}{@value #AVERAGE_WEIGHT}.
+ * The averages weigh each new measurement by {@code 1/}{@value #AVERAGE_WEIGHT}.
  */
 public final class TimelineCosts {
     /**
@@ -58,7 +56,7 @@ public final class TimelineCosts {
     /**
      * Creates a {@link TimelineCosts} instance with nothing measured and no snapshot kept.
      *
-     * @param timeline the timeline, whose snapshot interval the costs name
+     * @param timeline the measured timeline
      */
     TimelineCosts(@NotNull Timeline timeline) {
         this.timeline = timeline;
@@ -75,7 +73,7 @@ public final class TimelineCosts {
         this.bufferBytes        = 0L;
         this.createdBufferCount = 0L;
 
-        this.partCosts   = new ArrayList<>();
+        this.partCosts    = new ArrayList<>();
         this.partCostView = Collections.unmodifiableList(this.partCosts);
     }
 
@@ -115,7 +113,7 @@ public final class TimelineCosts {
     }
 
     /**
-     * @return the bytes of the captured values of the last capture, the shared state and the local section, {@code 0} before the first capture
+     * @return the bytes of the last capture's values, shared state and local section, {@code 0} before the first capture
      */
     public long getCaptureBytes() {
         return this.captureBytes;
@@ -129,7 +127,7 @@ public final class TimelineCosts {
     }
 
     /**
-     * @return the snapshot buffers the timeline holds: those of its kept snapshots and its spare ones
+     * @return the snapshot buffers the timeline holds, kept and spare
      */
     public int getBufferCount() {
         return this.bufferCount;
@@ -143,15 +141,14 @@ public final class TimelineCosts {
     }
 
     /**
-     * @return the snapshot buffers the timeline created so far, those it dropped since included
+     * @return the snapshot buffers the timeline created so far, including dropped ones
      */
     public long getCreatedBufferCount() {
         return this.createdBufferCount;
     }
 
     /**
-     * @return the costs of the parts of the game's shared state in the order a capture writes them, a view that follows the later captures; empty
-     *         before the first capture
+     * @return a live view of the costs of the parts of the game's shared state in capture order, empty before the first capture
      */
     public @NotNull List<@NotNull SnapshotPartCost> getPartCosts() {
         return this.partCostView;
@@ -214,7 +211,7 @@ public final class TimelineCosts {
     }
 
     /**
-     * Adds the bytes of a snapshot the timeline keeps from now on.
+     * Adds the bytes of a snapshot the timeline keeps.
      *
      * @param bytes the bytes of the snapshot's captured values
      */
@@ -232,7 +229,7 @@ public final class TimelineCosts {
     }
 
     /**
-     * Adds a snapshot buffer the timeline created and holds from now on.
+     * Adds a snapshot buffer the timeline created.
      *
      * @param bytes the bytes of the buffer's value array
      */

@@ -19,9 +19,9 @@ import org.jetbrains.annotations.Nullable;
 import java.util.List;
 
 /**
- * Keeps the health of the units of the standard combat: hit points and kill counts in the unit columns of the combat system, the damage layers of
- * a new unit, the damage of one hit through damage layers, armor, the damage scale hooks and the minimum damage, and the death of a unit through
- * the unit lifecycle. The rules are those of {@link StandardCombatSystem}.
+ * Keeps the health of the units of the {@link StandardCombatSystem}: hit points and kill counts in unit columns, the damage layers of a spawned
+ * unit, the damage of one hit through damage layers, armor, the damage scale hooks and the minimum damage, and the death of a unit through the
+ * unit lifecycle.
  */
 final class CombatHealth {
     /**
@@ -130,8 +130,8 @@ final class CombatHealth {
     }
 
     /**
-     * Deals damage that armor and damage layers no longer reduce; a unit whose hit points run out dies as a death of the unit lifecycle, and a
-     * living attacker counts the kill. A unit without hit points takes none.
+     * Deals damage without armor or damage layers. A unit whose hit points run out is removed with {@link RemovalCause#DEATH}, and a living
+     * attacker counts the kill. A unit without hit points takes none.
      *
      * @param targetUnit   the damaged unit
      * @param amount       the damage in the engine's fixed-point format

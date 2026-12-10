@@ -3,9 +3,8 @@ package org.fogofwarlabs.sc4j.engine.lockstep;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Holds one participant's turn as a {@link LockstepTransport} received it: the sending peer and the turn bytes, which the transport carries
- * unchanged. The turn keeps the supplied array without copying. A transport may hand out the same instance for a participant at every
- * receive with the bytes of that receive ({@link #setTurn}).
+ * Holds one participant's turn as a {@link LockstepTransport} received it: the sending peer and the turn bytes, kept without copying. A
+ * transport may reuse the instance for a participant at every receive ({@link #setTurn}).
  */
 public final class PeerTurn {
     private final @NotNull LockstepPeer peer;

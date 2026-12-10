@@ -10,8 +10,7 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * Tests that a {@link DesyncMonitor} with a mod's own {@link SyncCheck} tells its listener what was checked: the participant, the tick, the
- * local and the received payload as bytes, or why the value could not be read with the bytes that could not be read.
+ * Tests that a {@link DesyncMonitor} with a custom {@link SyncCheck} reports the checked participant, tick and payloads to its listener.
  */
 final class DesyncMonitorTest {
     private static final int CHECKED_TICK = 12;

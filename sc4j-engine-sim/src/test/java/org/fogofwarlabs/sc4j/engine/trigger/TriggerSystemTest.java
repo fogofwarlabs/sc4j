@@ -21,10 +21,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Tests an engine-only trigger system without a mod: its tick phase also runs in paused ticks, the players' triggers run in the system's
- * order, conditions are tested in list order up to the first that fails, an action that does not finish holds its trigger until a later
- * run resumes it, and its context without timers and messages runs the engine conditions and actions that do not use them while the timer
- * and message ones fail.
+ * Tests the {@link TriggerSystem} contract with a minimal implementation: paused ticks, run order, condition order, resumed actions and a
+ * context without optional services.
  */
 final class TriggerSystemTest {
     /**
@@ -57,8 +55,8 @@ final class TriggerSystemTest {
     }
 
     /**
-     * Runs the triggers of every player in player order, each player's in the order of the system's list; a trigger whose next action is its
-     * first tests its conditions first, and a trigger that finished its actions does not run again.
+     * Runs the triggers of every player in player order and list order. A trigger whose next action is its first tests its conditions first; a
+     * trigger that finished its actions does not run again.
      */
     private static final class ScriptSystem implements TriggerSystem, TickPhase {
         private final @NotNull ScriptContext context;

@@ -30,10 +30,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Tests that a pool layout gives every game its own unit factory, slot policy and growth, that a raw write of the policy's free list steers which
- * slot the unit lifecycle takes, that the lifecycle listeners hear the units of such a pool, also those the game allocates itself, that a growing
- * zero-based pool takes the capacity of a restored snapshot, and that a game grows its pool by a count it computes while its policy follows the
- * links that game memory writes change in a declared column.
+ * Tests that a pool layout gives every game its own unit factory, slot policy and growth, and that the unit lifecycle, its listeners and
+ * snapshots work over such a pool.
  */
 final class PoolLayoutTest {
     private static final @NotNull SystemKey<NativeUnits> NATIVE_UNITS = SystemKey.of("native-units", NativeUnits.class);
@@ -107,8 +105,8 @@ final class PoolLayoutTest {
     }
 
     /**
-     * Keeps the free list of a zero-based pool as a native list does: the next free entity of every free entity in a column, by entity index; the
-     * head of the free list follows the link of the unlinked head, and a grown chain goes in front.
+     * Keeps the free list of a zero-based pool in a column: the next free entity of every free entity, by entity index. The head of the free list
+     * follows the link of the unlinked head, and a grown chain goes in front.
      */
     private static final class ChainPolicy implements SlotPolicy {
         private @Nullable IntColumn nextFree;
@@ -233,8 +231,8 @@ final class PoolLayoutTest {
     }
 
     /**
-     * Lays out a zero-based pool whose free list is a native chain: the growth of every game adds the chain length its native unit system holds
-     * plus one slot.
+     * Lays out a zero-based pool whose free list is a chain in a column: the growth of every game adds the chain length its native unit system
+     * holds plus one slot.
      */
     private static final class ChainLayout implements PoolLayout<Unit> {
         private ChainLayout() {

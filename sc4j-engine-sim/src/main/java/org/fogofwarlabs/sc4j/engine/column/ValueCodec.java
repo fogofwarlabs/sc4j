@@ -9,11 +9,11 @@ import java.io.IOException;
 
 /**
  * Mixes an immutable value object into the state hash and writes it to the state snapshot and back, for a {@link ValueColumn}. The owner of a
- * value type declares its codec once, as a constant; a mod's own value type supplies its own codec.
+ * value type declares its codec once as a constant.
  * <p>
  * Determinism contract: {@link #contributeStateHash} mixes the same values on every machine for equal values: plain numbers, flags and content
  * types through {@code ContentType.hashOf}, never {@code hashCode()} of an enum constant, an object identity or a lookup key.
- * {@link #readValue} reads back what {@link #writeValue} wrote, a value equal in every part the hash mixes.
+ * {@link #readValue} reads back a value equal in every part the hash mixes.
  *
  * @param <V> the value type, immutable
  */

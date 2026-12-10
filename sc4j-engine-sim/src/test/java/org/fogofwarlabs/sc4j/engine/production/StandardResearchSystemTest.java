@@ -17,11 +17,8 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
- * Tests the engine default research system: research and upgrade levels finish after their time and cost, one research runs at a time per
- * producer and a player researches a tech or an upgrade at one producer at a time, a researched tech is refused by the action's own condition, an
- * upgrade keeps the time, refund and level it started at, a finished upgrade neither lowers the level nor exceeds the maximum, an upgrade written
- * to the columns researches the next level, a cancelled research refunds the share of its cost, and a producer that leaves the game loses its
- * research.
+ * Tests the engine default research system: research and upgrade timing, costs and levels, one research per producer and per player, cancel
+ * refunds and producers that leave the game.
  */
 final class StandardResearchSystemTest {
     private static final int FULL_REFUND_PERCENT = 100;

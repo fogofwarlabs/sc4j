@@ -29,9 +29,8 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Moves the units of the game's unit pool by a motion model ({@link MotionModel}) the mod declares: the engine default {@link MovementSystem}. A
- * mod registers it under {@link MovementSystem#KEY} and lists it as a tick phase; it reads the motion profile values from the game's motion
- * profile table ({@link TableMotionProfileSource}).
+ * Moves the units of the game's unit pool by a {@link MotionModel}: the engine default {@link MovementSystem}. It reads the motion profile
+ * values from the game's motion profile table ({@link TableMotionProfileSource}).
  * {@snippet :
  * MotionModel motionModel = new MotionModel.Builder(64).build();
  *
@@ -39,28 +38,21 @@ import org.jetbrains.annotations.Nullable;
  *        .addTickPhase(MovementSystem.KEY);
  *}
  * <p>
- * The system declares the motion columns of the units ({@link MotionState}) and the column of the unit each unit follows. It hears the unit
- * lifecycle ({@link UnitLifecycleListener}): a spawned unit gets the motion profile of its type ({@link UnitProperties#MOTION_PROFILE}), stands at
- * its position with its destination, waypoint and direction target there, and gets its speed ({@link #recalculateSpeed}); a unit that changes
- * type gets the new type's motion profile and speed; a unit that is removed or changes owner stops ({@link #stop}).
+ * The system declares the motion columns of the units ({@link MotionState}) and the column of the unit each unit follows. A spawned unit gets
+ * the motion profile of its type ({@link UnitProperties#MOTION_PROFILE}) and its speed ({@link #recalculateSpeed}); a unit that changes type
+ * gets the new type's motion profile and speed; a unit that is removed or changes owner stops ({@link #stop}).
  * <p>
- * A unit moves straight to its destination unless the game's path finding system gives it a waypoint: the waypoint and the direction target are
- * the destination (the default path finding, {@link org.fogofwarlabs.sc4j.engine.path.StraightLinePathfinding}, gives none). With the path
- * finding system ({@link PathfindingSystem#KEY}) a unit on a movement layer with pathing ({@link UnitLayerRules#hasPathing}) follows its path: before
- * each motion step away from its destination the unit's path is brought up to date ({@link PathfindingSystem#updatePath}) and its waypoint and
- * direction target become the path's current waypoint ({@link PathfindingSystem#getWaypoint}); the unit heads through a waypoint short of its
- * destination without braking ({@link MovementFlag#MOVING}) and brakes for its destination. A ground unit whose destination cannot be reached stops
- * where it is ({@link #stop}). Units on a layer without pathing move straight.
+ * A unit on a movement layer with pathing ({@link UnitLayerRules#hasPathing}) follows the path of the {@link PathfindingSystem}: before each
+ * motion step away from its destination, the path is updated ({@link PathfindingSystem#updatePath}) and the waypoint and direction target become
+ * the path's current waypoint ({@link PathfindingSystem#getWaypoint}). The unit heads through a waypoint short of its destination without
+ * braking ({@link MovementFlag#MOVING}). A unit whose destination cannot be reached stops. Other units move straight.
  * <p>
- * The motion step of a tick follows a followed unit's position while it lives, follows the path, calculates the prospective step and commits it:
- * the target heading becomes the movement direction, the movement flags and the position those of the step, the speed it accelerates from its
- * current speed; then the unit turns, and a moved unit is relocated in the game's spatial index (moving units must be indexed there). A unit
- * stops at its destination by the motion model's rules. A unit put elsewhere between its steps is put there with {@link #place}.
+ * The motion step of a tick tracks a followed unit's position, follows the path, calculates the step, commits it, turns the unit and relocates
+ * a moved unit in the game's spatial index.
  * <p>
  * Determinism contract: the motion step runs once per running tick for every unit of the pool in slot order, draws no random value and
- * allocates nothing; the path updates run in that order too. The operations change only the given unit and its path and allocate nothing. The
- * motion state and the followed units are columns of the unit pool, part of its hash and snapshot; the paths are part of the path finding
- * system's.
+ * allocates nothing. The operations change only the given unit and its path and allocate nothing. The motion state and the followed units are
+ * columns of the unit pool, part of its hash and snapshot.
  */
 public final class StandardMovementSystem implements MovementSystem, UnitLifecycleListener, TickPhase {
     /**
@@ -135,9 +127,8 @@ public final class StandardMovementSystem implements MovementSystem, UnitLifecyc
 
 
     /**
-     * Declares the columns this system keeps per entity, such as its per-unit state; the game creates them in its pools after the columns of
-     * the game definition, in system registration order. Called once per game, after every system is created and before the pools exist; the
-     * default declares nothing.
+     * Declares the columns this system keeps per entity; the game creates them in its pools after the columns of the game definition, in system
+     * registration order. Called once per game, after every system is created and before the pools exist.
      * <p>
      * Declares the motion columns of the units and the column of the followed unit.
      *
@@ -152,8 +143,7 @@ public final class StandardMovementSystem implements MovementSystem, UnitLifecyc
     /**
      * Resolves what this system uses from the game. Called once, after every system exists.
      * <p>
-     * Binds the unit pool with its motion state and followed-unit column, the motion profile table, the path finding system and the spatial
-     * index.
+     * Binds the unit pool with its motion state and followed-unit column, the motion profile table, the pathfinding system and the spatial index.
      *
      * @param game the game
      */
@@ -177,9 +167,8 @@ public final class StandardMovementSystem implements MovementSystem, UnitLifecyc
     }
 
     /**
-     * Puts a unit at a position at once, without a motion step: its position, its place in the spatial index and its exact position in the
-     * motion state change together. Every system that sets the position of a unit in the game uses it, such as a collision push or an
-     * animation step. The destination, the speed and the heading stay.
+     * Puts a unit at a position without a motion step: its position, its place in the spatial index and its exact position in the motion state
+     * change together. The destination, the speed and the heading stay.
      *
      * @param unit the unit in the game
      * @param x    the x coordinate in world units
@@ -297,9 +286,9 @@ public final class StandardMovementSystem implements MovementSystem, UnitLifecyc
      * Recalculates the speed, acceleration and turn rate of a unit after its type or its stat modifiers changed. A movement whose speed comes
      * from the unit's walking animation runs that program to measure it.
      * <p>
-     * The standard movement takes the values of the unit's motion profile: the top speed and the acceleration after the owner's
-     * {@link Stat#TOP_SPEED} and {@link Stat#ACCELERATION} modifiers, the turn rate as it is. A unit without a motion profile gets {@code 0} for all
-     * of them; it runs no animation program.
+     * Takes the values of the unit's motion profile: the top speed and the acceleration after the owner's {@link Stat#TOP_SPEED} and
+     * {@link Stat#ACCELERATION} modifiers, the turn rate as it is. A unit without a motion profile gets {@code 0} for all of them. Runs no
+     * animation program.
      *
      * @param unit the unit
      * @throws IllegalStateException if the system is not attached
@@ -395,11 +384,12 @@ public final class StandardMovementSystem implements MovementSystem, UnitLifecyc
     }
 
     /**
-     * Called when a unit in the game has a new type, for example one that morphs into another.
+     * Called when a unit in the game has a new type, for example one that morphs into another, or moves to or from no type
+     * ({@link org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycle#setType}): the new type ({@link Unit#getType()}) is {@code null} for no type.
      * <p>
      * Gives the unit the motion profile of its new type, none for no type, and recalculates its speed.
      *
-     * @param unit         the unit with its new type, or with no type
+     * @param unit         the unit with its new type
      * @param previousType the type the unit had before, or {@code null} if it had none
      * @throws IllegalStateException if the system is not attached
      */

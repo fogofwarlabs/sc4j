@@ -31,15 +31,8 @@ import java.util.function.LongSupplier;
 import java.util.function.Supplier;
 
 /**
- * Tests the playback modes of a {@link ReplayPlayer} on an engine test game: a game that cannot snapshot plays forward only, or seeks back by a
- * restart on a new game that runs the paused ticks held again, or only the recorded ticks when a seek back drops the held ticks, and a restart moves
- * a pacer that follows the game's clock to the new game, while a game that can snapshot seeks back over its timeline, from before its first held
- * tick when a seek back drops them, unless its player plays forward only, and fails where the restored game misses the snapshot's state hash; the
- * inputs may decide the end of a replay, a viewer pause runs no tick, and a pause with paused ticks runs the inputs' commands and the paused phases
- * through the simulation that ran the game's setup ticks, also after a seek back, a forward-only playback records every tick it runs, a seek to a
- * failed tick or an earlier one ends the failure, an update stops at a tick its host's gate refuses or after a change of the pause between two ticks,
- * a seek presents none of the ticks it runs, nor the setup ticks of a restart, and the player closes the start a restart replaces, its last start
- * when it is closed, and a start it rejects.
+ * Tests the playback modes of a {@link ReplayPlayer} on an engine test game: seeks by restart or over a timeline, pauses, failures, update gates
+ * and the closing of replaced starts.
  */
 final class ReplayPlayerModesTest {
     private static final int END_TICK = 8;
@@ -78,7 +71,7 @@ final class ReplayPlayerModesTest {
     }
 
     /**
-     * Counts like {@link CounterSystem} and writes its counts into the state snapshot, so that its game can snapshot.
+     * Counts like {@link CounterSystem} and writes its counts into the state snapshot.
      */
     private static final class SavedCounterSystem extends CounterSystem implements SnapshotContributor {
         @Override
@@ -99,8 +92,7 @@ final class ReplayPlayerModesTest {
     }
 
     /**
-     * Counts like {@link CounterSystem} but writes only the commands into the state snapshot, so that a restored game misses the state hash of
-     * the snapshot's tick.
+     * Counts like {@link CounterSystem} but writes only the commands into the state snapshot; a restored game misses the snapshot's state hash.
      */
     private static final class PartlySavedCounterSystem extends CounterSystem implements SnapshotContributor {
         @Override
@@ -175,8 +167,7 @@ final class ReplayPlayerModesTest {
     }
 
     /**
-     * A command stream that follows the game time: one command at each game time up to its last one, and one at every held tick, as a
-     * viewer's control that acts while paused.
+     * Submits one command at each game time up to {@value #LAST_GAME_TIME} and one at every held tick.
      */
     private static final class GameTimeInputs implements TickInputs {
         private final @NotNull CountType type;

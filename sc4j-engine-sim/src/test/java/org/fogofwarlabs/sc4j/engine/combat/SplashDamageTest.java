@@ -24,16 +24,16 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 
 /**
- * Tests the splash damage, the miss rule and the detection rule of the engine default combat system in an engine-only game: units around a hit take
- * the percent of the first splash ring that reaches them, the splash targets setting decides whether allies are hit, a miss hook makes a hit deal
- * nothing, neutral units are nobody's enemy, and an undetected cloaked unit cannot be attacked.
+ * Tests the splash damage, the miss hook and the target rules of the {@link StandardCombatSystem}.
  */
 final class SplashDamageTest {
     private static final int HIT_POINTS = 100;
     private static final int DAMAGE = 40;
+
     private static final int INNER_RADIUS = 10;
     private static final int MIDDLE_RADIUS = 20;
     private static final int OUTER_RADIUS = 30;
+
     private static final int INNER_SHARE = 100;
     private static final int MIDDLE_SHARE = 50;
     private static final int OUTER_SHARE = 25;
@@ -149,16 +149,17 @@ final class SplashDamageTest {
                 .useSystem(VisibilitySystem.KEY, context -> new StandardVisibilitySystem())
                 .addHook(StandardCombatSystem.MISS, context -> (weapon, attacker, target) -> this.missing ? MissAnswer.MISS : MissAnswer.NONE);
 
+        TargetFilter groundTargets = new TargetFilter.Builder().addLayer(MovementLayer.GROUND).build();
+        List<WeaponMount> catapultMounts = List.of(WeaponMount.of(this.bomb));
+
         builder.getContent().register(this.bomb, new TypeDefinition.Builder<>(WeaponType.KIND).set(WeaponProperties.DAMAGE, DAMAGE)
                                                                                               .set(WeaponProperties.DAMAGE_FACTOR, 1)
                                                                                               .set(WeaponProperties.MAXIMUM_RANGE, 400)
                                                                                               .set(WeaponProperties.SPLASH, splash)
-                                                                                              .set(WeaponProperties.TARGETS, new TargetFilter.Builder()
-                                                                                                      .addLayer(MovementLayer.GROUND)
-                                                                                                      .build())
+                                                                                              .set(WeaponProperties.TARGETS, groundTargets)
                                                                                               .build());
         builder.getContent().register(this.catapult, new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.HIT_POINTS, HIT_POINTS)
-                                                                                                .set(UnitProperties.WEAPONS, List.of(WeaponMount.of(this.bomb)))
+                                                                                                .set(UnitProperties.WEAPONS, catapultMounts)
                                                                                                 .build());
         builder.getContent().register(this.dummy, new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.HIT_POINTS, HIT_POINTS).build());
 

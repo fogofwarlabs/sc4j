@@ -8,16 +8,14 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Decides where a building may stand: its footprint around a site's center and whether the site takes it. The construction system places its
- * buildings by these rules ({@link ConstructionSystem#getPlacementRules()}); the computer players look for sites and the client draws the
- * placement footprint with the same rules, so a site the client shows as free is free in the game.
+ * Decides where a building may stand: its footprint around a site's center and whether the site takes it. The construction system
+ * ({@link ConstructionSystem#getPlacementRules()}), the computer players and the client's placement footprint use the same rules.
  * <p>
- * Positions are world units; the footprint is centered on the site. A check for a viewer ({@code viewer} not {@code null}) counts only the
- * blockers the viewer sees, as a client shows a site to its player; the game itself checks without viewer. A check names the unit that places
- * the building when there is one ({@code builder}), such as the worker or the building that takes an add-on: a builder that goes to the site
- * or becomes the building, such as a worker, does not block its own site, one that stays where it stands, such as a building, does; and the
- * rules may decide by it, for example where the add-on of a building lies ({@link #findAttachedFootprint}). A site a game's own rules refuse
- * gets the game's own verdict ({@link PlacementVerdict#ofRefusal}).
+ * Positions are world units; the footprint is centered on the site. A check with a viewer counts only the blockers the viewer sees; a check
+ * without viewer counts every unit. A check may name the unit that places the building ({@code builder}): a builder that goes to the site or
+ * becomes the building does not block its own site, one that stays where it stands does. The rules may also decide by the builder, for
+ * example where an add-on lies ({@link #findAttachedFootprint}). A site that a game's own rules refuse gets the game's own verdict
+ * ({@link PlacementVerdict#ofRefusal}).
  * <p>
  * Determinism contract: the checks read the game state, change nothing, draw no random value and allocate nothing.
  */
@@ -39,8 +37,7 @@ public interface PlacementRules {
     int getFootprintHeight(@NotNull UnitType type);
 
     /**
-     * Returns the distance between two neighbouring sites of a building type that a search for a site tries, for example the computer players'
-     * search around their base.
+     * Returns the distance between two neighbouring sites of a building type that a site search tries.
      *
      * @param type the building type
      * @return the distance in world units, at least {@code 1}
@@ -56,8 +53,8 @@ public interface PlacementRules {
     boolean isPlacementBlocker(@NotNull Unit unit);
 
     /**
-     * Returns the grid whose cells a building's footprint covers and on which sites line up, for example the tile grid of the terrain of the
-     * game's map; a client snaps its placement footprint to the grid and shows the verdict of each covered cell ({@link #checkCell}).
+     * Returns the grid whose cells a building's footprint covers and on which sites line up, such as the terrain's tile grid. A client snaps
+     * its placement footprint to the grid and checks each covered cell ({@link #checkCell}).
      *
      * @return the grid, or {@code null} if sites do not line up on cells
      */

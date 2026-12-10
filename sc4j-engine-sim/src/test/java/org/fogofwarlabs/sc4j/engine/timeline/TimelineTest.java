@@ -22,13 +22,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Tests the timeline alone on a headless skirmish game without any transport: rewinds to many ticks, replaced inputs and re-simulations within a
- * budget reach the state hashes of a straight run, a snapshot interval above one captures every interval and rewinds through the nearest earlier
- * snapshot, a changed interval captures by the new one and keeps the earlier snapshots, a timeline captures the state hash only while it checks
- * its restores, confirmed ticks release their snapshots, the effects of ticks that run again are skipped as duplicates or cancelled, a rewind to or
- * before a failed tick ends the failure, past its byte limit a timeline thins its older snapshots, a confirm into a gap of thinned snapshots
- * keeps the snapshot a rewind needs, a timeline measures every part of its captures and copies the parts whose revision did not change, and a
- * timeline holds no more buffers than the snapshots of its rewind depth plus its spare ones and captures into them once it holds them.
+ * Tests that a {@link Timeline} on a headless skirmish game captures, rewinds, re-simulates, confirms, thins and measures its snapshots and reaches
+ * the state hashes of a straight run.
  */
 final class TimelineTest {
     private static final int TICK_COUNT = 300;
@@ -108,8 +103,7 @@ final class TimelineTest {
     }
 
     /**
-     * Keeps a step that its inputs raise every few ticks, out of the state hash, with a revision that every change of the step and every read
-     * of it increases.
+     * Keeps a step outside the state hash, with a revision that increases at every change and every read of the step.
      */
     private static final class StepSystem implements GameSystem, SnapshotContributor {
         private int step;

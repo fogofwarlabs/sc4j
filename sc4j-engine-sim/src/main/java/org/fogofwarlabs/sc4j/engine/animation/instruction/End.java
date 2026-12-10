@@ -10,7 +10,7 @@ import org.jetbrains.annotations.NotNull;
  */
 public final class End extends AnimationInstruction {
     /**
-     * The instruction; it has no operand, so every program shares it.
+     * The shared instance.
      */
     public static final @NotNull End INSTANCE = new End();
 

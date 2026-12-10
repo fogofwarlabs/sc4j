@@ -8,11 +8,10 @@ import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Runs the economy of a computer player by simple rules: the engine default {@link EconomyStrategy}. With a base, every idle worker of the player
- * (its order is its type's idle order, {@link UnitProperties#IDLE_ORDER}) gathers from the resource container nearest to the base within the
- * resource search range ({@link ComputerSettings#getResourceSearchRange()}) with the gather order of the settings, and the base trains a worker
- * while the player has fewer than the worker target and the base's queue is empty, if it may train one now without waiting for capacity. Without a
- * base it does nothing.
+ * Runs the economy of a computer player by simple rules. Implements {@link EconomyStrategy}. With a base, every idle worker of the player
+ * ({@link UnitProperties#IDLE_ORDER}) gets the gather order of the settings to the resource container nearest to the base within the resource
+ * search range ({@link ComputerSettings#getResourceSearchRange()}). The base trains a worker while the player has fewer than the worker target,
+ * the base's queue is empty and it may train without waiting for capacity. Without a base it does nothing.
  */
 public final class StandardEconomyStrategy implements EconomyStrategy {
     /**
@@ -28,9 +27,9 @@ public final class StandardEconomyStrategy implements EconomyStrategy {
 
 
     /**
-     * Makes this strategy's decisions of one decision of the computer player.
+     * Makes this strategy's part of one decision of the computer player.
      * <p>
-     * Sends the idle workers to gather and trains a worker, as the class description says.
+     * Sends the idle workers to gather and trains a worker.
      *
      * @param context what the computer player knows and acts through, refreshed for this decision
      */

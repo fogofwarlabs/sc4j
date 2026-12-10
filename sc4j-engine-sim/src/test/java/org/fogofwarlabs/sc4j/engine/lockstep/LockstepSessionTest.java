@@ -29,11 +29,8 @@ import java.util.List;
 import java.util.function.LongSupplier;
 
 /**
- * Tests the engine lockstep session over the in-memory transport: two engine peers playing the skirmish game run the same commands at the same
- * tick and reach the same state hash every tick, a peer waits at the all-turns barrier, a peer whose game differs is reported as a
- * desync by every participant, and a peer that leaves is reported at the same tick by every other participant, logged at INFO, whose recorder
- * keeps the departure as a session command. Sessions on simulations the test created, with a wrapper around the session's inputs, reach the
- * state hashes of unwrapped inputs, and a wrapper that does not hand a tick's inputs over is refused.
+ * Tests the engine lockstep session over the in-memory transport: equal state hashes, the all-turns barrier, desync reports, departures and
+ * wrapped session inputs.
  */
 final class LockstepSessionTest {
     private static final int FRAME_COUNT = 1500;

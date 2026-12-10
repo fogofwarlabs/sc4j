@@ -9,22 +9,16 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Keeps the client's writes to the local state of one game between ticks ({@link LocalAction}), for a game whose tick code also writes that
- * state, so that a restore that undid them applies them again before the run of their tick. The owner of a piece of local state runs every
- * write through {@link #run}, from the client and from the tick code alike: inside a run of a tick (from
- * {@link org.fogofwarlabs.sc4j.engine.simulation.Simulation#prepareTick} to the end of the tick, setup ticks and tick listeners included) and
- * while the journal replays, the action is applied only; between ticks, the journal applies it and keeps it with the tick that runs next.
+ * Keeps the client's writes to the local state of one game between ticks ({@link LocalAction}) and applies them again after a restore undid
+ * them. Every write to such local state goes through {@link #run}. Inside a run of a tick and during a replay, an action is applied only;
+ * between ticks it is applied and kept with the tick that runs next.
  * <p>
- * The position, the number of actions applied so far, is part of the local section of the game's state snapshots
- * ({@link SnapshotSubject#writeLocalSnapshot}). After a restore, the kept actions from the restored position on are pending: before each run
- * of a tick, after the per-tick machine inputs ({@link MachineInputRecord}), the simulation replays the pending actions of that tick and of
- * earlier ones, in order. A drop of the course drops the pending actions
- * ({@link org.fogofwarlabs.sc4j.engine.simulation.Simulation#dropCourse}), and a confirmed tick drops the applied actions of the ticks below it
- * ({@link org.fogofwarlabs.sc4j.engine.simulation.Simulation#confirm}). A driver that never restores confirms each tick after it ran, so the
- * journal keeps no action for long.
+ * The position, the number of actions applied so far, is written to the local section of the game's state snapshots. After a restore, the kept
+ * actions from the restored position on are pending and replayed in order before the run of their tick. A drop of the course
+ * ({@link org.fogofwarlabs.sc4j.engine.simulation.Simulation#dropCourse}) drops the pending actions; a confirmation
+ * ({@link org.fogofwarlabs.sc4j.engine.simulation.Simulation#confirm}) drops the applied actions of the confirmed ticks.
  * <p>
- * Determinism contract: an action writes only local state of this machine; nothing the state hash or the shared part of the snapshot covers
- * depends on it. The journal is not thread-safe; it runs on the game's thread.
+ * Determinism contract: an action writes only local state of this machine. The journal is not thread-safe.
  */
 public final class LocalActionJournal implements LocalSnapshotContributor {
     /**
@@ -51,7 +45,7 @@ public final class LocalActionJournal implements LocalSnapshotContributor {
     private boolean applying;
 
     /**
-     * Creates a {@link LocalActionJournal} instance without actions at position {@code 0}. Only the engine's game creates its journal.
+     * Creates a {@link LocalActionJournal} instance without actions at position {@code 0}.
      *
      * @param game the game, whose tick the kept actions take
      */
@@ -69,7 +63,7 @@ public final class LocalActionJournal implements LocalSnapshotContributor {
     }
 
     /**
-     * @return the position: the number of actions applied so far, the actions confirmed away included
+     * @return the number of actions applied so far, confirmed and dropped actions included
      */
     public long getPosition() {
         return this.position;
@@ -83,7 +77,7 @@ public final class LocalActionJournal implements LocalSnapshotContributor {
     }
 
     /**
-     * @return the kept actions from the position on, which the replay before the run of their tick applies
+     * @return the kept actions from the position on, not applied yet
      */
     public int getPendingCount() {
         return this.entries.size() - this.toEntryIndex(this.position);
@@ -97,18 +91,26 @@ public final class LocalActionJournal implements LocalSnapshotContributor {
     }
 
     /**
-     * @return {@code true} inside a run of a tick, from {@link org.fogofwarlabs.sc4j.engine.simulation.Simulation#prepareTick} to the end of
-     *         the tick, and inside a setup tick, {@code false} between ticks
+     * @return {@code true} inside a run of a tick or a setup tick, {@code false} between ticks
      */
     public boolean isRunning() {
         return this.running;
     }
 
+    /**
+     * Sets whether a run of a tick or a setup tick is going on, in which every action is applied only.
+     *
+     * @param running whether a run is going on
+     */
+    @ApiStatus.Internal
+    public void setRunning(boolean running) {
+        this.running = running;
+    }
+
 
     /**
-     * Runs a write to the local state. Inside a run of a tick, while the journal replays and inside an action that the journal applies, the
-     * action is applied only. Between ticks, the journal first replays the pending actions of the tick that runs next and of earlier ones, then
-     * applies the action and keeps it at the position, with the tick that runs next; the pending actions of later ticks follow it.
+     * Runs a write to the local state. Inside a run of a tick, a replay or another action, the action is applied only. Between ticks, the
+     * pending actions up to the next tick are replayed first, then the action is applied and kept at the position with the next tick.
      *
      * @param action the action, with the values it writes
      */
@@ -136,7 +138,7 @@ public final class LocalActionJournal implements LocalSnapshotContributor {
     }
 
     /**
-     * Writes the position into the local section of a state snapshot.
+     * Writes the local values of this part into the local section of a state snapshot: the position.
      *
      * @param writer the writer of the snapshot
      */
@@ -146,8 +148,9 @@ public final class LocalActionJournal implements LocalSnapshotContributor {
     }
 
     /**
-     * Reads the position back from the local section of a state snapshot: the kept actions from there on are pending. A position outside the
-     * kept actions, of a snapshot whose actions the journal no longer holds, empties the journal at that position.
+     * Reads the local values of this part back from the local section of a state snapshot, replacing the current values.
+     * <p>
+     * Reads the position; the kept actions from there on are pending. A position outside the kept actions empties the journal at that position.
      *
      * @param reader the reader of the snapshot
      * @throws IOException if the local section ends early or the position is negative
@@ -170,8 +173,8 @@ public final class LocalActionJournal implements LocalSnapshotContributor {
     }
 
     /**
-     * Begins a run of a tick: replays the pending actions of the tick and of earlier ones, in order, then applies every later action only, until
-     * the run ends ({@link #setRunning}). Only the game's simulation begins the runs.
+     * Begins a run of a tick: replays the pending actions up to the tick, then applies every later action only until the run ends
+     * ({@link #setRunning}).
      *
      * @param tick the tick that runs
      */
@@ -183,17 +186,7 @@ public final class LocalActionJournal implements LocalSnapshotContributor {
     }
 
     /**
-     * Sets whether a run of a tick or a setup tick is going on, in which every action is applied only. Only the game's simulation sets it.
-     *
-     * @param running whether a run is going on
-     */
-    @ApiStatus.Internal
-    public void setRunning(boolean running) {
-        this.running = running;
-    }
-
-    /**
-     * Drops the pending actions: the course after the game's tick, which they belong to, is dropped. Only the game's simulation drops the course.
+     * Drops the pending actions.
      */
     @ApiStatus.Internal
     public void dropCourse() {
@@ -203,7 +196,7 @@ public final class LocalActionJournal implements LocalSnapshotContributor {
     }
 
     /**
-     * Drops the applied actions of the ticks below a count, which no restore reaches any more. Only the game's simulation confirms the ticks.
+     * Drops the applied actions of the ticks below a count.
      *
      * @param ticks the ticks confirmed so far
      */
@@ -226,7 +219,7 @@ public final class LocalActionJournal implements LocalSnapshotContributor {
     }
 
     /**
-     * Applies the pending actions of a tick and of earlier ones in order, each counted applied before it runs.
+     * Applies the pending actions up to a tick in order, advancing the position before each one.
      */
     private void replay(int tick) {
         int index = this.toEntryIndex(this.position);

@@ -9,10 +9,9 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Queues the local participant's commands into its next outgoing turn of the engine format ({@link CommandTurn}): the client submits them as
- * a {@link CommandSink} between turn steps, and as the session's {@link TurnSource} the writer takes them as the next turn, with the latest
- * state hash it was given. The commands run when the turn comes back through the transport, on every machine at the same step. A taken turn
- * of up to {@value #REUSED_TURN_LENGTH_LIMIT} bytes is written into an array the writer reuses for its next turn of that length.
+ * Queues the local participant's commands into its next outgoing turn of the engine format ({@link CommandTurn}): commands are submitted as a
+ * {@link CommandSink}, and {@link #takeTurn()} writes them as the next turn with the latest state hash. A taken turn of up to
+ * {@value #REUSED_TURN_LENGTH_LIMIT} bytes is written into an array the writer reuses for its next turn of that length.
  */
 public final class CommandTurnWriter implements CommandSink, TurnSource {
     /**
@@ -36,7 +35,7 @@ public final class CommandTurnWriter implements CommandSink, TurnSource {
     /**
      * Creates a {@link CommandTurnWriter} instance without commands and without state hash.
      *
-     * @param localPlayer the player the local participant plays, the only one that submits commands, or {@code null} for an observer, which submits none
+     * @param localPlayer the only player that submits commands, or {@code null} for an observer
      */
     public CommandTurnWriter(@Nullable Player localPlayer) {
         this.localPlayer = localPlayer;
@@ -74,14 +73,13 @@ public final class CommandTurnWriter implements CommandSink, TurnSource {
 
 
     /**
-     * Submits one command of a player: queues it into the next turn. The command is rejected if the player is not the player the local
-     * participant plays, the type id or the payload does not fit the turn format, or the turn holds the most commands it can.
+     * Submits one command of a player: queues it into the next turn.
      *
      * @param <C>     the command class
      * @param player  the issuing player, the player the local participant plays
      * @param type    the command type
      * @param command the command
-     * @throws IllegalArgumentException if the command is rejected
+     * @throws IllegalArgumentException if the player is not the local player or the command does not fit the turn
      */
     @Override
     public <C> void submit(@NotNull Player player, @NotNull CommandType<C> type, @NotNull C command) {
@@ -109,7 +107,7 @@ public final class CommandTurnWriter implements CommandSink, TurnSource {
     }
 
     /**
-     * Takes the next outgoing turn: the queued commands, which the source no longer holds afterwards.
+     * Takes the next outgoing turn and clears the queued commands.
      * <p>
      * The turn carries the latest state hash, if one was set, and every command queued since the previous turn in submission order.
      *

@@ -29,12 +29,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Tests the player actions of an engine-only skirmish game: an action with another player's unit is refused, the offers list what a unit's type
- * makes, training and cancelling go through the production rules, training, research and cancels hand their request to the game's systems (the cancel
- * of a building under construction to the construction system), construction checks the type and the site, a surrender decides a defeat once, a
- * preview only checks, a preview of a cancel tells whether something would be cancelled, a group order resolves and judges each unit on its own and
- * hands its group order to the resolver and the order system, and the trusted path refuses a command, queues an order after the orders of the unit
- * and previews an order by the check of the order system.
+ * Tests the checks and actions of {@link PlayerActions} in an engine-only skirmish game.
  */
 final class PlayerActionsTest {
     private static final int GOLD = 1000;

@@ -7,10 +7,8 @@ import java.util.HexFormat;
 
 /**
  * Holds what a {@link SyncCheck} found when a participant's sync value did not match the local simulation: the participant, the tick the
- * value belongs to, the checked payloads as bytes (the local and the received one, as far as they exist), and a description. The engine
- * check compares state hashes ({@link StateHashCheck}), whose payload is the hash as {@value Long#BYTES} big-endian bytes; a mod with its own
- * sync format reports its own payloads (a checksum record) the same way, so that its {@link DesyncListener} can compare them, log them or dump
- * its own diagnostics of the tick.
+ * value belongs to, the local and the received payload as far as they exist, and a description. A single-number value such as a state hash
+ * ({@link StateHashCheck}) is carried as {@value Long#BYTES} big-endian bytes.
  * <p>
  * A mismatch is immutable: it keeps copies of the payloads and hands out copies.
  */
@@ -111,8 +109,7 @@ public final class SyncMismatch {
     }
 
     /**
-     * Creates a {@link SyncMismatch} instance of a sync value that could not be read, with the received bytes that could not be read, so that
-     * a listener can dump them.
+     * Creates a {@link SyncMismatch} instance of a sync value that could not be read, with the received bytes.
      *
      * @param peer            the participant whose value could not be read
      * @param receivedPayload the received bytes, copied
@@ -178,7 +175,7 @@ public final class SyncMismatch {
     }
 
     /**
-     * @return a copy of the local payload of the tick (the local state hash or the mod's sync value), empty without a local value
+     * @return a copy of the local payload of the tick, empty without a local value
      */
     public byte @NotNull [] getLocalPayload() {
         return this.localPayload.clone();
@@ -192,7 +189,7 @@ public final class SyncMismatch {
     }
 
     /**
-     * @return a copy of the received payload (the participant's state hash or the mod's sync value); for an unreadable value the bytes that could not be read if the check kept them, else empty
+     * @return a copy of the received payload; for an unreadable value the unreadable bytes if the check kept them, else empty
      */
     public byte @NotNull [] getReceivedPayload() {
         return this.receivedPayload.clone();

@@ -15,13 +15,10 @@ import java.io.IOException;
 import java.util.List;
 
 /**
- * Holds the content tables of one game: the type table and the player table of every kind, created from the content definition when the game is
- * created. The rules of the content (stat modifiers, damage layers) are not per-game values; they belong to the definition
- * ({@link ContentDefinition#getRules()}).
+ * Holds the content tables of one game: the type table and the player table of every kind, created from the content definition.
  * <p>
- * Determinism contract: the tables are created in the kind order of the definition ({@link ContentDefinition#getKinds()}), the type tables of
- * every kind and then the player tables of every kind; {@link #contributeStateHash} mixes them and the snapshot holds them in the same order.
- * An empty content mixes nothing.
+ * The tables follow the kind order of the definition ({@link ContentDefinition#getKinds()}), the type tables of every kind first and then the
+ * player tables; {@link #contributeStateHash} and the snapshot use the same order. An empty content mixes nothing.
  */
 public final class GameContent implements StateHashContributor, SnapshotContributor {
     /**
@@ -71,7 +68,7 @@ public final class GameContent implements StateHashContributor, SnapshotContribu
     }
 
     /**
-     * Returns the type table of a kind. A system resolves the tables and columns it reads once, when it is attached.
+     * Returns the type table of a kind.
      *
      * @param <T>  the identity type
      * @param kind the kind
@@ -91,7 +88,7 @@ public final class GameContent implements StateHashContributor, SnapshotContribu
     }
 
     /**
-     * Returns the player table of a kind. A system resolves the tables and columns it reads once, when it is attached.
+     * Returns the player table of a kind.
      *
      * @param <T>  the identity type
      * @param kind the kind
@@ -112,7 +109,9 @@ public final class GameContent implements StateHashContributor, SnapshotContribu
 
 
     /**
-     * Mixes the tables into the hash in the order of the class description.
+     * Mixes this part of the simulation state into the hash.
+     * <p>
+     * Mixes the tables in the order of the class description.
      *
      * @param hash the hash being computed
      */
@@ -128,6 +127,8 @@ public final class GameContent implements StateHashContributor, SnapshotContribu
     }
 
     /**
+     * Writes this part of the simulation state.
+     * <p>
      * Writes the tables in the order of the class description.
      *
      * @param writer the writer of the snapshot
@@ -144,7 +145,9 @@ public final class GameContent implements StateHashContributor, SnapshotContribu
     }
 
     /**
-     * Reads the tables back in the order of the class description, replacing the current values.
+     * Reads this part of the simulation state back, replacing the current values.
+     * <p>
+     * Reads the tables in the order of the class description.
      *
      * @param reader the reader of the snapshot
      * @throws IOException if the snapshot ends early or a table holds other rows or columns

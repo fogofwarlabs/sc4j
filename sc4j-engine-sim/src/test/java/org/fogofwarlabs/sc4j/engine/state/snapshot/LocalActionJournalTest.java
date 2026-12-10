@@ -16,9 +16,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Tests the local action journal on the headless skirmish game: after a restore, the actions the client made between ticks from the restored
- * position on are applied again once, before the runs of their ticks and in order, those before the position are not, an action made inside a
- * tick is applied and not kept, and an action the replay applies is not kept again.
+ * Tests that the local action journal replays the actions kept after the restored position once, before their ticks, and keeps no action
+ * made inside a tick or a replay.
  */
 final class LocalActionJournalTest {
     private static final int FIRST_SELECTION = 1;
@@ -33,8 +32,7 @@ final class LocalActionJournalTest {
     private static final @NotNull SystemKey<SelectionSystem> KEY = SystemKey.of("selection", SelectionSystem.class);
 
     /**
-     * Holds this machine's selection, which the client and the simulation change through the game's local action journal and the local section
-     * keeps, and logs every applied change with the game's tick when it applied.
+     * Holds a local selection, changed through the game's local action journal, and logs every applied change with the game's tick.
      */
     private static final class SelectionSystem implements GameSystem, LocalSnapshotContributor {
         private @Nullable Game game;

@@ -4,9 +4,9 @@ import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Holds what a {@link Timeline} measured of one part of the game's shared state at its captures ({@link TimelineCosts#getPartCosts()}): the
- * bytes the part took at the last capture, the running average of the time its capture took, and how many captures wrote it and how many
- * copied it from an earlier capture as its revision did not change ({@link SnapshotContributor#getSnapshotRevision()}).
+ * Holds the capture costs of one part of the game's shared state measured by a {@link Timeline} ({@link TimelineCosts#getPartCosts()}): the
+ * bytes of the last capture, the average capture time, and the counts of captures that wrote or copied the part
+ * ({@link SnapshotContributor#getSnapshotRevision()}).
  */
 public final class SnapshotPartCost {
     private final @NotNull SnapshotContributor part;

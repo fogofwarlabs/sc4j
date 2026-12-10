@@ -15,8 +15,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
- * Tests the detection rules of the engine default visibility system: a cloaked unit is detected by its owner and the owner's allies, and by the
- * players of a detector whose sight range reaches it, until it leaves that range.
+ * Tests that a cloaked unit is detected by its owner, the owner's allies and the players of a detector whose sight range reaches it.
  */
 final class DetectionTest {
     private static final int MAP_TILES = 8;

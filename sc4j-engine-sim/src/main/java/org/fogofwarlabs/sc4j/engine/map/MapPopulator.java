@@ -4,9 +4,9 @@ import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Puts what a map holds into a new game before its first tick: its content settings, its preplaced units and the start units of the players.
- * A game definition registers one ({@link org.fogofwarlabs.sc4j.engine.game.GameDefinition.Builder#setMapPopulator}); the engine default is
- * {@link StandardMapPopulator}. A game runs it once it is created, after its initializers, when it has a map.
+ * Puts a map's content settings, preplaced units and player start units into a new game. The game runs it once after its initializers when it
+ * has a map ({@link org.fogofwarlabs.sc4j.engine.game.GameDefinition.Builder#setMapPopulator}); the engine default is
+ * {@link StandardMapPopulator}.
  * <p>
  * Determinism contract: the populator spawns through the unit lifecycle of the game ({@link Game#getUnitLifecycle()}) in a fixed order and
  * draws random values only from the game's generator.

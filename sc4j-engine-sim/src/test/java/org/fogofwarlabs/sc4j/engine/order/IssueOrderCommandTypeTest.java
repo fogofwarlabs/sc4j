@@ -26,9 +26,8 @@ import java.io.IOException;
 import java.util.function.Function;
 
 /**
- * Tests the engine order command: its payload reads back into an equal command with the target's operand, executing it issues or queues the
- * order of the issuing player's unit with a request of the command and the operand, commands for another player's unit, a freed unit, an
- * unknown order type or an unknown operand do nothing, and a command for an order type the content lacks is not created.
+ * Tests that {@link IssueOrderCommandType} round-trips its payload and gives the order of the issuing player's unit, ignoring commands that name
+ * what the game does not have.
  */
 final class IssueOrderCommandTypeTest {
     private static final int COMMAND_ID = 3;

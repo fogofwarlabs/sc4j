@@ -13,8 +13,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
- * Tests the built-in checks and the declared conditions of the {@link DeclarativeRequirementSystem}, for the engine actions and an action and a
- * condition a mod declares.
+ * Tests the built-in checks and the declared conditions of the {@link DeclarativeRequirementSystem}.
  */
 final class DeclarativeRequirementSystemTest {
     private static final int PLAYER = 0;

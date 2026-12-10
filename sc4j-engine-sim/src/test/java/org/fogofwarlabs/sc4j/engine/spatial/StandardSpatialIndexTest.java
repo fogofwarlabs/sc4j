@@ -17,9 +17,8 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 
 /**
- * Tests the engine default spatial index, a bucket grid over the map: rectangle queries in bucket and slot order, nearest queries by the exact
- * distance to the bounds, units that move between buckets or stand outside the map, and the index after a state snapshot, which holds the bucket
- * of every unit and refuses a bucket outside the grid.
+ * Tests the rectangle and nearest queries of the {@link StandardSpatialIndex}, units that move between buckets or stand outside the map, and the
+ * index across a state snapshot.
  */
 final class StandardSpatialIndexTest {
     private static final int MAP_TILES = 16;

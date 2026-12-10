@@ -18,29 +18,21 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Holds the terrain of one running game: its own copy of every layer of the map's sealed terrain ({@link TerrainGrid}) and of every layer the game
- * definition adds, which the game changes freely while it runs: ground that spreads under buildings, a wall that is destroyed, the tile a cell
- * shows ({@link TerrainLayerKey#TILE}), the amount left in a field. The systems read the terrain of their game here
- * ({@link org.fogofwarlabs.sc4j.engine.game.Game#getTerrain()}), never the map's, so a change reaches every system of the game and no other game
- * of the map.
+ * Holds the terrain of one running game ({@link org.fogofwarlabs.sc4j.engine.game.Game#getTerrain()}): its own copy of every layer of the map's
+ * sealed terrain ({@link TerrainGrid}) and of every layer the game definition adds, which the game changes while it runs.
  * <p>
- * A change sets one cell ({@link #set}), a rectangle ({@link #fill}), a set of cells ({@link #setCells}) or a whole layer ({@link #fillLayer}) of
- * one layer; {@link #setBuildable}, {@link #setElevation} and {@link #setPassable} are the single-cell changes of the engine layers. Every change is
- * heard once by the listeners ({@link TerrainChangeListener}, {@link #addListener}) with the rectangle that holds its cells, and counts once
- * ({@link #getChangeCount()}, for a reader that only needs to know that something changed; the count is not game state).
+ * A change sets one cell ({@link #set}), a rectangle ({@link #fill}), a set of cells ({@link #setCells}) or a whole layer ({@link #fillLayer});
+ * {@link #setBuildable}, {@link #setElevation} and {@link #setPassable} change one cell of an engine layer. The listeners hear every change once
+ * with the rectangle that holds its cells ({@link #addListener}), and the change count grows by one ({@link #getChangeCount()}, not game
+ * state).
  * <p>
- * A layer is cut into chunks of {@value #CHUNK_CELLS} cells in cell order. A chunk with a changed cell is listed until a restore lists it no more;
- * the state hash mixes, per layer, the number of listed chunks and each listed chunk with a digest of its cells, recomputed only when the chunk
- * changed since the last hash; the state snapshot writes the listed chunks with their cells. A restore puts the listed chunks back to the map's
- * values, then reads the snapshot's chunks, so its cost follows what changed, not the map's size.
+ * A layer is cut into chunks of {@value #CHUNK_CELLS} cells in cell order. A chunk with a changed cell stays listed until a restore. The state
+ * hash mixes, per layer, the number of listed chunks and each listed chunk with a cached digest of its cells; the state snapshot writes the
+ * listed chunks with their cells. A restore puts the listed chunks back to the map's values, then reads the snapshot's chunks.
  * <p>
- * A layer may live in storage the game supplies ({@link TerrainStorage}, set with
- * {@link org.fogofwarlabs.sc4j.engine.game.GameDefinition.Builder#setTerrainStorage}), such as game memory that the game's own code writes as
- * well: the layer reads and writes its cells there, so it never goes stale. When the terrain is created it lists the chunks in which the
- * storage differs from the map's layer. The game reports the writes of its own code ({@link #reportChange}): the reported cells' chunks are
- * listed and the listeners hear the change, so the hash, the snapshot and the listeners cover the layer as they cover the other layers, and a
- * restore writes the storage back. A storage of the game's own state ({@link TerrainStorage#isGameState()}) is left out of the hash and the
- * snapshot, and the game reports its changes and restores.
+ * A layer may live in storage the game supplies ({@link TerrainStorage}); its chunks that differ from the map's layer are listed when the
+ * terrain is created. The game reports the writes of its own code ({@link #reportChange}). A storage of the game's own state
+ * ({@link TerrainStorage#isGameState()}) is left out of the hash and the snapshot.
  * <p>
  * Determinism contract: the queries change nothing and allocate nothing; neither does a change. A cell outside the map passes nothing, takes no
  * building and is {@code 0} in every layer.
@@ -52,7 +44,7 @@ public final class GameTerrain implements StateHashContributor, SnapshotContribu
     public static final int CHUNK_CELLS = 256;
 
     /**
-     * The changes of one layer: the game's copy of the layer, or the layer over the game's storage, and its listed chunks with their digests.
+     * Holds one layer of the game, a copy or a layer over the game's storage, with its listed chunks and their digests.
      */
     private static final class LayerChanges {
         private final @NotNull TerrainLayerKey key;
@@ -120,7 +112,7 @@ public final class GameTerrain implements StateHashContributor, SnapshotContribu
         }
 
         /**
-         * Lists a chunk whose cells changed, unless the layer is game state of its own; its digest is recomputed at the next hash.
+         * Lists a chunk whose cells changed and marks its digest stale, unless the layer is game state of its own.
          */
         private void list(int chunk) {
             if (this.gameState) {
@@ -315,7 +307,7 @@ public final class GameTerrain implements StateHashContributor, SnapshotContribu
     private final @NotNull StateHash chunkHash;
 
     /**
-     * Creates a {@link GameTerrain} instance with copies of the layers of a map's terrain and no change. The game creates its terrain.
+     * Creates a {@link GameTerrain} instance with copies of the layers of a map's terrain.
      *
      * @param mapTerrain the sealed terrain of the game's map
      * @throws IllegalArgumentException if the map's terrain is not sealed
@@ -326,8 +318,8 @@ public final class GameTerrain implements StateHashContributor, SnapshotContribu
     }
 
     /**
-     * Creates a {@link GameTerrain} instance with copies of the layers of a map's terrain, the layers of the game definition the map lacks
-     * ({@code 0} in every cell) and no change. The game creates its terrain.
+     * Creates a {@link GameTerrain} instance with copies of the layers of a map's terrain and the game definition's layers the map lacks
+     * ({@code 0} in every cell).
      *
      * @param mapTerrain the sealed terrain of the game's map
      * @param gameLayers the layers of the game definition, in registration order
@@ -339,8 +331,8 @@ public final class GameTerrain implements StateHashContributor, SnapshotContribu
     }
 
     /**
-     * Creates a {@link GameTerrain} instance with the layers of a map's terrain and the layers of the game definition the map lacks
-     * ({@code 0} in every cell): copies, or layers over the game's storage. The game creates its terrain.
+     * Creates a {@link GameTerrain} instance with the layers of a map's terrain and the game definition's layers the map lacks ({@code 0} in
+     * every cell), as copies or over the game's storage.
      *
      * @param mapTerrain the sealed terrain of the game's map
      * @param gameLayers the layers of the game definition, in registration order
@@ -420,14 +412,14 @@ public final class GameTerrain implements StateHashContributor, SnapshotContribu
     }
 
     /**
-     * @return the game's layer over the tiles that is {@code 1} where a tile takes buildings, sealed: it changes through {@link #setBuildable}
+     * @return the game's layer over the tiles that is {@code 1} where a tile takes buildings, sealed
      */
     public @NotNull TerrainLayer getBuildability() {
         return this.buildability.layer;
     }
 
     /**
-     * @return the game's layer over the walk cells that holds their elevations, sealed: it changes through {@link #setElevation}
+     * @return the game's layer over the walk cells that holds their elevations, sealed
      */
     public @NotNull TerrainLayer getElevations() {
         return this.elevations.layer;
@@ -441,7 +433,7 @@ public final class GameTerrain implements StateHashContributor, SnapshotContribu
     }
 
     /**
-     * @return the number of changes and restores since the game was created; a system that derives data from the terrain recomputes it when the count differs from the one it saw
+     * @return the number of changes and restores since the game was created
      */
     public int getChangeCount() {
         return this.changeCount;
@@ -452,7 +444,7 @@ public final class GameTerrain implements StateHashContributor, SnapshotContribu
      * Checks whether a layer lives in storage the game supplies ({@link TerrainStorage}).
      *
      * @param key the layer key
-     * @return {@code true} if the game's layer of the key reads and writes the game's storage, {@code false} if the terrain holds it or has no layer of the key
+     * @return {@code true} if the game's layer of the key lives in the game's storage, {@code false} otherwise
      */
     public boolean isInGameStorage(@NotNull TerrainLayerKey key) {
         LayerChanges changes = this.findChanges(key);
@@ -464,7 +456,7 @@ public final class GameTerrain implements StateHashContributor, SnapshotContribu
      * Finds the game's layer of a key.
      *
      * @param key the layer key
-     * @return the layer, sealed: it changes through this terrain; or {@code null} if the game has no layer of the key
+     * @return the sealed layer, or {@code null} if the game has no layer of the key
      */
     public @Nullable TerrainLayer findLayer(@NotNull TerrainLayerKey key) {
         LayerChanges changes = this.findChanges(key);
@@ -476,7 +468,7 @@ public final class GameTerrain implements StateHashContributor, SnapshotContribu
      * Returns the game's layer of a key.
      *
      * @param key the layer key
-     * @return the layer, sealed: it changes through this terrain
+     * @return the sealed layer
      * @throws IllegalArgumentException if the game has no layer of the key
      */
     public @NotNull TerrainLayer getLayer(@NotNull TerrainLayerKey key) {
@@ -500,7 +492,7 @@ public final class GameTerrain implements StateHashContributor, SnapshotContribu
      * Finds the game's passability of a movement layer.
      *
      * @param layer the movement layer
-     * @return the layer over the walk cells that is {@code 1} where the units of the movement layer pass, sealed: it changes through {@link #setPassable}; or {@code null} if the terrain has no passability for the movement layer and its units pass nowhere
+     * @return the sealed walk cell layer that is {@code 1} where the units of the movement layer pass, or {@code null} if the terrain has none
      */
     public @Nullable TerrainLayer findPassability(@NotNull MovementLayer layer) {
         int index = this.movementLayers.indexOf(layer);
@@ -545,8 +537,7 @@ public final class GameTerrain implements StateHashContributor, SnapshotContribu
     }
 
     /**
-     * Adds a listener of the changes, such as the presentation's; the game subscribes its systems that are listeners when it is created. Called
-     * in the order they were added.
+     * Adds a listener of the changes. Listeners are called in the order they were added.
      *
      * @param listener the listener
      */
@@ -616,7 +607,7 @@ public final class GameTerrain implements StateHashContributor, SnapshotContribu
     }
 
     /**
-     * Sets a set of cells of a layer to one value, such as the cells a spreading ground reaches in one step.
+     * Sets a set of cells of a layer to one value.
      *
      * @param key     the layer key
      * @param columns the columns of the cells
@@ -716,9 +707,8 @@ public final class GameTerrain implements StateHashContributor, SnapshotContribu
     }
 
     /**
-     * Reports a change of a layer in the game's storage that the game's own code wrote, not this terrain: lists the chunks of the cells for the
-     * state hash and the snapshot (unless the storage is game state of its own), counts one change and lets the listeners hear it. The game
-     * reports a restore of a storage of its own state the same way.
+     * Reports a change that the game's own code wrote to a layer in the game's storage: lists the chunks of the cells (unless the storage is
+     * game state of its own), counts one change and notifies the listeners.
      *
      * @param key         the layer key
      * @param firstColumn the first column of the rectangle that holds the changed cells
@@ -757,8 +747,8 @@ public final class GameTerrain implements StateHashContributor, SnapshotContribu
     }
 
     /**
-     * Mixes this part of the simulation state into the hash: for every layer in the order of {@link #getLayerKeys()} but those in a storage of
-     * the game's own state, the number of listed chunks, then each listed chunk in ascending order with the digest of its cells.
+     * Mixes this part of the simulation state into the hash: for every layer in the order of {@link #getLayerKeys()}, except those in a storage
+     * of the game's own state, the number of listed chunks, then each listed chunk in ascending order with the digest of its cells.
      *
      * @param hash the hash being computed
      */
@@ -782,9 +772,9 @@ public final class GameTerrain implements StateHashContributor, SnapshotContribu
     }
 
     /**
-     * Reads this part of the simulation state back, replacing the current values: every listed chunk of a layer is put back to the map's
-     * values, then the snapshot's chunks are read, through the game's storage for a layer that lives there. The listeners hear each layer whose
-     * cells were put back or read; the change count grows by one. A layer in a storage of the game's own state is left to the game.
+     * Reads this part of the simulation state back, replacing the current values: the listed chunks of each layer are put back to the map's
+     * values, then the snapshot's chunks are read. The listeners hear each layer whose cells changed; the change count grows by one. A layer in
+     * a storage of the game's own state is skipped.
      *
      * @param reader the reader of the snapshot
      * @throws IOException if the snapshot ends early or holds a chunk outside a layer or a value outside its range

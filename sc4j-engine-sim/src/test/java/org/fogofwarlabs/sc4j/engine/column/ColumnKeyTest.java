@@ -5,7 +5,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
- * Tests the column keys: every key has one key of each scope, which describe the same column under identities of their own.
+ * Tests that a column key has one key per scope, each describing the same column.
  */
 final class ColumnKeyTest {
     private static final int DEFAULT_MARK = 5;

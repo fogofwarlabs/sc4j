@@ -27,10 +27,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Tests the engine default computer player on the skirmish content in an engine-only game: from a town hall and four workers it gathers,
- * trains workers, builds a supply and a production building away from its gold, trains fighting units of the requirement graph and sends them
- * off as an attack wave at the enemy's town hall; the larger next wave is part of the state hash. A game replaces one of its strategies, and a
- * strategy without a snapshot form keeps the controller from writing its state.
+ * Tests that {@link StandardComputerController} builds an economy and attacks on the skirmish content, with default and replaced strategies.
  */
 final class StandardComputerControllerTest {
     private static final int MAP_TILES = 40;

@@ -12,14 +12,9 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * Holds the complete simulation state of one game between two ticks: the values every {@link SnapshotContributor} of the game wrote, in the
- * order of {@link SnapshotSubject#writeSnapshot}, then the local section, the values of this machine's own local state in the order of
- * {@link SnapshotSubject#writeLocalSnapshot}, with the tick and the state hash of the tick when it was captured. {@link #restore} reads both
- * into another game created from the same definition and setup, which then runs every later tick as the captured game would have; a save game
- * and a replay seek are built on it. The state hash covers the shared values only.
- * <p>
- * A snapshot that goes to another machine, such as the start snapshot of a replay, leaves the local section out ({@link #withoutLocalSection()});
- * {@link #restoreShared} reads it and keeps the local state of the game it restores into.
+ * Holds the complete simulation state of one game between two ticks, with its tick and state hash: the shared values
+ * ({@link SnapshotSubject#writeSnapshot}) followed by the local section ({@link SnapshotSubject#writeLocalSnapshot}). The state hash covers the
+ * shared values only. {@link #restore} reads both into a game created from the same definition and setup.
  * <p>
  * Wire form ({@link #write}, big-endian): the tick (four bytes), the state hash (eight bytes), the length of the shared values (four bytes), the
  * shared values ({@link StateSnapshotWriter}), the length of the local section (four bytes) and its values. A snapshot is immutable.
@@ -30,7 +25,7 @@ public final class StateSnapshot {
      *
      * @param game the game
      * @return the created {@link StateSnapshot} instance
-     * @throws IllegalStateException if a system of the game contributes to the state hash but writes no snapshot, a system cannot write its state in this game ({@link SnapshotContributor#canSnapshot()}), or the scratch slot of a pool is held ({@link org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool#acquireScratch()})
+     * @throws IllegalStateException if a part of the game cannot write its state or the scratch slot of a pool is held
      */
     public static @NotNull StateSnapshot capture(@NotNull SnapshotSubject game) {
         StateSnapshotWriter writer = new StateSnapshotWriter();
@@ -133,11 +128,11 @@ public final class StateSnapshot {
     }
 
     /**
-     * Checks that a game whose values a restore just read reaches the captured state hash.
+     * Checks the state hash of a game whose values a restore just read.
      *
      * @param game         the game
      * @param capturedHash the state hash of the captured game
-     * @throws IOException if the game's state hash is another one
+     * @throws IOException if the game's state hash differs from the captured one
      */
     static void checkStateHash(@NotNull SnapshotSubject game, long capturedHash) throws IOException {
         long restoredHash = game.computeStateHash();
@@ -151,32 +146,34 @@ public final class StateSnapshot {
 
     private final int tick;
     private final long stateHash;
+
     private final byte @NotNull [] values;
     private final byte @NotNull [] localValues;
 
     StateSnapshot(int tick, long stateHash, byte @NotNull [] values, byte @NotNull [] localValues) {
-        this.tick        = tick;
-        this.stateHash   = stateHash;
+        this.tick      = tick;
+        this.stateHash = stateHash;
+
         this.values      = values;
         this.localValues = localValues;
     }
 
     /**
-     * @return the tick of the captured game: the next tick it runs, paused ticks counted
+     * @return the tick of the captured game, the next tick it runs
      */
     public int getTick() {
         return this.tick;
     }
 
     /**
-     * @return the state hash of the captured game, which a restored game reaches
+     * @return the state hash of the captured game
      */
     public long getStateHash() {
         return this.stateHash;
     }
 
     /**
-     * @return the number of bytes of the values: the shared values and the local section
+     * @return the number of bytes of the shared values and the local section
      */
     public int getSize() {
         return this.values.length + this.localValues.length;
@@ -191,8 +188,7 @@ public final class StateSnapshot {
 
 
     /**
-     * Creates a copy of the snapshot without the local section: the same tick, state hash and shared values, an empty local section. A restore
-     * of the copy restores the shared part only ({@link #restoreShared}).
+     * Creates a copy of the snapshot with an empty local section, for a snapshot sent to another machine.
      *
      * @return the created {@link StateSnapshot} instance, or this snapshot if its local section is empty
      */
@@ -205,17 +201,15 @@ public final class StateSnapshot {
     }
 
     /**
-     * Restores the snapshot into a game created from the definition and the setup of the captured game, replacing its state, and checks it:
-     * afterwards the game's state hash is the captured one. Once the shared values are read and checked, the game reads the local section, then
-     * brings the local state outside it in line with the read state and checks that the state hash stays the captured one
+     * Restores the snapshot into a game created from the definition and the setup of the captured game, replacing its state. Reads and checks
+     * the shared values against the state hash, reads the local section, then rebuilds the remaining local state
      * ({@link SnapshotSubject#rebuildLocalState(long)}).
      * <p>
-     * The values do not fit the game when a part has another size, a reference is unknown, an optional part exists in only one of them or values
-     * are left over. A failed restore leaves the game in a partly restored state; the caller discards it.
+     * A failed restore leaves the game partly restored; the caller discards it.
      *
      * @param game the game
-     * @throws IOException           if the values do not fit the game, the local section is left out ({@link #withoutLocalSection()}) or the restored game does not reach the captured state hash
-     * @throws IllegalStateException if a system of the game contributes to the state hash but reads no snapshot, a system cannot read its state in this game ({@link SnapshotContributor#canSnapshot()}), or bringing the local state in line changed the state hash
+     * @throws IOException           if the values or the local section do not fit the game, or the state hash differs from the captured one
+     * @throws IllegalStateException if a part of the game cannot read its state or the rebuild changed the state hash
      */
     public void restore(@NotNull SnapshotSubject game) throws IOException {
         readValues(game, this.values, 0, this.values.length);
@@ -226,14 +220,12 @@ public final class StateSnapshot {
     }
 
     /**
-     * Restores the shared values of the snapshot into a game created from the definition and the setup of the captured game, replacing its shared
-     * state, and checks it as {@link #restore} does; the local section stays unread and the game keeps its own local state. Once the shared values
-     * are read and checked, the game brings the local state outside the local section in line with the read state
-     * ({@link SnapshotSubject#rebuildLocalState(long)}). A snapshot without local section ({@link #withoutLocalSection()}) restores this way.
+     * Restores the shared values of the snapshot as {@link #restore} does, without reading the local section; the game keeps its own local
+     * section values. A snapshot without local section ({@link #withoutLocalSection()}) restores this way.
      *
      * @param game the game
-     * @throws IOException           if the values do not fit the game or the restored game does not reach the captured state hash
-     * @throws IllegalStateException if a system of the game contributes to the state hash but reads no snapshot, a system cannot read its state in this game ({@link SnapshotContributor#canSnapshot()}), or bringing the local state in line changed the state hash
+     * @throws IOException           if the values do not fit the game or the state hash differs from the captured one
+     * @throws IllegalStateException if a part of the game cannot read its state or the rebuild changed the state hash
      */
     public void restoreShared(@NotNull SnapshotSubject game) throws IOException {
         readValues(game, this.values, 0, this.values.length);

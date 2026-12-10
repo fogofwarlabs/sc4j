@@ -9,8 +9,8 @@ import org.jetbrains.annotations.NotNull;
 import java.util.Arrays;
 
 /**
- * Holds the inputs of one tick of a rollback session, one reusable decoded input per participant, with the state of each (filled, predicted,
- * received) and the tick's state hash and recording state. An {@link InputHistory} keeps a ring of slots and reuses a slot for a later tick.
+ * Holds the inputs of one tick of a rollback session, one reusable decoded input per participant with its state (filled, predicted, received),
+ * and the tick's state hash. An {@link InputHistory} keeps a ring of slots.
  */
 final class TickInputSlot {
     private final @NotNull CommandTurn @NotNull [] inputs;
@@ -99,6 +99,16 @@ final class TickInputSlot {
     }
 
     /**
+     * Sets the state hash of the tick's run.
+     *
+     * @param stateHash the state hash
+     */
+    void setStateHash(long stateHash) {
+        this.stateHash = stateHash;
+        this.hashed    = true;
+    }
+
+    /**
      * @return {@code true} if the state hash of the tick's latest run was taken, {@code false} otherwise
      */
     boolean isHashed() {
@@ -127,23 +137,13 @@ final class TickInputSlot {
     }
 
     /**
-     * Starts a run of the tick: whether it runs before its inputs are confirmed; its state hash is not taken yet.
+     * Starts a run of the tick and clears its state hash.
      *
      * @param speculative {@code true} if the run starts before the tick's inputs are confirmed, {@code false} otherwise
      */
     void startRun(boolean speculative) {
         this.speculative = speculative;
         this.hashed      = false;
-    }
-
-    /**
-     * Sets the state hash of the tick's run.
-     *
-     * @param stateHash the state hash
-     */
-    void setStateHash(long stateHash) {
-        this.stateHash = stateHash;
-        this.hashed    = true;
     }
 
     /**

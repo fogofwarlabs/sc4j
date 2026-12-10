@@ -30,65 +30,54 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Attacks and deals damage with the weapon mounts of the unit types: the engine default {@link CombatSystem}. A mod registers it under
- * {@link CombatSystem#KEY} and registers an {@link AttackBehavior} for its attack order and a {@link GuardBehavior} for the idle order of its
- * fighting units. The system declares its unit columns ({@link #declareColumns}): hit points, kill counts and one column of the ready ticks of the
- * weapon mounts, one value per mount up to the largest mount count of the unit types.
+ * Attacks and deals damage with the weapon mounts of the unit types: the engine default {@link CombatSystem}. It declares unit columns for the
+ * hit points, the kill counts and the ready ticks of the weapon mounts ({@link #declareColumns}).
  * {@snippet :
  * builder.useSystem(CombatSystem.KEY, context -> new StandardCombatSystem.Builder().setSplashTargets(SplashTargets.ALL).build());
  *}
  * <p>
- * Hit points are a unit column of this system in the engine's fixed-point format ({@link FixedPointUtils#FRACTION_BITS}), as are the points of the
- * damage layers; the table values are whole points. A unit is an enemy of another when its owner treats the other's owner as an enemy
- * ({@link PlayerRelations#isEnemy}); a unit without owner is nobody's enemy. A unit can attack only a target its owner detects by the game's
- * visibility system ({@link VisibilitySystem#isDetected}). A unit attacks a target with the first mount of its type ({@link UnitProperties#WEAPONS})
- * whose weapon filter ({@link WeaponProperties#TARGETS}) and mount filter both select the target's type, by its movement layer
- * ({@link UnitProperties#MOVEMENT_LAYER}) and tags ({@link UnitProperties#TAGS}); a unit without type is never a target. The range is the Euclidean
- * distance between the bounds of the two units ({@link Game#getUnitBounds()}, {@code 0} when they touch), from the weapon's minimum range up to its
- * maximum range after the {@link Stat#WEAPON_RANGE} modifiers. Each mount of a unit has its own cooldown in the unit column of the ready ticks;
- * a mount fires when its ready tick says it is ready, and is ready again after the weapon's cooldown after the {@link Stat#WEAPON_COOLDOWN}
- * modifiers, at least one tick. A unit acquires the nearest unit it can attack within its target acquisition range after the
- * {@link Stat#TARGET_ACQUISITION_RANGE} modifiers, found through the game's spatial index ({@link #findTarget}). The modifiers are the content's
- * rule set ({@link ContentRules}). A fired weapon with a projectile launches it with the game's projectile system ({@link #fireWeapon}). The system
- * is the targeting ({@link Targeting}) and the weapon role ({@link WeaponFire}) of the game's combat, each a part of its own beside the health of
- * the units (hit points, damage layers, damage and death); it pursues attack targets itself.
+ * Hit points and the points of damage layers have {@link FixedPointUtils#FRACTION_BITS} fraction bits; table values are whole points. A unit can
+ * attack only a target its owner detects ({@link VisibilitySystem#isDetected}), with the first mount of its type ({@link UnitProperties#WEAPONS})
+ * whose weapon filter ({@link WeaponProperties#TARGETS}) and mount filter select the target's type and its owner's relation: an enemy
+ * ({@link PlayerRelations#isEnemy}) unless a filter lists relations. A unit without type or owner is never a target. The range is the Euclidean
+ * distance between the unit bounds ({@link Game#getUnitBounds()}), from the weapon's minimum range up to its maximum range after the
+ * {@link Stat#WEAPON_RANGE} modifiers. A mount is ready again after the weapon's cooldown after the {@link Stat#WEAPON_COOLDOWN} modifiers, at
+ * least one tick. A unit acquires the nearest unit it can attack within its target acquisition range after the
+ * {@link Stat#TARGET_ACQUISITION_RANGE} modifiers ({@link #findTarget}). The modifiers are those of the content's {@link ContentRules}. A weapon
+ * with a projectile launches it with the game's projectile system ({@link #fireWeapon}).
  * <p>
- * A weapon hit ({@link #dealWeaponDamage}): the damage is the weapon damage after the {@link Stat#WEAPON_DAMAGE} modifiers times the damage factor.
- * The damage layers of the hit unit's type ({@link ContentRules#getDamageLayers}) take their parts first, in chain order, each by its own rules
- * ({@link DamageLayer#absorbDamage}), and lose the absorbed points at once; the armor ({@link Stat#ARMOR}) is taken off the rest, at most down to
- * {@code 0}. The {@link #DAMAGE_SCALE} hooks then change the rest by the weapon's damage kind, and a hit no layer absorbed any of deals at least the
- * minimum damage of the settings ({@link Builder#setMinimumDamage}, {@code 0} unless the mod sets one). Damage that leaves no hit point kills the
- * unit: the unit lifecycle removes it as a death ({@link UnitLifecycle#remove} with {@link RemovalCause#DEATH}), and every system that keeps
- * per-unit state hears it. A unit that kills another, by a hit or a projectile it launched while it still lives, counts the kill in its
- * {@link #KILL_COUNT} column ({@link #getKillCount}).
+ * A weapon hit ({@link #dealWeaponDamage}) first asks the {@link #MISS} hooks whether it misses; a missed hit deals no damage. The damage is the
+ * weapon damage after the {@link Stat#WEAPON_DAMAGE} modifiers times the damage factor. The damage layers of the hit unit's type
+ * ({@link ContentRules#getDamageLayers}) absorb their parts in chain order ({@link DamageLayer#absorbDamage}); the armor ({@link Stat#ARMOR}) is
+ * taken off the rest, down to {@code 0}; the {@link #DAMAGE_SCALE} hooks change the rest by the weapon's damage kind; a hit no layer absorbed any
+ * of deals at least the minimum damage ({@link Builder#setMinimumDamage}). A unit whose hit points run out is removed
+ * ({@link UnitLifecycle#remove} with {@link RemovalCause#DEATH}), and a living attacker counts the kill in its {@link #KILL_COUNT} column.
  * <p>
- * The system hears the unit lifecycle ({@link UnitLifecycleListener}): a spawned unit gets the hit points of its type after the
- * {@link Stat#HIT_POINTS} modifiers and every damage layer of its type full ({@link DamageLayer#getMaximumPoints}).
+ * A weapon with a splash profile ({@link WeaponProperties#SPLASH}) hits every unit whose bounds lie within its outermost ring around the point
+ * of the hit, with the share of the first ring that reaches the unit. The weapon's filter and the {@link SplashTargets} of the settings select
+ * the units; the attacker is never hit. The target takes at least the share of the innermost ring and is hit first, then the other units in
+ * spatial index order.
  * <p>
- * A hit first asks the {@link #MISS} hooks in registration order whether it misses its target; without an answer it hits. A missed hit deals no
- * damage at all. A weapon with a splash profile ({@link WeaponProperties#SPLASH}) hits every unit around the point of the hit (the target's
- * position, or where a projectile lands) whose bounds are within its outermost ring, with the share of the first ring that reaches the unit,
- * before damage layers and armor; the units are the ones the weapon's own filter selects, other than the attacker, that the splash targets of the
- * settings reach ({@link SplashTargets}); the target itself always takes at least the share of the innermost ring. The units are found through
- * the game's spatial index and the distance is the Euclidean distance between the point and the unit bounds, as for target acquisition; the target
- * comes first, then the other units in the index order.
+ * A spawned unit gets the hit points of its type after the {@link Stat#HIT_POINTS} modifiers and every damage layer of its type full
+ * ({@link DamageLayer#getMaximumPoints}).
  * <p>
  * Determinism contract: the system draws no random value and allocates nothing after it is attached; the miss and damage scale hooks run in
- * registration order. Its state is the engine unit fields and its unit columns, which the unit pool mixes into the state hash.
+ * registration order. Its state is in its unit columns, part of the unit pool's state hash.
  */
 public final class StandardCombatSystem implements CombatSystem, UnitLifecycleListener {
     /**
-     * The point a weapon hit's damage after armor is changed at by the weapon's damage kind ({@link HookComposition#CHAINED}; the first hook
-     * receives the damage after armor). It runs only for a weapon with a damage kind.
+     * The point that changes the damage of a weapon hit after armor by the weapon's damage kind ({@link HookComposition#CHAINED}). It runs only
+     * for a weapon with a damage kind.
      */
     public static final @NotNull HookPoint<DamageScaleHook> DAMAGE_SCALE = HookPoint.of("combat.damage-scale", DamageScaleHook.class,
                                                                                         HookComposition.CHAINED);
     /**
-     * The point a hit asks whether it misses its target at ({@link HookComposition#FIRST_ANSWER}; the default is that it hits).
+     * The point that decides whether a hit misses its target ({@link HookComposition#FIRST_ANSWER}); without an answer the hit hits.
      */
     public static final @NotNull HookPoint<MissHook> MISS = HookPoint.of("combat.miss", MissHook.class, HookComposition.FIRST_ANSWER);
+
     /**
-     * The unit column holding the number of units a unit killed, {@code 0} for a new unit.
+     * The unit column holding the number of units a unit killed, {@code 0} for a spawned unit.
      */
     public static final @NotNull ColumnKey<IntColumn> KILL_COUNT = ColumnKey.ofInt("combat.kill-count", 0, ColumnReset.ON_ALLOCATE);
     /**
@@ -193,9 +182,8 @@ public final class StandardCombatSystem implements CombatSystem, UnitLifecycleLi
     }
 
     /**
-     * Declares the columns this system keeps per entity, such as its per-unit state; the game creates them in its pools after the columns of
-     * the game definition, in system registration order. Called once per game, after every system is created and before the pools exist; the
-     * default declares nothing.
+     * Declares the columns this system keeps per entity; the game creates them in its pools after the columns of the game definition, in system
+     * registration order. Called once per game, after every system is created and before the pools exist.
      * <p>
      * Declares the unit columns of this system: the hit points, the kill count and the ready ticks of the mounts, one value per mount index up
      * to the largest number of weapon mounts of a unit type of the content.
@@ -217,9 +205,8 @@ public final class StandardCombatSystem implements CombatSystem, UnitLifecycleLi
     /**
      * Resolves what this system uses from the game. Called once, after every system exists.
      * <p>
-     * Resolves the mounts and filters of every unit type and the filter and splash profile of every weapon type, and binds the health of the
-     * units to the hit point and kill columns and the damage scale hooks, the targeting to the player relations, the unit bounds, the visibility
-     * system and the spatial index, and the weapons to the ready tick column, the miss hooks, the projectile system and the spatial index.
+     * Resolves the mounts and filters of every unit type and the filter and splash profile of every weapon type, and binds the unit columns, the
+     * hooks, the visibility system, the spatial index and the projectile system.
      *
      * @param game the game
      * @throws IllegalArgumentException if the unit pool lacks a column of {@link #declareColumns} or a mount or a filter names an unregistered type
@@ -240,10 +227,10 @@ public final class StandardCombatSystem implements CombatSystem, UnitLifecycleLi
     }
 
     /**
-     * Returns the hit points of a unit, which this system keeps per unit.
+     * Returns the hit points of a unit.
      *
      * @param unit the unit
-     * @return the hit points in the engine's fixed-point format ({@link FixedPointUtils#FRACTION_BITS})
+     * @return the hit points with {@link FixedPointUtils#FRACTION_BITS} fraction bits
      * @throws IllegalStateException if the system is not attached
      */
     @Override
@@ -257,7 +244,7 @@ public final class StandardCombatSystem implements CombatSystem, UnitLifecycleLi
      * The standard full hit points are the type's {@link UnitProperties#HIT_POINTS} after the owner's {@link Stat#HIT_POINTS} modifiers.
      *
      * @param unit the unit
-     * @return the full hit points in the engine's fixed-point format ({@link FixedPointUtils#FRACTION_BITS}), {@code 0} for a unit without type or owner
+     * @return the full hit points with {@link FixedPointUtils#FRACTION_BITS} fraction bits, {@code 0} for a unit without type or owner
      * @throws IllegalStateException if the system is not attached
      */
     @Override
@@ -266,10 +253,10 @@ public final class StandardCombatSystem implements CombatSystem, UnitLifecycleLi
     }
 
     /**
-     * Sets the hit points of a unit, for a unit that is placed, built or healed; damage goes through {@link #dealDamage}.
+     * Sets the hit points of a unit. Damage goes through {@link #dealDamage}.
      *
      * @param unit      the unit
-     * @param hitPoints the hit points in the engine's fixed-point format ({@link FixedPointUtils#FRACTION_BITS})
+     * @param hitPoints the hit points with {@link FixedPointUtils#FRACTION_BITS} fraction bits
      * @throws IllegalStateException if the system is not attached
      */
     @Override
@@ -278,7 +265,7 @@ public final class StandardCombatSystem implements CombatSystem, UnitLifecycleLi
     }
 
     /**
-     * Returns how many units a unit killed since it was made.
+     * Returns how many units a unit killed since it was spawned.
      *
      * @param unit the unit
      * @return the kill count
@@ -405,12 +392,11 @@ public final class StandardCombatSystem implements CombatSystem, UnitLifecycleLi
 
     /**
      * Keeps a unit after the target of its attack: it moves towards the target until the target is in range. The pursuit ends when the unit
-     * arrived without reaching the target or another system took the unit over.
+     * arrives without reaching the target or another system takes the unit over.
      * <p>
      * The standard pursuit stops a unit that has the target in range ({@link MovementSystem#stop}) and makes it immovable
-     * ({@link CollisionSystem#makeImmovable}), so that units pressing in from behind go around it instead of pushing it while it fights; otherwise
-     * it moves the unit after the target ({@link MovementSystem#setTargetUnit}), which makes it movable again. The pursuit ends for a unit that
-     * cannot move (top speed {@code 0}).
+     * ({@link CollisionSystem#makeImmovable}); otherwise it moves the unit after the target ({@link MovementSystem#setTargetUnit}), which makes it
+     * movable again. The pursuit ends for a unit that cannot move (top speed {@code 0}).
      *
      * @param unit       the attacking unit
      * @param targetUnit the target unit
@@ -457,7 +443,7 @@ public final class StandardCombatSystem implements CombatSystem, UnitLifecycleLi
 
     /**
      * Fires one mount of a unit at a target if the mount is ready, its weapon selects the target, the target can be attacked and is within the
-     * range of that weapon; the mount then waits for its weapon's cooldown. An animation program that names its mount fires this way.
+     * range of that weapon; the mount then waits for its weapon's cooldown.
      * <p>
      * The standard fire launches the weapon's projectile or hits at once, as {@link #fireWeapon(Unit, Unit)} does.
      *
@@ -473,10 +459,10 @@ public final class StandardCombatSystem implements CombatSystem, UnitLifecycleLi
     }
 
     /**
-     * Deals damage to a unit that armor and damage layers no longer reduce; a unit whose hit points run out dies, and a living attacker counts
-     * the kill.
+     * Deals damage to a unit without armor or damage layers; a unit whose hit points run out dies.
      * <p>
-     * The standard damage has {@link FixedPointUtils#FRACTION_BITS} fraction bits; a unit without hit points takes none.
+     * The standard damage has {@link FixedPointUtils#FRACTION_BITS} fraction bits; a living attacker counts the kill, and a unit without hit points
+     * takes none.
      *
      * @param targetUnit   the damaged unit
      * @param amount       the damage, in the implementation's fixed-point unit
@@ -490,12 +476,10 @@ public final class StandardCombatSystem implements CombatSystem, UnitLifecycleLi
 
     /**
      * Deals the damage of one hit of a weapon to a unit: the weapon's damage after the attacker's modifiers, reduced by the unit's damage layers
-     * ({@link DamageLayer}) and armor by the rules of the implementation, then {@link #dealDamage}. A projectile system calls it when a projectile
-     * arrives.
+     * ({@link DamageLayer}) and armor by the rules of the implementation, then {@link #dealDamage}.
      * <p>
-     * The standard hit: the miss hooks, weapon damage and factor, the splash share, the damage layers, armor, the damage scale hooks and the
-     * minimum damage, as the class description says; without attacker the weapon's table damage counts. A splash weapon hits around the
-     * target's position.
+     * The standard hit applies the miss hooks, the weapon damage and factor, the splash share, the damage layers, armor, the damage scale hooks and
+     * the minimum damage; without attacker the weapon's table damage counts. A splash weapon hits around the target's position.
      *
      * @param weapon       the weapon
      * @param attackerUnit the attacking unit, or {@code null} if it no longer lives
@@ -509,11 +493,10 @@ public final class StandardCombatSystem implements CombatSystem, UnitLifecycleLi
 
     /**
      * Deals the damage of one hit of a weapon at a point: the hit of {@link #dealWeaponDamage} on the target, if there is one, and, for an
-     * implementation with splash damage, the units around the point. A projectile system that does not home calls it where its projectile
-     * lands. The default hits only the target.
+     * implementation with splash damage, the units around the point. The default hits only the target.
      * <p>
      * The standard hit asks the miss hooks for a target, then hits the target alone, or with a splash weapon every unit around the point the
-     * splash reaches, as the class description says.
+     * splash reaches.
      *
      * @param weapon       the weapon
      * @param attackerUnit the attacking unit, or {@code null} if it no longer lives

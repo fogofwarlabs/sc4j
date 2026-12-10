@@ -15,10 +15,9 @@ import org.fogofwarlabs.sc4j.engine.trigger.TriggerContext;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Creates complete units of a unit type for a player in a region: each at the free position nearest to the region's centre that the game's
- * collision system finds ({@link UnitLifecycle#spawn}, {@link UnitLifecycle#complete}). A unit without free position or a full unit pool is not
- * created. It reads the region's centre as the game has it on every run ({@link TriggerContext#resolveRegion}), so a region the game moves
- * creates at its new place. It does nothing when the player selector names no player of the game, and always finishes.
+ * Creates complete units of a unit type for a player, each at the free position nearest to the current centre of a region
+ * ({@link UnitLifecycle#spawn}, {@link UnitLifecycle#complete}, {@link TriggerContext#resolveRegion}). A unit without a free position or slot
+ * is not created. It does nothing when the player selector names no player of the game, and always finishes.
  */
 public final class CreateUnitsAction implements TriggerAction {
     private final @NotNull PlayerSelector player;

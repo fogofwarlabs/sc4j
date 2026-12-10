@@ -6,26 +6,20 @@ import org.jetbrains.annotations.NotNull;
 import java.util.Arrays;
 
 /**
- * Searches paths over the walk cells of a {@link WalkClearance} for the {@link StandardPathfindingSystem}: an A* search from cell to neighbouring
- * cell, then string pulling into a few straight legs.
+ * Searches paths over the walk cells of a {@link WalkClearance}: an A* search over neighbouring cells, then string pulling into straight legs.
  * <p>
- * A step costs the distance between the two cell centres; a step into a cell whose clearance is below the unit's requirement costs
- * {@value #NARROW_COST_FACTOR} times as much, so that units keep their size away from walls and structures but still pass a narrow gap. The
- * estimate is the larger of the straight distance to the goal's centre and the landmark bound, so the search finds a cheapest path. Of equal
- * totals the smaller estimate, then the lower cell index comes first; the binary heap holds each cell once.
+ * A step costs the distance between the two cell centres, times {@value #NARROW_COST_FACTOR} into a cell whose clearance is below the unit's
+ * requirement. The estimate is the larger of the straight distance to the goal's centre and the landmark bound. Of equal totals the smaller
+ * estimate, then the lower cell index comes first.
  * <p>
- * Landmarks: on creation the search measures the step distances over the terrain without structures from up to {@value #LANDMARK_COUNT}
- * landmark cells, each the free cell farthest from the landmarks before it (the first one farthest from the first free cell). A path with
- * structures is never shorter than without them, so the difference of the distances of a cell and of the goal to a landmark is a lower bound of
- * the cell's way to the goal; around a long detour (a river crossed at a ford) it keeps the search near the way instead of filling the
- * terrain in front of the obstacle.
+ * Landmarks: on creation the search measures the step distances over the terrain without structures from up to {@value #LANDMARK_COUNT} cells,
+ * each the free cell farthest from the landmarks before it. The difference of the distances of a cell and of the goal to a landmark is a lower
+ * bound of the cell's way to the goal.
  * <p>
- * String pulling: the corner cells of the cell path (where its step direction changes) and the end point are the candidate waypoints; from the
- * start point each leg goes to the farthest candidate (at most {@value #PULL_WINDOW} ahead) that a straight walk reaches over cells of the
- * unit's requirement (free cells at the leg's two ends), else to the next candidate, along the searched cells.
+ * String pulling: the candidate waypoints are the cells where the step direction changes and the end point. Each leg goes to the farthest
+ * candidate, at most {@value #PULL_WINDOW} ahead, that a straight walk reaches over cells of the unit's requirement, else to the next one.
  * <p>
- * Determinism contract: a search depends only on the clearance, its arguments and the cell order; it draws no random value and allocates
- * nothing after creation.
+ * A search depends only on the clearance, its arguments and the cell order; it draws no random value and allocates nothing after creation.
  */
 final class GridPathSearch {
     /**
@@ -43,7 +37,7 @@ final class GridPathSearch {
     static final int LANDMARK_COUNT = 4;
 
     /**
-     * The cost of a world unit of distance, so that diagonal steps keep their fraction.
+     * The cost of a world unit of distance.
      */
     private static final int COST_SCALE = 16;
     /**
@@ -145,7 +139,7 @@ final class GridPathSearch {
     }
 
     /**
-     * @return the number of cells the path searches took from the open set since creation, for measuring their cost
+     * @return the number of cells the searches took from the open set since creation
      */
     long getExpandedCount() {
         return this.expandedCount;
@@ -176,8 +170,7 @@ final class GridPathSearch {
 
 
     /**
-     * Searches the path of a unit from its position to an end point and pulls it into waypoints: the legs' end points, the last being the end
-     * point.
+     * Searches the path of a unit from its position to an end point and pulls it into waypoints, the last being the end point.
      *
      * @param startX      the world x of the unit
      * @param startY      the world y of the unit
@@ -209,7 +202,7 @@ final class GridPathSearch {
     }
 
     /**
-     * Runs the A* search between two cells; the parents of the reached cells lead back from the goal to the start.
+     * Runs the A* search between two cells and leaves the parents of the reached cells leading from the goal back to the start.
      */
     private boolean searchCells(int startCell, int goalCell, int requirement) {
         int searchMark = this.nextMark();
@@ -259,7 +252,7 @@ final class GridPathSearch {
     }
 
     /**
-     * Runs a search without goal from a cell over the current clearance and stores the step distance of every cell as a landmark's.
+     * Stores the step distance of every cell from a source cell as the distances of a landmark.
      */
     private void measureLandmark(int sourceCell, int landmark) {
         int searchMark = this.nextMark();
@@ -297,7 +290,7 @@ final class GridPathSearch {
     }
 
     /**
-     * Places the landmarks on the clearance without structures, as the class description says, and measures their distances.
+     * Places the landmarks on the clearance without structures and measures their distances.
      *
      * @return the number of landmarks placed
      */
@@ -482,15 +475,14 @@ final class GridPathSearch {
     }
 
     /**
-     * Orders the heap: the smaller total first, then the smaller estimate, then the lower cell index; a tie holds the estimate in its high and the
-     * cell in its low half.
+     * Orders the heap by total, then by tie. A tie holds the estimate in its high and the cell in its low half.
      */
     private static boolean isBefore(long total, long tie, long otherTotal, long otherTie) {
         return total != otherTotal ? total < otherTotal : tie < otherTie;
     }
 
     /**
-     * Collects the candidate waypoints from the cell path (goal first in {@link #pathCells}): the centres of the cells after which the step
+     * Collects the candidate waypoints from the cell path, goal first in {@link #pathCells}: the centres of the cells after which the step
      * direction changes, in walking order, then the end point.
      *
      * @return the number of candidates
@@ -517,7 +509,7 @@ final class GridPathSearch {
     }
 
     /**
-     * Pulls the candidates into waypoints, as the class description says.
+     * Pulls the candidates into waypoints.
      */
     private void pull(int startX, int startY, int candidateCount, int requirement) {
         int anchorX = startX;

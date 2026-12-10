@@ -12,25 +12,23 @@ import org.jetbrains.annotations.NotNull;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Chooses the local input delay and mode from the measured costs, the engine default {@link DelayPolicy}. It starts in rollback mode with a
- * delay of {@value #ROLLBACK_DELAY} tick when the rules allow it, otherwise in delay mode with a delay of {@value #INITIAL_DELAY} ticks. Every
- * {@value #EVALUATION_MILLIS} ms of game time (as many ticks as that time takes at the game's current tick duration, at least one), at every
- * tick at which the game's tick duration changed and at the end of the opening, it converts the worst round trip time into the ticks an input
- * travels one way at the game's current tick duration and chooses:
- * <ul>
- *     <li>rollback mode, if the rules allow it and this machine can afford it: the one-way ticks beyond the rollback target become delay, at
- *     least {@value #ROLLBACK_DELAY} tick, and the rest is predicted; affordable means a tick's share of the snapshot captures (one capture per
- *     snapshot interval of the timeline's costs), a restore and the re-simulation of the predicted ticks plus the snapshot interval less one
- *     tick (a restore lies up to that many ticks before the first tick to run again) fit the budget, a share of a tick's time;</li>
- *     <li>delay mode otherwise: a delay of the one-way ticks plus {@value #DELAY_MARGIN}, so the remote inputs usually arrive in time.</li>
- * </ul>
- * The rollback target is the most ticks this machine predicts ({@link #setRollbackTarget}, by default the rules' rollback depth); during the
- * opening, the first {@link #getOpeningMillis()} ms of game time, it is the opening target ({@link #setOpening}). A game whose rollback work
- * exceeds the budget ({@link #setBudgetPercent}) once runs in delay mode for the rest of the game ({@link #isOverBudget()}), and the policy
- * logs it at INFO. The delay never exceeds the rules' maximum, and the target never exceeds the rules' rollback depth. Before the
- * first round trip measurement the policy keeps the current choice.
+ * Chooses the local input delay and mode from the measured round trip time and costs; the engine default {@link DelayPolicy}.
  * <p>
- * A policy keeps the state of one game: each session takes its own instance.
+ * It starts in rollback mode with a delay of {@value #ROLLBACK_DELAY} tick if the rules allow it, otherwise in delay mode with a delay of
+ * {@value #INITIAL_DELAY} ticks. Every {@value #EVALUATION_MILLIS} ms of game time (at least every tick), at a change of the tick duration and
+ * at the end of the opening, it converts half the worst round trip time into one-way ticks and chooses:
+ * <ul>
+ *     <li>rollback mode, if the rules allow it and the rollback work of a tick fits the budget: the one-way ticks beyond the rollback target
+ *     become delay, at least {@value #ROLLBACK_DELAY} tick, and the rest is predicted. The work is a tick's share of a snapshot capture, a
+ *     restore and the re-simulation of the predicted ticks plus the snapshot interval less one tick;</li>
+ *     <li>delay mode otherwise, with a delay of the one-way ticks plus {@value #DELAY_MARGIN}.</li>
+ * </ul>
+ * The rollback target ({@link #setRollbackTarget}) applies after the opening, the opening target ({@link #setOpening}) during it; both are
+ * capped by the rules' rollback depth. Once the work exceeds the budget ({@link #setBudgetPercent}), the policy keeps delay mode for the rest of
+ * the game ({@link #isOverBudget()}). The delay never exceeds the rules' maximum. Before the first round trip measurement the current choice
+ * is kept.
+ * <p>
+ * A policy keeps the state of one game; each session needs its own instance.
  */
 public final class AdaptiveDelayPolicy implements DelayPolicy {
     /**
@@ -63,9 +61,8 @@ public final class AdaptiveDelayPolicy implements DelayPolicy {
     private static final @NotNull Logger LOGGER = Logger.of(AdaptiveDelayPolicy.class);
 
     /**
-     * Computes the rollback work of one tick in nanoseconds: a tick's share of the captures, a restore (a capture while none was measured) and the
-     * re-simulation of the predicted ticks and of the ticks between the restored snapshot and the first tick to run again; {@code 0} while the
-     * captures or the simulation were not measured.
+     * Computes the rollback work of one tick in nanoseconds: a tick's share of a capture, a restore (a capture if no restore was measured) and
+     * the re-simulated ticks; {@code 0} while captures or simulation were not measured.
      */
     private static long computeWorkNanos(@NotNull TimelineCosts costs, int predictedTicks) {
         long capture = costs.getCaptureNanos();
@@ -84,8 +81,10 @@ public final class AdaptiveDelayPolicy implements DelayPolicy {
 
 
     private int rollbackTarget;
+
     private int openingTarget;
     private long openingMillis;
+
     private int budgetPercent;
 
     private boolean overBudget;
@@ -95,9 +94,11 @@ public final class AdaptiveDelayPolicy implements DelayPolicy {
      */
     public AdaptiveDelayPolicy() {
         this.rollbackTarget = DEPTH_TARGET;
-        this.openingTarget  = DEPTH_TARGET;
-        this.openingMillis  = 0L;
-        this.budgetPercent  = DEFAULT_BUDGET_PERCENT;
+
+        this.openingTarget = DEPTH_TARGET;
+        this.openingMillis = 0L;
+
+        this.budgetPercent = DEFAULT_BUDGET_PERCENT;
 
         this.overBudget = false;
     }
@@ -110,8 +111,7 @@ public final class AdaptiveDelayPolicy implements DelayPolicy {
     }
 
     /**
-     * Sets the most ticks this machine predicts after the opening: the one-way ticks beyond it become delay. A target above the rules' rollback
-     * depth counts as the depth.
+     * Sets the most ticks this machine predicts after the opening. A target above the rules' rollback depth counts as the depth.
      *
      * @param rollbackTarget the ticks, {@code 0} or more, or {@link #DEPTH_TARGET}
      * @throws IllegalArgumentException if the target is negative
@@ -139,8 +139,8 @@ public final class AdaptiveDelayPolicy implements DelayPolicy {
     }
 
     /**
-     * Sets the opening: during the first milliseconds of game time this machine predicts up to the opening target instead of the rollback
-     * target. A target above the rules' rollback depth counts as the depth.
+     * Sets the opening, the first milliseconds of game time in which the opening target replaces the rollback target. A target above the rules'
+     * rollback depth counts as the depth.
      *
      * @param openingTarget the ticks, {@code 0} or more, or {@link #DEPTH_TARGET}
      * @param openingMillis the game time of the opening in milliseconds, {@code 0} for none
@@ -163,7 +163,7 @@ public final class AdaptiveDelayPolicy implements DelayPolicy {
     }
 
     /**
-     * Sets the share of a tick's time that the rollback work of one tick may take; a game whose work exceeds it runs in delay mode from then on.
+     * Sets the share of a tick's time that the rollback work of one tick may take.
      *
      * @param budgetPercent the share in percent, at least {@code 1}
      * @throws IllegalArgumentException if the share is below {@code 1}
@@ -177,8 +177,7 @@ public final class AdaptiveDelayPolicy implements DelayPolicy {
     }
 
     /**
-     * @return {@code true} if the rollback work of this game exceeded the budget, so that the policy keeps delay mode for the rest of the game,
-     *         {@code false} otherwise
+     * @return {@code true} if the rollback work of this game exceeded the budget and the policy keeps delay mode, {@code false} otherwise
      */
     public boolean isOverBudget() {
         return this.overBudget;
@@ -206,8 +205,8 @@ public final class AdaptiveDelayPolicy implements DelayPolicy {
     /**
      * Chooses the delay and the mode for the local inputs from the context's tick on.
      * <p>
-     * Chooses every {@value #EVALUATION_MILLIS} ms of game time, at a change of the game's tick duration and at the end of the opening from the
-     * measured round trip time and costs at the current tick duration, otherwise keeps the current choice.
+     * Chooses every {@value #EVALUATION_MILLIS} ms of game time, at a change of the tick duration and at the end of the opening, otherwise keeps
+     * the current choice.
      *
      * @param context what the session measured, with the current choice
      * @return the choice, the current one to keep it
@@ -254,7 +253,7 @@ public final class AdaptiveDelayPolicy implements DelayPolicy {
     }
 
     /**
-     * Returns the current choice if it has the delay and the mode, so that an unchanged choice allocates nothing.
+     * Returns the current choice if it has the delay and the mode, otherwise a new choice.
      */
     private @NotNull DelayChoice choose(@NotNull DelayChoice current, int delay, @NotNull InputMode mode) {
         return current.getDelay() == delay && current.getMode() == mode ? current : new DelayChoice(delay, mode);

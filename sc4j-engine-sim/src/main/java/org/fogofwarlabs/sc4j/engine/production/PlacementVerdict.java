@@ -3,10 +3,8 @@ package org.fogofwarlabs.sc4j.engine.production;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Says whether a site takes a building ({@link PlacementRules#checkSite}): the one answer that construction, the computer players and the
- * client's placement footprint share. The engine verdicts are {@link #PLACEABLE}, {@link #NOT_BUILDABLE} and {@link #BLOCKED}; a game adds the
- * refusals of its own rules ({@link #ofRefusal}), such as a site too close to a resource or a site off the ground its buildings need, and keeps
- * each as a constant.
+ * Holds the result of a site check ({@link PlacementRules#checkSite}). The engine verdicts are {@link #PLACEABLE}, {@link #NOT_BUILDABLE} and
+ * {@link #BLOCKED}; a game creates the refusals of its own rules with {@link #ofRefusal} and keeps each as a constant.
  * {@snippet :
  * public static final PlacementVerdict TOO_CLOSE = PlacementVerdict.ofRefusal("my-mod:too-close-to-resources");
  *}
@@ -28,8 +26,7 @@ public final class PlacementVerdict {
     public static final @NotNull PlacementVerdict BLOCKED = new PlacementVerdict("BLOCKED", false);
 
     /**
-     * Creates a {@link PlacementVerdict} instance of a refusal of a site that the game's own rules define; the game creates each once and keeps
-     * it as a constant.
+     * Creates a {@link PlacementVerdict} instance of a refusal defined by the game's own rules.
      *
      * @param name the name of the refusal, for diagnostics and for the game's own texts
      * @return the created {@link PlacementVerdict} instance

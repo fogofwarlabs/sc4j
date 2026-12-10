@@ -9,22 +9,18 @@ import java.util.List;
 /**
  * Agrees the last turn of every dropped participant among the remaining participants of a {@link TurnBarrier}, the same on every machine.
  * <p>
- * Each machine that drops a participant (by its own timeout or on another's drop report) stops taking turns from it and reports, again every
- * resend interval, its drop count (how many of the participant's turns it held without gap when it dropped it, fixed from then on), how many it
- * holds now, its departed set (every participant it knows to have left or been dropped) and, once known, the agreed last turn. A machine
- * agrees the last turn once every participant it counts as remaining reported with the same departed set as its own: the highest drop count
- * among them and its own. It takes an agreed last turn that a remaining participant reports instead, so a machine whose departed set changed
- * later (a second drop or a departure during the agreement) follows the first agreement and the session cannot split. A departed set that
- * changes sends the reports again at once. A participant that holds more of the dropped participant's turns than another reported relays them,
- * so every machine runs the dropped participant's turns up to the same turn; until the last turn is agreed, a machine runs none of them past
- * its own drop count. Relays come only from remaining participants.
- * <p>
- * The reports also carry the departure the sender knows: a participant whose departure notice reached a machine before that machine dropped
- * it left with the notice's reason, and that departure wins over a drop on every machine.
- * <p>
- * When the participants that held the dropped participant's turns up to the agreed last turn depart before they relayed them, a machine that
- * misses such turns lowers the last turn, once every participant it counts as remaining reported with the same departed set as its own, to the
- * most turns any of them holds; every machine lowers it to the same turn by the same rule.
+ * Each machine that drops a participant, by its own timeout or on another's drop report, stops taking turns from it and reports every resend
+ * interval: its drop count (the participant's turns it held without gap at the drop), the turns it holds now, its departed set and, once
+ * known, the agreed last turn. A changed departed set sends the reports again at once.
+ * <ul>
+ *     <li>A machine agrees the last turn once every remaining participant reported with its own departed set: the highest drop count among
+ *     them and its own. An agreed last turn reported by a remaining participant takes precedence.</li>
+ *     <li>A remaining participant that holds more of the dropped participant's turns than another reported relays them. Until the last turn
+ *     is agreed, a machine runs none of them past its own drop count.</li>
+ *     <li>A departure notice known to any machine before its drop wins over the drop on every machine.</li>
+ *     <li>A machine that misses turns before the agreed last turn, which no remaining participant holds, lowers the last turn to the most
+ *     turns any remaining participant holds, once all of them reported with its own departed set.</li>
+ * </ul>
  */
 final class DropAgreement {
     private final @NotNull BarrierPeer @NotNull [] members;
@@ -67,8 +63,7 @@ final class DropAgreement {
     }
 
     /**
-     * Drops a participant at this machine: it takes no more turns from it, fixes its drop count and waits for the reports of every remaining
-     * participant. The departed set changed, so every drop report goes out again at once.
+     * Drops a participant at this machine: fixes its drop count and sends every drop report again at once.
      */
     void drop(@NotNull BarrierPeer member, long now) {
         if (member.dropped || member.index == this.localIndex) {
@@ -231,9 +226,9 @@ final class DropAgreement {
     }
 
     /**
-     * Adds the remaining participants a drop awaits: while the drop's last turn is not agreed, those without a report of this machine's
-     * departed set and without an agreed last turn; while this machine misses turns before the agreed last turn, those without a report of
-     * this machine's departed set (the lowering needs them); and those that hold more of the dropped participant's turns than this machine.
+     * Adds the remaining participants a drop awaits: those without a report of this machine's departed set while the last turn is not agreed
+     * (and they report none) or while this machine misses turns before it, and those that hold more of the dropped participant's turns than
+     * this machine.
      */
     void addWitnesses(@NotNull BarrierPeer dropped, @NotNull BitSet departed, @NotNull List<@NotNull LockstepPeer> awaited) {
         int[] reports = dropped.dropReports;
@@ -266,9 +261,7 @@ final class DropAgreement {
     }
 
     /**
-     * Sends the report of a dropped participant (the held turns, the drop count, the agreed last turn, the departure this machine knows and its
-     * departed set) to every remaining participant and to the dropped one itself, which so learns it was dropped, once their resend interval
-     * passed.
+     * Sends the report of a dropped participant to every remaining participant and to the dropped one, once their resend interval passed.
      */
     private void sendReports(@NotNull BarrierPeer dropped, long now) {
         long[] sentTimes = dropped.dropReportSentTimes;

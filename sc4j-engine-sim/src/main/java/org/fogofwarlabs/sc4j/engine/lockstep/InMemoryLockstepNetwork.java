@@ -13,16 +13,13 @@ import java.util.function.LongSupplier;
 
 /**
  * Connects the participants of a lockstep session inside one process: the engine's in-memory {@link LockstepTransport} and
- * {@link TickInputTransport}, for tests, local multi-machine simulations and a single-machine session (one participant, its turns come back
- * to it). Every participant's transport runs a {@link TurnBarrier}, so departures, waiting and the agreed drop of a participant behave as on a
- * datagram network: a sent turn and a departure notice reach every other participant at once, a drop report at the receiver's next receive.
- * Its {@link PeerTiming} reports the tick a participant set last, at once, and a round trip time of {@code 0}.
+ * {@link TickInputTransport}, including a single-participant session. Every participant's transport runs a {@link TurnBarrier}: a sent turn
+ * and a departure notice reach every other participant at once, a drop report at the receiver's next receive. Its {@link PeerTiming} reports
+ * the tick a participant set last, at once, and a round trip time of {@code 0}.
  * <p>
- * A participant that left ({@link LockstepTransport#leave}) is no longer waited for once its turns sent before were received, and each other
- * participant's transport reports its departure ({@link LockstepTransport#takeDepartures()}) at that receive; its own transport accepts no
- * further turn. A network with a clock ({@link #InMemoryLockstepNetwork(List, LongSupplier, long, long)}) drops a participant the barriers
- * await for the drop time, for example one that was disconnected ({@link #disconnect}), by the agreement of the others; without a clock
- * nobody is ever overdue. The network is not thread-safe: the participants run on one thread, or the caller synchronizes them.
+ * A participant that left ({@link LockstepTransport#leave}) accepts no further turn. A network with a clock
+ * ({@link #InMemoryLockstepNetwork(List, LongSupplier, long, long)}) drops a participant the barriers await for the drop time, such as a
+ * disconnected one ({@link #disconnect}); without a clock nobody is ever overdue. The network is not thread-safe.
  */
 public final class InMemoryLockstepNetwork {
     /**
@@ -62,11 +59,11 @@ public final class InMemoryLockstepNetwork {
 
         private Transport(int index, @NotNull LockstepPeer peer) {
             InMemoryLockstepNetwork network = InMemoryLockstepNetwork.this;
+            WaitingPeers waiting = new WaitingPeers(new WaitingTimes(network.overdueMillis, 0L, network.dropMillis));
 
             this.index = index;
 
-            this.barrier = new TurnBarrier(network.peers, peer, new WaitingPeers(new WaitingTimes(network.overdueMillis, 0L, network.dropMillis)),
-                                           network.dropMillis, this);
+            this.barrier = new TurnBarrier(network.peers, peer, waiting, network.dropMillis, this);
             this.reports = new ArrayDeque<>();
 
             this.sent      = 0;
@@ -93,11 +90,11 @@ public final class InMemoryLockstepNetwork {
         }
 
         /**
-         * Returns how many inputs of a participant the transport holds without gap from its first one: the participant's inputs of the
-         * ticks below the returned count arrived. A participant that departed holds no input past its last one.
+         * Returns how many inputs of a participant have arrived without gap from its first one. A departed participant holds no input past its
+         * last one.
          *
          * @param peer the participant
-         * @return the count of the participant's inputs held without gap, the local participant's sent inputs for itself
+         * @return the count of the participant's inputs held without gap; for the local participant its sent inputs
          * @throws IllegalArgumentException if the peer does not take part
          */
         @Override
@@ -106,11 +103,11 @@ public final class InMemoryLockstepNetwork {
         }
 
         /**
-         * Returns a held input of a participant without taking it: the receive still takes it at its tick.
+         * Returns a held input of a participant without taking it.
          *
          * @param peer the participant
          * @param tick the tick of the input
-         * @return the input bytes, without copying, or {@code null} if the transport does not hold it (not arrived yet, or forgotten after its tick was confirmed)
+         * @return the input bytes, not copied, or {@code null} if the transport does not hold it
          * @throws IllegalArgumentException if the peer does not take part
          */
         @Override
@@ -127,7 +124,9 @@ public final class InMemoryLockstepNetwork {
         }
 
         /**
-         * Sets the local tick, which the other participants see at once.
+         * Sets the local tick the transport reports to the other participants with its next inputs.
+         * <p>
+         * The other participants see the tick at once.
          *
          * @param tick the next tick the local participant runs
          */
@@ -137,10 +136,10 @@ public final class InMemoryLockstepNetwork {
         }
 
         /**
-         * Returns the tick a participant set last.
+         * Returns the latest tick a participant reported.
          *
          * @param peer the participant
-         * @return the participant's latest tick
+         * @return the participant's latest reported tick
          * @throws IllegalArgumentException if the peer does not take part
          */
         @Override
@@ -149,7 +148,7 @@ public final class InMemoryLockstepNetwork {
         }
 
         /**
-         * Returns how many ticks a participant runs ahead of the local participant.
+         * Returns how many ticks a participant reported to run ahead of the local participant: its own tick less the latest local tick it received.
          *
          * @param peer the participant
          * @return the participant's tick less the local one, negative if it runs behind
@@ -161,7 +160,9 @@ public final class InMemoryLockstepNetwork {
         }
 
         /**
-         * Returns the round trip time to a participant: none in memory.
+         * Returns the measured round trip time to a participant.
+         * <p>
+         * An in-memory transport has none.
          *
          * @param peer the participant
          * @return {@code 0}
@@ -172,7 +173,7 @@ public final class InMemoryLockstepNetwork {
         }
 
         /**
-         * @return the waiting state of the all-turns barrier (the awaited and overdue participants, their connection states and the countdown)
+         * @return the waiting state of the all-turns barrier
          */
         @Override
         public @NotNull WaitingPeers getWaitingState() {
@@ -180,7 +181,7 @@ public final class InMemoryLockstepNetwork {
         }
 
         /**
-         * @return the local participant's departure once the session ended for it ({@link DepartureKind#LEFT} after its own leave, {@link DepartureKind#DROPPED} once the others dropped it), or {@code null} while it takes part
+         * @return the local participant's departure once the session ended for it, or {@code null} while it takes part
          */
         @Override
         public @Nullable PeerDeparture getLocalDeparture() {
@@ -209,7 +210,7 @@ public final class InMemoryLockstepNetwork {
         }
 
         /**
-         * Takes the next turn of every participant once all of them arrived: first takes the queued drop reports and sends the due ones.
+         * Takes the next turn of every participant once all of them arrived, after taking the queued drop reports and sending the due ones.
          *
          * @return the participants' turns in execution order, valid until the next receive, or {@code null} while a participant's turn is missing
          * @throws IllegalStateException if the participant left
@@ -232,9 +233,8 @@ public final class InMemoryLockstepNetwork {
         }
 
         /**
-         * Takes the departures of the participants that the receives since the previous call no longer waited for: a departure is reported at
-         * the first receive without a turn of the participant, on every machine the same turn step. The local participant's own departure is
-         * reported once the others dropped it.
+         * Takes the departures reported by the receives since the previous call. A departure is reported at the first receive without a turn of
+         * the participant, the same turn step on every machine. The local participant's departure is reported once the others dropped it.
          *
          * @return the departures in the order of the receives, the participants' execution order within one receive; empty if there is none
          */
@@ -244,8 +244,8 @@ public final class InMemoryLockstepNetwork {
         }
 
         /**
-         * Leaves the session: the other participants take the local participant's departure ({@link #takeDepartures()}) once they received
-         * every turn sent before it.
+         * Leaves the session. The other participants take the local participant's departure ({@link #takeDepartures()}) after every turn sent
+         * before it.
          *
          * @param reason the departure reason
          */
@@ -350,8 +350,7 @@ public final class InMemoryLockstepNetwork {
     }
 
     /**
-     * Creates an {@link InMemoryLockstepNetwork} instance with one transport per participant whose barriers wait by a clock: a participant
-     * awaited for the overdue time is overdue, and one awaited for the drop time is dropped by the agreement of the others. A drop report goes
+     * Creates an {@link InMemoryLockstepNetwork} instance with one transport per participant whose barriers wait by a clock. A drop report goes
      * out again after the drop time.
      *
      * @param peers         the participants in execution order, copied
@@ -398,7 +397,7 @@ public final class InMemoryLockstepNetwork {
 
 
     /**
-     * Disconnects a participant, as if its machine vanished: nothing it sends from now on reaches the others, and nothing reaches it.
+     * Disconnects a participant: nothing it sends reaches the others any more, and nothing reaches it.
      *
      * @param peer the participant
      * @throws IllegalArgumentException if the peer does not take part

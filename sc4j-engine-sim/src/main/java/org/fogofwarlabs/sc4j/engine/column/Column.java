@@ -8,13 +8,11 @@ import org.jetbrains.annotations.NotNull;
 import java.io.IOException;
 
 /**
- * Holds the values of one column of a pool, indexed by the entity index, or of one property of a content table, indexed by the row (and
- * the value within a row of a property of several values per row). In a one-based pool, index {@code 0} exists but names no slot; a pool with
- * a scratch slot keeps the values of its scratch entity there ({@code engine.entity.pool.EntityPool#acquireScratch()}).
+ * Holds the values of one column of a pool, indexed by the entity index, or of one property of a content table, indexed by the row and the
+ * value within the row. In a one-based pool, index {@code 0} names no slot; a pool with a scratch slot keeps the scratch entity's values there.
  * <p>
- * The engine families are {@link IntColumn}, {@link ByteColumn}, {@link BooleanColumn}, {@link ValueColumn} (immutable value objects with
- * their {@link ValueCodec}) and the entity reference column of the pools ({@code engine.entity.pool.EntityRefColumn}); a mod may add a family
- * by extending this class and creating its keys with {@link ColumnKey#of}.
+ * The engine families are {@link IntColumn}, {@link ByteColumn}, {@link BooleanColumn}, {@link ValueColumn} and the entity reference column of
+ * the pools. A mod adds a family by extending this class and creating its keys with {@link ColumnKey#of}.
  */
 public abstract class Column {
     private final @NotNull ColumnKey<?> key;
@@ -45,8 +43,7 @@ public abstract class Column {
     public abstract int getLength();
 
     /**
-     * Returns the number of writes to this column: every set and every reset counts one, whether or not it changes the value. The count only grows,
-     * so a reader that remembers it can tell that the column was not written since.
+     * Returns the number of writes to this column. Every set and reset counts one, whether or not it changes the value; the count only grows.
      *
      * @return the write count
      */
@@ -63,8 +60,8 @@ public abstract class Column {
     public abstract void reset(int index);
 
     /**
-     * Changes the number of entries of a pool column when its pool changes its capacity (a growable pool grows, or reads a snapshot of another
-     * capacity): the entries both lengths have keep their values, the added entries get the column default; counts one write.
+     * Changes the number of entries of a pool column to a new pool capacity. The entries both lengths have keep their values, added entries get
+     * the column default. Counts one write.
      *
      * @param length the number of entries, the highest entity index of the pool plus one
      */

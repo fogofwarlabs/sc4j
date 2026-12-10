@@ -9,9 +9,8 @@ import org.jetbrains.annotations.Nullable;
 import java.io.IOException;
 
 /**
- * Describes where a unit type stands on the grid of a map: a block of cells of the map's grid topology, centred on the unit's position. A
- * placed unit, such as a structure, needs every cell of its footprint to be buildable. The empty footprint ({@link #NONE}) is a unit type that
- * is not placed on the grid. A data file writes {@code {"width": 2, "height": 2}}.
+ * Describes where a unit type stands on the grid of a map: a block of cells centred on the unit's position. The empty footprint
+ * ({@link #NONE}) is a unit type that is not placed on the grid. A data file writes {@code {"width": 2, "height": 2}}.
  */
 public final class Footprint {
     /**

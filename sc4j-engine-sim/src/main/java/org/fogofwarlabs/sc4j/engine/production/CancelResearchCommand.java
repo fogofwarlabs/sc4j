@@ -6,8 +6,7 @@ import org.jetbrains.annotations.NotNull;
 
 /**
  * Holds the decoded payload of one command of a {@link CancelResearchCommandType}: a reference to the producing unit whose research is cancelled.
- * A command carries the reference, because it is read without a game; {@link CancelResearchCommandType#create} makes it from the unit and
- * {@link CancelResearchCommandType#execute} resolves it against the game.
+ * {@link CancelResearchCommandType#execute} resolves the reference against the game.
  */
 public final class CancelResearchCommand {
     private final @NotNull EntityRef<Unit> producer;

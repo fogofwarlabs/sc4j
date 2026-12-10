@@ -47,7 +47,7 @@ public final class TypeSetProperty<R extends ContentType> extends TypeProperty<S
     }
 
     /**
-     * Checks whether one row of a column of the property holds a member, for code that resolved the column once. Allocates nothing.
+     * Checks whether one row of a column of the property holds a member. Allocates nothing.
      *
      * @param column      the column
      * @param wordCount   the number of words per row ({@link #getWidth})

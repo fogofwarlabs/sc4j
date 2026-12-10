@@ -14,20 +14,17 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Holds the map folders of a mod: the ordered folders a lobby's map is searched in and the folder a received map is saved to. The engine's
- * mod context gives a mod's default folders ({@code ModContext.createMapFolders()}).
+ * Holds the map folders of a mod: the ordered folders maps are searched in and the folder received maps are saved to.
  * <p>
- * A search ({@link #findFile}) takes the first file, in folder order, that the given {@link MapFileMatch} accepts; the file name is not
- * compared, so a renamed copy is found. Within a folder its files come before its subfolders, which are searched the same way in their
- * listing order. A save ({@link #saveFile}, {@link #moveFile}) never replaces another file: it reuses a file of the same contents under the
- * received name or a numbered one ({@code "<name> (2)<extension>"}), else a complete file takes the first free name, so two runs that save one
- * map at the same time never write into one file. The partial files of the save folder ({@code map-*.part}: a save's temporary file, or a map
- * being received, {@link #getPartialFile}) are never found; a partial file that no run holds and that did not change for
+ * A search ({@link #findFile}) takes the first file that a {@link MapFileMatch} accepts, in folder order and in each folder its files before
+ * its subfolders; file names are not compared. A save ({@link #saveFile}, {@link #moveFile}) never replaces another file: it reuses a file of
+ * the same contents under the received name or a numbered one ({@code "<name> (2)<extension>"}), else it takes the first free name. Partial
+ * files of the save folder ({@code map-*.part}, {@link #getPartialFile}) are never found; one that no run holds and that did not change for
  * {@value #STALE_PARTIAL_FILE_MILLIS} ms is stale ({@link #deleteStalePartialFiles}).
  */
 public final class MapFolders {
     /**
-     * The subfolder of the first map folder that a mod's storage saves received maps to.
+     * The subfolder of the first map folder that received maps are saved to.
      */
     public static final @NotNull String DOWNLOAD_FOLDER = "downloads";
     /**
@@ -38,15 +35,15 @@ public final class MapFolders {
     private static final @NotNull Logger LOGGER = Logger.of(MapFolders.class);
 
     /**
-     * The most names a save tries: the received name, then {@code "<name> (2)<extension>"} up to this number.
+     * The most names a save tries: the received name, then numbered names up to this number.
      */
     private static final int SAVE_NAME_LIMIT = 99;
     /**
-     * The first number of a save name taken when the received name holds another file.
+     * The first number of a numbered save name.
      */
     private static final int FIRST_NAME_NUMBER = 2;
     /**
-     * The prefix and suffix of a partial file: the temporary file a save is written to before it takes its name, or a map being received.
+     * The prefix and suffix of a partial file: a save's temporary file or a map being received.
      */
     private static final @NotNull String PARTIAL_PREFIX = "map-";
     private static final @NotNull String PARTIAL_SUFFIX = ".part";
@@ -123,7 +120,7 @@ public final class MapFolders {
     }
 
     /**
-     * Deletes a partial file unless a run holds it: the file is locked and deleted while the lock is held, so no run opens it meanwhile.
+     * Deletes a partial file under its lock unless a run holds it.
      *
      * @return {@code true} if the file was deleted, {@code false} if a run holds it
      */
@@ -149,7 +146,7 @@ public final class MapFolders {
     }
 
     /**
-     * Checks whether two files hold the same contents, compared in blocks; a file that cannot be read does not.
+     * Checks whether two files hold the same contents; a file that cannot be read does not.
      */
     private static boolean hasSameContents(@NotNull Path file, @NotNull Path other) {
         try {
@@ -160,7 +157,7 @@ public final class MapFolders {
     }
 
     /**
-     * Gives a save name: the received name for number {@code 1}, else {@code "<stem> (<number>)<extension>"}.
+     * Returns a save name: the received name for number {@code 1}, else {@code "<stem> (<number>)<extension>"}.
      */
     private static @NotNull String getSaveName(@NotNull String name, int number) {
         if (number < FIRST_NAME_NUMBER) {
@@ -196,7 +193,7 @@ public final class MapFolders {
 
                 return target;
             } catch (FileAlreadyExistsException exception) {
-                // Another run took the name meanwhile: its file is taken when it holds the same contents, else the next name is tried.
+                // Another run took the name: reuse its file if the contents match, else try the next name.
                 if (hasSameContents(target, file)) {
                     Files.delete(file);
 
@@ -216,7 +213,7 @@ public final class MapFolders {
      * Creates a {@link MapFolders} instance.
      *
      * @param readFolders the map folders in search order
-     * @param saveFolder  the folder received maps are saved to, or {@code null} for none (a save then fails)
+     * @param saveFolder  the folder received maps are saved to, or {@code null} for none
      */
     public MapFolders(@NotNull List<Path> readFolders, @Nullable Path saveFolder) {
         this.readFolders = List.copyOf(readFolders);
@@ -239,8 +236,7 @@ public final class MapFolders {
 
 
     /**
-     * Finds a local copy of a map: the first file, searching the folders in order and in each folder its files before its subfolders, that the
-     * match accepts. File names are not compared; a folder or file that cannot be read is skipped.
+     * Finds the first file that a match accepts, in search order. A folder or file that cannot be read is skipped.
      *
      * @param match the match of the wanted map
      * @return the first matching file, or {@code null} if no folder holds one
@@ -262,11 +258,11 @@ public final class MapFolders {
     }
 
     /**
-     * Returns the partial file a map being received is written to until it is complete: a file of the save folder, created if missing, named
-     * by a key. A search never finds it ({@link #findFile}).
+     * Returns the partial file of the save folder that a map being received is written to, named by a key. The save folder is created if
+     * missing.
      *
-     * @param key the key of the received map, for example its digest, which must make one name directly inside the folder
-     * @return the absolute, normalized partial file, which may exist with the bytes received before
+     * @param key the key of the received map, such as its digest; must make one name directly inside the folder
+     * @return the absolute, normalized partial file, which may already hold received bytes
      * @throws IOException if there is no save folder, the key makes no single name inside it, or the folder cannot be created
      */
     public @NotNull Path getPartialFile(@NotNull String key) throws IOException {
@@ -277,11 +273,10 @@ public final class MapFolders {
 
 
     /**
-     * Deletes the stale partial files of the save folder: the ones that no run holds and that did not change for
-     * {@value #STALE_PARTIAL_FILE_MILLIS} ms, such as the leftovers of a run that ended while it received a map. A file that cannot be checked
-     * or deleted is skipped.
+     * Deletes the partial files of the save folder that no run holds and that did not change for {@value #STALE_PARTIAL_FILE_MILLIS} ms. A file
+     * that cannot be checked or deleted is skipped.
      *
-     * @param nowMillis the current wall-clock time in milliseconds since the epoch, compared with the files' modification times
+     * @param nowMillis the current wall-clock time in milliseconds since the epoch
      * @return the number of deleted files; {@code 0} without a save folder or when the folder does not exist
      */
     public int deleteStalePartialFiles(long nowMillis) {
@@ -319,9 +314,8 @@ public final class MapFolders {
 
     /**
      * Saves a received map into the save folder, created if missing, under its file name, which must be one name directly inside the folder.
-     * A file of that name and the same contents is taken as it is; a file of other contents is never replaced (another run or the host may
-     * have it open), the map takes the next free name {@code "<stem> (<number>)<extension>"} instead. The bytes go to a temporary file of a
-     * unique name first, which then takes the name only while the name is free; the temporary file never stays.
+     * A file of that name and the same contents is reused; a file of other contents is never replaced, the map takes the next free name
+     * {@code "<stem> (<number>)<extension>"} instead. The bytes are written to a temporary file first, which is always removed.
      *
      * @param fileName the received file name
      * @param contents the map file contents
@@ -342,10 +336,8 @@ public final class MapFolders {
     }
 
     /**
-     * Moves a received map file into the save folder, created if missing, under its file name, which must be one name directly inside the
-     * folder, by the rules of {@link #saveFile}: a file of that name and the same contents is taken as it is and the received file is deleted, a
-     * file of other contents is never replaced. A received file in the save folder, such as its partial file ({@link #getPartialFile}), takes
-     * its name without being copied.
+     * Moves a received map file into the save folder by the naming rules of {@link #saveFile}. If a file of the same contents is reused, the
+     * received file is deleted.
      *
      * @param fileName the received file name
      * @param file     the complete received file, which stays where it is if the move fails

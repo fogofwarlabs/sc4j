@@ -6,10 +6,9 @@ import org.fogofwarlabs.sc4j.engine.trigger.*;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Centres a region the game moves on a unit: on the position of the first unit in pool order that a unit filter names
- * ({@link TriggerUnitFilter#findFirst}), through the regions of the context ({@link TriggerContext#requireRegions}, {@link TriggerRegions#move}).
- * The filter's own region is read before the move, so a region may be moved onto a unit inside it. It does nothing when the filter names no
- * unit, and always finishes.
+ * Centres a movable region on the first unit in pool order that a filter names ({@link TriggerUnitFilter#findFirst},
+ * {@link TriggerRegions#move}). The filter's own region is read before the move. It does nothing when the filter names no unit, and always
+ * finishes.
  */
 public final class MoveRegionAction implements TriggerAction {
     private final @NotNull WorldRegion region;
@@ -44,7 +43,7 @@ public final class MoveRegionAction implements TriggerAction {
     /**
      * Runs the action for the player whose triggers run.
      * <p>
-     * Moves the region as the class description says.
+     * Centres the region on the first unit the filter names.
      *
      * @param context the context of the evaluation
      * @param trigger the running trigger

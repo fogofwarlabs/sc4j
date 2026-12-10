@@ -7,9 +7,8 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Holds what the run of a mod gives the formats of its game files when they are created ({@link GameFileFormatFactory#createFormat}): the run's
- * session identity, which the engine formats record and require, the definition of the mod's games with their content, and the provider of the
- * mod's resources, such as the installed data a format reads to build a game setup from a file of its own.
+ * Holds the context a game file format is created with ({@link GameFileFormatFactory#createFormat}): the run's session identity, the
+ * definition of the mod's games and the provider of the mod's resources.
  */
 public final class GameFileContext {
     private final @NotNull SessionIdentity identity;
@@ -30,7 +29,7 @@ public final class GameFileContext {
     }
 
     /**
-     * @return the identity of the running mod, which the engine formats record and require
+     * @return the identity of the running mod
      */
     public @NotNull SessionIdentity getIdentity() {
         return this.identity;

@@ -35,28 +35,29 @@ import java.util.List;
 
 /**
  * Trains units in a queue of each producer: the engine default {@link ProductionSystem}. A mod registers it under {@link ProductionSystem#KEY} and
- * lists it as a tick phase; the system declares its unit columns ({@link #declareColumns}) and spawns the units it makes through the unit lifecycle
- * of the game ({@link UnitLifecycle}).
+ * lists it as a tick phase; the system declares its unit columns ({@link #declareColumns}) and spawns units through the game's unit lifecycle
+ * ({@link UnitLifecycle}).
  * {@snippet :
  * builder.useSystem(ProductionSystem.KEY, context -> new StandardProductionSystem.Builder(5).build())
  *        .addTickPhase(ProductionSystem.KEY);
  *}
  * <p>
- * A producer queues up to the queue capacity the mod declares ({@link Builder#Builder(int)}) unit types, one entry column each. An entry is accepted
- * ({@link #checkTraining}) when the producer has an owner and is complete, the queue has room, the game's requirement system allows
- * {@link RequirementAction#BUILD_UNIT} for the owner and the producer, and the owner can pay the cost of the unit type (its
- * {@link UnitProperties#COST}); the cost is spent at once. The checks and the payment are the game's {@link ProductionRules}. The capacity the
- * unit type uses ({@link UnitProperties#CAPACITY_USED}) is held from the start of the front entry, which waits until the owner has it
- * ({@link #isWaitingForCapacity}); with {@link Builder#setCapacityHeldWhenQueued} it is held from the enqueue instead, which the owner must have
- * then. The front entry takes the build time of the unit type, at least one tick; then the unit is spawned at the free position nearest to the
- * producer that the game's collision system finds and completed ({@link UnitLifecycle#spawn}, {@link UnitLifecycle#complete}), the capacity the
- * entry held passes to the unit, the slot is announced ({@link ProductionSystem#QUEUE_SLOT_CLEARED}), the next entry moves up and the unit is
- * sent to the producer's rally point ({@link RallyPoints#sendToRallyPoint}). A unit that finds no free position waits a tick. Cancelling an entry
- * refunds the refund share of its cost ({@link Builder#setQueueRefundPercent}, the whole cost unless the mod sets a share) and the capacity it
- * holds; each later entry moves up one slot ({@link ProductionSystem#QUEUE_SLOT_MOVED}).
+ * A producer queues up to the queue capacity ({@link Builder#Builder(int)}) unit types, one entry column each. An entry is accepted
+ * ({@link #checkTraining}) when the producer has an owner and is complete, the queue has room, the requirement system allows
+ * {@link RequirementAction#BUILD_UNIT}, and the owner can pay the unit type's {@link UnitProperties#COST}, which is spent at once. The checks and
+ * the payment use the game's {@link ProductionRules}.
  * <p>
- * The system hears the unit lifecycle ({@link UnitLifecycleListener}): a producer that leaves the game loses its queue, gives back the capacity its
- * entries hold and loses their cost; a producer that changes owner keeps its queue, and the capacity its entries hold moves to the new owner.
+ * The capacity of the unit type ({@link UnitProperties#CAPACITY_USED}) is held from the start of the front entry, which waits until the owner has
+ * it ({@link #isWaitingForCapacity}); with {@link Builder#setCapacityHeldWhenQueued} it is held from the enqueue, which then requires it. The
+ * front entry takes the unit type's build time, at least one tick. Then the unit is spawned at the nearest free position the collision system
+ * finds and completed ({@link UnitLifecycle#spawn}, {@link UnitLifecycle#complete}), the held capacity passes to the unit, the slot is announced
+ * ({@link ProductionSystem#QUEUE_SLOT_CLEARED}), the next entry moves up and the unit is sent to the producer's rally point
+ * ({@link RallyPoints#sendToRallyPoint}). A unit without a free position is tried again the next tick. Cancelling an entry refunds the refund
+ * share of its cost ({@link Builder#setQueueRefundPercent}, the whole cost by default) and its held capacity; each later entry moves up one slot
+ * ({@link ProductionSystem#QUEUE_SLOT_MOVED}).
+ * <p>
+ * A producer that leaves the game ({@link UnitLifecycleListener}) loses its queue and the spent cost and gives back the held capacity. A producer
+ * that changes owner keeps its queue; the held capacity moves to the new owner.
  * <p>
  * Determinism contract: the phase visits the producers that are not under construction in unit slot order; the system draws no random value and
  * allocates nothing after it is attached. Its state is in its unit columns, which the unit pool mixes into the state hash.
@@ -87,11 +88,11 @@ public final class StandardProductionSystem implements ProductionSystem, UnitLif
                                                                                              ColumnReset.ON_ALLOCATE);
     /**
      * The unit columns holding the unit type index of each queue entry plus one, {@code 0} for an empty slot, one per slot up to
-     * {@link #MAXIMUM_QUEUE_CAPACITY}; a game adds those of its queue capacity.
+     * {@link #MAXIMUM_QUEUE_CAPACITY}; the system declares those of its queue capacity.
      */
     public static final @NotNull List<@NotNull ColumnKey<IntColumn>> QUEUE_ENTRIES;
     /**
-     * The unit column holding whether the front entry of a producer's queue waits, so that the start of a wait is told once.
+     * The unit column holding whether the front entry of a producer's queue waits; the start of a wait is recorded once.
      */
     private static final @NotNull ColumnKey<BooleanColumn> QUEUE_WAITING = ColumnKey.ofBoolean("production.queue-waiting", false,
                                                                                                ColumnReset.ON_ALLOCATE);
@@ -114,7 +115,7 @@ public final class StandardProductionSystem implements ProductionSystem, UnitLif
     private static final @NotNull String QUEUE_ENTRY_NAME = "production.queue-entry-";
 
     /**
-     * Builds {@link StandardProductionSystem} instances: the settings of the queue rules.
+     * Builds {@link StandardProductionSystem} instances.
      */
     public static final class Builder {
         private final int queueCapacity;
@@ -148,8 +149,8 @@ public final class StandardProductionSystem implements ProductionSystem, UnitLif
         }
 
         /**
-         * Sets when a queue entry holds the capacity of its unit type: from the enqueue, which the owner's free capacity must allow then, or from
-         * the start of the front entry, which waits until the owner has the capacity.
+         * Sets when a queue entry holds the capacity of its unit type: from the enqueue, which requires the owner's free capacity, or from the
+         * start of the front entry, which waits until the owner has the capacity.
          *
          * @param capacityHeldWhenQueued {@code true} to hold the capacity from the enqueue, {@code false} from the start
          * @return this instance for chaining
@@ -268,9 +269,6 @@ public final class StandardProductionSystem implements ProductionSystem, UnitLif
     }
 
     /**
-     * Checks whether a queue entry holds its capacity from the enqueue, which then refuses an entry without free capacity, or from the start of the
-     * front entry.
-     *
      * @return {@code true} if an entry holds its capacity from the enqueue, {@code false} if from the start of the front entry
      */
     public boolean isCapacityHeldWhenQueued() {
@@ -345,7 +343,7 @@ public final class StandardProductionSystem implements ProductionSystem, UnitLif
     }
 
     /**
-     * Returns the ticks the front entry of a producer's queue takes in all, so that its progress is the share of this time that has passed.
+     * Returns the total ticks of the front entry of a producer's queue.
      * <p>
      * The time is the build time of the front entry's unit type, at least one tick.
      *
@@ -362,7 +360,7 @@ public final class StandardProductionSystem implements ProductionSystem, UnitLif
      * Checks whether the front entry of a producer's queue waits for its owner's capacity before it starts.
      * <p>
      * The front entry waits when it has not started, the capacity is held from the start ({@link Builder#setCapacityHeldWhenQueued} not set),
-     * the producer is complete and the owner lacks the capacity of its unit type now.
+     * the producer is complete and the owner lacks the capacity of its unit type.
      *
      * @param producer the producing unit
      * @return {@code true} if the front entry waits for capacity, {@code false} otherwise
@@ -386,7 +384,7 @@ public final class StandardProductionSystem implements ProductionSystem, UnitLif
      * <p>
      * A front entry starts to wait in the tick its phase first finds the owner lacking the capacity of its unit type; it waits until it starts.
      *
-     * @return the waits that started in the latest tick, which the caller drops once it took them
+     * @return the waits that started in the latest tick, dropped by the caller once taken
      */
     @Override
     public @NotNull ProductionWaits getWaitStarts() {
@@ -419,9 +417,8 @@ public final class StandardProductionSystem implements ProductionSystem, UnitLif
 
 
     /**
-     * Declares the columns this system keeps per entity, such as its per-unit state; the game creates them in its pools after the columns of
-     * the game definition, in system registration order. Called once per game, after every system is created and before the pools exist; the
-     * default declares nothing.
+     * Declares the columns this system keeps per entity; the game creates them in its pools after the columns of the game definition, in system
+     * registration order. Called once per game, after every system is created and before the pools exist.
      * <p>
      * Declares the unit columns of this system: the queue length, start and wait flags, remaining time and one entry column per queue slot of the
      * queue capacity.
@@ -444,7 +441,7 @@ public final class StandardProductionSystem implements ProductionSystem, UnitLif
      * Resolves what this system uses from the game. Called once, after every system exists.
      * <p>
      * Binds the unit lifecycle, the production rules of the game ({@link ProductionRules}), the queue hooks, the unit pool with this system's
-     * columns ({@link #declareColumns}), the collision system, which places the units the queues make, and the rally points.
+     * columns ({@link #declareColumns}), the collision system and the rally points.
      *
      * @param game the game
      * @throws IllegalArgumentException if the unit pool lacks a column of this system or an entry column of its queue capacity
@@ -479,8 +476,7 @@ public final class StandardProductionSystem implements ProductionSystem, UnitLif
     }
 
     /**
-     * Checks whether a producer may queue a unit type now, by the rules {@link #enqueueUnit} applies. The owner of the producer is the player
-     * the check is for.
+     * Checks whether a producer may queue a unit type for its owner, by the rules {@link #enqueueUnit} applies.
      * <p>
      * In this order: the producer has an owner and is complete, the queue has room, the requirement, the cost, and the capacity when it is held
      * from the enqueue.
@@ -521,8 +517,7 @@ public final class StandardProductionSystem implements ProductionSystem, UnitLif
     }
 
     /**
-     * Checks whether an accepted entry of a unit type would wait for its owner's capacity when it comes to the front, for a warning before the
-     * player queues it.
+     * Checks whether an accepted entry of a unit type would wait for its owner's capacity when it comes to the front.
      * <p>
      * An entry that holds its capacity from the start waits when the owner lacks the capacity now; one that holds it from the enqueue never waits.
      *
@@ -543,9 +538,9 @@ public final class StandardProductionSystem implements ProductionSystem, UnitLif
     }
 
     /**
-     * Adds a unit to train, build or morph at the end of a producer's queue after checking it ({@link #checkTraining}); the cost is spent now.
+     * Adds a unit to train, build or morph at the end of a producer's queue after checking it ({@link #checkTraining}); its cost is spent at once.
      * <p>
-     * With the capacity held when queued, the entry holds it now.
+     * With {@link Builder#setCapacityHeldWhenQueued}, the entry holds its capacity at once.
      *
      * @param producer the producing unit
      * @param type     the unit type to make
@@ -581,7 +576,7 @@ public final class StandardProductionSystem implements ProductionSystem, UnitLif
     /**
      * Cancels one entry of a producer's queue; the later entries move up.
      * <p>
-     * The standard queue refunds the queue refund share of the entry's cost and the capacity the entry holds.
+     * Refunds the queue refund share of the entry's cost and the capacity the entry holds.
      *
      * @param producer the producing unit
      * @param slot     the queue slot
@@ -770,8 +765,8 @@ public final class StandardProductionSystem implements ProductionSystem, UnitLif
     }
 
     /**
-     * Spawns and completes the unit of a queue's front entry at the free position nearest to its producer that the collision system finds; the
-     * capacity the entry held passes to the unit, which uses it from its spawn.
+     * Spawns and completes the unit of a queue's front entry at the nearest free position the collision system finds; the capacity the entry
+     * held passes to the unit.
      */
     private @Nullable Unit spawnQueuedUnit(@NotNull Unit producer, @NotNull Player owner, @NotNull UnitType type) {
         UnitLifecycle attachedLifecycle = requireAttached(this.lifecycle);

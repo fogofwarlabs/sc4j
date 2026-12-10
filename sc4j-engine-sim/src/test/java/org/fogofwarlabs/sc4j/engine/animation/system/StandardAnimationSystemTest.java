@@ -41,9 +41,8 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * Tests the standard animation system: the engine-only smoke run of a standard pack written by the test, with one sprite sheet, one animation
- * set, one visual and one unit type, whose JSON idle animation with waits, a random wait, a random jump loop, a call and a weapon effect plays
- * on one unit for a fixed number of ticks without any mod; and playing, stopping and updating one entity through the system.
+ * Tests the standard animation system: an engine-only run of a JSON animation pack written by the test, and playing, stopping and updating one
+ * entity through the system.
  */
 final class StandardAnimationSystemTest {
     private static final long SEED = 0x5eed_0e4aL;

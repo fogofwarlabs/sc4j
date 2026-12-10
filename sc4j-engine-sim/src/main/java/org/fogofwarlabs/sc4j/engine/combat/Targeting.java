@@ -5,8 +5,8 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Decides what a unit may attack: the targeting role of a combat system ({@link CombatSystem}). Attack behaviors, abilities, the computer players
- * and the client ask it whether a unit can attack a target, reaches it, and which target a unit acquires on its own.
+ * Decides what a unit may attack: the targeting role of a {@link CombatSystem}. It answers whether a unit can attack a target, whether it
+ * reaches it, and which target a unit acquires on its own.
  * <p>
  * Determinism contract: the checks read the game state only, change nothing, draw no random value and allocate nothing; equally good targets
  * are chosen in the documented order of the implementation.

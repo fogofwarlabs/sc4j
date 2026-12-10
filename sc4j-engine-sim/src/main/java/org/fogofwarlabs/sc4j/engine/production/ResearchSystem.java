@@ -14,24 +14,20 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Researches techs and upgrade levels at producing units, one research at a time per producer. Commands and computer players start and cancel
- * research through the player actions ({@link org.fogofwarlabs.sc4j.engine.action.PlayerActions}), which hand the system the request of the
- * action ({@link #startResearch(ActionRequest, Unit, TechType)}, {@link #startUpgrade(ActionRequest, Unit, UpgradeType)},
- * {@link #cancelResearch(ActionRequest, Unit)}), so a game whose research rules depend on the command that carries it applies them there; the
- * system's tick phase advances the research and, when it is done, marks the tech researched or raises the upgrade level for the producer's owner.
+ * research through the player actions ({@link org.fogofwarlabs.sc4j.engine.action.PlayerActions}), which pass the request of the action
+ * ({@link #startResearch(ActionRequest, Unit, TechType)}, {@link #startUpgrade(ActionRequest, Unit, UpgradeType)},
+ * {@link #cancelResearch(ActionRequest, Unit)}). The system's tick phase advances the research and, when it completes, marks the tech
+ * researched or raises the upgrade level for the producer's owner.
  * <p>
- * Whether a research may start is one check per kind ({@link #checkResearch}, {@link #checkUpgrade}), which the starts apply
- * ({@link #startResearch(Unit, TechType)}, {@link #startUpgrade(Unit, UpgradeType)}); the client and the computer players read it through the
- * player actions, as the preview of {@link #startResearch(ActionRequest, Unit, TechType)} and
- * {@link #startUpgrade(ActionRequest, Unit, UpgradeType)}, which a game whose research rules depend on the command overrides. A game without
- * research system gets {@link NoResearch}, under which nothing is researched.
+ * {@link #checkResearch} and {@link #checkUpgrade} hold the start rules that {@link #startResearch(Unit, TechType)} and
+ * {@link #startUpgrade(Unit, UpgradeType)} apply. A game without research system gets {@link NoResearch}.
  * <p>
- * Determinism contract: a start checks the research and spends its cost in that order and changes nothing when the check fails;
- * {@link #cancelResearch(Unit)} refunds in the implementation's documented share; an operation with a preview request changes nothing; the
+ * Determinism contract: a start checks the research, then spends its cost, and changes nothing when the check fails;
+ * {@link #cancelResearch(Unit)} refunds the implementation's documented share; an operation with a preview request changes nothing; the
  * operations draw no random value and allocate nothing. The queries and checks change nothing.
  * <p>
- * The interface does not force a tick phase: the standard implementation is also a {@link TickPhase} that the mod lists by the system's key
- * (the default), and a game that runs this step inside its own sequence of another system implements the interface alone and calls its own
- * implementation where its sequence needs it.
+ * The standard implementation is also a {@link TickPhase} that the mod lists by the system's key. A game that runs this step inside the
+ * sequence of another system implements the interface alone and calls its implementation from there.
  */
 public interface ResearchSystem extends GameSystem {
     /**
@@ -72,7 +68,7 @@ public interface ResearchSystem extends GameSystem {
     int getResearchRemainingTime(@NotNull Unit producer);
 
     /**
-     * Returns the ticks a producer's research takes in all, so that its progress is the share of this time that has passed.
+     * Returns the total ticks of a producer's research.
      *
      * @param producer the producing unit
      * @return the ticks of the research, {@code 0} without research
@@ -98,8 +94,7 @@ public interface ResearchSystem extends GameSystem {
 
 
     /**
-     * Checks whether a producer may start researching a tech now, by the rules {@link #startResearch} applies. The owner of the producer is the
-     * player the check is for.
+     * Checks whether a producer may start researching a tech for its owner, by the rules {@link #startResearch} applies.
      *
      * @param producer the producing unit
      * @param tech     the tech
@@ -108,8 +103,7 @@ public interface ResearchSystem extends GameSystem {
     @NotNull ActionVerdict checkResearch(@NotNull Unit producer, @NotNull TechType tech);
 
     /**
-     * Checks whether a producer may start the next level of an upgrade now, by the rules {@link #startUpgrade} applies. The owner of the producer
-     * is the player the check is for.
+     * Checks whether a producer may start the next level of an upgrade for its owner, by the rules {@link #startUpgrade} applies.
      *
      * @param producer the producing unit
      * @param upgrade  the upgrade
@@ -127,13 +121,11 @@ public interface ResearchSystem extends GameSystem {
     @NotNull ActionVerdict startResearch(@NotNull Unit producer, @NotNull TechType tech);
 
     /**
-     * Starts researching a tech at a producer for the request of an action: the research of the player actions
-     * ({@link org.fogofwarlabs.sc4j.engine.action.PlayerActions#research}), which checked before that the request's player owns the producer. A
-     * preview request ({@link ActionRequest#isPreview()}) is only checked and changes nothing; the player actions check a research with it. A game
-     * whose research rules depend on the command that carries the request, such as its own command checks, overrides this form.
+     * Starts researching a tech at a producer for the request of an action ({@link org.fogofwarlabs.sc4j.engine.action.PlayerActions#research}),
+     * which has checked that the request's player owns the producer. A preview request ({@link ActionRequest#isPreview()}) is only checked and
+     * changes nothing. A game whose research rules depend on the command that carries the request overrides this method.
      * <p>
-     * The default checks a preview ({@link #checkResearch}) and starts the research of an executing request ({@link #startResearch(Unit, TechType)}),
-     * whatever command carries it.
+     * The default checks a preview ({@link #checkResearch}) and starts the research of an executing request ({@link #startResearch(Unit, TechType)}).
      *
      * @param request  the request of the action: the issuing player, the command that carries it and whether it is a preview
      * @param producer the producing unit
@@ -154,13 +146,12 @@ public interface ResearchSystem extends GameSystem {
     @NotNull ActionVerdict startUpgrade(@NotNull Unit producer, @NotNull UpgradeType upgrade);
 
     /**
-     * Starts the next level of an upgrade at a producer for the request of an action: the upgrade of the player actions
-     * ({@link org.fogofwarlabs.sc4j.engine.action.PlayerActions#upgrade}), which checked before that the request's player owns the producer. A
-     * preview request ({@link ActionRequest#isPreview()}) is only checked and changes nothing; the player actions check an upgrade with it. A game
-     * whose research rules depend on the command that carries the request, such as its own command checks, overrides this form.
+     * Starts the next level of an upgrade at a producer for the request of an action
+     * ({@link org.fogofwarlabs.sc4j.engine.action.PlayerActions#upgrade}), which has checked that the request's player owns the producer. A preview
+     * request ({@link ActionRequest#isPreview()}) is only checked and changes nothing. A game whose research rules depend on the command that
+     * carries the request overrides this method.
      * <p>
-     * The default checks a preview ({@link #checkUpgrade}) and starts the upgrade of an executing request ({@link #startUpgrade(Unit, UpgradeType)}),
-     * whatever command carries it.
+     * The default checks a preview ({@link #checkUpgrade}) and starts the upgrade of an executing request ({@link #startUpgrade(Unit, UpgradeType)}).
      *
      * @param request  the request of the action: the issuing player, the command that carries it and whether it is a preview
      * @param producer the producing unit
@@ -180,13 +171,13 @@ public interface ResearchSystem extends GameSystem {
     boolean cancelResearch(@NotNull Unit producer);
 
     /**
-     * Cancels the research of a producer, a tech or an upgrade, for the request of an action: the research cancel of the player actions
-     * ({@link org.fogofwarlabs.sc4j.engine.action.PlayerActions#cancelResearch}), which checked before that the request's player owns the
-     * producer. A preview request ({@link ActionRequest#isPreview()}) is only checked and changes nothing. A game whose research rules depend on
-     * the command that carries the request, such as separate commands for a tech and an upgrade, overrides this form.
+     * Cancels the research of a producer, a tech or an upgrade, for the request of an action
+     * ({@link org.fogofwarlabs.sc4j.engine.action.PlayerActions#cancelResearch}), which has checked that the request's player owns the producer. A
+     * preview request ({@link ActionRequest#isPreview()}) is only checked and changes nothing. A game whose research rules depend on the command
+     * that carries the request overrides this method.
      * <p>
      * The default answers a preview by whether the producer researches ({@link #isResearching}) and cancels the research of an executing request
-     * ({@link #cancelResearch(Unit)}), whatever command carries it.
+     * ({@link #cancelResearch(Unit)}).
      *
      * @param request  the request of the action: the issuing player, the command that carries it and whether it is a preview
      * @param producer the producing unit

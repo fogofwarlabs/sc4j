@@ -8,11 +8,7 @@ import org.junit.jupiter.api.Test;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Tests that a {@link SimulationPacer} runs the ticks due at its current tick rate times its speed, each tick using its exact share of the
- * tick rate's period at sixty and thirty ticks per second, that the tick rate changes at run time
- * without a burst, that a pacer following a game clock takes the clock's tick rate after every tick and at every update, that a paused pacer
- * runs no tick, that its owed time policy decides the owed time kept after an update and after a tick that could not run, that an unpaced pacer
- * runs ticks regardless of the time, and that the most ticks per update and the owed time can be changed and dropped at run time.
+ * Tests that a {@link SimulationPacer} runs the ticks due at its tick rate, speed and owed time policy.
  */
 final class SimulationPacerTest {
     private static final int NOMINAL_MILLISECONDS = 50;

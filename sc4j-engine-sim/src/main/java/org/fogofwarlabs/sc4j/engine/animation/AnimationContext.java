@@ -5,16 +5,14 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Gives an instruction the running animation of one entity while it executes. The animation system reuses one context for every instruction,
- * so an instruction never keeps it.
+ * Gives an executing instruction the running animation of one entity: its program, position, wait timer and {@link CallStack}, the entity
+ * ({@link #getAnimated()}) and the game's effect services ({@link #require}). The context is reused and must not be kept.
  * <p>
- * The running state of an entity is its program, its position, its wait timer and its {@link CallStack}. The instruction acts on the entity
- * through {@link #getAnimated()} and on the rest of the game through the effect services of the game ({@link #require}). A jump and a wait take
- * effect when the instruction returns; a call stack change takes effect at once.
+ * A jump and a wait take effect when the instruction returns; a call stack change takes effect at once.
  */
 public interface AnimationContext {
     /**
-     * @return the animated entity; the context holds it for the whole update, so an instruction reads no pool
+     * @return the animated entity
      */
     @NotNull Animated getAnimated();
 
@@ -29,7 +27,7 @@ public interface AnimationContext {
     int getPosition();
 
     /**
-     * Sets the position the program continues at after this instruction, instead of the next position.
+     * Sets the position the program continues at after this instruction.
      *
      * @param position the position, {@code 0} up to the program length minus one
      * @throws IndexOutOfBoundsException if the position is outside the program
@@ -37,8 +35,7 @@ public interface AnimationContext {
     void jump(int position);
 
     /**
-     * Sets how long a {@link AnimationStep#WAIT} pauses the program: it goes on in the update {@code ticks} updates after this one, and the
-     * updates in between only count the wait timer down.
+     * Sets how many updates a {@link AnimationStep#WAIT} pauses the program.
      *
      * @param ticks the number of updates, at least {@code 1}
      * @throws IllegalArgumentException if the ticks are below {@code 1}
@@ -51,12 +48,12 @@ public interface AnimationContext {
     @NotNull CallStack getCallStack();
 
     /**
-     * @return the budget of the update, shared with the nested updates the instruction starts; an instruction that hands a limit to another part of the game reads the remaining count
+     * @return the instruction budget of the update, shared with the nested updates the instruction starts
      */
     @NotNull InstructionBudget getInstructionBudget();
 
     /**
-     * @return the random generator of the game, the stream every instruction draws from
+     * @return the random generator of the game
      */
     @NotNull DeterministicRandom getRandom();
 
