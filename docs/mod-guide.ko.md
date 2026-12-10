@@ -156,8 +156,8 @@ final class FirstScene implements ClientScene {
 종료 코드 0으로 끝나며, 마지막 로그 줄은 다음과 같습니다.
 
 ```text
-... INFO  [main] ModHost - IDENTITY: my-mod 0.1.0 (engine 0.2, content ..., data ...)
-... INFO  [main] MyMod - MOD: headless run of my-mod 0.1.0 (engine 0.2, content ..., data ...)
+... INFO  [main] ModHost - IDENTITY: my-mod 0.1.0 (engine 0.3, content ..., data ...)
+... INFO  [main] MyMod - MOD: headless run of my-mod 0.1.0 (engine 0.3, content ..., data ...)
 ... INFO  [main] RuntimeSession - RUNTIME END: exit code 0 (SUCCESS)
 ```
 

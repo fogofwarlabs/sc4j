@@ -156,8 +156,8 @@ builds `..\my-mod\build\libs\my-mod.jar` and copies it into `<install>/mods/`; `
 ends with exit code 0; the last log lines are:
 
 ```text
-... INFO  [main] ModHost - IDENTITY: my-mod 0.1.0 (engine 0.2, content ..., data ...)
-... INFO  [main] MyMod - MOD: headless run of my-mod 0.1.0 (engine 0.2, content ..., data ...)
+... INFO  [main] ModHost - IDENTITY: my-mod 0.1.0 (engine 0.3, content ..., data ...)
+... INFO  [main] MyMod - MOD: headless run of my-mod 0.1.0 (engine 0.3, content ..., data ...)
 ... INFO  [main] RuntimeSession - RUNTIME END: exit code 0 (SUCCESS)
 ```
 
