@@ -18,9 +18,10 @@ import java.util.List;
  * ({@link JoinProofUtils}). The offer is sent through every registered node and again until the answer arrives; every copy carries the same
  * fields.
  * <p>
- * Fields after the sender's connection: the initiator's receive number (eight bytes), the ephemeral public key ({@value EphemeralKeyPair#KEY_LENGTH}
- * bytes), the join flag (one byte); with the flag {@code 1} the room number (unsigned 32-bit), the session identity (length byte and bytes) and the
- * password proof (a length byte, {@code 0} or {@value JoinProofUtils#PROOF_LENGTH}, and the bytes); then the address candidates.
+ * Fields after the sender's connection: the initiator's receive number (eight bytes), the ephemeral public key
+ * ({@value EphemeralKeyPair#KEY_LENGTH} bytes), the join flag (one byte); with the flag {@code 1} the room number (unsigned 32-bit), the
+ * session identity (length byte and bytes) and the password proof (a length byte, {@code 0} or {@value JoinProofUtils#PROOF_LENGTH}, and the
+ * bytes); then the address candidates.
  */
 public final class ChannelOffer extends ChannelSignal {
     /**
@@ -109,8 +110,9 @@ public final class ChannelOffer extends ChannelSignal {
      * @param candidates       the initiator's address candidates
      * @throws IllegalArgumentException if the key length, the candidate count, or the room number and the identity are invalid
      */
-    public ChannelOffer(long senderConnection, long receiveNumber, byte @NotNull [] ephemeralKey, long roomNumber,
-                        @Nullable ModFingerprint identity, @NotNull List<@NotNull InetSocketAddress> candidates) {
+    public ChannelOffer(long senderConnection, long receiveNumber, byte @NotNull [] ephemeralKey,
+                        long roomNumber, @Nullable ModFingerprint identity,
+                        @NotNull List<@NotNull InetSocketAddress> candidates) {
         this(senderConnection, receiveNumber, ephemeralKey, roomNumber, identity, null, candidates);
     }
 
@@ -128,8 +130,9 @@ public final class ChannelOffer extends ChannelSignal {
      * @param candidates       the initiator's address candidates
      * @throws IllegalArgumentException if the key length, the candidate count, the room number and the identity, or the proof are invalid
      */
-    public ChannelOffer(long senderConnection, long receiveNumber, byte @NotNull [] ephemeralKey, long roomNumber,
-                        @Nullable ModFingerprint identity, byte @Nullable [] proof, @NotNull List<@NotNull InetSocketAddress> candidates) {
+    public ChannelOffer(long senderConnection, long receiveNumber, byte @NotNull [] ephemeralKey,
+                        long roomNumber, @Nullable ModFingerprint identity, byte @Nullable [] proof,
+                        @NotNull List<@NotNull InetSocketAddress> candidates) {
         super(senderConnection);
 
         if (identity == null ? roomNumber != NO_ROOM : roomNumber < 0L || roomNumber > RoomKey.MAXIMUM_NUMBER) {

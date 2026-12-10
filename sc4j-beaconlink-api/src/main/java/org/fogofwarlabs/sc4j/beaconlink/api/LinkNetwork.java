@@ -11,9 +11,9 @@ import java.io.IOException;
  * Connects the machines of a game over Beacon.Link: the engine's {@link GameNetwork} on the {@link LinkOverlay} of a
  * {@link BeaconLinkSession}. A machine's network address is its session's {@link LinkParticipant}; the ports are the overlay's, shared by the
  * participants' channels; a peer is reachable while its channel is open and unreachable while it is lost ({@link LinkOverlay#isLost}), and
- * connecting, keeping, releasing and disconnecting a peer adds, keeps, releases and removes its participant in the overlay. The network's poll polls the session. The network reads the session's overlay
- * ({@link BeaconLinkSession#getOverlay}) only when it opens a port or reaches a peer, so a session that carries no datagrams, for example one
- * that only lists rooms, backs a network and its room directory too.
+ * connecting, keeping, releasing and disconnecting a peer adds, keeps, releases and removes its participant in the overlay. The network's
+ * poll polls the session. The network reads the session's overlay ({@link BeaconLinkSession#getOverlay}) only when it opens a port or reaches
+ * a peer, so a session that carries no datagrams, for example one that only lists rooms, backs a network and its room directory too.
  * <p>
  * The network owns the session: closing the network closes the session. It is used by the session's thread.
  */
@@ -145,6 +145,7 @@ public final class LinkNetwork implements GameNetwork<LinkParticipant> {
             LinkNetwork.this.session.getOverlay().removeParticipant(peer);
         }
     }
+
 
     private final @NotNull BeaconLinkSession session;
     private final @NotNull ChannelReachability reachability;

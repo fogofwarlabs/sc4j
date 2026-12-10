@@ -44,31 +44,23 @@ import java.util.function.BooleanSupplier;
 import java.util.stream.Stream;
 
 /**
- * Tests the runtime's Beacon.Link entry with the account, seeds and peers file of a run: creating it touches nothing, a session plays with the
- * chosen account's key, learns the federated nodes from its seed into the shared peers file and contacts them in the next session, drops
- * learned nodes after three starts without an answer, a session that knows few nodes asks its node again and learns the nodes that federate
- * later, the game and the launcher's peer learn into one peers file, runs the runtime's embedded peer, a leaf with a key made for the run in memory,
- * in one open session at a time, two accounts of one computer are two players who see each other's rooms, presence, status and lines, a line a
- * node refused for a lost registration reaches the channel once it registers again, one account on two computers is registered by both connections
- * at one node at once, and the ignore list of an account hides a player in every process of the account. The link describes the chosen account
- * by its id, name and key ({@code Name#tag}) and has no account for a guest.
+ * Tests the runtime's Beacon.Link entry with the account, seeds and peers file of a run: creating it writes nothing; a session plays with the
+ * chosen account's key, learns the federated nodes into the shared peers file and contacts them in the next session; learned nodes are
+ * dropped after three starts without an answer; a session that knows few nodes asks its node again; the game and the launcher's peer learn
+ * into one peers file; one open session at a time runs the embedded leaf peer with an in-memory key made for the run; two accounts of one
+ * computer see each other's rooms, presence, status and lines; a line refused for a lost registration reaches the channel after the next
+ * registration; one account on two computers is registered by both connections at one node; an account's ignore list hides a player in every
+ * process of the account. The link describes the chosen account by its id, name and key ({@code Name#tag}) and has no account for a guest.
  */
 final class ClientBeaconLinkTest {
     private static final @NotNull Logger LOGGER = Logger.of(ClientBeaconLinkTest.class);
+
     private static final long GOSSIP_MILLIS = 1_000L;
     private static final long FEDERATION_MILLIS = 30_000L;
     private static final long SETTLE_MILLIS = 60_000L;
     private static final long SLICE_MILLIS = 15L;
     /**
-     * The most learned nodes a session contacts.
-     */
-    private static final int LEARNED_CAPACITY = 16;
-    private static final int STAMP_DIFFICULTY = ClientScenario.STAMP_DIFFICULTY;
-    private static final int LINES_EACH_WAY = 4;
-    private static final long NANOS_PER_MICROSECOND = 1_000L;
-    /**
-     * Longer than the most a node grants a registration: a client that is not polled meanwhile is no longer registered, and a polled one has
-     * refreshed its registrations.
+     * Longer than the most a node grants a registration: an unpolled client loses its registrations, a polled one refreshes them.
      */
     private static final long LOST_REGISTRATION_MILLIS = 400_000L;
     /**
@@ -76,6 +68,15 @@ final class ClientBeaconLinkTest {
      */
     private static final long LIST_RELOAD_MILLIS = 30_000L;
     private static final long QUIET_MILLIS = 5_000L;
+
+    /**
+     * The most learned nodes a session contacts.
+     */
+    private static final int LEARNED_CAPACITY = 16;
+    private static final int STAMP_DIFFICULTY = ClientScenario.STAMP_DIFFICULTY;
+    private static final int LINES_EACH_WAY = 4;
+    private static final long NANOS_PER_MICROSECOND = 1_000L;
+
     private static final @NotNull String CHANNEL = "General";
     private static final @NotNull RoomDescription SETTINGS = new RoomDescription("Evening game", "Ashen Ford", 1, 4);
 
@@ -96,7 +97,7 @@ final class ClientBeaconLinkTest {
     }
 
     /**
-     * Creates an account of an install with a new key, or with the given key as an imported account brings it.
+     * Creates an account of an install with the given key.
      */
     private static @NotNull Account createAccount(@NotNull Path folder, @NotNull String name, @NotNull IdentityKeyPair keyPair) throws IOException {
         return AccountStore.of(folder).create(keyPair, PlayerStamp.solve(keyPair.getPublicKey(), name, STAMP_DIFFICULTY), STAMP_DIFFICULTY, 0L);
@@ -136,6 +137,7 @@ final class ClientBeaconLinkTest {
     private static @NotNull ClientSetup createSetup(@NotNull Path folder, @Nullable Account account, @NotNull List<@NotNull ConfiguredNode> seeds) {
         return ClientSetup.of(account, seeds, folder.resolve(PeerStore.FILE_NAME));
     }
+
 
     private final @NotNull ClientScenario scenario;
 
@@ -183,6 +185,7 @@ final class ClientBeaconLinkTest {
 
             Assertions.assertTrue(from.say(text));
             this.scenario.await(() -> to.received.containsKey(text), "the other player gets " + text);
+
             slowestNanos = Math.max(slowestNanos, to.received.get(text) - sentNanos);
         }
 
@@ -300,6 +303,7 @@ final class ClientBeaconLinkTest {
 
             return isEveryNodeRegistered(game) && isKnown(launcher.getKnownNodes(), launcherSeed);
         }, "the game registers at its node and the launcher peer joins its seed");
+
         launcher.close(this.scenario.getClock().getEpochMillis());
         game.close();
         link.close();
@@ -458,7 +462,6 @@ final class ClientBeaconLinkTest {
         Path otherFolder = directory.resolve("bob").resolve("beaconlink");
         Account alice = createAccount(folder, "Alice", IdentityKeyPair.generate(new SecureRandom()));
         Account bob = createAccount(otherFolder, "Bob", IdentityKeyPair.generate(new SecureRandom()));
-
         List<ConfiguredNode> seeds = this.openCommunityNode();
 
         try (ClientBeaconLink launcherRun = this.createLink(folder, alice, seeds);

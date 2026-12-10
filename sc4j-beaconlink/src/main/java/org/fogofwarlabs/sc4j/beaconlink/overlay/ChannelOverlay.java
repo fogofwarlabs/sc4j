@@ -51,8 +51,8 @@ public final class ChannelOverlay implements LinkOverlay {
     }
 
     /**
-     * The participants' channels as one link by participant: a send goes on the target's open channel, a receive takes the next datagram of
-     * the channels in turn.
+     * Joins the participants' channels into one link by participant: a send goes on the target's open channel, a receive takes the next
+     * datagram of the channels in turn.
      */
     private final class ChannelLink implements DatagramLink<LinkParticipant> {
         private int nextChannel;
@@ -167,6 +167,8 @@ public final class ChannelOverlay implements LinkOverlay {
     }
 
     /**
+     * Finds the overlay's channel to a participant.
+     *
      * @param participant the participant
      * @return the overlay's channel to the participant, or {@code null} if the participant was not added
      */

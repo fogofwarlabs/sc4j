@@ -37,12 +37,12 @@ import java.util.SplittableRandom;
 
 /**
  * Tests the engine's room lobby over the Beacon.Link overlay on 127.0.0.1 behind emulated NATs: the host publishes its room in the
- * Beacon.Link room directory, which accepts the joiners into the overlay, three members whose symmetric pair has no direct path hold channels
- * to each other through the host, a joiner without the map receives it over the transfer port, the host starts only once the members are
- * ready and connected, every member's start names the same session and participants, and the lockstep transports of the start carry the same
- * turns in the same order at every member, also when two members are connections of one account; a join the host refuses ends with its reason,
- * a join of a pair that cannot connect ends with the failure, and the host's room admission keeps its member cap: a joiner past it finds its
- * channel closed.
+ * Beacon.Link room directory, which accepts the joiners into the overlay, three members whose symmetric pair has no direct path hold
+ * channels to each other through the host, a joiner without the map receives it over the transfer port, the host starts only once the
+ * members are ready and connected, every member's start names the same session and participants, and the lockstep transports of the start
+ * carry the same turns in the same order at every member, also when two members are connections of one account; a join the host refuses
+ * ends with its reason, a join of a pair that cannot connect ends with the failure, and the host's room admission keeps its member cap: a
+ * joiner past it finds its channel closed.
  */
 final class OverlayLobbyTest {
     private static final @NotNull SessionIdentity IDENTITY = ClientScenario.createIdentity("1.0.0");

@@ -19,9 +19,10 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
- * Translates with the models of one preset on one worker thread of low priority. Requests wait in a queue, {@link TranslationPriority#INTERACTIVE}
- * before {@link TranslationPriority#BACKGROUND}, each priority in arrival order. The models are loaded when a request first needs them and closed
- * after the idle time without requests; a model that fails to load is tried again after the idle time.
+ * Translates with the models of one preset on one worker thread of low priority. Requests wait in a queue,
+ * {@link TranslationPriority#INTERACTIVE} before {@link TranslationPriority#BACKGROUND}, each priority in arrival order. The models are loaded
+ * when a request first needs them and closed after the idle time without requests; a model that fails to load is tried again after the idle
+ * time.
  * <p>
  * A request is decided in this order: the text runs between the protected spans are what is translated, and a text longer than the
  * limit or without letters in them is skipped; the source language is the top label of the preset's language identifier for the runs; a
@@ -101,7 +102,8 @@ public final class TranslationService implements Translator, AutoCloseable {
         private final @Nullable String @NotNull [] translatedRuns;
 
         private PendingRequest(@NotNull TranslationRequest request, @NotNull CompletableFuture<@NotNull Translation> future,
-                               @NotNull List<int @NotNull []> runs, @NotNull Locale source, @NotNull String sourceCode, @NotNull String targetCode) {
+                               @NotNull List<int @NotNull []> runs,
+                               @NotNull Locale source, @NotNull String sourceCode, @NotNull String targetCode) {
             TranslationContext context = request.getContext();
 
             this.request = request;
@@ -156,7 +158,8 @@ public final class TranslationService implements Translator, AutoCloseable {
     }
 
 
-    private static @NotNull Translation createUntranslated(@NotNull TranslationRequest request, @Nullable Locale source, @NotNull TranslationStatus status) {
+    private static @NotNull Translation createUntranslated(@NotNull TranslationRequest request,
+                                                           @Nullable Locale source, @NotNull TranslationStatus status) {
         return Translation.untranslated(request.getText(), source, status);
     }
 
@@ -304,6 +307,7 @@ public final class TranslationService implements Translator, AutoCloseable {
     public @NotNull TranslationModelOptions getOptions() {
         return this.options;
     }
+
 
     /**
      * Translates a text.
@@ -688,6 +692,7 @@ public final class TranslationService implements Translator, AutoCloseable {
                 }
         );
     }
+
 
     /**
      * Stops the worker thread after the batch it is translating, closes the models and answers the queued requests with

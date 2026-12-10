@@ -121,7 +121,7 @@ final class NetworkCoordinateSimulationTest {
             SimulatedClient client = network.addClient(clientConfiguration, CLIENT_NAT_MIX[index % CLIENT_NAT_MIX.length], identity,
                                                        "Player" + index, nodes);
 
-            // A runtime polls its session every frame, so a measured round trip time is not stretched to the next tick of the network.
+            // Polls the session every frame, as a runtime does; a measured round trip time is not stretched to the next network tick.
             client.setPromptPolling(true);
             client.getClient().attachPeer(peerConfiguration, network.createKeyPair());
             clients.add(client);
@@ -168,6 +168,7 @@ final class NetworkCoordinateSimulationTest {
                 LatencyEstimate estimate = room.getLatencyEstimate();
 
                 Assertions.assertNotNull(host, "a found room has a known host");
+
                 roomCount++;
 
                 if (estimate.isKnown()) {
@@ -203,7 +204,6 @@ final class NetworkCoordinateSimulationTest {
         double peerMedian = findQuantile(peerErrors, MEDIAN);
         double roomMedian = roomErrors.isEmpty() ? Double.NaN : findQuantile(roomErrors, MEDIAN);
         double knownShare = roomCount == 0 ? 0.0 : (double) roomErrors.size() / roomCount;
-
         double roomNinetieth = roomErrors.isEmpty() ? Double.NaN : findQuantile(roomErrors, NINETIETH);
 
         LOGGER.info("Coordinate simulation: {0} peers ({1} settled), {2} clients ({3} settled); round trip times of the settled peer pairs: " +

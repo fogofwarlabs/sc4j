@@ -199,8 +199,8 @@ final class ChatWhispers {
     }
 
     /**
-     * Logs a delivered whisper, followed by the target's away notice while the target shows away, or that its target is offline. The away
-     * notice names no player; it and the offline error belong to the current channel.
+     * Logs a delivered whisper, followed by the target's away notice while the target shows away, or an error if the target is offline. The
+     * away notice names no player; it and the offline error belong to the current channel.
      *
      * @param whisper the sent whisper
      * @param result  the outcome

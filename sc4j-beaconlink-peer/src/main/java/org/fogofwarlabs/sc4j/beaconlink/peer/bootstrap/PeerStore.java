@@ -43,9 +43,9 @@ import java.util.*;
  *              "lastSuccess": 1800000300000, "failures": 0}]
  * }
  *}
- * Nothing here throws on a file problem: a missing file holds no peer, a damaged file (a writer that ended during a write) holds no peer with
- * one warning and is written again from this user's knowledge at its next merge, an invalid entry is skipped, and a merge that cannot write
- * keeps the changes for the next one.
+ * <p>
+ * No method throws on a file problem: a missing file holds no peer, a damaged file holds no peer with one warning and is written again from
+ * this user's knowledge at its next merge, an invalid entry is skipped, and a merge that cannot write keeps the changes for the next one.
  */
 public final class PeerStore {
     /**
@@ -78,12 +78,16 @@ public final class PeerStore {
     public static final int FORMAT = 1;
 
     private static final @NotNull Logger LOGGER = Logger.of(PeerStore.class);
+
     private static final int MAXIMUM_ENTRY_LENGTH = 1024;
+    private static final int MAXIMUM_PORT = 0xffff;
+
     private static final int IPV4_NETWORK_BYTES = 3;
     private static final int IPV6_NETWORK_BYTES = 6;
     private static final int IPV4_ADDRESS_BYTES = 4;
-    private static final int MAXIMUM_PORT = 0xffff;
+
     private static final long NOT_SCHEDULED = Long.MIN_VALUE;
+
     private static final @NotNull String FORMAT_KEY = "format";
     private static final @NotNull String PEERS_KEY = "peers";
     private static final @NotNull String KEY_KEY = "key";
@@ -92,6 +96,7 @@ public final class PeerStore {
     private static final @NotNull String FIRST_SEEN_KEY = "firstSeen";
     private static final @NotNull String LAST_SUCCESS_KEY = "lastSuccess";
     private static final @NotNull String FAILURES_KEY = "failures";
+
     private static final @NotNull Comparator<@NotNull LearnedPeer> TOTAL_ORDER = Comparator.comparingLong(LearnedPeer::getLastSuccessMillis).reversed()
                                                                                            .thenComparingLong(LearnedPeer::getFirstSeenMillis)
                                                                                            .thenComparing(LearnedPeer::getKey);
@@ -147,6 +152,10 @@ public final class PeerStore {
     /**
      * Joins two entries of one key: the newer last success gives the address and the failed starts, on an equal last success the entry with
      * more failed starts; the first seen time is the earlier one.
+     *
+     * @param first  one entry
+     * @param second the other entry of the same key
+     * @return the joined entry
      */
     private static @NotNull LearnedPeer combine(@NotNull LearnedPeer first, @NotNull LearnedPeer second) {
         LearnedPeer newer;
@@ -352,9 +361,8 @@ public final class PeerStore {
 
     /**
      * Merges the user's changes since the last merge into the file (a tried peer that has not answered counts its failed start once) and
-     * takes the merged entries as the user's view, so that the user also sees the other processes' additions; without changes the file is
-     * only read. A damaged or missing file is written again from the user's whole view. Never throws: a failure is logged, and the changes
-     * stay for the next merge.
+     * takes the merged entries, with the other processes' additions, as the user's view; without changes the file is only read. A damaged or
+     * missing file is written again from the user's whole view. Never throws: a failure is logged, and the changes stay for the next merge.
      *
      * @param nowMillis the current time
      */
@@ -421,6 +429,10 @@ public final class PeerStore {
 
     /**
      * Joins the file's entries with the user's changes, or with the user's whole view if the file is missing or damaged or a rebuild is due.
+     *
+     * @param read      the file's entries by key, or {@code null} if the file is missing or damaged
+     * @param nowMillis the current time
+     * @return the joined entries in the total order
      */
     private @NotNull LinkedHashMap<@NotNull IdentityKey, @NotNull LearnedPeer> combineWith(@Nullable Map<@NotNull IdentityKey, @NotNull LearnedPeer> read,
                                                                                            long nowMillis) {
@@ -441,6 +453,10 @@ public final class PeerStore {
     /**
      * Drops the entries with too many failed starts or too old, orders the rest in the total order, keeps one key per address (the first in
      * the order) and cuts the list at the most peers.
+     *
+     * @param entries   the entries
+     * @param nowMillis the current time
+     * @return the kept entries in the total order
      */
     private @NotNull LinkedHashMap<@NotNull IdentityKey, @NotNull LearnedPeer> normalize(@NotNull Collection<@NotNull LearnedPeer> entries,
                                                                                          long nowMillis) {
@@ -490,6 +506,7 @@ public final class PeerStore {
     /**
      * Reads the entries of the file's contents.
      *
+     * @param contents the file's contents, or {@code null} if the file does not exist or is empty
      * @return the valid entries by key, or {@code null} if the file does not exist or is damaged (logged)
      */
     private @Nullable Map<@NotNull IdentityKey, @NotNull LearnedPeer> parse(byte @Nullable [] contents) {

@@ -29,7 +29,7 @@ import java.util.random.RandomGenerator;
  * over disjoint paths; with an empty routing table, in the first peers of a network, it takes the peers it knows instead), asks them for
  * members and an address token ({@code GET_TOPIC}), announces itself to them with that token ({@code ANNOUNCE}), and grafts members into its
  * mesh: members that strangers reach first, each after a {@code GET_TOPIC} of its own for the token (which is also a peer exchange). The
- * peer looks the topic up again every announce interval (so its announcements stay), or every few rounds while its mesh is empty.
+ * peer looks the topic up again every announce interval, which renews its announcements, or every few rounds while its mesh is empty.
  * <p>
  * Gossip: a new record is pushed at once to every mesh neighbour and every subscribed client ({@code GOSSIP}); every round the IDs of the
  * records taken in since the last round go to the mesh neighbours and to a few other members, and the IDs of the last two rounds to the
@@ -41,16 +41,17 @@ import java.util.random.RandomGenerator;
  * <p>
  * The mesh keeps between {@link PeerConfiguration#getMinimumMeshDegree()} and {@link PeerConfiguration#getMaximumMeshDegree()} neighbours: it
  * grafts up to {@link PeerConfiguration#getMeshDegree()} below the minimum and prunes down to it above the maximum; a neighbour that is not
- * heard from for the dead-peer time is dropped, and a quiet link gets an empty {@code IHAVE} so that it and its NAT mappings stay. At least
- * {@value #OUTBOUND_QUOTA} neighbours are members the peer grafted itself: grafts of others are taken only up to the maximum less that quota,
- * the peer grafts while it has fewer of its own, and pruning drops grafted-in neighbours first. So a peer that many members graft cannot be
- * surrounded by them, and the grafts it refuses go to other members.
+ * heard from for the dead-peer time is dropped, and a quiet link gets an empty {@code IHAVE}, which keeps it and its NAT mappings alive. At
+ * least {@value #OUTBOUND_QUOTA} neighbours are members the peer grafted itself: grafts of others are taken only up to the maximum less that
+ * quota, the peer grafts while it has fewer of its own, and pruning drops grafted-in neighbours first.
  */
 final class Swarm {
     private static final long LONELY_RETRY_ROUNDS = 6L;
     private static final long LAZY_TARGET_ROUNDS = 2L;
+
     private static final int SEEN_CAPACITY = 4096;
     private static final int WANTED_CAPACITY = 1024;
+
     private static final int OUTBOUND_QUOTA = 2;
 
     /**
@@ -647,6 +648,9 @@ final class Swarm {
     /**
      * Checks whether a record belongs in the topic: its topic is this one, a room is a record of a mod topic, a chat line of a channel topic,
      * a presence in a player topic is the player's own, and a sign-out is a record of its player's own topic.
+     *
+     * @param record the record
+     * @return {@code true} if the record belongs in the topic, {@code false} otherwise
      */
     private boolean belongs(@NotNull TopicRecord record) {
         if (!record.getTopic().equals(this.topic)) {
@@ -1007,6 +1011,8 @@ final class Swarm {
      * Grafts members until the mesh and the running grafts reach the mesh degree, or the peer's own neighbours and the running grafts the
      * outbound quota: members that strangers reach first, never one that failed within the dead-peer time; a member whose token the peer has
      * not got yet is asked for it first.
+     *
+     * @param nowMillis the current time
      */
     private void fillMesh(long nowMillis) {
         int grafting = 0;

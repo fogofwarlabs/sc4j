@@ -18,7 +18,7 @@ import java.util.SplittableRandom;
 
 /**
  * Runs a node on its own 127.0.0.1 socket next to a client scenario that answers every registration as registered at a given observed
- * address, so that a client on the loopback address learns a public observed address. It answers nothing else.
+ * address, which a client on the loopback address then takes as its public address. It answers nothing else.
  */
 final class ObservingNodeScenario implements AutoCloseable {
     private static final int LIFETIME_SECONDS = 120;

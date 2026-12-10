@@ -17,10 +17,9 @@ import java.util.List;
  * datagram carries the port number and reaches only that port's link; a datagram of a port nobody opened, or of a participant not added, is
  * dropped. The engine's ports and the mod ports are those of {@link GameNetwork}.
  * <p>
- * A participant the overlay keeps ({@link #keepParticipant}) gets a new channel whenever its channel closes, so that a lost connection is
- * repaired instead of ending; a running game keeps its participants until its transport reports their departure, while a lobby only adds them.
- * A kept participant whose channel closed before it opened, such as one whose program ended, is lost ({@link #isLost}) until a channel to it
- * opens.
+ * A participant the overlay keeps ({@link #keepParticipant}) gets a new channel whenever its channel closes; a running game keeps its
+ * participants until its transport reports their departure, while a lobby only adds them. A kept participant whose channel closed before it
+ * opened, such as one whose program ended, is lost ({@link #isLost}) until a channel to it opens.
  * <p>
  * The session's {@link BeaconLinkSession#poll()} carries out the channels' work; a port's receive takes what the channels received. The
  * overlay is used by the session's thread and closes with the session.
@@ -77,7 +76,7 @@ public interface LinkOverlay extends Closeable {
     @NotNull ParticipantChannel keepParticipant(@NotNull LinkParticipant participant);
 
     /**
-     * Releases a kept participant: the overlay no longer reopens its channel, which stays until it closes or the participant is removed.
+     * Releases a kept participant: the overlay stops reopening its channel, which stays until it closes or the participant is removed.
      * Releasing a participant that is not kept does nothing.
      *
      * @param participant the participant

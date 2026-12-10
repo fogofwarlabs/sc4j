@@ -287,11 +287,6 @@ public final class ClientConfiguration {
                                                          builder.roomRefreshMillis, builder.roomLifetimeMillis);
         }
 
-        this.resendMillis        = builder.resendMillis;
-        this.requestAttempts     = builder.requestAttempts;
-        this.retryMillis         = builder.retryMillis;
-        this.registrationSeconds = builder.registrationSeconds;
-
         if (builder.stampDifficulty < 0 || builder.stampDifficulty > MAXIMUM_STAMP_DIFFICULTY || builder.chatBurst <= 0 || builder.chatRate <= 0 ||
             builder.presenceRefreshMillis <= 0L || builder.presenceRefreshMillis >= builder.presenceLifetimeMillis) {
             throw Exceptions.newIllegalArgumentException("The stamp difficulty {0}, the chat burst {1}, the chat rate {2}, or the presence refresh " +
@@ -299,6 +294,11 @@ public final class ClientConfiguration {
                                                          builder.stampDifficulty, builder.chatBurst, builder.chatRate,
                                                          builder.presenceRefreshMillis, builder.presenceLifetimeMillis);
         }
+
+        this.resendMillis        = builder.resendMillis;
+        this.requestAttempts     = builder.requestAttempts;
+        this.retryMillis         = builder.retryMillis;
+        this.registrationSeconds = builder.registrationSeconds;
 
         this.roomLifetimeMillis = builder.roomLifetimeMillis;
         this.roomRefreshMillis  = builder.roomRefreshMillis;

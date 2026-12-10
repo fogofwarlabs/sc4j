@@ -39,15 +39,18 @@ import java.util.SplittableRandom;
  */
 final class TopicSwarmsSimulationTest {
     private static final @NotNull Logger LOGGER = Logger.of(TopicSwarmsSimulationTest.class);
+
     private static final long RANDOM_SEED = 20261110L;
     private static final int REGIONS = 8;
     private static final double LOSS_RATE = 0.01;
     private static final int PROOF_DIFFICULTY = 8;
     private static final long HOST_CONNECTION = 1L;
+
     private static final int SEED_COUNT = 3;
     private static final int PEER_COUNT = 1000;
     private static final int LATE_SEARCH_COUNT = 100;
     private static final int FLOOD_PEER_COUNT = 30;
+
     private static final long JOIN_INTERVAL_MILLIS = 100L;
     private static final long SETTLE_MILLIS = 60_000L;
     private static final long SEARCH_SPREAD_MILLIS = 20_000L;
@@ -56,6 +59,7 @@ final class TopicSwarmsSimulationTest {
     private static final long STEP_MILLIS = 500L;
     private static final long ROOM_LIFETIME_MILLIS = 120_000L;
     private static final long GRAFT_MILLIS = 2_000L;
+
     private static final double REQUIRED_SHARE = 0.99;
     private static final int CAPACITY = 4;
     private static final int SPAM_ROOMS = 20;
@@ -63,6 +67,7 @@ final class TopicSwarmsSimulationTest {
     private static final int LATE_FLOOD_ROOMS = 5;
     private static final int FLOOD_MAXIMUM_MESH_DEGREE = 32;
     private static final long NANOS_PER_MILLI = 1_000_000L;
+
     private static final @NotNull TopicKey TOPIC = TopicKey.of(TopicKind.MOD, "simulated-mod");
     private static final @NotNull ModFingerprint FINGERPRINT = ModFingerprint.of(new byte[]{2, 0, 2, 6});
     /**
@@ -233,6 +238,7 @@ final class TopicSwarmsSimulationTest {
         RoomAdvertisement expiring = signRoom(otherHost, 1L, 1L, network.getClock().getEpochMillis() + ROOM_LIFETIME_MILLIS, false);
 
         Assertions.assertEquals(RecordOffer.ACCEPTED, otherHomePeer.publishRoom(expiring));
+
         runUntil(network, peers, expiring.getKey(), true, VISIBLE_WITHIN_MILLIS);
 
         double expiringVisible = (double) countListing(peers, expiring.getKey()) / PEER_COUNT;
@@ -257,7 +263,7 @@ final class TopicSwarmsSimulationTest {
 
     @Test
     void a_flooding_member_is_graylisted_and_honest_rooms_still_spread() {
-        // The victim takes every graft, so that the flooder finds room in its mesh whatever the other members did.
+        // The victim takes every graft: the flooder finds room in its mesh whatever the other members did.
         PeerConfiguration configuration = new PeerConfiguration.Builder().setProofDifficulty(PROOF_DIFFICULTY)
                                                                          .setMaximumMeshDegree(FLOOD_MAXIMUM_MESH_DEGREE).build();
         SimulatedNetwork network = createNetwork(configuration, RANDOM_SEED + 1L, FLOOD_PEER_COUNT);

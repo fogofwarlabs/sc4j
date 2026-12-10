@@ -74,6 +74,7 @@ public final class NllbTranslationModel implements TranslationModel {
         return Integer.MAX_VALUE;
     }
 
+
     /**
      * Counts the tokens of a text as {@link #translate} feeds it to the model, language and end tokens included, as if it were one sentence.
      *
@@ -162,7 +163,7 @@ public final class NllbTranslationModel implements TranslationModel {
             int pieceCount = Math.min(pieces.length, MAXIMUM_SENTENCE_TOKENS - LANGUAGE_AND_END_TOKENS);
             String[] source = new String[pieceCount + LANGUAGE_AND_END_TOKENS];
 
-            source[0] = sourceToken;
+            source[0]              = sourceToken;
             System.arraycopy(pieces, 0, source, 1, pieceCount);
             source[pieceCount + 1] = END_TOKEN;
 
@@ -186,6 +187,7 @@ public final class NllbTranslationModel implements TranslationModel {
 
         return translations;
     }
+
 
     /**
      * Releases the native resources.

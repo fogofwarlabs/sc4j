@@ -17,11 +17,11 @@ public enum ReplayCheck {
      */
     REPEATED,
     /**
-     * The nonce cache holds the most nonces of the message's source; the message is dropped so that no replay can pass unchecked.
+     * The nonce cache holds the most nonces of the message's source; the message is dropped.
      */
     SOURCE_FULL,
     /**
-     * The nonce cache is full; the message is dropped so that no replay can pass unchecked.
+     * The nonce cache is full; the message is dropped.
      */
     FULL
 }

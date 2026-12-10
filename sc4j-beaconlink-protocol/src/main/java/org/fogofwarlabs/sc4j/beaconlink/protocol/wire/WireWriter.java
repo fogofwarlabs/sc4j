@@ -11,9 +11,8 @@ import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 
 /**
- * Writes big-endian protocol fields into a buffer of fixed capacity, in the layout {@link WireReader} reads. The values come from the
- * protocol's own objects, which validate their ranges when they are created, so a value outside its field or a write past the capacity is a
- * programming error and throws.
+ * Writes big-endian protocol fields into a buffer of fixed capacity, in the layout {@link WireReader} reads. A value outside its field or a
+ * write past the capacity throws {@link IllegalArgumentException}.
  */
 public final class WireWriter {
     /**

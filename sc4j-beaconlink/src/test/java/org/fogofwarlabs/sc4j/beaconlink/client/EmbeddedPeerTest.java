@@ -43,6 +43,7 @@ final class EmbeddedPeerTest {
         return ConfiguredNode.parse("127.0.0.1:" + address.getPort(), null);
     }
 
+
     private final @NotNull ClientScenario scenario;
     private final @NotNull PeerConfiguration configuration;
 

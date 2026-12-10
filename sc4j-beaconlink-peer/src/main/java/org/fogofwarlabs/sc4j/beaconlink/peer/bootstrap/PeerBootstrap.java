@@ -16,9 +16,8 @@ import java.util.List;
 
 /**
  * Joins a peer to the Beacon.Link network at its start and keeps its learned peers ({@link KnownNodes}): the seeds and the
- * {@value KnownNodes#BOOTSTRAP_PEERS} best learned peers are greeted together, and whichever answers first connects the peer; a seed that is
- * down does not matter once the peers file holds other peers. A seed with a pinned key, and every learned peer, is greeted as a known peer,
- * so that only that key's answer counts.
+ * {@value KnownNodes#BOOTSTRAP_PEERS} best learned peers are greeted together, and whichever answers first connects the peer. A seed with a
+ * pinned key, and every learned peer, is greeted as a known peer: only that key's answer counts.
  * <p>
  * The bootstrap runs on the peer's thread: {@link #start} once (it resolves the seeds' host names), {@link #update} from the peer's loop,
  * {@link #close(long)} when the peer stops; {@link #run} is that loop for a peer on a socket of its own. It records the full peers of the
@@ -111,7 +110,9 @@ public final class PeerBootstrap {
 
         this.state          = this.knownCount == 0 ? BootstrapState.NO_PEERS_KNOWN : BootstrapState.CONNECTING;
         this.deadlineMillis = nowMillis + this.connectTimeoutMillis;
+
         this.knownNodes.flushWhenDue(nowMillis);
+
         LOGGER.info("Joining the network through {0} seeds and learned peers.", this.knownCount);
     }
 

@@ -18,17 +18,18 @@ import java.security.SecureRandom;
 import java.util.*;
 
 /**
- * Tests the learned peers of a shared peers file: the bound, the choice of the best peers across networks, the drop rules (failed starts in a
- * row, another key at a peer's address, age), the merge rules between users of one file, and reading of damaged files.
+ * Tests that a {@link PeerStore} bounds, selects, drops and merges the learned peers of a shared peers file and reads damaged files.
  */
 final class PeerStoreTest {
     private static final long START_MILLIS = 1_800_000_000_000L;
     private static final long MINUTE_MILLIS = 60_000L;
+
     private static final int PORT = 7455;
     private static final int OCTET_RANGE = 256;
-    private static final int START_PEERS = 32;
     private static final @NotNull String PRIVATE_NETWORK_PREFIX = "10.";
     private static final char OCTET_SEPARATOR = '.';
+
+    private static final int START_PEERS = 32;
 
     /**
      * Creates the address of a host in the /24 network {@code 10.<network / 256>.<network % 256>.0}.
@@ -61,6 +62,7 @@ final class PeerStoreTest {
     private @NotNull NodeEndpoint createPeer(int network, int host) {
         return new NodeEndpoint(this.createKey(), createAddress(network, host));
     }
+
 
     @Test
     void record_success_should_keep_at_most_the_maximum_peers_and_drop_the_least_recent(@TempDir @NotNull Path directory) {
@@ -204,7 +206,7 @@ final class PeerStoreTest {
                                 "the newer success gives the address, and of two keys at one address the newer success stays");
         Assertions.assertEquals(START_MILLIS, requirePeer(first, mover.getKey()).getFirstSeenMillis(), "the first seen time is the earlier one");
 
-        // Both users try the shared peer in their starts and it never answers: each user's failed start counts.
+        // Each user records a failed start of the shared peer.
         first.selectPeers(START_PEERS, List.of(mover.getKey(), newHolder.getKey()));
         first.merge(START_MILLIS + 3 * MINUTE_MILLIS);
         second.merge(START_MILLIS + 3 * MINUTE_MILLIS);

@@ -8,11 +8,11 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Refuses an offer to join a room: the host does not hold the room, or its join check failed with a {@link JoinRefusal} (another engine
- * version, another session identity, a full room). It repeats the initiator's receive number, so that the initiator knows which offer is refused.
- * The refusal goes back through the node the offer came through.
+ * version, another session identity, a full room). It repeats the initiator's receive number of the refused offer and goes back through the
+ * node the offer came through.
  * <p>
- * Fields after the sender's connection: the initiator's receive number (eight bytes) and the reason (one byte): {@code 0} for a room the host does
- * not hold, otherwise the code of the {@link JoinRefusal}.
+ * Fields after the sender's connection: the initiator's receive number (eight bytes) and the reason (one byte): {@code 0} for a room the host
+ * does not hold, otherwise the code of the {@link JoinRefusal}.
  */
 public final class ChannelRefusal extends ChannelSignal {
     private static final int ROOM_NOT_FOUND_CODE = 0;

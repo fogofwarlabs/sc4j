@@ -35,6 +35,7 @@ import java.util.concurrent.CountDownLatch;
  */
 public final class NodeMain {
     private static final @NotNull Logger LOGGER = Logger.of(NodeMain.class);
+
     private static final long STATISTICS_INTERVAL_MILLIS = 3_600_000L;
 
     /**
@@ -60,6 +61,7 @@ public final class NodeMain {
 
             if (nowMillis >= this.nextMillis) {
                 this.nextMillis = nowMillis + STATISTICS_INTERVAL_MILLIS;
+
                 LOGGER.info("Peer counts: {0}", this.peer.getStatistics());
             }
         }

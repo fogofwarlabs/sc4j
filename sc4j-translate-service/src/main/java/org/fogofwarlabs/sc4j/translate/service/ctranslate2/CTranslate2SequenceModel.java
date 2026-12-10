@@ -19,8 +19,7 @@ import java.nio.file.Path;
  * weights. Decoding is greedy; a batch is split into parts of at most {@link #MAXIMUM_BATCH_SIZE} sequences, which CTranslate2 groups by
  * length.
  * <p>
- * The model runs as one replica with {@code min(4, max(1, processors / 4))} threads, so that the translation leaves most processors to the
- * game.
+ * The model runs as one replica with {@code min(4, max(1, processors / 4))} threads.
  */
 public final class CTranslate2SequenceModel implements SequenceModel {
     /**
@@ -35,7 +34,7 @@ public final class CTranslate2SequenceModel implements SequenceModel {
     private static final int GREEDY_BEAM_SIZE = 1;
 
     /**
-     * Loads a converted model.
+     * Creates a {@link CTranslate2SequenceModel} instance from a converted model.
      *
      * @param folder the folder of the converted model
      * @return the created {@link CTranslate2SequenceModel} instance, which the caller closes
@@ -125,6 +124,7 @@ public final class CTranslate2SequenceModel implements SequenceModel {
 
         return outputs;
     }
+
 
     /**
      * Releases the native resources.

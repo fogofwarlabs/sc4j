@@ -132,6 +132,7 @@ public final class LanNetwork implements GameNetwork<InetSocketAddress> {
     public void poll() {
     }
 
+
     /**
      * Closes the network: its ports and its socket. A socket that cannot be closed is logged and ignored; calling it again does nothing.
      */

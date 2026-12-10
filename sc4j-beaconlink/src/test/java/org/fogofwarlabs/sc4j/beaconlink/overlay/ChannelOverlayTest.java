@@ -37,8 +37,8 @@ import java.util.List;
  * Tests the overlay over participant channels on 127.0.0.1 behind emulated NATs: datagrams go by participant and port, a datagram of a port
  * nobody opened or to a participant not added is dropped, a removed participant's channel closes, a kept participant whose channel was lost
  * gets a new channel while a removed or released one does not, a kept participant whose channel closed before it opened (a failed reopen, an
- * ended program) is lost and unreachable until a channel to it opens, and a game over the overlay plays on after a lost channel and no longer
- * keeps a participant once it reported its departure.
+ * ended program) is lost and unreachable until a channel to it opens, and a game over the overlay plays on after a lost channel and releases
+ * a participant once it reported its departure.
  */
 final class ChannelOverlayTest {
     private static final @NotNull ParticipantIdentity IDENTITY = ClientScenario.createParticipant("1.0.0");
@@ -60,7 +60,7 @@ final class ChannelOverlayTest {
     private static final int TURNS_PLAYED_ON = 10;
     private static final @NotNull DepartureReason LEAVE_REASON = DepartureReason.of(3);
     /**
-     * The timing of the game's transport: its drop time lies far beyond the outage, so only the overlay's new channels keep the game going.
+     * The timing of the game's transport: its drop time lies far beyond the outage; only the overlay's new channels keep the game going.
      */
     private static final @NotNull TransportTimeouts PATIENT_TIMEOUTS = new TransportTimeouts(
             TransportTimeouts.DEFAULT_RESEND_MILLIS, new WaitingTimes(WaitingTimes.STANDARD_OVERDUE_MILLIS, 0L, 10 * RECONNECT_MILLIS)
@@ -91,6 +91,7 @@ final class ChannelOverlayTest {
 
         private void leave() {
             this.left = true;
+
             this.transport.leave(LEAVE_REASON);
         }
 
@@ -215,6 +216,7 @@ final class ChannelOverlayTest {
         this.scenario.advanceUntil(() -> channel.getState() == ChannelState.CLOSED, OUTAGE_MILLIS, CHANNEL_STEP_MILLIS,
                                    "the channel through the cut NAT is lost");
         nat.setLossRate(NONE_LOST);
+
         Assertions.assertEquals(ChannelFailure.CONNECTION_LOST, channel.getFailure());
     }
 
@@ -260,13 +262,16 @@ final class ChannelOverlayTest {
         ParticipantChannel secondChannel = second.getOverlay().getChannel(first.getParticipant());
 
         Assertions.assertNotNull(secondChannel);
+
         first.getOverlay().removeParticipant(second.getParticipant());
         this.scenario.advanceUntil(() -> secondChannel.getState() == ChannelState.CLOSED, CONNECT_MILLIS, CHANNEL_STEP_MILLIS,
                                    "the removed participant's channel closes");
+
         Assertions.assertEquals(ChannelFailure.CLOSED_BY_PEER, secondChannel.getFailure());
         Assertions.assertNull(first.getOverlay().getChannel(second.getParticipant()));
 
         firstPort.close();
+
         Assertions.assertThrows(IOException.class, () -> sendText(firstPort, second.getParticipant(), "closed"));
         Assertions.assertDoesNotThrow(() -> first.getOverlay().openPort(TEST_PORT).close(), "a closed port opens again");
     }
@@ -280,13 +285,16 @@ final class ChannelOverlayTest {
         ParticipantChannel lost = cut.getOverlay().keepParticipant(other.getParticipant());
 
         other.getOverlay().keepParticipant(cut.getParticipant());
+
         Assertions.assertSame(lost, cut.getOverlay().keepParticipant(other.getParticipant()), "keeping again changes nothing");
+
         this.scenario.advanceUntil(() -> isOpen(cut, other) && isOpen(other, cut), CONNECT_MILLIS, CHANNEL_STEP_MILLIS,
                                    "the kept participants' channels open");
 
         this.cutUntilLost(cutNat, lost);
         this.scenario.advanceUntil(() -> isOpen(cut, other) && isOpen(other, cut), RECONNECT_MILLIS, CHANNEL_STEP_MILLIS,
                                    "the kept participants get new channels");
+
         Assertions.assertNotSame(lost, requireChannel(cut, other));
 
         ParticipantChannel closedByPeer = requireChannel(other, cut);
@@ -295,6 +303,7 @@ final class ChannelOverlayTest {
         this.scenario.advanceUntil(() -> closedByPeer.getState() == ChannelState.CLOSED, CONNECT_MILLIS, CHANNEL_STEP_MILLIS,
                                    "the removed participant's channel closes");
         this.scenario.advance(REOPEN_WAIT_MILLIS);
+
         Assertions.assertNull(cut.getOverlay().getChannel(other.getParticipant()), "a removed participant gets no new channel");
         Assertions.assertNotSame(closedByPeer, requireChannel(other, cut), "the side that still keeps the participant opens a new channel");
 
@@ -304,6 +313,7 @@ final class ChannelOverlayTest {
         this.scenario.advanceUntil(() -> released.getState() == ChannelState.CLOSED, RECONNECT_MILLIS, CHANNEL_STEP_MILLIS,
                                    "the channel nobody answers fails");
         this.scenario.advance(REOPEN_WAIT_MILLIS);
+
         Assertions.assertSame(released, other.getOverlay().getChannel(cut.getParticipant()), "a released participant gets no new channel");
     }
 
@@ -413,6 +423,7 @@ final class ChannelOverlayTest {
 
         this.scenario.advanceUntil(() -> machines.stream().allMatch(machine -> machine.receivedSteps >= playedOn), RECONNECT_MILLIS,
                                    CHANNEL_STEP_MILLIS, "the game plays on over new channels");
+
         Assertions.assertNotSame(lost, requireChannel(cut, other));
 
         for (Machine machine : machines) {
@@ -429,6 +440,7 @@ final class ChannelOverlayTest {
         this.scenario.advanceUntil(() -> departed.getState() == ChannelState.CLOSED, CONNECT_MILLIS, CHANNEL_STEP_MILLIS,
                                    "the departed participant's channel closes");
         this.scenario.advance(REOPEN_WAIT_MILLIS);
+
         Assertions.assertSame(departed, cut.getOverlay().getChannel(other.getParticipant()), "a departed participant gets no new channel");
         Assertions.assertNotNull(otherMachine.transport.getLocalDeparture(), "the machine that left reports its leave");
     }

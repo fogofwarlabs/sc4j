@@ -27,7 +27,7 @@ final class LinkRoomDirectoryTest {
     private static final long CONNECT_MILLIS = 30_000L;
 
     /**
-     * Admits every joiner and closes the host's overlay first, so that the overlay cannot take the admitted joiner; records the failures.
+     * Admits every joiner after closing the host's overlay, which then cannot take the joiner, and records the failures.
      */
     private static final class ClosingAdmission implements LinkAdmission {
         private final @NotNull BeaconLinkClient host;

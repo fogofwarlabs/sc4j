@@ -30,7 +30,7 @@ import java.util.*;
  * <p>
  * The home nodes take part in the topics for the client: they publish its records ({@code PUBLISH_RECORD}), push it every new record of a
  * subscribed topic ({@code GOSSIP}) and the IDs of the last records every round ({@code IHAVE}), which the client asks for when it missed
- * them ({@code IWANT}). So a client behind a NAT needs no link to another player's client: the mesh of a topic runs between reachable peers.
+ * them ({@code IWANT}). A client needs no link to another player's client; the mesh of a topic runs between reachable peers.
  * Every record the client takes is checked first: its topic, its kind, its expiry, its author's signature and stamp; a record seen before is
  * dropped by its ID. A chat line goes to every home node; lines over the chat rate wait in a short queue.
  * <p>
@@ -318,6 +318,8 @@ final class ClientCommunity implements CommunitySession {
     }
 
     /**
+     * Checks whether the account ignores a player.
+     *
      * @param player the player
      * @return {@code true} if the account ignores the player, {@code false} otherwise
      */
@@ -754,6 +756,9 @@ final class ClientCommunity implements CommunitySession {
     /**
      * Takes a sign-out of a player whose topic the session follows: the newest one of the player drops the presences of the connections it
      * ends from every topic.
+     *
+     * @param record    the sign-out
+     * @param nowMillis the protocol clock time
      */
     private void takeSignOut(@NotNull SignOutRecord record, long nowMillis) {
         if (!this.signOuts.take(record)) {
@@ -890,7 +895,7 @@ final class ClientCommunity implements CommunitySession {
     }
 
     /**
-     * Sends a presence that expires at once in every topic, so that the others see the player leave; the session closes.
+     * Sends a presence that expires at once in every topic and forgets the topics, channels, queued lines and whispers; the session closes.
      */
     void close() {
         for (CommunityTopic topic : this.topics.values()) {

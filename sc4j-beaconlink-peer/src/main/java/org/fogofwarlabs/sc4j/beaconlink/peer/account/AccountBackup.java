@@ -34,7 +34,7 @@ import java.util.Map;
  * File layout (big-endian): the magic {@code BLKA}, the version {@value #VERSION}, the flags (bit 0: protected by a password). A protected
  * backup follows with the salt (16 bytes), the PBKDF2-HMAC-SHA256 iteration count (4) and the AES-GCM nonce (12); the rest is the body
  * encrypted with AES-256-GCM under the key PBKDF2 derives from the password, its 16-byte tag at the end and the header bytes as associated
- * data, so that a wrong password or a changed byte is detected. The body: the name (length byte, UTF-8), the stamp difficulty (one byte),
+ * data; a wrong password or a changed byte fails the tag check. The body: the name (length byte, UTF-8), the stamp difficulty (one byte),
  * the stamp nonce (eight bytes), the key file (two-byte length, the bytes of {@link IdentityKeyFileUtils}), the number of other files (one
  * byte) and per file its name (length byte, ASCII) and its bytes (four-byte length, at most 16 KiB). A backup whose stamp does not bind its
  * name to its key is no account backup.
@@ -59,6 +59,7 @@ public final class AccountBackup {
      */
     private static final int HEADER_LENGTH = MAGIC.length + 2;
     private static final int PASSWORD_FLAG = 0x01;
+
     private static final int SALT_LENGTH = 16;
     private static final int NONCE_LENGTH = 12;
     private static final int TAG_BITS = 128;
@@ -66,10 +67,11 @@ public final class AccountBackup {
     private static final int ITERATIONS = 600_000;
     private static final int MINIMUM_ITERATIONS = 100_000;
     private static final int MAXIMUM_ITERATIONS = 10_000_000;
-    private static final int MAXIMUM_FILE_LENGTH = 16_384;
     private static final @NotNull String KEY_DERIVATION = "PBKDF2WithHmacSHA256";
     private static final @NotNull String CIPHER = "AES/GCM/NoPadding";
     private static final @NotNull String CIPHER_KEY = "AES";
+
+    private static final int MAXIMUM_FILE_LENGTH = 16_384;
     /**
      * The account files a backup carries besides the key file, the only names it accepts.
      */

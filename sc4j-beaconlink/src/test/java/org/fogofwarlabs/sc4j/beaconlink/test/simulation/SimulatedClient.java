@@ -18,8 +18,8 @@ import java.util.Deque;
 /**
  * Runs one Beacon.Link client on a host of a {@link SimulatedNetwork}: the client's datagram endpoint queues the datagrams that passed the
  * host's NAT and sends through the network, and the network polls the client every tick until it is closed. With prompt polling the client
- * is polled at once for every received datagram as well, as a runtime that polls every frame takes a datagram within a frame, so that the
- * round trip times it measures are not stretched to the next tick.
+ * is also polled at once for every received datagram, as a runtime that polls every frame; its measured round trip times are then not
+ * stretched to the next tick.
  */
 public final class SimulatedClient implements SimulatedNetwork.Endpoint, DatagramEndpoint {
     /**
@@ -205,6 +205,7 @@ public final class SimulatedClient implements SimulatedNetwork.Endpoint, Datagra
     @Override
     public void close() {
         this.closed = true;
+
         this.received.clear();
     }
 }

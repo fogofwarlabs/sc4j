@@ -33,15 +33,14 @@ import java.util.List;
 import java.util.SplittableRandom;
 
 /**
- * Tests the penalties and the author rates of the topic layer on one peer driven by hand: penalties of an unproved source graylist only its
- * key at that address, a mesh neighbour is graylisted with its key and address, forged records do not spend their author's rate, a backlog
- * passes without penalties, and the mesh keeps members of the peer's own choice when strangers graft it first.
+ * Tests the penalties, author rates and mesh choice of {@link TopicSwarms} on one peer driven by hand.
  */
 final class TopicSwarmsTest {
     private static final long RANDOM_SEED = 20261110L;
     private static final int PROOF_DIFFICULTY = 4;
     private static final int STAMP_DIFFICULTY = 4;
     private static final int PORT = 7455;
+
     private static final int PENALTY_DATAGRAMS = 40;
     private static final int FORGED_LINES = 3;
     private static final int OVER_RATE_LINES = 3;
@@ -49,11 +48,12 @@ final class TopicSwarmsTest {
     private static final long BACKLOG_START_MILLIS = 200_000L;
     private static final long ROUND_MILLIS = 5_000L;
     private static final int LONELY_ROUNDS = 7;
+
     private static final @NotNull TopicKey CHANNEL = TopicKey.ofChannel("General");
     private static final @NotNull String NAME = "Author";
 
     /**
-     * A remote peer: its key, card, address and encoder; it sends messages to the tested peer from its address or from another one.
+     * A remote peer that sends messages to the tested peer from its own or another address.
      */
     private final class Remote {
         private final @NotNull IdentityKeyPair keyPair;
@@ -75,6 +75,7 @@ final class TopicSwarmsTest {
         private @NotNull IdentityKey getKey() {
             return this.keyPair.getPublicKey();
         }
+
 
         private @Nullable DropReason send(@NotNull Message message) {
             return this.send(message, this.address);
@@ -101,6 +102,7 @@ final class TopicSwarmsTest {
 
                 if (bytes + length > GossipMessage.MAXIMUM_RECORD_BYTES) {
                     Assertions.assertNull(this.send(new GossipMessage(CHANNEL, batch)));
+
                     batch = new ArrayList<>();
                     bytes = 0;
                 }
@@ -205,16 +207,13 @@ final class TopicSwarmsTest {
         };
         PeerRouting routing = new PeerRouting(configuration, encoder, PeerId.solveProof(own.getPublicKey(), PROOF_DIFFICULTY),
                                               new CoordinateEstimator(this.random.split()), () -> true, sink, this.random.split(), "test",
-                                              reason -> {
-                                              });
+                                              reason -> {});
 
         this.addressTokens = new AddressTokens(secret);
         this.graylist      = new Graylist(configuration.getRateLimiterCapacity(), configuration.getPenaltyLimit(),
                                           configuration.getPenaltyMemoryMillis(), configuration.getGraylistMillis());
         this.topics        = new TopicSwarms(configuration, encoder, this.clock, routing, this.addressTokens, this.graylist, sink,
-                                             this.random.split(), reason -> {
-        }, signOut -> {
-        });
+                                             this.random.split(), reason -> {}, signOut -> {});
 
         this.nextHost = 0;
     }
@@ -233,9 +232,10 @@ final class TopicSwarmsTest {
         return store;
     }
 
-    private long now() {
+    private long getNowMillis() {
         return this.clock.getEpochMillis();
     }
+
 
     @Test
     void penalties_of_a_spoofed_source_graylist_only_the_spoofing_key_at_that_address() {
@@ -248,9 +248,9 @@ final class TopicSwarmsTest {
             Assertions.assertEquals(DropReason.NOT_IN_TOPIC, attacker.send(new IHaveMessage(CHANNEL, List.of()), victim));
         }
 
-        Assertions.assertTrue(this.graylist.isListed(attacker.getKey(), victim, this.now()), "the key at the spoofed address is graylisted");
-        Assertions.assertFalse(this.graylist.isListed(victim, this.now()), "the spoofed address is not graylisted");
-        Assertions.assertFalse(this.graylist.isListed(attacker.getKey(), this.now()), "the key alone is not graylisted");
+        Assertions.assertTrue(this.graylist.isListed(attacker.getKey(), victim, this.getNowMillis()), "the key at the spoofed address is graylisted");
+        Assertions.assertFalse(this.graylist.isListed(victim, this.getNowMillis()), "the spoofed address is not graylisted");
+        Assertions.assertFalse(this.graylist.isListed(attacker.getKey(), this.getNowMillis()), "the key alone is not graylisted");
     }
 
     @Test
@@ -266,8 +266,8 @@ final class TopicSwarmsTest {
             Assertions.assertEquals(DropReason.NOT_IN_TOPIC, neighbour.send(new IHaveMessage(CHANNEL, List.of()), forwarder.address));
         }
 
-        Assertions.assertFalse(this.graylist.isListed(neighbour.getKey(), this.now()), "the neighbour's key is not graylisted");
-        Assertions.assertFalse(this.graylist.isListed(neighbour.getKey(), neighbour.address, this.now()));
+        Assertions.assertFalse(this.graylist.isListed(neighbour.getKey(), this.getNowMillis()), "the neighbour's key is not graylisted");
+        Assertions.assertFalse(this.graylist.isListed(neighbour.getKey(), neighbour.address, this.getNowMillis()));
         Assertions.assertNull(neighbour.send(new IHaveMessage(CHANNEL, List.of())), "the neighbour is still heard at its address");
     }
 
@@ -282,14 +282,14 @@ final class TopicSwarmsTest {
 
         Assertions.assertEquals(ResultStatus.ACCEPTED, neighbour.graft(CHANNEL));
 
-        for (ChatLineRecord line : signLines(author, stamp, PENALTY_DATAGRAMS / TopicSwarms.INVALID_RECORD_POINTS, this.now(), 1L)) {
+        for (ChatLineRecord line : signLines(author, stamp, PENALTY_DATAGRAMS / TopicSwarms.INVALID_RECORD_POINTS, this.getNowMillis(), 1L)) {
             forged.add(forge(line));
         }
 
         neighbour.gossip(forged);
 
-        Assertions.assertTrue(this.graylist.isListed(neighbour.getKey(), this.now()));
-        Assertions.assertTrue(this.graylist.isListed(neighbour.address, this.now()));
+        Assertions.assertTrue(this.graylist.isListed(neighbour.getKey(), this.getNowMillis()));
+        Assertions.assertTrue(this.graylist.isListed(neighbour.address, this.getNowMillis()));
     }
 
     @Test
@@ -300,7 +300,7 @@ final class TopicSwarmsTest {
         PlayerStamp stamp = PlayerStamp.solve(author.getPublicKey(), NAME, STAMP_DIFFICULTY);
         CommunityStore store = this.joinChannel();
         int burst = PeerConfiguration.createDefault().getChatBurst();
-        List<ChatLineRecord> genuine = signLines(author, stamp, burst + FORGED_LINES, this.now(), 1L);
+        List<ChatLineRecord> genuine = signLines(author, stamp, burst + FORGED_LINES, this.getNowMillis(), 1L);
         List<TopicRecord> forged = new ArrayList<>();
 
         Assertions.assertEquals(ResultStatus.ACCEPTED, forger.graft(CHANNEL));
@@ -328,17 +328,17 @@ final class TopicSwarmsTest {
 
         Assertions.assertEquals(ResultStatus.ACCEPTED, neighbour.graft(CHANNEL));
 
-        List<ChatLineRecord> history = signLines(author, stamp, backlog, this.now() - BACKLOG_START_MILLIS, BACKLOG_STEP_MILLIS);
+        List<ChatLineRecord> history = signLines(author, stamp, backlog, this.getNowMillis() - BACKLOG_START_MILLIS, BACKLOG_STEP_MILLIS);
 
         neighbour.gossip(history);
 
         Assertions.assertEquals(backlog, store.getLines().size(), "the whole backlog of one author passes");
-        Assertions.assertFalse(this.graylist.isListed(neighbour.getKey(), neighbour.address, this.now()), "the neighbour is not penalized");
+        Assertions.assertFalse(this.graylist.isListed(neighbour.getKey(), neighbour.address, this.getNowMillis()), "the neighbour is not penalized");
 
         List<ChatLineRecord> live = new ArrayList<>();
 
         for (int line = 0; line < burst + OVER_RATE_LINES; line++) {
-            live.add(ChatLineRecord.sign(author, stamp, CHANNEL, backlog + line, this.now(), false, "new " + line));
+            live.add(ChatLineRecord.sign(author, stamp, CHANNEL, backlog + line, this.getNowMillis(), false, "new " + line));
         }
 
         neighbour.gossip(live);
@@ -366,16 +366,17 @@ final class TopicSwarmsTest {
 
         Assertions.assertTrue(grafters.size() < maximum, "grafts of others leave room for the peer's own: " + grafters.size());
 
-        // A member announces itself here; the swarm takes it in when it joins again and grafts it, although the mesh holds the others.
+        // The swarm grafts an announced member although the mesh holds the others.
         Remote chosen = new Remote();
-        byte[] token = this.addressTokens.create(chosen.address, chosen.getKey(), this.now());
+        byte[] token = this.addressTokens.create(chosen.address, chosen.getKey(), this.getNowMillis());
 
         Assertions.assertNull(chosen.send(new AnnounceMessage(CHANNEL, chosen.card, token)));
+
         this.sent.clear();
 
         for (int round = 0; round < LONELY_ROUNDS; round++) {
             this.clock.advance(ROUND_MILLIS);
-            this.topics.runRound(this.now());
+            this.topics.runRound(this.getNowMillis());
 
             for (Remote grafter : grafters) {
                 Assertions.assertNull(grafter.send(new IHaveMessage(CHANNEL, List.of())), "a neighbour stays");

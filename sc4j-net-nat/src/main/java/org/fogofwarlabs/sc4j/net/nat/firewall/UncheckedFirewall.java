@@ -10,7 +10,7 @@ import java.util.List;
  */
 final class UncheckedFirewall implements InboundFirewall {
     /**
-     * Reads what the firewall does with inbound UDP connections to a program on the active network profiles. Blocks while the rules are read.
+     * Reads what the firewall does with inbound UDP connections to a program on the active network profiles.
      *
      * @param program the program's executable, an absolute path
      * @return {@link FirewallState#NOT_NEEDED}
@@ -21,10 +21,10 @@ final class UncheckedFirewall implements InboundFirewall {
     }
 
     /**
-     * Asks the user to allow inbound connections to programs; nothing is asked here.
+     * Asks the user to allow inbound connections to programs. Asks nothing on this operating system.
      *
      * @param programs the programs' executables, absolute paths
-     * @return {@code false}: no request is needed
+     * @return {@code false}, as no request is needed
      */
     @Override
     public boolean requestAllow(@NotNull List<@NotNull Path> programs) {

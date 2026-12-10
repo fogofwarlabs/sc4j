@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
+import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -27,8 +28,9 @@ final class FastTextLanguageIdentifierTest {
     void predict_should_match_the_reference_labels_and_probabilities() throws IOException {
         List<Map<?, ?>> cases = TranslationTestResources.readFixture(TranslationTestResources.FASTTEXT_FIXTURE);
 
-        try (FastTextLanguageIdentifier identifier = FastTextLanguageIdentifier.open(TranslationTestResources.requirePresetFolder(NllbPreset.DISTILLED_600M.getId())
-                                                                                                             .resolve(NllbPreset.IDENTIFIER_FILE))) {
+        Path file = TranslationTestResources.requirePresetFolder(NllbPreset.DISTILLED_600M.getId()).resolve(NllbPreset.IDENTIFIER_FILE);
+
+        try (FastTextLanguageIdentifier identifier = FastTextLanguageIdentifier.open(file)) {
             for (Map<?, ?> fixture : cases) {
                 String text = (String) fixture.get("text");
                 List<?> labels = (List<?>) fixture.get("labels");

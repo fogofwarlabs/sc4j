@@ -12,9 +12,9 @@ import java.util.Arrays;
 
 /**
  * Maps a UDP port with the Port Control Protocol, version 2 (RFC 6887), at one router: an {@code ANNOUNCE} request checks that the router
- * speaks it, a {@code MAP} request with a random nonce maps, the same request with the mapping's external port renews and one with lifetime {@code 0}
- * deletes. An answer is told from a NAT-PMP answer by its first byte, the version: a server that answers version {@code 0}, or reports
- * {@code UNSUPP_VERSION} with another version than {@code 2}, gives no PCP mapping.
+ * speaks it, a {@code MAP} request with a random nonce maps, the same request with the mapping's external port renews and one with lifetime
+ * {@code 0} deletes. An answer is told from a NAT-PMP answer by its first byte, the version: a server that answers version {@code 0}, or
+ * reports {@code UNSUPP_VERSION} with another version than {@code 2}, gives no PCP mapping.
  */
 final class PcpClient implements MappingClient {
     private static final @NotNull Logger LOGGER = Logger.of(PcpClient.class);
@@ -46,6 +46,9 @@ final class PcpClient implements MappingClient {
 
     /**
      * Writes an IPv4 address in the IPv4-mapped IPv6 form PCP uses ({@code ::ffff:a.b.c.d}).
+     *
+     * @param buffer  the buffer to write to
+     * @param address the IPv4 address
      */
     private static void putAddress(@NotNull ByteBuffer buffer, @NotNull InetAddress address) {
         byte[] mapped = new byte[ADDRESS_LENGTH];

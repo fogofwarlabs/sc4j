@@ -17,10 +17,9 @@ import java.util.Objects;
 
 /**
  * Holds what a player's presence tells: the display name, the mod the player runs (its id, its version and a short digest of the whole mod
- * identity, so that others see whether they can play together), the status and the away text, the channel the player chats in, the X25519
- * key that whispers to the player are sealed with, the peers the player is registered at, through which whispers reach it, and the player's
- * settled network coordinate when it has one, from which the others estimate their round trip time to the player. One content is signed
- * into a presence record of every topic the player takes part in ({@link PresenceRecord}).
+ * identity), the status and the away text, the channel the player chats in, the X25519 key whispers to the player are sealed with, the peers
+ * the player is registered at and the player's settled network coordinate, if any. One content is signed into a presence record of every
+ * topic the player takes part in ({@link PresenceRecord}).
  * <p>
  * On the wire: the display name (at most {@value #MAXIMUM_NAME_LENGTH} UTF-8 bytes), the mod id (at most {@value #MAXIMUM_MOD_ID_LENGTH}),
  * the mod version (at most {@value #MAXIMUM_VERSION_LENGTH}), the identity digest ({@value #IDENTITY_DIGEST_LENGTH} bytes), the status

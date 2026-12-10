@@ -7,10 +7,10 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Describes a room for the clients that list it: the mod fingerprint, the room and map names, the player counts,
- * whether the room is private and whether its game started, and the mod's own data about the room. A private room carries its join key: the
- * X25519 public key with which a joiner proves the room's password to the host without sending it. Nodes store and forward it inside a signed
- * {@link RoomAdvertisement} and never interpret it.
+ * Describes a room for the clients that list it: the mod fingerprint, the room and map names, the player counts, whether the room is private
+ * and whether its game started, and the mod's own data about the room. A private room carries its join key: the X25519 public key with which
+ * a joiner proves the room's password to the host without sending it. Nodes store and forward it inside a signed {@link RoomAdvertisement}
+ * and never interpret it.
  * <p>
  * On the wire: the fingerprint, the room name and the map name (UTF-8, at most {@value #MAXIMUM_NAME_LENGTH} bytes each, the room name not
  * empty), the players and the capacity (one byte each, players at most the capacity, capacity at least {@code 1}), the flags (one byte: bit 0

@@ -9,7 +9,7 @@ import java.util.*;
 
 /**
  * Holds the channels a {@link ChannelChat} is in, in the order it entered them, the current one among them, and the tagged names of each
- * channel's members by player, from which the join and departure notices are told.
+ * channel's members by player for the join and leave notices.
  */
 final class ChatChannels {
     private @Nullable ChatChannel current;

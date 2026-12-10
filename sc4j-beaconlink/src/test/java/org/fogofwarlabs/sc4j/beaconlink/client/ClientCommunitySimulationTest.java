@@ -25,19 +25,23 @@ import java.util.Map;
  */
 final class ClientCommunitySimulationTest {
     private static final @NotNull Logger LOGGER = Logger.of(ClientCommunitySimulationTest.class);
+
     private static final long RANDOM_SEED = 20261112L;
     private static final double LOSS_RATE = 0.10;
     private static final int PEER_COUNT = 40;
     private static final int MEMBER_COUNT = 64;
     private static final int NODES_PER_CLIENT = 2;
     private static final int LINES_PER_MEMBER = 2;
+
     private static final long JOIN_INTERVAL_MILLIS = 100L;
     private static final long JOIN_MILLIS = 90_000L;
     private static final long SPEAK_SPREAD_MILLIS = 30_000L;
     private static final long SETTLE_MILLIS = 30_000L;
     private static final long STEP_MILLIS = 500L;
+
     private static final double REQUIRED_RATIO = 0.995;
     private static final long NANOS_PER_MILLI = 1_000_000L;
+
     private static final @NotNull String CHANNEL = "Lobby";
     private static final @Nullable NatType @NotNull [] NAT_MIX = {null, NatType.PORT_RESTRICTED, NatType.ADDRESS_RESTRICTED, NatType.SYMMETRIC};
 

@@ -198,6 +198,7 @@ public final class InMemoryDatagramNetwork {
             }
         }
 
+
         /**
          * Closes the endpoint; it receives and sends nothing afterwards, and datagrams to it are lost.
          */

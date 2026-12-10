@@ -38,14 +38,17 @@ public final class AccountStore {
     public static final @NotNull String FOLDER = "accounts";
 
     private static final @NotNull Logger LOGGER = Logger.of(AccountStore.class);
+
     private static final long FORMAT = 1L;
     private static final @NotNull String FORMAT_FIELD = "format";
     private static final @NotNull String NAME_FIELD = "name";
     private static final @NotNull String DIFFICULTY_FIELD = "difficulty";
     private static final @NotNull String STAMP_FIELD = "stamp";
     private static final @NotNull String LAST_USED_FIELD = "lastUsed";
+
     private static final long MAXIMUM_ACCOUNT_FILE_LENGTH = 4096L;
     private static final long MAXIMUM_DIFFICULTY = 256L;
+
     /**
      * Orders a listing: the most recently used account first, then by name.
      */
@@ -64,9 +67,8 @@ public final class AccountStore {
     }
 
     /**
-     * Reads the account of an account folder, wherever the folder lies: a game started with an account folder reads it so. A folder holds no
-     * readable account if its key or account file is missing or broken, it is not named by the id of its key, or its stamp does not bind the
-     * name to the key.
+     * Reads the account of an account folder, wherever the folder lies. A folder holds no readable account if its key or account file is
+     * missing or broken, it is not named by the id of its key, or its stamp does not bind the name to the key.
      *
      * @param folder the account folder, named by the account's id
      * @return the account
@@ -229,7 +231,7 @@ public final class AccountStore {
     }
 
     /**
-     * Records the use of an account, so that a listing shows it first.
+     * Records the use of an account; a listing shows the most recently used account first.
      *
      * @param account   the account
      * @param nowMillis the current time
@@ -271,7 +273,7 @@ public final class AccountStore {
 
     /**
      * Deletes an account with all its files. Its tag and friends are gone unless a backup of it is kept. The account's lock file stays locked
-     * exclusively until its other files are deleted, so that no process starts using the account meanwhile.
+     * exclusively until its other files are deleted.
      *
      * @param account the account
      * @throws AccountException if a process uses the account ({@link AccountProblem#IN_USE})

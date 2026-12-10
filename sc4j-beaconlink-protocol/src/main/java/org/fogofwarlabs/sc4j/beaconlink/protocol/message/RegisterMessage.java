@@ -16,9 +16,9 @@ import org.jetbrains.annotations.Nullable;
  * registers the sender at its observed address.
  * <p>
  * The connection number tells the node which connection of the player's key registers: a client session keeps one number for all its
- * registrations, so that a registration of the same connection from a new address (a NAT that changed the client's port) moves it, while
- * another connection of the key is registered beside it, up to the node's limit per key ({@link ObservedAddressStatus#TOO_MANY_CONNECTIONS}
- * beyond it). The connection start is the epoch millisecond at which the client made the connection number.
+ * registrations. A registration of the same connection from a new address moves it; another connection of the key is registered beside it,
+ * up to the node's limit per key ({@link ObservedAddressStatus#TOO_MANY_CONNECTIONS} beyond it). The connection start is the epoch millisecond
+ * at which the client made the connection number.
  * <p>
  * The display name and the stamp nonce are the player's stamp ({@link #getStamp}): the node registers only a sender whose stamp binds the
  * name to its key ({@link ObservedAddressStatus#INVALID_NAME} otherwise).

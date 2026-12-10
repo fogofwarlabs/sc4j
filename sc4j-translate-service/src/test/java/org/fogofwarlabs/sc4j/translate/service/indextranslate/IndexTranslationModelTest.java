@@ -133,7 +133,7 @@ final class IndexTranslationModelTest {
     }
 
     @Test
-    void translate_should_use_the_default_genre_and_fall_back_to_the_plain_prompt_when_the_constrained_one_does_not_fit() throws Exception {
+    void translate_should_use_the_default_genre_and_fall_back_when_the_constrained_prompt_does_not_fit() throws Exception {
         TranslationContext context = new TranslationContext.Builder().setDescription("A note.").build();
         TranslationInput input = new TranslationInput("Hello", Locale.ENGLISH, Locale.JAPANESE, context);
         String constrained = translateOne(input, LARGE_SEQUENCE_SIZE);

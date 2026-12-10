@@ -9,7 +9,11 @@ import java.io.ByteArrayOutputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
 
 /**
  * Describes what a text is, for the translators that use it: the kind of text (free text such as {@code chat message} or
@@ -20,7 +24,6 @@ import java.util.*;
  * occurs in the text.
  */
 public final class TranslationContext {
-
     /**
      * Builds {@link TranslationContext} instances.
      */

@@ -33,19 +33,19 @@ import java.util.random.RandomGenerator;
  * of records (rooms, chat lines and presences apart; a sign-out counts as a presence) and the penalties that graylist a misbehaving peer
  * ({@link Graylist}).
  * <p>
- * A peer takes part in a topic while its owner or one of its clients uses it ({@link #useRooms}, {@link #publishRecord}, {@link #subscribe}),
- * and leaves it after the idle time unless it still holds an unexpired record published through it or a subscribed client; it takes part in
- * at most {@link PeerConfiguration#getMaximumSwarms()} topics. A room listing of a client waits up to
+ * A peer takes part in a topic while its owner or one of its clients uses it ({@link #useRooms}, {@link #publishRecord},
+ * {@link #subscribe}), and leaves it after the idle time unless it still holds an unexpired record published through it or a subscribed
+ * client; it takes part in at most {@link PeerConfiguration#getMaximumSwarms()} topics. A room listing of a client waits up to
  * {@link PeerConfiguration#getTopicListWaitMillis()} for a new topic's first joining ({@link #isReady}).
  * <p>
  * The answers to a sender that has not proved its address are never longer than its request: {@code GET_TOPIC} is padded to the longest
- * {@code TOPIC_PEERS}, and its address token is the proof that {@code ANNOUNCE} and {@code GRAFT} must repeat, so that nobody makes a peer
- * store or push records to another host's address. Records come only from mesh neighbours and from members that were asked for them.
+ * {@code TOPIC_PEERS}, and its address token is the proof that {@code ANNOUNCE} and {@code GRAFT} must repeat. Records come only from mesh
+ * neighbours and from members that were asked for them.
+ * <p>
  * Penalties: a record of another topic or of a kind that does not belong there, with an invalid signature or stamp, or a too long lifetime
  * counts {@value #INVALID_RECORD_POINTS} points, a record over its author's rate {@value #AUTHOR_RATE_POINTS}, an expired record and a topic
- * message from a peer outside the topic {@value #MINOR_POINTS}. The signature of a record is checked before its author's rate, so that a
- * forged record cannot spend an author's rate, and a chat line of a backlog is charged to its author's history allowance, so that a peer that
- * joins a channel gets the backlog without penalties to its neighbours. At the limit the pair of the peer's key and source address is
+ * message from a peer outside the topic {@value #MINOR_POINTS}. The signature of a record is checked before its author's rate, and a chat
+ * line of a backlog is charged to its author's history allowance. At the limit the pair of the peer's key and source address is
  * graylisted; if the address is proved for the key, the key and the address are graylisted and the peer leaves every mesh and every member
  * list ({@link Graylist}).
  */
@@ -64,6 +64,7 @@ public final class TopicSwarms {
     static final int MINOR_POINTS = 1;
 
     private static final @NotNull Logger LOGGER = Logger.of(TopicSwarms.class);
+
     private static final long REQUEST_NUMBER_MASK = 0xffffffffL;
     private static final long ADVANCE_MILLIS = 100L;
     private static final long MILLIS_PER_SECOND = 1000L;
@@ -142,7 +143,7 @@ public final class TopicSwarms {
      * @param sink          the peer's socket
      * @param random        the source of request numbers and member choices
      * @param drops         the counter of dropped entries and records
-     * @param signOuts      the receiver of every sign-out a topic of the peer took in, so that the peer drops the signed-out registrations
+     * @param signOuts      the receiver of every sign-out a topic of the peer took in
      */
     public TopicSwarms(@NotNull PeerConfiguration configuration, @NotNull MessageEncoder encoder, @NotNull ProtocolClock clock,
                        @NotNull PeerRouting routing, @NotNull AddressTokens addressTokens, @NotNull Graylist graylist,
@@ -197,7 +198,7 @@ public final class TopicSwarms {
     }
 
     /**
-     * Checks whether the first joining of a topic is done, so that a room listing can be answered from it.
+     * Checks whether the first joining of a topic is done.
      *
      * @param topic     the topic
      * @param nowMillis the current time
@@ -488,6 +489,10 @@ public final class TopicSwarms {
 
     /**
      * Refuses a request whose token does not prove its source address: the answer goes out only if it is not longer than the request.
+     *
+     * @param envelope the request
+     * @param source   the observed source address
+     * @return {@code null} if the refusal was sent, {@link DropReason#UNPADDED} if it would be longer than the request
      */
     private @Nullable DropReason refuseUnvalidated(@NotNull Envelope envelope, @NotNull InetSocketAddress source) {
         byte[] answer = this.encoder.encodeReply(new ResultMessage(ResultStatus.INVALID, 0L), envelope.getRequestNumber());
@@ -618,7 +623,7 @@ public final class TopicSwarms {
     /**
      * Takes one record of an author from the author's rate of the record's kind. A chat line dated more than one chat burst window (the chat
      * burst at the chat rate) before now is history, a line of a backlog: it is taken from the author's history allowance (the chat backlog,
-     * refilled at the chat rate), so that a peer joining a channel gets the backlog while the burst of new lines stays the chat burst.
+     * refilled at the chat rate).
      *
      * @param record    the record, whose signature is valid
      * @param nowMillis the current time

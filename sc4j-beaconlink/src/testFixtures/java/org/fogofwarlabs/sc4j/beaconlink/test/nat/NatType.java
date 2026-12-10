@@ -41,7 +41,7 @@ public enum NatType {
     }
 
     /**
-     * @return {@code true} if every destination address and port gets its own mapping, {@code false} otherwise (one mapping serves every destination)
+     * @return {@code true} if every destination address and port gets its own mapping, {@code false} otherwise
      */
     public boolean isMappingPerDestination() {
         return this.mappingPerDestination;

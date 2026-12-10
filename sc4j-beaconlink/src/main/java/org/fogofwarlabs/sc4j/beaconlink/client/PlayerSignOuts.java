@@ -14,13 +14,11 @@ import java.util.Set;
 /**
  * Holds the sign-outs a client's community part knows: the one its own player signed to end the account's other connections, and the newest
  * one of every player it took in a player topic (its own or a friend's, its own sign-out included) with the connections that sign-out ended.
- * A presence of an ended connection stays dropped while the sign-out lives, a newer one too, such as the presence the ended connection sends
- * when it leaves; so neither the friends nor the account's kept connection wait for those presences to expire.
+ * A presence of an ended connection stays dropped while the sign-out lives, newer presences of that connection included.
  */
 final class PlayerSignOuts {
     /**
-     * The lifetime of a sign-out: shorter than the longest a node takes (300 s), longer than half a registration (a connection that missed
-     * the sign-out is refused at its next registration refresh).
+     * The lifetime of a sign-out: shorter than the longest lifetime a node takes (300 s), longer than half a registration.
      */
     private static final long SIGN_OUT_LIFETIME_MILLIS = 240_000L;
     private static final long MILLIS_PER_SECOND = 1000L;
@@ -46,6 +44,9 @@ final class PlayerSignOuts {
         /**
          * Checks whether the sign-out ends the connection of a presence of its player; a presence not newer than the sign-out marks its
          * connection ended.
+         *
+         * @param presence the presence
+         * @return {@code true} if the presence's connection is ended, {@code false} otherwise
          */
         private boolean ends(@NotNull PresenceRecord presence) {
             long connection = presence.getConnection();
@@ -128,7 +129,7 @@ final class PlayerSignOuts {
      * Takes a sign-out of a player whose topic the session follows, if it is the player's newest.
      *
      * @param record the sign-out
-     * @return {@code true} if the sign-out is the player's newest, so that the presences of the connections it ends are dropped, {@code false} otherwise
+     * @return {@code true} if the sign-out is the player's newest and replaces the known one, {@code false} otherwise
      */
     boolean take(@NotNull SignOutRecord record) {
         PlayerSignOut known = this.signOuts.get(record.getAuthor());

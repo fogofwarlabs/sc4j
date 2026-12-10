@@ -10,8 +10,7 @@ import org.jetbrains.annotations.Nullable;
  * Asks a peer for members of a topic (answered by {@link TopicPeersMessage}): a storing peer of the topic answers from the members that
  * announced themselves to it, a member also from its swarm (peer exchange). The answer carries an address token for the asker, which its
  * {@link AnnounceMessage} and {@link GraftMessage} to that peer must repeat. The request is padded to
- * {@link TopicPeersMessage#MAXIMUM_DATAGRAM_LENGTH}, so that the answer to an address that has not proved itself is never longer than the
- * request.
+ * {@link TopicPeersMessage#MAXIMUM_DATAGRAM_LENGTH}: the answer to an address that has not proved itself is never longer than the request.
  * <p>
  * Body: the topic key.
  */

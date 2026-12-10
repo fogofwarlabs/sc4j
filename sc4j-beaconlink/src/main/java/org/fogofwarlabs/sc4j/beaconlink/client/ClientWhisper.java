@@ -13,8 +13,7 @@ import java.util.*;
  * Holds one whisper a client sends: one sealed copy for each live connection of the target (each sealed for that connection's whisper key and
  * sent to that connection's home peers, from its presence) and the state of the requests to them. Every home peer of a copy gets the copy
  * until one answers that it delivered it, every one answered that it holds no registration of the connection, or the attempts are used up.
- * The whisper is delivered as soon as one copy is; the other copies are still sent until each has its outcome, so that every connection of
- * the target gets the whisper.
+ * The whisper is delivered as soon as one copy is; the other copies are still sent until each has its outcome.
  */
 final class ClientWhisper {
     /**

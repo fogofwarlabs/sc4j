@@ -11,7 +11,7 @@ public enum MappingProtocol {
      */
     PCP("PCP"),
     /**
-     * NAT Port Mapping Protocol (RFC 6886) on the gateway's UDP port 5351.
+     * The NAT Port Mapping Protocol (RFC 6886) on the gateway's UDP port 5351.
      */
     NAT_PMP("NAT-PMP"),
     /**

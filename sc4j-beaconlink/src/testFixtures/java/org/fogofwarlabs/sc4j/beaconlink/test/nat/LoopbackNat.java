@@ -228,6 +228,7 @@ public final class LoopbackNat implements Closeable {
             InetSocketAddress publicAddress = (InetSocketAddress) channel.getLocalAddress();
 
             mapping = new NatMapping(channel, publicAddress, inside, this.type.isMappingPerDestination() ? target : null, nowMillis);
+
             this.mappings.add(mapping);
             this.hosts.assign(publicAddress, this.name);
         }

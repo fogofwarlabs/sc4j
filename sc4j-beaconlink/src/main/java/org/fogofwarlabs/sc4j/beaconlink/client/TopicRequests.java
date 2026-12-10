@@ -14,8 +14,7 @@ import java.util.Map;
 /**
  * Keeps the topics of a client's community part at its home nodes: subscribes to every topic at every home node and renews the
  * subscriptions, publishes the connection's presence and its account's sign-out where a home node does not hold them, sends the chat lines,
- * and acts on the nodes' answers. A node that lost the client's registration takes a line again once it registered the client anew, so that
- * no line is lost.
+ * and acts on the nodes' answers. A node that lost the client's registration takes a line again once it registered the client anew.
  */
 final class TopicRequests implements RequestOwner {
     private static final @NotNull Logger LOGGER = Logger.of(TopicRequests.class);
@@ -174,7 +173,7 @@ final class TopicRequests implements RequestOwner {
             case LINE -> {
                 ChatLineRecord line = request.line;
 
-                // A node that lost the registration takes the line again once it registered the client anew, so that no line is lost.
+                // Holds the line until the node registered the client anew.
                 if (result.getStatus() == ResultStatus.NOT_REGISTERED && line != null) {
                     state.holdLine(line, request.registrationCount);
                 } else if (!accepted) {

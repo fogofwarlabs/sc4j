@@ -17,13 +17,11 @@ import java.util.stream.Collectors;
  * addresses its registered nodes observed.
  * <p>
  * Only public observed addresses ({@link PortMapper#isPublicAddress}) are compared: a node on the local network or the loopback address
- * observes the session without a NAT between them. A held mapping is {@link LinkConnectivity#OPEN} once a node observed a public address,
- * so that a mapping behind another NAT was checked and skipped first. Without a mapping, two or more public observed addresses settle it:
- * {@link LinkConnectivity#DIRECT} when they share one port, {@link LinkConnectivity#RESTRICTED} when their ports differ. Nothing settles
- * while the mapper still asks the router.
+ * observes the session without a NAT between them. A held mapping is {@link LinkConnectivity#OPEN} once a node observed a public address.
+ * Without a mapping, two or more public observed addresses settle it: {@link LinkConnectivity#DIRECT} when they share one port,
+ * {@link LinkConnectivity#RESTRICTED} when their ports differ. Nothing settles while the mapper still asks the router.
  * <p>
- * The check keeps its last settled value while too few addresses are known, and logs the first settled value and every change; a
- * {@link LinkConnectivity#DIRECT} line adds that inbound connections also need the firewall to allow them.
+ * The check keeps its last settled value while too few addresses are known, and logs the first settled value and every change.
  */
 final class ConnectivityCheck {
     private static final @NotNull Logger LOGGER = Logger.of(ConnectivityCheck.class);

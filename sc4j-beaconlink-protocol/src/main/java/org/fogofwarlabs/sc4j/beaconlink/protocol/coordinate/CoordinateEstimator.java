@@ -9,30 +9,24 @@ import java.util.LinkedHashMap;
 import java.util.random.RandomGenerator;
 
 /**
- * Estimates the network coordinate of the host it runs on with the Vivaldi algorithm (3 dimensions and a height): every round trip time the
- * host measures anyway, to a host whose {@link CoordinateReport} it holds, moves the own coordinate like a spring between the two points
- * would, by the difference of the measured and the estimated time.
+ * Estimates the network coordinate of the host it runs on with the Vivaldi algorithm (3 dimensions and a height): every round trip time
+ * measured to a host whose {@link CoordinateReport} it holds moves the own coordinate like a spring between the two points, by the difference
+ * of the measured and the estimated time.
  * <p>
- * The step is adaptive: a sample moves the coordinate by {@value #CORRECTION_FACTOR} times the share of the own error in the two errors, so a
- * host that trusts its coordinate little follows a settled host, and a settled host barely moves for a host that knows nothing. The error
- * follows the relative error of the samples as a moving average with the same weight. A point that would leave the bounds of the wire form is
- * held at them, the height stays at least {@value #MINIMUM_HEIGHT_MILLIS} milliseconds (so that it can grow), and a weak pull to the origin
- * keeps the coordinates of the network from drifting away together. Samples above {@value #MAXIMUM_ROUND_TRIP_MILLIS} milliseconds are
- * ignored.
+ * The step is adaptive: a sample moves the coordinate by {@value #CORRECTION_FACTOR} times the share of the own error in the two errors. The
+ * error follows the relative error of the samples as a moving average with the same weight. A point that would leave the bounds of the wire
+ * form is held at them, the height stays at least {@value #MINIMUM_HEIGHT_MILLIS} milliseconds, and a weak pull to the origin keeps the
+ * coordinates of the network from drifting away together. Samples above {@value #MAXIMUM_ROUND_TRIP_MILLIS} milliseconds are ignored.
  * <p>
- * A host talks to a few hosts (a client's nodes, a peer's seeds) far more often than to the others, and a coordinate that follows those few
- * fits them alone. So one remote host gives at most one sample every {@value #SAMPLE_INTERVAL_MILLIS} milliseconds (the last
- * {@value #MAXIMUM_REMOTES} remote hosts are remembered), and a coordinate is settled only after samples of
- * {@value #SETTLED_REMOTES} different hosts, enough to fix a point of three dimensions and a height, with an error of at most
+ * One remote host gives at most one sample every {@value #SAMPLE_INTERVAL_MILLIS} milliseconds (the last {@value #MAXIMUM_REMOTES} remote
+ * hosts are remembered), and a coordinate is settled only after samples of {@value #SETTLED_REMOTES} different hosts with an error of at most
  * {@value #SETTLED_ERROR}.
  * <p>
- * A remote host may lie about its coordinate and error within the bounds of the wire form, or delay its answers. A settled coordinate
- * therefore takes no sample whose measured and estimated times differ by more than the factor {@value #OUTLIER_FACTOR} (an outlier, which the
- * caller counts against the remote host). Of a run of outliers it takes every {@value #MAXIMUM_OUTLIER_RUN}th: when the host itself moved,
- * every sample is one, and the taken ones raise the error until the coordinate is no longer settled and follows the samples again.
+ * A settled coordinate takes no sample whose measured and estimated times differ by more than the factor {@value #OUTLIER_FACTOR} (an
+ * outlier, which the caller counts against the remote host). Of a run of outliers it takes every {@value #MAXIMUM_OUTLIER_RUN}th, which raises
+ * the error until the coordinate is no longer settled when the host itself moved.
  * <p>
- * One host has one estimator: a session and the peer that shares its socket feed the same one. It is not thread-safe; its owner uses it on
- * one thread.
+ * One host has one estimator: a session and the peer that shares its socket feed the same one. Not thread-safe.
  */
 public final class CoordinateEstimator {
     /**
@@ -72,7 +66,7 @@ public final class CoordinateEstimator {
      */
     public static final double OUTLIER_FACTOR = 4.0;
     /**
-     * The length of a run of outliers whose last sample a settled coordinate takes, since then the host itself may have moved.
+     * The length of a run of outliers whose last sample a settled coordinate takes.
      */
     public static final int MAXIMUM_OUTLIER_RUN = 8;
 

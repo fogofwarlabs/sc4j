@@ -5,7 +5,7 @@ import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Runs cleanup callbacks so that a failing callback is logged and the remaining ones still run.
+ * Runs cleanup callbacks, logging a failing callback and still running the remaining ones.
  * <p>
  * Callbacks are listed in the reverse order of acquisition:
  * {@snippet :
@@ -46,6 +46,7 @@ public final class IgnoreException {
             }
         }
     }
+
 
     private IgnoreException() {
     }

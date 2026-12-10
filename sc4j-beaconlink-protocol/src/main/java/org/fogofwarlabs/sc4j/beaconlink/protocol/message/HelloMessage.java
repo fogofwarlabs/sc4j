@@ -12,8 +12,8 @@ import org.jetbrains.annotations.Nullable;
  * the receiver's own hello proves the sender's address and key.
  * <p>
  * Body: the {@link PeerCard} (proof nonce, reachable flag), the capabilities (two bytes, a bit set: {@link #ROUTING_CAPABILITY},
- * {@link #TOPIC_CAPABILITY}; unknown bits are ignored, so later additions need no version change) and the peer software version (UTF-8, at
- * most {@value #MAXIMUM_SOFTWARE_LENGTH} bytes).
+ * {@link #TOPIC_CAPABILITY}; unknown bits are ignored) and the peer software version (UTF-8, at most {@value #MAXIMUM_SOFTWARE_LENGTH}
+ * bytes).
  */
 public final class HelloMessage extends Message {
     /**

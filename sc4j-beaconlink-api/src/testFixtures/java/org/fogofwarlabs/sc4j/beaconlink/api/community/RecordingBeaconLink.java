@@ -32,7 +32,7 @@ public final class RecordingBeaconLink implements BeaconLink {
     private static final @NotNull String ACCOUNT_ID = "5a5a5a5a5a5a5a5a";
 
     /**
-     * A node that registered the session.
+     * Holds a node that registered the session.
      */
     private static final class Node implements LinkNode {
         private final @Nullable InetSocketAddress observedAddress;
@@ -67,7 +67,7 @@ public final class RecordingBeaconLink implements BeaconLink {
     }
 
     /**
-     * A room search that finds the fixed rooms at once: those without a join refusal are this run's, the others another version's.
+     * Holds a room search that finds the fixed rooms at once: those without a join refusal are this run's, the others another version's.
      */
     private static final class FixedSearch implements LinkRoomSearch {
         private final @NotNull List<@NotNull FoundRoom<LinkParticipant>> rooms;
@@ -115,7 +115,7 @@ public final class RecordingBeaconLink implements BeaconLink {
     }
 
     /**
-     * A session registered at one node whose community part is the given one; its searches find the fixed rooms and it opens no channels.
+     * Holds a session registered at one node whose community part is the given one; its searches find the fixed rooms and it opens no channels.
      */
     private final class Session implements BeaconLinkSession {
         private final @NotNull CommunitySession community;

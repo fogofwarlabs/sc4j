@@ -3,11 +3,11 @@ package org.fogofwarlabs.sc4j.beaconlink.api;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Decides whether a participant whose join a published room accepted becomes a member of the room ({@link LinkRoomDirectory#poll}): the rules a
- * game keeps beyond the join check of the engine version, the session identity and the password, such as a member cap or data the game assigns
- * each member, for example its address in the game. An admitted participant joins the network's overlay; a refused participant's channel is
- * closed, which its join reports as {@link ChannelFailure#CLOSED_BY_PEER}, and so is the channel of an admitted participant the overlay cannot
- * take ({@link #onAdmissionFailed}).
+ * Decides whether a participant whose join a published room accepted becomes a member of the room ({@link LinkRoomDirectory#poll}): the
+ * rules a game keeps beyond the join check of the engine version, the session identity and the password, such as a member cap or data the
+ * game assigns each member, for example its address in the game. An admitted participant joins the network's overlay; a refused
+ * participant's channel is closed, which its join reports as {@link ChannelFailure#CLOSED_BY_PEER}, and so is the channel of an admitted
+ * participant the overlay cannot take ({@link #onAdmissionFailed}).
  */
 @FunctionalInterface
 public interface LinkAdmission {

@@ -23,16 +23,14 @@ import java.util.List;
  * A refresh from the registered address needs no token; when the node answers {@code TOKEN_REQUIRED} (its registration is gone, or the
  * client's address changed behind a NAT), the session repeats the registration with the token.
  * <p>
- * The registration names the session's connection and its start, so that the node holds it beside the other connections of the account; a
- * node that holds the most connections of the account refuses the session, which tries again after the retry time (another connection's
- * registration may have ended by then). A node that holds a sign-out of the account that ends this connection refuses it for good: the session
- * is signed out ({@link BeaconLinkClient#signOut}).
+ * The registration names the session's connection and its start; the node holds it beside the other connections of the account. A node
+ * that holds the most connections of the account refuses the session, which tries again after the retry time. A node that holds a sign-out
+ * of the account that ends this connection refuses it for good: the session is signed out ({@link BeaconLinkClient#signOut}).
  * <p>
- * A node of the install's list hands the client the nodes it reports; a node the client learned earlier does not, so that one node list
- * cannot lead to nodes no listed node vouched for. Every node is asked once after its first registration; a node of the install's list is
- * asked again while the client knows few nodes ({@link NodeSessions#needsMore}), {@value #NODE_LIST_INTERVAL_MILLIS} ms after its
- * last answer, the interval doubling every time, at most {@value #MAXIMUM_NODE_LISTS} times in a session, so that a session started when
- * its nodes knew few others learns the ones that join later.
+ * A node of the install's list hands the client the nodes it reports; a node the client learned earlier does not. Every node is asked once
+ * after its first registration; a node of the install's list is asked again while the client knows few nodes
+ * ({@link NodeSessions#needsMore}), {@value #NODE_LIST_INTERVAL_MILLIS} ms after its last answer, the interval doubling every time, at most
+ * {@value #MAXIMUM_NODE_LISTS} times in a session.
  */
 final class NodeSession implements LinkNode, RequestOwner {
     private static final @NotNull Logger LOGGER = Logger.of(NodeSession.class);

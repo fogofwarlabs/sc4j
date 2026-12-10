@@ -51,8 +51,8 @@ public final class TranslationRequest {
          */
         public @NotNull Builder addProtectedSpan(int start, int end) {
             if (end > this.text.length()) {
-                throw Exceptions.newIllegalArgumentException("The protected span {0} to {1} ends after the text of length {2}", start, end,
-                                                             this.text.length());
+                throw Exceptions.newIllegalArgumentException("The protected span {0} to {1} ends after the text of length {2}",
+                                                             start, end, this.text.length());
             }
 
             this.protectedSpans.add(new ProtectedSpan(start, end));
@@ -97,8 +97,8 @@ public final class TranslationRequest {
 
             for (int index = 1; index < spans.size(); index++) {
                 if (spans.get(index).getStart() < spans.get(index - 1).getEnd()) {
-                    throw Exceptions.newIllegalArgumentException("The protected spans starting at {0} and {1} overlap", spans.get(index - 1).getStart(),
-                                                                 spans.get(index).getStart());
+                    throw Exceptions.newIllegalArgumentException("The protected spans starting at {0} and {1} overlap",
+                                                                 spans.get(index - 1).getStart(), spans.get(index).getStart());
                 }
             }
 

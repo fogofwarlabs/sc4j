@@ -50,7 +50,8 @@ final class TranslationContextTest {
             Assertions.assertNotEquals(base.getId(), context.getId(), context.getTextKind() + context.getDescription() + context.getGlossary());
         }
 
-        Assertions.assertNotEquals(changed.get(4).getId(), new TranslationContext.Builder().setTextKind("chat ").setDescription("message").build().getId());
+        Assertions.assertNotEquals(changed.get(4).getId(),
+                                   new TranslationContext.Builder().setTextKind("chat ").setDescription("message").build().getId());
     }
 
     @Test

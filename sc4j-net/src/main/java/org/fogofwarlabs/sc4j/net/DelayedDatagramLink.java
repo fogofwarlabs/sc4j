@@ -149,6 +149,7 @@ public final class DelayedDatagramLink<A> implements DatagramLink<A> {
         }
     }
 
+
     /**
      * Closes the wrapped link; the held datagrams are lost.
      *

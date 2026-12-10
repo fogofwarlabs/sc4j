@@ -214,7 +214,7 @@ public final class RecordingCommunitySession implements CommunitySession {
     }
 
     /**
-     * Creates a {@link PlayerPresence} instance; the one place the recording session constructs presences.
+     * Creates a {@link PlayerPresence} instance of one device.
      *
      * @param player           the player
      * @param name             the player's name
@@ -457,7 +457,7 @@ public final class RecordingCommunitySession implements CommunitySession {
     }
 
     /**
-     * Ignores a player: its lines and whispers are no longer handed out, and mods hide its rooms. The recorded session keeps the list in
+     * Ignores a player: its lines and whispers are not handed out, and mods hide its rooms. The recorded session keeps the list in
      * memory.
      *
      * @param player the player

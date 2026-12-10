@@ -320,7 +320,8 @@ final class RoomJoinTest {
 
         try (RawClientScenario joiner = new RawClientScenario(this.scenario)) {
             joiner.register(node, fingerprint);
-            // The joiner never answers the host's probes, so that each accepted join's channel keeps connecting.
+
+            // The joiner never answers the host's probes; each accepted join's channel stays connecting.
             joiner.sendSignal(node, target.getHost(), createJoinOffer(target, fingerprint, 1L, random), STANDING_JOIN_AGE_MILLIS);
 
             for (int poll = 0; poll < SETTLE_POLLS; poll++) {

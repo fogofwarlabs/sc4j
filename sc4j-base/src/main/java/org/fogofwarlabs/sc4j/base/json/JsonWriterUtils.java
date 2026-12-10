@@ -15,6 +15,7 @@ import java.util.Map;
 public final class JsonWriterUtils {
     private static final @NotNull String INDENT = "  ";
     private static final char LINE_FEED = '\n';
+
     private static final char LAST_CONTROL_CHARACTER = 0x1f;
     private static final int HEX_DIGITS = 4;
     private static final int HEX_RADIX = 16;

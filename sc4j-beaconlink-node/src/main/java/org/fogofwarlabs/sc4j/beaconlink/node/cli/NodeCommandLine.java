@@ -19,7 +19,7 @@ import java.util.Set;
  * {@snippet lang = "text":
  * sc4j-beaconlink-node --state <dir> --bind <ip>:<port> [--peer <host>:<port>]...
  *}
- * The bind address is an IP literal and has no default, so a node never listens on an address its operator did not name. Peers are seeds:
+ * The bind address is an IP literal without a default. Peers are seeds:
  * host names or IP literals, resolved when the node starts, with any key. IPv6 addresses are written in brackets
  * ({@code [2001:db8::1]:7455}).
  */
@@ -42,6 +42,7 @@ public final class NodeCommandLine {
     private static final @NotNull String PEER_OPTION = "--peer";
     private static final @NotNull String HELP_OPTION = "--help";
     private static final @NotNull String SHORT_HELP_OPTION = "-h";
+
     private static final int MAXIMUM_PORT = 0xffff;
 
     /**

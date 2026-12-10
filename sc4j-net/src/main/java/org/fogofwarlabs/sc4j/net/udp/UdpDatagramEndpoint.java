@@ -12,8 +12,8 @@ import java.nio.channels.DatagramChannel;
 /**
  * Sends and receives UDP datagrams at one local IPv4 address: the engine network's default {@link DatagramEndpoint}, a non-blocking
  * {@link DatagramChannel}. A port unreachable notice of an earlier send (a participant that closed its endpoint) is not an error of the
- * receive. The endpoint asks the system for send and receive buffers of {@value #SOCKET_BUFFER_SIZE} bytes, so that the datagrams arriving
- * between two receives of its owner's loop are kept; the system may give less. It may send to a broadcast address (a LAN room query). A
+ * receive. The endpoint asks the system for send and receive buffers of {@value #SOCKET_BUFFER_SIZE} bytes to keep the datagrams
+ * arriving between two receives of its owner's loop; the system may give less. It may send to a broadcast address (a LAN room query). A
  * datagram is at most the endpoint's maximum length, by default {@value #DEFAULT_MAXIMUM_DATAGRAM_LENGTH} bytes, below the usual path MTU.
  */
 public final class UdpDatagramEndpoint implements DatagramEndpoint {
@@ -146,6 +146,7 @@ public final class UdpDatagramEndpoint implements DatagramEndpoint {
             return (InetSocketAddress) source;
         }
     }
+
 
     /**
      * Closes the endpoint; it receives and sends nothing afterwards.

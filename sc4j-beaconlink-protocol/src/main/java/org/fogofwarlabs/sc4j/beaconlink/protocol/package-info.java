@@ -5,7 +5,6 @@
  * the network coordinates ({@code protocol.coordinate}), the presences and chat lines ({@code protocol.community}) and the signed messages
  * ({@code protocol.message}).
  * <p>
- * Every decoder of the protocol reports malformed input as a failure value and never throws, so a socket loop never sees an exception from a
- * datagram.
+ * Every decoder of the protocol reports malformed input as a failure value and never throws.
  */
 package org.fogofwarlabs.sc4j.beaconlink.protocol;

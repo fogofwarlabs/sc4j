@@ -14,8 +14,9 @@ import java.util.*;
  * Holds the room advertisements of one topic at a peer: published and withdrawn rooms from the peer's clients and from the topic's other
  * members. The store checks only the expiry, the sequence and the host's signature, never the content; it is bounded in total, per host key
  * and per connection of a host.
- * Withdrawals stay until their expiry so that an older advertisement of the room is refused as stale. Rooms are listed in the stable order of
- * their {@link RoomKey}; every stored advertisement is found by its {@link RecordId} as well.
+ * <p>
+ * A withdrawal stays until its expiry, and an older advertisement of its room is refused as stale meanwhile. Rooms are listed in the order
+ * of their {@link RoomKey}; every stored advertisement is found by its {@link RecordId} as well.
  */
 public final class RoomStore {
     private static boolean isListed(@NotNull RoomAdvertisement advertisement, long nowMillis) {
@@ -149,6 +150,9 @@ public final class RoomStore {
 
     /**
      * Counts the stored rooms of the connection that holds a room: the rooms of one host connection are neighbours in room key order.
+     *
+     * @param key the room's key
+     * @return the number of stored rooms of the room's connection
      */
     private int countConnectionRooms(@NotNull RoomKey key) {
         return this.rooms.subMap(new RoomKey(key.getHost(), key.getConnection(), 0L), true,

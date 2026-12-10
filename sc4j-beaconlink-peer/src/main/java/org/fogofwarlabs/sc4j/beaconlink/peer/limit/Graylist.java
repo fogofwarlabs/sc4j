@@ -152,7 +152,7 @@ public final class Graylist {
      * @param key       the sender key
      * @param address   the source address
      * @param points    the points of the misbehaviour
-     * @param proved    whether the source address is proved for the key, so that both belong to the misbehaving peer
+     * @param proved    whether the source address is proved for the key
      * @param nowMillis the current time
      * @return {@code true} if the key was graylisted by these points, {@code false} otherwise (also when only the pair was)
      */

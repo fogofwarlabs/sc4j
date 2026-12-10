@@ -9,9 +9,8 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Tells a storing peer of a topic that the sender is a member of it (answered by {@link ResultMessage}). The sender's address is the source
- * address the storing peer observes; the token of the storing peer's last {@link TopicPeersMessage} proves that the sender receives there,
- * so nobody can announce another host's address. The storing peer keeps the announcement for a limited time; members repeat it before it
- * expires.
+ * address the storing peer observes; the token of the storing peer's last {@link TopicPeersMessage} proves that the sender receives there.
+ * The storing peer keeps the announcement for a limited time; members repeat it before it expires.
  * <p>
  * Body: the topic key, the sender's {@link PeerCard} and the token (length byte, at most {@value RegisterMessage#MAXIMUM_TOKEN_LENGTH} bytes).
  */

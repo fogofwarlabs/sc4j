@@ -54,6 +54,7 @@ final class LlamaTextGenerator implements TextGenerator {
         return this.context.getSequenceContextSize();
     }
 
+
     /**
      * Counts the tokens of a plain text, special tokens written in it read as text.
      *
@@ -103,6 +104,7 @@ final class LlamaTextGenerator implements TextGenerator {
 
         return texts;
     }
+
 
     /**
      * Releases the native resources.

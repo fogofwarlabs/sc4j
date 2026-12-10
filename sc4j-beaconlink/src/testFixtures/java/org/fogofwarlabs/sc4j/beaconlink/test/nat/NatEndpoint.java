@@ -96,7 +96,7 @@ public final class NatEndpoint implements DatagramEndpoint {
 
     /**
      * Receives the next waiting datagram into the buffer, from its position; a datagram longer than the remaining space is cut. Returns at once
-     * when none is waiting. The NAT's public sockets are read first, so that datagrams through the NAT arrive without another poll.
+     * when none is waiting. Reads the inside socket first, then the NAT's public sockets, then the queued datagrams the NAT let through.
      *
      * @param buffer the buffer that receives the datagram
      * @return the sender's address, or {@code null} if no datagram is waiting

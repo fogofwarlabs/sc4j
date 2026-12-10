@@ -1,16 +1,26 @@
 package org.fogofwarlabs.sc4j.translate.link;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.translate.*;
+import org.fogofwarlabs.sc4j.translate.GlossaryEntry;
+import org.fogofwarlabs.sc4j.translate.ProtectedSpan;
+import org.fogofwarlabs.sc4j.translate.Translation;
+import org.fogofwarlabs.sc4j.translate.TranslationContext;
+import org.fogofwarlabs.sc4j.translate.TranslationPriority;
+import org.fogofwarlabs.sc4j.translate.TranslationRequest;
+import org.fogofwarlabs.sc4j.translate.TranslationStatus;
 import org.jetbrains.annotations.NotNull;
 
-import java.io.*;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.DataInputStream;
+import java.io.DataOutputStream;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 
 /**
  * Encodes the requests and the translations of the {@value TranslationLinkService#SERVICE_NAME} service of the launcher link. Launcher and
- * runtime come from one install, so the form carries no version:
+ * runtime come from one install; the form carries no version:
  * {@snippet lang = "text":
  * request:     text, target language tag, priority name, int span count, (int start, int end) per span, boolean has context,
  *              [text kind, description, int entry count, (source term, target language tag, target term) per entry]

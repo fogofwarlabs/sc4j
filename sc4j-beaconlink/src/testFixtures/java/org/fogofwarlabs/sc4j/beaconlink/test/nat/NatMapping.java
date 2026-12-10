@@ -98,6 +98,7 @@ final class NatMapping {
     void recordSent(@NotNull InetSocketAddress target, @NotNull String host, long nowMillis) {
         this.contactedHosts.add(host);
         this.contactedAddresses.add(target);
+
         this.lastSentMillis = nowMillis;
     }
 

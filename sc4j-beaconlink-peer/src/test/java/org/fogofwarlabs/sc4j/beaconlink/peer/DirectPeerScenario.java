@@ -96,9 +96,9 @@ final class DirectPeerScenario {
             return this.address;
         }
 
+
         /**
-         * Gives a changed datagram of the sender the current time and a new nonce and signs it again, so that the peer's checks pass up to
-         * the body.
+         * Writes the clock time and the given nonce into a datagram of the sender and signs it again.
          */
         byte @NotNull [] resign(byte @NotNull [] datagram, long nonce) {
             int signatureOffset = datagram.length - IdentityKey.SIGNATURE_LENGTH;
@@ -150,6 +150,7 @@ final class DirectPeerScenario {
     @NotNull List<@NotNull Sent> getSent() {
         return this.sent;
     }
+
 
     /**
      * Creates a public address of its own network for a remote host.

@@ -252,6 +252,9 @@ public final class CommunityStore {
      * Stores a presence in the place of the stored presence of its connection. A presence of a new connection takes the place of the
      * player's presence that expires first while the player has the most connections, else of the presence that expires first while the
      * store is full; in both cases only if that one expires before the new one.
+     *
+     * @param presence the presence
+     * @return the outcome
      */
     private @NotNull RecordOffer storePresence(@NotNull PresenceRecord presence) {
         ConnectionKey key = ConnectionKey.of(presence);

@@ -137,6 +137,8 @@ final class UpnpDeviceScenario implements Closeable {
 
     /**
      * Makes the device refuse an external port with error 718 when {@code AddPortMapping} asks for it.
+     *
+     * @param port the external port to refuse
      */
     void addConflictPort(int port) {
         synchronized (this.calls) {
@@ -145,7 +147,9 @@ final class UpnpDeviceScenario implements Closeable {
     }
 
     /**
-     * Makes the device refuse leases other than {@code 0} with error 725.
+     * Sets whether the device refuses leases other than {@code 0} with error 725.
+     *
+     * @param permanentOnly {@code true} to refuse leases other than {@code 0}
      */
     void setPermanentOnly(boolean permanentOnly) {
         this.permanentOnly = permanentOnly;
@@ -153,13 +157,20 @@ final class UpnpDeviceScenario implements Closeable {
 
     /**
      * Sets the external port {@code AddAnyPortMapping} grants.
+     *
+     * @param reservedPort the granted external port
      */
     void setReservedPort(int reservedPort) {
         this.reservedPort = reservedPort;
     }
 
     /**
-     * Adds a mapping to the device's table, as another program or an earlier run left it.
+     * Adds a permanent UDP mapping to the device's table.
+     *
+     * @param externalPort the external port
+     * @param internalPort the internal port
+     * @param client       the internal client address
+     * @param description  the mapping's description
      */
     void addEntry(int externalPort, int internalPort, @NotNull String client, @NotNull String description) {
         Map<String, String> entry = new LinkedHashMap<>();
@@ -290,6 +301,9 @@ final class UpnpDeviceScenario implements Closeable {
     /**
      * Carries out an action on the device's table.
      *
+     * @param action    the action name
+     * @param arguments the action's arguments
+     * @param result    receives the answer's values
      * @return the UPnP error code, or {@code 0} on success
      */
     private int act(@NotNull String action, @NotNull Map<@NotNull String, @NotNull String> arguments,

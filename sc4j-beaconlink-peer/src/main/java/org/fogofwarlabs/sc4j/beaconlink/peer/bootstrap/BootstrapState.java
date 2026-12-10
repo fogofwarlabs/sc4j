@@ -5,7 +5,7 @@ package org.fogofwarlabs.sc4j.beaconlink.peer.bootstrap;
  */
 public enum BootstrapState {
     /**
-     * The peer knows no seed and no learned peer: a first start of a release without a seed. The user can add a seed.
+     * The peer knows no seed and no learned peer. The user can add a seed.
      */
     NO_PEERS_KNOWN,
     /**
