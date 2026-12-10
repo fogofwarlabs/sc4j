@@ -33,12 +33,10 @@ public final class UpdaterMain {
      * The option naming the install folder.
      */
     public static final @NotNull String INSTALL_OPTION = "--install";
-
     /**
      * The option naming the unpacked package.
      */
     public static final @NotNull String PACKAGE_OPTION = "--package";
-
     /**
      * The option naming the process id of the launcher to wait for.
      */
@@ -121,6 +119,7 @@ public final class UpdaterMain {
             deleteBackup(folder);
         } catch (IOException exception) {
             writeFailure(folder, String.valueOf(exception.getMessage()));
+
             status = FAILURE_STATUS;
         }
 

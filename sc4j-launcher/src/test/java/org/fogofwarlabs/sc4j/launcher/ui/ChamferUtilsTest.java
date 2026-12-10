@@ -25,6 +25,7 @@ final class ChamferUtilsTest {
     private static final double TALL_HEIGHT = 60;
     private static final double LOW_WIDTH = 40;
     private static final double LOW_HEIGHT = 8;
+
     private static final @NotNull String CLOSE = "close";
 
     @BeforeAll

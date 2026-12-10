@@ -8,8 +8,8 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * Holds the keys bound to actions, the value of a {@link KeyBindingSetting}: each bound action, named as the game names it, has one
- * {@link KeyStroke}; an action without a binding is absent. The bindings are immutable; {@link #withBinding} makes a changed copy.
+ * Holds the keys bound to actions, the value of a {@link KeyBindingSetting}: each bound action, by name, has one {@link KeyStroke}; an action
+ * without a binding is absent. The bindings are immutable; {@link #withBinding} creates a changed copy.
  */
 public final class KeyBindings {
     /**

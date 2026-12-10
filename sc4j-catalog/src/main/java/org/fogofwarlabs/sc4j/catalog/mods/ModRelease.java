@@ -25,7 +25,8 @@ public final class ModRelease {
      * @return the created {@link ModRelease} instance
      * @throws ReleaseException if the release cannot be read or carries no jar with its checksum file
      */
-    public static @NotNull ModRelease find(@NotNull ReleaseClient client, @NotNull ReleaseRepository repository, @Nullable String preferredJarName) throws ReleaseException {
+    public static @NotNull ModRelease find(@NotNull ReleaseClient client, @NotNull ReleaseRepository repository,
+                                           @Nullable String preferredJarName) throws ReleaseException {
         Release release = client.findLatestRelease(repository);
         ModRelease found = select(release, preferredJarName);
 
@@ -88,6 +89,7 @@ public final class ModRelease {
         return found;
     }
 
+
     private final @NotNull ReleaseRepository repository;
     private final @NotNull String tag;
 
@@ -102,8 +104,7 @@ public final class ModRelease {
      * @param jarFile      the mod jar {@code <id>.jar}
      * @param checksumFile the jar's checksum file {@code <id>.jar.sha256}
      */
-    private ModRelease(@NotNull ReleaseRepository repository, @NotNull String tag,
-                       @NotNull ReleaseAsset jarFile, @NotNull ReleaseAsset checksumFile) {
+    private ModRelease(@NotNull ReleaseRepository repository, @NotNull String tag, @NotNull ReleaseAsset jarFile, @NotNull ReleaseAsset checksumFile) {
         this.repository = repository;
         this.tag        = tag;
 

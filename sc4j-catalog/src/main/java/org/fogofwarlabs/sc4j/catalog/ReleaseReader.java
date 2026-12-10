@@ -9,9 +9,8 @@ import org.jetbrains.annotations.NotNull;
 import java.net.URI;
 
 /**
- * Reads the version of the latest release once for a {@link ReleaseStatus}: from the releases of a repository ({@link #ofRepository}, the SC4J
- * releases {@link #ofSc4jReleases}), or from a source that already read it, for example the launcher that started a run, which answers over
- * its link with its own look.
+ * Reads the version of the latest release once for a {@link ReleaseStatus}: from the releases of a repository ({@link #ofRepository},
+ * {@link #ofSc4jReleases}) or from a source that already read it, such as the launcher that started a run.
  */
 @FunctionalInterface
 public interface ReleaseReader {
@@ -36,7 +35,7 @@ public interface ReleaseReader {
     }
 
     /**
-     * Reads the version of the latest release; it may block, as a status calls it on a thread of its own.
+     * Reads the version of the latest release. The call may block.
      *
      * @return the version of the latest release, such as {@code 0.1.4}
      * @throws ReleaseException if the latest release cannot be read

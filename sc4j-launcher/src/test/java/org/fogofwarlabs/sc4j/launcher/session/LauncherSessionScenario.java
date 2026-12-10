@@ -36,9 +36,10 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 
 /**
- * Runs a Beacon.Link node on 127.0.0.1 with the system clock and the accounts, launcher sessions and games that use it: each account lives
- * in the Beacon.Link folder of its own install, a launcher session runs without an embedded peer and publishes its views through the
- * publisher the test gives, and a game of an account is a connection of its own that the test thread polls while it waits.
+ * Runs a Beacon.Link node on 127.0.0.1 with the system clock, and creates the accounts, launcher sessions and games that use it.
+ * <p>
+ * Each account lives in the Beacon.Link folder of its own install. A launcher session runs without an embedded peer and publishes its views
+ * through the given publisher. A game is a connection of its own that the test thread polls while it waits.
  */
 public final class LauncherSessionScenario implements AutoCloseable {
     private static final @NotNull InetAddress LOOPBACK = InetAddress.ofLiteral("127.0.0.1");
@@ -133,7 +134,7 @@ public final class LauncherSessionScenario implements AutoCloseable {
     }
 
     /**
-     * Saves the scenario's node as the user's node list of an install, so that the install's programs use it.
+     * Writes the scenario's node as the user's node list of an install.
      *
      * @param install the install
      * @throws IOException if the node list cannot be written
@@ -143,7 +144,7 @@ public final class LauncherSessionScenario implements AutoCloseable {
     }
 
     /**
-     * Logs a launcher in to an account: its session uses the scenario's node and the peers file of the account's install.
+     * Starts a launcher session of an account on the scenario's node and the peers file of the account's install.
      *
      * @param account   the account
      * @param publisher runs the session's publication of its views
@@ -157,7 +158,7 @@ public final class LauncherSessionScenario implements AutoCloseable {
     }
 
     /**
-     * Creates the Beacon.Link of a game of an account: its sessions are connections of the account of their own, with a leaf embedded peer.
+     * Creates a {@link ClientBeaconLink} instance for a game of an account, with connections of its own and a leaf embedded peer.
      *
      * @param account  the account
      * @param identity the game's participant identity

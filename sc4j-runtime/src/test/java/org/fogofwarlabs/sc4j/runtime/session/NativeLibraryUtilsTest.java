@@ -21,7 +21,7 @@ final class NativeLibraryUtilsTest {
     private static final @NotNull String PRESET_CACHE = "preset-cache";
 
     /**
-     * The backends' properties, which the start scripts pass as well.
+     * The backends' properties.
      */
     private static final @NotNull String LWJGL_LIBRARY_PATH = "org.lwjgl.librarypath";
     private static final @NotNull String LWJGL_EXTRACT_PATH = "org.lwjgl.system.SharedLibraryExtractPath";

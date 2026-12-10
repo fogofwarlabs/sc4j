@@ -8,9 +8,8 @@ import org.jetbrains.annotations.Nullable;
 import java.net.InetSocketAddress;
 
 /**
- * Holds a snapshot of the launcher's node for the Settings screen: its settings, its local address, the address the Internet sees, the
- * result of its reachability self-test (which decides whether it is a full peer), how far it joined the network, and its peer counts.
- * Instances are immutable; the node's thread creates them.
+ * Holds a snapshot of the launcher's node: its settings, its local address, its observed address, the result of its reachability self-test,
+ * its network join state and its peer counts. Instances are immutable.
  */
 public final class LauncherNodeStatus {
     private final @NotNull NodeSettings settings;
@@ -31,7 +30,7 @@ public final class LauncherNodeStatus {
      * @param localAddress     the address the node listens on
      * @param observedAddress  the node's address as another peer observed it, or {@code null} if not known yet
      * @param reachability     the result of the reachability self-test so far
-     * @param bootstrapState   how far the node joined the network
+     * @param bootstrapState   the node's network join state
      * @param livePeerCount    the number of live peers
      * @param learnedPeerCount the number of learned peers kept for later starts
      */
@@ -71,14 +70,14 @@ public final class LauncherNodeStatus {
     }
 
     /**
-     * @return the result of the reachability self-test so far; {@link Reachability#isFullPeer()} tells whether the node is a full peer
+     * @return the result of the reachability self-test so far, whose {@link Reachability#isFullPeer()} tells whether the node is a full peer
      */
     public @NotNull Reachability getReachability() {
         return this.reachability;
     }
 
     /**
-     * @return how far the node joined the network
+     * @return the node's network join state
      */
     public @NotNull BootstrapState getBootstrapState() {
         return this.bootstrapState;

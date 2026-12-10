@@ -44,7 +44,7 @@ import java.util.Map;
  */
 public final class LauncherSettingsFile {
     /**
-     * The launcher settings format this release reads and writes.
+     * The launcher settings format that is read and written.
      */
     public static final int FORMAT = 1;
 
@@ -52,17 +52,18 @@ public final class LauncherSettingsFile {
     private static final @NotNull String LANGUAGE_FIELD = "language";
     private static final @NotNull String LAST_MOD_FIELD = "lastMod";
     private static final @NotNull String WINDOW_FIELD = "window";
-    private static final @NotNull String X_FIELD = "x";
-    private static final @NotNull String Y_FIELD = "y";
-    private static final @NotNull String WIDTH_FIELD = "width";
-    private static final @NotNull String HEIGHT_FIELD = "height";
-    private static final @NotNull String MAXIMIZED_FIELD = "maximized";
     private static final @NotNull String UPDATE_REPOSITORY_FIELD = "updateRepository";
     private static final @NotNull String SKIPPED_VERSION_FIELD = "skippedVersion";
     private static final @NotNull String CHAT_SOUND_MUTED_FIELD = "chatSoundMuted";
     private static final @NotNull String TRANSLATION_PRESET_FIELD = "translationPreset";
     private static final @NotNull String TRANSLATION_DEVICE_FIELD = "translationDevice";
     private static final @NotNull String HIGH_PERFORMANCE_GPU_FIELD = "highPerformanceGpu";
+
+    private static final @NotNull String X_FIELD = "x";
+    private static final @NotNull String Y_FIELD = "y";
+    private static final @NotNull String WIDTH_FIELD = "width";
+    private static final @NotNull String HEIGHT_FIELD = "height";
+    private static final @NotNull String MAXIMIZED_FIELD = "maximized";
 
     private static @Nullable UiLanguage readLanguage(@NotNull JsonObjectReader file) throws IOException {
         String code = file.findText(LANGUAGE_FIELD);
@@ -165,7 +166,7 @@ public final class LauncherSettingsFile {
     }
 
     /**
-     * Writes the settings, replacing the file atomically where the file system allows; the folder is created when missing.
+     * Writes the settings, replacing the file atomically where the file system allows. A missing folder is created.
      *
      * @param settings the settings
      * @throws IOException if the file cannot be written
@@ -193,6 +194,7 @@ public final class LauncherSettingsFile {
             windowObject.put(WIDTH_FIELD, (long) window.getWidth());
             windowObject.put(HEIGHT_FIELD, (long) window.getHeight());
             windowObject.put(MAXIMIZED_FIELD, window.isMaximized());
+
             object.put(WINDOW_FIELD, windowObject);
         }
 

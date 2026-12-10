@@ -17,9 +17,11 @@ import java.util.Map;
 import java.util.concurrent.Executor;
 
 /**
- * Holds the mods of a running launcher's install: the scanned mods folder, the mod selected last and the newer releases of the mods installed
- * from releases. The looks for newer releases run on the background executor of the {@link LauncherServices}, and their results come back on
- * the user interface executor; every method is called on the user interface thread.
+ * Holds the mods of the launcher's install: the scanned mods folder, the mod selected last and the newer releases of the mods installed
+ * from releases.
+ * <p>
+ * Update checks run on the background executor of the {@link LauncherServices} and deliver their results on the user interface executor.
+ * Every method is called on the user interface thread.
  */
 public final class InstalledMods {
     private final @NotNull LauncherController controller;
@@ -36,10 +38,10 @@ public final class InstalledMods {
     /**
      * Creates an {@link InstalledMods} instance and scans the mods folder.
      *
-     * @param controller  the launcher's state, which tells the changes to its listener
+     * @param controller  the launcher's state, which reports changes to its listener
      * @param services    the launcher's services
-     * @param uiExecutor  runs the results of the looks on the user interface thread
-     * @param selectedJar the jar name of the mod selected last, or {@code null} when none was
+     * @param uiExecutor  the executor that runs update check results on the user interface thread
+     * @param selectedJar the jar name of the mod selected last, or {@code null} if none
      */
     InstalledMods(@NotNull LauncherController controller, @NotNull LauncherServices services, @NotNull Executor uiExecutor,
                   @Nullable String selectedJar) {
@@ -63,21 +65,21 @@ public final class InstalledMods {
     }
 
     /**
-     * @return why the mods folder could not be read, or {@code null} when it could
+     * @return the error message of the last failed mods folder scan, or {@code null} if the scan succeeded
      */
     public @Nullable String getProblem() {
         return this.problem;
     }
 
     /**
-     * @return the jar name of the mod selected last, or {@code null} when none was
+     * @return the jar name of the mod selected last, or {@code null} if none
      */
     public @Nullable String getSelectedJar() {
         return this.selectedJar;
     }
 
     /**
-     * Sets the jar name of the selected mod, which the launcher selects again when it lists the mods.
+     * Sets the jar name of the selected mod, which is selected again when the mods are listed.
      *
      * @param jarName the jar name
      */
@@ -89,7 +91,7 @@ public final class InstalledMods {
      * Finds the newer release of a mod installed from a release.
      *
      * @param jarName the mod's jar name
-     * @return the newer release, or {@code null} when none is known
+     * @return the newer release, or {@code null} if none is known
      */
     public @Nullable ModRelease getUpdate(@NotNull String jarName) {
         return this.updates.get(jarName);
@@ -110,10 +112,10 @@ public final class InstalledMods {
 
 
     /**
-     * Finds the display name of a mod of the install by its id, or the id itself when the install has no such mod.
+     * Finds the display name of a mod of the install by its id.
      *
      * @param modId the mod id
-     * @return the display name
+     * @return the display name, or the id itself if the install has no such mod
      */
     public @NotNull String findName(@NotNull String modId) {
         for (ModEntry entry : this.catalog.getEntries()) {
@@ -131,7 +133,7 @@ public final class InstalledMods {
      * Finds the release that a mod was installed from.
      *
      * @param entry the mod
-     * @return the release source, or {@code null} when the mod was not installed from a release or the record cannot be read
+     * @return the release source, or {@code null} if the mod was not installed from a release or the record cannot be read
      */
     public @Nullable ModSource findSource(@NotNull ModEntry entry) {
         try {
@@ -151,8 +153,7 @@ public final class InstalledMods {
     }
 
     /**
-     * Called after a mod was installed, updated or removed: lists the mods again with that mod selected while it is listed, and looks for
-     * newer releases again, as the installed release may be an older one.
+     * Called after a mod is installed, updated or removed: selects that mod, scans the mods folder again and checks for newer releases.
      *
      * @param jarName the jar name of the mod
      */
@@ -165,8 +166,9 @@ public final class InstalledMods {
     }
 
     /**
-     * Looks for newer releases of the mods installed from releases in the background; a repository that cannot be read, or a record that
-     * cannot be read, shows none.
+     * Checks for newer releases of the mods installed from releases in the background and tells the listener.
+     * <p>
+     * A mod whose repository cannot be read gets no update. If the install records cannot be read, the known updates stay unchanged.
      */
     public void checkUpdates() {
         ModCatalog checked = this.catalog;

@@ -10,10 +10,9 @@ import org.jetbrains.annotations.Nullable;
 import java.nio.charset.StandardCharsets;
 
 /**
- * Encodes the answers of the release service {@value #SERVICE_NAME} on the launcher link, which hands a run the launcher's own look for the
- * latest release, so the run does not read the release again. A request carries no payload; the answer is the latest release version as
- * UTF-8 text, or no bytes when the launcher's look could not read it. A launcher that has not looked answers with a failure, and the run reads
- * the release itself. Launcher and runtime run the same SC4J version, so the format carries no version of its own.
+ * Encodes the messages of the release service {@value #SERVICE_NAME} on the launcher link, which returns the latest release version the
+ * launcher read. A request carries no payload; the answer is the latest release version as UTF-8 text, or no bytes when the launcher could
+ * not read it. A launcher that has not read the latest release answers with a failure. The format carries no version of its own.
  */
 public final class ReleaseCodecUtils {
     /**
@@ -43,8 +42,8 @@ public final class ReleaseCodecUtils {
     }
 
     /**
-     * Decodes the answer of a look for the latest release. A look that could not read it fails with {@link ReleaseProblem#UNAVAILABLE}, a payload
-     * that is not a version with {@link ReleaseProblem#INVALID_RESPONSE}.
+     * Decodes the answer of a look for the latest release. A look that could not read it fails with {@link ReleaseProblem#UNAVAILABLE},
+     * a payload that is not a version with {@link ReleaseProblem#INVALID_RESPONSE}.
      *
      * @param payload the answer payload
      * @return the version of the latest release

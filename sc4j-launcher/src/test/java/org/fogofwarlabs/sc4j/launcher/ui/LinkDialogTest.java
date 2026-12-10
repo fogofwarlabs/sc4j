@@ -24,6 +24,7 @@ import java.util.List;
 final class LinkDialogTest {
     private static final @NotNull String ADDRESS = "https://example.com/maps/fog-of-war/very/long/path/that/wraps?id=7&name=lost-temple-remake-final";
     private static final @NotNull String REFUSED_ADDRESS = "file:///C:/Windows/notepad.exe";
+
     private static final double SCENE_WIDTH = 1280;
     private static final double SCENE_HEIGHT = 800;
     private static final @NotNull String DIALOG_SELECTOR = ".modal-scrim";
@@ -71,6 +72,7 @@ final class LinkDialogTest {
             // Cancel closes the dialog and opens nothing.
             new LinkDialog(shell, texts, ADDRESS, opened::add).open();
             layOut(shell);
+
             dialog = shell.getRoot().lookup(DIALOG_SELECTOR);
 
             Assertions.assertNotNull(dialog);
@@ -78,6 +80,7 @@ final class LinkDialogTest {
             Assertions.assertTrue(showsAddress(dialog), "the dialog shows the whole address");
             Assertions.assertTrue(dialog.lookup(".link-address").getLayoutBounds().getWidth() <= ModalDialog.Width.REGULAR.getWidth(),
                                   "the address wraps inside the dialog");
+
             LauncherFxScenario.findButton(shell.getRoot(), texts.get("link.cancel")).fire();
 
             Assertions.assertNull(shell.getRoot().lookup(DIALOG_SELECTOR));

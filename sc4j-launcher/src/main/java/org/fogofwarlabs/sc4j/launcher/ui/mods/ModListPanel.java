@@ -16,8 +16,8 @@ import org.jetbrains.annotations.NotNull;
 import java.util.function.Consumer;
 
 /**
- * Shows the mod list: one cell per jar of {@code mods/} with its icon, name, id, version, authors, the first reason of a
- * warning or error, and the status badge. The footer opens the folder, scans it again and installs a mod.
+ * Shows the mod list: one cell per jar of {@code mods/} with its icon, name, id, version, authors, the first reason of a warning or error,
+ * and the status badge. The footer opens the folder, scans it again and installs a mod.
  */
 public final class ModListPanel {
     private static final @NotNull String SEPARATOR = " | ";

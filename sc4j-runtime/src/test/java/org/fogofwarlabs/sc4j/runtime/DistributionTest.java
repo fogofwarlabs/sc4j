@@ -40,14 +40,10 @@ import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 
 /**
- * Tests the built user package as a user unpacks it on a fresh computer without Java: it holds the start of the launcher, its own Java
- * runtime, the launcher with the shipped seed list, its platform file (the platform the package file is named for) and its empty JVM
- * temporary folder, the runtime, mods and the licence files but no user data and no cache file, with its programs executable on Unix and the
- * Finder start file on macOS only; the launcher, started from the package root by the start file and on Windows
- * by {@code SC4J.exe} and {@code SC4J-cli.exe}, lists the mods with the package's Java without a JVM warning; and its runtime, started
- * headless with no user data and no Java of the computer and with the Beacon.Link options the launcher passes a fresh install (the shipped
- * seed list, here naming a node on 127.0.0.1, and the install's peers file), opens a Beacon.Link session and keeps the node in the peers file
- * without writing a node list of the user.
+ * Tests the built user package as a user unpacks it on a computer without Java: its contents (the launcher start files, its own Java
+ * runtime, the launcher with the shipped seed list and platform file, the runtime, mods and licence files, executable programs on Unix, no
+ * user data and no cache besides the launcher's empty JVM temporary folder), the launcher listing the mods with the package's Java through
+ * each start program, and the runtime opening a Beacon.Link session through the shipped seed list without writing a node list of the user.
  */
 @RequiresDistribution
 final class DistributionTest {
@@ -153,8 +149,7 @@ final class DistributionTest {
 
     /**
      * Takes the computer's Java away from a process: no {@code JAVA_HOME}; on Windows no folder of {@code PATH} that holds a {@code java}
-     * command; elsewhere a folder first in {@code PATH} whose {@code java} fails, since system folders such as {@code /usr/bin} hold one
-     * besides the commands the start scripts need.
+     * command; elsewhere a folder first in {@code PATH} whose {@code java} fails.
      *
      * @param environment the environment of the process
      * @param directory   the folder of the test, which receives the failing {@code java}
@@ -349,7 +344,7 @@ final class DistributionTest {
 
         try (PeerSocket node = PeerSocket.open(PeerConfiguration.createDefault(), IdentityKeyPair.generate(new SecureRandom()),
                                                new InetSocketAddress(LOOPBACK, 0), ProtocolClock.SYSTEM, new SecureRandom())) {
-            // The shipped seed list names the public node; the test lists the node on 127.0.0.1 in its place.
+            // Replaces the shipped seed list with the node on 127.0.0.1.
             Files.writeString(seedsFile, "{\"format\": 1, \"nodes\": [\"127.0.0.1:" + node.getLocalAddress().getPort() + "\"]}",
                               StandardCharsets.UTF_8);
 

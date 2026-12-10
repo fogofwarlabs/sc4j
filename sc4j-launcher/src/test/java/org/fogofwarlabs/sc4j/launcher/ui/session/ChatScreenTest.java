@@ -37,29 +37,22 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
- * Tests the Chat screen: the channels with their unread lines, the whisper conversations with their unread whispers, the channels,
- * conversations and members in compact rows, the shown channel's log and members, lines and whispers sent from the input, leaving and joining
- * a channel, a channel the chat joins shown at once, a whisper conversation opened from elsewhere shown with the input focused and kept while
- * the chat joins the shared channel, the player menu on a member and on a name in the log with its commands, the input footer with the same
- * room around its row and between the input and Send, the header controls with the same room on their right as above and below, the
- * translation of other players' lines, emotes and whispers with its mark and the switch back to the original, and the notice of a session
- * without a connection.
+ * Tests the Chat screen: channels, whisper conversations and members, the input, the player menu, the translation of lines and the notice
+ * of a session without a connection.
  */
 final class ChatScreenTest {
     private static final double SCENE_WIDTH = 1280;
     private static final double SCENE_HEIGHT = 800;
-    private static final @NotNull SelfView CONNECTED = new SelfView(SessionState.CONNECTED, SelfStatus.ONLINE, "", 1, null, LinkConnectivity.UNKNOWN,
-                                                                    FirewallState.NOT_NEEDED);
-    private static final @NotNull String SHARED = "SC4J";
-    private static final @NotNull String LADDER = "Ladder";
-    private static final @NotNull String KOREA = "Korea";
-    private static final @NotNull String GAME_MOD_ID = "test-game";
-    private static final @NotNull String TOO_LONG_WHISPER = "x".repeat(300);
+
     private static final @NotNull String DIALOG = ".modal-scrim";
     private static final @NotNull String MENU_SELECTOR = ".menu-panel";
     private static final @NotNull String NAME_SELECTOR = ".text-heading";
     private static final @NotNull String INPUT_FOOTER_SELECTOR = ".input-footer";
     private static final @NotNull String INPUT_ROW_SELECTOR = ".input-row";
+    private static final @NotNull String COMPACT_LIST_STYLE_CLASS = "compact";
+    private static final double COMPACT_CELL_PADDING = 6;
+    private static final double TOLERANCE = 0.5;
+
     /**
      * The lists of the screen by their place from left to right.
      */
@@ -67,9 +60,14 @@ final class ChatScreenTest {
     private static final int CONVERSATION_LIST = 1;
     private static final int LOG = 2;
     private static final int MEMBER_LIST = 3;
-    private static final @NotNull String COMPACT_LIST_STYLE_CLASS = "compact";
-    private static final double COMPACT_CELL_PADDING = 6;
-    private static final double TOLERANCE = 0.5;
+
+    private static final @NotNull SelfView CONNECTED = new SelfView(SessionState.CONNECTED, SelfStatus.ONLINE, "", 1, null, LinkConnectivity.UNKNOWN,
+                                                                    FirewallState.NOT_NEEDED);
+    private static final @NotNull String SHARED = "SC4J";
+    private static final @NotNull String LADDER = "Ladder";
+    private static final @NotNull String KOREA = "Korea";
+    private static final @NotNull String GAME_MOD_ID = "test-game";
+    private static final @NotNull String TOO_LONG_WHISPER = "x".repeat(300);
     private static final @NotNull FriendView RAYNOR = createPlayer(1, "Raynor#60bf07", FriendState.IN_LAUNCHER, null, "");
     private static final @NotNull FriendView KERRIGAN = createPlayer(2, "Kerrigan#a1b2c3", FriendState.IN_GAME, GAME_MOD_ID, "");
     private static final @NotNull FriendView ZERATUL = createPlayer(3, "Zeratul#d4e5f6", FriendState.AWAY, null, "brb");
@@ -140,7 +138,7 @@ final class ChatScreenTest {
         shell.getRoot().layout();
     }
 
-    private static @NotNull <T extends Node> T lookup(@NotNull Parent root, @NotNull String selector, @NotNull Class<T> type) {
+    private static <T extends Node> @NotNull T lookup(@NotNull Parent root, @NotNull String selector, @NotNull Class<T> type) {
         Node found = root.lookup(selector);
 
         Assertions.assertNotNull(found, selector);
@@ -267,7 +265,7 @@ final class ChatScreenTest {
     }
 
     /**
-     * Builds the shell of a logged-in account on its Chat screen, the way the window does, and hands out the screen.
+     * Creates the shell of a logged-in account on its Chat screen and hands out the screen.
      */
     private static @NotNull LauncherShell createShell(@NotNull LauncherTexts texts, @NotNull Path directory,
                                                       @NotNull RecordingLauncherSession session, @NotNull List<@NotNull String> copied,
@@ -410,6 +408,7 @@ final class ChatScreenTest {
             lay(shell);
 
             Assertions.assertEquals(KOREA, getInput(dialog).getText());
+
             LauncherFxScenario.findButton(dialog, texts.get("chat.join")).fire();
             lay(shell);
 
@@ -491,6 +490,7 @@ final class ChatScreenTest {
                                             texts.get("session.friends.ignore"), texts.get("chat.menu.copy.name"), texts.get("chat.menu.status")),
                                     listMenuEntries(shell));
             Assertions.assertTrue(showsText(getMenu(shell), ZERATUL.getTaggedName()));
+
             fireMenuEntry(shell, texts.get("chat.menu.add.friend"));
 
             Assertions.assertNull(root.lookup(MENU_SELECTOR), "an entry closes the menu");
@@ -516,6 +516,7 @@ final class ChatScreenTest {
 
             Assertions.assertTrue(showsText(status, texts.format("session.status.away.line", "brb")));
             Assertions.assertTrue(showsText(status, ZERATUL.getCode().getGroupedText()));
+
             LauncherFxScenario.findButton(status, texts.get("session.close")).fire();
 
             // The account itself: only Copy name and Show status.
@@ -551,7 +552,7 @@ final class ChatScreenTest {
         RecordingLauncherSession session = new RecordingLauncherSession(RAYNOR.getCode(), CONNECTED);
         List<String> requested = new ArrayList<>();
         Queue<Runnable> published = new ArrayDeque<>();
-        // Marks the text after the protected start and its white space as translated, as a model would translate it.
+        // Marks the text after the protected start and its white space as translated.
         Translator translator = request -> {
             String text = request.getText();
             int start = request.getProtectedSpans().stream().mapToInt(ProtectedSpan::getEnd).max().orElse(0);

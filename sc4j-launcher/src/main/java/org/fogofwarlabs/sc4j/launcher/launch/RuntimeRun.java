@@ -7,10 +7,10 @@ import java.time.Duration;
 import java.time.Instant;
 
 /**
- * Records one run of the runtime from the launcher: which mod with which command line, when it started, its output and,
- * once it ended, its {@link RunReport}. A run that could not be started records the reason instead.
+ * Records one run of the runtime: the mod, the command line, the start time, the output and, once it ended, its {@link RunReport}. A run that
+ * could not be started records the reason instead.
  * <p>
- * Instances are confined to the user interface thread; the process's output thread hands its events over first.
+ * Instances are confined to the user interface thread.
  */
 public final class RuntimeRun {
     /**
@@ -41,8 +41,8 @@ public final class RuntimeRun {
      * @param modId        the mod id
      * @param modVersion   the mod version
      * @param commandLine  the command line of the run
-     * @param settingsText the contents of the settings value file the run reads, for the user's reference
-     * @param startTime    when the run started
+     * @param settingsText the contents of the settings value file the run reads
+     * @param startTime    the start time of the run
      */
     public RuntimeRun(@NotNull String modName, @NotNull String modId, @NotNull String modVersion, @NotNull RuntimeCommandLine commandLine,
                       @NotNull String settingsText, @NotNull Instant startTime) {
@@ -99,7 +99,7 @@ public final class RuntimeRun {
     }
 
     /**
-     * @return when the run started
+     * @return the start time of the run
      */
     public @NotNull Instant getStartTime() {
         return this.startTime;
@@ -113,7 +113,7 @@ public final class RuntimeRun {
     }
 
     /**
-     * @return the runtime process, or {@code null} when it has not started or could not be started
+     * @return the runtime process, or {@code null} if it has not started or could not be started
      */
     public @Nullable RuntimeProcess getProcess() {
         return this.process;
@@ -129,14 +129,14 @@ public final class RuntimeRun {
     }
 
     /**
-     * @return the report of the ended run, or {@code null} while it runs or when it could not be started
+     * @return the report of the ended run, or {@code null} while it runs or if it could not be started
      */
     public @Nullable RunReport getReport() {
         return this.report;
     }
 
     /**
-     * @return why the runtime could not be started, or {@code null} when it started
+     * @return the reason the runtime could not be started, or {@code null} if it started
      */
     public @Nullable String getStartFailure() {
         return this.startFailure;
@@ -172,7 +172,7 @@ public final class RuntimeRun {
      * Records the end of the run and creates its report ({@link #getReport()}).
      *
      * @param status  the process exit status
-     * @param endTime when the process ended
+     * @param endTime the end time of the process
      */
     public void finish(int status, @NotNull Instant endTime) {
         this.endTime = endTime;
@@ -182,8 +182,8 @@ public final class RuntimeRun {
     /**
      * Records that the runtime could not be started.
      *
-     * @param reason  why the process could not be started
-     * @param endTime when the start failed
+     * @param reason  the reason the process could not be started
+     * @param endTime the time the start failed
      */
     public void failStart(@NotNull String reason, @NotNull Instant endTime) {
         this.startFailure = reason;

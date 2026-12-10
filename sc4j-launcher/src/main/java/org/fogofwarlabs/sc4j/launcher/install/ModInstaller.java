@@ -29,13 +29,13 @@ import java.util.function.DoubleConsumer;
  * Installs, updates and removes mods from the releases of GitHub repositories. A mod release carries the mod jar {@code <id>.jar} and its
  * checksum file {@code <id>.jar.sha256}.
  * <p>
- * A downloaded jar waits in the update folder ({@link UpdateFolder#getModsDirectory()}) until it is checked: its checksum must match, and
- * the launcher's own checks ({@link ModCatalog#checkNewJar}) must pass: a valid manifest and images, an engine version this launcher supports
- * and an id that no other jar of {@code mods/} declares, the jar it replaces aside. A jar whose id one installed jar declares replaces that jar,
- * so any release, the installed one or an older one included, can be installed over the installed mod. A refused jar never joins
- * {@code mods/}. The repository and release of each installed mod are recorded in {@code userdata/mod-sources.json} ({@link ModSourcesFile}),
- * so that newer releases can be found ({@link #findUpdates}) and a jar that is not its latest release can be told ({@link #findReleaseState});
- * removing a mod removes its record.
+ * A downloaded jar waits in the update folder ({@link UpdateFolder#getModsDirectory()}) until it is checked: its checksum must match and the
+ * launcher's checks ({@link ModCatalog#checkNewJar}) must pass: a valid manifest and images, a supported engine version and an id that no
+ * other jar of {@code mods/} declares, apart from the jar it replaces. A jar whose id one installed jar declares replaces that jar, including
+ * with the installed or an older release. A refused jar never joins {@code mods/}.
+ * <p>
+ * The repository and release of each installed mod are recorded in {@code userdata/mod-sources.json} ({@link ModSourcesFile}) for
+ * {@link #findUpdates} and {@link #findReleaseState}. Removing a mod removes its record.
  */
 public final class ModInstaller {
     private static final @NotNull String JAR_EXTENSION = ".jar";
@@ -51,7 +51,7 @@ public final class ModInstaller {
      * Creates a {@link ModInstaller} instance.
      *
      * @param install the install
-     * @param client  reads the releases
+     * @param client  the client that reads the releases
      */
     public ModInstaller(@NotNull InstallLayout install, @NotNull ReleaseClient client) {
         this.install = install;
@@ -76,7 +76,7 @@ public final class ModInstaller {
     }
 
     /**
-     * Downloads the jar of a mod release into the update folder, kept only when its checksum matches.
+     * Downloads the jar of a mod release into the update folder, kept only if its checksum matches.
      *
      * @param release  the mod release
      * @param progress receives the share downloaded, from {@code 0} to {@code 1}, on the downloading thread
@@ -92,9 +92,9 @@ public final class ModInstaller {
     }
 
     /**
-     * Installs a downloaded jar when it passes the launcher's checks: as {@code mods/<id>.jar}, or in place of the jar it replaces, and records
-     * its repository and release. Without a replaced mod, the one installed jar that declares the downloaded jar's id is replaced. A refused jar
-     * is deleted.
+     * Installs a downloaded jar if it passes the launcher's checks, as {@code mods/<id>.jar} or in place of the jar it replaces, and records
+     * its repository and release. Without a replaced mod, the one installed jar that declares the downloaded jar's id is replaced. A refused
+     * jar is deleted.
      *
      * @param release    the release the jar was downloaded from
      * @param downloaded the downloaded jar ({@link #download})
@@ -144,7 +144,7 @@ public final class ModInstaller {
      * Finds the record of an installed jar.
      *
      * @param jarName the jar file name, such as {@code my-mod.jar}
-     * @return the repository and release the jar was installed from, or {@code null} when the jar has no record
+     * @return the repository and release the jar was installed from, or {@code null} if the jar has no record
      * @throws IOException if the record cannot be read
      */
     public @Nullable ModSource findSource(@NotNull String jarName) throws IOException {
@@ -158,8 +158,8 @@ public final class ModInstaller {
     }
 
     /**
-     * Tells how an installed mod stands to the releases of its repository ({@link ModReleaseState#decide}): from its record, the newer release
-     * found for it and whether the install ships it ({@link PackageSwap#readPackageMods}).
+     * Finds the state of an installed mod against the releases of its repository ({@link ModReleaseState#decide}) from its record, the known
+     * newer release and whether the install ships it ({@link PackageSwap#readPackageMods}).
      *
      * @param entry      the installed mod, with a valid manifest
      * @param newerKnown whether a newer release of the mod is known ({@link #findUpdates})
@@ -184,7 +184,9 @@ public final class ModInstaller {
     /**
      * Finds the one installed jar that declares a mod id.
      *
-     * @return the jar, or {@code null} when no jar or more than one declares the id
+     * @param catalog the mods of the install
+     * @param modId   the mod id
+     * @return the jar, or {@code null} if no jar or more than one declares the id
      */
     private static @Nullable ModEntry findInstalled(@NotNull ModCatalog catalog, @NotNull String modId) {
         ModEntry found = null;
@@ -208,7 +210,7 @@ public final class ModInstaller {
      * Removes a mod: deletes its jar and its record. Its settings, storage and logs in {@code userdata/} stay.
      *
      * @param entry the mod
-     * @throws IOException if the jar cannot be deleted, such as while the mod runs, or the record cannot be written
+     * @throws IOException if the jar cannot be deleted, such as while the mod runs, or if the record cannot be written
      */
     public void remove(@NotNull ModEntry entry) throws IOException {
         Files.deleteIfExists(entry.getJar());
@@ -217,8 +219,8 @@ public final class ModInstaller {
 
     /**
      * Finds the installed mods with a newer release: each recorded mod that the catalog lists is checked against the latest release of its
-     * repository. A newer release is one with a higher version, or, when a tag is not a version, any other tag. A repository that cannot be
-     * read is left out quietly.
+     * repository. A newer release has a higher version or, if a tag is not a version, any other tag. A repository that cannot be read is
+     * skipped.
      *
      * @param catalog the mods of the install
      * @return the newer release of each such mod by its jar file name

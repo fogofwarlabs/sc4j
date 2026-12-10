@@ -31,7 +31,7 @@ import java.util.Map;
  */
 public final class NodeSettingsFile {
     /**
-     * The format this release reads and writes.
+     * The format that is read and written.
      */
     public static final int FORMAT = 1;
 
@@ -54,7 +54,7 @@ public final class NodeSettingsFile {
     private final @NotNull Path path;
 
     /**
-     * Creates a {@link NodeSettingsFile} instance; nothing is read or created.
+     * Creates a {@link NodeSettingsFile} instance. Nothing is read or created.
      *
      * @param path the file path
      */
@@ -99,7 +99,7 @@ public final class NodeSettingsFile {
     }
 
     /**
-     * Writes the settings, replacing the file atomically where the file system allows; the folder is created when missing.
+     * Writes the settings, replacing the file atomically where the file system allows. A missing folder is created.
      *
      * @param settings the settings
      * @throws IOException if the file cannot be written

@@ -25,11 +25,11 @@ import java.util.Locale;
 /**
  * Starts the SC4J launcher: {@code sc4j-launcher [--install <dir>] [--list | tool [<mod id> [<tool id> [<arguments>...]]]]}.
  * <p>
- * The install folder comes from {@code --install} or from the launcher's own location ({@code <install>/launcher/lib}, or
- * the development install for a run from the source tree). Without {@code --list} and {@code tool} the launcher window opens;
- * {@code --list} prints the mod list with each mod's status and reasons and exits without opening a window (status 0 when
- * no mod has an error, 1 otherwise). {@code tool} lists or runs the command line tools of the installed mods ({@link ToolCommand}) and exits
- * with the tool's status; every argument after it belongs to the command.
+ * The install folder comes from {@code --install} or from the launcher's own location ({@code <install>/launcher/lib}, or the development
+ * install for a run from the source tree). Without {@code --list} and {@code tool} the launcher window opens. {@code --list} prints the mod
+ * list with each mod's status and reasons and exits without opening a window (status {@code 0} if no mod has an error, {@code 1} otherwise).
+ * {@code tool} lists or runs the command line tools of the installed mods ({@link ToolCommand}) and exits with the tool's status; every
+ * argument after it belongs to the command.
  */
 public final class LauncherMain {
     /**
@@ -43,9 +43,12 @@ public final class LauncherMain {
     private static final @NotNull String NAMED_PARAMETER_PREFIX = "--";
     private static final @NotNull String NAMED_PARAMETER_SEPARATOR = "=";
     private static final @NotNull String USAGE = "Usage: sc4j-launcher [--install <dir>] [--list | " + ToolCommand.USAGE + "]";
+
     private static final @NotNull String TEMPORARY_DIRECTORY_PROPERTY = "java.io.tmpdir";
+
     private static final @NotNull String LIST_FORMAT = "%-7s %-20s %s";
     private static final @NotNull String ISSUE_PREFIX = "        ";
+
     private static final int SUCCESS_STATUS = 0;
     private static final int FAILURE_STATUS = 1;
     private static final int USAGE_STATUS = 2;
@@ -106,13 +109,13 @@ public final class LauncherMain {
     }
 
     /**
-     * Prints the mod list of an install: one line per jar with its status, id and file, followed by the reasons of a warning or an error. An empty
-     * directory setting that declares {@code detect} is detected and saved first ({@link ModCatalog#scan}), and the settings are checked for the
-     * launcher's display language ({@link #findDisplayLocale}).
+     * Prints the mod list of an install: one line per jar with its status, id and file, followed by the reasons of a warning or an error. An
+     * empty directory setting that declares {@code detect} is detected and saved first ({@link ModCatalog#scan}), and the settings are checked
+     * for the launcher's display language ({@link #findDisplayLocale}).
      *
      * @param install the install
-     * @param output  receives the lines
-     * @return {@code 0} when no mod has an error, {@code 1} otherwise
+     * @param output  the stream that receives the lines
+     * @return {@code 0} if no mod has an error, {@code 1} otherwise
      */
     static int printCatalog(@NotNull InstallLayout install, @NotNull PrintStream output) {
         ModCatalog catalog;
@@ -142,8 +145,8 @@ public final class LauncherMain {
     }
 
     /**
-     * Finds the launcher's display language of an install, as the launcher window selects it: the language of the launcher settings, else of
-     * the operating system ({@link UiLanguage#select}); settings that cannot be read count as the default settings.
+     * Finds the launcher's display language of an install as the launcher window selects it: the language of the launcher settings, else of
+     * the operating system ({@link UiLanguage#select}). Settings that cannot be read count as the default settings.
      *
      * @param install the install
      * @return the locale of the display language
@@ -161,13 +164,13 @@ public final class LauncherMain {
     }
 
     /**
-     * Creates the JVM's temporary folder, which no start script creates when SC4J.exe starts the JVM directly; a failure is ignored.
+     * Creates the JVM's temporary folder. A failure is ignored.
      */
     private static void createTemporaryDirectory() {
         try {
             Files.createDirectories(Path.of(System.getProperty(TEMPORARY_DIRECTORY_PROPERTY)));
         } catch (IOException | InvalidPathException exception) {
-            // Only creating a temporary file fails then.
+            // Temporary file creation fails later instead.
         }
     }
 

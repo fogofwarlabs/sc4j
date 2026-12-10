@@ -11,11 +11,10 @@ import java.util.regex.Pattern;
 
 /**
  * Holds one key with the modifiers it needs, the value of a binding in {@link KeyBindings}. The key is either a named key, the name of a
- * constant of the engine's key enumeration such as {@code A}, {@code F10} or {@code DIGIT_1} ({@link #of}), or the key of a character, any
- * printable Unicode character such as {@code q}, {@code ?} or a Hangul letter ({@link #ofCharacter}), for a game whose bindings name the typed
- * character. The modifier mask's bits follow the engine's key modifiers ({@link #SHIFT}, {@link #CONTROL}, {@link #ALT}, {@link #SUPER}), so a
- * client binds it as it is. Its text form names the modifiers in that order, then the key, joined by {@code +}: {@code control+alt+DELETE};
- * a character stands in single quotes: {@code 'q'}, {@code shift+'+'}.
+ * constant of the engine's key enumeration such as {@code A}, {@code F10} or {@code DIGIT_1} ({@link #of}), or the key of a printable Unicode
+ * character such as {@code q}, {@code ?} or a Hangul letter ({@link #ofCharacter}). The modifier mask's bits match the engine's key modifiers
+ * ({@link #SHIFT}, {@link #CONTROL}, {@link #ALT}, {@link #SUPER}). The text form names the modifiers in that order, then the key, joined by
+ * {@code +}, such as {@code control+alt+DELETE}; a character stands in single quotes, such as {@code 'q'} or {@code shift+'+'}.
  */
 public final class KeyStroke {
     /**

@@ -9,7 +9,7 @@ import java.nio.file.Path;
 import java.util.*;
 
 /**
- * Holds the command line of the runtime process, the one contract between the program that starts the runtime (the launcher) and the runtime:
+ * Holds the command line of the runtime process, which the program that starts the runtime (the launcher) writes and the runtime reads:
  * {@snippet lang = "text":
  * sc4j-runtime --mod <jar> [--install <dir>] [--settings <json>] [--storage <dir>] [--log <dir>]
  *              [--account <dir>] [--seeds <file>] [--seed <host:port>]... [--peers <file>] [--no-port-mapping]
@@ -17,13 +17,15 @@ import java.util.*;
  *              [--task <name>] [--replay <file>] [--join <address>|beaconlink:<room id>] [--input-script <file>] [--tool <id>]
  *              [-- <mod, task or tool arguments>]
  *}
- * {@link #parse} reads a process's arguments, {@link #toArguments} writes them in that order. Paths are absolute and normalized. Every argument
- * after {@code --} belongs to the mod, its task or its tool; for a run of the client of a mod that declares launch options they are those
- * options, {@code --<key> <value>} each or an alias the mod declares in place of {@code --<key>}, a yes-or-no option as a flag, which a
- * program that starts the client writes with {@link Builder#addModArguments}. Only {@code --seed} may be given more than once. A node address,
- * a game to join and a translation device are kept as written; the runtime reads them. {@code --task} runs a headless task of the mod instead
- * of its client; {@code --input-script} feeds the client's input from a script file and takes no task; {@code --tool} runs a tool of the mod
- * and takes no task, replay, game to join or input script.
+ * {@link #parse} reads a process's arguments, {@link #toArguments} writes them in that order. Paths are absolute and normalized.
+ * <p>
+ * Every argument after {@code --} belongs to the mod, its task or its tool. For the client of a mod that declares launch options they are
+ * those options, added with {@link Builder#addModArguments}: {@code --<key> <value>} each or a declared alias in place of {@code --<key>}, a
+ * yes-or-no option as a flag.
+ * <p>
+ * Only {@code --seed} may be given more than once. A node address, a game to join and a translation device are kept as written.
+ * {@code --task} runs a headless task of the mod instead of its client; {@code --input-script} feeds the client's input from a script file
+ * and takes no task; {@code --tool} runs a tool of the mod and takes no task, replay, game to join or input script.
  */
 public final class RuntimeArguments {
     /**
@@ -403,8 +405,7 @@ public final class RuntimeArguments {
          * Builds a {@link RuntimeArguments} instance from the builder's values.
          *
          * @return the built {@link RuntimeArguments} instance
-         * @throws IllegalArgumentException if the mod jar is missing without {@code --help}, a tool comes with a task, a replay, a game to join or an
-         *                                  input script, or a task comes with an input script
+         * @throws IllegalArgumentException if the mod jar is missing without {@code --help}, a tool comes with a task, a replay, a game to join or an input script, or a task comes with an input script
          */
         public @NotNull RuntimeArguments build() {
             if (this.mod == null && !this.help) {
@@ -736,7 +737,7 @@ public final class RuntimeArguments {
 
     /**
      * Writes the command line as process arguments, each path one argument: the install, the mod and its files, the language, Beacon.Link,
-     * the launcher's link and translation, then what to run and the mod arguments; {@link #parse} reads them back to an equal command line.
+     * the launcher's link and translation, then what to run and the mod arguments. {@link #parse} reads them back to an equal command line.
      *
      * @return the arguments
      */

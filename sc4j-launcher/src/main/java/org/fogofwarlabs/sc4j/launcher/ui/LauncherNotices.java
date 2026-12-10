@@ -13,9 +13,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Shows the launcher's notices above the content of every view of the window: a settings file problem, why the last update failed and, once
- * logged in, a newer launcher version that the player did not skip with its Update button, the network warning with its Close button, the
- * firewall warning with its Allow and Close buttons and, on the Mods screen, a mods folder problem.
+ * Shows the launcher's notices above the content of every view: a settings file problem, the last update failure, an available launcher
+ * update with its Update button, the network warning with its Close button, the firewall warning with its Allow and Close buttons and, on the
+ * Mods screen, a mods folder problem.
  */
 final class LauncherNotices {
     private final @NotNull LauncherController controller;

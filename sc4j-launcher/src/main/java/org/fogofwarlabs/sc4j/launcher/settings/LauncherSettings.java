@@ -8,23 +8,22 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Holds the launcher's own settings, {@code userdata/launcher.json}: the UI language chosen on the Settings screen, the mod selected last,
- * the window state, the update repository, the launcher version the player chose to skip, whether the chat sound is muted, the
- * translation preset chosen for the chat and the device it runs on, and whether games run on the high-performance GPU. Instances are
- * immutable; each {@code with} method creates a changed copy.
+ * Holds the launcher's own settings, {@code userdata/launcher.json}: the UI language, the mod selected last, the window state, the update
+ * repository, the skipped launcher version, whether the chat sound is muted, the chat translation preset and the device it runs on, and
+ * whether games run on the high-performance GPU. Instances are immutable; each {@code with} method creates a changed copy.
  */
 public final class LauncherSettings {
     /**
-     * The GitHub repository whose releases update the install while the settings name no other.
+     * The GitHub repository whose releases update the install if the settings name no other.
      */
     public static final @NotNull String DEFAULT_UPDATE_REPOSITORY = ReleaseCheck.DEFAULT_REPOSITORY.toString();
 
     /**
-     * The settings before anything is saved: the system language, no last mod, the default window, the default update repository, no
-     * skipped version, the chat sound on, no translation preset, the automatic translation device and games on the high-performance GPU.
+     * The settings used if none are saved: the system language, no last mod, the default window, the default update repository, no skipped
+     * version, the chat sound on, no translation preset, the automatic translation device and games on the high-performance GPU.
      */
-    public static final @NotNull LauncherSettings DEFAULT = new LauncherSettings(null, null, null, null, null, false, null, TranslationDevice.AUTOMATIC,
-                                                                                 true);
+    public static final @NotNull LauncherSettings DEFAULT = new LauncherSettings(null, null, null, null, null, false, null,
+                                                                                 TranslationDevice.AUTOMATIC, true);
 
     private final @Nullable UiLanguage language;
 
@@ -93,7 +92,7 @@ public final class LauncherSettings {
     }
 
     /**
-     * @return the update repository {@code owner/name} the settings name, or {@code null} when they name none
+     * @return the update repository {@code owner/name} the settings name, or {@code null} if they name none
      */
     public @Nullable String getSavedUpdateRepository() {
         return this.updateRepository;
@@ -142,7 +141,7 @@ public final class LauncherSettings {
     }
 
     /**
-     * Tells whether the player chose to skip a launcher version.
+     * Tests whether the player chose to skip a launcher version.
      *
      * @param version the version
      * @return {@code true} if the version is the skipped version, {@code false} otherwise
@@ -185,7 +184,7 @@ public final class LauncherSettings {
     }
 
     /**
-     * Creates a copy with another update repository; the default repository is saved as none, so that the settings follow the default.
+     * Creates a copy with another update repository. The default repository is saved as {@code null}.
      *
      * @param updateRepository the update repository {@code owner/name}, or {@code null} for {@link #DEFAULT_UPDATE_REPOSITORY}
      * @return the created {@link LauncherSettings} instance

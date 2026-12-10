@@ -33,42 +33,41 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 
 /**
- * Holds the state of a running launcher and runs its actions, apart from any view: the launcher settings, the node list (the shipped seed
- * list until the user saves a node list), the logged-in account and its session with the network and firewall warnings, and the periodic looks
- * for updates. The mods of the install ({@link InstalledMods}), the looks for a newer launcher version ({@link LauncherUpdates}) and the runs
- * ({@link RunControl}) are parts of it. Background work (pings and looks for updates) runs on the background executor of the
- * {@link LauncherServices}; its results, the session's changes and the run's output come to the state on the user interface executor. Every
- * method is called on the user interface thread, and the {@link Listener} is called there too.
+ * Holds the state of the launcher independent of any view and runs its actions: the launcher settings, the node list (the shipped seed list
+ * until the user saves a node list), the logged-in account and its session, the network and firewall warnings, and the periodic update checks.
+ * The mods of the install ({@link InstalledMods}), the launcher update checks ({@link LauncherUpdates}) and the runs ({@link RunControl}) are
+ * parts of it.
  * <p>
- * Updates come from GitHub releases ({@link #startChecks}, at the start and periodically). The first time in a run that the session finds the
- * network restricted ({@link LinkConnectivity#RESTRICTED}), the network warning shows until the user closes it or the session finds direct
- * connections working ({@link LinkConnectivity#DIRECT}, {@link LinkConnectivity#OPEN}); while the firewall has no rule for the launcher or
- * blocks it ({@link FirewallState#NO_RULE}, {@link FirewallState#BLOCKED}), the firewall warning shows until the user closes it for the run.
+ * Background work runs on the background executor of the {@link LauncherServices}; its results, session changes and run output are delivered
+ * on the user interface executor. Every method and the {@link Listener} are called on the user interface thread.
+ * <p>
+ * The network warning shows the first time in a run that the session reports {@link LinkConnectivity#RESTRICTED}, until the user closes it or
+ * the session reports {@link LinkConnectivity#DIRECT} or {@link LinkConnectivity#OPEN}. The firewall warning shows while the firewall state
+ * is {@link FirewallState#NO_RULE} or {@link FirewallState#BLOCKED}, until the user closes it for the run.
  */
 public final class LauncherController {
     /**
-     * The time between two automatic looks for a newer launcher version and newer mod releases while the launcher runs.
+     * The interval between automatic checks for a newer launcher version and newer mod releases.
      */
     private static final @NotNull Duration UPDATE_CHECK_PERIOD = Duration.ofMinutes(30);
     /**
-     * The time between two tests whether the automatic look is due ({@link #isUpdateCheckDue}); short, so that a look missed while the
-     * computer slept follows soon after it wakes.
+     * The interval between tests whether the automatic check is due ({@link #isUpdateCheckDue}).
      */
     private static final @NotNull Duration UPDATE_CHECK_TICK = Duration.ofMinutes(5);
 
     /**
-     * Receives the changes of the launcher's state that its view shows, on the user interface thread. Every method does nothing by default.
+     * Receives the changes of the launcher's state on the user interface thread. Every method does nothing by default.
      */
     public interface Listener {
         /**
-         * Called after the session of the logged-in account published new views.
+         * Called after the session of the logged-in account changed.
          */
         default void onSessionChanged() {
         }
 
         /**
-         * Called when the launcher's notices changed: a settings file problem, why the last update failed, a newer launcher version, the
-         * network warning or the firewall warning.
+         * Called when the launcher's notices changed: the settings problem, the last update failure, a newer launcher version, the network
+         * warning or the firewall warning.
          */
         default void onNoticesChanged() {
         }
@@ -86,7 +85,7 @@ public final class LauncherController {
         }
 
         /**
-         * Called when a look for a newer launcher version started or ended ({@link LauncherUpdates#isChecking}).
+         * Called when a launcher update check started or ended ({@link LauncherUpdates#isChecking}).
          */
         default void onUpdateStatusChanged() {
         }
@@ -125,11 +124,11 @@ public final class LauncherController {
 
 
     /**
-     * Tells whether the periodic look for a newer launcher version is due: {@link #UPDATE_CHECK_PERIOD} after the last automatic look.
+     * Tests whether the automatic update check is due: {@link #UPDATE_CHECK_PERIOD} after the last automatic check.
      *
-     * @param lastCheck when the last automatic look started, or {@code null} before the first one
+     * @param lastCheck the start time of the last automatic check, or {@code null} before the first one
      * @param now       the current time
-     * @return {@code true} if the look is due, {@code false} otherwise
+     * @return {@code true} if the check is due, {@code false} otherwise
      */
     static boolean isUpdateCheckDue(@Nullable Instant lastCheck, @NotNull Instant now) {
         return lastCheck == null || !now.isBefore(lastCheck.plus(UPDATE_CHECK_PERIOD));
@@ -165,11 +164,11 @@ public final class LauncherController {
     private @Nullable ScheduledFuture<?> updateCheckTimer;
 
     /**
-     * Creates a {@link LauncherController} instance, reads the install's launcher settings, node list and mods, and gives the translation the
-     * device and preset of the launcher settings.
+     * Creates a {@link LauncherController} instance, reads the launcher settings, the node list and the mods of the install, and applies the
+     * translation device and preset of the settings.
      *
      * @param services   the launcher's services
-     * @param uiExecutor runs the results of the background work and the run's output on the user interface thread
+     * @param uiExecutor the executor that runs background results and run output on the user interface thread
      */
     public LauncherController(@NotNull LauncherServices services, @NotNull Executor uiExecutor) {
         this.services   = services;
@@ -229,7 +228,7 @@ public final class LauncherController {
     }
 
     /**
-     * @return the texts in the language of the launcher settings, or of the operating system when the settings name none
+     * @return the texts in the language of the launcher settings, or of the operating system if the settings name none
      */
     public @NotNull LauncherTexts getTexts() {
         return this.texts;
@@ -243,7 +242,7 @@ public final class LauncherController {
     }
 
     /**
-     * @return why the launcher settings could not be read or saved, or {@code null} when they could
+     * @return the error message of the last settings read or save, or {@code null} if it succeeded
      */
     public @Nullable String getSettingsProblem() {
         return this.settingsProblem;
@@ -257,21 +256,21 @@ public final class LauncherController {
     }
 
     /**
-     * @return why the node list could not be read, or {@code null} when it could
+     * @return the problem of the node list read, or {@code null} if it was read
      */
     public @Nullable NodeListProblem getNodesProblem() {
         return this.nodesProblem;
     }
 
     /**
-     * @return the mods of the install, the mod selected last and the newer releases of the mods
+     * @return the mods of the install
      */
     public @NotNull InstalledMods getMods() {
         return this.mods;
     }
 
     /**
-     * @return the looks for a newer launcher version
+     * @return the launcher update checks
      */
     public @NotNull LauncherUpdates getUpdates() {
         return this.updates;
@@ -292,7 +291,7 @@ public final class LauncherController {
     }
 
     /**
-     * Sets the logged-in account after its use was recorded.
+     * Sets the logged-in account.
      *
      * @param used the account, with its use recorded
      */
@@ -324,10 +323,10 @@ public final class LauncherController {
 
 
     /**
-     * Logs in: opens the account's session, whose changes come to the listener from then on, and opens its chat in the display language.
+     * Logs in: opens the account's session, reports its changes to the listener and opens its chat in the display language.
      *
      * @param loggedIn the account, with its use recorded
-     * @param prepare  called with the opened session before its chat opens, to build the views of the session
+     * @param prepare  the callback that receives the opened session before its chat opens
      * @return the opened session
      */
     public @NotNull LauncherSessionView logIn(@NotNull Account loggedIn, @NotNull Consumer<@NotNull LauncherSessionView> prepare) {
@@ -344,7 +343,7 @@ public final class LauncherController {
     }
 
     /**
-     * Follows the session's new views: updates the network and firewall warnings, then tells the listener.
+     * Updates the network and firewall warnings from the session, then tells the listener.
      */
     private void onSessionChanged() {
         LauncherSessionView opened = this.session;
@@ -421,10 +420,10 @@ public final class LauncherController {
 
 
     /**
-     * Runs the checks of the launcher's start, once per run: takes why the last update failed, removes what downloads and updates left, and,
-     * in the background and quietly on failure, looks for a newer version of the launcher (release builds only,
-     * {@link LauncherUpdater#isAutomaticCheckAllowed}) and for newer releases of the mods installed from releases. The two looks are repeated
-     * every {@link #UPDATE_CHECK_PERIOD} until {@link #stopChecks}.
+     * Runs the start checks of the launcher once per run: reads the last update failure, removes leftover downloads and update files, and
+     * checks in the background for a newer launcher version ({@link LauncherUpdater#isAutomaticCheckAllowed}) and newer mod releases.
+     * <p>
+     * The update checks fail quietly and repeat every {@link #UPDATE_CHECK_PERIOD} until {@link #stopChecks}.
      */
     public void startChecks() {
         ScheduledExecutorService executor = this.services.getBackgroundExecutor();
@@ -439,7 +438,7 @@ public final class LauncherController {
     }
 
     /**
-     * Stops the periodic looks for updates.
+     * Stops the periodic update checks.
      */
     public void stopChecks() {
         ScheduledFuture<?> timer = this.updateCheckTimer;
@@ -452,8 +451,8 @@ public final class LauncherController {
     }
 
     /**
-     * Looks for a newer launcher version and newer mod releases when the look is due ({@link #isUpdateCheckDue}) and no look for a newer
-     * launcher version runs.
+     * Checks for a newer launcher version and newer mod releases if the check is due ({@link #isUpdateCheckDue}) and no launcher update
+     * check runs.
      */
     private void runAutomaticChecks() {
         Instant now = Instant.now();
@@ -473,8 +472,7 @@ public final class LauncherController {
 
 
     /**
-     * Changes the UI language and saves it, and scans the mods again, as their settings are checked for the display language
-     * ({@link InstalledMods#refresh}); the view builds its texts again ({@link #getTexts}).
+     * Changes the UI language, saves it and scans the mods again ({@link InstalledMods#refresh}).
      *
      * @param language the chosen language, or {@code null} to follow the operating system
      */
@@ -486,7 +484,7 @@ public final class LauncherController {
     }
 
     /**
-     * Mutes the chat notification sound or turns it on again, and saves it.
+     * Sets whether the chat notification sound is muted and saves it.
      *
      * @param muted whether the chat notification sound is muted
      */
@@ -495,7 +493,7 @@ public final class LauncherController {
     }
 
     /**
-     * Turns the high-performance GPU of games on or off and saves it; turning it off removes the graphics preference that the runs wrote.
+     * Sets whether games run on the high-performance GPU and saves it. Turning it off removes the graphics preference written by the runs.
      *
      * @param highPerformanceGpu whether games run on the high-performance GPU
      */
@@ -508,7 +506,7 @@ public final class LauncherController {
     }
 
     /**
-     * Chooses the model the chat is translated with and saves it.
+     * Sets the chat translation preset and saves it.
      *
      * @param presetId the id of the chosen preset, or {@code null} for Off
      */
@@ -518,7 +516,7 @@ public final class LauncherController {
     }
 
     /**
-     * Chooses the device the translation model runs on and saves it.
+     * Sets the device the translation model runs on and saves it.
      *
      * @param device the chosen device
      */
@@ -540,7 +538,7 @@ public final class LauncherController {
      * Saves the node list.
      *
      * @param changed the new node list
-     * @return the reason the list could not be saved, or {@code null} when it was saved
+     * @return the error message if the list could not be saved, or {@code null} if it was saved
      */
     public @Nullable String saveNodes(@NotNull List<@NotNull ConfiguredNode> changed) {
         try {
@@ -556,7 +554,7 @@ public final class LauncherController {
     }
 
     /**
-     * Pings nodes in the background; each ping opens its socket only for the ping.
+     * Pings nodes in the background.
      *
      * @param pinged  the nodes to ping
      * @param results receives one result per node, in the order of the nodes, on the user interface thread
@@ -570,7 +568,7 @@ public final class LauncherController {
     }
 
     /**
-     * Changes the launcher settings and saves them; a failed save shows as the settings problem.
+     * Changes the launcher settings and saves them. A failed save sets the settings problem.
      *
      * @param changed the changed settings
      */

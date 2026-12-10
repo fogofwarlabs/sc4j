@@ -34,9 +34,7 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * Tests the Mods screen's settings form of a mod: it shows the mod's settings and the engine settings the manifest lists, and it is saved at every
- * change, so a changed value, an invalid one included, and a reset to the defaults survive creating the form again from the settings value files,
- * while the engine settings it does not show keep their saved values.
+ * Tests the settings form of the Mods screen: it shows the mod's settings and the listed engine settings and saves every change.
  */
 final class ModsScreenTest {
     private static final @NotNull String JAR_NAME = "example.jar";
@@ -60,53 +58,105 @@ final class ModsScreenTest {
     private static final @NotNull String SHOWING_MANIFEST = MANIFEST.replace("\"settings\": [",
                                                                              "\"engineSettings\": [\"musicVolume\"], \"settings\": [");
     private static final @NotNull String INVALID_PLAYER = "Jim Raynor";
+
     private static final double SCENE_WIDTH = 1280;
     private static final double SCENE_HEIGHT = 800;
 
     /**
-     * Receives no action; the test only changes the settings form.
+     * Ignores every action of the Mods screen.
      */
     private static final class NoActions implements ModsScreen.Actions {
+        /**
+         * Called when the user selects a mod.
+         *
+         * @param entry the mod
+         */
         @Override
         public void onSelect(@NotNull ModEntry entry) {
         }
 
+        /**
+         * Called when the user opens the mods folder.
+         */
         @Override
         public void onOpenModsFolder() {
         }
 
+        /**
+         * Called when the user asks to scan the mods folder again.
+         */
         @Override
         public void onRefresh() {
         }
 
+        /**
+         * Called when the user installs a mod.
+         */
         @Override
         public void onInstall() {
         }
 
+        /**
+         * Called when the user presses Run with a valid form.
+         *
+         * @param entry the mod
+         * @param form  the mod's settings form, to be saved before the start
+         */
         @Override
         public void onRun(@NotNull ModEntry entry, @NotNull SettingsForm form) {
         }
 
+        /**
+         * Called when the user copies text, such as the problems of a mod.
+         *
+         * @param text the text for the clipboard
+         */
         @Override
         public void onCopy(@NotNull String text) {
         }
 
+        /**
+         * Called when the user opens the mod's website.
+         *
+         * @param address the website address of the manifest
+         */
         @Override
         public void onOpenWebsite(@NotNull String address) {
         }
 
+        /**
+         * Called when the user opens a folder of the mod's storage that its manifest declares.
+         *
+         * @param entry  the mod
+         * @param folder the folder, an entry of the manifest's folders
+         */
         @Override
         public void onOpenFolder(@NotNull ModEntry entry, @NotNull ModFolder folder) {
         }
 
+        /**
+         * Called when the user updates the mod to its newer release.
+         *
+         * @param entry the mod
+         */
         @Override
         public void onUpdate(@NotNull ModEntry entry) {
         }
 
+        /**
+         * Called when the user installs another release of the mod, or the installed one again.
+         *
+         * @param entry the mod
+         */
         @Override
         public void onChangeVersion(@NotNull ModEntry entry) {
         }
 
+        /**
+         * Called when the user removes the mod.
+         *
+         * @param entry the mod
+         */
         @Override
         public void onRemove(@NotNull ModEntry entry) {
         }

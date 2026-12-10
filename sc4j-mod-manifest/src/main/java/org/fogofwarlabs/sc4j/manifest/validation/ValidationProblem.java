@@ -5,9 +5,8 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Describes one problem found in a mod jar, its manifest or a settings value: its kind, where it was found and a human
- * message. A failed declarative setting check also carries the setting's own localized {@code message}, which the
- * launcher shows instead of the generic text.
+ * Describes one problem found in a mod jar, its manifest or a settings value: its kind, where it was found and a message. A failed declarative
+ * setting check also carries the setting's own localized {@code message}, which {@link #getDisplayText} prefers over the generic text.
  */
 public final class ValidationProblem {
     private final @NotNull ProblemCode code;

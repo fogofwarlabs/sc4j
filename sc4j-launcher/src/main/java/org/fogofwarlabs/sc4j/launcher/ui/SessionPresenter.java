@@ -15,9 +15,9 @@ import java.util.concurrent.TimeUnit;
 
 /**
  * Shows the session of the logged-in account in a {@link LauncherWindow}: the account menu, the Chat screen with the session's channels and
- * whispers, and the dot of the Chat entry while a line or a whisper is unread ({@link Conversations#hasUnread()}). A line or whisper that
- * arrives in a conversation the user is not looking at plays the chat sound unless the launcher settings mute it ({@link ChatAlerts}), and
- * while the chosen translation preset is installed, the chat lines of other players are translated ({@link ChatTranslations}).
+ * whispers, and the dot of the Chat entry while a line or a whisper is unread ({@link Conversations#hasUnread()}). Plays the chat sound for a
+ * line or whisper outside the shown conversation unless muted ({@link ChatAlerts}), and translates the chat lines of other players while the
+ * chosen translation preset is installed ({@link ChatTranslations}).
  */
 final class SessionPresenter {
     private final @NotNull LauncherWindow window;
@@ -72,8 +72,8 @@ final class SessionPresenter {
     }
 
     /**
-     * Shows the session's new views in the account menu, on the Chat screen and in the dot of the Chat entry, and plays the chat sound for
-     * what arrived where the user is not looking ({@link ChatAlerts}).
+     * Shows the session's latest views in the account menu, on the Chat screen and in the dot of the Chat entry, and plays the chat sound
+     * for lines and whispers outside the shown conversation ({@link ChatAlerts}).
      */
     void showChange() {
         ChatScreen shownChat = this.chatScreen;
@@ -199,7 +199,7 @@ final class SessionPresenter {
     }
 
     /**
-     * Shows the chat lines again on the Chat screen, when it is shown, after a translation came in or a line switched its text.
+     * Updates the shown Chat screen after a translation arrives or a line switches its text.
      */
     private void updateChatScreen() {
         ChatScreen shownChat = this.chatScreen;
@@ -211,6 +211,9 @@ final class SessionPresenter {
 
     /**
      * Shows a player's whisper conversation on the Chat screen, which it shows first if another screen is shown.
+     *
+     * @param player     the player's friend code
+     * @param taggedName the player's name and tag
      */
     private void showWhispers(@NotNull FriendCode player, @NotNull String taggedName) {
         if (this.window.getSection() != LauncherShell.Section.CHAT || this.chatScreen == null) {

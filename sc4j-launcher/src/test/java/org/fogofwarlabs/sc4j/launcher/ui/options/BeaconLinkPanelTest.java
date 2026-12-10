@@ -32,17 +32,16 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
 /**
- * Tests the status lines of the Beacon.Link panel per node role: in the off role only the network state and the peer counts are shown; in
- * the automatic role the reachability and the addresses as well; a node that another launcher runs is named as such. The panel's node
- * runner is never started, so no socket is opened.
+ * Tests the status lines of the Beacon.Link panel per node role, with a node runner that is never started.
  */
 final class BeaconLinkPanelTest {
     private static final @NotNull InetAddress LOOPBACK = InetAddress.ofLiteral("127.0.0.1");
-    private static final @NotNull String LABEL_SELECTOR = ".label";
     private static final int LOCAL_PORT = 50_000;
     private static final int OBSERVED_PORT = 50_001;
     private static final int LIVE_PEERS = 3;
     private static final int LEARNED_PEERS = 2;
+
+    private static final @NotNull String LABEL_SELECTOR = ".label";
     private static final long FX_TIMEOUT_SECONDS = 30;
 
     @BeforeAll

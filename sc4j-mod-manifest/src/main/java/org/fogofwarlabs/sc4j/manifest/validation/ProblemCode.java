@@ -3,8 +3,8 @@ package org.fogofwarlabs.sc4j.manifest.validation;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Names the kinds of problems that reading a mod jar, its manifest, its settings schema or a settings value file can
- * find. Each kind has a stable code that the launcher and tools may match; the human message of a problem may change.
+ * Names the kinds of problems that reading a mod jar, its manifest, its settings schema or a settings value file can find. Each kind has a
+ * stable code; the message of a problem is not stable.
  */
 public enum ProblemCode {
     /**
@@ -32,7 +32,7 @@ public enum ProblemCode {
      */
     FIELD_VALUE("field.value"),
     /**
-     * The manifest {@code format} is not one this release reads.
+     * The manifest {@code format} is not supported.
      */
     FORMAT_UNSUPPORTED("format.unsupported"),
     /**

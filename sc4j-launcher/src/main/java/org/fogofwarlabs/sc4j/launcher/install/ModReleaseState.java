@@ -5,8 +5,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Tells how an installed mod jar stands to the releases of its repository, as far as the launcher knows: players whose jars differ may not
- * play together.
+ * Lists the states of an installed mod jar against the known releases of its repository.
  */
 public enum ModReleaseState {
     /**
@@ -24,13 +23,13 @@ public enum ModReleaseState {
     UNRELEASED;
 
     /**
-     * Decides the state of an installed mod jar: {@link #LATEST} for a shipped jar; {@link #UNRELEASED} without a record, or when the recorded
-     * tag is a version other than the jar's; else {@link #OLDER} when a newer release is known and {@link #LATEST} otherwise.
+     * Decides the state of an installed mod jar: {@link #LATEST} for a shipped jar; {@link #UNRELEASED} without a record, or if the recorded
+     * tag is a version other than the jar's; else {@link #OLDER} if a newer release is known and {@link #LATEST} otherwise.
      *
      * @param version         the version of the jar's manifest
-     * @param recordedRelease the tag of the release the jar was installed from ({@link ModSource#getRelease()}), or {@code null} when the jar has no record
+     * @param recordedRelease the tag of the release the jar was installed from ({@link ModSource#getRelease()}), or {@code null} if the jar has no record
      * @param newerKnown      whether a newer release of the repository is known ({@link ModInstaller#findUpdates})
-     * @param shipped         whether the install ships the jar, so that a launcher update updates it
+     * @param shipped         whether the install ships the jar, which launcher updates update
      * @return the state of the jar
      */
     public static @NotNull ModReleaseState decide(@NotNull SemanticVersion version, @Nullable String recordedRelease,

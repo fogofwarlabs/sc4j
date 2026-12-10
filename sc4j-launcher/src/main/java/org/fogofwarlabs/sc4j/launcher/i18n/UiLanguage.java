@@ -6,8 +6,8 @@ import org.jetbrains.annotations.Nullable;
 import java.util.Locale;
 
 /**
- * Lists the languages of the launcher's own texts. The language comes from an explicit choice in the launcher settings, or
- * from the operating system's locale when there is none ({@link #select(UiLanguage, Locale)}).
+ * Lists the languages of the launcher's own texts. The language comes from the choice in the launcher settings, or from the operating
+ * system's locale if there is none ({@link #select(UiLanguage, Locale)}).
  */
 public enum UiLanguage {
     /**
@@ -28,7 +28,7 @@ public enum UiLanguage {
      *
      * @param override     the language chosen in the launcher settings, or {@code null} to follow the system
      * @param systemLocale the operating system's locale, normally {@link Locale#getDefault()}
-     * @return the chosen language; without one, the system's language when the launcher has texts for it, {@link #ENGLISH} otherwise
+     * @return the chosen language; without one, the system's language if the launcher has texts for it, {@link #ENGLISH} otherwise
      */
     public static @NotNull UiLanguage select(@Nullable UiLanguage override, @NotNull Locale systemLocale) {
         if (override != null) {
@@ -44,7 +44,7 @@ public enum UiLanguage {
      * Finds a language by its code.
      *
      * @param code the language code, such as {@code ko}; case does not matter
-     * @return the language, or {@code null} when the launcher has no texts in it
+     * @return the language, or {@code null} if the launcher has no texts in it
      */
     public static @Nullable UiLanguage fromCode(@NotNull String code) {
         for (UiLanguage language : values()) {

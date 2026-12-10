@@ -17,8 +17,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import java.util.List;
 
 /**
- * Tests the panel header offscreen: a header with only its title, one with a label and one with a button have the same height, which stays
- * while the button changes its text, is pressed, disabled or hidden, and while the panels are squeezed; the controls are centred in it.
+ * Tests that panel headers keep one height whatever their controls and their state, with the controls centred in them.
  */
 final class PanelHeaderTest {
     private static final double SCENE_WIDTH = 600;
@@ -26,6 +25,7 @@ final class PanelHeaderTest {
     private static final double BODY_CONTENT_HEIGHT = 80;
     private static final double SQUEEZED_HEIGHT = 120;
     private static final double TOLERANCE = 0.5;
+
     private static final @NotNull String HEADER_SELECTOR = ".panel-header";
 
     @BeforeAll
@@ -85,18 +85,24 @@ final class PanelHeaderTest {
                 button.setText(toggle % 2 == 0 ? "Hide peers" : "Peers");
                 button.arm();
                 button.requestFocus();
+
                 Assertions.assertEquals(List.of(height, height, height), layOut(root), "the header keeps its height on toggle " + toggle);
+
                 button.disarm();
             }
 
             button.setDisable(true);
+
             Assertions.assertEquals(List.of(height, height, height), layOut(root), "a disabled button keeps the height");
+
             button.setVisible(false);
             button.setManaged(false);
+
             Assertions.assertEquals(List.of(height, height, height), layOut(root), "a hidden button keeps the height");
 
             // Panels squeezed below their bodies' height keep their headers.
             root.resize(SCENE_WIDTH, SQUEEZED_HEIGHT);
+
             Assertions.assertEquals(List.of(height, height, height), layOut(root), "squeezed panels keep the header height");
 
             return null;

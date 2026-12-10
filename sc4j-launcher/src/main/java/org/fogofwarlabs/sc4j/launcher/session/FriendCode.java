@@ -9,8 +9,7 @@ import java.util.Locale;
 
 /**
  * Holds a player's friend code: the player's key in Base32 (RFC 4648 alphabet, upper case) without padding, {@value #LENGTH} characters,
- * shown in groups of {@value #GROUP_LENGTH}. A player gives the code to a friend, who adds the player by it; the player's name and tag cannot
- * be used for that, since the tag is a hash of the key. A code never changes.
+ * shown in groups of {@value #GROUP_LENGTH}. A code never changes.
  */
 public final class FriendCode {
     /**

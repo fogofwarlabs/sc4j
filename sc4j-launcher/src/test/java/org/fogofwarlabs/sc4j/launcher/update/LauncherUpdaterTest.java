@@ -21,9 +21,8 @@ import java.util.Map;
 import java.util.stream.Stream;
 
 /**
- * Tests the launcher update up to the updater step: the latest release against the running version, the package of the updater's platform,
- * the download and unpacking of the user package, broken packages and packages of another platform, the failure note of the updater and the
- * cleanup of the update folder.
+ * Tests {@link LauncherUpdater} up to the updater step: the latest release and the package of its platform, the download and unpacking of
+ * the user package, refused packages, the failure note and the cleanup of the update folder.
  */
 final class LauncherUpdaterTest {
     private static final @NotNull String REPOSITORY = "owner/sc4j";

@@ -207,8 +207,7 @@ public final class ModManifest {
     }
 
     /**
-     * Returns the engine's settings ({@link EngineSettings#SCHEMA}) with the defaults the mod gives them ({@code engineDefaults}), for example its
-     * own frame limits or volumes. The launcher's form starts an unsaved field at them and the runtime uses them while nothing is saved.
+     * Returns the engine's settings ({@link EngineSettings#SCHEMA}) with the defaults the mod gives them ({@code engineDefaults}).
      *
      * @return the engine's settings with the mod's defaults
      */
@@ -227,7 +226,7 @@ public final class ModManifest {
 
     /**
      * Returns the settings of the mod's runs: the pre-run settings schema ({@code settings}) followed by every engine setting with the mod's
-     * defaults ({@link #getEngineSettings()}), which the runtime reads, the in-game forms show and the settings value file keeps.
+     * defaults ({@link #getEngineSettings()}).
      *
      * @return the pre-run settings followed by every engine setting
      */

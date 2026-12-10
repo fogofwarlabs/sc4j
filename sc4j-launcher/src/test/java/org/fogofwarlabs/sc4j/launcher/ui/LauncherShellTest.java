@@ -38,13 +38,8 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * Tests the launcher window's content at display scales of 150% and 200%: the layout keeps its logical size. Before the login the app bar shows
- * neither the navigation nor an account; after it, it lists Mods, Run log, Chat and Settings (no Accounts tab) and ends with the account button with
- * its status, which opens the account menu; every entry's text is centred in the entry, and the Chat entry shows its dot over the text's top right
- * corner without moving or widening the entries. In a window of the launcher's minimum size, a screen taller than the space between the app bar and
- * the status bar scrolls and leaves both bars in the window; a shorter screen fills that space. The Mods screen's mod list keeps the regular list
- * item, and its footers keep the same room on every side of their buttons; an empty mod list shows its text centred, also on several lines, with the
- * room of a panel body on its sides.
+ * Tests the launcher shell: the app bar before and after the login, the layout at display scales, the scrolling screen area and the Mods
+ * screen's list.
  */
 final class LauncherShellTest {
     private static final @NotNull String MANIFEST = """
@@ -72,69 +67,122 @@ final class LauncherShellTest {
                                                              "entry": "org.example.SecondMod"
                                                            }
                                                            """.formatted(EngineVersion.CURRENT);
-    private static final double REGULAR_CELL_PADDING = 10;
     private static final @NotNull String LONG_FOLDER_NAME = "a-folder-with-a-rather-long-name-for-the-launcher-install";
-    private static final double SCENE_WIDTH = 1280;
-    private static final double SCENE_HEIGHT = 800;
     private static final @NotNull String TAGGED_NAME = "Raynor#60bf07";
+
     private static final @NotNull String APP_BAR_SELECTOR = ".app-bar";
     private static final @NotNull String NAVIGATION_SELECTOR = ".nav-button";
     private static final @NotNull String DOT_BADGE_SELECTOR = ".dot-badge";
     private static final @NotNull String TEXT_SELECTOR = ".text";
     private static final @NotNull String ACCOUNT_SELECTOR = ".account-button";
     private static final @NotNull String STATUS_BAR_SELECTOR = ".status-bar";
+    private static final @NotNull String COMPACT_LIST_STYLE_CLASS = "compact";
+
+    private static final double SCENE_WIDTH = 1280;
+    private static final double SCENE_HEIGHT = 800;
     private static final double MINIMUM_SCENE_WIDTH = 1100;
     private static final double MINIMUM_SCENE_HEIGHT = 720;
     private static final double TALL_SCREEN_HEIGHT = 2000;
-    private static final double TOLERANCE = 1;
+    private static final double REGULAR_CELL_PADDING = 10;
     private static final double DOT_DISTANCE = 4;
-    private static final @NotNull String COMPACT_LIST_STYLE_CLASS = "compact";
+    private static final double TOLERANCE = 1;
     private static final long FX_TIMEOUT_SECONDS = 60;
 
     /**
-     * Receives no action; the test only lays the screen out.
+     * Ignores every action of the Mods screen.
      */
     private static final class NoActions implements ModsScreen.Actions {
+        /**
+         * Called when the user selects a mod.
+         *
+         * @param entry the mod
+         */
         @Override
         public void onSelect(@NotNull ModEntry entry) {
         }
 
+        /**
+         * Called when the user opens the mods folder.
+         */
         @Override
         public void onOpenModsFolder() {
         }
 
+        /**
+         * Called when the user asks to scan the mods folder again.
+         */
         @Override
         public void onRefresh() {
         }
 
+        /**
+         * Called when the user presses Run with a valid form.
+         *
+         * @param entry the mod
+         * @param form  the mod's settings form, to be saved before the start
+         */
         @Override
         public void onRun(@NotNull ModEntry entry, @NotNull SettingsForm form) {
         }
 
+        /**
+         * Called when the user copies text, such as the problems of a mod.
+         *
+         * @param text the text for the clipboard
+         */
         @Override
         public void onCopy(@NotNull String text) {
         }
 
+        /**
+         * Called when the user opens the mod's website.
+         *
+         * @param address the website address of the manifest
+         */
         @Override
         public void onOpenWebsite(@NotNull String address) {
         }
 
+        /**
+         * Called when the user opens a folder of the mod's storage that its manifest declares.
+         *
+         * @param entry  the mod
+         * @param folder the folder, an entry of the manifest's folders
+         */
         @Override
         public void onOpenFolder(@NotNull ModEntry entry, @NotNull ModFolder folder) {
         }
 
+        /**
+         * Called when the user updates the mod to its newer release.
+         *
+         * @param entry the mod
+         */
         @Override
         public void onUpdate(@NotNull ModEntry entry) {
         }
 
+        /**
+         * Called when the user installs another release of the mod, or the installed one again.
+         *
+         * @param entry the mod
+         */
         @Override
         public void onChangeVersion(@NotNull ModEntry entry) {
         }
 
+        /**
+         * Called when the user removes the mod.
+         *
+         * @param entry the mod
+         */
         @Override
         public void onRemove(@NotNull ModEntry entry) {
         }
 
+        /**
+         * Called when the user installs a mod.
+         */
         @Override
         public void onInstall() {
         }
@@ -154,8 +202,7 @@ final class LauncherShellTest {
     }
 
     /**
-     * Checks that a navigation entry's text is centred in the entry and that the entry is as wide as its text and padding, so its dot badge
-     * takes no room.
+     * Checks that a navigation entry's text is centred in the entry and that the entry is as wide as its text and padding.
      */
     private static void assertTextCentred(@NotNull ToggleButton button) {
         Bounds text = button.lookup(TEXT_SELECTOR).getBoundsInParent();
@@ -226,6 +273,7 @@ final class LauncherShellTest {
                                     "no Accounts tab");
             Assertions.assertSame(account, LauncherFxScenario.findButton(bar, TAGGED_NAME));
             Assertions.assertNotNull(account.getGraphic(), "the account shows its status");
+
             assertAtRightEnd(bar, account);
 
             for (Node button : bar.lookupAll(NAVIGATION_SELECTOR)) {
@@ -251,6 +299,7 @@ final class LauncherShellTest {
             }
 
             Assertions.assertEquals(places, bar.lookupAll(NAVIGATION_SELECTOR).stream().map(Node::getLayoutX).toList(), "the entries do not move");
+
             account.fire();
 
             return null;
@@ -268,6 +317,7 @@ final class LauncherShellTest {
 
         try (InputStream icon = ThemeUtils.class.getResourceAsStream(ThemeUtils.SC4J_LOGO)) {
             Assertions.assertNotNull(icon);
+
             entries.put(TestJarUtils.MANIFEST_ENTRY, MANIFEST.getBytes(StandardCharsets.UTF_8));
             entries.put(ICON_ENTRY, icon.readAllBytes());
         }
@@ -290,6 +340,7 @@ final class LauncherShellTest {
                 ModEntry entry = catalog.findByJarName(JAR_NAME);
 
                 Assertions.assertNotNull(entry);
+
                 shell.show(LauncherShell.Section.MODS, screen.getRoot());
                 screen.select(entry);
                 ThemeUtils.apply(scene, UiLanguage.ENGLISH);
@@ -297,6 +348,7 @@ final class LauncherShellTest {
                 shell.getRoot().layout();
 
                 Assertions.assertEquals(SCENE_WIDTH, shell.getRoot().getWidth(), "the layout is in logical units at every scale");
+
                 result.complete(null);
             } catch (RuntimeException | Error exception) {
                 result.completeExceptionally(exception);
@@ -357,6 +409,7 @@ final class LauncherShellTest {
 
         try (InputStream icon = ThemeUtils.class.getResourceAsStream(ThemeUtils.SC4J_LOGO)) {
             Assertions.assertNotNull(icon);
+
             entries.put(TestJarUtils.MANIFEST_ENTRY, MANIFEST.getBytes(StandardCharsets.UTF_8));
             entries.put(ICON_ENTRY, icon.readAllBytes());
         }
@@ -379,6 +432,7 @@ final class LauncherShellTest {
             ModEntry entry = catalog.findByJarName(JAR_NAME);
 
             Assertions.assertNotNull(entry);
+
             shell.show(LauncherShell.Section.MODS, screen.getRoot());
             screen.select(entry);
             ThemeUtils.apply(scene, UiLanguage.ENGLISH);

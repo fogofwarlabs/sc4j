@@ -13,11 +13,8 @@ import java.util.Locale;
 /**
  * Defines a {@code choice} setting: the value must be one of the {@code options}.
  * <p>
- * With {@code localeDefault} the options name locales, such as {@code enUS} or {@code ko-KR}, and the default follows the player's locale: the
- * option of the locale the setting is resolved for ({@link #withLocale}, {@link #findOption}), else the declared {@code default}, which is also
- * the default until the setting is resolved. The mod host resolves the run's settings for the run's player locale ({@code ModContext.getLocale()})
- * and the launcher its form for its display language. A value equal to the default is not saved ({@link SettingsSchema}), so the setting keeps
- * following the player's locale until the player chooses another option, and a mod needs no option of its own that stands for that locale.
+ * With {@code localeDefault} the options name locales, such as {@code enUS} or {@code ko-KR}, and the default is the option of the locale the
+ * setting is resolved for ({@link #withLocale}, {@link #findOption}), else the declared {@code default}.
  */
 public final class ChoiceSetting extends SettingDefinition<String> {
     private static final @NotNull String SEPARATORS = "[-_]";

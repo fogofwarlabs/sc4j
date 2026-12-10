@@ -10,9 +10,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 /**
- * Creates the temporary folders of tests that bind launcher link sockets: under {@code /tmp} where it exists, else under the JVM's temporary
- * folder, so that a socket path stays within {@link LauncherLinkAddress#MAXIMUM_SOCKET_PATH_LENGTH} when the build puts the JVM's temporary
- * folder deep in the build directory.
+ * Creates short temporary folders for tests that bind launcher link sockets, for socket paths within
+ * {@link LauncherLinkAddress#MAXIMUM_SOCKET_PATH_LENGTH}: under {@code /tmp} where it exists, else under the JVM's temporary folder.
  */
 public final class SocketTempDirFactory implements TempDirFactory {
     private static final @NotNull Path UNIX_TEMPORARY_FOLDER = Path.of("/tmp");

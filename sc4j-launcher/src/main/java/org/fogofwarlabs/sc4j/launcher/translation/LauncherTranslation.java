@@ -24,14 +24,16 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Runs the launcher's translation: one {@link TranslationService} for the chosen preset on the chosen device while the preset is installed,
- * which translates the launcher's chat and, over the launcher link, the chat of the runtimes the launcher starts. The service loads its
- * models on its first request; without it every request answers {@link TranslationStatus#UNAVAILABLE}. The presets are downloaded
- * ({@link PresetDownload}) and deleted here, only when the user asks; a preset that finishes its download while it is chosen gets its service
- * then. Choosing another device replaces the service.
+ * Runs the launcher's translation: one {@link TranslationService} for the chosen preset on the chosen device while the preset is installed.
+ * It translates the launcher's chat and, over the launcher link, the chat of the started runtimes.
+ * <p>
+ * The service loads its models on its first request; without a service every request answers {@link TranslationStatus#UNAVAILABLE}. The
+ * presets are downloaded ({@link PresetDownload}) and deleted here on the user's request; a chosen preset gets its service once its download
+ * completes. Choosing another device replaces the service.
  */
 public final class LauncherTranslation implements Translator, Closeable {
     private static final @NotNull Logger LOGGER = Logger.of(LauncherTranslation.class);
+
     private static final @NotNull String CLOSE_THREAD_NAME = "launcher-translation-close";
 
     private final @NotNull TranslationFiles files;
@@ -83,7 +85,7 @@ public final class LauncherTranslation implements Translator, Closeable {
      * Finds an offered preset by its id.
      *
      * @param id the preset id
-     * @return the preset, or {@code null} when no offered preset has the id
+     * @return the preset, or {@code null} if no offered preset has the id
      */
     public @Nullable TranslationPreset findPreset(@NotNull String id) {
         for (TranslationPreset preset : this.presets) {
@@ -110,7 +112,7 @@ public final class LauncherTranslation implements Translator, Closeable {
     }
 
     /**
-     * @return the id of the preset whose service translates, chosen and installed, or {@code null} while the launcher does not translate
+     * @return the id of the chosen and installed preset whose service translates, or {@code null} while the launcher does not translate
      */
     public @Nullable String getActivePresetId() {
         TranslationService active = this.service;
@@ -119,7 +121,7 @@ public final class LauncherTranslation implements Translator, Closeable {
     }
 
     /**
-     * Tells whether all files of a preset are installed.
+     * Tests whether all files of a preset are installed.
      *
      * @param preset the preset, one of {@link #getPresets()}
      * @return {@code true} if the preset is installed, {@code false} otherwise
@@ -139,7 +141,7 @@ public final class LauncherTranslation implements Translator, Closeable {
     }
 
     /**
-     * Chooses the preset the launcher translates with and starts its service when it is installed; the service of another preset is closed.
+     * Chooses the preset the launcher translates with and starts its service if it is installed. The service of another preset is closed.
      *
      * @param presetId the id of the preset, or {@code null} to translate nothing
      */
@@ -149,7 +151,7 @@ public final class LauncherTranslation implements Translator, Closeable {
     }
 
     /**
-     * Chooses the device the translation model runs on; a running service of another device is replaced.
+     * Sets the device the translation model runs on. A running service of another device is replaced.
      *
      * @param device the device
      */
@@ -180,7 +182,7 @@ public final class LauncherTranslation implements Translator, Closeable {
     }
 
     /**
-     * Deletes the installed files of a preset; its service is closed first, so that no model holds them.
+     * Deletes the installed files of a preset. Its service is closed first.
      *
      * @param preset the preset, one of {@link #getPresets()}
      * @throws IOException           if a file cannot be deleted
@@ -211,6 +213,7 @@ public final class LauncherTranslation implements Translator, Closeable {
         }
 
         this.getInstallation(preset).delete();
+
         LOGGER.info("TRANSLATION: the preset {0} is deleted", preset.getId());
     }
 
@@ -242,8 +245,8 @@ public final class LauncherTranslation implements Translator, Closeable {
     }
 
     /**
-     * Gives the chosen preset its service on the chosen device when it is installed and not being downloaded, and closes the service of
-     * another preset or device.
+     * Starts the service of the chosen preset on the chosen device if the preset is installed and not being downloaded, and closes the service
+     * of another preset or device.
      *
      * @param waitForClose whether a replaced service is closed on this thread, else on a thread of its own
      */

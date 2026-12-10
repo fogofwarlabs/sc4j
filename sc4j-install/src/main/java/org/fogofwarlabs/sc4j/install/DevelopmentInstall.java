@@ -6,8 +6,8 @@ import org.jetbrains.annotations.Nullable;
 import java.nio.file.Path;
 
 /**
- * Finds the development install of the source tree, {@code <repository>/build/dev-install}, which the build assembles, from a class folder
- * of a module ({@code <repository>/<module>/build/classes/java/main}): a program run from its class folders uses it as its install.
+ * Finds the development install of the source tree, {@code <repository>/build/dev-install}, from a class folder of a module
+ * ({@code <repository>/<module>/build/classes/java/main}). A program run from its class folders uses it as its install.
  */
 public final class DevelopmentInstall {
     /**

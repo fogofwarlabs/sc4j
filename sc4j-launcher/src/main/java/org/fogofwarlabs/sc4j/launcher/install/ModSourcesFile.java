@@ -31,7 +31,7 @@ import java.util.Map;
  */
 public final class ModSourcesFile {
     /**
-     * The record format this release reads and writes.
+     * The record format that is read and written.
      */
     public static final int FORMAT = 1;
 
@@ -102,7 +102,7 @@ public final class ModSourcesFile {
     }
 
     /**
-     * Writes the records, replacing the file atomically where the file system allows; the folder is created when missing.
+     * Writes the records, replacing the file atomically where the file system allows. A missing folder is created.
      *
      * @param sources the records
      * @throws IOException if the file cannot be written
@@ -122,6 +122,7 @@ public final class ModSourcesFile {
 
         object.put(FORMAT_FIELD, (long) FORMAT);
         object.put(MODS_FIELD, mods);
+
         AtomicFileUtils.write(this.path, JsonWriterUtils.write(object).getBytes(StandardCharsets.UTF_8));
     }
 }

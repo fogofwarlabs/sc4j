@@ -81,7 +81,7 @@ final class ModManifestReaderTest {
                                       "\"website\": \"https://example.org\",\n  \"notices\": " + notices + ",");
     }
 
-    private static @NotNull List<@NotNull String> listSubjects(@NotNull String notices) {
+    private static @NotNull List<@NotNull String> listNoticeSubjects(@NotNull String notices) {
         return parseInvalid(createManifestWithNotices(notices)).getProblems().stream().map(ValidationProblem::getSubject).toList();
     }
 
@@ -482,10 +482,10 @@ final class ModManifestReaderTest {
     @Test
     void parse_should_reject_malformed_notices() {
         Assertions.assertTrue(parseInvalid(createManifestWithNotices("\"Example Game is a trademark.\"")).hasProblem(ProblemCode.FIELD_TYPE));
-        Assertions.assertEquals(List.of("notices"), listSubjects("\"Example Game is a trademark.\""));
-        Assertions.assertEquals(List.of("notices[1]"), listSubjects("[{\"en\": \"Fine.\"}, \"Not localized.\"]"));
-        Assertions.assertEquals(List.of("notices[0]", "notices[1]"), listSubjects("[{}, null]"));
-        Assertions.assertEquals(List.of("notices[0].en"), listSubjects("[{\"en\": \" \"}]"));
-        Assertions.assertEquals(List.of("notices[0].English"), listSubjects("[{\"English\": \"Text.\"}]"));
+        Assertions.assertEquals(List.of("notices"), listNoticeSubjects("\"Example Game is a trademark.\""));
+        Assertions.assertEquals(List.of("notices[1]"), listNoticeSubjects("[{\"en\": \"Fine.\"}, \"Not localized.\"]"));
+        Assertions.assertEquals(List.of("notices[0]", "notices[1]"), listNoticeSubjects("[{}, null]"));
+        Assertions.assertEquals(List.of("notices[0].en"), listNoticeSubjects("[{\"en\": \" \"}]"));
+        Assertions.assertEquals(List.of("notices[0].English"), listNoticeSubjects("[{\"English\": \"Text.\"}]"));
     }
 }

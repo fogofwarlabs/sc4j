@@ -10,11 +10,11 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Edits the Beacon.Link node list (the seeds) without a user interface: it checks the editor's fields (host and port; keys are automatic and
- * never entered) with the reasons of a refusal, and computes the list after adding, replacing, removing or moving an entry. A key pinned by
- * a hand-written entry of the file (an advanced option) is kept silently: untouched entries keep it, and replacing an entry by one of the
- * same address keeps it. The editor proposes a list and keeps its own list unchanged until the caller has saved the proposal and calls
- * {@link #setNodes(List)}, so a failed save changes nothing.
+ * Edits the Beacon.Link node list (the seeds) independent of the user interface: checks the editor's fields (host and port; keys are never
+ * entered) with the reasons of a refusal, and computes the list after adding, replacing, removing or moving an entry.
+ * <p>
+ * A key pinned by a hand-written entry of the file is kept: untouched entries keep it, and replacing an entry by one of the same address
+ * keeps it. The editor proposes lists and keeps its own list until the caller saves a proposal and calls {@link #setNodes(List)}.
  */
 public final class NodeListEditor {
     /**
@@ -151,7 +151,7 @@ public final class NodeListEditor {
     }
 
     /**
-     * Checks whether an entry can move to a position: both positions are inside the list and differ.
+     * Tests whether an entry can move to a position: both positions are inside the list and differ.
      *
      * @param index       the position of the moved entry
      * @param targetIndex the position the entry moves to
@@ -162,8 +162,7 @@ public final class NodeListEditor {
     }
 
     /**
-     * Proposes the list with one entry moved to another position; the entries between shift by one. The client contacts the listed nodes
-     * in list order.
+     * Proposes the list with one entry moved to another position. The entries between shift by one.
      *
      * @param index       the position of the moved entry
      * @param targetIndex the position the entry moves to

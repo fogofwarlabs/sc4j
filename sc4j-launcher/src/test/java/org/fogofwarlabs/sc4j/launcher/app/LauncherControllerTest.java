@@ -7,7 +7,7 @@ import java.time.Duration;
 import java.time.Instant;
 
 /**
- * Tests when the launcher looks for updates: the automatic look is due again a period after the last one.
+ * Tests when the automatic update check of {@link LauncherController} is due.
  */
 final class LauncherControllerTest {
     @Test

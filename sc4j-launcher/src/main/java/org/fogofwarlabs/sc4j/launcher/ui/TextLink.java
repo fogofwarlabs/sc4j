@@ -26,7 +26,7 @@ public final class TextLink {
      * Finds the web addresses of a text, in order.
      *
      * @param text the text
-     * @return the found addresses, empty when the text has none
+     * @return the found addresses, empty if the text has none
      */
     public static @NotNull List<@NotNull TextLink> findLinks(@NotNull String text) {
         List<TextLink> links = new ArrayList<>();
@@ -82,6 +82,10 @@ public final class TextLink {
 
     /**
      * Finds the end of an address: the next stop character, without the punctuation and unopened closing brackets at its end.
+     *
+     * @param text      the text
+     * @param hostStart the UTF-16 index after the address's scheme
+     * @return the UTF-16 index after the address's last character
      */
     private static int findEnd(@NotNull String text, int hostStart) {
         int end = hostStart;
@@ -164,6 +168,8 @@ public final class TextLink {
     }
 
     /**
+     * Checks whether the address covers a UTF-16 index of the text.
+     *
      * @param index a UTF-16 index of the text
      * @return {@code true} if the character at the index belongs to the address, {@code false} otherwise
      */

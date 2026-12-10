@@ -28,13 +28,13 @@ import java.util.function.Consumer;
  * Shows the launcher's Settings screen in two columns of equal width. The left column holds the launcher panel with Check now in its header
  * and a form of one field per row: the version with the result of the last check, the UI language (the system language or an explicit
  * choice), the chat sound switch, the high-performance GPU switch (where the operating system has the graphics preference) and the update
- * source (the update parts are {@link UpdateView}); under it the chat translation panel
- * ({@link TranslationPanel}: the translation model and the download, licence and deletion of each preset). The right column holds the
- * Beacon.Link panel ({@link BeaconLinkPanel}: the node setting and the launcher node's status; keys are automatic and not shown) and, under it
- * behind its Peers button, the seed list editor (the node list). The editor lists the seeds in the order the client contacts them and has the host and
- * port fields under the list: Add, Update and Remove change entries, Move up and Move down change the order. Field problems are shown with
- * their reasons; every change is saved at once through {@link Actions#onNodesChanged(List)}. Ping checks every listed seed and shows each
- * result in the seed's row: the round-trip delay, the node version and the address the node observed, or why it did not answer.
+ * source (the update parts are {@link UpdateView}); under it the chat translation panel ({@link TranslationPanel}: the translation model
+ * and the download, licence and deletion of each preset). The right column holds the Beacon.Link panel ({@link BeaconLinkPanel}: the node
+ * setting and the launcher node's status; keys are automatic and not shown) and, under it behind its Peers button, the seed list editor
+ * (the node list). The editor lists the seeds in the order the client contacts them and has the host and port fields under the list: Add,
+ * Update and Remove change entries, Move up and Move down change the order. Field problems are shown with their reasons; every change is
+ * saved at once through {@link Actions#onNodesChanged(List)}. Ping checks every listed seed and shows each result in the seed's row: the
+ * round-trip delay, the node version and the address the node observed, or why it did not answer.
  */
 public final class OptionsScreen {
     private static final @NotNull String LANGUAGE_NAME_KEY_PREFIX = "language.";
@@ -123,9 +123,9 @@ public final class OptionsScreen {
         }
 
         /**
-         * {@return a string representation of the object}
+         * Returns a string representation of the object.
          *
-         * @implSpec Returns the shown name.
+         * @return the shown name
          */
         @Override
         public @NotNull String toString() {
@@ -188,8 +188,8 @@ public final class OptionsScreen {
      */
     public OptionsScreen(@NotNull LauncherShell shell, @NotNull LauncherTexts texts, @Nullable UiLanguage language, boolean chatSoundMuted,
                          boolean highPerformanceGpu, boolean highPerformanceGpuShown, @NotNull UpdateView updateView,
-                         @NotNull List<@NotNull ConfiguredNode> nodes, @Nullable NodeListProblem nodesLoadProblem, @NotNull LauncherNodeRunner nodeRunner,
-                         @NotNull LauncherTranslation translation, @NotNull Actions actions) {
+                         @NotNull List<@NotNull ConfiguredNode> nodes, @Nullable NodeListProblem nodesLoadProblem,
+                         @NotNull LauncherNodeRunner nodeRunner, @NotNull LauncherTranslation translation, @NotNull Actions actions) {
         VBox nodesPanel;
         VBox launcherColumn;
         VBox beaconLinkColumn;
@@ -323,6 +323,7 @@ public final class OptionsScreen {
 
         panel = PanelUtils.createPanelWithFooter(this.texts.get("nodes.title"), body, PanelUtils.createPanelFooter(this.createEditor()),
                                                  this.nodeCount, this.moveUp, this.moveDown, this.ping);
+
         LayoutUtils.fillHeight(panel);
 
         return panel;

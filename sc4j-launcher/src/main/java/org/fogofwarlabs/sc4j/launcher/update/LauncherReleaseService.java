@@ -12,11 +12,10 @@ import java.util.List;
 import java.util.concurrent.CompletableFuture;
 
 /**
- * Answers the runtimes' requests of the release service {@value ReleaseCodecUtils#SERVICE_NAME} on the launcher link with the launcher's own
- * look for the latest release of its update repository, so a run does not read the release again: the latest version the last look read, no
- * bytes after a look that could not read it, and a failure while the launcher has not looked (a development build looks only when the player
- * asks), so the run reads the release itself. A request while a look runs is answered when the look ends. The launcher tells it when a look
- * starts ({@link #startLook}) and ends ({@link #finishLook}); its methods may be called from any thread.
+ * Answers the runtimes' requests of the release service {@value ReleaseCodecUtils#SERVICE_NAME} on the launcher link from the launcher's own
+ * look for the latest release of its update repository: the latest version the last look read, no bytes after a look that could not read
+ * it, and a failure before the first look. A request while a look runs is answered when the look ends. The launcher reports the start
+ * ({@link #startLook}) and the end ({@link #finishLook}) of each look; the methods may be called from any thread.
  */
 public final class LauncherReleaseService implements LinkRequestHandler {
     private final @NotNull List<@NotNull CompletableFuture<byte @NotNull []>> waiting;
@@ -37,14 +36,14 @@ public final class LauncherReleaseService implements LinkRequestHandler {
     }
 
     /**
-     * Tells that a look for the latest release starts: the requests from now on wait for its end.
+     * Marks the start of a look for the latest release: later requests wait for its end.
      */
     public synchronized void startLook() {
         this.looking = true;
     }
 
     /**
-     * Tells that a look for the latest release ended and answers the requests that waited for it.
+     * Marks the end of a look for the latest release and answers the requests that waited for it.
      *
      * @param latestVersion the version of the latest release the look read, or {@code null} if it could not read it
      */
@@ -68,7 +67,7 @@ public final class LauncherReleaseService implements LinkRequestHandler {
     /**
      * Handles a request. A future that fails, or an exception thrown here, answers the client with a failure that carries the message.
      * <p>
-     * The answer is the latest version of the last look, given when the look that runs ends; the future fails while the launcher has not looked.
+     * The answer is the latest version of the last look, given when a running look ends; the future fails before the first look.
      *
      * @param payload the request payload
      * @return the future of the response payload

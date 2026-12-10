@@ -34,18 +34,17 @@ import org.junit.jupiter.api.io.TempDir;
 import java.util.*;
 
 /**
- * Tests the chat log: a press and drag selects across lines and copies one line (name and text) per line, Shift extends, a double press
- * selects a word, a press below the lines ends the selection; web addresses are links with the hand pointer, a click on one asks before it
- * opens and a drag that starts on one selects; the selection stays on its lines when lines come in or the oldest drop and ends for another
- * conversation; a translated line shows its mark, and a click on it off its links switches it while a drag does not.
+ * Tests the chat log: text selection and copy, links, the selection while lines change, and translated lines.
  */
 final class ChatLogTest {
     private static final double SCENE_WIDTH = 900;
     private static final double SCENE_HEIGHT = 500;
+
     private static final @NotNull String KERRIGAN = "Kerrigan#a1b2c3";
     private static final @NotNull String RAYNOR = "Raynor#60bf07";
     private static final @NotNull String ARTANIS = "Artanis#0a0b0c";
     private static final @NotNull String ZERATUL = "Zeratul#d4e5f6";
+
     private static final @NotNull String ADDRESS = "https://example.com/maps?id=7";
     private static final @NotNull String GREETING = "gg all";
     private static final @NotNull String LINK_TEXT = "see " + ADDRESS + " for the map";
@@ -57,6 +56,7 @@ final class ChatLogTest {
     private static final @NotNull String WRAPPED_TEXT = "the replay of the last game is up, it has the whole match from the first scout " +
                                                         "to the final push, get it at " + WRAPPED_ADDRESS;
     private static final @NotNull String OTHER_SCHEMES = "file:///C:/Windows javascript:alert(1) ftp://example.com";
+
     private static final @NotNull String DIALOG_SELECTOR = ".modal-scrim";
     private static final @NotNull String MENU_SELECTOR = ".menu-panel";
 
@@ -380,6 +380,7 @@ final class ChatLogTest {
             Assertions.assertNotNull(dialog, "a click on a link asks");
             Assertions.assertTrue(dialog.lookupAll(".text-mono").stream().anyMatch(node -> node instanceof Text text &&
                                                                                            text.getText().equals(ADDRESS)));
+
             LauncherFxScenario.findButton(dialog, texts.get("link.cancel")).fire();
 
             Assertions.assertNull(shown.shell.getRoot().lookup(DIALOG_SELECTOR));

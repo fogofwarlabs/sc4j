@@ -20,11 +20,11 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.LockSupport;
 
 /**
- * A test mod on the engine-only path that opens a Beacon.Link session headless: its headless runner opens a session with the nodes of the
- * run's command line ({@link BeaconLink#open()}), polls it until a node registered it and writes {@value #RUN_FILE} into its storage at once: the
- * address the node observed, the player key in hexadecimal and the connection number in hexadecimal. With the mod argument
- * {@value #HOLD_ARGUMENT} and a file, the session stays open and polled until that file exists. A session that fails or that no node
- * registers within {@value #REGISTRATION_TIMEOUT_MILLIS} ms, or that is held longer than that, refuses the run with the reason.
+ * A test mod on the engine-only path whose headless runner opens a Beacon.Link session with the nodes of the run's command line
+ * ({@link BeaconLink#open()}), polls it until a node registered it and writes {@value #RUN_FILE} into its storage: the address the node
+ * observed, the player key and the connection number in hexadecimal. With the mod argument {@value #HOLD_ARGUMENT} and a file, the session
+ * stays open and polled until that file exists. A session that fails, that no node registers within {@value #REGISTRATION_TIMEOUT_MILLIS} ms
+ * or that is held longer than that refuses the run with the reason.
  */
 public final class BeaconLinkMod implements Mod {
     /**
@@ -93,7 +93,6 @@ public final class BeaconLinkMod implements Mod {
             }
 
             LinkParticipant participant = session.getParticipant();
-
             Path runFile = run.getContext().getFiles().resolve(RUN_FILE);
             Path writtenFile = runFile.resolveSibling(RUN_FILE + WRITING_SUFFIX);
 

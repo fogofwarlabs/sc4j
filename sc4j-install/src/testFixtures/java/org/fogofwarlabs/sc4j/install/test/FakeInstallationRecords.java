@@ -8,8 +8,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Stands in for the computer's installation records in tests: the uninstall entries and program folders a test lays out, so a test
- * never reads the real registry.
+ * Stands in for the computer's installation records in tests: it returns the uninstall entries and program folders a test lays out.
  */
 public final class FakeInstallationRecords implements InstallationRecords {
     private final @NotNull Map<@NotNull String, @NotNull List<@NotNull Path>> uninstallLocations;

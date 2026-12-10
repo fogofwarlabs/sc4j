@@ -31,9 +31,8 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Tests the launcher texts: every language has every text with the same {@code {index}} placeholders, every brace of a text belongs to a placeholder,
- * and problems (also those of the node list and of the settings form) and the states of the account's session and friends are described in the
- * display language.
+ * Tests {@link LauncherTexts}: every language has every text with the same {@code {index}} placeholders, every brace belongs to a placeholder,
+ * and every problem and state the launcher shows has a text in every language.
  */
 final class LauncherTextsTest {
     private static final @NotNull String BASE_BUNDLE = "messages.properties";

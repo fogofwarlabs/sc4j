@@ -16,8 +16,7 @@ import java.util.Properties;
  * Sets up where the native backends of the engine load their libraries from before the first of them loads: LWJGL (window, OpenGL, OpenAL),
  * JavaCPP (the FFmpeg video decoder and CTranslate2), llama.cpp and wasmtime (the script host). The runtime's distribution holds the
  * libraries in {@code lib/natives} with their list ({@value #LIBRARY_LIST}); the backends' caches go to {@code .cache} of the distribution.
- * Its start script passes the same properties, and so do the Gradle run and test tasks; a run started another way gets them here. A property
- * that is already set keeps its value, so a mod sets none of them.
+ * A property that is already set, for example by the start script, keeps its value.
  */
 final class NativeLibraryUtils {
     /**
@@ -45,8 +44,7 @@ final class NativeLibraryUtils {
     /**
      * Sets every native library property that is not set yet: the library paths of LWJGL, JavaCPP, llama.cpp and wasmtime to the native
      * library folder, the extraction and cache folders of LWJGL and JavaCPP to the runtime's {@code .cache}, and JavaCPP to load the libraries
-     * of the folder first and copy none of them. Nothing is set without a native library folder, for example in a run whose class path holds
-     * the libraries.
+     * of the folder first and copy none of them. Nothing is set when the native library folder does not exist.
      *
      * @param properties       the system properties to set, normally {@link System#getProperties()}
      * @param runtimeDirectory the runtime's distribution folder, which holds {@code lib/natives} and {@code .cache}
@@ -112,6 +110,7 @@ final class NativeLibraryUtils {
             properties.setProperty(name, value);
         }
     }
+
 
     private NativeLibraryUtils() {
     }

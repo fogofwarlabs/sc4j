@@ -33,28 +33,26 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
 
 /**
- * Tests the account menu at the top right: Friends, My status, Sign out everywhere else and Log out. With a connected session the Friends
- * panel lists eight friends at once in compact rows, inside the window, with their state and device count, shows and copies the own friend
- * code, adds a friend by code (a text that is no code, the own code and a known friend are refused in one line), ignores and removes the
- * selected friend, and hands Whisper to the window with the selected friend and closes; My status sends the chosen status (an away text that
- * is too long is refused), and Sign out everywhere else asks once. Without a connection the panels and the menu say why, and Sign out
- * everywhere else is disabled. With the real sessions of three accounts at a node on 127.0.0.1 the Friends panel shows the friends added by
- * code in the launcher and away with a text.
+ * Tests the account menu: Friends, My status, Sign out everywhere else and Log out, with a connected session, an offline session and the
+ * real sessions of three accounts at a local node.
  */
 final class AccountMenuTest {
     private static final double SCENE_WIDTH = 1280;
     private static final double SCENE_HEIGHT = 800;
-    private static final @NotNull String TAGGED_NAME = "Raynor#60bf07";
-    private static final @NotNull String AWAY_TEXT = "Back at 9";
-    private static final @NotNull String TOO_LONG_AWAY_TEXT = "x".repeat(40);
+
     private static final @NotNull String MENU_SELECTOR = ".menu-panel";
     private static final @NotNull String DIALOG_SELECTOR = ".modal-scrim";
     private static final @NotNull String ACCOUNT_SELECTOR = ".account-button";
     private static final @NotNull String FRIEND_CODE_SELECTOR = ".text-mono";
     private static final @NotNull String COMPACT_LIST_STYLE_CLASS = "compact";
     private static final @NotNull String WARNING_MARKER = "status-marker-warning";
+
+    private static final @NotNull String TAGGED_NAME = "Raynor#60bf07";
+    private static final @NotNull String AWAY_TEXT = "Back at 9";
+    private static final @NotNull String TOO_LONG_AWAY_TEXT = "x".repeat(40);
     private static final @NotNull String GAME_MOD_ID = "test-game";
     private static final @NotNull String GAME_NAME = "Test game";
+
     private static final @NotNull FriendCode OWN_CODE = createCode(1);
     private static final @NotNull FriendCode KERRIGAN = createCode(2);
     private static final @NotNull FriendCode ZERATUL = createCode(3);
@@ -86,16 +84,30 @@ final class AccountMenuTest {
             this.whispered = new ArrayList<>();
         }
 
+        /**
+         * Called when the user logs out.
+         */
         @Override
         public void onLogOut() {
             this.logOuts.incrementAndGet();
         }
 
+        /**
+         * Called when the user copies text, the own friend code.
+         *
+         * @param text the text for the clipboard
+         */
         @Override
         public void onCopy(@NotNull String text) {
             this.copied.add(text);
         }
 
+        /**
+         * Called when the user whispers to a friend.
+         *
+         * @param player     the friend's friend code
+         * @param taggedName the friend's name and tag
+         */
         @Override
         public void onWhisper(@NotNull FriendCode player, @NotNull String taggedName) {
             this.whispered.add(player.getText() + " " + taggedName);
@@ -178,7 +190,7 @@ final class AccountMenuTest {
     }
 
     /**
-     * Builds the shell of a logged-in account with its account menu, the way the window does.
+     * Creates the shell of a logged-in account with its account menu.
      */
     private static @NotNull LauncherShell createShell(@NotNull LauncherTexts texts, @NotNull Path directory, @NotNull String taggedName,
                                                       @NotNull LauncherSessionView session, @NotNull AccountMenu.Actions actions) {

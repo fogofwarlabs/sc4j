@@ -37,7 +37,8 @@ public final class LauncherLinkClient implements Closeable {
     private static final @NotNull String READER_THREAD_NAME = "sc4j-runtime-link-reader";
 
     /**
-     * Connects to the server of an address and waits until it accepts the hello, at most {@value #HELLO_TIMEOUT_MILLIS} ms.
+     * Creates a {@link LauncherLinkClient} instance connected to the server of an address. Waits at most {@value #HELLO_TIMEOUT_MILLIS} ms
+     * until the server accepts the hello.
      *
      * @param address the socket of the server and the token of the link
      * @param version the SC4J version of the client, which must equal the server's
@@ -255,7 +256,7 @@ public final class LauncherLinkClient implements Closeable {
     }
 
     private void runCloseListener(@NotNull Runnable listener) {
-        // Only the call that removes the listener runs it, so it runs once.
+        // Runs the listener only in the call that removes it.
         if (this.closeListeners.remove(listener)) {
             IgnoreException.execute(
                     listener::run
@@ -264,7 +265,8 @@ public final class LauncherLinkClient implements Closeable {
     }
 
     /**
-     * Closes the link: every pending request fails with a {@link LauncherLinkException} and the close listeners run.
+     * Closes the link: every pending request fails with a {@link LauncherLinkException} and the close listeners run. Closing a closed link
+     * has no effect.
      */
     @Override
     public void close() {

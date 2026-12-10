@@ -10,7 +10,7 @@ import java.util.*;
 
 /**
  * Reads typed fields of one parsed JSON object through a {@link JsonObjectReader} and reports a missing required field or a field of the
- * wrong type as a problem instead of failing, so that one pass finds every problem of a manifest.
+ * wrong type as a problem instead of throwing.
  * <p>
  * Each field is named by its path below the manifest root, such as {@code images.icon} or {@code settings[1].label}.
  */

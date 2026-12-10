@@ -25,7 +25,7 @@ public final class RefusingMod implements Mod {
      *
      * @param context      the manifest, settings, files, logger, translator, locale and arguments of the run
      * @param registration receives the mod's registrations
-     * @throws ModException if the mod refuses the run, which this test mod always does for its unsupported installation
+     * @throws ModException if the mod refuses the run; this test mod always does
      */
     @Override
     public void load(@NotNull ModContext context, @NotNull ModRegistration registration) throws ModException {

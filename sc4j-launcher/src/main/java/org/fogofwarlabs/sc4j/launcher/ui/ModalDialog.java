@@ -28,6 +28,7 @@ import java.util.function.Function;
 public final class ModalDialog {
     private static final double GROWING_CONTENT_HEIGHT = 200;
     private static final double GROWING_CONTENT_MINIMUM_HEIGHT = 120;
+
     private static final @NotNull String WORK_THREAD_NAME = "launcher-dialog-work";
     private static final @NotNull String SCRIM_STYLE_CLASS = "modal-scrim";
     private static final @NotNull String TALL_STYLE_CLASS = "tall";
@@ -96,7 +97,7 @@ public final class ModalDialog {
     }
 
     /**
-     * Takes the result of a dialog's work on the user interface thread, where Cancel runs too, so that a cancelled dialog saves nothing.
+     * Takes the result of a dialog's work on the user interface thread; a cancelled dialog takes no result.
      *
      * @param <T> the type of the work's result
      */
@@ -303,12 +304,11 @@ public final class ModalDialog {
     }
 
     /**
-     * Runs the dialog's work on a thread of its own and shows its progress. The result is passed on on the user interface thread, and only
-     * while the work was not cancelled: Cancel, which runs on that thread too, either comes first and the result is dropped, or the result
-     * was taken already. A failure of the work or of taking its result hides the progress and shows the reason in the message line, unless
-     * the work was cancelled.
+     * Runs the dialog's work on a thread of its own and shows its progress. The result is passed to {@code done} on the user interface
+     * thread unless the work was cancelled before. A failure of the work or of taking its result hides the progress and shows the reason in
+     * the message line, unless the work was cancelled.
      *
-     * @param progressText gives the text over the progress bar from the share done, which is {@link ProgressBar#INDETERMINATE_PROGRESS} while it is not known
+     * @param progressText gives the text over the progress bar from the share done, {@link ProgressBar#INDETERMINATE_PROGRESS} if unknown
      * @param cancelled    set by the dialog's Cancel
      * @param work         the work
      * @param done         takes the result

@@ -86,9 +86,9 @@ public final class ChatEntryView {
 
 
     /**
-     * {@return a string representation of the object}
+     * Returns a string representation of the object.
      *
-     * @implSpec Returns the kind, the prefix and the text.
+     * @return the kind, the prefix and the text
      */
     @Override
     public @NotNull String toString() {

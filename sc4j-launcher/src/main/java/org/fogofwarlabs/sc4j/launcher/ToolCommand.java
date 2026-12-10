@@ -26,10 +26,10 @@ import java.util.Locale;
  * Runs the launcher command {@code tool [<mod id> [<tool id> [<arguments>...]]]}: the command line tools that installed mods declare in their
  * manifests ({@code tools}).
  * <p>
- * Without a mod id it lists the tools of every installed mod, with their descriptions, with a mod id only the tools of that mod. With a tool
+ * Without a mod id it lists the tools of every installed mod with their descriptions; with a mod id only the tools of that mod. With a tool
  * id it runs the tool inside the mod's run in a runtime process of its own ({@link ToolCommandLine}) that shares the standard input, output
  * and error of the launcher and works in the caller's current folder, and returns the tool's exit status. A mod that is not installed, a mod
- * with an error (such as an unsupported engine version or an id that two jars declare) and an unknown tool are refused with a short message.
+ * with an error and an unknown tool are refused with a short message.
  */
 final class ToolCommand {
     /**
@@ -70,15 +70,15 @@ final class ToolCommand {
     }
 
     /**
-     * Lists or runs mod tools. The status is {@code 1} when the mods cannot be listed, the mod has an error or the tool cannot be started, and
+     * Lists or runs mod tools. The status is {@code 1} if the mods cannot be listed, the mod has an error or the tool cannot be started, and
      * {@code 2} for an unknown mod or tool.
      *
      * @param install   the install
      * @param arguments the arguments after {@value #COMMAND}
-     * @param output    receives the lists
-     * @param errors    receives the messages of a refused command
-     * @param starter   runs a tool, normally {@link #startProcess}
-     * @return the tool's exit status when a tool ran, {@code 0} after a list, else {@code 1} or {@code 2}
+     * @param output    the stream that receives the lists
+     * @param errors    the stream that receives the messages of a refused command
+     * @param starter   the starter that runs a tool, normally {@link #startProcess}
+     * @return the tool's exit status if a tool ran, {@code 0} after a list, else {@code 1} or {@code 2}
      */
     static int run(@NotNull InstallLayout install, @NotNull List<@NotNull String> arguments, @NotNull PrintStream output,
                    @NotNull PrintStream errors, @NotNull ToolStarter starter) {
@@ -161,12 +161,12 @@ final class ToolCommand {
 
     /**
      * Runs a tool in a Java process that shares the standard input, output and error of this process and works in its current folder, and
-     * waits for its end; the JVM's temporary folder is created first.
+     * waits for its end. The JVM's temporary folder is created first.
      *
      * @param commandLine the tool's command line
      * @return the tool's exit status
      * @throws IOException          if the temporary folder cannot be created or the process cannot be started
-     * @throws InterruptedException if the wait is interrupted; the process is stopped then
+     * @throws InterruptedException if the wait is interrupted, in which case the process is stopped
      */
     static int startProcess(@NotNull ToolCommandLine commandLine) throws IOException, InterruptedException {
         Path temporaryDirectory = commandLine.getTemporaryDirectory();
@@ -187,7 +187,11 @@ final class ToolCommand {
     }
 
     /**
-     * Finds the installed mod with an id; with several jars of the id, the first one, which has an error.
+     * Finds the first installed mod with an id. With several jars of the id, the found mod has an error.
+     *
+     * @param catalog the mods of the install
+     * @param modId   the mod id
+     * @return the mod, or {@code null} if no installed mod has the id
      */
     private static @Nullable ModEntry findMod(@NotNull ModCatalog catalog, @NotNull String modId) {
         for (ModEntry entry : catalog.getEntries()) {
@@ -202,7 +206,11 @@ final class ToolCommand {
     }
 
     /**
-     * Prints one line per tool, with its mod id, its tool id and its English description, of every installed mod or of one.
+     * Prints one line per tool with its mod id, its tool id and its English description, of every installed mod or of one.
+     *
+     * @param catalog the mods of the install
+     * @param modId   the id of the mod whose tools are printed, or {@code null} for every mod
+     * @param output  the stream that receives the lines
      */
     private static void printTools(@NotNull ModCatalog catalog, @Nullable String modId, @NotNull PrintStream output) {
         boolean found = false;

@@ -10,7 +10,21 @@ import org.fogofwarlabs.sc4j.catalog.github.ReleaseProblem;
 import org.fogofwarlabs.sc4j.launcher.nodes.NodeEntryProblem;
 import org.fogofwarlabs.sc4j.launcher.nodes.NodeListEditor;
 import org.fogofwarlabs.sc4j.launcher.nodes.NodePingResult;
-import org.fogofwarlabs.sc4j.manifest.settings.*;
+import org.fogofwarlabs.sc4j.manifest.settings.BooleanSetting;
+import org.fogofwarlabs.sc4j.manifest.settings.ChoiceSetting;
+import org.fogofwarlabs.sc4j.manifest.settings.DecimalPair;
+import org.fogofwarlabs.sc4j.manifest.settings.DecimalPairSetting;
+import org.fogofwarlabs.sc4j.manifest.settings.DecimalSetting;
+import org.fogofwarlabs.sc4j.manifest.settings.DirectorySetting;
+import org.fogofwarlabs.sc4j.manifest.settings.EnumSetting;
+import org.fogofwarlabs.sc4j.manifest.settings.FileSetting;
+import org.fogofwarlabs.sc4j.manifest.settings.IntegerPair;
+import org.fogofwarlabs.sc4j.manifest.settings.IntegerSetting;
+import org.fogofwarlabs.sc4j.manifest.settings.KeyBindingSetting;
+import org.fogofwarlabs.sc4j.manifest.settings.ListSetting;
+import org.fogofwarlabs.sc4j.manifest.settings.PairSetting;
+import org.fogofwarlabs.sc4j.manifest.settings.SettingDefinition;
+import org.fogofwarlabs.sc4j.manifest.settings.StringSetting;
 import org.fogofwarlabs.sc4j.manifest.text.LocalizedText;
 import org.fogofwarlabs.sc4j.manifest.validation.ProblemCode;
 import org.fogofwarlabs.sc4j.manifest.validation.ValidationProblem;
@@ -25,15 +39,15 @@ import java.util.ResourceBundle;
 import java.util.regex.Pattern;
 
 /**
- * Provides the launcher's texts in one {@link UiLanguage}: the resource bundle {@code messages} of this package (English
- * in the base bundle, other languages in their own bundles), the texts of a mod manifest in the same language, and the
- * localized messages of validation problems, node list problems, node entry problems, node ping results, the launcher peer's status,
- * account problems and release problems.
+ * Provides the launcher's texts in one {@link UiLanguage}: the resource bundle {@code messages} of this package (English in the base bundle,
+ * other languages in their own bundles), the texts of a mod manifest in the same language, and the localized messages of validation problems,
+ * node list problems, node entry problems, node ping results, the launcher peer's status, account problems and release problems.
  * <p>
  * Messages use {@code {index}} placeholders ({@link Exceptions#format(String, Object...)}).
  */
 public final class LauncherTexts {
     private static final @NotNull String BUNDLE_NAME = "org.fogofwarlabs.sc4j.launcher.i18n.messages";
+
     private static final @NotNull String PROBLEM_KEY_PREFIX = "problem.";
     private static final @NotNull String NODE_LIST_PROBLEM_KEY_PREFIX = "nodes.problem.";
     private static final @NotNull String NODE_ENTRY_PROBLEM_KEY_PREFIX = "nodes.entry.";
@@ -42,13 +56,16 @@ public final class LauncherTexts {
     private static final @NotNull String BOOTSTRAP_KEY_PREFIX = "beaconlink.bootstrap.";
     private static final @NotNull String ACCOUNT_PROBLEM_KEY_PREFIX = "accounts.problem.";
     private static final @NotNull String RELEASE_PROBLEM_KEY_PREFIX = "release.problem.";
+
     private static final char PORT_SEPARATOR = ':';
     private static final char IPV6_OPEN = '[';
     private static final char IPV6_CLOSE = ']';
+
     private static final @NotNull String LIST_SEPARATOR = ", ";
     private static final @NotNull String RANGE_SEPARATOR = " .. ";
     private static final @NotNull String SINGULAR_SUFFIX = ".one";
     private static final @NotNull String PLURAL_SUFFIX = ".other";
+
     private static final long KILOBYTE = 1024;
     private static final long MEGABYTE = KILOBYTE * KILOBYTE;
     private static final @NotNull String MEGABYTE_NUMBER_FORMAT = "%.1f";
@@ -68,7 +85,7 @@ public final class LauncherTexts {
     }
 
     /**
-     * Describes a socket address as the launcher shows it: {@code host:port}, an IPv6 host in brackets.
+     * Describes a socket address as {@code host:port}, with an IPv6 host in brackets.
      *
      * @param address the address, or {@code null}
      * @return the text form, or an empty text for {@code null}
@@ -162,8 +179,8 @@ public final class LauncherTexts {
     }
 
     /**
-     * Describes a validation problem of a mod jar, a manifest or a settings value file: the generic message of its
-     * {@link ValidationProblem#getCode() code} with the problem's subject.
+     * Describes a validation problem of a mod jar, a manifest or a settings value file: the problem's own message if it has one, the generic
+     * message of its {@link ValidationProblem#getCode() code} with the problem's subject otherwise.
      *
      * @param problem the problem
      * @return the localized message
@@ -179,8 +196,8 @@ public final class LauncherTexts {
     }
 
     /**
-     * Describes a problem of a setting value: the setting's own localized {@code message} when the manifest has one, the
-     * generic message of the problem's code otherwise, naming what the setting's declarative checks expect.
+     * Describes a problem of a setting value: the setting's own localized {@code message} if the manifest has one, the generic message of the
+     * problem's code otherwise, naming what the setting's declarative checks expect.
      *
      * @param problem    the problem
      * @param definition the setting the value belongs to
@@ -214,8 +231,8 @@ public final class LauncherTexts {
     }
 
     /**
-     * Describes why the Beacon.Link node list could not be read: the localized message of the problem's kind (naming the entry number from
-     * {@code 1} for a refused entry) followed by the problem's detail text.
+     * Describes a Beacon.Link node list read problem: the localized message of the problem's kind (naming the entry number from {@code 1} for
+     * a refused entry) followed by the problem's detail text.
      *
      * @param problem the problem
      * @return the localized message
@@ -227,8 +244,7 @@ public final class LauncherTexts {
     }
 
     /**
-     * Describes why the node editor's fields make no entry: the localized message of the problem, naming the port range or the list size it
-     * expects.
+     * Describes a node editor entry problem: the localized message of the problem, naming the expected port range or list size.
      *
      * @param problem the problem
      * @return the localized message
@@ -254,7 +270,7 @@ public final class LauncherTexts {
     }
 
     /**
-     * Describes the result of the launcher node's reachability self-test; a node that is not reachable names its UDP port.
+     * Describes the result of the launcher node's reachability self-test. The message of an unreachable node names its UDP port.
      *
      * @param reachability the result
      * @param port         the UDP port the node listens on
@@ -275,7 +291,7 @@ public final class LauncherTexts {
     }
 
     /**
-     * Describes why an account action failed, in one short line.
+     * Describes an account action failure in one short line.
      *
      * @param problem the reason
      * @return the localized message
@@ -285,7 +301,7 @@ public final class LauncherTexts {
     }
 
     /**
-     * Describes why reading a release or one of its files failed, in one short line.
+     * Describes a release read failure in one short line.
      *
      * @param problem the reason
      * @return the localized message
@@ -317,7 +333,7 @@ public final class LauncherTexts {
 
     /**
      * Formats a file size: below one megabyte in whole kilobytes, rounded up, else in megabytes with one decimal (the texts
-     * {@code size.kilobytes} and {@code size.megabytes}); a kilobyte is 1024 bytes.
+     * {@code size.kilobytes} and {@code size.megabytes}). A kilobyte is 1024 bytes.
      *
      * @param bytes the size in bytes
      * @return the formatted size, such as {@code 45.6 MB}

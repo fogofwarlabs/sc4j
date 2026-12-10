@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.catalog.github;
 
 /**
- * Lists why reading a release or one of its files failed, for a short message.
+ * Lists the reasons reading a release or one of its files fails.
  */
 public enum ReleaseProblem {
     /**
