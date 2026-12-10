@@ -9,11 +9,11 @@ import org.jetbrains.annotations.Nullable;
 /**
  * Represents an execution context of a {@link ScriptInspectorTarget}: the name that DevTools shows in its list of contexts, and the scope object
  * that console code of the context runs in ({@link ScriptDebugger#evaluate(ScriptDebugValue, ScriptDebugValue, String)}). Names resolve in the
- * scope first, so a host gives the console bindings of its own as properties of the scope; the console keeps the declarations of its code
- * for the later code of the same scope, and the last result of the console is {@code $_} of the scope.
+ * scope first; a host gives its own console bindings as properties of the scope. The console keeps the declarations of its code for the later
+ * code of the same scope, and the last result of the console is {@code $_} of the scope.
  * <p>
  * A call for an inspection only reads values: property lists, previews, evaluations without side effects and breakpoint conditions. A context
- * may run it so that it cannot change the script state.
+ * may run it in a way that cannot change the script state.
  */
 public interface ScriptInspectorContext {
     /**

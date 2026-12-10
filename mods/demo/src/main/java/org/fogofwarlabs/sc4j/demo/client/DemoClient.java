@@ -39,10 +39,10 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Holds the shared services of the demo's scenes on one client: the client, the demo's content, maps and games, the pack font, the visual sprites, the
- * notification sounds, the demo's look made of the pack's pictures ({@link DemoSkin}: screens, emblems, the menu theme, the HUD themes and the
- * cursors), the dialogs of the pack, the shown names of the content, the music of the menus and the games ({@link #playMusic}) and the options
- * ({@link DemoOptions}, over the run's settings and options). The main menu owns it and closes it when the client ends.
+ * Holds the shared services of the demo's scenes on one client: the client, the demo's content, maps and games, the pack font, the visual
+ * sprites, the notification sounds, the demo's look made of the pack's pictures ({@link DemoSkin}: screens, emblems, the menu theme, the HUD
+ * themes and the cursors), the dialogs of the pack, the shown names of the content, the music of the menus and the games ({@link #playMusic})
+ * and the options ({@link DemoOptions}, over the run's settings and options). The main menu owns it and closes it when the client ends.
  */
 public final class DemoClient implements AutoCloseable {
     /**
@@ -289,7 +289,7 @@ public final class DemoClient implements AutoCloseable {
     }
 
     /**
-     * @return the player's name in games, lobbies and Beacon.Link: the account's name, fixed when the account was made, or {@value BeaconLink#GUEST_NAME} for a guest
+     * @return the player's name in games, lobbies and Beacon.Link: the account's name, or {@value BeaconLink#GUEST_NAME} for a guest
      */
     public @NotNull String getPlayerName() {
         LinkAccount account = this.getAccount();

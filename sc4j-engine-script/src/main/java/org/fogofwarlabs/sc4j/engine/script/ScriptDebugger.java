@@ -242,19 +242,24 @@ public final class ScriptDebugger {
     private final @NotNull ScriptMachine machine;
 
     private final @NotNull Object settingsLock;
+
     private volatile @Nullable ScriptDebugListener listener;
     private volatile @NotNull Predicate<String> skippedFiles;
+
     private boolean enabled;
     private boolean breakpointsActive;
     private @NotNull ExceptionPause exceptionPause;
+
     private final @NotNull List<@NotNull ScriptBreakpoint> breakpoints;
     private int nextBreakpointId;
+
     private int settingsVersion;
     private volatile boolean pauseRequested;
 
     private int appliedVersion;
     private @NotNull List<@NotNull ScriptBreakpoint> appliedBreakpoints;
     private int armedStep;
+
     private long helper;
     private int epoch;
     private final @NotNull Set<@NotNull ScriptDebugValue> values;
@@ -274,23 +279,28 @@ public final class ScriptDebugger {
     ScriptDebugger(@NotNull ScriptMachine machine) {
         this.machine = machine;
 
-        this.settingsLock      = new Object();
-        this.listener          = null;
-        this.skippedFiles      = fileName -> false;
+        this.settingsLock = new Object();
+
+        this.listener     = null;
+        this.skippedFiles = fileName -> false;
+
         this.enabled           = false;
         this.breakpointsActive = true;
         this.exceptionPause    = ExceptionPause.NONE;
-        this.breakpoints       = new ArrayList<>();
-        this.nextBreakpointId  = 1;
-        this.settingsVersion   = 0;
-        this.pauseRequested    = false;
+
+        this.breakpoints      = new ArrayList<>();
+        this.nextBreakpointId = 1;
+
+        this.settingsVersion = 0;
+        this.pauseRequested  = false;
 
         this.appliedVersion     = NO_SETTINGS;
         this.appliedBreakpoints = List.of();
         this.armedStep          = STEP_NONE;
-        this.helper             = ScriptValueUtils.UNDEFINED;
-        this.epoch              = 0;
-        this.values             = Collections.newSetFromMap(new IdentityHashMap<>());
+
+        this.helper = ScriptValueUtils.UNDEFINED;
+        this.epoch  = 0;
+        this.values = Collections.newSetFromMap(new IdentityHashMap<>());
 
         this.pauseLock  = new Object();
         this.tasks      = new LinkedBlockingQueue<>();

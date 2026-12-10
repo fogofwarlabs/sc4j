@@ -18,8 +18,8 @@ import java.nio.file.Path;
 import java.util.List;
 
 /**
- * Tests the game menu of a demo game against the computer: Escape opens it over the paused game, Resume lets the game run on, Leave game
- * returns to the main menu with the replay stored; and the tick rate command, which changes the game's tick rate, by which the game runs.
+ * Tests the game menu of a demo game against the computer: Escape opens it over the paused game, Escape again resumes and Leave game returns
+ * to the main menu; and the tick rate command, which sets the tick rate the game runs at.
  */
 final class DemoGameSceneTest {
     private static final long UPDATE_MILLISECONDS = (long) DemoRules.TICK_MILLISECONDS * SimulationPacer.DEFAULT_MAXIMUM_TICKS_PER_UPDATE;
@@ -47,6 +47,7 @@ final class DemoGameSceneTest {
 
         Assertions.assertEquals(DemoGameScene.MENU_DIALOG, menu.getDialogId());
     }
+
 
     @Test
     void demo_game_scene_escape_opens_the_game_menu_over_the_paused_game_and_leave_returns_to_the_menu(@TempDir @NotNull Path storage) throws IOException,

@@ -64,6 +64,7 @@ public final class GameFileListScene implements ClientScene {
     private static final int LINE_HEIGHT = 24;
     private static final int BUTTON_WIDTH = 140;
     private static final int BUTTON_HEIGHT = 32;
+
     private static final int HALF = 2;
     /**
      * The margins left and right of the inner width.

@@ -16,13 +16,12 @@ import java.net.InetSocketAddress;
 import java.util.List;
 
 /**
- * Holds where the demo's network games run: every socket on the loopback address {@value #LOOPBACK} (the demo plays network games on one
- * machine only, so nothing reaches the real network and no firewall asks), the UDP port of a hosted room's network (its lobby, game and room
- * discovery share one socket), and the turn timing of the games: a host chooses the turn rate of its room from {@link #TURN_RATES}, by default
- * {@value #DEFAULT_TURN_RATE} turns per second, and a turn spans the ticks of one second at speed 1 ({@value #TICKS_PER_SECOND}) shared by
- * the turns of a second. A joiner's network takes any free port. For trying a game under bad network conditions, the settings may add
- * latency, jitter and loss to the game's link ({@link #withLink}) and change the transport's timing ({@link #withTimeouts}), and a machine may
- * capture the snapshots of a tick-stamped game less often ({@link #withSnapshotInterval}).
+ * Holds where the demo's network games run: every socket on the loopback address {@value #LOOPBACK}, the UDP port of a hosted room's network
+ * (its lobby, game and room discovery share one socket), and the turn timing of the games: a host chooses the turn rate of its room from
+ * {@link #TURN_RATES}, by default {@value #DEFAULT_TURN_RATE} turns per second, and a turn spans the ticks of one second at speed 1
+ * ({@value #TICKS_PER_SECOND}) shared by the turns of a second. A joiner's network takes any free port. The settings may add latency, jitter
+ * and loss to the game's link ({@link #withLink}), change the transport's timing ({@link #withTimeouts}) and capture the snapshots of a
+ * tick-stamped game less often ({@link #withSnapshotInterval}).
  */
 public final class DemoNetworkSettings {
     /**
@@ -113,6 +112,42 @@ public final class DemoNetworkSettings {
     }
 
     /**
+     * @return the address of a hosted room's network: where a host binds and where the room queries go
+     */
+    public @NotNull InetSocketAddress getHostAddress() {
+        return new InetSocketAddress(LOOPBACK, this.hostPort);
+    }
+
+    /**
+     * @return the address a joiner's network binds to: any free port
+     */
+    public @NotNull InetSocketAddress getJoinAddress() {
+        return new InetSocketAddress(LOOPBACK, ANY_PORT);
+    }
+
+    /**
+     * @return the turn timing of the games at the default turn rate
+     */
+    public @NotNull TurnSchedule getSchedule() {
+        return createSchedule(DEFAULT_TURN_RATE);
+    }
+
+    /**
+     * @return the resend time and the waiting times of the games' transport, the engine defaults ({@link TransportTimeouts#DEFAULTS}) unless set
+     */
+    public @NotNull TransportTimeouts getTimeouts() {
+        return this.timeouts;
+    }
+
+    /**
+     * @return the ticks between two snapshots of this machine's tick-stamped games, {@link Timeline#DEFAULT_SNAPSHOT_INTERVAL} unless set
+     */
+    public int getSnapshotInterval() {
+        return this.snapshotInterval;
+    }
+
+
+    /**
      * Creates the settings of this port whose game link adds latency, jitter and loss ({@link DelayedDatagramLink}).
      *
      * @param linkConditions the latency, jitter and loss of every sent game datagram
@@ -148,27 +183,6 @@ public final class DemoNetworkSettings {
     }
 
     /**
-     * @return the address of a hosted room's network: where a host binds and where the room queries go
-     */
-    public @NotNull InetSocketAddress getHostAddress() {
-        return new InetSocketAddress(LOOPBACK, this.hostPort);
-    }
-
-    /**
-     * @return the address a joiner's network binds to: any free port
-     */
-    public @NotNull InetSocketAddress getJoinAddress() {
-        return new InetSocketAddress(LOOPBACK, ANY_PORT);
-    }
-
-    /**
-     * @return the turn timing of the games at the default turn rate
-     */
-    public @NotNull TurnSchedule getSchedule() {
-        return createSchedule(DEFAULT_TURN_RATE);
-    }
-
-    /**
      * Wraps a game link with the latency, jitter and loss of the settings, if they add any.
      *
      * @param <A>   the type of the network's addresses
@@ -183,19 +197,5 @@ public final class DemoNetworkSettings {
         }
 
         return new DelayedDatagramLink<>(link, clock, seed, this.linkConditions);
-    }
-
-    /**
-     * @return the resend time and the waiting times of the games' transport, the engine defaults ({@link TransportTimeouts#DEFAULTS}) unless set
-     */
-    public @NotNull TransportTimeouts getTimeouts() {
-        return this.timeouts;
-    }
-
-    /**
-     * @return the ticks between two snapshots of this machine's tick-stamped games, {@link Timeline#DEFAULT_SNAPSHOT_INTERVAL} unless set
-     */
-    public int getSnapshotInterval() {
-        return this.snapshotInterval;
     }
 }

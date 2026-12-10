@@ -64,12 +64,11 @@ import java.util.concurrent.locks.LockSupport;
  * <p>
  * Its arguments (after {@code --}, read by the engine's {@link TaskArguments}): {@code --map <name>} (default {@value DemoMaps#ASHEN_FORD}),
  * {@code --seed <number>}, {@value #HOST_ARGUMENT} {@code <file>}, {@code --tick-hashes <file>}, which writes the state hash after every tick
- * as one hexadecimal number per line, so that two runs can be compared, and {@value #OUTCOME_ARGUMENT} {@code <file>}, which writes the ticks
- * and every player's outcome ({@link TaskOutputUtils}). For trying the tick-stamped session: {@value #ROLLBACK_ARGUMENT} makes a host start a
- * tick-stamped game that allows rollback ({@link SessionRules#TICK_STAMPED_DEFAULTS}), which every machine plays for
- * {@value #ROLLBACK_TICK_COUNT} ticks (the per-tick hashes are those of the confirmed ticks), and {@value #JITTER_ARGUMENT}
- * {@code <milliseconds>} adds that much jitter, half of it as latency, and {@value #JITTER_LOSS_PERCENT}% loss to the game link of a network
- * game on the loopback address.
+ * as one hexadecimal number per line, and {@value #OUTCOME_ARGUMENT} {@code <file>}, which writes the ticks and every player's outcome
+ * ({@link TaskOutputUtils}). {@value #ROLLBACK_ARGUMENT} makes a host start a tick-stamped game that allows rollback
+ * ({@link SessionRules#TICK_STAMPED_DEFAULTS}), which every machine plays for {@value #ROLLBACK_TICK_COUNT} ticks (the per-tick hashes are
+ * those of the confirmed ticks). {@value #JITTER_ARGUMENT} {@code <milliseconds>} adds that much jitter, half of it as latency, and
+ * {@value #JITTER_LOSS_PERCENT}% loss to the game link of a network game on the loopback address.
  */
 public final class DemoNetworkTask implements HeadlessTask {
     /**
@@ -250,7 +249,8 @@ public final class DemoNetworkTask implements HeadlessTask {
      */
     private @NotNull Game playNetworkGame(@NotNull DemoGames games, @NotNull GameFileFormat<?> format,
                                           @NotNull ModRun run, @Nullable JoinTarget join,
-                                          @NotNull MapReference map, long seed, @Nullable Path hostFile, boolean rollback, int jitterMillis,
+                                          @NotNull MapReference map, long seed,
+                                          @Nullable Path hostFile, boolean rollback, int jitterMillis,
                                           @NotNull TickHashLog tickHashes) throws ModException, IOException {
         DemoNetworkSettings settings = DemoNetworkSettings.ANY_PORTS;
         InetSocketAddress address = join == null ? null : join.findAddress();
@@ -322,6 +322,7 @@ public final class DemoNetworkTask implements HeadlessTask {
 
         try {
             this.waitForRegistration(session, deadline);
+
             lobby = host ? DemoLobby.host(session, run.getIdentity(), games, HOST_NAME, DemoLobby.createRoomName(HOST_NAME), map,
                                           DemoNetworkSettings.ROOM_CAPACITY, DemoNetworkSettings.DEFAULT_TURN_RATE, "", format, NetworkClock.SYSTEM)
                          : DemoLobby.join(session, this.findRoom(session, deadline), run.getIdentity(), games, JOINER_NAME, "", format,

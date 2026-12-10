@@ -24,11 +24,8 @@ import java.util.function.BooleanSupplier;
 import java.util.stream.Stream;
 
 /**
- * Tests the exchange of a room's map over the transfer port with maps that generate their contents and check received bytes on the fly, so no
- * map is held in memory: a map larger than 256 MiB streams from the host's source into the member's receiver and is kept, a receiver that
- * holds the first bytes resumes after them, a map larger than the receiver takes stays missing before any byte is written, and contents that
- * do not have the reference's digest are not kept. A member that receives into map folders keeps the partial file of a canceled download
- * and resumes after its bytes, and drops the partial file of a download whose contents fail the digest.
+ * Tests the exchange of a room's map over the transfer port: streaming, resuming, size limits and digest checks, with generated contents and
+ * with map folders.
  */
 final class MapExchangeTest {
     private static final long VAST_MAP_LENGTH = (1L << 28) + (1L << 20);
@@ -46,8 +43,7 @@ final class MapExchangeTest {
     private static final int ROUND_LIMIT = 100_000;
 
     /**
-     * Holds contents generated from a pattern: the byte at an offset is the pattern's byte at the offset plus its block number, so no block
-     * repeats the one before.
+     * Holds contents generated from a pattern: the byte at an offset is the pattern's byte at the offset within its block plus the block number.
      */
     private static final class GeneratedContents implements TransferSource {
         private final byte @NotNull [] pattern;
@@ -64,6 +60,7 @@ final class MapExchangeTest {
         public long getSize() {
             return this.size;
         }
+
 
         @Override
         public void read(long offset, @NotNull ByteBuffer target) throws IOException {
@@ -83,7 +80,7 @@ final class MapExchangeTest {
     }
 
     /**
-     * Receives generated contents without holding them: it counts the bytes, checks each written byte against the contents and generates the
+     * Receives generated contents without holding them: counts the bytes, checks each written byte against the contents and generates the
      * bytes it holds when they are read.
      */
     private static final class CheckingReceiver implements MapReceiver {
@@ -114,6 +111,7 @@ final class MapExchangeTest {
         public long getMaximumLength() {
             return this.maximumLength;
         }
+
 
         @Override
         public void read(long offset, @NotNull ByteBuffer target) throws IOException {

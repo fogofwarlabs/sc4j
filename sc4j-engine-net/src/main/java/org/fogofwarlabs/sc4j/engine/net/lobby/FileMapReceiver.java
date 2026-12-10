@@ -9,12 +9,11 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 /**
- * Receives a map into a file ({@link MapReceiver}), so a map of any size is never held in memory: the bytes the file holds when it is opened
- * are the bytes the download resumes after, the file takes at most a largest length, and a keeper takes the complete file. The file is
- * locked against other receivers until the receiver is closed. It is deleted after the keeper unless the keeper moved it. A receiver closed
- * without keeping its map leaves the file with its bytes, so a later receiver of the same map resumes after them, unless the bytes are known
- * bad: the file is deleted when it holds no bytes (the lobby empties it, {@link #truncate()}, when the contents fail the digest or the map is
- * larger than the receiver takes) or when writing or emptying it failed.
+ * Receives a map into a file ({@link MapReceiver}) of at most a largest length and hands the complete file to a {@link Keeper}.
+ * <p>
+ * The download resumes after the bytes the file holds when it is opened. The file is locked against other receivers until the receiver is
+ * closed, and deleted after the keeper unless the keeper moved it. Closing without keeping leaves the file for a later receiver of the map,
+ * except that an empty file, or one whose writing or emptying failed, is deleted.
  */
 public final class FileMapReceiver implements MapReceiver {
     /**
@@ -25,14 +24,14 @@ public final class FileMapReceiver implements MapReceiver {
         /**
          * Keeps a received map file, for example by moving it to the game's maps.
          *
-         * @param file the complete, closed file, whose contents have the map reference's digest; deleted after the call unless it was moved
+         * @param file the complete, closed file with the map reference's digest; deleted after the call unless it was moved
          * @throws IOException if the file is no map of the game's format or cannot be kept
          */
         void keep(@NotNull Path file) throws IOException;
     }
 
     /**
-     * Opens a file as the receiver of a map.
+     * Creates a {@link FileMapReceiver} instance that opens a file and receives a map into it.
      *
      * @param file          the file, created when it does not exist
      * @param maximumLength the most bytes the file takes
@@ -99,7 +98,7 @@ public final class FileMapReceiver implements MapReceiver {
     }
 
     /**
-     * Appends bytes at the file's end. A write that fails marks the file's bytes bad: closing the receiver deletes it.
+     * Appends bytes at the file's end. After a failed write, closing the receiver deletes the file.
      *
      * @param data the bytes, read from their position to their limit
      * @throws IOException if the bytes cannot be written or the file would hold more than it takes
@@ -116,7 +115,7 @@ public final class FileMapReceiver implements MapReceiver {
     }
 
     /**
-     * Empties the file. An emptying that fails marks the file's bytes bad: closing the receiver deletes it.
+     * Empties the file. After a failed emptying, closing the receiver deletes the file.
      *
      * @throws IOException if the file cannot be emptied
      */
@@ -132,9 +131,9 @@ public final class FileMapReceiver implements MapReceiver {
     }
 
     /**
-     * Closes the file and hands it to the keeper; the file is deleted afterwards unless the keeper moved it.
+     * Closes the file and hands it to the keeper, then deletes the file unless the keeper moved it.
      *
-     * @throws IOException if the file cannot be closed, or the keeper cannot keep it
+     * @throws IOException if the file cannot be closed or the keeper cannot keep it
      */
     @Override
     public void keep() throws IOException {
@@ -149,9 +148,8 @@ public final class FileMapReceiver implements MapReceiver {
     }
 
     /**
-     * Closes the file and releases its lock. A file that holds no bytes, or whose writing or emptying failed, is deleted first, while the
-     * receiver still holds it, so no other receiver opens it meanwhile; any other file stays for a later receiver of the map to resume. Calling
-     * it again or after {@link #keep()} does nothing more.
+     * Closes the file and releases its lock. An empty file, or one whose writing or emptying failed, is deleted before the lock is released;
+     * any other file stays for a later receiver of the map. Does nothing when called again or after {@link #keep()}.
      *
      * @throws IOException if the file cannot be deleted or closed
      */

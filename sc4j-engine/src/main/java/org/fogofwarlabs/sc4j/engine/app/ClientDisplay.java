@@ -15,9 +15,9 @@ import java.util.Locale;
 
 /**
  * Controls how a client's window occupies the screen: its display mode, its size in windowed mode, its vertical sync and the frame limits of
- * the client's main loop in menus and in games. The run's engine settings ({@link EngineSettings}) hold them: the display applies them to the
- * window when it is created and whenever they change, so a scene changes them through the setters here or through the settings, and the
- * changes are saved with the run's settings ({@link org.fogofwarlabs.sc4j.engine.mod.ModRun#saveChangedSettings}).
+ * the client's main loop in menus and in games. The run's engine settings ({@link EngineSettings}) hold them; the display applies them to the
+ * window when it is created and whenever they change. A scene changes them through the setters here or through the settings; the changes are
+ * saved with the run's settings ({@link org.fogofwarlabs.sc4j.engine.mod.ModRun#saveChangedSettings}).
  * <p>
  * The frame limit in effect is the one of the current scene's frame context ({@link #getFrameContext}, set by the client each frame from
  * {@link ClientScene#getFrameContext}). A scene may override the vertical sync and the frame limit for a while ({@link #setVsyncOverride},
@@ -256,8 +256,7 @@ public final class ClientDisplay implements AutoCloseable {
     }
 
     /**
-     * @return the most frames per second the client's main loop draws now: the override, otherwise the saved limit of the frame context,
-     *         {@code 0} for no limit beyond the vertical sync
+     * @return the frame limit in effect: the override, otherwise the saved limit of the frame context; {@code 0} for no limit beyond the vertical sync
      */
     public int getAppliedFrameLimit() {
         Integer override = this.frameLimitOverride;

@@ -14,6 +14,7 @@ import org.jetbrains.annotations.NotNull;
 
 import java.io.Closeable;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.net.InetSocketAddress;
 import java.util.ArrayList;
 import java.util.List;
@@ -26,7 +27,7 @@ import java.util.List;
  * {@link InMemoryLockstepNetwork} is the perfect network without them.
  * <p>
  * The network has its own clock in milliseconds, which only {@link #advance} moves; each link draws its jitter and loss from its own random
- * source of the seed, so a run whose participants step in the same order between the same advances is the same every time. A transport delivers
+ * source of the seed: a run whose participants step in the same order between the same advances is the same every time. A transport delivers
  * the turns of a tick-stamped session with {@link RedundantDelivery}, those of a turn-based one with {@link ResendDelivery}.
  * <p>
  * The network is not thread-safe: the participants run on one thread, or the caller synchronizes them.
@@ -188,12 +189,12 @@ public final class SimulatedLockstepNetwork implements Closeable {
     }
 
     /**
-     * Moves the network's clock forward, then polls the transport of every participant that is not disconnected, in execution order, so that
-     * it takes the datagrams that arrived and sends again what is due.
+     * Moves the network's clock forward, then polls the transport of every participant that is not disconnected, in execution order: each
+     * takes the datagrams that arrived and sends again what is due.
      *
      * @param millis the milliseconds to move the clock, {@code 0} or more
      * @throws IllegalArgumentException if the time is negative
-     * @throws java.io.UncheckedIOException if a transport fails
+     * @throws UncheckedIOException     if a transport fails
      */
     public void advance(long millis) {
         if (millis < 0L) {
@@ -226,6 +227,7 @@ public final class SimulatedLockstepNetwork implements Closeable {
 
         return index;
     }
+
 
     /**
      * Closes the endpoints of every participant; the transports send and receive nothing afterwards.

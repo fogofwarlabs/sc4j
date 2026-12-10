@@ -19,10 +19,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Tests a script machine as a part of a game's state: a game system that runs a script every step, whose script names the system's beacons by
- * handles, is captured with the game ({@link StateSnapshot}) and restored into another game, whose handles then name its own beacons and which
- * runs every later step as the captured game did; a rollback of the captured game does the same, and a machine of the other QuickJS build
- * refuses the captured state.
+ * Tests a script machine as a part of a game's state ({@link StateSnapshot}): a restore into another game, a rollback, and the refusal of the
+ * state by a machine of the other QuickJS build.
  */
 @RequiresWasmtime
 final class ScriptGameSnapshotTest {
@@ -30,8 +28,10 @@ final class ScriptGameSnapshotTest {
 
     private static final int CAPTURE_STEP = 10;
     private static final int RUN_STEPS = 20;
+
     private static final int REPLACE_INTERVAL = 4;
     private static final int BEACON_COUNT = 3;
+
     private static final int POWER_FACTOR = 7;
     private static final int POWER_OFFSET = 3;
 
@@ -120,6 +120,11 @@ final class ScriptGameSnapshotTest {
         }
 
 
+        /**
+         * Resolves what this system uses from the game. Called once, after every system exists.
+         *
+         * @param game the game
+         */
         @Override
         public void attach(@NotNull Game game) {
         }
@@ -145,6 +150,11 @@ final class ScriptGameSnapshotTest {
             this.total += ((Number) this.machine.call("step", step)).longValue();
         }
 
+        /**
+         * Writes this part of the simulation state.
+         *
+         * @param writer the writer of the snapshot
+         */
         @Override
         public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
             writer.writeInt(this.nextBeaconId);
@@ -158,6 +168,12 @@ final class ScriptGameSnapshotTest {
             this.machine.writeSnapshot(writer);
         }
 
+        /**
+         * Reads this part of the simulation state back, replacing the current values.
+         *
+         * @param reader the reader of the snapshot
+         * @throws IOException if the snapshot ends early or its values do not fit this part
+         */
         @Override
         public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
             this.nextBeaconId = reader.readInt();
@@ -174,6 +190,11 @@ final class ScriptGameSnapshotTest {
             this.machine.readSnapshot(reader);
         }
 
+        /**
+         * Mixes this part of the simulation state into the hash.
+         *
+         * @param hash the hash being computed
+         */
         @Override
         public void contributeStateHash(@NotNull StateHash hash) {
             hash.mix(this.nextBeaconId);
@@ -225,6 +246,7 @@ final class ScriptGameSnapshotTest {
 
         return stateHashes;
     }
+
 
     @Test
     void game_snapshot_carries_the_script_into_another_game() throws IOException, ScriptException {

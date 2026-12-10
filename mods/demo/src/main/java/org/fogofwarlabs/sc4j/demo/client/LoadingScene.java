@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.engine.app.SceneClient;
 import org.fogofwarlabs.sc4j.engine.client.cursor.CursorContext;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
+import org.fogofwarlabs.sc4j.engine.client.scene.SceneSwitcher;
 import org.fogofwarlabs.sc4j.engine.client.text.Font;
 import org.fogofwarlabs.sc4j.engine.client.ui.Widget;
 import org.fogofwarlabs.sc4j.engine.content.type.Faction;
@@ -86,6 +87,7 @@ public final class LoadingScene implements ClientScene {
     public void update(long time) {
         if (this.drawn && !this.handedOver) {
             this.handedOver = true;
+
             this.demo.getClient().getScenes().replace(this.game);
         }
     }
@@ -125,9 +127,8 @@ public final class LoadingScene implements ClientScene {
 
     /**
      * Closes the scene: releases what it holds. A switcher closes a scene it opened when the scene is left or the switcher closes, and the
-     * retained scene ({@link org.fogofwarlabs.sc4j.engine.client.scene.SceneSwitcher#setRetainedScene}) only when the switcher closes,
-     * also if it never opened it. It closes no other scene it never opened, such as a requested scene it never switched to or a scene that
-     * failed to open.
+     * retained scene ({@link SceneSwitcher#setRetainedScene}) only when the switcher closes, also if it never opened it. It closes no other
+     * scene it never opened, such as a requested scene it never switched to or a scene that failed to open.
      * <p>
      * The pictures belong to the demo's skin.
      */

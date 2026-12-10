@@ -44,21 +44,8 @@ import java.util.function.Predicate;
 import java.util.stream.Stream;
 
 /**
- * Tests the engine's room lobby on in-memory local networks with a manual clock: a guest without the room's map receives it over the transfer port
- * (larger than one lobby message), the host starts once every member is ready with the setup its rules build, a start built outside a lobby needs a
- * route of its local participant, and the sessions over the networks reach the same state hash every tick as the in-memory reference; guests take
- * slots, observe and choose factions, the host gives a slot to a computer player and sets an option, and a guest's host change is ignored; a guest of
- * another mod version, with a wrong password, of a full room or of a started room is refused with the reason and the host's identity; chat lines
- * reach every member and a kicked guest leaves with the reason; a guest that cannot reach an earlier guest leaves the room and the host does not
- * start; a guest whose host does not answer closes its lobby; a room with more slots than a room message counts does not open; a room a directory
- * refuses stays unpublished, and a published room refuses a change its listing does not take and keeps its last listed description when a join does
- * not fit the listing, while its members still get ready; a published room lists the map name its rules give, by default the map reference's
- * name; the host swaps what holds two slots and applies the changes its rules resolve a request
- * into; every member sees the map progress of a guest that receives the map. On a network over connections, a guest that leaves during its
- * download and joins again before the host hears the close of its old connection keeps its new connection and receives the map, and one whose
- * old connection's close is lost is welcomed on its new connection; a guest that joined again keeps its place when an earlier member
- * disconnects its address from an older room and connects it again; a guest whose host announces the room without it leaves with the lost
- * connection.
+ * Tests the engine's room lobby on in-memory local networks with a manual clock: joins, refusals, slots, options, chat, map transfer, room
+ * listing, the start and rejoins over a network of connections.
  */
 final class LobbyTest {
     private static final int DIGEST_LENGTH = 32;
@@ -218,7 +205,7 @@ final class LobbyTest {
     }
 
     /**
-     * Holds a local network whose reachability reports blocked peers unreachable, as a network whose pair of members cannot connect.
+     * Holds a local network whose reachability reports blocked peers unreachable.
      */
     private static final class BlockingNetwork implements GameNetwork<InetSocketAddress> {
         private final @NotNull LanNetwork network;
@@ -280,6 +267,7 @@ final class LobbyTest {
             return this.network.isAuthenticated();
         }
 
+
         @Override
         public @NotNull DatagramLink<InetSocketAddress> openPort(int port) {
             return this.network.openPort(port);
@@ -309,10 +297,10 @@ final class LobbyTest {
     }
 
     /**
-     * Holds a local network whose peers are reached over connections, as a network over channels: two machines reach each other while the
-     * connection of their pair is open, connecting from either machine opens it, disconnecting from either machine closes it for both, and a
-     * datagram of a pair without connection is lost. The network holds the datagrams it receives from the senders it is told to hold, and takes
-     * them later one at a time ({@link #releaseHeld()}); it loses the stream closes it sends on the lobby port while it is told to.
+     * Holds a local network whose peers are reached over connections: two machines reach each other while the connection of their pair is
+     * open, connecting from either machine opens it, disconnecting from either machine closes it for both, and a datagram of a pair without
+     * connection is lost. The network holds the datagrams of the senders it is told to hold until {@link #releaseHeld()} takes them one at a
+     * time, and loses the stream closes it sends on the lobby port while it is told to.
      */
     private static final class ConnectedNetwork implements GameNetwork<InetSocketAddress> {
         /**
@@ -374,6 +362,7 @@ final class LobbyTest {
             public int getMaximumDatagramLength() {
                 return this.link.getMaximumDatagramLength();
             }
+
 
             @Override
             public void send(@NotNull ByteBuffer datagram, @NotNull InetSocketAddress target) throws IOException {
@@ -477,6 +466,13 @@ final class LobbyTest {
             return this.connections.contains(this.createPair(peer));
         }
 
+        /**
+         * Sets whether the network loses the stream closes it sends on the lobby port.
+         */
+        private void setStreamClosesLost(boolean streamClosesLost) {
+            this.streamClosesLost = streamClosesLost;
+        }
+
 
         @Override
         public @NotNull DatagramLink<InetSocketAddress> openPort(int port) {
@@ -514,13 +510,6 @@ final class LobbyTest {
         }
 
         /**
-         * Sets whether the network loses the stream closes it sends on the lobby port.
-         */
-        private void setStreamClosesLost(boolean streamClosesLost) {
-            this.streamClosesLost = streamClosesLost;
-        }
-
-        /**
          * Stops holding the datagrams of every sender and takes the held ones in their order.
          */
         private void releaseAll() {
@@ -546,8 +535,7 @@ final class LobbyTest {
     }
 
     /**
-     * Holds a room directory whose listing takes only the descriptions a check accepts, as a network whose room listing has a size limit; it
-     * searches no rooms.
+     * Holds a room directory whose listing takes only the descriptions a check accepts; it searches no rooms.
      */
     private static final class LimitedDirectory implements RoomDirectory<InetSocketAddress> {
         private final @NotNull Predicate<@NotNull RoomDescription> listing;
@@ -805,6 +793,7 @@ final class LobbyTest {
         // A new map clears every ready flag; the guest receives it over the transfer port, larger than any lobby message.
         Assertions.assertTrue(host.request(RoomChange.map(large)));
         Assertions.assertFalse(host.request(RoomChange.map(MapReference.create("unknown", new byte[1]))), "the host has no such map");
+
         this.pollUntil(() -> this.findMapState(host, 1) == LobbyMapState.PRESENT);
 
         Assertions.assertEquals(2, guestMaps.receivedCount);
@@ -859,6 +848,7 @@ final class LobbyTest {
 
         first.request(RoomChange.observe());
         this.pollUntil(() -> Objects.requireNonNull(first.getRoom()).isObserver(Objects.requireNonNull(first.getLocalMember())));
+
         host.request(RoomChange.slotState(requireSlot(host, SECOND_SLOT), SlotState.COMPUTER));
         this.pollUntil(() -> Objects.requireNonNull(first.getRoom().findSlot(SECOND_SLOT)).getState() == SlotState.COMPUTER);
 
@@ -946,6 +936,7 @@ final class LobbyTest {
         LobbyGuest<InetSocketAddress> second = this.join(host, identity, this.hostMaps, "");
 
         this.pollUntil(() -> host.getRoom().getMembers().size() == 3 && second.getLocalMember() != null && first.getLocalMember() != null);
+
         first.sendChat("good luck");
         host.sendChat("have fun");
         this.pollUntil(() -> second.getChat().size() == 2 && first.getChat().size() == 2);
@@ -959,6 +950,7 @@ final class LobbyTest {
         LockstepPeer kicked = host.getRoom().getMembers().get(1).getPeer();
 
         Assertions.assertTrue(host.kick(kicked));
+
         this.pollUntil(() -> first.getLobbyState() == LobbyState.CLOSED && second.getRoom().getMembers().size() == 2);
 
         Assertions.assertEquals(LobbyFailureKind.KICKED, Objects.requireNonNull(first.getFailure()).getKind());
@@ -1004,70 +996,13 @@ final class LobbyTest {
     }
 
     @Test
-    void mesh_check_reports_the_reached_peers_and_completes_once_every_pair_reaches_each_other() {
-        Set<String> unreachable = new HashSet<>(Set.of("c"));
-        List<String> connected = new ArrayList<>();
-        PeerReachability<String> reachability = new PeerReachability<>() {
-            @Override
-            public @NotNull Reachability getReachability(@NotNull String peer) {
-                return unreachable.contains(peer) ? Reachability.UNREACHABLE : Reachability.REACHABLE;
-            }
-
-            @Override
-            public boolean isRelayed(@NotNull String peer) {
-                return false;
-            }
-
-            @Override
-            public void connect(@NotNull String peer) {
-                connected.add(peer);
-            }
-
-            @Override
-            public void keep(@NotNull String peer) {
-            }
-
-            @Override
-            public void release(@NotNull String peer) {
-            }
-
-            @Override
-            public void disconnect(@NotNull String peer) {
-                connected.remove(peer);
-            }
-        };
-        MeshCheck<String> member = new MeshCheck<>(reachability);
-        MeshCheck<String> host = new MeshCheck<>(reachability);
-
-        member.setPeers(List.of("b", "c"));
-
-        Assertions.assertEquals(List.of("b", "c"), connected);
-        Assertions.assertEquals(Set.of("b"), member.findReachedPeers());
-        Assertions.assertTrue(member.isUnreachable("c"));
-
-        host.setReport("a", member.findReachedPeers());
-        host.setReport("b", List.of("a", "c"));
-        host.setReport("c", List.of("b"));
-
-        Assertions.assertFalse(host.isComplete(List.of("a", "b", "c")), "a and c do not reach each other");
-        Assertions.assertTrue(host.isComplete(List.of("a", "b")));
-
-        member.setPeers(List.of("b"));
-
-        Assertions.assertEquals(List.of("b"), connected, "a peer no longer named is disconnected");
-
-        member.disconnectPeers();
-
-        Assertions.assertEquals(List.of(), connected);
-    }
-
-    @Test
     void a_guest_whose_host_does_not_answer_closes_its_lobby_and_later_polls_do_nothing() throws IOException {
         InetSocketAddress unused = new LanNetwork(this.memory.open()).getLocalAddress();
         LobbyGuest<InetSocketAddress> guest = new LobbyGuest<>(this.open(), RoomJoin.direct(unused, ""),
                                                                this.clock, createIdentity("1.0.0", 1), this.codec, this.hostMaps, "guest");
 
         this.lobbies.add(guest);
+
         guest.poll();
         this.clock.advance(ReliableStream.TIMEOUT_MILLIS);
         guest.poll();

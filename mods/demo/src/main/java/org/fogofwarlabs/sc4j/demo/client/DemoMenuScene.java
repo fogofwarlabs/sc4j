@@ -6,6 +6,7 @@ import org.fogofwarlabs.sc4j.engine.app.SceneClient;
 import org.fogofwarlabs.sc4j.engine.client.cursor.CursorContext;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
+import org.fogofwarlabs.sc4j.engine.client.scene.SceneSwitcher;
 import org.fogofwarlabs.sc4j.engine.client.ui.LayerController;
 import org.fogofwarlabs.sc4j.engine.client.ui.UiLayer;
 import org.fogofwarlabs.sc4j.engine.content.type.Faction;
@@ -26,12 +27,13 @@ public abstract class DemoMenuScene implements ClientScene {
      * The largest side of an emblem drawn beside the dialog.
      */
     protected static final float EMBLEM_SIZE = 160;
-
     private static final float EMBLEM_MARGIN = 16;
+
     /**
      * The logical margin the client keeps around the dialog on each side.
      */
     private static final int DIALOG_MARGIN = 16;
+
     private static final int HALF = 2;
 
     private final @NotNull DemoClient demo;
@@ -121,6 +123,7 @@ public abstract class DemoMenuScene implements ClientScene {
     @Override
     public final void open(@NotNull SceneClient context) throws IOException {
         this.dialog = this.demo.createDialog(this.dialogId);
+
         this.onOpened();
         this.demo.getSkin().getCursor().show(CursorContext.NORMAL, null);
         this.demo.playMusic(DemoClient.MENU_MUSIC);
@@ -219,9 +222,8 @@ public abstract class DemoMenuScene implements ClientScene {
 
     /**
      * Closes the scene: releases what it holds. A switcher closes a scene it opened when the scene is left or the switcher closes, and the
-     * retained scene ({@link org.fogofwarlabs.sc4j.engine.client.scene.SceneSwitcher#setRetainedScene}) only when the switcher closes,
-     * also if it never opened it. It closes no other scene it never opened, such as a requested scene it never switched to or a scene that
-     * failed to open.
+     * retained scene ({@link SceneSwitcher#setRetainedScene}) only when the switcher closes, also if it never opened it. It closes no other
+     * scene it never opened, such as a requested scene it never switched to or a scene that failed to open.
      * <p>
      * The dialog holds nothing to release.
      */

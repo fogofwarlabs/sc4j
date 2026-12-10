@@ -22,11 +22,8 @@ import java.util.Random;
 import java.util.stream.Stream;
 
 /**
- * Verifies the engine's default lobby maps over map folders: a map is found by the digest of its contents under any file name in the read
- * folders and opened for a member that misses it; a joiner receives a map into a partial file of the save folder, up to the largest map
- * length, resuming after the bytes a partial file left behind holds; a complete map that passes the check is saved under its name and the
- * file extension, a receiver closed without keeping its map leaves its partial file to resume after unless it is empty or its bytes are
- * bad, and a new receiver first deletes the stale partial files.
+ * Tests that the folder lobby maps find maps by the digest of their contents and receive maps into resumable partial files of the save
+ * folder.
  */
 final class FolderLobbyMapsTest {
     private static final int MAP_SIZE = 1000;
@@ -35,7 +32,7 @@ final class FolderLobbyMapsTest {
     private static final long MAP_SEED = 5;
     private static final long OTHER_MAP_SEED = 6;
     /**
-     * How much later a changed file is marked as modified.
+     * The time a changed file's modification time is moved forward by, in milliseconds.
      */
     private static final long CHANGE_MILLIS = 2000L;
 

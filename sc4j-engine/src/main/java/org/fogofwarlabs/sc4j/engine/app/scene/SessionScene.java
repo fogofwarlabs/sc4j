@@ -46,6 +46,7 @@ public abstract class SessionScene implements ClientScene {
 
     private static final int PAGE_LINES = 8;
     private static final int MESSAGE_LINES = 8;
+
     private static final float HALF = 2;
 
     private final @NotNull StandardClient standard;
@@ -317,8 +318,8 @@ public abstract class SessionScene implements ClientScene {
     }
 
     /**
-     * Opens the game menu over the session: resume closes it, leave leaves the session. The press the screen's HUD holds ends as a cancel, since
-     * the menu takes its release.
+     * Opens the game menu over the session: resume closes it, leave leaves the session. The press the screen's HUD holds ends as a cancel; the
+     * menu takes its release.
      */
     private void openMenu() {
         StandardClient services = this.standard;

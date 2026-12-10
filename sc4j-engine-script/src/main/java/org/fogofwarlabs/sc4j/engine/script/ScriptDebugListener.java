@@ -4,7 +4,7 @@ import org.jetbrains.annotations.NotNull;
 
 /**
  * Receives the pauses of a {@link ScriptDebugger}. Both methods run on the machine's thread while the paused call waits; they may operate the
- * debugger at once, also resume the code, but return without waiting for other threads.
+ * debugger and resume the code, and must not wait for other threads.
  */
 public interface ScriptDebugListener {
     /**

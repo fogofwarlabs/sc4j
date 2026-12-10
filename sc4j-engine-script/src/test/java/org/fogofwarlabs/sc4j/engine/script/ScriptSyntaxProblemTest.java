@@ -22,6 +22,7 @@ final class ScriptSyntaxProblemTest {
         return runtime.createMachine(new ScriptMachineSettings.Builder(SEED).build());
     }
 
+
     @Test
     void code_that_compiles_has_no_problem_and_does_not_run() throws IOException, ScriptException {
         try (ScriptMachine machine = createMachine()) {

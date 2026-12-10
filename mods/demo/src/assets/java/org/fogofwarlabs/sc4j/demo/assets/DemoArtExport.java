@@ -45,6 +45,7 @@ public final class DemoArtExport {
     private static final int PACK_FOLDER_INDEX = 0;
     private static final int DRAWING_FOLDER_INDEX = 1;
     private static final int OUTPUT_FOLDER_INDEX = 2;
+
     /**
      * The font id of a detail face: the font id and the multiple, for example {@code body-2x}.
      */

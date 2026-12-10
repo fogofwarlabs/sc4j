@@ -51,8 +51,8 @@ import java.util.function.LongSupplier;
  * ({@link SettingVolume}). Each frame ({@link #runFrame}) applies the requested scene switch, takes the current scene's frame context for the
  * display's frame limit, updates the music and the scene, lets the scene's {@link FrameRenderer} render its own passes into the frame, draws the
  * scene and then the layers on the canvas, over a black background for a scene without a renderer, and saves the run's settings and options that
- * changed, so a scene only changes them; input events go to the client-wide input handlers first ({@link #addInputHandler}), then to the layers, then
- * to the current scene ({@link #handleInput}). A scene that works for longer than a frame, for example a blocking load, presents frames in between
+ * changed. Input events go to the client-wide input handlers first ({@link #addInputHandler}), then to the layers, then to the current scene
+ * ({@link #handleInput}). A scene that works for longer than a frame, for example a blocking load, presents frames in between
  * with {@link #presentFrame}; a scene with a draw throttle of its own skips the drawing and the present of a frame with {@link #skipFrame}. A scene
  * asks the client to end with {@link #requestQuit}; the frame that follows is the last.
  * <p>
@@ -63,10 +63,10 @@ import java.util.function.LongSupplier;
  * An input script ({@link InputScript}, the launch request's {@link LaunchRequest#getInputScript()} or {@link #runInputScript}) feeds input
  * events through the same route each frame; the keys it holds down count as down for {@link #isKeyDown}, with those of the window.
  * <p>
- * The client connects the window's input method and file drops to the scenes, so no scene hooks the window: the composition events of the input
- * method ({@link InputEvent#isCompositionEvent}) go to the layers when one takes text ({@link UiLayerStack#isTakingText}), else to the current
- * scene when it takes text ({@link ClientScene#isTakingText}) and the layers pass the keys on; a composition that nothing shows is cancelled.
- * Text input is enabled while a layer or the scene takes text, so keys reach the scenes as plain keys otherwise. Dropped files arrive as one
+ * The client connects the window's input method and file drops to the scenes: the composition events of the input method
+ * ({@link InputEvent#isCompositionEvent}) go to the layers when one takes text ({@link UiLayerStack#isTakingText}), else to the current scene
+ * when it takes text ({@link ClientScene#isTakingText}) and the layers pass the keys on; a composition that nothing shows is cancelled. Text
+ * input is enabled only while a layer or the scene takes text; otherwise keys reach the scenes as plain keys. Dropped files arrive as one
  * {@link InputEvent.Type#FILES_DROPPED} event at the pointer, routed like a press.
  * <p>
  * Scenes work in logical units only: each frame makes the interface surface ({@link UiSurface}) of the framebuffer at the client's display scale
@@ -80,10 +80,14 @@ import java.util.function.LongSupplier;
  */
 public final class SceneClient implements AutoCloseable {
     private static final @NotNull Logger LOGGER = Logger.of(SceneClient.class);
+
     private static final int BACKGROUND_COLOR = 0x000000FF;
+
     private static final float SILENT = 0f;
     private static final float FULL = 1f;
+
     private static final long NANOSECONDS_PER_MILLISECOND = 1_000_000L;
+
     private static final int WINDOW_COLOR_TARGET = 0;
     private static final int RGBA_BYTES = 4;
     private static final int GREEN_OFFSET = 1;
@@ -406,6 +410,7 @@ public final class SceneClient implements AutoCloseable {
         }
     }
 
+
     private final @NotNull ClientPlatform platform;
     private final @NotNull ModRun run;
     private final @NotNull LaunchRequest request;
@@ -553,8 +558,7 @@ public final class SceneClient implements AutoCloseable {
     }
 
     /**
-     * @return the mod's run: its context (settings, files, locale, logger, translator), identity, game definition, resources, formats and
-     *         services
+     * @return the mod's run: its context (settings, files, locale, logger, translator), identity, game definition, resources, formats and services
      */
     public @NotNull ModRun getRun() {
         return this.run;
@@ -649,8 +653,7 @@ public final class SceneClient implements AutoCloseable {
     }
 
     /**
-     * @return the detector that pairs the window's button presses into double presses, at the interval of the engine setting
-     *         {@link EngineSettings#DOUBLE_PRESS_INTERVAL}
+     * @return the detector that pairs the window's button presses into double presses, at the interval {@link EngineSettings#DOUBLE_PRESS_INTERVAL}
      */
     public @NotNull DoublePressDetector getDoublePresses() {
         return this.doublePresses;
@@ -698,8 +701,8 @@ public final class SceneClient implements AutoCloseable {
     }
 
     /**
-     * Sets the user's interface scale for the next frames, drawn at the window's content scale times the new user scale. The client sets it from
-     * the interface scale of the run's engine settings, so an options screen changes that setting ({@link EngineSettings#UI_SCALE}) instead.
+     * Sets the user's interface scale for the next frames, drawn at the window's content scale times the given user scale. The client sets it
+     * from the interface scale of the run's engine settings ({@link EngineSettings#UI_SCALE}); an options screen changes that setting instead.
      *
      * @param userScale the user's interface scale, {@code 1} for the operating system's scale
      * @throws IllegalArgumentException if the scale is not positive and finite
@@ -923,17 +926,16 @@ public final class SceneClient implements AutoCloseable {
 
     /**
      * Runs one frame: runs the steps of the input script that are due ({@link #runInputScript}), applies the requested scene switch, takes the
-     * current scene's frame context for the display's frame limit, updates the scenes and draws them, in the logical units of the framebuffer at the client's display scale, lowered where the scenes or the engine
-     * minimum need a larger logical area. The current scene's renderer renders its passes first; without one the canvas draws a black
-     * background under the scene. A frame whose update skipped it ({@link #skipFrame}) draws nothing; a drawn frame is saved to the file of a
-     * pending {@code shot} step of the input script. At the end of each frame the run's settings and options that changed are saved
-     * ({@link ModRun#saveChangedSettings}); a failure is logged.
+     * current scene's frame context for the display's frame limit, updates the scenes and draws them, in the logical units of the framebuffer at
+     * the client's display scale, lowered where the scenes or the engine minimum need a larger logical area. The current scene's renderer
+     * renders its passes first; without one the canvas draws a black background under the scene. A frame whose update skipped it
+     * ({@link #skipFrame}) draws nothing; a drawn frame is saved to the file of a pending {@code shot} step of the input script. At the end of
+     * each frame the run's settings and options that changed are saved ({@link ModRun#saveChangedSettings}); a failure is logged.
      *
      * @param time              the client time in milliseconds
      * @param framebufferWidth  the framebuffer width in pixels
      * @param framebufferHeight the framebuffer height in pixels
-     * @return {@link FrameResult#LAST} once a scene asked the client to end, {@link FrameResult#SKIPPED} if the update skipped the frame,
-     *         {@link FrameResult#PRESENTED} otherwise
+     * @return {@link FrameResult#LAST} once a scene asked the client to end, {@link FrameResult#SKIPPED} if the update skipped the frame, {@link FrameResult#PRESENTED} otherwise
      * @throws IOException if a scene cannot read a resource it draws or the frame of a {@code shot} step cannot be saved
      */
     public @NotNull FrameResult runFrame(long time, int framebufferWidth, int framebufferHeight) throws IOException {
@@ -971,7 +973,7 @@ public final class SceneClient implements AutoCloseable {
      * Draws the current frame again and presents it on the window at once, for a scene that works for longer than a frame, for example one that
      * loads a game in one blocking call: each call shows the scene's progress. The current scene's renderer, the scene and the layers draw as
      * they are, at the surface of the last frame (before the first frame, of the window's framebuffer), without an update, a scene switch or
-     * input. The shell presents the frames of its main loop by itself, so a scene calls it only inside its own long work.
+     * input. A scene calls it only inside its own long work; the shell presents the frames of its main loop by itself.
      *
      * @throws IOException if a scene cannot read a resource it draws
      */
@@ -1132,9 +1134,9 @@ public final class SceneClient implements AutoCloseable {
     }
 
     /**
-     * Disposes resources: stops taking the window's file drops and composition events and disables text input, so none reaches a closing scene,
-     * then closes the layers, then every scene, then stops the music and closes its player, stops following the bound volumes and the run's
-     * settings, and closes an offscreen display the client made.
+     * Disposes resources: stops taking the window's file drops and composition events and disables text input, then closes the layers, then
+     * every scene, then stops the music and closes its player, stops following the bound volumes and the run's settings, and closes an offscreen
+     * display the client made.
      */
     @Override
     public void close() {

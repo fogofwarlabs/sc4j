@@ -22,9 +22,9 @@ import java.util.Arrays;
  * runtime-only wasmtime library cannot run the script host. The debug build of debuggable machines
  * ({@link ScriptMachineSettings#isDebuggable()}) compiles at the first such machine.
  * <p>
- * Ownership: opening a runtime loads the library and loads or compiles the build, so a mod opens one in its {@code load} and keeps it for its
- * run, and closes it in its {@code close} after every machine it created; a tool or a test does the same around its work. Machines of one
- * runtime share the compiled code; the runtime refuses to close while one of its machines is open. A runtime is thread-safe.
+ * Opening a runtime loads the library and loads or compiles the build. A mod opens one in its {@code load} and closes it in its
+ * {@code close} after every machine it created; a tool or a test does the same around its work. Machines of one runtime share the compiled
+ * code; the runtime refuses to close while one of its machines is open. A runtime is thread-safe.
  */
 public final class ScriptRuntime implements AutoCloseable {
     /**

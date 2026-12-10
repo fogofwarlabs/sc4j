@@ -28,6 +28,7 @@ public final class DemoOrders {
     public static final int TICK_RATE_COMMAND_ID = StandardCommands.FIRST_MOD_ID;
 
     private final @NotNull StandardOrders orders;
+
     private final @NotNull SetTickRateCommandType tickRateCommand;
     private final @NotNull StandardCommands commands;
 
@@ -39,8 +40,9 @@ public final class DemoOrders {
      * @throws IllegalArgumentException if the pack content lacks a standard order type
      */
     public DemoOrders(@NotNull ContentSchema schema, @NotNull String namespace) {
-        this.orders          = StandardOrders.find(schema, namespace);
-        this.tickRateCommand = new SetTickRateCommandType(TICK_RATE_COMMAND_ID);
+        this.orders = StandardOrders.find(schema, namespace);
+
+        this.tickRateCommand =new SetTickRateCommandType(TICK_RATE_COMMAND_ID);
         this.commands        = new StandardCommands.Builder().addCommand(this.tickRateCommand).build();
     }
 

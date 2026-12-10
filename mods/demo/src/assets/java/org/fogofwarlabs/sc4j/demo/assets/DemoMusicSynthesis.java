@@ -12,8 +12,8 @@ import java.nio.file.Path;
  * (sine harmonics with vibrato), a pad of held chord tones, a plucked bass and, in the game pieces, a frame drum with taps. Each piece plays its
  * tune in three sections ({@link #ARRANGEMENT}): the tune, the tune again on the other melody instrument over a rolling arpeggio and another drum
  * pattern, and a quiet bridge over the second half of the chords without melody or drums. A small Schroeder reverb gives the room; the reverb tail
- * of the last bar is added onto the first bars, so each piece repeats without a seam, and every piece is brought to the same loudness. The string
- * noise comes from a fixed linear congruential sequence, so every run writes the same bytes.
+ * of the last bar is added onto the first bars for a seamless repeat, and every piece is brought to the same loudness. The string noise comes from
+ * a fixed linear congruential sequence; every run writes the same bytes.
  */
 public final class DemoMusicSynthesis {
     private static final int EIGHTHS_PER_BAR = 8;
@@ -22,7 +22,7 @@ public final class DemoMusicSynthesis {
     private static final double TAIL_SECONDS = 3;
 
     /**
-     * The root mean square level every piece is brought to before the soft clip that rounds its loudest peaks, so the pieces sound equally loud.
+     * The root mean square level every piece is brought to before the soft clip that rounds its loudest peaks.
      */
     private static final double LOUDNESS = 0.2;
 

@@ -15,12 +15,12 @@ import java.util.Map;
 /**
  * Holds the host objects that the scripts of one machine reach by handle: a script keeps a handle (a positive number) and passes it back to a
  * host function, which finds the object ({@link ScriptCall#getObject}); a script never holds a Java reference. A pool belongs to its machine
- * ({@link ScriptMachine#createHandles}), which keeps the pool in its snapshots, its state snapshot and its state hash; a trap that returns the
- * machine to its recovery point and a restored snapshot restore the slots of the pool too, so the pool fits the restored scripts and a handle
- * that the host kept from after the restored state is no longer valid.
+ * ({@link ScriptMachine#createHandles}), which keeps the pool in its snapshots, its state snapshot and its state hash. A trap that returns the
+ * machine to its recovery point and a restored snapshot restore the slots of the pool too; a handle that the host took after the restored
+ * state is not valid.
  * <p>
- * Thread: a pool is not thread-safe. Its owner uses it on its own thread between the calls of the machine, and host functions use it on the
- * machine's thread during a call; both never at once, as the owner waits for every call.
+ * A pool is not thread-safe. Its owner uses it on its own thread between the calls of the machine, and host functions use it on the
+ * machine's thread during a call; never both at once, as the owner waits for every call.
  * <p>
  * A handle names a slot and the generation of the slot: removing an object frees its slot and advances the generation, so an old handle
  * finds nothing after the slot is reused. A slot whose generation has taken every value is retired instead of freed, so a handle never names

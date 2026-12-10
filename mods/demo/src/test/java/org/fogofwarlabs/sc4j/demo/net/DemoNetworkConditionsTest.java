@@ -114,6 +114,7 @@ final class DemoNetworkConditionsTest {
                 IssueOrderCommand command = games.createScoutOrder(this.game, this.person);
 
                 Assertions.assertNotNull(command, "the person has a worker and the map another start location");
+
                 this.session.getOutgoingSink().submit(this.person, orders.getOrderCommand(), command);
                 this.ordered = true;
             }
@@ -125,6 +126,87 @@ final class DemoNetworkConditionsTest {
             return this.session.getSimulation().getTick() >= TICK_COUNT && this.session.isSettled();
         }
     }
+
+    /**
+     * Plays a game of two machines with their transports and delay policies up to the last tick: every round each machine steps once, then the
+     * round action runs.
+     */
+    private static @NotNull List<@NotNull Machine> play(@NotNull DemoGameScenario scenario, @NotNull EngineReplayFormat format,
+                                                        @NotNull List<@NotNull LockstepPeer> peers,
+                                                        @NotNull Function<@NotNull LockstepPeer, @NotNull TickInputTransport> transports,
+                                                        @NotNull List<@NotNull DelayPolicy> policies,
+                                                        @NotNull Runnable round) throws IOException, ManifestException {
+        DemoGames games = scenario.getGames();
+        DemoOrders orders = scenario.getContent().getOrders();
+        MapReference map = scenario.getMaps().requireReference(DemoMaps.ASHEN_FORD);
+        RoomState room = DemoLobby.createRoom(map, PERSON_COUNT, DemoNetworkSettings.DEFAULT_TURN_RATE)
+                                  .withJoined(new RoomMember(peers.get(0), "first"))
+                                  .withJoined(new RoomMember(peers.get(1), "second"));
+        GameSetup setup = games.createNetworkSetup(room, ControllerKind.COMPUTER, SEED);
+        List<Machine> machines = new ArrayList<>();
+
+        for (int index = 0; index < peers.size(); index++) {
+            LockstepPeer peer = peers.get(index);
+            int localSlot = index == 0 ? DemoGames.FIRST_SLOT : DemoGames.SECOND_SLOT;
+            Game game = games.createGame(setup);
+            List<Player> peerPlayers = List.of(game.getPlayer(DemoGames.FIRST_SLOT), game.getPlayer(DemoGames.SECOND_SLOT));
+            SessionRoster roster = SessionRoster.of(peers, peerPlayers, peer);
+            RollbackSession session = new RollbackSession(game, transports.apply(peer), orders.getCommands(), roster, SessionRules.TICK_STAMPED_DEFAULTS,
+                                                          policies.get(index), InputPrediction.NO_COMMANDS, null, null);
+
+            machines.add(new Machine(game, game.getPlayer(localSlot), session, format.createRecording(RecordingStart.of(game), CHECKPOINT_INTERVAL)));
+        }
+
+        int rounds = 0;
+
+        while (!machines.stream().allMatch(Machine::isDone)) {
+            for (Machine machine : machines) {
+                machine.step(games, orders);
+            }
+
+            round.run();
+
+            Assertions.assertTrue(++rounds < ROUND_LIMIT, "the machines stopped advancing");
+        }
+
+        return machines;
+    }
+
+    /**
+     * Creates the simulated network of the two machines: the first one's datagrams take {@value #FIRST_LATENCY_MILLIS} ms, the second one's
+     * {@value #SECOND_LATENCY_MILLIS} ms, both with jitter and loss.
+     */
+    private static @NotNull SimulatedLockstepNetwork createNetwork() {
+        LockstepPeer first = new LockstepPeer(0);
+        LockstepPeer second = new LockstepPeer(1);
+        SimulatedLockstepNetwork network = new SimulatedLockstepNetwork(List.of(first, second), SessionKind.TICK_STAMPED, TransportTimeouts.DEFAULTS,
+                                                                        LINK_SEED);
+
+        network.setConditions(first, second, new LinkConditions(FIRST_LATENCY_MILLIS, JITTER_MILLIS, LOSS_PERCENT));
+        network.setConditions(second, first, new LinkConditions(SECOND_LATENCY_MILLIS, JITTER_MILLIS, LOSS_PERCENT));
+
+        return network;
+    }
+
+    private static @NotNull EngineReplayFormat createFormat(@NotNull DemoGameScenario scenario) throws IOException, ManifestException {
+        return new EngineReplayFormat(DemoGameScenario.createIdentity(), scenario.getContent().getOrders().getCommands(),
+                                      scenario.getContent().createSetupCodec());
+    }
+
+    private static @NotNull DelayPolicy createFixedPolicy(@NotNull DelayChoice choice) {
+        return new DelayPolicy() {
+            @Override
+            public @NotNull DelayChoice chooseInitial(@NotNull SessionRules rules) {
+                return choice;
+            }
+
+            @Override
+            public @NotNull DelayChoice choose(@NotNull DelayContext context) {
+                return choice;
+            }
+        };
+    }
+
 
     @Test
     void two_machines_in_delay_mode_play_the_reference_game_over_uneven_lossy_links() throws IOException, ManifestException {
@@ -169,6 +251,7 @@ final class DemoNetworkConditionsTest {
         }
     }
 
+
     /**
      * Plays a game with the given choices of the two machines over the simulated network and the reference game with the same delays in delay
      * mode over a perfect network, and asserts that both machines play and record the reference game.
@@ -198,84 +281,5 @@ final class DemoNetworkConditionsTest {
 
             return machines;
         }
-    }
-
-    /**
-     * Plays a game of two machines with their transports and delay policies up to the last tick: every round each machine steps once, then the
-     * round action runs.
-     */
-    private static @NotNull List<@NotNull Machine> play(@NotNull DemoGameScenario scenario, @NotNull EngineReplayFormat format,
-                                                        @NotNull List<@NotNull LockstepPeer> peers,
-                                                        @NotNull Function<@NotNull LockstepPeer, @NotNull TickInputTransport> transports,
-                                                        @NotNull List<@NotNull DelayPolicy> policies,
-                                                        @NotNull Runnable round) throws IOException, ManifestException {
-        DemoGames games = scenario.getGames();
-        DemoOrders orders = scenario.getContent().getOrders();
-        MapReference map = scenario.getMaps().requireReference(DemoMaps.ASHEN_FORD);
-        RoomState room = DemoLobby.createRoom(map, PERSON_COUNT, DemoNetworkSettings.DEFAULT_TURN_RATE)
-                                  .withJoined(new RoomMember(peers.get(0), "first"))
-                                  .withJoined(new RoomMember(peers.get(1), "second"));
-        GameSetup setup = games.createNetworkSetup(room, ControllerKind.COMPUTER, SEED);
-        List<Machine> machines = new ArrayList<>();
-
-        for (int index = 0; index < peers.size(); index++) {
-            LockstepPeer peer = peers.get(index);
-            int localSlot = index == 0 ? DemoGames.FIRST_SLOT : DemoGames.SECOND_SLOT;
-            Game game = games.createGame(setup);
-            List<Player> peerPlayers = List.of(game.getPlayer(DemoGames.FIRST_SLOT), game.getPlayer(DemoGames.SECOND_SLOT));
-            SessionRoster roster = SessionRoster.of(peers, peerPlayers, peer);
-            RollbackSession session = new RollbackSession(game, transports.apply(peer), orders.getCommands(), roster, SessionRules.TICK_STAMPED_DEFAULTS,
-                                                          policies.get(index), InputPrediction.NO_COMMANDS, null, null);
-
-            machines.add(new Machine(game, game.getPlayer(localSlot), session, format.createRecording(RecordingStart.of(game), CHECKPOINT_INTERVAL)));
-        }
-
-        int rounds = 0;
-
-        while (!machines.stream().allMatch(Machine::isDone)) {
-            for (Machine machine : machines) {
-                machine.step(games, orders);
-            }
-
-            round.run();
-            Assertions.assertTrue(++rounds < ROUND_LIMIT, "the machines stopped advancing");
-        }
-
-        return machines;
-    }
-
-    /**
-     * Creates the simulated network of the two machines: the first one's datagrams take {@value #FIRST_LATENCY_MILLIS} ms, the second one's
-     * {@value #SECOND_LATENCY_MILLIS} ms, both with jitter and loss.
-     */
-    private static @NotNull SimulatedLockstepNetwork createNetwork() {
-        LockstepPeer first = new LockstepPeer(0);
-        LockstepPeer second = new LockstepPeer(1);
-        SimulatedLockstepNetwork network = new SimulatedLockstepNetwork(List.of(first, second), SessionKind.TICK_STAMPED, TransportTimeouts.DEFAULTS,
-                                                                        LINK_SEED);
-
-        network.setConditions(first, second, new LinkConditions(FIRST_LATENCY_MILLIS, JITTER_MILLIS, LOSS_PERCENT));
-        network.setConditions(second, first, new LinkConditions(SECOND_LATENCY_MILLIS, JITTER_MILLIS, LOSS_PERCENT));
-
-        return network;
-    }
-
-    private static @NotNull EngineReplayFormat createFormat(@NotNull DemoGameScenario scenario) throws IOException, ManifestException {
-        return new EngineReplayFormat(DemoGameScenario.createIdentity(), scenario.getContent().getOrders().getCommands(),
-                                      scenario.getContent().createSetupCodec());
-    }
-
-    private static @NotNull DelayPolicy createFixedPolicy(@NotNull DelayChoice choice) {
-        return new DelayPolicy() {
-            @Override
-            public @NotNull DelayChoice chooseInitial(@NotNull SessionRules rules) {
-                return choice;
-            }
-
-            @Override
-            public @NotNull DelayChoice choose(@NotNull DelayContext context) {
-                return choice;
-            }
-        };
     }
 }

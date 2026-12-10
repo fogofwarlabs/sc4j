@@ -6,8 +6,8 @@ import org.jetbrains.annotations.NotNull;
 /**
  * Holds the engine's default room rules: a change is allowed by its default checks ({@link RoomChange#isAllowed}), the room is ready to start
  * once every member has the map and is ready, the setup is the room's ({@link RoomState#createSetup}) and the published description lists the
- * name of the room's map reference ({@link RoomRules#describeMap}) and carries no mod data. A mod extends it and overrides the parts it decides
- * itself.
+ * name of the room's map reference ({@link RoomRules#describeMap}) and carries no mod data. A mod extends it and overrides the parts it
+ * decides itself.
  */
 public class StandardRoomRules implements RoomRules {
     private static final byte @NotNull [] NO_MOD_DATA = new byte[0];
@@ -32,7 +32,7 @@ public class StandardRoomRules implements RoomRules {
     }
 
     /**
-     * Tells whether the room's game can start: every member has the room's map and is ready.
+     * Checks whether the room's game can start: every member has the room's map and is ready.
      *
      * @param room the room
      * @return {@code true} if the game can start, {@code false} otherwise

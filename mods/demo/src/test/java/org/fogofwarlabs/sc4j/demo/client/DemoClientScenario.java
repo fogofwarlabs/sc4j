@@ -227,6 +227,7 @@ public final class DemoClientScenario implements Closeable {
         return this.client.getScenes().requireScene();
     }
 
+
     /**
      * Runs one drawn frame {@value #FRAME_MILLISECONDS} milliseconds after the last.
      *

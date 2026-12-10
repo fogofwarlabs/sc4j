@@ -7,12 +7,8 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 
 /**
- * Tests the budget of a script machine: the step limit ends a call cleanly at the same step on machines whose heaps took different paths,
- * and the steps count the code that runs; the soft fuel limit ends a call cleanly at the same point on every machine, even a call that
- * catches every error or meets the limit in a nested call of a host function, as running out of memory does, which no catch stops either;
- * the hard limit traps a call that runs long without a check of the soft limit, also without a soft limit, and a nested call that traps
- * traps its caller at once; a trap returns the machine to its recovery point, after which it runs as a clean machine; without a recovery
- * point the machine waits for a restored snapshot.
+ * Tests the budget of a script machine: the step limit and the step count, the soft and hard fuel limits, running out of memory, and the
+ * state of the machine after a trap.
  */
 @RequiresWasmtime
 final class ScriptMachineBudgetTest {
@@ -20,6 +16,7 @@ final class ScriptMachineBudgetTest {
 
     private static final long SOFT_FUEL_LIMIT = 100_000_000L;
     private static final long HARD_FUEL_LIMIT = 1_000_000_000L;
+
     private static final int SMALL_MEMORY_LIMIT = 4 * 1024 * 1024;
 
     private static final long STEP_LIMIT = 1_000_000L;
@@ -55,8 +52,7 @@ final class ScriptMachineBudgetTest {
 
     private static @NotNull ScriptMachine createMachine(boolean recoveryPointPerCall) throws IOException, ScriptException {
         ScriptRuntime runtime = ScriptTestResources.requireScriptRuntime();
-        ScriptMachine machine = runtime.createMachine(new ScriptMachineSettings.Builder(SEED).setRecoveryPointPerCall(recoveryPointPerCall)
-                                                                                             .build());
+        ScriptMachine machine = runtime.createMachine(new ScriptMachineSettings.Builder(SEED).setRecoveryPointPerCall(recoveryPointPerCall).build());
 
         try {
             machine.evaluate("budget.js", BUDGET_SCRIPT);
@@ -68,6 +64,7 @@ final class ScriptMachineBudgetTest {
 
         return machine;
     }
+
 
     @Test
     void step_limit_ends_a_call_at_the_same_step_on_machines_with_different_heaps() throws IOException, ScriptException {
@@ -147,6 +144,7 @@ final class ScriptMachineBudgetTest {
                     return "swallowed";
                 }
             });
+
             machine.setBudget(machine.getBudget().withStepLimit(STEP_LIMIT));
 
             Assertions.assertThrows(ScriptBudgetException.class, () -> machine.call("spin"));
@@ -216,6 +214,7 @@ final class ScriptMachineBudgetTest {
                     return "swallowed";
                 }
             });
+
             machine.setBudget(machine.getBudget().withFuelLimits(SOFT_FUEL_LIMIT, HARD_FUEL_LIMIT));
 
             Assertions.assertThrows(ScriptBudgetException.class, () -> machine.evaluate("<test>", "try { hostSpin(); } catch (x) { 'caught ' + x }"));
@@ -262,6 +261,7 @@ final class ScriptMachineBudgetTest {
 
                 return null;
             });
+
             machine.setBudget(machine.getBudget().withFuelLimits(SOFT_FUEL_LIMIT, HARD_FUEL_LIMIT));
 
             long stateHash = ScriptFrameScenario.computeStateHash(machine);
@@ -339,8 +339,10 @@ final class ScriptMachineBudgetTest {
     void fuel_limits_are_checked() throws IOException, ScriptException {
         try (ScriptMachine machine = createMachine(true)) {
             Assertions.assertThrows(IllegalArgumentException.class, () -> machine.setBudget(machine.getBudget().withFuelLimits(0, HARD_FUEL_LIMIT)));
-            Assertions.assertThrows(IllegalArgumentException.class, () -> machine.setBudget(machine.getBudget().withFuelLimits(HARD_FUEL_LIMIT, SOFT_FUEL_LIMIT)));
-            Assertions.assertThrows(IllegalArgumentException.class, () -> machine.setBudget(machine.getBudget().withFuelLimits(ScriptBudget.UNLIMITED_FUEL, 0)));
+            Assertions.assertThrows(IllegalArgumentException.class,
+                                    () -> machine.setBudget(machine.getBudget().withFuelLimits(HARD_FUEL_LIMIT, SOFT_FUEL_LIMIT)));
+            Assertions.assertThrows(IllegalArgumentException.class,
+                                    () -> machine.setBudget(machine.getBudget().withFuelLimits(ScriptBudget.UNLIMITED_FUEL, 0)));
 
             machine.setBudget(machine.getBudget().withFuelLimits(SOFT_FUEL_LIMIT, HARD_FUEL_LIMIT));
 

@@ -119,8 +119,10 @@ final class InspectorDebugger implements ScriptDebugListener {
 
     /**
      * Resolves the line of a breakpoint on each script file of a target that it matches; a file whose code at the line the machine does not
-     * hold has {@link ScriptDebugger#NO_LINE}. Runs a machine call, so the caller must not hold the lock of the debugger.
+     * hold has {@link ScriptDebugger#NO_LINE}. Runs a machine call; the caller must not hold the lock of the debugger.
      *
+     * @param attached   the attached target
+     * @param breakpoint the breakpoint
      * @return the lines by file name
      */
     private static @NotNull Map<String, Integer> resolveLines(@NotNull InspectedTarget attached, @NotNull Breakpoint breakpoint) {
@@ -306,8 +308,8 @@ final class InspectorDebugger implements ScriptDebugListener {
     }
 
     /**
-     * Adds a breakpoint, on the session's thread: resolves its lines on the attached target outside the lock, then adds it, again when the
-     * inspector attached to another target in between.
+     * Adds a breakpoint and applies it to the attached target. Called on the session's thread; the lines are resolved outside the lock of this
+     * debugger.
      *
      * @param session    the session that sets it
      * @param url        the file name, or {@code null} to match the pattern
@@ -316,8 +318,8 @@ final class InspectorDebugger implements ScriptDebugListener {
      * @param condition  the condition, or {@code null} for none
      * @return the id of the breakpoint
      */
-    @NotNull String addBreakpoint(@NotNull InspectorSession session, @Nullable String url, @Nullable Pattern urlPattern, int line,
-                                  @Nullable String condition) {
+    @NotNull String addBreakpoint(@NotNull InspectorSession session,
+                                  @Nullable String url, @Nullable Pattern urlPattern, int line, @Nullable String condition) {
         Breakpoint breakpoint = new Breakpoint(session, url, urlPattern, line, condition);
 
         while (true) {

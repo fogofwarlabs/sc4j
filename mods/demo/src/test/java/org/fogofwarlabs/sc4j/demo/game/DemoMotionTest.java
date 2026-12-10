@@ -27,10 +27,10 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Tests the motion of the demo's units on Ashen Ford: a group sent to one point settles there and then stands still (no unit is pushed to and
- * fro), a group sent across the map searches its path once on the order and rarely afterwards, so that the cost of a tick of a long move stays
- * near that of a short one, a scattered group attack-moved into the built base of a computer player searches few cells, and a unit that fights
- * an enemy in range stands where it is while a teammate presses in behind it.
+ * Tests the motion of the demo's units on Ashen Ford: a group sent to one point settles there and stands still, a group sent across the map
+ * searches its path once on the order and rarely afterwards and costs about as much per tick as a short move, a scattered group attack-moved
+ * into the built base of a computer player searches few cells, and a unit that fights an enemy in range stands still while a teammate presses
+ * in behind it.
  */
 final class DemoMotionTest {
     private static final int GROUP_SIZE = 24;
@@ -67,6 +67,92 @@ final class DemoMotionTest {
     private static final int ENEMY_OFFSET = 40;
     private static final int FIGHT_TICKS = 300;
     private static final int MINIMUM_FIGHTING_TICKS = 20;
+
+    /**
+     * Sends a group to a point, checks its path searches and returns the simulation time of the move's ticks in nanoseconds.
+     */
+    private static long measureMove(@NotNull DemoGameScenario scenario, int targetX, int targetY) {
+        Game game = createGame(scenario);
+        Simulation simulation = new Simulation(game);
+        List<Unit> units = createGroup(scenario, game);
+        StandardPathfindingSystem paths = (StandardPathfindingSystem) game.getSystem(PathfindingSystem.KEY);
+        OrderType move = scenario.getContent().getOrders().getMove();
+
+        for (Unit unit : units) {
+            game.getSystem(OrderSystem.KEY).assignOrder(unit, move, OrderTarget.ofPoint(targetX, targetY));
+        }
+
+        int searches = paths.getSearchCount();
+        long start = System.nanoTime();
+
+        simulation.tick();
+
+        Assertions.assertTrue(paths.getSearchCount() - searches <= MAXIMUM_ORDER_SEARCHES,
+                              "searches on the order tick: " + (paths.getSearchCount() - searches));
+
+        runTicks(game, MOVE_TICKS - 1);
+
+        long time = System.nanoTime() - start;
+
+        Assertions.assertTrue(paths.getSearchCount() - searches <= GROUP_SIZE * MAXIMUM_SEARCHES_PER_UNIT,
+                              "searches of the move: " + (paths.getSearchCount() - searches));
+
+        return time;
+    }
+
+    private static @NotNull Game createGame(@NotNull DemoGameScenario scenario) {
+        DemoContent content = scenario.getContent();
+        MapReference map = scenario.getMaps().requireReference(DemoMaps.ASHEN_FORD);
+        GameSetup setup = new GameSetup.Builder(map).addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, content.getDawnhold()))
+                                                    .addPlayer(new PlayerSlot(1, ControllerKind.HUMAN, 1, 1, content.getCindermaw()))
+                                                    .addPlayer(new PlayerSlot(2, ControllerKind.NEUTRAL, 2, 2, null))
+                                                    .setSeed(1)
+                                                    .build();
+
+        return scenario.getGames().createGame(setup);
+    }
+
+    /**
+     * Creates a group of Cindermaw cleavers, each at the free position nearest to the same point.
+     */
+    private static @NotNull List<@NotNull Unit> createGroup(@NotNull DemoGameScenario scenario, @NotNull Game game) {
+        Player player = game.getPlayer(1);
+        UnitType cleaver = scenario.getContent().requireUnitType("cleaver");
+        List<Unit> units = new ArrayList<>();
+
+        for (int index = 0; index < GROUP_SIZE; index++) {
+            Unit unit = spawnUnit(game, player, cleaver, GROUP_X, GROUP_Y);
+
+            Assertions.assertNotNull(unit);
+
+            units.add(unit);
+        }
+
+        return units;
+    }
+
+    /**
+     * Spawns a complete unit at the free position nearest to a point that the game's collision system finds.
+     */
+    private static @Nullable Unit spawnUnit(@NotNull Game game, @NotNull Player owner, @NotNull UnitType type, int x, int y) {
+        UnitLifecycle lifecycle = game.getUnitLifecycle();
+        Unit unit = lifecycle.spawn(owner, type, x, y, game.findSystem(CollisionSystem.KEY));
+
+        if (unit != null) {
+            lifecycle.complete(unit);
+        }
+
+        return unit;
+    }
+
+    private static void runTicks(@NotNull Game game, int count) {
+        Simulation simulation = new Simulation(game);
+
+        for (int tick = 0; tick < count; tick++) {
+            simulation.tick();
+        }
+    }
+
 
     @Test
     void a_settled_group_stands_still() throws IOException {
@@ -147,6 +233,7 @@ final class DemoMotionTest {
                                       SCATTER_LEFT + index * SCATTER_STEP_X % SCATTER_SIZE, SCATTER_TOP + index * SCATTER_STEP_Y % SCATTER_SIZE);
 
                 Assertions.assertNotNull(unit);
+
                 units.add(unit);
             }
 
@@ -201,90 +288,6 @@ final class DemoMotionTest {
             }
 
             Assertions.assertTrue(fightingTicks >= MINIMUM_FIGHTING_TICKS, "ticks the front unit fought: " + fightingTicks);
-        }
-    }
-
-    /**
-     * Sends a group to a point, checks its path searches and returns the simulation time of the move's ticks in nanoseconds.
-     */
-    private static long measureMove(@NotNull DemoGameScenario scenario, int targetX, int targetY) {
-        Game game = createGame(scenario);
-        Simulation simulation = new Simulation(game);
-        List<Unit> units = createGroup(scenario, game);
-        StandardPathfindingSystem paths = (StandardPathfindingSystem) game.getSystem(PathfindingSystem.KEY);
-        OrderType move = scenario.getContent().getOrders().getMove();
-
-        for (Unit unit : units) {
-            game.getSystem(OrderSystem.KEY).assignOrder(unit, move, OrderTarget.ofPoint(targetX, targetY));
-        }
-
-        int searches = paths.getSearchCount();
-        long start = System.nanoTime();
-
-        simulation.tick();
-
-        Assertions.assertTrue(paths.getSearchCount() - searches <= MAXIMUM_ORDER_SEARCHES,
-                              "searches on the order tick: " + (paths.getSearchCount() - searches));
-
-        runTicks(game, MOVE_TICKS - 1);
-
-        long time = System.nanoTime() - start;
-
-        Assertions.assertTrue(paths.getSearchCount() - searches <= GROUP_SIZE * MAXIMUM_SEARCHES_PER_UNIT,
-                              "searches of the move: " + (paths.getSearchCount() - searches));
-
-        return time;
-    }
-
-    private static @NotNull Game createGame(@NotNull DemoGameScenario scenario) {
-        DemoContent content = scenario.getContent();
-        MapReference map = scenario.getMaps().requireReference(DemoMaps.ASHEN_FORD);
-        GameSetup setup = new GameSetup.Builder(map).addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, content.getDawnhold()))
-                                                    .addPlayer(new PlayerSlot(1, ControllerKind.HUMAN, 1, 1, content.getCindermaw()))
-                                                    .addPlayer(new PlayerSlot(2, ControllerKind.NEUTRAL, 2, 2, null))
-                                                    .setSeed(1)
-                                                    .build();
-
-        return scenario.getGames().createGame(setup);
-    }
-
-    /**
-     * Creates a group of Cindermaw cleavers, each at the free position nearest to the same point.
-     */
-    private static @NotNull List<@NotNull Unit> createGroup(@NotNull DemoGameScenario scenario, @NotNull Game game) {
-        Player player = game.getPlayer(1);
-        UnitType cleaver = scenario.getContent().requireUnitType("cleaver");
-        List<Unit> units = new ArrayList<>();
-
-        for (int index = 0; index < GROUP_SIZE; index++) {
-            Unit unit = spawnUnit(game, player, cleaver, GROUP_X, GROUP_Y);
-
-            Assertions.assertNotNull(unit);
-            units.add(unit);
-        }
-
-        return units;
-    }
-
-    /**
-     * Spawns a complete unit at the free position nearest to a point that the game's collision system finds.
-     */
-    private static @Nullable Unit spawnUnit(@NotNull Game game, @NotNull Player owner, @NotNull UnitType type, int x, int y) {
-        UnitLifecycle lifecycle = game.getUnitLifecycle();
-        Unit unit = lifecycle.spawn(owner, type, x, y, game.findSystem(CollisionSystem.KEY));
-
-        if (unit != null) {
-            lifecycle.complete(unit);
-        }
-
-        return unit;
-    }
-
-    private static void runTicks(@NotNull Game game, int count) {
-        Simulation simulation = new Simulation(game);
-
-        for (int tick = 0; tick < count; tick++) {
-            simulation.tick();
         }
     }
 }

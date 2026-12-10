@@ -53,13 +53,15 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Tests the demo's game screen offscreen at window sizes and display scales: with a town hall training, the console spans the logical width with its
- * sections inside it, the production queue panel stands in its region between the selection panel and the command card with slots large enough to
- * read, and the selected unit's name fits its panel; a worker without gold sees its build buttons refused with a message; the view keeps its centre
- * over the map at the map's corner; a unit of the person that takes damage pings the minimap; and without a queue the selection panel takes the
- * queue's region, while a town hall whose entry waits for supply says so once. A building that waits for its site shows its sprite as a ghost,
- * blocked over the town hall and free beside it; a right press with the town hall selected sets its rally point; a fighter counts its kill; and the
- * minimap shows the diamond at the map's aspect in a well wider than high.
+ * Tests the demo's game screen offscreen at window sizes and display scales: with a town hall training, the console spans the logical width
+ * with its sections inside it, the production queue panel stands between the selection panel and the command card with readable slots, and
+ * the selected unit's name fits its panel; a worker without gold has its build buttons refused with a message; the view keeps its centre over
+ * the map at the map's corner; damage to a unit of the person pings the minimap; and without a queue the selection panel takes the queue's
+ * region, while a town hall whose entry waits for supply says so once.
+ * <p>
+ * A building that waits for its site shows its sprite as a ghost, blocked over the town hall and free beside it; a right press with the town
+ * hall selected sets its rally point; a fighter counts its kill; and the minimap shows the diamond at the map's aspect in a well wider than
+ * high.
  */
 final class DemoGameScreenTest {
     private static final long UPDATE_MILLISECONDS = (long) DemoRules.TICK_MILLISECONDS * SimulationPacer.DEFAULT_MAXIMUM_TICKS_PER_UPDATE;
@@ -288,6 +290,7 @@ final class DemoGameScreenTest {
 
         return unit;
     }
+
 
     @ParameterizedTest
     @CsvSource({"1280, 720, 2.0, 1", "1920, 1080, 1.0, 1", "1920, 1080, 2.0, 0", "2560, 1440, 1.0, 0"})

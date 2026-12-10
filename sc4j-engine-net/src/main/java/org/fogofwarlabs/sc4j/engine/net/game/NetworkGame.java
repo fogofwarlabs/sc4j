@@ -48,8 +48,8 @@ import java.util.concurrent.locks.LockSupport;
  * network session the room's rules name ({@link NetworkGameStart#createNetworkSession}). A game that loads later runs its stages over the
  * messages and the start barrier in the polls before.
  * <p>
- * From then on a tick ({@link #runTick()}) first carries out the network's, the source's (so that the start reaches every member), the transport's and
- * the messages' work. A participant the session dropped is removed from the messages; one that left departs from them by its own leave, after
+ * From then on a tick ({@link #runTick()}) first carries out the network's, the source's, the transport's and the messages' work.
+ * A participant the session dropped is removed from the messages; one that left departs from them by its own leave, after
  * its last messages, or is removed {@value #DEPARTURE_MILLIS} ms after the session took its departure. Leaving ({@link #leave(DepartureReason)})
  * hands this machine's departure and its reason to the session, or to the transport before the game exists, and to the messages; the game
  * keeps answering the others until they acknowledged it, dropped this machine or the departure time passed ({@link #isFinished()}, or
@@ -173,7 +173,7 @@ public final class NetworkGame<A> implements Closeable {
     }
 
     /**
-     * @return {@code true} once the room started and this machine created its game and its session, {@code false} before
+     * @return {@code true} if the room started and this machine created its game and its session, {@code false} otherwise
      */
     public boolean isStarted() {
         return this.session != null;
@@ -558,8 +558,8 @@ public final class NetworkGame<A> implements Closeable {
 
     /**
      * Leaves the game if this machine has not left yet, then answers the other machines until the departure is complete or
-     * {@value #DEPARTURE_MILLIS} ms passed on the game's clock: the others so receive every turn this machine ran, and take its departure instead
-     * of dropping it. A network that fails ends it at once. Blocks the calling thread for that time at most.
+     * {@value #DEPARTURE_MILLIS} ms passed on the game's clock. A network that fails ends it at once. Blocks the calling thread for that time at
+     * most.
      */
     public void finish() {
         long deadline = this.clock.getMillis() + DEPARTURE_MILLIS;
@@ -579,6 +579,7 @@ public final class NetworkGame<A> implements Closeable {
             throw Exceptions.newUncheckedIOException(exception);
         }
     }
+
 
     /**
      * Closes the game: the messages (the other machines are told), the source (a guest leaves the room before the start) and the network with

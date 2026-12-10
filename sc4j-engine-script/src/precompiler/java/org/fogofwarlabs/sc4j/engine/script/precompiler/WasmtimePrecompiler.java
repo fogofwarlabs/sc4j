@@ -14,9 +14,9 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 
 /**
- * Precompiles the QuickJS build for one platform, the build step that saves the script runtime the compilation at its start: the full library
- * compiles the module with the configuration of {@link WasmtimeEngine} for a target triple with the baseline CPU features of that target, and
- * writes the artifact that {@link ScriptRuntime} loads: the SHA-256 digest of the module, then the serialized module.
+ * Precompiles the QuickJS build for one platform. The full library compiles the module with the configuration of {@link WasmtimeEngine} for a
+ * target triple with the baseline CPU features of that target and writes the artifact that {@link ScriptRuntime} loads: the SHA-256 digest of
+ * the module, then the serialized module.
  * <p>
  * Arguments: the full wasmtime library file, the target triple, the Wasm module file and the artifact file to write.
  */

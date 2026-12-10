@@ -46,15 +46,13 @@ import java.util.List;
  * on the loopback address, whose host publishes the room in its {@link LanRoomDirectory}; over Beacon.Link it is the {@link LinkNetwork} of
  * the machine's Beacon.Link session, whose host publishes the room in its {@link LinkRoomDirectory}. A room has the two player slots and the
  * turn-based rules of its turn rate ({@link #createRoom}); the host chooses its name, its turn rate and over Beacon.Link a password, and the
- * room's published description carries the turn rate, so a room list shows it. The host starts the game, and every machine's network game
+ * room's published description carries the turn rate, which a room list shows. The host starts the game, and every machine's network game
  * creates its game, transport and session from the start, with the recording of the confirmed ticks in the room's replay format on the game's
  * simulation ({@link #getRecording()}, {@link GameFileFormat#createRecording} through the network game's recorder). Every machine records the
- * same commands at the same ticks, so the replays of one game are equal on every machine. The first tick waits until every machine reported
- * it is ready ({@link #reportReady()}, the stage {@value #READY_STAGE} of the game's {@link StartBarrier}); a machine that leaves no longer
- * holds it, and a machine that has not reported within the transport's drop time of a disconnected participant after this machine did is
- * removed from the game's messages
- * ({@link PeerMessages#removePeer}), so the first tick runs and the transport's wait and drop take over. The game's chat runs over the game's
- * messages ({@link #createChat()}).
+ * same commands at the same ticks; the replays of one game are equal on every machine. The first tick waits until every machine reported it
+ * is ready ({@link #reportReady()}, the stage {@value #READY_STAGE} of the game's {@link StartBarrier}); a machine that leaves does not hold
+ * it, and a machine that has not reported within the transport's drop time of a disconnected participant after this machine did is removed
+ * from the game's messages ({@link PeerMessages#removePeer}). The game's chat runs over the game's messages ({@link #createChat()}).
  * <p>
  * The room is polled on the thread that drives it and never blocks.
  *

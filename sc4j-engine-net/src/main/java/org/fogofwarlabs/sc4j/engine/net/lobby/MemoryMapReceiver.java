@@ -7,8 +7,8 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 
 /**
- * Receives a map in memory ({@link MapReceiver}), up to a largest length, and hands its contents to a keeper once it is complete: for maps
- * small enough to be held as a whole. Its bytes are dropped when it is closed, so a later download of the map starts from the beginning.
+ * Receives a map in memory ({@link MapReceiver}), up to a largest length, and hands the complete contents to a {@link Keeper}. Its bytes are
+ * dropped when it is closed.
  */
 public final class MemoryMapReceiver implements MapReceiver {
     /**

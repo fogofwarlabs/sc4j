@@ -23,8 +23,8 @@ public final class WasmtimeFunction {
     private final @NotNull MemorySegment slots;
     private final @NotNull MemorySegment trapOutput;
 
-    WasmtimeFunction(@NotNull WasmtimeInstance instance, @NotNull MemorySegment handle, @NotNull List<@NotNull WasmtimeValueType> parameterTypes,
-                     @NotNull List<@NotNull WasmtimeValueType> resultTypes) {
+    WasmtimeFunction(@NotNull WasmtimeInstance instance, @NotNull MemorySegment handle,
+                     @NotNull List<@NotNull WasmtimeValueType> parameterTypes, @NotNull List<@NotNull WasmtimeValueType> resultTypes) {
         this.instance = instance;
         this.handle   = handle;
 
@@ -69,7 +69,6 @@ public final class WasmtimeFunction {
         }
 
         WasmtimeLibrary library = this.instance.getLibrary();
-
         MemorySegment error;
 
         this.trapOutput.set(ValueLayout.ADDRESS, 0, MemorySegment.NULL);

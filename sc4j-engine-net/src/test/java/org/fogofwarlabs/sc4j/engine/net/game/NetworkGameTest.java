@@ -42,17 +42,8 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Tests the headless network game on in-memory local networks with a manual clock: a guest finds the host's published room in the host's
- * directory and joins it, both machines reach the start through their network games alone (no poll order or transport set up by the caller),
- * pass a ready stage together, exchange a message, create the same game and run the same state hash every tick, log their session statistics
- * at most once a second until they leave, and both leave with a complete departure; the published room is withdrawn at the start. Two
- * machines without a lobby start from their own start sources through factories that wrap the transport, create the simulation, wrap the
- * session's inputs and create the session, and play the same game over the replaced layers. A factory that gives its game only after a ready
- * stage gets the transport, messages and start barrier at the start and its game, own simulation and wrapper once the stage passed; a leave
- * hands its reason code to the other machine, also from a machine that leaves before its game was created, which departs instead of being
- * dropped. A leave on a closed network, or a network that fails after the leave, does not throw and ends the departure at once. Four
- * machines of which three or all leave at the same time, each closed once it is finished, all finish by a complete departure within one
- * departure time, turn-based and tick-stamped.
+ * Tests the headless network game on in-memory local networks with a manual clock: finding and joining a room, the start, the same state hash
+ * every tick, statistics logs, factories that replace the layers or give the game late, and leaves with complete departures.
  */
 final class NetworkGameTest {
     private static final int DIGEST_LENGTH = 32;
@@ -169,6 +160,7 @@ final class NetworkGameTest {
         public @Nullable NetworkGameStart<InetSocketAddress> getStart() {
             return this.polled ? this.start : null;
         }
+
 
         @Override
         public void poll() {
@@ -556,6 +548,7 @@ final class NetworkGameTest {
                 statisticsTimes.add(clock.getMillis());
             }
         };
+
         Logging.addSink(this.statisticsSink);
 
         RoomState room = RoomState.create(map, List.of(RoomSlot.open(SCOUT_SLOT, 0, SCOUT_SLOT)), 2, GameOptions.DEFAULTS,
@@ -627,6 +620,7 @@ final class NetworkGameTest {
                 LockstepPeer guestPeer = findPeer(hostMessages, guestMessages.getLocalPeer().getNumber());
 
                 Assertions.assertTrue(hostBarrier.isPassed(READY_STAGE));
+
                 hostMessages.send(PeerMessages.FIRST_GAME_CHANNEL, GREETING, List.of(guestPeer));
 
                 List<Long> hostHashes = new ArrayList<>();
@@ -755,6 +749,7 @@ final class NetworkGameTest {
             PeerMessages<InetSocketAddress> guestMessages = Objects.requireNonNull(guest.getMessages());
 
             Assertions.assertTrue(hostBarrier.isPassed(READY_STAGE) && guestBarrier.isPassed(READY_STAGE));
+
             hostMessages.send(PeerMessages.FIRST_GAME_CHANNEL, GREETING, List.of(findPeer(hostMessages, GUEST_NUMBER)));
 
             List<Long> hostHashes = new ArrayList<>();
@@ -836,6 +831,7 @@ final class NetworkGameTest {
                 Assertions.assertNull(game.getGame());
                 Assertions.assertFalse(game.runTick());
                 Assertions.assertFalse(game.update());
+
                 Objects.requireNonNull(game.getStartBarrier()).report(READY_STAGE);
             }
 
@@ -971,9 +967,9 @@ final class NetworkGameTest {
     }
 
     /**
-     * Plays {@value #MACHINE_COUNT} machines; each of the first ones leaves right after its {@value #TICK_COUNT}th tick, so they leave in the
-     * same rounds, and is polled until it is finished, then closed, as a client does. The others play on. Every leaver must finish by a
-     * complete departure, within one departure time of its leave, and a machine that plays on must take every departure.
+     * Plays {@value #MACHINE_COUNT} machines; each of the first {@code leaverCount} leaves right after its {@value #TICK_COUNT}th tick, is
+     * polled until it is finished and is then closed, while the others play on. Asserts that every leaver finishes by a complete departure
+     * within one departure time of its leave and that every machine that plays on takes every departure.
      */
     private void assertLeavesFinishTogether(int leaverCount, @NotNull SessionRules rules) throws IOException {
         InMemoryDatagramNetwork memory = new InMemoryDatagramNetwork();

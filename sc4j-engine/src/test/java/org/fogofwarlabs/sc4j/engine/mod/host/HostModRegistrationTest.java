@@ -69,6 +69,7 @@ final class HostModRegistrationTest {
         };
     }
 
+
     @Test
     void register_resource_provider_should_accept_one_provider_while_open() {
         HostModRegistration registration = createRegistration();

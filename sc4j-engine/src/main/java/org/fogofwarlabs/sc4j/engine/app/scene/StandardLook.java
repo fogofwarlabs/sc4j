@@ -39,8 +39,10 @@ public final class StandardLook implements ClientLook {
     private static final int LAST_ASCII = 0x7E;
     private static final int FIRST_LATIN = 0xA0;
     private static final int LAST_LATIN = 0xFF;
+
     private static final int SHEET_COLUMNS = 32;
     private static final int CELL_MARGIN = 2;
+
     private static final int TEXT_COLOR = 0xFFFFFFFF;
     private static final int ALPHA_SHIFT = 24;
 

@@ -9,13 +9,14 @@ import org.jetbrains.annotations.NotNull;
 import java.io.IOException;
 
 /**
- * Shows one dialog of the demo's pack as a popup over the current screen: a modal layer on the client's layer stack, centred over the screen, which
- * the theme dims ({@link DemoSkin#MODAL_BACKDROP_COLOR}) and which keeps updating under it; the popup takes every input while it is open and needs
- * its dialog's size with a margin, so the client draws a smaller window at a lower scale instead of cutting the dialog. Its owner fills its widgets
- * after it opened and binds their handlers in its controller ({@link #getController}); the popup closes itself on {@link #close()}. The
- * {@value #PROMPT} dialog asks one question: a title ({@link #TITLE_ID}), a line of text ({@link #TEXT_ID}), an input ({@link #INPUT_ID}, hidden when
- * the question needs none) and OK ({@link #OK_ID}) and Cancel ({@link #CANCEL_ID}); the {@value #QUESTION} dialog asks one question without input in
- * the same controls, a row lower.
+ * Shows one dialog of the demo's pack as a popup over the current screen: a modal layer on the client's layer stack, centred over the screen,
+ * which the theme dims ({@link DemoSkin#MODAL_BACKDROP_COLOR}) and which keeps updating under it. The popup takes every input while it is open
+ * and needs its dialog's size with a margin; the client draws a smaller window at a lower scale instead of cutting the dialog. Its owner fills
+ * its widgets after it opened and binds their handlers in its controller ({@link #getController}); {@link #close()} closes it.
+ * <p>
+ * The {@value #PROMPT} dialog asks one question: a title ({@link #TITLE_ID}), a line of text ({@link #TEXT_ID}), an input ({@link #INPUT_ID})
+ * and OK ({@link #OK_ID}) and Cancel ({@link #CANCEL_ID}). The {@value #QUESTION} dialog asks one question without input in the same controls,
+ * a row lower.
  */
 public final class DemoPopup extends UiLayer {
     /**
@@ -26,6 +27,7 @@ public final class DemoPopup extends UiLayer {
      * The pack id of the dialog of one question without input.
      */
     public static final @NotNull String QUESTION = "question";
+
     /**
      * The id of the prompt's title.
      */
@@ -38,6 +40,7 @@ public final class DemoPopup extends UiLayer {
      * The id of the prompt's input; the question has none.
      */
     public static final int INPUT_ID = 10;
+
     /**
      * The id of the OK button of every popup dialog (prompt, question, options), the dialog's default control.
      */
@@ -144,6 +147,7 @@ public final class DemoPopup extends UiLayer {
         }
 
         this.closed = true;
+
         this.demo.getClient().getLayers().remove(this);
     }
 }

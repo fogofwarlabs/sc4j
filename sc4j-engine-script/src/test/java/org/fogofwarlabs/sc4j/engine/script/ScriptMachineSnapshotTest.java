@@ -9,10 +9,8 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * Tests the snapshots of a script machine on the frame machines: a restored snapshot, in place or into the spare store after the memory grew,
- * runs every later frame as the captured machine did (outputs, state hashes and fuel per call), so does another machine that restores it, and
- * two machines from scratch agree on every frame. A trap and a deep recursion after a restore work as on a new machine. A snapshot leaves out
- * the stack of the Wasm code.
+ * Tests the snapshots of a script machine on the frame machines: restores in place, after memory growth and into another machine run every
+ * later frame as the captured machine did, and a snapshot leaves out the stack of the Wasm code.
  */
 @RequiresWasmtime
 final class ScriptMachineSnapshotTest {
@@ -43,6 +41,7 @@ final class ScriptMachineSnapshotTest {
         Assertions.assertEquals(expected.randomState, actual.randomState, "random state");
         Assertions.assertEquals(expected.functionCount, actual.functionCount, "host functions");
     }
+
 
     @Test
     void restore_after_growth_runs_the_frames_again() throws IOException, ScriptException {

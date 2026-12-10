@@ -21,23 +21,26 @@ import org.jetbrains.annotations.NotNull;
 import java.io.IOException;
 
 /**
- * Runs a mod's client on a window of a {@link ClientPlatform}: the engine's main loop of every mod with a client. It opens the platform's host
- * and a window titled with the manifest's name in the player's locale, at the size and in the display mode of the run's engine settings
- * ({@link EngineSettings}), the window's {@link ClientDisplay}, the {@link DeviceCanvas} of the window's {@link GraphicsDevice}, the platform's
- * audio (or silence without a usable output), the window's cursor surface and the window input (with the client's double-press detector and
- * input clock, {@link SceneClient#getDoublePresses}, {@link SceneClient#readInputTime}), starts the mod's first scene on a
- * {@link SceneClient}, which also runs the input script of the launch request ({@link LaunchRequest#getInputScript()}), and runs the frames on the {@link ClientHost} until the window is closed or a scene asks the client to end; then it
- * closes the scenes, the cursor surface, the audio, the canvas, the display and the host in reverse order. Each frame hands the polled input to
- * the scenes, runs the client's frame on the framebuffer and presents it, at the vertical sync and under the frame limit in effect
- * ({@link ClientDisplay#getAppliedVsync}, {@link ClientDisplay#getAppliedFrameLimit}); a frame the scene skipped
- * ({@link SceneClient#skipFrame}) is neither presented nor paced, so the next frame polls the window events and runs at once. A scene that works
+ * Runs a mod's client on a window of a {@link ClientPlatform}: the engine's main loop of every mod with a client.
+ * <p>
+ * It opens the platform's host and a window titled with the manifest's name in the player's locale, at the size and in the display mode of the
+ * run's engine settings ({@link EngineSettings}), the window's {@link ClientDisplay}, the {@link DeviceCanvas} of the window's
+ * {@link GraphicsDevice}, the platform's audio (or silence without a usable output), the window's cursor surface and the window input (with the
+ * client's double-press detector and input clock, {@link SceneClient#getDoublePresses}, {@link SceneClient#readInputTime}). It starts the mod's
+ * first scene on a {@link SceneClient}, which also runs the input script of the launch request ({@link LaunchRequest#getInputScript()}), and
+ * runs the frames on the {@link ClientHost} until the window is closed or a scene asks the client to end. Then it closes the scenes, the cursor
+ * surface, the audio, the canvas, the display and the host in reverse order.
+ * <p>
+ * Each frame hands the polled input to the scenes, runs the client's frame on the framebuffer and presents it, at the vertical sync and under
+ * the frame limit in effect ({@link ClientDisplay#getAppliedVsync}, {@link ClientDisplay#getAppliedFrameLimit}). A frame the scene skipped
+ * ({@link SceneClient#skipFrame}) is neither presented nor paced; the next frame polls the window events and runs at once. A scene that works
  * for longer than a frame presents frames of its own in between ({@link SceneClient#presentFrame}).
  * <p>
- * The client's display scale is the window's content scale (read every frame, so it follows the window to another monitor) times the
- * interface scale of the settings.
+ * The client's display scale is the window's content scale, read every frame, times the interface scale of the settings.
  */
 public final class ClientShell implements HostApplication {
     private static final @NotNull Logger LOGGER = Logger.of(ClientShell.class);
+
     private static final double MILLISECONDS_PER_SECOND = 1000.0;
     /**
      * The longest wait for a window event in seconds while the window has no framebuffer (minimized).

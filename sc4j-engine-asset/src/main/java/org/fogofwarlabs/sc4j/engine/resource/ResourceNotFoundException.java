@@ -10,7 +10,7 @@ import java.io.Serial;
 
 /**
  * Signals that a provider has no resource of a type under a key. A resource that exists but cannot be read is reported
- * by a plain {@link IOException} instead, so a caller can tell an optional resource that is absent from a broken one.
+ * by a plain {@link IOException} instead.
  * <p>
  * The exception is not serializable: writing it to an object stream throws {@link NotSerializableException}.
  */

@@ -11,7 +11,7 @@ import java.util.List;
 /**
  * Holds a block-compressed picture and its mip levels as the GPU stores them ({@link CompressionFormat}). Level {@code 0}
  * is the full picture; level {@code n} has the size of level {@code 0} halved {@code n} times, at least one pixel. The
- * blocks are copied in and out, so a texture never changes; a renderer uploads the blocks without decoding them.
+ * blocks are copied in and out; a texture never changes. A renderer uploads the blocks without decoding them.
  */
 public final class CompressedTexture {
     private final @NotNull CompressionFormat format;

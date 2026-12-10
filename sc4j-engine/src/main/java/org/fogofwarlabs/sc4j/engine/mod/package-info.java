@@ -4,7 +4,7 @@
  * run is given ({@link org.fogofwarlabs.sc4j.engine.mod.ModRun} with its {@link org.fogofwarlabs.sc4j.engine.mod.ModServices}) and what it is
  * asked to start ({@link org.fogofwarlabs.sc4j.engine.mod.LaunchRequest}).
  * <p>
- * One application model: the engine owns the process. A mod registers its game definition, how the engine creates its games
+ * The engine owns the process. A mod registers its game definition, how the engine creates its games
  * ({@link org.fogofwarlabs.sc4j.engine.mod.ModGames}, or only the games of its replays, {@link org.fogofwarlabs.sc4j.engine.mod.ModPlaybackGames}),
  * its client ({@link org.fogofwarlabs.sc4j.engine.app.ClientFactory}) and its own headless tasks
  * ({@link org.fogofwarlabs.sc4j.engine.mod.HeadlessTask}) beside the engine's defaults (subpackage {@code task}). Settings are typed

@@ -35,6 +35,7 @@ public final class MainMenuScene extends DemoMenuScene implements GameFileListSc
      * The pack id of the main menu's dialog.
      */
     public static final @NotNull String DIALOG = "main-menu";
+
     /**
      * The id of the start button.
      */
@@ -195,6 +196,7 @@ public final class MainMenuScene extends DemoMenuScene implements GameFileListSc
 
         replays.setBackdrop(surface -> demo.getSkin().drawScreen(surface, DemoSkin.MENU_BACKGROUND));
         replays.setPlayerNames(DemoClient::getSlotName);
+
         demo.getClient().getScenes().replace(replays);
     }
 
@@ -218,6 +220,7 @@ public final class MainMenuScene extends DemoMenuScene implements GameFileListSc
     @Override
     public void close() {
         super.close();
+
         IgnoreException.execute(
                 this.getDemo()::close
         );

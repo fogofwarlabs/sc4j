@@ -32,6 +32,7 @@ final class WebSocketConnection {
      * The WebSocket version of the opening handshake.
      */
     static final @NotNull String VERSION = "13";
+
     /**
      * The status code of a normal close.
      */
@@ -65,12 +66,14 @@ final class WebSocketConnection {
     static final int OPCODE_PONG = 0xA;
 
     private static final @NotNull String DIGEST_ALGORITHM = "SHA-1";
+
     private static final int FINAL_BIT = 0x80;
     private static final int RESERVED_BITS = 0x70;
     private static final int OPCODE_MASK = 0x0F;
     private static final int MASK_BIT = 0x80;
     private static final int LENGTH_MASK = 0x7F;
     private static final int FIRST_CONTROL_OPCODE = 0x8;
+
     /**
      * The largest payload length of a control frame and of the one-byte length field.
      */

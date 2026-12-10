@@ -9,7 +9,7 @@ import org.jetbrains.annotations.NotNull;
 
 /**
  * Shows a field as a text input: the view of the settings typed as text, such as a string, a path, an integer, a decimal number or a pair. The
- * field converts the text ({@link FormField#setInput}), so a text that is no value of the setting's type is a problem of the field.
+ * field converts the text ({@link FormField#setInput}) and reports a text that is no value of the setting's type as its problem.
  */
 public final class TextFieldView implements FieldView {
     private final @NotNull FormField field;

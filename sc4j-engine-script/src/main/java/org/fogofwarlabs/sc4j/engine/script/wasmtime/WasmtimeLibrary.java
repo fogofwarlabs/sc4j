@@ -178,8 +178,9 @@ public final class WasmtimeLibrary {
         this.engineNewWithConfig = this.bind("wasm_engine_new_with_config", FunctionDescriptor.of(ValueLayout.ADDRESS, ValueLayout.ADDRESS));
         this.engineDelete        = this.bind("wasm_engine_delete", FunctionDescriptor.ofVoid(ValueLayout.ADDRESS));
 
-        this.moduleNew                = this.find("wasmtime_module_new", FunctionDescriptor.of(ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS,
-                                                                                               ValueLayout.JAVA_LONG, ValueLayout.ADDRESS), false);
+        this.moduleNew                = this.find("wasmtime_module_new",
+                                                  FunctionDescriptor.of(ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS,
+                                                                        ValueLayout.JAVA_LONG, ValueLayout.ADDRESS), false);
         this.moduleSerialize          = this.find("wasmtime_module_serialize", FunctionDescriptor.of(ValueLayout.ADDRESS, ValueLayout.ADDRESS,
                                                                                                      ValueLayout.ADDRESS), false);
         this.moduleDeserialize        = this.bind("wasmtime_module_deserialize", FunctionDescriptor.of(ValueLayout.ADDRESS, ValueLayout.ADDRESS,
@@ -229,8 +230,9 @@ public final class WasmtimeLibrary {
                                                        FunctionDescriptor.of(ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
         this.memoryDataSize        = this.bindCritical("wasmtime_memory_data_size",
                                                        FunctionDescriptor.of(ValueLayout.JAVA_LONG, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
-        this.memoryGrow            = this.bind("wasmtime_memory_grow", FunctionDescriptor.of(ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS,
-                                                                                             ValueLayout.JAVA_LONG, ValueLayout.ADDRESS));
+        this.memoryGrow            = this.bind("wasmtime_memory_grow",
+                                               FunctionDescriptor.of(ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS,
+                                                                     ValueLayout.JAVA_LONG, ValueLayout.ADDRESS));
         this.globalGet             = this.bindCritical("wasmtime_global_get",
                                                        FunctionDescriptor.ofVoid(ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
         this.globalSet             = this.bindCritical("wasmtime_global_set",
@@ -249,7 +251,7 @@ public final class WasmtimeLibrary {
     }
 
     /**
-     * @return {@code true} if this library compiles modules (the full library), {@code false} if it only runs precompiled ones
+     * @return {@code true} if this library compiles modules (the full library), {@code false} otherwise
      */
     public boolean supportsCompilation() {
         return this.moduleNew != null;

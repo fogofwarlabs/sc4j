@@ -17,6 +17,7 @@ import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.text.Font;
 import org.fogofwarlabs.sc4j.engine.client.ui.UiLayerStack;
 import org.fogofwarlabs.sc4j.engine.client.view.GameView;
+import org.fogofwarlabs.sc4j.engine.client.view.ProductionView;
 import org.fogofwarlabs.sc4j.engine.client.view.UnitView;
 import org.fogofwarlabs.sc4j.engine.client.world.layer.ProjectileSpriteLayer;
 import org.fogofwarlabs.sc4j.engine.client.world.layer.TilesetLayer;
@@ -39,15 +40,17 @@ import java.util.List;
 import java.util.function.Consumer;
 
 /**
- * Shows a demo game on the engine {@link GameScreen}: the map's diamond tileset and the units' sprites in the demo's isometric projection over the
- * demo's dark backdrop beyond the map's edge ({@link DemoSkin#getBackdrop}), the engine HUD in the skin of the local player's faction (the followed
- * player's faction in a replay) with the demo's cursors and the engine production queue panel in the console's queue region, the texts of the current
- * orders in the selection panel ({@link #createOrderTexts}), a building that waits for its site drawn as the ghost of its sprite, the engine camera
- * driver scrolling at the speed of the options, and over the world the HUD's message display with the console's latest messages and a status line. A
- * message shows for {@value #MESSAGE_SHOWN_MILLISECONDS} milliseconds and fades out over {@value #MESSAGE_FADE_MILLISECONDS}. A pressed HUD button
- * plays the click sound, units the player selects their selection sound, a refused action and a producer that starts waiting for supply the refusal
- * sound and its message. Enter opens the console's typed line; a line starting with {@code /} runs one of the screen's slash commands ({@code /help}
- * lists them), any other line shows as a message. The camera starts on the town hall of the shown player.
+ * Shows a demo game on the engine {@link GameScreen}: the map's diamond tileset and the units' sprites in the demo's isometric projection over
+ * the demo's dark backdrop beyond the map's edge ({@link DemoSkin#getBackdrop}), the engine HUD in the skin of the local player's faction (the
+ * followed player's faction in a replay) with the demo's cursors and the engine production queue panel in the console's queue region, the texts
+ * of the current orders in the selection panel ({@link #createOrderTexts}), a building that waits for its site drawn as the ghost of its sprite,
+ * the engine camera driver scrolling at the speed of the options, and over the world the HUD's message display with the console's latest
+ * messages and a status line. The camera starts on the town hall of the shown player.
+ * <p>
+ * A message shows for {@value #MESSAGE_SHOWN_MILLISECONDS} milliseconds and fades out over {@value #MESSAGE_FADE_MILLISECONDS}. A pressed HUD
+ * button plays the click sound, units the player selects their selection sound, a refused action and a producer that starts waiting for supply
+ * the refusal sound and its message. Enter opens the console's typed line; a line starting with {@code /} runs one of the screen's slash
+ * commands ({@code /help} lists them), any other line shows as a message.
  */
 public final class DemoGameScreen implements AutoCloseable {
     /**
@@ -67,8 +70,10 @@ public final class DemoGameScreen implements AutoCloseable {
     private static final @NotNull String GATHERING = "Gathering";
     private static final @NotNull String RETURNING = "Returning";
     private static final @NotNull String BUILDING = "Building";
+
     private static final int PAGE_LINES = 8;
     private static final int MESSAGE_LINES = 8;
+
     private static final float HALF = 2;
 
     /**
@@ -131,9 +136,8 @@ public final class DemoGameScreen implements AutoCloseable {
         }
 
         /**
-         * Called when the front entry of a producer of the local player starts waiting
-         * ({@link org.fogofwarlabs.sc4j.engine.client.view.ProductionView#getWaitingVerdict}); the screen calls it once per producer and wait, for
-         * at most one producer per update.
+         * Called when the front entry of a producer of the local player starts waiting ({@link ProductionView#getWaitingVerdict}); the screen
+         * calls it once per producer and wait, for at most one producer per update.
          * <p>
          * Plays the refusal sound and shows the message.
          *
@@ -350,6 +354,7 @@ public final class DemoGameScreen implements AutoCloseable {
 
         if (!this.centered) {
             this.centered = true;
+
             this.screen.getCamera().setScreenSize(width, height);
             this.centerOnStart();
         }
@@ -362,9 +367,8 @@ public final class DemoGameScreen implements AutoCloseable {
     }
 
     /**
-     * Handles an input event: the open console takes it, Enter opens the console, anything else goes to the game screen. A key released while
-     * the console is open, which the console does not use, still goes to the game screen, so an arrow key held when the console opened stops
-     * scrolling the camera.
+     * Handles an input event: the open console takes it, Enter opens the console, anything else goes to the game screen. A key release the
+     * open console does not use still goes to the game screen.
      *
      * @param event the event
      * @return {@code true} if a part of the screen took the event, {@code false} otherwise

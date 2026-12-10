@@ -106,6 +106,7 @@ public final class SkirmishSetupScene implements ClientScene {
         }
 
         MenuLayerUtils.fill(this.layer, MAP_LIST, maps, 0);
+
         controller.bind(START_ID).onActivated(button -> this.start(context));
         controller.bind(BACK_ID).onActivated(button -> this.standard.showMenu());
     }

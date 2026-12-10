@@ -131,6 +131,7 @@ public final class IntegerMathUtils {
                (scaledMinimum >> MINIMUM_COARSE_SHIFT);
     }
 
+
     private IntegerMathUtils() {
     }
 }

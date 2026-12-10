@@ -79,6 +79,7 @@ public final class DeterminismCheck {
     private static final int WORK_FOLDER_INDEX = 2;
     private static final int SEED_INDEX = 3;
     private static final int MAP_INDEX = 4;
+
     private static final int FAILURE_EXIT = 1;
 
     /**

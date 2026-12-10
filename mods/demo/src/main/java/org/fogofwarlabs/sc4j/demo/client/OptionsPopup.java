@@ -19,14 +19,15 @@ import java.util.List;
  * Shows the demo's options ({@link DemoOptions}) in the {@value #DIALOG} popup from the main menu or the game menu: the sound volume, the music
  * volume, the game speed a local game starts at, the scroll speed and the interface size, each a list of its choices. The lists are the views
  * ({@link ChoiceFieldView}) of settings forms over the run's engine settings and the demo's options ({@link SettingsForm},
- * {@link SettingsFormBinding}). OK applies the forms (the client applies the engine settings among them at once), tells the owner (for example
- * a running game's camera) and saves them in the demo's settings and options files; Cancel leaves them as they were.
+ * {@link SettingsFormBinding}). OK applies the forms, tells the owner (for example a running game's camera) and saves them in the demo's
+ * settings and options files; Cancel leaves them unchanged.
  */
 public final class OptionsPopup {
     /**
      * The pack id of the options dialog.
      */
     public static final @NotNull String DIALOG = "options";
+
     /**
      * The id of the sound volume list.
      */
@@ -47,12 +48,14 @@ public final class OptionsPopup {
      * The id of the music volume list.
      */
     public static final int MUSIC_ID = 14;
+
     /**
      * The shown names of the scroll speeds, in the order of {@link DemoOptions#SCROLL_SPEEDS}.
      */
     public static final @NotNull List<@NotNull String> SCROLL_SPEED_NAMES = List.of("Slow", "Normal", "Fast", "Fastest");
 
     private static final @NotNull Logger LOGGER = Logger.of(OptionsPopup.class);
+
     private static final @NotNull String OFF = "Off";
     private static final @NotNull String PERCENT_SIGN = "%";
     private static final @NotNull String SPEED_PREFIX = "x";
@@ -126,6 +129,7 @@ public final class OptionsPopup {
     private void accept(@NotNull DemoPopup popup) {
         this.apply();
         this.onApplied.run();
+
         popup.close();
     }
 

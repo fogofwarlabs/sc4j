@@ -12,23 +12,33 @@ import java.util.HashSet;
 import java.util.Set;
 
 /**
- * Tests a handle pool alone: one handle per object, a handle that finds nothing once its object is removed and its slot reused, a slot
- * retired after its last generation, free slots reused last freed first, and a restored state that gives the same handles as the captured
- * pool did.
+ * Tests a handle pool alone: the handles of added and removed objects, the reuse and retirement of slots, and restored states.
  */
 final class ScriptHandlesTest {
     private static final int SLOT_MASK = (1 << 20) - 1;
     private static final int GENERATION_COUNT = 1 << 11;
 
     /**
-     * Refuses every snapshot; the pool tests keep their states in memory.
+     * Refuses every snapshot.
      */
     private static final class RefusingCodec implements ScriptHandleCodec<Object> {
+        /**
+         * Writes a reference to a host object.
+         *
+         * @param writer the writer of the snapshot
+         * @param object the host object
+         */
         @Override
         public void writeObject(@NotNull StateSnapshotWriter writer, @NotNull Object object) {
             throw Exceptions.newUnsupportedOperationException("The pool tests write no snapshot");
         }
 
+        /**
+         * Reads a reference that {@link #writeObject} wrote.
+         *
+         * @param reader the reader of the snapshot
+         * @return the host object of the reading game
+         */
         @Override
         public @NotNull Object readObject(@NotNull StateSnapshotReader reader) {
             throw Exceptions.newUnsupportedOperationException("The pool tests read no snapshot");
@@ -46,6 +56,7 @@ final class ScriptHandlesTest {
 
         return hash.getValue();
     }
+
 
     @Test
     void object_keeps_one_handle_while_it_stays() {

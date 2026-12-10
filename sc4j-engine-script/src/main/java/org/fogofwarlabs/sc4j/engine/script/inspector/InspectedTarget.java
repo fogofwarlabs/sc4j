@@ -176,7 +176,7 @@ final class InspectedTarget {
     /**
      * Creates the parameters of the {@code Debugger.scriptParsed} event of each script file, in name order. A script's id is the unique id of
      * the default context and the file name; its URL is the file name, as in the stack traces. A script with a source map comment has the
-     * URL of the comment as its {@code sourceMapURL}, so that DevTools shows the original sources.
+     * URL of the comment as its {@code sourceMapURL}.
      *
      * @return the parameters
      */
@@ -237,8 +237,7 @@ final class InspectedTarget {
      *
      * @param contextId the id, or {@code -1} for none
      * @param uniqueId  the unique id, or {@code null} for none
-     * @return the context with the unique id, else with the id, else the default context when neither is given; {@code null} if the given id
-     *         names no context of the target
+     * @return the context with the unique id, else with the id, else the default context when neither is given; {@code null} if the given id names no context of the target
      */
     @Nullable ExecutionContext findContext(int contextId, @Nullable String uniqueId) {
         if (uniqueId == null && contextId < 0) {

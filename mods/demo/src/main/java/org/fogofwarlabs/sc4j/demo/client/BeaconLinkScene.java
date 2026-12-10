@@ -13,6 +13,7 @@ import org.fogofwarlabs.sc4j.demo.net.DemoLobby;
 import org.fogofwarlabs.sc4j.demo.net.DemoNetworkSettings;
 import org.fogofwarlabs.sc4j.demo.net.DemoRoomRules;
 import org.fogofwarlabs.sc4j.engine.app.lobby.RoomFilter;
+import org.fogofwarlabs.sc4j.engine.client.scene.SceneSwitcher;
 import org.fogofwarlabs.sc4j.engine.client.ui.*;
 import org.fogofwarlabs.sc4j.engine.game.MapReference;
 import org.fogofwarlabs.sc4j.engine.map.storage.RecentMaps;
@@ -31,16 +32,21 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Shows the demo's network screen on its Beacon.Link tab: the games of the install's Beacon.Link nodes and the Beacon.Link community, all through the
- * engine's community parts. Opening the tab opens a Beacon.Link session (the run's key and node list); once a node registered it searches the rooms
- * and enters the channel chat. The left side lists the rooms (name, map, players, turn rate, the room's mod and version, its state: open, private,
- * full, started or closed for another version, and latency bars) with their filter (search text, latency, largest player count, closed games); Host
- * opens the create popup ({@value #CREATE_DIALOG}: room name, map with the recently hosted maps first, turn rate, public or private with a password)
- * and publishes the room, Join joins the selected room of this mod, asking for the password of a private room ({@link DemoPopup#PROMPT}), Refresh
- * searches again once the last search is complete. The right side shows the channel's users (name, mod, status, latency), the channel list or the
- * friends, with the chat log and its input under them; typed lines go to the channel, slash commands ({@code /help}) whisper, join channels and
- * manage friends. The presence choice shows this player online or away, asking for an optional away text. Every name shows with its tag. The other
- * tab returns to the games on this computer ({@link NetworkScene}), and Back to the main menu. A room shows on the room screen
+ * Shows the demo's network screen on its Beacon.Link tab: the games of the install's Beacon.Link nodes and the Beacon.Link community, through
+ * the engine's community parts. Opening the tab opens a Beacon.Link session (the run's key and node list); once a node registered it searches
+ * the rooms and enters the channel chat.
+ * <p>
+ * The left side lists the rooms (name, map, players, turn rate, the room's mod and version, its state: open, private, full, started or closed
+ * for another version, and latency bars) with their filter (search text, latency, largest player count, closed games). Host opens the create
+ * popup ({@value #CREATE_DIALOG}: room name, map with the recently hosted maps first, turn rate, public or private with a password) and
+ * publishes the room, Join joins the selected room of this mod, asking for the password of a private room ({@link DemoPopup#PROMPT}), Refresh
+ * searches again once the last search is complete.
+ * <p>
+ * The right side shows the channel's users (name, mod, status, latency), the channel list or the friends, with the chat log and its input
+ * under them; typed lines go to the channel, slash commands ({@code /help}) whisper, join channels and manage friends. The presence choice
+ * shows this player online or away, asking for an optional away text. Every name shows with its tag.
+ * <p>
+ * The other tab returns to the games on this computer ({@link NetworkScene}), and Back to the main menu. A room shows on the room screen
  * ({@link NetworkRoomScene}), which takes the session; other participants see this computer's address.
  */
 public final class BeaconLinkScene extends DemoMenuScene {
@@ -48,6 +54,7 @@ public final class BeaconLinkScene extends DemoMenuScene {
      * The pack id of the Beacon.Link tab's dialog.
      */
     public static final @NotNull String DIALOG = "network-beaconlink";
+
     /**
      * The id of the label that names the player: the account's name with its tag.
      */
@@ -64,6 +71,7 @@ public final class BeaconLinkScene extends DemoMenuScene {
      * The id of the status line.
      */
     public static final int STATUS_ID = 13;
+
     /**
      * The id of the host button.
      */
@@ -80,6 +88,7 @@ public final class BeaconLinkScene extends DemoMenuScene {
      * The id of the back button.
      */
     public static final int BACK_ID = 23;
+
     /**
      * The id of the search input of the room filter.
      */
@@ -100,6 +109,7 @@ public final class BeaconLinkScene extends DemoMenuScene {
      * The id of the presence choice: online or away.
      */
     public static final int PRESENCE_ID = 44;
+
     /**
      * The id of the channel heading.
      */
@@ -140,6 +150,7 @@ public final class BeaconLinkScene extends DemoMenuScene {
      * The id of the send button, the dialog's default control.
      */
     public static final int SEND_ID = 59;
+
     /**
      * The pack id of the create popup's dialog.
      */
@@ -176,38 +187,47 @@ public final class BeaconLinkScene extends DemoMenuScene {
      * The id of the create popup's cancel button.
      */
     public static final int CREATE_CANCEL_ID = 21;
+
     /**
      * The file of the recently hosted maps in the mod storage.
      */
     public static final @NotNull String RECENT_MAPS_FILE = "recent-maps.txt";
 
     private static final @NotNull Logger LOGGER = Logger.of(BeaconLinkScene.class);
+
     /**
      * The id of the create popup's password label, shown with the password input.
      */
     private static final int CREATE_PASSWORD_LABEL_ID = 7;
+
     private static final @NotNull String PASSWORD_TEXT = "Password";
     private static final @NotNull String AWAY_TEXT = "Away";
     private static final @NotNull String AWAY_QUESTION = "Away text (optional)";
     private static final @NotNull String AWAY_COMMAND = "/away ";
     private static final @NotNull String ENTER_NAME = "Enter a name.";
     private static final @NotNull String ENTER_PASSWORD = "Enter a password.";
+
     private static final @NotNull List<String> PRIVACY_CHOICES = List.of("Public", "Private");
     private static final int PRIVATE_CHOICE = 1;
+
     private static final int ONLINE_CHOICE = 0;
     private static final int AWAY_CHOICE = 1;
+
     private static final int GOOD_LATENCY_CHOICE = 1;
     private static final int FAIR_LATENCY_CHOICE = 2;
+
     private static final @NotNull String OPEN_STATE = "Open";
     private static final @NotNull String PRIVATE_STATE = "Private";
     private static final @NotNull String FULL_STATE = "Full";
     private static final @NotNull String STARTED_STATE = "Started";
     private static final @NotNull String CLOSED_STATE = "Closed";
+
     /**
-     * The demo's texts are English.
+     * The separator between a mod's id and its version.
      */
     private static final @NotNull String MOD_SEPARATOR = " ";
     private static final @NotNull String COUNT_FORMAT = "%s (%d)";
+
     /**
      * The room table's columns: name, map, players, turn rate, mod, state; and the side tables' columns.
      */
@@ -218,10 +238,12 @@ public final class BeaconLinkScene extends DemoMenuScene {
     private static final @NotNull List<String> USER_HEADERS = List.of("Name", "Mod", "Status");
     private static final @NotNull List<String> CHANNEL_HEADERS = List.of("Channel", "Users");
     private static final @NotNull List<String> FRIEND_HEADERS = List.of("Name", "Status", "Mod");
+
     /**
      * The largest player counts the filter offers after Any.
      */
     private static final int @NotNull [] PLAYER_COUNTS = {2, 4, 8};
+
     /**
      * The colours of the chat log's entries and of the side table's rows.
      */
@@ -493,6 +515,7 @@ public final class BeaconLinkScene extends DemoMenuScene {
         ChatLogBox log = this.getController().get(CHAT_LOG_ID, ChatLogBox.class);
 
         this.chat = opened;
+
         opened.addLog(entry -> log.addLine(entry.getPrefix() + entry.getText(), getEntryColor(entry)), true);
         opened.open();
     }
@@ -548,6 +571,7 @@ public final class BeaconLinkScene extends DemoMenuScene {
 
             controls.bind(CREATE_ID).onActivated(button -> this.create(created));
             controls.bind(CREATE_CANCEL_ID).onActivated(button -> created.close());
+
             this.popup = created;
         } catch (IOException exception) {
             this.showStatus("Cannot host: " + exception.getMessage());
@@ -625,7 +649,9 @@ public final class BeaconLinkScene extends DemoMenuScene {
 
             RecentMaps.read(this.getRecentMapsFile()).add(map.getName());
             this.leaveChat();
+
             this.session = null;
+
             demo.getClient().getScenes().replace(new NetworkRoomScene(demo, this.menu, this.settings, lobby));
         } catch (IOException | IllegalArgumentException | IllegalStateException exception) {
             this.showStatus("Cannot host: " + exception.getMessage());
@@ -661,6 +687,7 @@ public final class BeaconLinkScene extends DemoMenuScene {
                 this.join(room, controls.get(DemoPopup.INPUT_ID, TextInput.class).getText());
             });
             controls.bind(DemoPopup.CANCEL_ID).onActivated(button -> prompt.close());
+
             this.popup = prompt;
         } catch (IOException exception) {
             this.showStatus("Cannot join " + room.getDescription().getRoomName() + ": " + exception.getMessage());
@@ -680,7 +707,9 @@ public final class BeaconLinkScene extends DemoMenuScene {
                                                               demo.getTaggedPlayerName(), password, demo.getReplayFormat(), NetworkClock.SYSTEM);
 
             this.leaveChat();
+
             this.session = null;
+
             demo.getClient().getScenes().replace(new NetworkRoomScene(demo, this.menu, this.settings, lobby));
         } catch (IllegalArgumentException | IllegalStateException exception) {
             this.showStatus("Cannot join " + room.getDescription().getRoomName() + ": " + exception.getMessage());
@@ -716,6 +745,7 @@ public final class BeaconLinkScene extends DemoMenuScene {
 
         if (selection != shown) {
             choice.setSelection(shown);
+
             this.shownPresence = shown;
         }
     }
@@ -742,6 +772,7 @@ public final class BeaconLinkScene extends DemoMenuScene {
 
                 this.shownPresence = ONLINE_CHOICE;
             });
+
             this.popup = prompt;
         } catch (IOException exception) {
             LOGGER.warning("BEACON.LINK: {0}", exception.getMessage());
@@ -1024,9 +1055,8 @@ public final class BeaconLinkScene extends DemoMenuScene {
 
     /**
      * Closes the scene: releases what it holds. A switcher closes a scene it opened when the scene is left or the switcher closes, and the
-     * retained scene ({@link org.fogofwarlabs.sc4j.engine.client.scene.SceneSwitcher#setRetainedScene}) only when the switcher closes,
-     * also if it never opened it. It closes no other scene it never opened, such as a requested scene it never switched to or a scene that
-     * failed to open.
+     * retained scene ({@link SceneSwitcher#setRetainedScene}) only when the switcher closes, also if it never opened it. It closes no other
+     * scene it never opened, such as a requested scene it never switched to or a scene that failed to open.
      * <p>
      * Releases its popup, the chat's listener and the Beacon.Link session unless a room took it.
      */
@@ -1042,6 +1072,7 @@ public final class BeaconLinkScene extends DemoMenuScene {
         }
 
         this.leaveChat();
+
         this.session = null;
         this.search  = null;
 

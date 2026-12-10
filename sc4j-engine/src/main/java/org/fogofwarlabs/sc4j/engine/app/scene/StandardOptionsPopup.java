@@ -35,11 +35,14 @@ public final class StandardOptionsPopup {
     public static final @NotNull List<@NotNull Integer> INTERFACE_SIZES = List.of(100, 125, 150, 175, 200);
 
     private static final @NotNull Logger LOGGER = Logger.of(StandardOptionsPopup.class);
+
     private static final int SOUND_LIST_ID = MenuLayerUtils.FIRST_LIST_ID;
     private static final int MUSIC_LIST_ID = SOUND_LIST_ID + 1;
     private static final int INTERFACE_SIZE_LIST_ID = MUSIC_LIST_ID + 1;
+
     private static final int OK_ID = MenuLayerUtils.FIRST_BUTTON_ID;
     private static final int CANCEL_ID = OK_ID + 1;
+
     private static final @NotNull List<@NotNull SettingKey<?>> SHOWN_SETTINGS = List.of(
             EngineSettings.SOUND_VOLUME, EngineSettings.MUSIC_VOLUME, EngineSettings.UI_SCALE
     );

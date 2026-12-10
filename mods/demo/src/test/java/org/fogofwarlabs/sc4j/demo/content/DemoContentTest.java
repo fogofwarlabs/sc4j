@@ -82,6 +82,43 @@ final class DemoContentTest {
 
     private static final int ALPHA_SHIFT = 24;
 
+    private static int countShadowed(@NotNull SpriteSheet sheet, int frameIndex) {
+        SpriteFrame frame = sheet.getFrame(frameIndex);
+        PixelLayer shadow = sheet.getShadow();
+        int shadowed = 0;
+
+        for (int index = 0; shadow != null && index < frame.getWidth() * frame.getHeight(); index++) {
+            if (shadow.getValue(frame.getPixelOffset() + index) != 0) {
+                shadowed++;
+            }
+        }
+
+        return shadowed;
+    }
+
+    private static int countCovered(@NotNull SpriteSheet sheet, int frameIndex) {
+        SpriteFrame frame = sheet.getFrame(frameIndex);
+        int covered = 0;
+
+        for (int index = 0; index < frame.getWidth() * frame.getHeight(); index++) {
+            if (sheet.getColor().getValue(frame.getPixelOffset() + index) >>> ALPHA_SHIFT != 0) {
+                covered++;
+            }
+        }
+
+        return covered;
+    }
+
+    /**
+     * Finds the kind an animation name of the pack binds: the engine kind of a bare engine kind name, else the kind of the pack's namespace.
+     */
+    private static @Nullable AnimationKind findKind(@NotNull AnimationLibrary library, @NotNull String namespace, @NotNull String name) {
+        AnimationKind engineKind = library.getKinds().find(ContentId.of(ContentId.ENGINE_NAMESPACE, name));
+
+        return engineKind != null ? engineKind : library.getKinds().find(ContentId.of(namespace, name));
+    }
+
+
     @Test
     void pack_reads_every_sprite_sheet_with_its_frame_grid_and_layers() throws IOException {
         try (DemoContent content = DemoContent.open(DemoContentTest.class.getClassLoader())) {
@@ -290,41 +327,5 @@ final class DemoContentTest {
                 }
             }
         }
-    }
-
-    private static int countShadowed(@NotNull SpriteSheet sheet, int frameIndex) {
-        SpriteFrame frame = sheet.getFrame(frameIndex);
-        PixelLayer shadow = sheet.getShadow();
-        int shadowed = 0;
-
-        for (int index = 0; shadow != null && index < frame.getWidth() * frame.getHeight(); index++) {
-            if (shadow.getValue(frame.getPixelOffset() + index) != 0) {
-                shadowed++;
-            }
-        }
-
-        return shadowed;
-    }
-
-    private static int countCovered(@NotNull SpriteSheet sheet, int frameIndex) {
-        SpriteFrame frame = sheet.getFrame(frameIndex);
-        int covered = 0;
-
-        for (int index = 0; index < frame.getWidth() * frame.getHeight(); index++) {
-            if (sheet.getColor().getValue(frame.getPixelOffset() + index) >>> ALPHA_SHIFT != 0) {
-                covered++;
-            }
-        }
-
-        return covered;
-    }
-
-    /**
-     * Finds the kind an animation name of the pack binds: the engine kind of a bare engine kind name, else the kind of the pack's namespace.
-     */
-    private static @Nullable AnimationKind findKind(@NotNull AnimationLibrary library, @NotNull String namespace, @NotNull String name) {
-        AnimationKind engineKind = library.getKinds().find(ContentId.of(ContentId.ENGINE_NAMESPACE, name));
-
-        return engineKind != null ? engineKind : library.getKinds().find(ContentId.of(namespace, name));
     }
 }

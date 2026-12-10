@@ -17,17 +17,16 @@ import java.util.HexFormat;
 import java.util.Map;
 
 /**
- * Gives a lobby the maps of the {@link MapFolders} of a mod, the engine's default {@link LobbyMaps}: a map is any file in the read folders whose
- * contents have the reference's digest, whatever the file's name ({@link #findFile}), and the host sends it from its file. A joiner receives a
- * missing map into a partial file of the save folder ({@link MapFolders#getPartialFile}, named by the map's digest), up to a largest length; a
- * complete map that passes the game's {@link MapFileCheck} is saved under the reference's name and the mod's map file extension
- * ({@link MapFolders#moveFile}). A download that failed or was canceled leaves its partial file for the next download of the map to resume
- * after, unless its bytes are known bad ({@link FileMapReceiver}), and each new receiver first deletes the stale partial files of the save
- * folder ({@link MapFolders#deleteStalePartialFiles}). No map is held in memory as a whole. The engine's mod context gives a mod's default
- * folders ({@code ModContext.createMapFolders()}).
+ * Gives a lobby the maps of the {@link MapFolders} of a mod; the engine's default {@link LobbyMaps}.
  * <p>
- * The digest of a file is kept while the file keeps its size and modification time, so a check reads only new or changed files. The lobby
- * calls it on the thread that polls the lobby; it is not thread-safe.
+ * A map is any file of the read folders whose contents have the reference's digest, whatever its name ({@link #findFile}). A joiner receives a
+ * missing map into a partial file of the save folder named by the map's digest ({@link MapFolders#getPartialFile}), up to a largest length. A
+ * complete map that passes the {@link MapFileCheck} is saved under the reference's name and the map file extension
+ * ({@link MapFolders#moveFile}). A partial file left by a failed or canceled download is resumed by the next download of the map
+ * ({@link FileMapReceiver}); each new receiver first deletes the stale partial files ({@link MapFolders#deleteStalePartialFiles}).
+ * <p>
+ * The digest of a file is cached while the file keeps its size and modification time. Not thread-safe; the lobby calls it on the thread that
+ * polls the lobby.
  */
 public final class FolderLobbyMaps implements LobbyMaps {
     /**
@@ -46,8 +45,7 @@ public final class FolderLobbyMaps implements LobbyMaps {
     private static final char FIRST_NAME_CHARACTER = ' ';
 
     /**
-     * The most partial files a joiner tries for one map: the first is the map's own, the others serve runs that receive the map at the same
-     * time.
+     * The most partial files a joiner tries for one map; files after the first serve runs that receive the same map at the same time.
      */
     private static final int PARTIAL_FILE_LIMIT = 9;
 
@@ -139,13 +137,13 @@ public final class FolderLobbyMaps implements LobbyMaps {
     }
 
     /**
-     * Opens the file contents of a map for the members that miss it: the lobby reads them while it offers the map and closes the source when
+     * Opens the file contents of a map for the members that miss it. The lobby reads them while it offers the map and closes the source when
      * the offer ends.
      * <p>
-     * Opens the first file of the read folders with the reference's digest ({@link FileTransferSource}).
+     * Opens the first file of the read folders with the reference's digest.
      *
      * @param map the map reference
-     * @return the source of the contents of the map of the reference's digest, or {@code null} if no folder holds one
+     * @return the source of the map's contents, or {@code null} if no folder holds the map
      * @throws IOException if the map cannot be opened
      */
     @Override
@@ -156,12 +154,11 @@ public final class FolderLobbyMaps implements LobbyMaps {
     }
 
     /**
-     * Creates the receiver a joiner receives a map it misses into.
+     * Creates the receiver a joiner receives a missing map into.
      * <p>
-     * First deletes the stale partial files of the save folder. The receiver holds the map's partial file of the save folder, which takes at
-     * most the longest map length; a partial file another run holds is passed over for the next one. The complete map passes the check and is
-     * saved under the reference's name and the file extension; a receiver closed without keeping the map leaves its file to resume after,
-     * unless its bytes are known bad.
+     * Deletes the stale partial files of the save folder first. The receiver holds the map's partial file, up to the longest map length; a
+     * partial file another run holds is passed over for the next one. The complete map passes the check and is saved under the reference's
+     * name and the file extension.
      *
      * @param map the map reference
      * @return the created {@link FileMapReceiver} instance
@@ -187,7 +184,7 @@ public final class FolderLobbyMaps implements LobbyMaps {
     }
 
     /**
-     * Reads the file contents of a map, for a game that needs them as a whole.
+     * Reads the whole file contents of a map.
      *
      * @param map the map reference
      * @return the contents of the first file of the read folders with the reference's digest, or {@code null} if no folder holds one
@@ -207,7 +204,7 @@ public final class FolderLobbyMaps implements LobbyMaps {
 
     /**
      * Finds the file of a map: the first file of the read folders whose contents have the reference's digest, whatever its name. A file's
-     * digest is read again only when its size or modification time changed, so a game that looks up its maps here digests each file once.
+     * digest is read again only when its size or modification time changed.
      *
      * @param map the map reference
      * @return the first file of the read folders with the reference's digest, or {@code null} if no folder holds one
@@ -227,7 +224,7 @@ public final class FolderLobbyMaps implements LobbyMaps {
     }
 
     /**
-     * Returns the digest of a file's contents, read in blocks again only when the file's size or modification time changed.
+     * Returns the digest of a file's contents, read again only when the file's size or modification time changed.
      */
     private byte @NotNull [] readDigest(@NotNull Path file) throws IOException {
         BasicFileAttributes attributes = Files.readAttributes(file, BasicFileAttributes.class);

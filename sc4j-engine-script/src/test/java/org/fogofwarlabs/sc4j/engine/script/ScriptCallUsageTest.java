@@ -38,7 +38,9 @@ final class ScriptCallUsageTest {
 
                 return null;
             });
+
             machine.evaluate("usage.js", USAGE_SCRIPT);
+
             machine.setBudget(machine.getBudget().withStepLimit(STEP_LIMIT));
             machine.setBudget(machine.getBudget().withFuelLimits(ScriptBudget.UNLIMITED_FUEL, HARD_FUEL_LIMIT));
         } catch (ScriptException | RuntimeException exception) {
@@ -49,6 +51,7 @@ final class ScriptCallUsageTest {
 
         return machine;
     }
+
 
     @Test
     void last_call_usage_gives_the_steps_and_the_fuel_of_the_call_with_its_limits() throws IOException, ScriptException {

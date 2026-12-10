@@ -13,9 +13,9 @@ import java.util.Map;
 
 /**
  * Plays the demo's notification and interface sounds from the pack: construction done, unit ready, under attack, a pressed button, a refused
- * action, the acknowledgement of a selected unit or building, a menu button under the pointer (played quietly) and an opened popup. The demo's
- * channel rule: a few channels, the oldest sound gives way, every sound of equal priority. The buffers stay uploaded until the sounds are
- * closed.
+ * action, the acknowledgement of a selected unit or building, a menu button under the pointer (played quietly) and an opened popup.
+ * <p>
+ * The sounds share a few channels of equal priority where the oldest sound gives way. The buffers stay uploaded until the sounds are closed.
  */
 public final class DemoSounds implements AutoCloseable {
     /**
@@ -57,6 +57,7 @@ public final class DemoSounds implements AutoCloseable {
 
     private static final int CHANNELS = 4;
     private static final int PRIORITY = 1;
+
     private static final float GAIN = 1;
     private static final float HOVER_GAIN = 0.4f;
     private static final float CENTER = 0;

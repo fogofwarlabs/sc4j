@@ -178,8 +178,8 @@ public final class DemoContent implements Closeable {
 
 
     /**
-     * Creates the codec of the demo's game setups: the factions in content order, no options. Every machine builds the same one, so setups
-     * cross the network and replays by it.
+     * Creates the codec of the demo's game setups, which network games and replays use: the factions in content order, no options. Every
+     * machine builds the same codec.
      *
      * @return the created {@link GameSetupCodec} instance
      */

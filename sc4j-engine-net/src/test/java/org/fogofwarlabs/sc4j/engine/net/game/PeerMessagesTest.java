@@ -52,6 +52,7 @@ final class PeerMessagesTest {
         for (PeerMessage message = messages.receive(channel); message != null; message = messages.receive(channel)) {
             Assertions.assertSame(sender, message.getSender());
             Assertions.assertEquals(channel, message.getChannel());
+
             received.add(message.getBytes());
         }
 

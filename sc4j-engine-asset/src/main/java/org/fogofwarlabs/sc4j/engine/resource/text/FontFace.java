@@ -14,8 +14,7 @@ import java.util.List;
  * <p>
  * The glyph image is one layer of {@code imageWidth} pixels per row, row-major: {@link PixelFormat#ALPHA_8} coverage, or
  * {@link PixelFormat#INDEXED_8} shades that the text renderer maps to the colours of the current text colour. Each glyph
- * names its rectangle in the image, so a renderer can upload the image as one atlas texture. A glyph of zero size draws
- * nothing and only advances the pen, for example a space.
+ * names its rectangle in the image. A glyph of zero size draws nothing and only advances the pen, for example a space.
  */
 public final class FontFace {
     private final int lineHeight;

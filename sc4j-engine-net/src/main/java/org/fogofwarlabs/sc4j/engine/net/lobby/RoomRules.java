@@ -10,9 +10,8 @@ import org.jetbrains.annotations.Nullable;
 /**
  * Decides at the host of a room what its members may change and how the game starts: whether a {@link RoomChange} is allowed, the change the
  * host applies for it, whether the room is ready to start, the game setup built from the room at the start, and the map name and the mod's
- * data of the room's published description. The engine's default is {@link StandardRoomRules}; a mod extends it with its own limits (for
- * example the slots of its maps, its factions, its options) and the parts of its setup the room does not hold (for example a neutral slot of
- * the map). Only the host runs the rules; a guest sees their outcome in the room the host announces.
+ * data of the room's published description. The engine's default is {@link StandardRoomRules}; a mod extends it with its own limits and the
+ * parts of its setup the room does not hold. Only the host runs the rules; a guest sees their outcome in the room the host announces.
  */
 public interface RoomRules {
     /**
@@ -40,7 +39,7 @@ public interface RoomRules {
     }
 
     /**
-     * Tells whether the room's game can start as far as the room goes; the lobby also waits until every member reaches every other.
+     * Checks whether the room's game can start as far as the room goes; the lobby also waits until every member reaches every other.
      *
      * @param room the room
      * @return {@code true} if the game can start, {@code false} otherwise

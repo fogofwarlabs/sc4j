@@ -22,6 +22,7 @@ public final class MenuLayerUtils {
     public static final int FIRST_BUTTON_ID = 10;
 
     private static final int TITLE_ID = 1;
+
     private static final int WIDTH = 420;
     private static final int MARGIN = 16;
     private static final int ROW_HEIGHT = 32;

@@ -22,8 +22,7 @@ import java.util.function.Predicate;
 
 /**
  * Plays DevTools against an inspector: finds the target through {@code /json/list}, opens its WebSocket with the JDK's client, sends Chrome
- * DevTools Protocol requests and waits for their answers and for events. While it waits it runs the host's part, a pump that the test gives,
- * so that the requests that wait for the host run.
+ * DevTools Protocol requests and waits for their answers and for events. While it waits it runs the host's part, a pump that the test gives.
  */
 final class DevToolsClientScenario implements AutoCloseable {
     private static final long TIMEOUT_MILLISECONDS = 20_000;
@@ -34,11 +33,13 @@ final class DevToolsClientScenario implements AutoCloseable {
      *
      * @param port the port of the inspector
      * @return the targets
+     * @throws IOException          if the request fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the answer
      */
     static @NotNull List<Map<String, Object>> readTargets(int port) throws IOException, InterruptedException {
-        HttpResponse<String> response = HttpClient.newHttpClient().send(HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/json/list"))
-                                                                                   .build(),
-                                                                        HttpResponse.BodyHandlers.ofString());
+        HttpClient client = HttpClient.newHttpClient();
+        HttpRequest request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/json/list")).build();
+        HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
 
         Assertions.assertEquals(200, response.statusCode(), response.body());
 
@@ -57,6 +58,8 @@ final class DevToolsClientScenario implements AutoCloseable {
      * @param port the port of the inspector
      * @param pump the host's part, run while the client waits
      * @return the connected scenario
+     * @throws IOException          if the discovery list cannot be read
+     * @throws InterruptedException if the thread is interrupted while it waits for the discovery list
      */
     static @NotNull DevToolsClientScenario connect(int port, @NotNull Runnable pump) throws IOException, InterruptedException {
         String url = (String) readTargets(port).getFirst().get("webSocketDebuggerUrl");
@@ -133,6 +136,7 @@ final class DevToolsClientScenario implements AutoCloseable {
         request.put("id", id);
         request.put("method", method);
         request.put("params", parameters);
+
         this.webSocket.sendText(JsonWriterUtils.write(request), true).join();
 
         return this.await(message -> message.get("id") instanceof Number number && number.longValue() == id, method);
@@ -200,6 +204,10 @@ final class DevToolsClientScenario implements AutoCloseable {
 
     /**
      * Waits for a message that matches, keeping the events before it.
+     *
+     * @param matching    tests whether a message is the awaited one
+     * @param description the awaited message, for the failure message
+     * @return the matching message
      */
     private @NotNull Map<String, Object> await(@NotNull Predicate<Map<String, Object>> matching, @NotNull String description) {
         long deadline = System.currentTimeMillis() + TIMEOUT_MILLISECONDS;
@@ -232,6 +240,7 @@ final class DevToolsClientScenario implements AutoCloseable {
 
         return Assertions.fail("No answer to " + description);
     }
+
 
     @Override
     public void close() {

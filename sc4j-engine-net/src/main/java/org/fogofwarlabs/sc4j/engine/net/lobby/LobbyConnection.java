@@ -16,7 +16,7 @@ import java.util.List;
  */
 final class LobbyConnection<A> {
     /**
-     * The longest message a lobby connection takes; the start message carries the game setup with its map digest.
+     * The longest message a lobby connection takes, in bytes.
      */
     static final int MAXIMUM_MESSAGE_LENGTH = 1 << 24;
 
@@ -58,7 +58,7 @@ final class LobbyConnection<A> {
 
 
     /**
-     * Sends a message: it goes out at once, and its resends with the polls of the lobby port.
+     * Sends a message at once; resends go out with the polls of the lobby port.
      *
      * @param message the message bytes
      * @throws IOException if the link cannot send

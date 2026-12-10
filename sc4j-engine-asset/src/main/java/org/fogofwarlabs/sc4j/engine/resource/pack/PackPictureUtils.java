@@ -130,6 +130,7 @@ final class PackPictureUtils {
         return PixelLayer.ofAlpha(values);
     }
 
+
     private PackPictureUtils() {
     }
 }

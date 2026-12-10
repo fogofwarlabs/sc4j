@@ -24,16 +24,17 @@ import java.io.IOException;
 import java.util.*;
 
 /**
- * Joins a room on a {@link GameNetwork}: the engine's lobby guest, the same on every network ({@link LobbyHost} has the wire format). The guest
- * greets the host at the join's address once the host is reachable; a host the network cannot reach ends the join, with the network's refusal
- * of a network that checks joins itself ({@link RoomJoin#getRefusal()}). Once welcomed, the guest takes the room the host announces, downloads
- * the room's map if it misses it ({@link MapExchange}) and tells the host whether it has it, connects every other member the host names and
- * reports the ones it reaches ({@link MeshCheck}), and asks the host for changes of the room ({@link #request}). The guest connects the
- * unreachable members again at most once per {@value #MEMBER_RETRY_MILLIS} ms; when an earlier member (of a lower participant number) stays
- * unreachable for {@value #MEMBER_TIMEOUT_MILLIS} ms, the guest leaves the room ({@link LobbyFailureKind#MEMBER_UNREACHABLE}). A room the host
- * announces without this member ends the lobby ({@link LobbyFailureKind#CONNECTION_LOST}). The host's start hands the guest the session id,
- * the participants' addresses and the setup ({@link NetworkGameStart}); the guest reaches the host at the address it joined, whatever address
- * the host names for itself.
+ * Joins a room on a {@link GameNetwork}: the engine's lobby guest ({@link LobbyHost} has the wire format).
+ * <p>
+ * The guest greets the host at the join's address once the host is reachable. A host the network cannot reach ends the join, with the
+ * network's refusal if the network checks joins itself ({@link RoomJoin#getRefusal()}). Once welcomed, the guest takes the room the host
+ * announces, downloads a missing map ({@link MapExchange}) and reports its map state, connects every other member the host names and reports
+ * the ones it reaches ({@link MeshCheck}), and asks the host for changes of the room ({@link #request}).
+ * <p>
+ * The guest connects the unreachable members again at most once per {@value #MEMBER_RETRY_MILLIS} ms. When a member of a lower participant
+ * number stays unreachable for {@value #MEMBER_TIMEOUT_MILLIS} ms, the guest leaves the room ({@link LobbyFailureKind#MEMBER_UNREACHABLE}). A
+ * room the host announces without this member ends the lobby ({@link LobbyFailureKind#CONNECTION_LOST}). The host's start gives the session
+ * id, the participants' addresses and the setup ({@link NetworkGameStart}); the host is reached at the address the guest joined.
  * <p>
  * The guest is not thread-safe and never blocks; its owner polls it ({@link #poll()}) and the network.
  *
@@ -41,7 +42,7 @@ import java.util.*;
  */
 public final class LobbyGuest<A> implements GameLobby<A> {
     /**
-     * The time an earlier member may stay unreachable before the guest leaves the room.
+     * The time a member of a lower participant number may stay unreachable before the guest leaves the room.
      */
     public static final long MEMBER_TIMEOUT_MILLIS = 10_000L;
     /**
@@ -135,18 +136,6 @@ public final class LobbyGuest<A> implements GameLobby<A> {
         this.reportedReach       = null;
 
         this.closed = false;
-    }
-
-    private @NotNull MapExchange<A> openMapExchange(@NotNull NetworkClock clock, @NotNull LobbyMaps maps) {
-        try {
-            return MapExchange.open(this.network, clock, maps);
-        } catch (RuntimeException exception) {
-            IgnoreException.execute(
-                    this.port::close
-            );
-
-            throw exception;
-        }
     }
 
     /**
@@ -264,7 +253,7 @@ public final class LobbyGuest<A> implements GameLobby<A> {
 
     /**
      * Greets the host once it is reachable and handles its messages: the welcome, the refusal, the room, the participants, the chat lines,
-     * the kick and the start; downloads a missing map and reports it, and checks and reports the reach of the other members.
+     * the kick and the start. Downloads a missing map and reports it, and checks and reports the reach of the other members.
      *
      * @throws IOException if the lobby or transfer port fails
      */
@@ -304,7 +293,7 @@ public final class LobbyGuest<A> implements GameLobby<A> {
     }
 
     /**
-     * Opens the connection to the host and greets it once the host is reachable; a host that cannot be reached ends the join, with the
+     * Opens the connection to the host and greets it once the host is reachable. A host that cannot be reached ends the join, with the
      * network's refusal if it refused the join.
      *
      * @return the connection, or {@code null} while the host is not reachable yet or after the join ended
@@ -433,8 +422,8 @@ public final class LobbyGuest<A> implements GameLobby<A> {
 
     /**
      * Checks the reach of the other members: connects the unreachable ones again at most once per {@value #MEMBER_RETRY_MILLIS} ms, leaves the
-     * room when an earlier member stayed unreachable since it was last reached for {@value #MEMBER_TIMEOUT_MILLIS} ms (the later member of a
-     * pair that cannot connect leaves), and reports the reached ones when they change.
+     * room when a member of a lower participant number stayed unreachable for {@value #MEMBER_TIMEOUT_MILLIS} ms, and reports the reached ones
+     * when they change.
      */
     private void checkMesh(@NotNull LobbyConnection<A> current) throws IOException {
         LockstepPeer local = this.localPeer;
@@ -518,6 +507,21 @@ public final class LobbyGuest<A> implements GameLobby<A> {
         return new NetworkGameStart<>(sessionId, roomKey, started.getRules(), setup, started, routes, local);
     }
 
+    /**
+     * Opens the map exchange, closing the lobby port when it cannot be opened.
+     */
+    private @NotNull MapExchange<A> openMapExchange(@NotNull NetworkClock clock, @NotNull LobbyMaps maps) {
+        try {
+            return MapExchange.open(this.network, clock, maps);
+        } catch (RuntimeException exception) {
+            IgnoreException.execute(
+                    this.port::close
+            );
+
+            throw exception;
+        }
+    }
+
     private @NotNull LockstepPeer getPeer(int number) {
         return this.peers.computeIfAbsent(number, LockstepPeer::new);
     }
@@ -547,8 +551,8 @@ public final class LobbyGuest<A> implements GameLobby<A> {
     }
 
     /**
-     * Closes the lobby: the connection to the host (the host is told), the map exchange and the lobby port; before the start, the host and the
-     * other members are disconnected, so the guest leaves the room. A port that cannot be closed is logged and ignored; calling it again does
+     * Closes the lobby: the connection to the host (the host is told), the map exchange and the lobby port. Before the start the host and the
+     * other members are disconnected and the guest leaves the room. A port that cannot be closed is logged and ignored; calling it again does
      * nothing.
      */
     @Override

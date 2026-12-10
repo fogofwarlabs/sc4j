@@ -12,7 +12,7 @@ import java.util.BitSet;
 
 /**
  * Writes and reads the datagrams of a {@link DatagramLockstepTransport} (the wire format is documented there): the header of every message,
- * the drop report's body and the peer numbers of the participants. Every message is written into the codec's one send buffer, so sending
+ * the drop report's body and the peer numbers of the participants. Every message is written into the codec's one send buffer; sending
  * allocates nothing.
  */
 final class TransportCodec {

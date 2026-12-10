@@ -92,6 +92,8 @@ final class InspectedMachineScenario implements AutoCloseable {
      *
      * @param namesAndSources the main script's text, then other file names and texts, alternating
      * @return the started scenario
+     * @throws IOException     if the runtime cannot be opened or the inspector cannot start
+     * @throws ScriptException if a script file fails
      */
     static @NotNull InspectedMachineScenario start(@NotNull String @NotNull ... namesAndSources) throws IOException, ScriptException {
         return start(List.of(), namesAndSources);
@@ -103,6 +105,8 @@ final class InspectedMachineScenario implements AutoCloseable {
      * @param contexts        the execution contexts of the console, or none for the default context
      * @param namesAndSources the main script's text, then other file names and texts, alternating
      * @return the started scenario
+     * @throws IOException     if the runtime cannot be opened or the inspector cannot start
+     * @throws ScriptException if a script file fails
      */
     static @NotNull InspectedMachineScenario start(@NotNull List<ScriptInspectorContext> contexts, @NotNull String @NotNull ... namesAndSources) throws IOException, ScriptException {
         Map<String, String> sources = new LinkedHashMap<>();
@@ -123,8 +127,8 @@ final class InspectedMachineScenario implements AutoCloseable {
     private final int port;
 
     private InspectedMachineScenario(@NotNull Map<String, String> sources, @NotNull List<ScriptInspectorContext> contexts) throws IOException, ScriptException {
-        this.machine   = InspectorTestResources.requireScriptRuntime().createMachine(new ScriptMachineSettings.Builder(SEED).setDebuggable(true)
-                                                                                                                            .build());
+        this.machine   = InspectorTestResources.requireScriptRuntime()
+                                               .createMachine(new ScriptMachineSettings.Builder(SEED).setDebuggable(true).build());
         this.inspector = new ScriptInspector(INSPECTOR_NAME);
 
         ScriptDebugger debugger = Objects.requireNonNull(this.machine.findDebugger());
@@ -193,6 +197,8 @@ final class InspectedMachineScenario implements AutoCloseable {
      * Connects a DevTools client whose waits run the pump.
      *
      * @return the connected client
+     * @throws IOException          if the discovery list cannot be read
+     * @throws InterruptedException if the thread is interrupted while it waits for the discovery list
      */
     @NotNull DevToolsClientScenario connect() throws IOException, InterruptedException {
         return DevToolsClientScenario.connect(this.port, this::pump);
@@ -202,11 +208,14 @@ final class InspectedMachineScenario implements AutoCloseable {
      * Connects a DevTools client whose waits run nothing, for requests that run within a pause.
      *
      * @return the connected client
+     * @throws IOException          if the discovery list cannot be read
+     * @throws InterruptedException if the thread is interrupted while it waits for the discovery list
      */
     @NotNull DevToolsClientScenario connectWithoutPump() throws IOException, InterruptedException {
         return DevToolsClientScenario.connect(this.port, () -> {
         });
     }
+
 
     /**
      * Stops the inspector and closes the machine.

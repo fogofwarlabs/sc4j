@@ -17,11 +17,10 @@ import java.util.Objects;
 
 /**
  * Holds a room as its host announced it, the same on the host and on every guest: the draft of the game setup. It has the map, the player
- * slots in ascending index order ({@link RoomSlot}: open, closed, a member, a computer player, with team, color and faction), the members in
- * the order they joined, the host first ({@link RoomMember}; a member without slot observes), the most members the room takes, the game
- * options ({@link GameOptions}, the mod's options declared with the setup codec) and the rules of the game's session ({@link SessionRules}).
- * The host changes the room by {@link RoomChange}s its {@link RoomRules} allow, and builds the game setup from it at the start
- * ({@link RoomRules#createSetup}). A room is immutable; a change makes a new room.
+ * slots in ascending index order ({@link RoomSlot}), the members in the order they joined, the host first ({@link RoomMember}; a member
+ * without slot observes), the most members the room takes, the game options ({@link GameOptions}) and the rules of the game's session
+ * ({@link SessionRules}). The host changes the room by {@link RoomChange}s its {@link RoomRules} allow, and builds the game setup from it at
+ * the start ({@link RoomRules#createSetup}). A room is immutable; a change makes a new room.
  */
 public final class RoomState {
     private static final int HASH_MULTIPLIER = 31;
@@ -108,6 +107,9 @@ public final class RoomState {
 
     /**
      * Creates a {@link RoomState} instance.
+     * <p>
+     * The slots must be in ascending index order, a held slot must be held by a member of the room that holds no other slot, no two members
+     * may be one participant, and the members may not be more than the capacity.
      *
      * @param map      the room's map
      * @param slots    the player slots in ascending index order; copied
@@ -115,7 +117,7 @@ public final class RoomState {
      * @param capacity the members the room takes at most, the host included, {@code 1} to {@value RoomDescription#MAXIMUM_MEMBERS}
      * @param options  the game options
      * @param rules    the rules of the game's session
-     * @throws IllegalArgumentException if the slots are not in ascending index order, a slot is held by no member of the room or a member holds two slots, two members are one participant, or the members are more than the capacity
+     * @throws IllegalArgumentException if the slots, the members or the capacity do not meet these conditions
      */
     public RoomState(@NotNull MapReference map, @NotNull List<@NotNull RoomSlot> slots, @NotNull List<@NotNull RoomMember> members, int capacity,
                      @NotNull GameOptions options, @NotNull SessionRules rules) {
@@ -245,7 +247,7 @@ public final class RoomState {
     }
 
     /**
-     * Tells whether a member observes: it plays no slot.
+     * Checks whether a member observes: it plays no slot.
      *
      * @param member the member
      * @return {@code true} if the member observes, {@code false} if it plays a slot
@@ -425,10 +427,10 @@ public final class RoomState {
     }
 
     /**
-     * Compares two rooms.
+     * Compares two rooms by their map, slots, members, capacity, options and rules.
      *
      * @param other the other object
-     * @return {@code true} if the other object is a {@link RoomState} with the same map, slots, members, capacity, options and rules, {@code false} otherwise
+     * @return {@code true} if the other object is a {@link RoomState} with the same values, {@code false} otherwise
      */
     @Override
     public boolean equals(@Nullable Object other) {

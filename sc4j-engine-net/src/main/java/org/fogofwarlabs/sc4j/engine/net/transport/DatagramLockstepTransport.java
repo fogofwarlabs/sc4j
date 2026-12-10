@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.lockstep.*;
 import org.fogofwarlabs.sc4j.engine.session.PeerTiming;
 import org.fogofwarlabs.sc4j.engine.session.TickInputTransport;
+import org.fogofwarlabs.sc4j.net.AuthenticatedDatagramLink;
 import org.fogofwarlabs.sc4j.net.DatagramLink;
 import org.fogofwarlabs.sc4j.net.NetworkClock;
 import org.fogofwarlabs.sc4j.net.PeerReachability;
@@ -12,6 +13,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.BufferUnderflowException;
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
@@ -28,13 +30,12 @@ import java.util.List;
  * arrives, never which turns a receive returns.
  * <p>
  * A participant that leaves ({@link #leave}) sends a departure notice with the number of turns it sent to every participant that may still
- * await it: the remaining ones and the ones that left without their departure reported here, so that participants that leave at the same
- * time learn of each other. It keeps answering through {@link #poll()} until every remaining participant acknowledged its turns and its
- * notice ({@link #isDepartureComplete()}). A participant that takes a departure notice answers with its acknowledgement and the one of the
- * sender's turns it holds. The transport keeps every other participant reachable ({@link PeerReachability#keep}) until it reports its
- * departure, and releases all of them once it reports the local participant's drop. Its waiting state ({@link #getWaitingState()}) tells the
- * state of the connection to an awaited participant from the network's reachability of its address. Its waiting times are the timing's
- * ({@link TransportTimeouts#getWaitingTimes()}).
+ * await it: the remaining ones and the ones that left without their departure reported here. It keeps answering through {@link #poll()}
+ * until every remaining participant acknowledged its turns and its notice ({@link #isDepartureComplete()}). A participant that takes a
+ * departure notice answers with its acknowledgement and the one of the sender's turns it holds. The transport keeps every other participant
+ * reachable ({@link PeerReachability#keep}) until it reports its departure, and releases all of them once it reports the local participant's
+ * drop. Its waiting state ({@link #getWaitingState()}) tells the state of the connection to an awaited participant from the network's
+ * reachability of its address. Its waiting times are the timing's ({@link TransportTimeouts#getWaitingTimes()}).
  * <p>
  * Wire format, big-endian. Every datagram starts with the header: {@link #MAGIC} (two bytes), {@link #PROTOCOL_VERSION} (one byte), the
  * message type (one byte), the session id (four bytes) and the sender's peer number (two bytes). A datagram of another session, of an unknown
@@ -55,7 +56,7 @@ import java.util.List;
  *     first carried turn (four), the number of carried turns (two) and for each turn its length (two) and its bytes.</li>
  * </ul>
  * On a network that does not authenticate its datagrams itself, the lobby's start gives the transport a link that adds the room key tag after
- * these bytes ({@link org.fogofwarlabs.sc4j.net.AuthenticatedDatagramLink}); the transport does not see it.
+ * these bytes ({@link AuthenticatedDatagramLink}); the transport does not see it.
  * <p>
  * The transport is not thread-safe and never blocks: the client calls it from its update loop; {@link #poll()} answers the other participants
  * between turn steps. Sending and receiving reuse the transport's buffers and the barrier's turn arrays.
@@ -334,14 +335,38 @@ public final class DatagramLockstepTransport<A> implements NetworkTransport {
         return true;
     }
 
+    @NotNull TransportTimeouts getTimeouts() {
+        return this.timeouts;
+    }
+
+    @NotNull TransportCodec getCodec() {
+        return this.codec;
+    }
+
+    @NotNull TurnBarrier getBarrier() {
+        return this.barrier;
+    }
+
+    @NotNull OutgoingTurns getOutgoing() {
+        return this.outgoing;
+    }
+
+    @NotNull RoundTripEstimator getRoundTrip(int participant) {
+        return this.roundTrips[participant];
+    }
+
+    int getMaximumDatagramLength() {
+        return this.link.getMaximumDatagramLength();
+    }
+
 
     /**
      * Sends the local participant's next turn. The transport copies the bytes; the caller may reuse the array.
      *
      * @param turn the turn bytes
-     * @throws IllegalStateException        if the local participant left
-     * @throws IllegalArgumentException     if the turn needs more than {@code 0xFFFF} datagrams
-     * @throws java.io.UncheckedIOException if the link cannot send
+     * @throws IllegalStateException    if the local participant left
+     * @throws IllegalArgumentException if the turn needs more than {@code 0xFFFF} datagrams
+     * @throws UncheckedIOException     if the link cannot send
      */
     @Override
     public void sendTurn(byte @NotNull [] turn) {
@@ -373,8 +398,8 @@ public final class DatagramLockstepTransport<A> implements NetworkTransport {
      * ones that are due; once the local participant was dropped, every receive misses.
      *
      * @return the participants' turns in execution order, a list and turns the transport reuses at its next receive, or {@code null} while a participant's turn is missing
-     * @throws IllegalStateException        if the local participant left
-     * @throws java.io.UncheckedIOException if the link cannot receive or send
+     * @throws IllegalStateException if the local participant left
+     * @throws UncheckedIOException  if the link cannot receive or send
      */
     @Override
     public @Nullable List<@NotNull PeerTurn> receiveTurns() {
@@ -405,7 +430,7 @@ public final class DatagramLockstepTransport<A> implements NetworkTransport {
      * and sends again every turn and departure notice whose acknowledgement is overdue, the drop reports and the relays of dropped
      * participants' turns. The receive polls itself; a participant that left polls until its departure is complete.
      *
-     * @throws java.io.UncheckedIOException if the link cannot receive or send
+     * @throws UncheckedIOException if the link cannot receive or send
      */
     @Override
     public void poll() {
@@ -423,7 +448,7 @@ public final class DatagramLockstepTransport<A> implements NetworkTransport {
      * then sends and receives no more turns; {@link #poll()} keeps answering until {@link #isDepartureComplete()}.
      *
      * @param reason the departure reason
-     * @throws java.io.UncheckedIOException if the link cannot send
+     * @throws UncheckedIOException if the link cannot send
      */
     @Override
     public void leave(@NotNull DepartureReason reason) {
@@ -445,30 +470,6 @@ public final class DatagramLockstepTransport<A> implements NetworkTransport {
         } catch (IOException exception) {
             throw Exceptions.newUncheckedIOException(exception);
         }
-    }
-
-    @NotNull TransportTimeouts getTimeouts() {
-        return this.timeouts;
-    }
-
-    @NotNull TransportCodec getCodec() {
-        return this.codec;
-    }
-
-    @NotNull TurnBarrier getBarrier() {
-        return this.barrier;
-    }
-
-    @NotNull OutgoingTurns getOutgoing() {
-        return this.outgoing;
-    }
-
-    @NotNull RoundTripEstimator getRoundTrip(int participant) {
-        return this.roundTrips[participant];
-    }
-
-    int getMaximumDatagramLength() {
-        return this.link.getMaximumDatagramLength();
     }
 
     /**

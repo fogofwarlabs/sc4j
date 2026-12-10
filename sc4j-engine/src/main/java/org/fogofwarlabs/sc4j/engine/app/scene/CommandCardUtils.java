@@ -60,7 +60,7 @@ public final class CommandCardUtils {
     }
 
     /**
-     * Creates the hotkeys of the default command card: the rally key {@code R}, no hotkeys of content yet.
+     * Creates the hotkeys of the default command card: the rally key {@code R} and no content hotkeys.
      *
      * @return the created {@link CommandHotkeys} instance
      */

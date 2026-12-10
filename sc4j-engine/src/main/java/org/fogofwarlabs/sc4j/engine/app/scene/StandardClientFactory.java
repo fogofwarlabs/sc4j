@@ -10,7 +10,7 @@ import org.jetbrains.annotations.NotNull;
 /**
  * Creates the engine default client of a mod that registered its games and no client: the shared services in the {@link StandardLook}, the
  * {@link StandardMenuScene} as the client's retained scene, and the menu as the first scene, or the {@link StandardReplayScene} of a replay
- * launch. A launch that joins a game is refused: the default client has no network scenes yet.
+ * launch. A launch that joins a game is refused.
  */
 public final class StandardClientFactory implements ClientFactory {
     /**

@@ -9,10 +9,8 @@ import java.io.IOException;
 import java.util.*;
 
 /**
- * Tests the value rule between host and script: arguments that a host function reads as lists, maps, integers, doubles, strings, booleans,
- * {@link ScriptNull} and {@code null} for {@code undefined}, results of evaluations and calls read the same way, host results and call
- * arguments that become arrays and plain objects, {@code -0} and {@code NaN} kept both ways, the property order of objects, and the refusals
- * of values that are no plain values or nest too deep.
+ * Tests the plain value rule between host and script: the values that cross in both directions, the property order of objects, and the
+ * refusals of values that are no plain values or nest too deep.
  */
 @RequiresWasmtime
 final class ScriptPlainValueTest {
@@ -33,6 +31,7 @@ final class ScriptPlainValueTest {
 
                 return null;
             });
+
             machine.evaluate("plain.js", """
                                          function keep(value) { hostKeep(value); }
                                          function nest(depth) { var value = 0; for (var i = 0; i < depth; i++) value = [value]; return value; }
@@ -56,6 +55,7 @@ final class ScriptPlainValueTest {
 
         return value;
     }
+
 
     @Test
     void plain_values_reach_the_host() throws IOException, ScriptException {
@@ -104,7 +104,8 @@ final class ScriptPlainValueTest {
 
         try (ScriptMachine machine = createMachine(kept)) {
             for (Map.Entry<String, String> refusal : refusals.entrySet()) {
-                Assertions.assertEquals(REFUSAL_PREFIX + refusal.getValue(), machine.evaluate("<test>", "refusal(() => (" + refusal.getKey() + "))"),
+                Assertions.assertEquals(REFUSAL_PREFIX + refusal.getValue(),
+                                        machine.evaluate("<test>", "refusal(() => (" + refusal.getKey() + "))"),
                                         refusal.getKey());
             }
 
@@ -139,13 +140,14 @@ final class ScriptPlainValueTest {
             machine.defineFunction("hostInts", 0, call -> new int[]{1, 2});
             machine.defineFunction("hostDoubles", 0, call -> new double[]{-0.0, Double.NaN, 1.5});
 
+            String mapScript = "var m = hostMap(); [Object.keys(m).join(), Object.getPrototypeOf(m) === Object.prototype, " +
+                               "Object.prototype.hasOwnProperty.call(m, '__proto__'), m['__proto__'], m.a === null].join()";
+            String doublesScript = "var d = hostDoubles(); [Array.isArray(d), Object.is(d[0], -0), Number.isNaN(d[1]), d[2]].join()";
+
             Assertions.assertEquals("[1,\"a\",[true],null,1099511627776]", machine.evaluate("<test>", "JSON.stringify(hostList())"));
-            Assertions.assertEquals("b,a,__proto__,true,true,own,true",
-                                    machine.evaluate("<test>", "var m = hostMap(); [Object.keys(m).join(), Object.getPrototypeOf(m) === Object.prototype, " +
-                                                               "Object.prototype.hasOwnProperty.call(m, '__proto__'), m['__proto__'], m.a === null].join()"));
+            Assertions.assertEquals("b,a,__proto__,true,true,own,true", machine.evaluate("<test>", mapScript));
             Assertions.assertEquals("[1,2]", machine.evaluate("<test>", "JSON.stringify(hostInts())"));
-            Assertions.assertEquals("true,true,true,1.5",
-                                    machine.evaluate("<test>", "var d = hostDoubles(); [Array.isArray(d), Object.is(d[0], -0), Number.isNaN(d[1]), d[2]].join()"));
+            Assertions.assertEquals("true,true,true,1.5", machine.evaluate("<test>", doublesScript));
         }
     }
 

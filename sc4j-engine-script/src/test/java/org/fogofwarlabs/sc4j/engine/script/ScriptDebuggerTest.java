@@ -14,13 +14,8 @@ import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
- * Tests the debugger of a debuggable machine: breakpoints pause with the frames and scopes of the code and lines resolve to the next line with
- * code, steps follow the frames, the {@code debugger} statement and thrown errors pause, evaluations in a frame change its variables, write
- * back only the variables that they change and see no names of the debugger, and code compiles without running within a pause, a console
- * scope keeps its declarations and refuses a second evaluation while its first one is paused, a pause leaves the steps and fuel of the paused
- * call as they were and the debug build runs the steps of the release build, a resume that comes late leaves the next pause, a pause request
- * stops a running loop and the machine closes during a pause; values describe their objects without running their getters and a restored
- * snapshot drops them; skipped files never pause, and an error that a skipped caller catches pauses as uncaught.
+ * Tests the debugger of a debuggable machine: breakpoints, steps and other pauses, evaluations in a frame or a console scope, the steps and
+ * fuel of paused calls, value descriptions and skipped files.
  */
 @RequiresWasmtime
 final class ScriptDebuggerTest {
@@ -164,8 +159,7 @@ final class ScriptDebuggerTest {
         }
     }
 
-    private static @Nullable Object readVariable(@NotNull ScriptDebugger debugger, @NotNull ScriptDebugFrame frame,
-                                                 @NotNull String name) throws ScriptException {
+    private static @Nullable Object readVariable(@NotNull ScriptDebugger debugger, @NotNull ScriptDebugFrame frame, @NotNull String name) throws ScriptException {
         ScriptDebugValue local = debugger.getScopes(frame).getFirst().getObject();
         ScriptDebugProperty property = findProperty(debugger.getProperties(local, true), name);
 
@@ -173,6 +167,7 @@ final class ScriptDebuggerTest {
 
         return Objects.requireNonNull(property.getValue()).getPrimitive();
     }
+
 
     @Test
     void a_machine_without_the_debug_build_has_no_debugger() throws IOException {
@@ -372,6 +367,7 @@ final class ScriptDebuggerTest {
 
                         current.evaluate(frame, "var list = []; for (var k = 0; k < 1000; k++) list.push(k); list.length");
                         current.getProperties(current.getScopes(frame).getFirst().getObject(), false);
+
                         current.resume();
                     };
                 }

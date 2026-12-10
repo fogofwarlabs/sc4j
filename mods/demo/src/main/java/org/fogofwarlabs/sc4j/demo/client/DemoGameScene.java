@@ -24,6 +24,7 @@ import org.fogofwarlabs.sc4j.engine.client.input.Hotkey;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
+import org.fogofwarlabs.sc4j.engine.client.scene.SceneSwitcher;
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
 import org.fogofwarlabs.sc4j.engine.content.type.Faction;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitTag;
@@ -55,18 +56,22 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Plays a demo game: the person against the computer in a local session, or the started network game of a room ({@link DemoLobby}) of the people at
- * two machines, shown on the {@link DemoGameScreen} with the engine command card of the selection ({@link StandardCommandCardSource}: move, stop,
- * attack (attack-move on the ground or the minimap), patrol, hold position, gather, what the requirements let the selected worker build or building
- * train, rally for a producer, and cancel) with the queue panel, whose slots cancel on a press, and the demo's right press ({@link DemoSmartAction}).
+ * Plays a demo game: the person against the computer in a local session, or the started network game of a room ({@link DemoLobby}) of the
+ * people at two machines, shown on the {@link DemoGameScreen} with the engine command card of the selection ({@link StandardCommandCardSource}:
+ * move, stop, attack (attack-move on the ground or the minimap), patrol, hold position, gather, what the requirements let the selected worker
+ * build or building train, rally for a producer, and cancel) with the queue panel, whose slots cancel on a press, and the demo's right press
+ * ({@link DemoSmartAction}).
+ * <p>
  * The game runs its ticks through the engine {@link SimulationPacer} at the game's current tick rate (its clock's, which {@code /tickrate}
- * changes for every player at a tick) times the game speed, a local game starting at the speed of the options ({@link DemoOptions#getGameSpeed});
- * a network game runs its first tick only once every machine opened its game ({@link DemoLobby#reportReady()}) and a tick only once the
- * other machine's turn for it arrived, and while it waits for an overdue machine the screen's waiting dialog names the room's members
- * ({@link WaitingDialog}). A typed line of a network game is chat to every other machine ({@link DemoChat}). The person's notifications play
- * and show after each game tick through the session's effect journal ({@link DemoNotifications}). The replay is recorded in the demo's replay
- * format ({@link GameFileFormat#createRecording}) and stored in the replay folder of the mod storage when the game ends or is left, for a network
- * game on every machine with the same contents; then the outcome screen shows.
+ * changes for every player at a tick) times the game speed, a local game starting at the speed of the options
+ * ({@link DemoOptions#getGameSpeed}). A network game runs its first tick only once every machine opened its game
+ * ({@link DemoLobby#reportReady()}) and a tick only once the other machine's turn for it arrived; while it waits for an overdue machine the
+ * screen's waiting dialog names the room's members ({@link WaitingDialog}). A typed line of a network game is chat to every other machine
+ * ({@link DemoChat}). The person's notifications play and show after each game tick through the session's effect journal
+ * ({@link DemoNotifications}).
+ * <p>
+ * The replay is recorded in the demo's replay format ({@link GameFileFormat#createRecording}) and stored in the replay folder of the mod
+ * storage when the game ends or is left, for a network game on every machine with the same contents; then the outcome screen shows.
  * <p>
  * Escape that cancels nothing, or F10, opens the game menu ({@value #MENU_DIALOG}) over the game, which pauses a local game while it is
  * open: Resume closes it, Options opens the options over it ({@link OptionsPopup}; a changed scroll speed applies to the game at once),
@@ -82,6 +87,7 @@ public final class DemoGameScene implements ClientScene {
      * The ticks between two state hash checkpoints of the recorded replay.
      */
     public static final int CHECKPOINT_INTERVAL = 100;
+
     /**
      * The game speeds {@code /speed} takes.
      */
@@ -91,6 +97,7 @@ public final class DemoGameScene implements ClientScene {
      * The pack id of the game menu's dialog.
      */
     public static final @NotNull String MENU_DIALOG = "game-menu";
+
     /**
      * The id of the game menu's resume button, which Escape activates.
      */
@@ -105,6 +112,7 @@ public final class DemoGameScene implements ClientScene {
     public static final int OPTIONS_ID = 12;
 
     private static final @NotNull Logger LOGGER = Logger.of(DemoGameScene.class);
+
     /**
      * The demo's key bindings of the train and build buttons by unit type content name: the characters the keys type, so they follow the
      * player's keyboard layout.
@@ -114,6 +122,7 @@ public final class DemoGameScene implements ClientScene {
             Map.entry("pikeward", 'p'), Map.entry("longeye", 'l'), Map.entry("grubber", 'g'), Map.entry("ember-lodge", 'e'),
             Map.entry("smokehouse", 'o'), Map.entry("brawl-pit", 'b'), Map.entry("cleaver", 'c'), Map.entry("stonehurler", 's')
     );
+
     private static final @NotNull String REPLAY_PREFIX = "game-";
     private static final @NotNull String WAITING_FOR_PLAYERS = "Waiting for players";
 
@@ -391,6 +400,7 @@ public final class DemoGameScene implements ClientScene {
                                                            .otherwise("<milliseconds>", "set the tick duration", this::setTickRate)
                                                            .availability("in a game.")
                                                            .example("/tickrate " + 2 * DemoRules.TICK_MILLISECONDS));
+
         startedScreen.addMessage(this.demo.describe(this.setup) + ".");
 
         DemoChat startedChat = networkRoom == null ? null : networkRoom.createChat();
@@ -646,7 +656,9 @@ public final class DemoGameScene implements ClientScene {
 
     private @NotNull String leave() {
         this.storeReplay();
+
         this.ended = true;
+
         this.menu.show();
 
         return "Left the game.";
@@ -659,6 +671,7 @@ public final class DemoGameScene implements ClientScene {
         String replay = this.storeReplay();
 
         this.ended = true;
+
         this.demo.getClient().getScenes().replace(new OutcomeScene(this.demo, this.menu, outcome, faction, this.demo.describe(this.setup),
                                                                    current.getClock().getGameTime(), replay));
     }
@@ -719,9 +732,8 @@ public final class DemoGameScene implements ClientScene {
 
     /**
      * Closes the scene: releases what it holds. A switcher closes a scene it opened when the scene is left or the switcher closes, and the
-     * retained scene ({@link org.fogofwarlabs.sc4j.engine.client.scene.SceneSwitcher#setRetainedScene}) only when the switcher closes,
-     * also if it never opened it. It closes no other scene it never opened, such as a requested scene it never switched to or a scene that
-     * failed to open.
+     * retained scene ({@link SceneSwitcher#setRetainedScene}) only when the switcher closes, also if it never opened it. It closes no other
+     * scene it never opened, such as a requested scene it never switched to or a scene that failed to open.
      * <p>
      * Releases the screen's pictures and a network game, which this machine leaves; it answers the other machine until the departure is
      * complete ({@link NetworkGame#finish()}) before it closes the room.

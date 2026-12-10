@@ -62,6 +62,7 @@ final class ZipPackSource implements PackSource {
         }
     }
 
+
     /**
      * Closes the archive.
      *

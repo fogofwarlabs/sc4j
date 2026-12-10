@@ -41,6 +41,7 @@ final class DemoMenuSceneTest {
         return scene;
     }
 
+
     @ParameterizedTest
     @CsvSource({"1280, 720, 1.0", "1280, 720, 1.5", "1280, 720, 2.0", "1920, 1080, 1.5", "2560, 1440, 1.0"})
     void demo_menus_show_their_dialogs_whole_at_every_window_size_and_scale(int width, int height, float scale, @TempDir @NotNull Path storage) throws IOException,
@@ -52,6 +53,7 @@ final class DemoMenuSceneTest {
 
             scenario.getClient().setDisplayScale(DisplayScale.of(scale, 1));
             scenario.runFrame();
+
             DemoDialogAssert.assertShownWhole(scenario.getClient(), menu.requireLayer(), "the main menu");
 
             GameSetupScene setup = show(scenario, new GameSetupScene(demo, menu));
@@ -70,6 +72,7 @@ final class DemoMenuSceneTest {
             });
 
             scenario.runFrame();
+
             DemoDialogAssert.assertShownWhole(scenario.getClient(), options.requireLayer(), "the options");
 
             options.close();

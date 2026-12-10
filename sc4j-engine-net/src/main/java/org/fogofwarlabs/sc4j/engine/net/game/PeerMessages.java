@@ -89,8 +89,7 @@ public final class PeerMessages<A> implements Closeable {
      * @throws IllegalStateException    if the message port is open already or the network is closed
      * @throws IllegalArgumentException if the local participant has no route or two participants share an address; the port is closed again
      */
-    public static <A> @NotNull PeerMessages<A> open(@NotNull GameNetwork<A> network, @NotNull NetworkClock clock,
-                                                    @NotNull NetworkGameStart<A> start) {
+    public static <A> @NotNull PeerMessages<A> open(@NotNull GameNetwork<A> network, @NotNull NetworkClock clock, @NotNull NetworkGameStart<A> start) {
         DatagramLink<A> link = start.createAuthenticatedLink(network.openPort(GameNetwork.MESSAGE_PORT), GameNetwork.MESSAGE_PORT);
 
         try {
@@ -395,6 +394,7 @@ public final class PeerMessages<A> implements Closeable {
         remote.stream.close();
     }
 
+
     /**
      * Closes every stream (the other participants are told) and the link. Calling it again does nothing.
      *
@@ -407,6 +407,7 @@ public final class PeerMessages<A> implements Closeable {
         }
 
         this.closed = true;
+
         this.received.clear();
         this.port.close();
     }

@@ -51,13 +51,9 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Tests the scene flow of an engine-only client without a window: the first scene from the mod's factory, input to the top scene, a requested
- * switch at the next frame, the last frame after a quit request and the scenes closed at the end, the logical units of pointer input at a
- * display scale, lowered until the scene and the engine minimum fit, a scene's own render passes and the frames it presents during a load, the
- * frame limit of the scene's context and the display overrides that leave the saved settings, the input timing, a frame a scene skips, the
- * settings the engine saves after a frame and at the end of the run, the input method's composition and the dropped files the client hands
- * to what takes them, the client-wide input handlers before the layers and the scenes, the buses bound to volumes of other value sets, and
- * the input script of the launch request with the keys it holds.
+ * Tests the scene flow of an engine-only client without a window: scene switches and the last frame, pointer input at a display scale,
+ * scene render passes, frame limits and display overrides, skipped frames, saved settings, text composition and dropped files, client-wide
+ * input handlers, bus volumes and the input script of the launch request.
  */
 final class SceneClientTest {
     private static final int RED = 0xFF0000FF;
@@ -388,6 +384,7 @@ final class SceneClientTest {
             return taken != null && event.getKey() == taken;
         };
     }
+
 
     @Test
     void scene_client_switches_and_ends_with_the_scenes_of_the_mod(@TempDir @NotNull Path storage) throws ManifestException,

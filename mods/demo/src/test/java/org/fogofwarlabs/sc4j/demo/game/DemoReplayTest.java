@@ -22,9 +22,8 @@ import java.io.IOException;
 import java.util.List;
 
 /**
- * Tests the replay round trip of a demo game through the file format contract of the engine replay format: a game of two computer players, in
- * which a person also orders a worker of the first player, or trains and cancels at its town hall, is recorded, written and read again, and its
- * playback reaches every state hash checkpoint, the same state hash after every tick and the same outcome.
+ * Tests that a demo game of two computer players, with a person's worker orders or training and cancels, is recorded, written and read in the
+ * engine replay format, and that its playback has every checkpoint, the same state hash after every tick and the same outcome.
  */
 final class DemoReplayTest {
     private static final long SEED = 0x5C4A_2026_1108L;
@@ -71,6 +70,7 @@ final class DemoReplayTest {
                         this.orders.getOrderCommand().create(game, worker, this.orders.getMove(),
                                                              OrderTarget.ofPoint(TARGETS[this.next * 2], TARGETS[this.next * 2 + 1]),
                                                              this.next == 1));
+
             this.next++;
         }
     }

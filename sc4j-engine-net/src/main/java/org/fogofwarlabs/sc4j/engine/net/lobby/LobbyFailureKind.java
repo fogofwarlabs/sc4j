@@ -8,7 +8,7 @@ import java.util.Locale;
 
 /**
  * Names why a {@link LobbyGuest} ended for a joiner before the start ({@link LobbyFailure}). Its text is in the lobby catalog of this package
- * ({@code lobby.properties} in English, one file per other language: Korean, Simplified Chinese), which {@link LobbyFailure#describe} reads.
+ * ({@code lobby.properties} and one file per other language), which {@link LobbyFailure#describe} reads.
  */
 public enum LobbyFailureKind implements TranslatedText {
     /**
@@ -20,7 +20,7 @@ public enum LobbyFailureKind implements TranslatedText {
      */
     HOST_UNREACHABLE,
     /**
-     * Another member of the room stayed unreachable ({@link LobbyFailure#getMemberName()}); the later member of a pair that cannot connect
+     * Another member of the room stayed unreachable ({@link LobbyFailure#getMemberName()}). Of a pair that cannot connect, the later member
      * leaves.
      */
     MEMBER_UNREACHABLE,
@@ -47,7 +47,9 @@ public enum LobbyFailureKind implements TranslatedText {
     }
 
     /**
-     * @return the key of the kind's text in the lobby catalog, {@code net.lobby_failure.} and the lowercase name; the text of {@link #MEMBER_UNREACHABLE} takes the member's name as its {@code {0}}
+     * Returns the key of the text in its catalog. The text of {@link #MEMBER_UNREACHABLE} takes the member's name as its {@code {0}}.
+     *
+     * @return the key of the text in the lobby catalog: {@code net.lobby_failure.} and the lowercase name
      */
     @Override
     public @NotNull String getTranslationKey() {

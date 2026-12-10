@@ -9,8 +9,8 @@ import java.lang.invoke.MethodHandle;
 import java.util.Locale;
 
 /**
- * Prepares the stack of a thread that runs Wasm code: on Windows it commits the stack down to near its bottom, moves the stack limit of the
- * thread information block there and puts a guard page below, so that the stack needs no further growth; on other systems it does nothing.
+ * Prepares the stack of a thread that runs Wasm code. On Windows it commits the stack down to near its bottom, moves the stack limit of the
+ * thread information block there and puts a guard page below; on other systems it does nothing.
  */
 @ApiStatus.Internal
 public final class NativeStackUtils {
@@ -53,8 +53,9 @@ public final class NativeStackUtils {
             SymbolLookup nt = loadLibrary(NT_LIBRARY);
 
             STACK_LIMITS   = bindFunction(kernel, "GetCurrentThreadStackLimits", FunctionDescriptor.ofVoid(ValueLayout.ADDRESS, ValueLayout.ADDRESS));
-            VIRTUAL_ALLOC  = bindFunction(kernel, "VirtualAlloc", FunctionDescriptor.of(ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG,
-                                                                                        ValueLayout.JAVA_INT, ValueLayout.JAVA_INT));
+            VIRTUAL_ALLOC  = bindFunction(kernel, "VirtualAlloc",
+                                          FunctionDescriptor.of(ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG,
+                                                                ValueLayout.JAVA_INT, ValueLayout.JAVA_INT));
             CURRENT_THREAD = bindFunction(kernel, "GetCurrentThread", FunctionDescriptor.of(ValueLayout.ADDRESS));
             QUERY_THREAD   = bindFunction(nt, "NtQueryInformationThread", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS,
                                                                                                 ValueLayout.JAVA_INT, ValueLayout.ADDRESS,
@@ -67,7 +68,8 @@ public final class NativeStackUtils {
         }
 
         @SuppressWarnings("restricted")
-        private static @NotNull MethodHandle bindFunction(@NotNull SymbolLookup library, @NotNull String name, @NotNull FunctionDescriptor descriptor) {
+        private static @NotNull MethodHandle bindFunction(@NotNull SymbolLookup library, @NotNull String name,
+                                                          @NotNull FunctionDescriptor descriptor) {
             MemorySegment function = library.find(name).orElse(null);
 
             if (function == null) {

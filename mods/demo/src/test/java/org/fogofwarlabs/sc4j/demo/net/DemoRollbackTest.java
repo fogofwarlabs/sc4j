@@ -131,6 +131,7 @@ final class DemoRollbackTest {
                 IssueOrderCommand command = games.createScoutOrder(this.game, person);
 
                 Assertions.assertNotNull(command, "the person has a worker and the map another start location");
+
                 sink.submit(person, orders.getOrderCommand(), command);
                 this.ordered = true;
             }
@@ -178,6 +179,48 @@ final class DemoRollbackTest {
         Assertions.assertEquals(0, first.session.getHashExchange().getDesyncMonitor().getMismatchCount());
         Assertions.assertEquals(0, second.session.getHashExchange().getDesyncMonitor().getMismatchCount());
     }
+
+    /**
+     * Opens a Beacon.Link client behind an emulated NAT of the scenario and waits until it registers at the node.
+     */
+    private static @NotNull BeaconLinkClient openLinkClient(@NotNull ClientScenario link, @NotNull PeerSocket node, @NotNull NatType type,
+                                                            @NotNull ModIdentity identity) throws IOException {
+        BeaconLinkClient client = link.openClient(ParticipantIdentity.of(identity), List.of(ClientScenario.listed(node)),
+                                                  link.openNat(type).openEndpoint());
+
+        link.await(() -> client.getObservedAddress() != null, "the client registers");
+
+        return client;
+    }
+
+    /**
+     * Searches the rooms of the demo with a client until a search finds one.
+     */
+    private static @NotNull FoundRoom<LinkParticipant> findLinkRoom(@NotNull ClientScenario link, @NotNull BeaconLinkClient client) throws IOException {
+        List<FoundRoom<LinkParticipant>> found = new ArrayList<>();
+        LinkRoomSearch[] search = {client.searchRooms()};
+
+        link.advanceUntil(() -> {
+            if (search[0].isComplete() && !search[0].getRooms().isEmpty()) {
+                found.add(search[0].getRooms().getFirst());
+            } else if (search[0].isComplete()) {
+                search[0] = client.searchRooms();
+            }
+
+            return !found.isEmpty();
+        }, LINK_MILLIS, LINK_STEP_MILLIS, "a search finds the room");
+
+        return found.getFirst();
+    }
+
+    private static void pollLink(@NotNull ClientScenario link) {
+        try {
+            link.pollAll();
+        } catch (IOException exception) {
+            Assertions.fail(exception);
+        }
+    }
+
 
     @Test
     void two_machines_with_sparse_snapshots_start_from_the_lobby_and_play_the_same_ticks_over_jittery_udp() throws IOException, ManifestException {
@@ -229,6 +272,7 @@ final class DemoRollbackTest {
                                         Assertions.assertInstanceOf(RollbackSession.class, first.session).getSnapshotInterval());
                 Assertions.assertEquals(SNAPSHOT_INTERVAL, Assertions.assertInstanceOf(RollbackSession.class, second.session).getSnapshotInterval(),
                                         "each machine chooses its own");
+
                 waitUntil(() -> first.isDone() && second.isDone(), () -> {
                     first.step(games, orders);
                     second.step(games, orders);
@@ -302,7 +346,7 @@ final class DemoRollbackTest {
                     first.step(games, orders);
                     second.step(games, orders);
 
-                    // The protocol clock follows real time while the game runs, so that the relay's budget refills as it would.
+                    // Advances the protocol clock with real time while the game runs.
                     long elapsed = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - gameStart);
 
                     link.getClock().advance(protocolStart + elapsed - link.getClock().getEpochMillis());
@@ -322,47 +366,6 @@ final class DemoRollbackTest {
 
                 assertSameGame(scenario, format, first, second);
             }
-        }
-    }
-
-    /**
-     * Opens a Beacon.Link client behind an emulated NAT of the scenario and waits until it registers at the node.
-     */
-    private static @NotNull BeaconLinkClient openLinkClient(@NotNull ClientScenario link, @NotNull PeerSocket node, @NotNull NatType type,
-                                                            @NotNull ModIdentity identity) throws IOException {
-        BeaconLinkClient client = link.openClient(ParticipantIdentity.of(identity), List.of(ClientScenario.listed(node)),
-                                                  link.openNat(type).openEndpoint());
-
-        link.await(() -> client.getObservedAddress() != null, "the client registers");
-
-        return client;
-    }
-
-    /**
-     * Searches the rooms of the demo with a client until a search finds one.
-     */
-    private static @NotNull FoundRoom<LinkParticipant> findLinkRoom(@NotNull ClientScenario link, @NotNull BeaconLinkClient client) throws IOException {
-        List<FoundRoom<LinkParticipant>> found = new ArrayList<>();
-        LinkRoomSearch[] search = {client.searchRooms()};
-
-        link.advanceUntil(() -> {
-            if (search[0].isComplete() && !search[0].getRooms().isEmpty()) {
-                found.add(search[0].getRooms().getFirst());
-            } else if (search[0].isComplete()) {
-                search[0] = client.searchRooms();
-            }
-
-            return !found.isEmpty();
-        }, LINK_MILLIS, LINK_STEP_MILLIS, "a search finds the room");
-
-        return found.getFirst();
-    }
-
-    private static void pollLink(@NotNull ClientScenario link) {
-        try {
-            link.pollAll();
-        } catch (IOException exception) {
-            Assertions.fail(exception);
         }
     }
 }

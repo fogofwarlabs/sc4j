@@ -22,13 +22,8 @@ import java.util.List;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Tests tick-stamped games of the engine test game over the datagram transport with redundant delivery on a simulated network whose links
- * each have their own one-way latency, with jitter and loss: two, four and ten machines in delay mode, rollback mode and mixed modes and
- * delays, and four machines in rollback mode with mixed snapshot intervals, confirm the state hashes and record the replay of a reference run
- * on a perfect network that waits for every input; a machine that leaves a rollback game is reported at the same tick by every other one; a
- * machine that falls silent is dropped by every other one at the same tick, and the others play on alike; machines with the engine's adaptive
- * delay policy choose by their rollback target, their opening target and their budget as the policy documents, from the round trip times they
- * measure under jitter, and play the same game.
+ * Tests tick-stamped games over the datagram transport on a simulated network with per-link latency, jitter and loss: delay, rollback and
+ * mixed modes match a reference run, leaves and drops are taken at the same tick, and adaptive delay policies choose by their rules.
  */
 final class RollbackGameTest {
     private static final int FRAME_COUNT = 400;
@@ -63,8 +58,7 @@ final class RollbackGameTest {
     private static final int SILENT_TICK = 180;
 
     /**
-     * The rounds of {@value #ROUND_MILLIS} ms in which a machine of the adaptive policy runs one tick, so that its game runs about at the
-     * network's time.
+     * The rounds of {@value #ROUND_MILLIS} ms in which a machine of the adaptive policy runs one tick.
      */
     private static final int ROUNDS_PER_TICK = 5;
     private static final long FAR_LATENCY_MILLIS = 110L;
@@ -158,7 +152,7 @@ final class RollbackGameTest {
     }
 
     /**
-     * Holds every tick for a while until the machine's policy went over its budget, so that its rollback work certainly exceeds a tight budget.
+     * Holds every tick for at most {@code HEAVY_TICK_NANOS} ns while the machine's policy is within its budget.
      */
     private static final class HeavyTicks implements TickListener {
         private final @NotNull AdaptiveDelayPolicy policy;
@@ -265,6 +259,7 @@ final class RollbackGameTest {
         List<RollbackGameScenario.Machine> machines = this.createMachines(network, delays, modes);
 
         machines.get(1).setLeave(LEAVE_TICK, LEAVE_REASON);
+
         this.run(machines, network);
 
         // The leaver's last input is the one of the tick before the leave plus its delay; the departure takes effect at the tick after it.
@@ -284,6 +279,7 @@ final class RollbackGameTest {
         List<RollbackGameScenario.Machine> machines = this.createMachines(network, delays, modes);
 
         machines.get(1).setSilence(SILENT_TICK);
+
         this.run(machines, network);
 
         List<String> departures = machines.get(0).getDepartures();
@@ -338,6 +334,7 @@ final class RollbackGameTest {
         }
 
         machines.getLast().getSession().setSnapshotInterval(HEAVY_SNAPSHOT_INTERVAL);
+
         RollbackGameScenario.run(machines, FRAME_COUNT, (round, machine) -> round % ROUNDS_PER_TICK == 0, () -> network.advance(ROUND_MILLIS));
 
         byte[] replay = this.scenario.writeReplay(recorders.getFirst());
@@ -445,8 +442,8 @@ final class RollbackGameTest {
     }
 
     /**
-     * Creates a simulated network of tick-stamped transports whose links have mixed one-way latencies, jitter and loss: the latency of each
-     * direction depends on both machines, so that the two directions between two machines may differ.
+     * Creates a simulated network of tick-stamped transports whose links have mixed one-way latencies, jitter and loss; the latency of each
+     * direction depends on both machines, and the two directions between two machines may differ.
      */
     private @NotNull SimulatedLockstepNetwork createNetwork(int count) {
         List<LockstepPeer> peers = new ArrayList<>(count);

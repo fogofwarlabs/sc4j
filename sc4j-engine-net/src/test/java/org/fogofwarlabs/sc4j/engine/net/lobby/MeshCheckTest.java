@@ -10,9 +10,8 @@ import org.junit.jupiter.api.Test;
 import java.util.*;
 
 /**
- * Tests the peers of a mesh check over a network that refuses some connects and closes connections: each peer is connected on its own, a
- * refused peer stays out of the peers and counts as unreachable until the next call connects it, and a named peer whose connection closed is
- * connected again.
+ * Tests that a mesh check connects its peers, reports the reached ones, keeps refused peers out until the next call and completes once every
+ * pair reaches each other.
  */
 final class MeshCheckTest {
     /**
@@ -104,6 +103,7 @@ final class MeshCheckTest {
         MeshCheck<String> mesh = new MeshCheck<>(reachability);
 
         mesh.setPeers(List.of("a", "b"));
+
         reachability.setReachability("a", Reachability.REACHABLE);
         reachability.setReachability("b", Reachability.UNREACHABLE);
 
@@ -122,6 +122,7 @@ final class MeshCheckTest {
         MeshCheck<String> mesh = new MeshCheck<>(reachability);
 
         mesh.setPeers(List.of("a"));
+
         reachability.setReachability("a", Reachability.UNREACHABLE);
         reachability.getRefused().add("a");
 
@@ -133,5 +134,63 @@ final class MeshCheckTest {
 
         Assertions.assertEquals(Set.of(), mesh.getRefusedPeers());
         Assertions.assertFalse(mesh.isUnreachable("a"));
+    }
+
+    @Test
+    void mesh_check_reports_the_reached_peers_and_completes_once_every_pair_reaches_each_other() {
+        Set<String> unreachable = new HashSet<>(Set.of("c"));
+        List<String> connected = new ArrayList<>();
+        PeerReachability<String> reachability = new PeerReachability<>() {
+            @Override
+            public @NotNull Reachability getReachability(@NotNull String peer) {
+                return unreachable.contains(peer) ? Reachability.UNREACHABLE : Reachability.REACHABLE;
+            }
+
+            @Override
+            public boolean isRelayed(@NotNull String peer) {
+                return false;
+            }
+
+            @Override
+            public void connect(@NotNull String peer) {
+                connected.add(peer);
+            }
+
+            @Override
+            public void keep(@NotNull String peer) {
+            }
+
+            @Override
+            public void release(@NotNull String peer) {
+            }
+
+            @Override
+            public void disconnect(@NotNull String peer) {
+                connected.remove(peer);
+            }
+        };
+        MeshCheck<String> member = new MeshCheck<>(reachability);
+        MeshCheck<String> host = new MeshCheck<>(reachability);
+
+        member.setPeers(List.of("b", "c"));
+
+        Assertions.assertEquals(List.of("b", "c"), connected);
+        Assertions.assertEquals(Set.of("b"), member.findReachedPeers());
+        Assertions.assertTrue(member.isUnreachable("c"));
+
+        host.setReport("a", member.findReachedPeers());
+        host.setReport("b", List.of("a", "c"));
+        host.setReport("c", List.of("b"));
+
+        Assertions.assertFalse(host.isComplete(List.of("a", "b", "c")), "a and c do not reach each other");
+        Assertions.assertTrue(host.isComplete(List.of("a", "b")));
+
+        member.setPeers(List.of("b"));
+
+        Assertions.assertEquals(List.of("b"), connected, "a peer no longer named is disconnected");
+
+        member.disconnectPeers();
+
+        Assertions.assertEquals(List.of(), connected);
     }
 }

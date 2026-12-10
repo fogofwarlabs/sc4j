@@ -23,7 +23,7 @@ final class QuickJsWasmScenario implements AutoCloseable {
     static final long DATE_NOW = 1_767_225_600_000L;
 
     /**
-     * The fuel of every machine; a script that runs out of it fails the test instead of running forever.
+     * The fuel of every machine; a script that runs out of it fails the test.
      */
     static final long FUEL = 2_000_000_000L;
 
@@ -54,6 +54,9 @@ final class QuickJsWasmScenario implements AutoCloseable {
 
     private final @NotNull LongSupplier random;
 
+    private long interruptAfter;
+    private long interruptPolls;
+
     private final @NotNull WasmtimeInstance instance;
     private final @NotNull WasmtimeMemory memory;
 
@@ -65,9 +68,6 @@ final class QuickJsWasmScenario implements AutoCloseable {
     private final @NotNull WasmtimeFunction freeString;
     private final @NotNull WasmtimeFunction takeException;
 
-    private long interruptAfter = NO_INTERRUPT;
-    private long interruptPolls;
-
     /**
      * Creates a {@link QuickJsWasmScenario} instance and initializes its runtime.
      *
@@ -78,6 +78,9 @@ final class QuickJsWasmScenario implements AutoCloseable {
      */
     QuickJsWasmScenario(@NotNull WasmtimeModule module, long seed, long memoryLimit, @NotNull LongSupplier random) {
         this.random = random;
+
+        this.interruptAfter = NO_INTERRUPT;
+        this.interruptPolls = 0;
 
         this.instance = new WasmtimeInstance(module, this::resolve, FUEL);
         this.memory   = this.instance.getMemory("memory");
@@ -103,6 +106,7 @@ final class QuickJsWasmScenario implements AutoCloseable {
     @NotNull WasmtimeInstance getInstance() {
         return this.instance;
     }
+
 
     /**
      * Makes the interrupt hook ask to end the running script from the given poll on.
@@ -151,12 +155,6 @@ final class QuickJsWasmScenario implements AutoCloseable {
      */
     byte @NotNull [] copyMemory() {
         return this.memory.getData().toArray(ValueLayout.JAVA_BYTE);
-    }
-
-
-    @Override
-    public void close() {
-        this.instance.close();
     }
 
     private long run(@NotNull String source) {
@@ -238,5 +236,11 @@ final class QuickJsWasmScenario implements AutoCloseable {
                  "wasi_snapshot_preview1.fd_write" -> slots -> slots.set(ValueLayout.JAVA_INT, 0, WASI_ERRNO_BADF);
             default -> null;
         };
+    }
+
+
+    @Override
+    public void close() {
+        this.instance.close();
     }
 }

@@ -90,7 +90,7 @@ final class LobbyCodec<A> {
     }
 
     /**
-     * Tells whether every value of session rules fits two bytes of the room message.
+     * Checks whether every value of session rules fits two bytes of the room message.
      *
      * @param rules the rules
      * @return {@code true} if the rules fit, {@code false} otherwise
@@ -208,8 +208,8 @@ final class LobbyCodec<A> {
     }
 
     /**
-     * Writes a greeting's body: the lobby protocol version (two bytes), the joiner's session identity in its wire form, its name (modified UTF-8)
-     * and the digest of the password it gives (a one-byte length and the bytes).
+     * Writes a greeting's body: the lobby protocol version (two bytes), the joiner's session identity in its wire form, its name (modified
+     * UTF-8) and the digest of the password it gives (a one-byte length and the bytes).
      */
     void writeGreeting(@NotNull SessionIdentity identity, @NotNull String name, byte @NotNull [] passwordDigest, @NotNull DataOutput output) throws IOException {
         output.writeShort(JoinCheck.PROTOCOL_VERSION);

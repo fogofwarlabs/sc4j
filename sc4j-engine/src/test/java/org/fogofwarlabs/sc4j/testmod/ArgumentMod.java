@@ -27,6 +27,7 @@ public final class ArgumentMod implements Mod {
         return this.name;
     }
 
+
     /**
      * Opens and validates what the mod needs, such as external data and its version, and registers what the mod adds to the engine.
      *

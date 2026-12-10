@@ -52,16 +52,19 @@ import java.util.concurrent.locks.LockSupport;
 import java.util.function.BooleanSupplier;
 
 /**
- * Tests the demo's network screens offscreen with two clients in one JVM on 127.0.0.1: the host opens a room, the joiner finds it in the room list
- * through the loopback room discovery and joins it, chooses its faction, both say they are ready and the host starts; both clients play the network
- * game in lockstep, leave it with their replays stored, and the host's replay plays to its end in the replay viewer. When the joiner stalls, the
- * host's waiting dialog names it with the countdown, and its drop button lets the host's game go on alone. Over Beacon.Link with a node on
- * 127.0.0.1, the host opens the Beacon.Link tab and creates a private room with a password at a turn rate (its map becomes a recent map), the
- * joiner's tab lists it as private from the node, a wrong password is refused with its reason and the right one joins; the room names both players
- * with their tags, and both play the started game at the host's turn rate. On a Beacon.Link played by hand, the tab shows the channel's users with
- * their mods and latencies, the chat with slash commands and whispers, the channel list and the friends, the rooms with their states and turn rates
- * through their filter, an away status with its text, and the refusal of a node that holds too many devices of the account, which asks nothing. At
- * every window size and scale the Beacon.Link tab and its create popup show whole, and the popup's buttons follow its last row.
+ * Tests the demo's network screens offscreen with two clients in one JVM on 127.0.0.1: the host opens a room, the joiner finds it in the room
+ * list through the loopback room discovery and joins it, chooses its faction, both say they are ready and the host starts; both clients play
+ * the network game in lockstep, leave it with their replays stored, and the host's replay plays to its end in the replay viewer. When the
+ * joiner stalls, the host's waiting dialog names it with the countdown, and its drop button lets the host's game go on alone.
+ * <p>
+ * Over Beacon.Link with a node on 127.0.0.1, the host opens the Beacon.Link tab and creates a private room with a password at a turn rate (its
+ * map becomes a recent map), the joiner's tab lists it as private from the node, a wrong password is refused with its reason and the right one
+ * joins; the room names both players with their tags, and both play the started game at the host's turn rate.
+ * <p>
+ * On a Beacon.Link played by hand, the tab shows the channel's users with their mods and latencies, the chat with slash commands and whispers,
+ * the channel list and the friends, the rooms with their states and turn rates through their filter, an away status with its text, and the
+ * refusal of a node that holds too many devices of the account, which asks nothing. At every window size and scale the Beacon.Link tab and its
+ * create popup show whole, and the popup's buttons follow its last row.
  */
 final class NetworkSceneTest {
     private static final long UPDATE_MILLISECONDS = 16L;
@@ -252,6 +255,7 @@ final class NetworkSceneTest {
         scenario.press(Key.ENTER);
         tab.requireLayer().setFocused(null);
     }
+
 
     @Test
     void two_clients_meet_in_a_room_play_a_network_game_and_view_its_replay(@TempDir @NotNull Path directory) throws IOException,

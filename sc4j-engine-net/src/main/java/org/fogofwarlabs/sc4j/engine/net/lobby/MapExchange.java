@@ -17,15 +17,14 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 
 /**
- * Exchanges the map of a room between its host and the members that miss it, over the engine's {@link TransferService} on the network's
- * transfer port: the host offers the room's map from the source its maps open ({@link #offer}, {@link LobbyMaps#openMap}), and a member that
- * does not have it downloads it from the host into the receiver its maps create ({@link #request}, {@link LobbyMaps#createReceiver}), with the
- * transfer's flow control, resume and digest check. The receiver sets how large a map the member takes and resumes after the bytes it holds;
- * a received map whose contents have the reference's digest is kept ({@link MapReceiver#keep()}). The receiver of a download that failed or
- * was canceled is closed without keeping, so a receiver that leaves its bytes ({@link FileMapReceiver}) lets a later download resume after
- * them, unless they are known bad: a download whose contents fail the digest, whose map is larger than the receiver takes or whose receiver
- * could not be read or written empties the receiver first ({@link MapReceiver#truncate()}). Neither side holds the map in memory unless its
- * source or receiver does. A map is offered under a key made of its name and digest, so a member finds it without asking.
+ * Exchanges the map of a room between its host and the members that miss it, over a {@link TransferService} on the network's transfer port.
+ * <p>
+ * The host offers the room's map from the source its maps open ({@link #offer}, {@link LobbyMaps#openMap}) under a key made of the map's name
+ * and digest ({@link #createKey}). A member that misses the map downloads it from the host into the receiver its maps create
+ * ({@link #request}, {@link LobbyMaps#createReceiver}), resuming after the bytes the receiver holds. A received map whose contents have the
+ * reference's digest is kept ({@link MapReceiver#keep()}). The receiver of a failed or canceled download is closed without keeping; it is
+ * emptied first ({@link MapReceiver#truncate()}) when the contents fail the digest, the map is larger than the receiver takes or the
+ * receiver could not be read or written.
  * <p>
  * The exchange is not thread-safe; its owner polls it ({@link #poll()}) and closes it.
  *
@@ -63,6 +62,13 @@ public final class MapExchange<A> implements Closeable {
         System.arraycopy(digest, 0, named, name.length, digest.length);
 
         return TransferKey.of(DigestUtils.sha256(named));
+    }
+
+    /**
+     * Checks whether a failure of a download leaves bytes that no later download can resume after.
+     */
+    private static boolean isBadBytesFailure(@Nullable TransferFailure failure) {
+        return failure == TransferFailure.VERIFICATION_FAILED || failure == TransferFailure.TOO_LARGE || failure == TransferFailure.STORAGE_FAILED;
     }
 
 
@@ -151,8 +157,8 @@ public final class MapExchange<A> implements Closeable {
 
 
     /**
-     * Offers a map at the host instead of the map offered before; a map this machine cannot send ({@link LobbyMaps#openMap} gives none) is not
-     * offered, and a member's download of it fails. The source of the map offered before is closed.
+     * Offers a map at the host in place of the map offered before, whose source is closed. A map this machine cannot send
+     * ({@link LobbyMaps#openMap} gives none) is not offered, and a member's download of it fails.
      *
      * @param map the map
      * @throws IOException if the map cannot be opened
@@ -185,7 +191,7 @@ public final class MapExchange<A> implements Closeable {
     }
 
     /**
-     * Makes sure this member has a map: a map it has is present at once, otherwise it downloads the map from the host into a receiver of its
+     * Requests a map for this member: a map it has is present at once, otherwise it downloads the map from the host into a receiver of its
      * maps; a map it cannot create a receiver for is missing. A request of the map asked for last does nothing; another map cancels the
      * running download.
      *
@@ -224,11 +230,10 @@ public final class MapExchange<A> implements Closeable {
     }
 
     /**
-     * Carries out the transfers and keeps a completed map: a map whose contents have the reference's digest and that the receiver keeps is
-     * present, any other end of the download leaves it missing. A download whose announced contents do not have the reference's digest is
-     * canceled at once and its received bytes are dropped, as are the bytes of a download that failed with bad bytes
-     * ({@link TransferFailure#VERIFICATION_FAILED}, {@link TransferFailure#TOO_LARGE}, {@link TransferFailure#STORAGE_FAILED}); the receiver
-     * of any other failed download keeps its bytes.
+     * Carries out the transfers and keeps a completed map. A map whose contents have the reference's digest and that the receiver keeps is
+     * present; any other end of the download leaves it missing. A download whose announced contents do not have the reference's digest is
+     * canceled at once and its received bytes are dropped. The bytes of a download that failed with {@link TransferFailure#VERIFICATION_FAILED},
+     * {@link TransferFailure#TOO_LARGE} or {@link TransferFailure#STORAGE_FAILED} are dropped too; any other failed download keeps them.
      *
      * @throws IOException if the transfer port fails
      */
@@ -267,7 +272,7 @@ public final class MapExchange<A> implements Closeable {
             );
         }
 
-        // A map that cannot be kept stays missing: the member says so and the host cannot start.
+        // A map that cannot be kept stays missing.
         try {
             if (running.getState() == TransferState.COMPLETE && matching) {
                 received.keep();
@@ -280,13 +285,6 @@ public final class MapExchange<A> implements Closeable {
                     received::close
             );
         }
-    }
-
-    /**
-     * Checks whether a failure of a download leaves bytes that no later download can resume after.
-     */
-    private static boolean isBadBytesFailure(@Nullable TransferFailure failure) {
-        return failure == TransferFailure.VERIFICATION_FAILED || failure == TransferFailure.TOO_LARGE || failure == TransferFailure.STORAGE_FAILED;
     }
 
     private void withdrawOffer() {

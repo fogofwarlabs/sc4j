@@ -51,6 +51,7 @@ final class OutgoingTurns {
             return this.resent[participant];
         }
 
+
         /**
          * Notes that the turn went to a participant now; a turn sent before is marked as sent again.
          */
