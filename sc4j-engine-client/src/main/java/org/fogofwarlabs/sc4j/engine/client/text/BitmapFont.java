@@ -21,19 +21,14 @@ import java.util.Comparator;
 import java.util.List;
 
 /**
- * Draws a {@link FontFace} of the resource model: the engine's default {@link Font}.
+ * Draws a {@link FontFace} of the resource model, the engine's default {@link Font}.
  * <p>
- * The glyph image is uploaded once as one atlas texture of the canvas; each glyph draws its rectangle of the atlas tinted by
- * the pen colour. {@link PixelFormat#ALPHA_8} glyph pixels give the coverage; for {@link PixelFormat#INDEXED_8} glyph pixels
- * every shade other than {@code 0} is fully covered, so the text has the pen colour only. The {@link TextColorHook} of the
- * style decides which characters are colour codes. The font's kerning is a fixed number of font units added to the advance of
- * every glyph that has pixels, when the style's kerning is on.
+ * Each face is uploaded as one atlas texture, and each glyph draws its atlas rectangle tinted by the pen colour. {@link PixelFormat#ALPHA_8}
+ * pixels give the coverage; {@link PixelFormat#INDEXED_8} pixels other than {@code 0} are fully covered. The kerning is a number of font units
+ * added to the advance of every glyph with pixels while the style's kerning is on.
  * <p>
- * A font may have detail faces: the same font drawn at a whole multiple of its size (a line height that is that multiple of the font's), for
- * displays whose pixels are smaller than a canvas unit. Measuring always uses the font's own face; drawing picks the smallest detail face whose
- * multiple is at least the pixels per font unit (the canvas's {@link Canvas#getPixelScale} times the style's scale), or the largest one when
- * none is that large, and draws its glyphs at the font's size, so the text keeps its layout and is drawn from texels near one per pixel.
- * A pack names the detail faces of font {@code <key>} {@code <key>-2x}, {@code <key>-3x} and {@code <key>-4x} ({@link #load}, {@link DetailUtils}).
+ * Detail faces are the same font at a whole multiple of its line height. Measuring uses the font's own face. Drawing uses the smallest detail
+ * face whose multiple is at least the canvas's {@link Canvas#getPixelScale} times the style's scale, else the largest one, at the font's size.
  */
 public final class BitmapFont implements Font, AutoCloseable {
     /**
@@ -46,9 +41,9 @@ public final class BitmapFont implements Font, AutoCloseable {
     private static final int ALPHA_SHIFT = 24;
 
     /**
-     * Creates a {@link BitmapFont} instance from a font of a resource provider with the detail faces the provider has for it
-     * ({@code <key>-2x} up to {@code <key>-4x}), without kerning, whose default style has the given colour codes, and uploads the glyph
-     * images to the canvas.
+     * Creates a {@link BitmapFont} instance without kerning from a font of a resource provider and uploads the glyph images to the canvas.
+     * <p>
+     * The detail faces are the provider's fonts {@code <key>-2x} up to {@code <key>-4x} ({@link DetailUtils#createKey}) that exist.
      *
      * @param canvas   the canvas that draws the text, current
      * @param provider the resource provider
@@ -136,7 +131,7 @@ public final class BitmapFont implements Font, AutoCloseable {
      *
      * @param canvas       the canvas that draws the text, current
      * @param face         the font of the resource model
-     * @param details      the detail faces, each a whole multiple of the font (its line height that multiple of the font's)
+     * @param details      the detail faces, each with a line height of a whole multiple of the font's
      * @param kerning      the font units added to the advance of every glyph with pixels when a style's kerning is on, or {@link #NO_KERNING}
      * @param defaultStyle the style of the forms without one
      * @throws IllegalArgumentException if a detail face is not a whole multiple of the font of at least {@code 2}
@@ -343,7 +338,9 @@ public final class BitmapFont implements Font, AutoCloseable {
 
 
     /**
-     * Disposes resources: releases the glyph atlas textures, the detail faces' last first.
+     * Disposes resources.
+     * <p>
+     * Releases the detail atlases from the last to the first, then the font's atlas.
      */
     @Override
     public void close() {

@@ -4,8 +4,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
- * Tests the stepped scroll rate: one step of the table per update by the key or edge speed row, whatever the time and the zoom, starting at
- * the middle row of the table, with rows outside the table read as the nearest row and the acceleration steps of the table.
+ * Tests that the stepped scroll rate reads one table step per update by its speed rows, independent of time and zoom.
  */
 final class SteppedScrollRateTest {
     private static final int SPEED_COUNT = 7;

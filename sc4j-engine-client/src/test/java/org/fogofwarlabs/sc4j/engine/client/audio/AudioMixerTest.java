@@ -10,8 +10,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Tests the engine mixer on a silent device: bus gains, the priority and oldest channel policies with their cues, owned buffers, music
- * channels, streams and closing.
+ * Checks the mixer's bus gains, channel policies, owned buffers, music channels, streams and closing on a silent device.
  */
 final class AudioMixerTest {
     private static final int SAMPLE_RATE = 1000;
@@ -40,7 +39,7 @@ final class AudioMixerTest {
         }
 
         /**
-         * @return the time base of playback in nanoseconds, monotonic: voices finish their buffers on it
+         * @return the monotonic playback time in nanoseconds, on which voices finish their buffers
          */
         @Override
         public long getTime() {
@@ -91,7 +90,7 @@ final class AudioMixerTest {
         }
 
         /**
-         * Closes the device. Buffers and voices that were not released are released with it and must not be used again.
+         * Closes the device and releases the buffers and voices that were not released. They must not be used again.
          */
         @Override
         public void close() {
@@ -136,7 +135,7 @@ final class AudioMixerTest {
         }
 
         /**
-         * Releases the samples. A released buffer must not be used again; a voice must not hold it when it is released. Never throws.
+         * Releases the samples. No voice may hold the buffer when it is released, and a released buffer must not be used again. Never throws.
          */
         @Override
         public void release() {
@@ -324,7 +323,7 @@ final class AudioMixerTest {
     }
 
     /**
-     * A cue that no playing sound of the same name may share a channel time with.
+     * A cue that conflicts with playing cues of the same name.
      */
     private static final class NamedCue implements SoundCue {
         private final @NotNull String name;

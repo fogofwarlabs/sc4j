@@ -13,7 +13,7 @@ public enum TextureFormat {
      */
     RGBA8(4, false),
     /**
-     * One red byte, for example a distance field, an indexed color or a mask.
+     * One red byte.
      */
     R8(1, false),
     /**
@@ -21,7 +21,7 @@ public enum TextureFormat {
      */
     RG8(2, false),
     /**
-     * Red, green, blue and alpha, one 32-bit float each; for {@link TextureBuffer}s of shader data.
+     * Red, green, blue and alpha, one 32-bit float each.
      */
     RGBA32F(16, false),
     /**

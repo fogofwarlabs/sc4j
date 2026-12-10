@@ -1,8 +1,8 @@
 package org.fogofwarlabs.sc4j.engine.client.render;
 
 /**
- * Holds a {@link Canvas} created by a {@link GraphicsDevice} ({@link GraphicsDevice#createCanvas}): it draws the device's textures into the
- * device's render targets and owns device resources of its own until it is closed.
+ * Draws the textures of a {@link GraphicsDevice} into its render targets as a {@link Canvas} ({@link GraphicsDevice#createCanvas}) and owns
+ * device resources until it is closed.
  */
 public interface DeviceCanvas extends Canvas, AutoCloseable {
     /**

@@ -4,8 +4,8 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Names one style of a {@link Theme}: a colour, a size, a font, a box or a {@link WidgetSkin}. A widget class declares the keys it reads as
- * constants, each with the engine's plain default value, so a theme sets only what it changes. Keys compare by identity.
+ * Names a style of a {@link Theme}, such as a colour, a size, a font, a box or a {@link WidgetSkin}, with the value of a theme that sets none.
+ * Keys compare by identity.
  *
  * @param <T> the class of the style value
  */

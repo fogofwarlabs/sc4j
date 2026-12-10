@@ -103,7 +103,7 @@ final class GlTexture implements Texture {
     }
 
     /**
-     * Sets how the texture is sampled from now on, for example a target that is drawn scaled in one frame and pixel-exact in the next.
+     * Sets how the texture is sampled.
      *
      * @param sampling the sampling
      * @throws IllegalStateException if the texture is closed
@@ -156,8 +156,9 @@ final class GlTexture implements Texture {
     }
 
     /**
-     * Replaces rows of an {@link TextureFormat#RGBA8} texture from packed {@code 0xRRGGBBAA} ints of the whole texture, for an image of which
-     * only some rows changed. The rows upload as {@code GL_UNSIGNED_INT_8_8_8_8} without a byte conversion.
+     * Replaces rows of an {@link TextureFormat#RGBA8} texture from packed {@code 0xRRGGBBAA} ints of the whole texture.
+     * <p>
+     * The rows upload as {@code GL_UNSIGNED_INT_8_8_8_8} without a byte conversion.
      *
      * @param top    the first row to replace
      * @param bottom the last row to replace; nothing is replaced when it is above the first

@@ -4,10 +4,11 @@ import org.fogofwarlabs.sc4j.engine.resource.audio.SoundClip;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Plays clips that arrive while it plays, one after the other, at a gain and a stereo position ({@link AudioDevice#createStreamVoice}), for
- * example the audio track of a video. The voice keeps the samples of a queued clip until the clip finished playing.
+ * Plays queued clips one after the other at a gain and a stereo position, such as the audio track of a video. The voice keeps the samples of a
+ * queued clip until the clip finished playing.
  * <p>
- * Every operation except {@link #release()} throws an {@link IllegalStateException} if the device fails.
+ * Created by {@link AudioDevice#createStreamVoice}. Every operation except {@link #release()} throws an {@link IllegalStateException} if the
+ * device fails.
  */
 public interface StreamVoice {
     /**

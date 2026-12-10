@@ -11,9 +11,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
- * Tests the engine camera driver: the default bindings scroll by the arrow keys with any modifier while they are held, a continuous rate scrolls
- * at the frame's update by the time, a game rebinds the scroll keys, and a stepped rate scrolls one table step per interface tick whatever the
- * time.
+ * Tests that the standard camera driver scrolls by held, rebindable scroll keys at continuous and stepped rates.
  */
 final class StandardCameraDriverTest {
     private static final int MAP_SIZE = 4000;

@@ -18,17 +18,15 @@ import org.jetbrains.annotations.Nullable;
 import java.util.List;
 
 /**
- * Reads the combat state of one engine unit through the game's {@link CombatSystem}: the engine default {@link CombatView}. Hit points come from
- * the combat system in its fixed-point unit, the damage layers from the game content's rules, the armour from the unit type table, the weapon
- * damage from the weapon of the first mount the combat system gives; the unit attacks while its order's target unit is one it can attack in range.
+ * Engine default {@link CombatView}, read through the game's {@link CombatSystem}, the content's damage layers and the unit type table.
  */
 final class StandardCombatView implements CombatView {
     /**
-     * Creates the combat facet of a unit: a {@link StandardCombatView} instance over the game's combat system.
+     * Creates a {@link StandardCombatView} instance for a unit.
      *
      * @param game the game of the unit
      * @param unit the unit
-     * @return the created {@link StandardCombatView} instance, or {@code null} for a game without combat system
+     * @return the created {@link StandardCombatView} instance, or {@code null} if the game has no combat system
      */
     static @Nullable CombatView create(@NotNull Game game, @NotNull Unit unit) {
         CombatSystem combat = game.findSystem(CombatSystem.KEY);
@@ -82,7 +80,7 @@ final class StandardCombatView implements CombatView {
     }
 
     /**
-     * Returns the number of damage layers of the unit, for a bar each: the layers of its type in chain order ({@link DamageLayer}).
+     * Returns the number of damage layers of the unit, indexed in the chain order of its type ({@link DamageLayer}).
      *
      * @return the number of damage layers
      */
@@ -92,9 +90,9 @@ final class StandardCombatView implements CombatView {
     }
 
     /**
-     * Returns the name of a damage layer, which its bar shows.
+     * Returns the name of a damage layer.
      *
-     * @param layer the index of the layer, {@code 0} up to the layer count excluded
+     * @param layer the layer index, from {@code 0} to the layer count exclusive
      * @return the name of the layer
      * @throws IndexOutOfBoundsException if the unit has no such layer
      */
@@ -104,9 +102,9 @@ final class StandardCombatView implements CombatView {
     }
 
     /**
-     * Returns the points a damage layer holds now.
+     * Returns the points a damage layer holds.
      *
-     * @param layer the index of the layer, {@code 0} up to the layer count excluded
+     * @param layer the layer index, from {@code 0} to the layer count exclusive
      * @return the points in whole points
      * @throws IndexOutOfBoundsException if the unit has no such layer
      */
@@ -118,7 +116,7 @@ final class StandardCombatView implements CombatView {
     /**
      * Returns the points a damage layer holds when it is full.
      *
-     * @param layer the index of the layer, {@code 0} up to the layer count excluded
+     * @param layer the layer index, from {@code 0} to the layer count exclusive
      * @return the points in whole points, {@code 0} if the unit's type has none of the layer
      * @throws IndexOutOfBoundsException if the unit has no such layer
      */

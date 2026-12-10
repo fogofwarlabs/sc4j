@@ -3,9 +3,8 @@ package org.fogofwarlabs.sc4j.engine.client.audio;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Plays a sound on the highest-numbered free channel; when every channel plays, it replaces the first playing sound of the lowest priority
- * below its own that is preemptible. A playing sound the new cue conflicts with ({@link SoundCue#conflictsWith}) keeps it from playing. Every
- * channel is examined once, in order.
+ * Plays a sound on the highest-numbered free channel. When every channel plays, it replaces the first preemptible sound of the lowest priority
+ * below its own. A sound that conflicts with a playing sound ({@link SoundCue#conflictsWith}) does not play.
  */
 public final class PriorityChannelPolicy implements ChannelPolicy {
     /**
@@ -17,7 +16,7 @@ public final class PriorityChannelPolicy implements ChannelPolicy {
     /**
      * Chooses the channel of a new sound.
      *
-     * @param channels the channels, whose state ({@link SoundChannels#isPlaying}, {@link SoundChannels#getCue}, {@link SoundChannels#getStartSequence}) the policy reads
+     * @param channels the channels to choose from
      * @param cue      the new sound
      * @return the channel index, or {@link #NO_CHANNEL} if the sound does not play
      */

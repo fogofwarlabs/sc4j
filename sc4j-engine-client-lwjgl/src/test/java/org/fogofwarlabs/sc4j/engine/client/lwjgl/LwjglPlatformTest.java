@@ -11,8 +11,7 @@ import org.junit.jupiter.api.Test;
 import java.util.Locale;
 
 /**
- * Tests the parts of the LWJGL platform without a window: the pointer speed and tick clock extras, the given video decoder and the OpenGL
- * context version, with the Windows services where the tests run on Windows and the pointer speed only read, never set.
+ * Tests that the LWJGL platform without a window offers the Windows extras on Windows, the given video decoder and the OpenGL context version.
  */
 final class LwjglPlatformTest {
     /**

@@ -6,8 +6,8 @@ import org.jetbrains.annotations.NotNull;
 import java.util.List;
 
 /**
- * Places the children in a grid of equal cells, row by row in child order: the container's inside less the padding is split into the columns
- * and rows with a gap between cells. Children beyond the cells get no room.
+ * Places the children in a grid of equal cells, row by row in child order, inside the container's padding and with a gap between cells.
+ * Children beyond the last cell get empty bounds.
  */
 public final class GridLayout implements Layout {
     private final int columns;
@@ -82,8 +82,7 @@ public final class GridLayout implements Layout {
     }
 
     /**
-     * Sets the bounds of a widget to one cell of the grid of a container, for a layout that places its children in cells of its choice, with
-     * cells left empty.
+     * Sets the bounds of a widget to one cell of the grid of a container.
      *
      * @param container the container whose inside the grid splits
      * @param child     the widget, a child of the container

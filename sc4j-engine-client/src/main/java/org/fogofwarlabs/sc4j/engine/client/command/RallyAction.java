@@ -11,9 +11,9 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Sets the rally point of the selected producers: a targeted action that submits one {@link SetRallyPointCommandType} command for each selected
- * producer of the local player ({@link #isProducer}) on the target: the target unit for a unit target, else the target's point. The action is
- * refused while no selected producer may have a rally point now ({@link PlayerActions#checkRallyPoint}).
+ * Sets the rally point of the selected producers ({@link #isProducer}) of the local player. The targeted action submits one
+ * {@link SetRallyPointCommandType} command per producer, on the target unit for a unit target, else on the target's point. The action is refused
+ * while no selected producer may have a rally point ({@link PlayerActions#checkRallyPoint}).
  */
 public final class RallyAction implements CommandAction {
     private final @NotNull Game game;
@@ -45,7 +45,7 @@ public final class RallyAction implements CommandAction {
     }
 
     /**
-     * @return {@code true} if the action needs a target the player points at, {@code false} if it runs at once: a rally point needs a target
+     * @return {@code true} if the action needs a target the player points at, {@code false} if it runs at once
      */
     @Override
     public boolean isTargeted() {
@@ -53,7 +53,7 @@ public final class RallyAction implements CommandAction {
     }
 
     /**
-     * Checks whether a unit is a producer, which a rally point serves ({@link ProductionOffers#isProducer}).
+     * Checks whether a unit is a producer ({@link ProductionOffers#isProducer}).
      *
      * @param unit the unit
      * @return {@code true} if the unit trains units, {@code false} otherwise
@@ -64,15 +64,15 @@ public final class RallyAction implements CommandAction {
 
 
     /**
-     * Submits the action's commands. A targeted action is still the waiting action of the issuer's {@link TargetingMode} while it is
-     * issued; it may refuse the target (for example a place a building cannot stand on), and then it keeps waiting for another.
+     * Submits the action's commands. A targeted action stays the pending action of the issuer's {@link TargetingMode} while it is issued; if it
+     * refuses the target, it keeps waiting for another.
      * <p>
-     * Sets the rally point of every selected producer of the local player that may have one now, on the target unit or the target's point.
+     * Sets the rally point of every selected producer of the local player that may have one, on the target unit or the target's point.
      *
-     * @param issuer the issuer: the local player, the selection and the command sink
+     * @param issuer the issuer with the local player, the selection and the command sink
      * @param target the target the player pointed at, or {@code null} for an action without a target
-     * @param queued whether the commands queue after the units' current orders (Shift held)
-     * @return {@code true} if a rally point was set, {@code false} without target or without such a producer
+     * @param queued whether the commands queue after the units' current orders
+     * @return {@code true} if a rally point was set, {@code false} if there is no target or no such producer
      */
     @Override
     public boolean issue(@NotNull CommandIssuer issuer, @Nullable CommandTarget target, boolean queued) {
@@ -103,12 +103,13 @@ public final class RallyAction implements CommandAction {
     }
 
     /**
-     * Finds why the action cannot run now for the issuer's player and selection: the verdict of the game's rules.
+     * Finds why the action cannot run for the issuer's player and selection.
      * <p>
-     * The verdict of the first selected producer of the player while none may have a rally point now.
+     * Returns the verdict of the first selected unit of the player that may have a rally point later, else that of the first selected unit of
+     * the player; a unit that is not a producer gets {@link ActionVerdict#UNSUPPORTED}.
      *
-     * @param issuer the issuer: the local player and the selection
-     * @return the refused verdict, or {@code null} if the action may run or no producer is selected
+     * @param issuer the issuer with the local player and the selection
+     * @return the refused verdict, or {@code null} if the action may run or the player has no selected unit
      */
     @Override
     public @Nullable ActionVerdict findRefusal(@NotNull CommandIssuer issuer) {
@@ -116,12 +117,11 @@ public final class RallyAction implements CommandAction {
     }
 
     /**
-     * Checks whether the game's rules let a player set the rally point of a unit now: {@link ActionVerdict#UNSUPPORTED} for a unit that is not a
-     * producer.
+     * Checks whether the game's rules let a player set the rally point of a unit.
      *
      * @param player the player
      * @param unit   the unit
-     * @return the verdict
+     * @return the verdict, {@link ActionVerdict#UNSUPPORTED} for a unit that is not a producer
      */
     private @NotNull ActionVerdict checkRallyPoint(@NotNull Player player, @NotNull Unit unit) {
         return this.isProducer(unit) ? this.actions.checkRallyPoint(this.commandRequest.getPreview(player), unit) : ActionVerdict.UNSUPPORTED;

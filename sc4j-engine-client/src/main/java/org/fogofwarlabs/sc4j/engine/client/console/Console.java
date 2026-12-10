@@ -14,15 +14,13 @@ import java.util.List;
 import java.util.function.Consumer;
 
 /**
- * Shows the engine default console of a client: a line the player types into and the latest message lines. While the console is open it takes typed
- * characters, the composed text of the input method (its composition shows after the line until it is committed), Backspace, Enter (submits the line
- * and closes) and Escape (drops the line and closes); a submitted command line ({@link ConsoleCommandRegistry#isCommand}) runs in the registry and
- * its paged reply joins the message lines, any other line goes to the chat handler.
+ * Shows the engine default console of a client: a line the player types into and the latest message lines. A submitted command line
+ * ({@link ConsoleCommandRegistry#isCommand}) runs in the registry and its paged reply joins the message lines; any other line goes to the chat
+ * handler.
  * <p>
- * With line times set ({@link #setLineTimes}) a message line shows fully for its shown time after it was added, then fades out over its fade
- * time and is no longer drawn (it stays in {@link #getLines}); the time passes with {@link #update}. While the console is open every kept line
- * shows fully. Without line times the lines never fade. Each drawn line stands on a translucent dark backing as wide as its text, which fades
- * with it, so it reads over bright ground.
+ * With line times ({@link #setLineTimes}) a message line shows fully for its shown time, then fades out over its fade time and is no longer
+ * drawn; it stays in {@link #getLines}. {@link #update} passes the time. While the console is open every kept line shows fully. Each drawn
+ * line stands on a translucent dark backing as wide as its text.
  */
 public final class Console {
     /**
@@ -35,9 +33,14 @@ public final class Console {
     private static final int BACKING_ALPHA = 0x90;
     private static final float BACKING_PADDING = 3;
     /**
-     * The largest age of a message line in milliseconds, so that adding the time of an update never overflows.
+     * The largest age of a message line in milliseconds, kept below overflow.
      */
     private static final long MAXIMUM_LINE_AGE = Long.MAX_VALUE / 2;
+
+    private static void drawBacking(@NotNull Canvas canvas, @NotNull Font font, @NotNull String line, float left, float top, int alpha) {
+        canvas.fillRectangle(left - BACKING_PADDING, top, font.measure(line) + 2 * BACKING_PADDING, font.getLineHeight(), BACKING_COLOR | alpha);
+    }
+
 
     private final @NotNull ConsoleCommandRegistry registry;
     private final @NotNull Consumer<@NotNull String> chat;
@@ -174,7 +177,7 @@ public final class Console {
     /**
      * Lets time pass for the message lines' fading.
      *
-     * @param milliseconds the time since the last update
+     * @param milliseconds the time since the last update in milliseconds
      */
     public void update(long milliseconds) {
         for (int index = 0; index < this.lines.size(); index++) {
@@ -183,8 +186,8 @@ public final class Console {
     }
 
     /**
-     * Submits a line: a command line runs ({@link ConsoleCommandRegistry#runPaged}) and its reply joins the message lines, any other line goes to
-     * the chat handler.
+     * Submits a line: a command line runs ({@link ConsoleCommandRegistry#runPaged}) and its reply joins the message lines; any other line goes
+     * to the chat handler.
      *
      * @param line the line
      */
@@ -201,8 +204,8 @@ public final class Console {
     }
 
     /**
-     * Handles an input event while the console is open: a typed character or committed composed text joins the line, a changed composition shows
-     * after it, Backspace removes the last character, Enter submits a line that is not blank and closes, Escape closes.
+     * Handles an input event while the console is open: typed characters and committed composed text join the line, a changed composition
+     * shows after it, Backspace removes the last character, Enter submits a non-blank line and closes, Escape closes.
      *
      * @param event the event
      * @return {@code true} if the console is open and used the event, {@code false} otherwise
@@ -270,7 +273,7 @@ public final class Console {
 
     /**
      * Draws the message lines that still show from the top, fading ones in less alpha, then the prompt and the typed line below them while
-     * the console is open; each line on its backing.
+     * the console is open, each line on its backing.
      *
      * @param canvas the canvas, between its {@link Canvas#begin} and {@link Canvas#end}
      * @param font   the font
@@ -300,13 +303,13 @@ public final class Console {
         }
     }
 
-    private static void drawBacking(@NotNull Canvas canvas, @NotNull Font font, @NotNull String line, float left, float top, int alpha) {
-        canvas.fillRectangle(left - BACKING_PADDING, top, font.measure(line) + 2 * BACKING_PADDING, font.getLineHeight(), BACKING_COLOR | alpha);
-    }
-
     /**
      * Finds the alpha of a line of an age: the full alpha while the console is open, without line times or within the shown time, then
      * falling to {@code 0} over the fade time.
+     *
+     * @param age       the age of the line in milliseconds
+     * @param fullAlpha the alpha of a fully shown line
+     * @return the alpha of the line
      */
     private int findAlpha(long age, int fullAlpha) {
         if (this.open || this.shownMilliseconds == 0 || age < this.shownMilliseconds) {

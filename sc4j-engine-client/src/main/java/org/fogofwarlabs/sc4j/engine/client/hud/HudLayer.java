@@ -10,18 +10,13 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Holds the HUD of a game screen as one {@link UiLayer} with one part per role ({@link HudPart}), whose widgets it draws and routes in this order:
- * the console plate, the {@link ResourceDisplay}, the {@link MinimapDisplay}, the {@link SelectionDisplay}, a queue region that hosts the
- * {@link ReplayControls}, else the {@link QueueDisplay}, the {@link CommandDisplay} and the {@link MessageDisplay}. A role may stay empty. The engine
- * widgets are the default parts ({@link ConsolePlate}, {@link ResourceBar}, {@link Minimap}, {@link SelectionPanel}, {@link ProductionQueuePanel},
- * {@link ReplayPanel}, {@link CommandCard}, {@link MessagePanel}); a game fills a role with a part of its own ({@link #setMinimapDisplay} and the
- * other setters) or extends this class for a HUD of its own. A {@link HudLayout} places whatever fills the roles ({@link #layOut}), by default the
- * {@link StandardHudLayout}, and sets the edges of the screen the HUD covers for the world, its view insets ({@link #setViewInsets}; none by
- * default). The parts' looks come from the layer's theme, the engine parts' texts from the layer's {@link HudTexts} of the run's locale
- * ({@link #getTexts}).
+ * Holds the HUD of a game screen as one {@link UiLayer} with one {@link HudPart} per role, drawn and routed in this order: the console plate,
+ * the {@link ResourceDisplay}, the {@link MinimapDisplay}, the {@link SelectionDisplay}, a queue region that hosts the {@link ReplayControls} or
+ * else the {@link QueueDisplay}, the {@link CommandDisplay} and the {@link MessageDisplay}. A role may stay empty. A {@link HudLayout} places the
+ * parts and sets the view insets ({@link #layOut}); the default is the {@link StandardHudLayout}.
  * <p>
  * The HUD owns its parts: a part a setter replaces leaves the layer and is closed, and {@link #close} cancels the press a part holds and closes
- * every part it holds.
+ * every part.
  */
 public class HudLayer extends UiLayer {
     /**
@@ -104,7 +99,7 @@ public class HudLayer extends UiLayer {
     }
 
     /**
-     * @return the engine texts of the run's locale, for example for a part the game adds
+     * @return the engine texts of the run's locale
      */
     public final @NotNull HudTexts getTexts() {
         return this.texts;
@@ -201,9 +196,8 @@ public class HudLayer extends UiLayer {
     }
 
     /**
-     * Sets the production queue display, hosted in the queue region while the HUD has no replay controls; the layout gives the region its room
-     * while the display's widget is visible ({@link Widget#isVisible}), as wide as the theme's {@link HudStyles#QUEUE_PANEL_WIDTH} at most. The
-     * replaced display leaves the HUD and is closed.
+     * Sets the production queue display, hosted in the queue region while the HUD has no replay controls; the layout gives the region room while
+     * the display's widget is visible. The replaced display leaves the HUD and is closed.
      *
      * @param queueDisplay the display, or {@code null} for none
      */
@@ -315,14 +309,14 @@ public class HudLayer extends UiLayer {
     }
 
     /**
-     * @return {@code true} if the command display takes room (a session with a local player), {@code false} otherwise (a replay or an observer)
+     * @return {@code true} if the command display takes room, {@code false} otherwise
      */
     public final boolean isCommanding() {
         return this.commanding;
     }
 
     /**
-     * Sets whether the command display takes room: a session without local player issues nothing.
+     * Sets whether the command display takes room; a session without local player sets {@code false}.
      *
      * @param commanding whether the command display takes room
      */
@@ -359,9 +353,8 @@ public class HudLayer extends UiLayer {
     }
 
     /**
-     * Sets the edges of the screen the HUD covers for the world: the layout calls it; the game screen gives them the camera as its view insets
-     * ({@link org.fogofwarlabs.sc4j.engine.client.camera.Camera#setViewInsets}), and the minimap outlines the camera's free part. Until a
-     * layout sets them the HUD covers nothing, so the world has the whole screen.
+     * Sets the edges of the screen the HUD covers for the world, the camera's view insets
+     * ({@link org.fogofwarlabs.sc4j.engine.client.camera.Camera#setViewInsets}). Until a layout sets them the HUD covers nothing.
      *
      * @param left   the covered logical columns at the left edge
      * @param top    the covered logical rows at the top edge
@@ -382,9 +375,8 @@ public class HudLayer extends UiLayer {
 
 
     /**
-     * Lays the HUD out on a screen: makes the layer as large as the screen, clears the view insets (the whole screen free for the world) and lets
-     * the layout place the parts and set the edges it covers ({@link #setViewInsets}). An override that does not set the insets keeps those it
-     * set last, none by default.
+     * Lays the HUD out on a screen: makes the layer as large as the screen, clears the view insets and lets the layout place the parts and set
+     * the insets ({@link #setViewInsets}). An override that does not set the insets keeps the last ones set, none by default.
      *
      * @param width  the logical width of the screen
      * @param height the logical height of the screen
@@ -396,7 +388,11 @@ public class HudLayer extends UiLayer {
     }
 
     /**
-     * Puts a part's widget in the place of the replaced part's: after the widgets of the parts of earlier roles, then closes the replaced part.
+     * Puts a part's widget in the place of the replaced part's, after the widgets of earlier roles, and closes the replaced part.
+     *
+     * @param previous the replaced part, or {@code null} for none
+     * @param part     the new part, or {@code null} for none
+     * @param order    the drawing order of the role
      */
     private void replacePart(@Nullable HudPart previous, @Nullable HudPart part, int order) {
         if (previous == part) {
@@ -416,6 +412,9 @@ public class HudLayer extends UiLayer {
 
     /**
      * Finds the drawing position of the widget of a role: right after the widget of the nearest earlier role the HUD holds, else the bottom.
+     *
+     * @param order the drawing order of the role
+     * @return the child index
      */
     private int findPartIndex(int order) {
         int index = 0;

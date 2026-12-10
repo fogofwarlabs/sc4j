@@ -4,7 +4,7 @@ import org.jetbrains.annotations.NotNull;
 
 /**
  * Describes a sound for the channel rules of {@link SoundChannels}: its priority, whether a sound of higher priority may replace it, and which
- * playing sounds keep it from starting. A mod implements its own rules (for example one voice line per unit type) in its cues.
+ * playing sounds keep it from starting. Mods implement their own rules in their cues.
  */
 public interface SoundCue {
     /**

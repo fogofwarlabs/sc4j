@@ -10,12 +10,9 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * Holds the items of a list, the selected item and the first shown row, and moves them as a list control does: a selected row is
- * scrolled into view, the navigation keys move the selection and the wheel scrolls or moves it. A list control draws the rows in its
- * own look; the model holds no look.
+ * Holds the items of a list, the selected item and the first shown row.
  * <p>
- * The number of shown rows is the caller's: it depends on the look (row height, scroll bar), so the methods that scroll take it.
- * The first shown row stays between {@code 0} and the item count less the shown rows.
+ * Methods that scroll take the number of shown rows. The first shown row stays between {@code 0} and the item count less the shown rows.
  *
  * @param <T> the type of the items
  */
@@ -86,9 +83,9 @@ public final class ListModel<T> {
     }
 
     /**
-     * Inserts an item; the selection stays on its item.
+     * Inserts an item and keeps the selection on its item.
      *
-     * @param index the index of the new item
+     * @param index the index of the inserted item
      * @param item  the item
      * @throws IndexOutOfBoundsException if the index is outside {@code 0} to the item count
      */
@@ -101,8 +98,8 @@ public final class ListModel<T> {
     }
 
     /**
-     * Removes an item; the selection stays on its item. A removed selected item passes the selection to the next item (the new last item when
-     * it was the last), and an empty list has none. The first shown row stays.
+     * Removes an item and keeps the selection on its item. Removing the selected item selects the next item, or the last item if none follows;
+     * an empty list has no selection. The first shown row stays.
      *
      * @param index the item index
      * @throws IndexOutOfBoundsException if the index is not an item's
@@ -135,9 +132,9 @@ public final class ListModel<T> {
 
 
     /**
-     * Selects an item and scrolls it into view: above the shown rows it becomes the first row, below them the last.
+     * Selects an item and scrolls it into view as the first or the last shown row.
      *
-     * @param index the item index; an index that is not an item's clears the selection
+     * @param index the item index, or any other value to clear the selection
      * @param rows  the number of shown rows
      */
     public void select(int index, int rows) {
@@ -168,7 +165,7 @@ public final class ListModel<T> {
      * @param offset    the pointer's offset below the top of the first shown row
      * @param rowHeight the height of a row
      * @param rows      the number of shown rows
-     * @return {@code true} if a row holds the offset and is now selected, {@code false} otherwise
+     * @return {@code true} if a row holds the offset and is selected, {@code false} otherwise
      */
     public boolean selectAt(float offset, float rowHeight, int rows) {
         int index = this.firstRow + (int) (offset / rowHeight);
@@ -183,7 +180,7 @@ public final class ListModel<T> {
     }
 
     /**
-     * Moves the selection by one item and keeps it in view; without a selection the first item is selected.
+     * Moves the selection by one item and keeps it in view, or selects the first item if none is selected.
      *
      * @param down {@code true} for the next item, {@code false} for the previous one
      * @param rows the number of shown rows
@@ -262,8 +259,7 @@ public final class ListModel<T> {
     }
 
     /**
-     * Turns the wheel one notch: a list with a scroll bar scrolls one row; one without moves the selection by the shown rows less one,
-     * as Page Up and Page Down do, and does nothing without a selection.
+     * Handles one wheel notch. A list with a scroll bar scrolls one row; a list without one moves a selection as Page Up and Page Down do.
      *
      * @param down       {@code true} for a notch toward the user
      * @param rows       the number of shown rows

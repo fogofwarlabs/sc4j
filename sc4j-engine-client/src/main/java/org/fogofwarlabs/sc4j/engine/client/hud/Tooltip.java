@@ -10,11 +10,10 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * Holds the lines of a HUD tooltip and draws them in the theme's tooltip box ({@link HudStyles#TOOLTIP}, padded by
- * {@link HudStyles#TOOLTIP_PADDING}) over a HUD rectangle, for example the hovered command button: the box stands {@value #GAP} logical units
- * above the rectangle's top, its left side at the rectangle's left side, moved left as far as it needs to stay on the canvas. The HUD widgets
- * share it: a widget fills the lines of what the pointer hovers and draws the tooltip after its own drawing. A line keeps the text it is given
- * until the tooltip is cleared, so a reused text buffer must not change before the drawing.
+ * Holds the lines of a HUD tooltip and draws them in the theme's {@link HudStyles#TOOLTIP} box, padded by {@link HudStyles#TOOLTIP_PADDING},
+ * {@value #GAP} logical units above a HUD rectangle. The box's left side stands at the rectangle's left side, moved left as far as it needs to
+ * stay on the canvas. A line keeps the text it is given until the tooltip is cleared, so a reused text buffer must not change before the
+ * drawing.
  */
 public final class Tooltip {
     /**

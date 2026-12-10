@@ -21,9 +21,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Tests the GLFW host on a hidden window: window creation, the frame loop with its frame results, pacing and the close request, the vertical
- * sync of a window whose context is not current, the window's input and cursor surface, the window services and a shared context on a loader
- * thread.
+ * Tests that the GLFW host runs the frame loop on a hidden window and serves its vertical sync, input, cursor, window services and shared
+ * contexts.
  */
 final class GlfwClientHostTest {
     private static final @NotNull String RENDER_SMOKE_PROPERTY = "sc4j.render.smoke";
@@ -70,7 +69,7 @@ final class GlfwClientHostTest {
         /**
          * Runs one frame: input, simulation, drawing and presenting.
          *
-         * @return what the frame did
+         * @return the outcome of the frame
          */
         @Override
         public @NotNull FrameResult runFrame() {
@@ -91,9 +90,9 @@ final class GlfwClientHostTest {
         }
 
         /**
-         * Returns the frame rate limit of the frame just run. It is read after {@link #runFrame} returned a presented frame.
+         * Returns the frame rate limit of the frame just run; the host reads it after a presented frame.
          *
-         * @return the frames per second the host paces to
+         * @return the frames per second the host paces to, or {@code 0} to present without waiting
          */
         @Override
         public int getFrameRateLimit() {

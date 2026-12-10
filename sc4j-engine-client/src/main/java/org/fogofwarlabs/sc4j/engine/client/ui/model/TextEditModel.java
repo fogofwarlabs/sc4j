@@ -10,17 +10,14 @@ import java.util.Deque;
 import java.util.function.Predicate;
 
 /**
- * Edits one line of text: typing, the editing keys ({@link TextEditKey}), a selection that Shift with the caret keys and the pointer extend
- * ({@link #press(TextEditKey, boolean)}, {@link #moveCaret}, {@link #selectWord}), the clipboard operations and a bounded undo/redo history
- * ({@link TextEditOperation}), a length limit, refused characters and an owner's acceptance test. A dialog control draws the text, the
- * selection and the caret in its own look and maps the pointer to an index ({@link TextBoundaryUtils#findIndexAt}); the model holds no look.
+ * Edits one line of text: typing, the editing keys ({@link TextEditKey}), a selection, the clipboard operations and a bounded undo and redo
+ * history ({@link TextEditOperation}), a length limit, refused characters and an acceptance test.
  * <p>
- * The model works in Unicode code points: the caret and the selection ends are UTF-16 indexes of {@link #getText()} that never split a
- * surrogate pair, Backspace, Delete, Left and Right step over a whole code point, and the length limit counts code points. Typed characters
- * that follow each other form one undo step.
+ * The caret and the selection ends are UTF-16 indexes of {@link #getText()} that never split a surrogate pair. The editing keys step over whole
+ * code points and the length limit counts code points. Consecutive typed characters form one undo step.
  * <p>
- * The composition of an input method ({@link #compose}) shows at the caret in place of the selection and is not part of the text until it is
- * committed ({@link #commitComposition}); it is taken under the rules of typing, and any other edit or caret move forgets it.
+ * An input method composition ({@link #compose}) shows at the caret in place of the selection and joins the text only when committed
+ * ({@link #commitComposition}). It follows the rules of typing, and any other edit or caret move drops it.
  */
 public final class TextEditModel {
     /**
@@ -68,7 +65,7 @@ public final class TextEditModel {
     private final @NotNull Deque<@NotNull Snapshot> undoSteps;
     private final @NotNull Deque<@NotNull Snapshot> redoSteps;
     /**
-     * Whether the last change typed a character (following characters join its undo step).
+     * Whether the last change typed a character, whose undo step the next typed character joins.
      */
     private boolean typing;
 
@@ -137,29 +134,29 @@ public final class TextEditModel {
     }
 
     /**
-     * @return the first selected UTF-16 index; equal to {@link #getSelectionEnd} without a selection
+     * @return the first selected UTF-16 index, equal to {@link #getSelectionEnd} without a selection
      */
     public int getSelectionStart() {
         return this.anchor == NO_SELECTION ? this.caret : Math.min(this.anchor, this.caret);
     }
 
     /**
-     * @return the UTF-16 index after the selection; equal to {@link #getSelectionStart} without a selection
+     * @return the UTF-16 index after the selection, equal to {@link #getSelectionStart} without a selection
      */
     public int getSelectionEnd() {
         return this.anchor == NO_SELECTION ? this.caret : Math.max(this.anchor, this.caret);
     }
 
     /**
-     * @return the composition the input method shows at the caret, not part of the text, or {@code null} without one
+     * @return the input method composition shown at the caret, not part of the text, or {@code null} if none
      */
     public @Nullable TextComposition getComposition() {
         return this.composition;
     }
 
     /**
-     * Sets the owner's test of the whole text a change would leave; a change it refuses does not happen (typing refuses the character, pasting
-     * stops at it).
+     * Sets the test of the whole text a change would leave. A refused change does not happen: typing refuses the character, pasting stops at
+     * it.
      *
      * @param acceptance the test, or {@code null} for none
      */
@@ -169,8 +166,8 @@ public final class TextEditModel {
 
 
     /**
-     * Types a character: it replaces the selection, or inserts at the caret. A control character, a refused character, a character beyond the
-     * length limit and a change the acceptance test refuses leave the text as it is.
+     * Types a character in place of the selection or at the caret. A control character, a refused character, a character beyond the length
+     * limit or a change the acceptance test refuses leaves the text unchanged.
      *
      * @param codePoint the character
      * @return {@code true} if the text changed, {@code false} otherwise
@@ -217,12 +214,11 @@ public final class TextEditModel {
     }
 
     /**
-     * Applies an editing key; Backspace and Delete remove the selection when there is one, Left and Right end it at its start or end. While
-     * extending (Shift held), Left, Right, Home and End move the caret and keep the selection's other end, so the selection grows or shrinks
-     * from where it started; Backspace and Delete ignore it.
+     * Applies an editing key. Backspace and Delete remove a selection; Left and Right collapse it to its start or end. While extending, Left,
+     * Right, Home and End move the caret and keep the other end of the selection; Backspace and Delete ignore {@code extend}.
      *
      * @param key    the key
-     * @param extend whether the caret keys extend the selection
+     * @param extend {@code true} if the caret keys extend the selection
      * @return {@code true} if the text changed, {@code false} otherwise
      */
     public boolean press(@NotNull TextEditKey key, boolean extend) {
@@ -293,11 +289,11 @@ public final class TextEditModel {
     }
 
     /**
-     * Moves the caret to an index, as a pointer press or drag does; an index inside a surrogate pair moves before the pair. Extending keeps
-     * the selection's other end (the caret before the move without a selection), otherwise the selection ends.
+     * Moves the caret to an index; an index inside a surrogate pair moves before the pair. Extending keeps the other end of the selection, or
+     * the previous caret without a selection; otherwise the selection ends.
      *
      * @param index  the UTF-16 index, clamped to the text
-     * @param extend whether the move extends the selection
+     * @param extend {@code true} if the move extends the selection
      */
     public void moveCaret(int index, boolean extend) {
         this.composition = null;
@@ -316,7 +312,7 @@ public final class TextEditModel {
     }
 
     /**
-     * Selects the word around an index ({@link TextBoundaryUtils#findWordStart}), as a double press does; the caret goes to the word's end.
+     * Selects the word around an index ({@link TextBoundaryUtils#findWordStart}) and moves the caret to the word's end.
      *
      * @param index the UTF-16 index, clamped to the text
      */
@@ -337,9 +333,8 @@ public final class TextEditModel {
      * <ul>
      * <li>{@link TextEditOperation#SELECT_ALL}: the whole text is selected, the caret at its end.</li>
      * <li>{@link TextEditOperation#COPY} and {@link TextEditOperation#CUT}: the selection goes to the clipboard; a cut removes it.</li>
-     * <li>{@link TextEditOperation#PASTE}: the clipboard text replaces the selection, character by character under the rules of typing;
-     * refused characters (line breaks and other control characters, the refused set) are skipped, and the paste stops at the length limit or
-     * where the acceptance test refuses.</li>
+     * <li>{@link TextEditOperation#PASTE}: the clipboard text replaces the selection character by character under the rules of typing;
+     * control and refused characters are skipped, and the paste stops at the length limit or where the acceptance test refuses.</li>
      * <li>{@link TextEditOperation#UNDO} and {@link TextEditOperation#REDO}: the text and the caret go back to the state before the last change,
      * or forward again; consecutive typed characters are one step.</li>
      * </ul>
@@ -395,10 +390,9 @@ public final class TextEditModel {
     }
 
     /**
-     * Shows a composition of the input method at the caret in place of the previous one; an empty text ends it. A composition is taken under
-     * the rules of typing: one with a control character or a refused character, one beyond the length limit and one the acceptance test
-     * refuses in place of the selection is not shown, and the previous one is forgotten. The first composition shown over a selection removes
-     * the selection, as one undo step.
+     * Shows an input method composition at the caret in place of the previous one; an empty text ends it. A composition with a control or
+     * refused character, beyond the length limit or refused by the acceptance test in place of the selection is not shown, and the previous one
+     * is dropped. The first composition over a selection removes the selection as one undo step.
      *
      * @param composition the composition
      * @return {@code true} if the composition is shown or ended, {@code false} if it is refused
@@ -433,8 +427,8 @@ public final class TextEditModel {
     }
 
     /**
-     * Ends the composition with its final text, which replaces the selection as a paste does ({@link TextEditOperation#PASTE}): character by
-     * character under the rules of typing, as one undo step.
+     * Ends the composition with its final text, which replaces the selection as a paste does ({@link TextEditOperation#PASTE}), as one undo
+     * step.
      *
      * @param text the final text, possibly empty
      * @return {@code true} if the text changed, {@code false} otherwise
@@ -446,7 +440,7 @@ public final class TextEditModel {
     }
 
     /**
-     * Forgets the composition without text.
+     * Drops the composition without text.
      *
      * @return {@code true} if a composition was shown, {@code false} otherwise
      */
@@ -459,8 +453,13 @@ public final class TextEditModel {
     }
 
     /**
-     * Tests an insertion in place of a range under the rules of typing: no control or refused character, the length limit and the acceptance
-     * test.
+     * Checks whether an insertion in place of a range follows the rules of typing: no control or refused character, the length limit and the
+     * acceptance test.
+     *
+     * @param inserted the inserted text
+     * @param start    the range start
+     * @param end      the range end
+     * @return {@code true} if the insertion is accepted, {@code false} otherwise
      */
     private boolean accepts(@NotNull String inserted, int start, int end) {
         int insertedLength = inserted.codePointCount(0, inserted.length());
@@ -533,7 +532,7 @@ public final class TextEditModel {
     }
 
     /**
-     * Keeps the state before a change as an undo step; a new change drops the redo steps.
+     * Keeps the state before a change as an undo step and drops the redo steps.
      */
     private void rememberStep() {
         this.pushStep(this.undoSteps, new Snapshot(this.text.toString(), this.caret));

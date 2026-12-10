@@ -3,8 +3,8 @@ package org.fogofwarlabs.sc4j.engine.client.camera;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * A camera of the camera scroll and jump tests: whole pixels from {@code 0} to a largest position, a fixed shown area and no zoom, as a game
- * with its own camera supplies its {@link CameraControl}. It moves to every position it is given; the scrolls keep it inside the range.
+ * Moves a test {@link CameraControl} in whole pixels from {@code 0} to a largest position, with a fixed shown area and zoom {@code 1}. It takes
+ * every position it is given.
  */
 public final class WholePixelCameraFixture implements CameraControl {
     private final int maximumX;
@@ -118,7 +118,7 @@ public final class WholePixelCameraFixture implements CameraControl {
 
 
     /**
-     * Moves the camera to a position of the top-left corner; this camera takes every position, the scrolls keep it inside the range.
+     * Moves the top-left corner of the camera to a position without clamping.
      *
      * @param x the projected x shown at the left edge
      * @param y the projected y shown at the top edge

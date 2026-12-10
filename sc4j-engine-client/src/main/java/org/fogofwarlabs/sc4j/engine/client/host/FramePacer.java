@@ -5,11 +5,8 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import java.util.concurrent.locks.LockSupport;
 
 /**
- * Paces presented frames to a frame rate limit with a running deadline: each frame's deadline is one period after the
- * previous one, so short frames do not drift; a frame that is late by more than a period starts a new deadline at once
- * instead of catching up. The wait parks the thread while the deadline is far and spins for the last part.
- * <p>
- * Only presentation is paced; a client's simulation advances on its own clock.
+ * Paces presented frames to a frame rate limit with a running deadline one period after the previous one.
+ * A frame late by more than a period starts a new deadline instead of catching up. The wait parks the thread, then spins for the last part.
  */
 public final class FramePacer {
     /**
@@ -21,14 +18,14 @@ public final class FramePacer {
      */
     private static final int PARK_THRESHOLD_NANOSECONDS = 1_500_000;
     /**
-     * The part of a parked wait left to the final spin, so a late wake-up does not miss the deadline.
+     * The part of a parked wait left to the final spin.
      */
     private static final int SPIN_ALLOWANCE_NANOSECONDS = 1_000_000;
 
     private long nextDeadline;
 
     /**
-     * Creates a {@link FramePacer} instance without a deadline: the first paced frame starts one.
+     * Creates a {@link FramePacer} instance; the first paced frame starts the deadline.
      */
     public FramePacer() {
         this.nextDeadline = 0;

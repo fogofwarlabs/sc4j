@@ -4,17 +4,14 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Draws a renderer's own geometry with its own shaders into a {@link RenderTarget}, from {@link GraphicsDevice#beginPass} to {@link #end}: the
- * render primitive below the {@link Canvas} for world renderers, lighting and effects.
+ * Draws a renderer's own geometry with its own shaders into a {@link RenderTarget}, from {@link GraphicsDevice#beginPass} to {@link #end}.
  * <p>
  * A pass starts with the viewport over the whole target, no scissor, {@link BlendMode#REPLACE}, every channel of every color target written,
  * no program and no texture. State set on a pass stays until it is set again or the pass ends; the program, its uniforms and the textures apply
- * at each {@link #draw}. One pass or one canvas drawing runs at a time on a device (the class description of {@link GraphicsDevice} says why);
- * the device may hand out the same pass object every time.
+ * at each {@link #draw}. One pass or one canvas drawing runs at a time on a device; the device may return the same pass object every time.
  * <p>
- * A pass may stay open across a renderer's flushes: writing vertex buffers and textures, creating resources, changing the color targets of the
- * pass's own target ({@link RenderTarget#setColorTarget}) and reading targets do not end it, so a renderer sets its state once and only
- * draws per flush.
+ * Writing vertex buffers and textures, creating resources, changing the color targets of the pass's own target
+ * ({@link RenderTarget#setColorTarget}) and reading targets do not end a pass.
  */
 public interface RenderPass {
     /**
@@ -107,8 +104,7 @@ public interface RenderPass {
     void draw(@NotNull VertexBuffer vertices, int firstVertex, int vertexCount);
 
     /**
-     * Copies a rectangle of a color target into a texture, for example to sample what was drawn so far in a later draw of the same pass. The
-     * copy keeps the target's row order.
+     * Copies a rectangle of a color target into a texture, keeping the target's row order.
      *
      * @param colorTarget  the color target read, {@code 0} for the window
      * @param sourceX      the left pixel of the target

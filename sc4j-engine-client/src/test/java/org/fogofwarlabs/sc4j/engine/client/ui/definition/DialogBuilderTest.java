@@ -17,20 +17,17 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * Checks that the builder sets widgets up from definitions through their code API, that a game's own control kind reads its own properties
- * without engine changes, that a game's factory takes the text and the children of a control that is neither a text widget nor a container,
- * that a game's factory keeps the shown and enabled state of its widget, that handlers bind to built widgets by id and name, and that
- * definitions hold only the properties their kinds declare.
+ * Checks that {@link DialogBuilder} builds widgets from dialog definitions with engine kinds, custom kinds and custom factories.
  */
 final class DialogBuilderTest {
     private static final float ROW_HEIGHT = 12;
 
     /**
-     * The sequence a game's animation control plays.
+     * The sequence an animation control plays.
      */
     private static final @NotNull ControlProperty<String> SEQUENCE = ControlProperty.ofText("sequence");
     /**
-     * A game's animation control kind.
+     * A custom animation control kind.
      */
     private static final @NotNull ControlKind ANIMATION = new ControlKind("animation", List.of(SEQUENCE), DialogBuilderTest::createAnimation);
 
@@ -50,7 +47,7 @@ final class DialogBuilderTest {
                                                  " \"properties\": {\"sequence\": \"portal\", \"hotkey\": \"p\"}}]}";
 
     /**
-     * A game's own animation control: the engine knows nothing of it.
+     * A custom text widget of the animation kind.
      */
     private static final class AnimationWidget extends TextWidget {
         private final @NotNull String sequence;
@@ -72,7 +69,7 @@ final class DialogBuilderTest {
     }
 
     /**
-     * A game's control that shows a text and holds the widgets of its parts, being neither a text widget nor a container.
+     * A widget with a text and part widgets that is neither a text widget nor a container.
      */
     private static final class PartedWidget extends Widget {
         private final @NotNull String text;
@@ -89,7 +86,7 @@ final class DialogBuilderTest {
     }
 
     /**
-     * Creates a game's parted control: it takes the text and builds the parts itself.
+     * Creates a {@link PartedWidget} and applies its text and parts itself.
      */
     private static final class PartedWidgetFactory implements WidgetFactory {
         @Override
@@ -115,7 +112,7 @@ final class DialogBuilderTest {
     }
 
     /**
-     * Creates a game's flagged control: a label shown and disabled by flags of its own, whatever the definition's hidden and disabled properties.
+     * Creates a shown and disabled label and sets its state itself.
      */
     private static final class FlaggedWidgetFactory implements WidgetFactory {
         @Override

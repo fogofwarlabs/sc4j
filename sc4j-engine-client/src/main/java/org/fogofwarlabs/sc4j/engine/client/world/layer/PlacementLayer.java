@@ -17,18 +17,14 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Shows where a building would stand: the engine default placement {@link WorldLayer}. It decides nothing itself; the game's
- * {@link PlacementRules} ({@link GameView#findPlacementRules}) give the footprint, the grid sites line up on and every verdict, as the local player
- * knows the site (blockers the player does not see do not count). While a building's footprint is shown ({@link #show}), the layer snaps it to
- * the rules' site grid under the pointer (its top-left corner on the corner of the cell's box nearest to the pointed top-left corner) and draws
- * each cell of the grid the footprint covers in the cell's own shape through the projection (squares on a square grid, diamonds on an isometric
- * one), green where the rules place the cell ({@link PlacementRules#checkCell}) and red where they do not, the mod's {@link PlacementGhost} of the
- * building over them ({@link #setGhost}) and the footprint's outline, green when the rules take the site ({@link PlacementRules#checkSite}) and red
- * otherwise. The unit that places the building ({@link #show(UnitType, Unit)}) is the builder of every check, so a worker does not block its own
- * site, and a footprint that comes with the site ({@link PlacementRules#findAttachedFootprint}), such as an add-on, is drawn the same way at its
- * offset. Rules without a site grid show the footprint alone. The snapped centre ({@link #getCenterX}, {@link #getCenterY}) is the target of the
- * build command. The cell and outline colours are the theme's {@link WorldStyles} ({@link #setTheme}). A view without placement rules shows no
- * footprint: the build command then takes the target the pointer picks, and the game alone decides the site.
+ * Engine default placement {@link WorldLayer}: shows where a building would stand by the game's {@link PlacementRules}
+ * ({@link GameView#findPlacementRules}), as the local player knows the site.
+ * <p>
+ * While a footprint is shown ({@link #show}), the layer snaps it to the rules' site grid under the pointer and draws each covered cell in its own
+ * shape and the colour of its verdict ({@link PlacementRules#checkCell}), then the {@link PlacementGhost} and the outline in the colour of the
+ * site's verdict ({@link PlacementRules#checkSite}), in the theme's {@link WorldStyles}. A footprint that comes with the site
+ * ({@link PlacementRules#findAttachedFootprint}) is drawn the same way at its offset. The builder is the builder of every check. Rules without a
+ * site grid show the footprint alone; a view without placement rules shows none.
  */
 public final class PlacementLayer implements WorldLayer {
     /**
@@ -173,8 +169,7 @@ public final class PlacementLayer implements WorldLayer {
 
 
     /**
-     * Shows the footprint of a building type without builder until {@link #hide}, at the size the game's placement rules give it; a view without
-     * placement rules shows none.
+     * Shows the footprint of a building type without builder until {@link #hide}; a view without placement rules shows none.
      *
      * @param type the building type
      */
@@ -183,8 +178,8 @@ public final class PlacementLayer implements WorldLayer {
     }
 
     /**
-     * Shows the footprint of a building type that a builder places until {@link #hide}, at the size the game's placement rules give it, with the
-     * footprint that comes with the site; a view without placement rules shows none.
+     * Shows the footprint of a building type that a builder places, with the footprint that comes with the site, until {@link #hide}; a view
+     * without placement rules shows none.
      *
      * @param type    the building type
      * @param builder the unit that places the building, or {@code null} for a site without builder
@@ -241,7 +236,7 @@ public final class PlacementLayer implements WorldLayer {
     }
 
     /**
-     * Checks the snapped site by the game's placement rules as the local player knows it (every unit counts without a local player).
+     * Checks the snapped site by the game's placement rules as the local player knows it, counting every unit if there is no local player.
      *
      * @return the verdict of the site, {@link PlacementVerdict#NOT_BUILDABLE} while no footprint is shown
      */
@@ -257,7 +252,7 @@ public final class PlacementLayer implements WorldLayer {
     }
 
     /**
-     * Checks whether the building may stand on the snapped site: the game's placement rules take it ({@link #checkSite}).
+     * Checks whether the building may stand on the snapped site ({@link #checkSite}).
      *
      * @return {@code true} if the building may stand on the snapped site, {@code false} otherwise
      */
@@ -266,9 +261,7 @@ public final class PlacementLayer implements WorldLayer {
     }
 
     /**
-     * Draws the layer for a frame: each cell of the site grid under the shown footprint and under the footprint that comes with the site in its
-     * own shape and the colour of its verdict, the ghosts of the buildings over them and the footprints' outlines in the colour of the site's
-     * verdict.
+     * Draws the layer for a frame: the cells, ghost and outline of the shown footprint and of the footprint that comes with the site.
      *
      * @param viewport the frame's viewport
      */
@@ -293,8 +286,8 @@ public final class PlacementLayer implements WorldLayer {
     }
 
     /**
-     * Draws one footprint centered on a point: its cells of the site grid in the colours of their verdicts, the ghost of its building and its
-     * outline in the colour of the site's verdict.
+     * Draws one footprint centred on a point: its site grid cells in the colours of their verdicts, the ghost and the outline in the colour of the
+     * site's verdict.
      */
     private void drawFootprint(@NotNull ViewTransform viewport, @NotNull PlacementRules rules, @NotNull UnitType shown,
                                int centerX, int centerY, boolean placeable) {

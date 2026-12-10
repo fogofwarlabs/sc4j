@@ -11,9 +11,11 @@ import org.jetbrains.annotations.NotNull;
 import java.util.List;
 
 /**
- * Lists entries in rows of a fixed height to select one from, on a {@link ListModel}: a press selects the row under it, Up and Down move the
- * selection by one, Page Up and Page Down by the shown rows less one, Home and End to the ends, and the wheel scrolls. The selection stays
- * visible when it moves, and a selection the user moves is reported ({@link #reportChanged}). Its look is the theme's {@link #SKIN}.
+ * Lists the entries of a {@link ListModel} in rows of a fixed height to select one from: a press selects the row under it, Up and Down move the
+ * selection by one, Page Up and Page Down by the shown rows less one, Home and End to the ends, and the wheel scrolls. A moved selection is
+ * scrolled into view, and user changes of the selection are reported ({@link #reportChanged}).
+ * <p>
+ * Its look is the theme's {@link #SKIN}.
  */
 public class ListBox extends Widget {
     /**
@@ -56,7 +58,7 @@ public class ListBox extends Widget {
     private final @NotNull ListModel<String> model;
 
     /**
-     * Creates an empty {@link ListBox} instance, its row height from its theme ({@link Widget#ROW_HEIGHT}).
+     * Creates an empty {@link ListBox} instance.
      */
     public ListBox() {
         this.model = new ListModel<>();
@@ -150,8 +152,7 @@ public class ListBox extends Widget {
     }
 
     /**
-     * Called when the press of the widget is released, on the widget or elsewhere: the press selected already, so a release on the list reports
-     * the change.
+     * Called when the press of the widget is released, on the widget or elsewhere: the press selected already.
      *
      * @param x      the x relative to the widget
      * @param y      the y relative to the widget
@@ -164,7 +165,7 @@ public class ListBox extends Widget {
     }
 
     /**
-     * Activates the widget: a list reports no activation, so Enter reaches the layer's default widget.
+     * Activates the widget: a list reports no activation.
      *
      * @return {@code false} always
      */

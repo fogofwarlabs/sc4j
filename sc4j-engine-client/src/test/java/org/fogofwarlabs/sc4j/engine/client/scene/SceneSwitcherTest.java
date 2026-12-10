@@ -15,8 +15,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Tests the scene switcher: first scene, deferred and immediate switches, open failures, the retained scene, transitions, the close
- * order, the cancel of the running pointer drag when another scene becomes current, and a scene that covers the current scene for a while.
+ * Tests that {@link SceneSwitcher} switches, retains, covers and closes scenes, runs transitions and cancels the running pointer drag.
  */
 final class SceneSwitcherTest {
     private static final long FIRST_TIME = 100;
@@ -33,7 +32,7 @@ final class SceneSwitcherTest {
     private static final @NotNull List<String> EVENTS = new ArrayList<>();
 
     /**
-     * Records what the switcher does to a scene in a shared event list; a covering scene may hand its input on to the scene it covers.
+     * Records what the switcher does to a scene in the shared event list; a covering scene may hand its input on to the covered scene.
      */
     private static final class RecordingScene implements Scene<List<String>, List<String>> {
         private final @NotNull String name;
@@ -58,8 +57,8 @@ final class SceneSwitcherTest {
         }
 
         /**
-         * Opens the scene: loads what it shows. Called each time a switcher switches to the scene or covers a scene with it, before its next
-         * {@link #update}, also while the scene is open: the retained scene that comes back or the current scene switched to again.
+         * Opens the scene and loads what it shows. A switcher calls it before the next {@link #update} each time it switches to the scene or
+         * covers a scene with it, also when the scene is already open.
          *
          * @param context the client's shared services
          * @throws IOException if a resource of the scene cannot be read
@@ -94,11 +93,11 @@ final class SceneSwitcherTest {
         }
 
         /**
-         * Handles an input event the scene's switcher hands to it ({@link SceneSwitcher#handleInput}) while it is the current scene and no layer
-         * over it took the event. A scene that another scene covers ({@link SceneSwitcher#cover}) gets only the events the covering scene hands on.
+         * Handles an input event while the scene is current and no layer over it took the event ({@link SceneSwitcher#handleInput}). A covered
+         * scene gets only the events the covering scene hands on.
          *
          * @param event the event
-         * @return {@code true}: the scene uses every event, or what the covered scene answers when the scene hands its input on
+         * @return {@code true} if the scene hands no input on, otherwise the answer of the covered scene
          */
         @Override
         public boolean handleInput(@NotNull InputEvent event) {
@@ -116,9 +115,8 @@ final class SceneSwitcherTest {
         }
 
         /**
-         * Closes the scene: releases what it holds. A switcher closes a scene it opened when the scene is left or the switcher closes, and the
-         * retained scene ({@link SceneSwitcher#setRetainedScene}) only when the switcher closes, also if it never opened it. It closes no other
-         * scene it never opened, such as a requested scene it never switched to or a scene that failed to open.
+         * Closes the scene and releases what it holds. A switcher closes a scene it opened when the scene is left or the switcher closes, and the
+         * retained scene only when the switcher closes, also if it never opened it. It closes no other scene it never opened.
          */
         @Override
         public void close() {
@@ -216,9 +214,8 @@ final class SceneSwitcherTest {
 
         return new SceneSwitcher<>(EVENTS, new SceneSwitcher.Listener<>() {
             /**
-             * Called after a scene became current: the switcher opened it and closed the left scene unless it stays open. A scene that covers
-             * the current scene ({@link SceneSwitcher#cover}) becomes current with the covered scene as the left scene, which stays open; when
-             * it is taken off ({@link SceneSwitcher#uncover}), the covered scene, which is open, becomes current again.
+             * Called after a scene became current. A covering scene ({@link SceneSwitcher#cover}) becomes current with the covered scene as the
+             * left scene; when it is taken off ({@link SceneSwitcher#uncover}), the covered scene becomes current again.
              *
              * @param previous the left scene, or {@code null} for the first scene
              * @param next     the new current scene
@@ -229,8 +226,7 @@ final class SceneSwitcherTest {
             }
 
             /**
-             * Called after a switch while a scene covers the current scene: the switcher opened the next covered scene and closed the left
-             * one unless it stays open. The covering scene stays current.
+             * Called after a switch of the covered scene while a scene covers it. The covering scene stays current.
              *
              * @param previous the left covered scene
              * @param next     the new covered scene

@@ -10,12 +10,11 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * Holds the content pictures of the interface apart from the theme: an {@link Icon} per subject of each {@link IconKind}, for example a unit
- * type's icon and portrait, an order type's icon or a resource kind's icon. A widget shows text where the catalog has no icon.
+ * Holds the content pictures of the interface apart from the theme: an {@link Icon} per subject of each {@link IconKind}.
  */
 public final class IconCatalog {
     /**
-     * Creates an empty {@link IconCatalog} instance that takes no pictures: the engine default look shows texts only.
+     * Creates an empty {@link IconCatalog} instance that takes no pictures.
      *
      * @return the created {@link IconCatalog} instance
      */
@@ -30,7 +29,7 @@ public final class IconCatalog {
     /**
      * Creates an empty {@link IconCatalog} instance whose pictures a renderer draws.
      *
-     * @param renderer the renderer that draws the pictures, on the canvas of the interface
+     * @param renderer the renderer that draws the pictures on the interface canvas, or {@code null} to take no pictures
      */
     public IconCatalog(@Nullable PictureRenderer renderer) {
         this.renderer = renderer;
@@ -43,7 +42,7 @@ public final class IconCatalog {
      *
      * @param <K>     the class of the subject
      * @param kind    the icon kind
-     * @param subject the subject, for example a unit type
+     * @param subject the subject
      * @param picture the picture
      * @throws IllegalStateException if the catalog has no renderer
      */

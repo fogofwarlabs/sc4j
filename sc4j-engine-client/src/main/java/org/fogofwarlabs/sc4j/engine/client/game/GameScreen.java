@@ -46,73 +46,46 @@ import java.util.Locale;
 import java.util.function.BooleanSupplier;
 
 /**
- * Shows a headless {@link GameSession} through its read-only {@link GameView} as the engine default in-game screen of an RTS client: a composition
- * root over parts, each a contract with an engine default that a game swaps for its own when it differs ({@link Builder}).
- * <ul>
- *     <li>Camera: the {@link Camera} of the mod's {@link WorldProjection} over the whole framebuffer, or a camera of the game's own that
- *     outlives the screen ({@link Builder#setCamera}), moved by the screen's {@link CameraDriver} (by default the {@link StandardCameraDriver}:
- *     the arrow keys and the screen edges at a {@link ContinuousScrollRate}, both replaceable) at every frame and at every interface tick that
- *     the screen's interface pacer counts ({@link #getInterfacePacer}); camera extras are slash commands ({@link #registerCommands}).</li>
- *     <li>Selection: the local player's {@link ScreenSelection} (by default the {@link StandardScreenSelection}: selection, picker and selection
- *     box, of any number of units unless the game sets a capacity, {@link #setSelectionCapacity}).</li>
- *     <li>Commands: the {@link CommandIssuer} of the local player (by default the {@link StandardCommandIssuer}; none issues in a replay) with the
- *     screen as its target picker ({@link #pick}: the minimap's map position, nothing on the HUD, the snapped site of a building that waits for its
- *     site, else the selection's world target).</li>
- *     <li>World layers: the {@link WorldView} (by default the mod's terrain and unit layers, the colour {@link TerrainLayer} and the footprint
- *     {@link UnitLayer} without them, the {@link SelectionLayer} of the selection part's selection and drag, the rally points of the selection
- *     ({@link RallyLayer}), the placement footprint ({@link PlacementLayer}, {@link #getPlacement}) and the fog), over the screen's backdrop where
- *     no map lies ({@link #setBackdrop}, by default black). The world layers and the placement footprint take their colours from the screen's theme
- *     ({@link WorldStyles}, {@link WorldLayer#setTheme}); the world layers run their timed visuals at every update ({@link WorldLayer#update}).</li>
- *     <li>HUD layer: one {@link HudLayer} with a part per role, drawn over the world, placed by its {@link HudLayout} ({@link StandardHudLayout} by
- *     default, {@link HudLayer#setHudLayout}) and drawn in one {@link Theme} ({@link #setTheme}) or the theme a {@link ThemeTable} chooses by the
- *     local (or viewed) player's faction ({@link #setThemes}), in the engine texts of the run's locale ({@link HudTexts}). By default its roles hold
- *     the engine widgets: the console plate, the resource bar, the minimap (which also picks targets and moves the camera), the selection panel of
- *     the selection part's selection and the command card, which shows the buttons the mod sets or its {@link CommandCardSource} creates for the
- *     selection. A game puts a part of its own in a role ({@link HudLayer#setMinimapDisplay} and the other setters), also a part its own renderer
- *     draws ({@link HudArea}), or supplies its own HUD layer; the screen works the part that fills a role at the time, so a part set later shows
- *     the command buttons and the viewed player.</li>
- *     <li>Notifications: the {@link ScreenNotices} (by default the {@link StandardScreenNotices}) tell the {@link HudListener} of presses,
- *     selections, refusals and waiting producers.</li>
- *     <li>Input routing: the {@link ScreenInput} hands an event, by default in this order, to the running drag of the client's
- *     {@link UiLayerStack} pointer capture, the camera driver's keys, the command issuer ({@link #handleIssuerInput}), the HUD layer
- *     ({@link #handleHudInput}) and the selection; a game adds its own handlers to the route or supplies a route of its own.</li>
- *     <li>Pointer: the {@link ScreenPointer} whose position the edge scroll, the cursor and the placement footprint follow, by default the input
- *     route's last moved position, or a pointer of the game's own ({@link Builder#setPointer}).</li>
- *     <li>Cursor: with a {@link CursorPresenter} ({@link #setCursor}; the engine's is the {@link CursorController}) the screen shows the cursor
- *     context its {@link CursorResolver} finds, by default the {@link StandardCursorResolver} ({@link #setCursorResolver}).</li>
- * </ul>
- * The screen works the parts through their contracts at every update, frame and input event, so a part a game supplies takes the place of the
- * engine's in all of them. Its update runs in steps ({@link #update(long, int)}: the tick effects, the parts, the placement footprint, the cursor)
- * that a game calls itself in an order of its own or takes over, and its layout runs without drawing ({@link #layOut}) for a game whose own renderer
- * draws the world and the HUD. A network session's status ({@link GameSession#getNetworkStatus()}) puts the {@link WaitingDialog} on the client's
- * layer stack, a modal layer over the centre of the world the HUD leaves free, while the session waits for overdue participants
- * ({@link #getWaitingDialog}); opening it cancels the press the HUD holds ({@link HudLayer#cancelPress}), whose release goes to the dialog. A
- * replay session has no local player: its screen shows everything, issues nothing and gives the command display no room; the resource display
- * and the selection display's overview show the viewed player ({@link #setViewedPlayer}).
+ * Shows a headless {@link GameSession} through its read-only {@link GameView} as the engine default in-game screen.
  * <p>
- * Sizes, positions and pointer events are in the logical units of the canvas ({@link UiSurface}): {@link #draw} begins the canvas on the
- * frame's surface, and the caller hands {@link #handleInput} pointer positions in the same units ({@link UiSurface#toLogicalX},
- * {@link UiSurface#toLogicalY}), as the engine's scene client does for its scenes.
+ * The screen is composed of parts, each a contract with an engine default that a game replaces through {@link Builder}:
+ * <ul>
+ *     <li>the {@link CameraDriver} of the {@link Camera}, by default a {@link StandardCameraDriver};</li>
+ *     <li>the {@link ScreenSelection}, by default a {@link StandardScreenSelection};</li>
+ *     <li>the {@link CommandIssuer} of the local player, by default a {@link StandardCommandIssuer} with the screen as its target picker;</li>
+ *     <li>the {@link WorldView}, by default the terrain, unit, selection, rally, placement and fog layers;</li>
+ *     <li>the {@link HudLayer}, by default with the console plate, resource bar, minimap, selection panel and command card;</li>
+ *     <li>the {@link ScreenNotices}, by default a {@link StandardScreenNotices};</li>
+ *     <li>the {@link ScreenInput}, by default the pointer capture, the camera driver's keys, the issuer, the HUD and the selection in this
+ *     order;</li>
+ *     <li>the {@link ScreenPointer}, by default the input route;</li>
+ *     <li>the {@link CursorResolver}, by default a {@link StandardCursorResolver}.</li>
+ * </ul>
+ * <p>
+ * A network session shows the {@link WaitingDialog} on the client's layer stack while it waits for participants. A replay session has no local
+ * player: the screen issues nothing and the HUD shows the viewed player ({@link #setViewedPlayer}).
+ * <p>
+ * Sizes, positions and pointer events are in the logical units of the canvas ({@link UiSurface}).
  */
 public final class GameScreen implements TargetPicker, AutoCloseable {
     /**
-     * The most interface ticks one update of a screen counts at first ({@link #getInterfacePacer}).
+     * The initial maximum of interface ticks per update of the interface pacer.
      */
     public static final int INTERFACE_MAXIMUM_TICKS_PER_UPDATE = 8;
 
     private static final int CLEAR_COLOR = 0x000000FF;
     private static final float HALF = 2;
     /**
-     * The selection change count of a command card that is refreshed at the next update.
+     * The selection change count that refreshes the command card at the next update.
      */
     private static final int STALE_CARD = -1;
     /**
-     * The tick of the interface pacer: it only counts, and the screen runs the counted ticks in its update.
+     * The tick of the interface pacer, which only counts the ticks.
      */
     private static final @NotNull BooleanSupplier COUNTED_TICK = () -> true;
 
     /**
-     * Creates a part of a game screen while the screen is built, for a game that supplies the part ({@link Builder}).
+     * Creates a part of a game screen while the screen is built.
      *
      * @param <T> the contract of the part
      */
@@ -128,10 +101,10 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
     }
 
     /**
-     * Holds what a part factory creates its part from while a screen is built ({@link PartFactory}): the screen's context (session, view, canvas,
-     * layer stack, font, names, texts, terrain colours, camera), the screen's target picker and input steps, which act once the screen is built,
-     * and the parts created before the factory's own, in the order camera driver, selection, command issuer, placement layer, world view, HUD and
-     * notices, then the input route.
+     * Holds what a {@link PartFactory} creates its part from: the screen's context, its target picker and input steps, and the parts created before.
+     * <p>
+     * The parts are created in the order camera driver, selection, command issuer, placement layer, world view, HUD, notices and input route.
+     * The target picker and the input steps act once the screen is built.
      */
     public static final class PartContext {
         private static <T> @NotNull T requirePart(@Nullable T part, @NotNull String name) {
@@ -192,7 +165,7 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
         }
 
         /**
-         * @return the engine texts of the run's locale, which the engine parts show
+         * @return the engine texts of the run's locale
          */
         public @NotNull HudTexts getTexts() {
             return this.screen.texts;
@@ -213,28 +186,28 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
         }
 
         /**
-         * @return the screen's target picker ({@link GameScreen#pick}), the engine issuer's, which picks once the screen is built
+         * @return the screen as the target picker, which picks once the screen is built
          */
         public @NotNull TargetPicker getTargetPicker() {
             return this.screen;
         }
 
         /**
-         * @return the screen's issuer step of the input route ({@link GameScreen#handleIssuerInput}), for a route of the game's own
+         * @return the issuer step of the input route ({@link GameScreen#handleIssuerInput})
          */
         public @NotNull InputHandler getIssuerStep() {
             return this.screen::handleIssuerInput;
         }
 
         /**
-         * @return the screen's HUD step of the input route ({@link GameScreen#handleHudInput}), for a route of the game's own
+         * @return the HUD step of the input route ({@link GameScreen#handleHudInput})
          */
         public @NotNull InputHandler getHudStep() {
             return this.screen::handleHudInput;
         }
 
         /**
-         * Returns the camera driver, the part created first.
+         * Returns the camera driver.
          *
          * @return the camera driver
          * @throws IllegalStateException if the camera driver is not created yet
@@ -244,7 +217,7 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
         }
 
         /**
-         * Returns the selection part, created after the camera driver.
+         * Returns the selection part.
          *
          * @return the selection part
          * @throws IllegalStateException if the selection part is not created yet
@@ -254,7 +227,7 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
         }
 
         /**
-         * Returns the command issuer, created after the selection part.
+         * Returns the command issuer.
          *
          * @return the command issuer
          * @throws IllegalStateException if the command issuer is not created yet
@@ -264,7 +237,7 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
         }
 
         /**
-         * Returns the placement footprint, created after the command issuer for the world view to include.
+         * Returns the placement layer.
          *
          * @return the placement layer
          * @throws IllegalStateException if the placement layer is not created yet
@@ -274,7 +247,7 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
         }
 
         /**
-         * Returns the world view, created after the placement layer.
+         * Returns the world view.
          *
          * @return the world view
          * @throws IllegalStateException if the world view is not created yet
@@ -284,7 +257,7 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
         }
 
         /**
-         * Returns the HUD layer, created after the world view.
+         * Returns the HUD layer.
          *
          * @return the HUD layer
          * @throws IllegalStateException if the HUD layer is not created yet
@@ -294,7 +267,7 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
         }
 
         /**
-         * Returns the notices, created after the HUD layer.
+         * Returns the notices.
          *
          * @return the notices
          * @throws IllegalStateException if the notices are not created yet
@@ -305,8 +278,9 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
     }
 
     /**
-     * Builds {@link GameScreen} instances: the session, its view, the client's canvas, layer stack and font, the projection of the world, the
-     * content names and the run's locale, and the parts a game supplies; every part it does not supply is the engine's.
+     * Builds {@link GameScreen} instances.
+     * <p>
+     * Every part that the game does not supply is the engine default.
      */
     public static final class Builder {
         private final @NotNull GameSession session;
@@ -342,20 +316,16 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
          * @param session    the session the screen shows
          * @param view       the read-only view of the session's game
          * @param canvas     the canvas the screen draws on
-         * @param layers     the client's layer stack, whose pointer capture holds the drags of the minimap and the selection box and which shows the waiting dialog
+         * @param layers     the client's layer stack, whose pointer capture holds the screen's drags and which shows the waiting dialog
          * @param font       the font of the HUD texts
-         * @param projection the projection of the camera the screen creates, which the world view and the minimap draw through; a camera of the game's own keeps its own ({@link #setCamera})
+         * @param projection the projection of the camera the screen creates, unused with a camera set by {@link #setCamera}
          * @param names      the shown names of the content
          * @param locale     the run's locale, the language of the engine HUD texts
          */
-        public Builder(@NotNull GameSession session,
-                       @NotNull GameView view,
-                       @NotNull Canvas canvas,
-                       @NotNull UiLayerStack layers,
-                       @NotNull Font font,
+        public Builder(@NotNull GameSession session, @NotNull GameView view,
+                       @NotNull Canvas canvas, @NotNull UiLayerStack layers, @NotNull Font font,
                        @NotNull WorldProjection projection,
-                       @NotNull ContentNames names,
-                       @NotNull Locale locale) {
+                       @NotNull ContentNames names, @NotNull Locale locale) {
             this.session = session;
             this.view    = view;
 
@@ -396,7 +366,9 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
         }
 
         /**
-         * Sets the terrain layer of the engine world view, drawn first; the caller closes a layer that holds resources.
+         * Sets the terrain layer of the engine world view, drawn first.
+         * <p>
+         * The caller closes a layer that holds resources.
          *
          * @param terrainLayer the layer, or {@code null} for the colour {@link TerrainLayer}
          * @return this instance for chaining
@@ -408,7 +380,9 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
         }
 
         /**
-         * Sets the unit layer of the engine world view, drawn over the terrain; the caller closes a layer that holds resources.
+         * Sets the unit layer of the engine world view, drawn over the terrain.
+         * <p>
+         * The caller closes a layer that holds resources.
          *
          * @param unitLayer the layer, or {@code null} for the footprint {@link UnitLayer}
          * @return this instance for chaining
@@ -420,9 +394,10 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
         }
 
         /**
-         * Sets the camera of the world view, for a camera the game creates with its session that outlives the screen: the screen moves it with
-         * its camera driver, gives it the screen size and the edges its HUD covers at each layout ({@link GameScreen#layOut}) and leaves it as it
-         * is when it closes. Its projection and map size take the place of the builder's projection and the view's map size.
+         * Sets the camera of the world view.
+         * <p>
+         * The screen moves the camera, sets its screen size and view insets at each layout and does not close it. Its projection and map size
+         * replace the builder's projection and the view's map size.
          *
          * @param camera the camera, or {@code null} for a camera of the builder's projection over the view's map, which the screen creates
          * @return this instance for chaining
@@ -434,7 +409,7 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
         }
 
         /**
-         * Sets the factory of the camera driver, which moves the screen's camera ({@link PartContext#getCamera}).
+         * Sets the factory of the camera driver.
          *
          * @param factory the factory, or {@code null} for the {@link StandardCameraDriver} at a {@link ContinuousScrollRate} on the arrow keys
          * @return this instance for chaining
@@ -446,8 +421,7 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
         }
 
         /**
-         * Sets the factory of the selection part. The engine selection layer and selection panel show the part's selection and drag and ask its
-         * selection for the player's changes, whichever part it is.
+         * Sets the factory of the selection part.
          *
          * @param factory the factory, or {@code null} for the {@link StandardScreenSelection}
          * @return this instance for chaining
@@ -459,9 +433,11 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
         }
 
         /**
-         * Sets the factory of the command issuer; the screen sets the issuer's refusal listener to its notices.
+         * Sets the factory of the command issuer.
+         * <p>
+         * The screen sets the issuer's refusal listener to its notices.
          *
-         * @param factory the factory, or {@code null} for the {@link StandardCommandIssuer} of the session's local player and command sink over the selection, with the screen as its target picker
+         * @param factory the factory, or {@code null} for the {@link StandardCommandIssuer} with the screen as its target picker
          * @return this instance for chaining
          */
         public @NotNull Builder setIssuer(@Nullable PartFactory<CommandIssuer> factory) {
@@ -471,9 +447,10 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
         }
 
         /**
-         * Sets the factory of the world view; the screen's placement layer ({@link PartContext#getPlacement}) is there for it to include, and the
-         * screen applies its theme to the world view's layers and the placement layer. A game's world view takes the place of the engine one with
-         * its terrain and unit layers ({@link #setTerrainLayer}, {@link #setUnitLayer}), so the screen creates no colour terrain layer.
+         * Sets the factory of the world view.
+         * <p>
+         * The factory may include the placement layer ({@link PartContext#getPlacement}). A factory replaces the terrain and unit layers set on
+         * the builder, and the screen creates no colour terrain layer.
          *
          * @param factory the factory, or {@code null} for the engine world view
          * @return this instance for chaining
@@ -485,7 +462,7 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
         }
 
         /**
-         * Sets the factory of the HUD layer, for a game's own HUD layer; a game that swaps a role only sets the role's part on the engine HUD.
+         * Sets the factory of the HUD layer.
          *
          * @param factory the factory, or {@code null} for the engine HUD with the engine parts
          * @return this instance for chaining
@@ -509,8 +486,9 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
         }
 
         /**
-         * Sets the factory of the input route; a game's route may hold the screen's steps ({@link PartContext#getIssuerStep},
-         * {@link PartContext#getHudStep}) and the parts' own input.
+         * Sets the factory of the input route.
+         * <p>
+         * The route may hold the screen's steps {@link PartContext#getIssuerStep} and {@link PartContext#getHudStep}.
          *
          * @param factory the factory, or {@code null} for the engine route
          * @return this instance for chaining
@@ -522,10 +500,9 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
         }
 
         /**
-         * Sets the pointer whose position the screen's parts follow: the camera driver's edge scroll at the parts step
-         * ({@link GameScreen#updateParts(long, int)}), the engine cursor resolver and the placement footprint at the layout
-         * ({@link GameScreen#layOut}), for example a pointer that reads the system cursor by the game's own focus and window rules, or a fixed
-         * pointer. The input route still hands the events their own positions.
+         * Sets the pointer whose position the screen's parts follow.
+         * <p>
+         * The input route still hands the events their own positions.
          *
          * @param pointer the pointer, or {@code null} for the input route's last moved position
          * @return this instance for chaining
@@ -538,7 +515,9 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
 
 
         /**
-         * Builds a {@link GameScreen} instance of the builder's context and parts; it uploads nothing until it draws.
+         * Builds a {@link GameScreen} instance of the builder's context and parts.
+         * <p>
+         * The screen uploads nothing until it draws.
          *
          * @return the created {@link GameScreen} instance
          */
@@ -549,7 +528,7 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
 
 
     /**
-     * Creates a part by a game's factory, else by the engine default.
+     * Creates a part by the game's factory if set, else by the engine default.
      */
     private static <T> @NotNull T create(@NotNull PartContext context, @Nullable PartFactory<T> factory, @NotNull PartFactory<T> standard) {
         return factory != null ? factory.create(context) : standard.create(context);
@@ -571,8 +550,7 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
     }
 
     /**
-     * Creates the engine world view: the terrain and unit layers (the footprint units without a unit layer), the selection layer of the selection
-     * part, the rally points of the selection, the placement footprint and the fog.
+     * Creates the engine world view: terrain, units (footprints without a unit layer), selection, rally points, placement and fog.
      */
     private static @NotNull WorldView createStandardWorldView(@NotNull PartContext context,
                                                               @NotNull WorldLayer terrainLayer, @Nullable WorldLayer unitLayer) {
@@ -592,8 +570,7 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
     }
 
     /**
-     * Creates the engine HUD in the screen's font: the console plate, the resource bar, the minimap, the selection panel of the selection part's
-     * selection and the command card of the issuer.
+     * Creates the engine HUD in the screen's font: console plate, resource bar, minimap, selection panel and command card.
      */
     private static @NotNull HudLayer createStandardHud(@NotNull PartContext context) {
         GameView view = context.getView();
@@ -617,7 +594,7 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
     }
 
     /**
-     * Creates the engine input route: the pointer capture's running drag, the camera driver's keys, the issuer, the HUD and the selection.
+     * Creates the engine input route: pointer capture, camera driver keys, issuer, HUD and selection.
      */
     private static @NotNull ScreenInput createStandardInput(@NotNull PartContext context) {
         ScreenInput created = new ScreenInput();
@@ -835,7 +812,7 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
     }
 
     /**
-     * @return the engine texts of the run's locale, which the engine parts show
+     * @return the engine texts of the run's locale
      */
     public @NotNull HudTexts getTexts() {
         return this.texts;
@@ -849,9 +826,9 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
     }
 
     /**
-     * Returns the pacer of the interface ticks, which counts the ticks of each update ({@link #update(long)}) on the real time of the frames: it
-     * starts at the game's nominal tick rate and at most {@value #INTERFACE_MAXIMUM_TICKS_PER_UPDATE} ticks per update, so a client that stalled
-     * does not catch up in a burst; a game whose interface runs at a rate of its own sets it ({@link SimulationPacer#setTickRate}).
+     * Returns the pacer that counts the interface ticks of each {@link #update(long)} from the frame time.
+     * <p>
+     * It starts at the game's tick rate with at most {@value #INTERFACE_MAXIMUM_TICKS_PER_UPDATE} ticks per update.
      *
      * @return the pacer of the interface ticks
      */
@@ -860,7 +837,7 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
     }
 
     /**
-     * @return the driver of the camera by the player's input (for example for the game's scroll speed option with the {@link StandardCameraDriver})
+     * @return the driver of the camera by the player's input
      */
     public @NotNull CameraDriver getCameraDriver() {
         return this.cameraDriver;
@@ -874,8 +851,7 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
     }
 
     /**
-     * Sets the most units the selection of the engine selection part ({@link StandardScreenSelection}) holds, for example a game's group size; by
-     * default it holds any number. A selection part of the game's own keeps its own capacity.
+     * Sets the most units the selection of the {@link StandardScreenSelection} holds.
      *
      * @param capacity the most units, or {@link OrderedSelection#UNBOUNDED_CAPACITY}
      * @throws IllegalArgumentException if the capacity is not positive
@@ -890,7 +866,7 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
     }
 
     /**
-     * @return the selection part: the selection, its picker, its drag and its input
+     * @return the selection part
      */
     public @NotNull ScreenSelection getScreenSelection() {
         return this.selection;
@@ -904,21 +880,21 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
     }
 
     /**
-     * @return the world view: the ordered world layers the screen draws through the camera
+     * @return the world view the screen draws through the camera
      */
     public @NotNull WorldView getWorldView() {
         return this.worldView;
     }
 
     /**
-     * @return the placement footprint, which follows the pointer while it is shown; the engine world view draws it
+     * @return the placement footprint, which follows the pointer while it is shown
      */
     public @NotNull PlacementLayer getPlacement() {
         return this.placement;
     }
 
     /**
-     * @return the HUD layer, which the screen draws over the world: its parts, layout, theme and texts
+     * @return the HUD layer, which the screen draws over the world
      */
     public @NotNull HudLayer getHud() {
         return this.hud;
@@ -939,29 +915,28 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
     }
 
     /**
-     * @return the input route of the screen, to which a game adds its own handlers
+     * @return the input route of the screen
      */
     public @NotNull ScreenInput getInput() {
         return this.input;
     }
 
     /**
-     * @return the pointer whose position the screen's parts follow: the game's own ({@link Builder#setPointer}), else the input route
+     * @return the pointer whose position the screen's parts follow, the input route unless the builder set one
      */
     public @NotNull ScreenPointer getPointer() {
         return this.pointer;
     }
 
     /**
-     * @return the finder of the pointer's cursor context the screen shows the cursor of
+     * @return the finder of the pointer's cursor context
      */
     public @NotNull CursorResolver getCursorResolver() {
         return this.cursorResolver;
     }
 
     /**
-     * Sets the finder of the pointer's cursor context, for example a game's resolver that answers its own contexts (gather, repair, an ability's
-     * target) and asks the engine default ({@link #getStandardCursorResolver}) otherwise.
+     * Sets the finder of the pointer's cursor context.
      *
      * @param cursorResolver the resolver
      */
@@ -984,7 +959,7 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
     }
 
     /**
-     * Sets the box drawn over the whole screen under the world view: what shows beyond the map's edge, for example a dark seamless texture.
+     * Sets the box drawn over the whole screen under the world view.
      *
      * @param backdrop the box, or {@code null} for black
      */
@@ -993,9 +968,10 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
     }
 
     /**
-     * Sets the player whose resources and capacities the resource display and whose forces the selection display show while the session has no
-     * local player (a replay or an observer); a resource or selection display that takes its role later shows the player from the next update.
-     * With a theme table ({@link #setThemes}) the HUD wears the theme of the viewed player's faction.
+     * Sets the player that the resource display and the selection display's overview show while the session has no local player.
+     * <p>
+     * A display set later shows the player from the next update. With a theme table ({@link #setThemes}) the HUD takes the theme of the
+     * player's faction.
      *
      * @param player the player, or {@code null} for an empty resource display
      * @param name   the player's shown name
@@ -1016,7 +992,7 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
     }
 
     /**
-     * Sets the command display's buttons and the action of a right press on the map, for example move.
+     * Sets the command display's buttons and the action of a right press on the map.
      *
      * @param buttons       the buttons; a button that names its cell shows there, the others take the free cells row by row
      * @param defaultAction the action of a right press on the map, or {@code null} for none
@@ -1032,9 +1008,10 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
     }
 
     /**
-     * Sets the source of the command display's buttons and the action of a right press on the map: from then on the screen asks the source for
-     * the buttons of the local player's selection when the selection changed, the game advanced or another command display took the role, and
-     * shows them when they changed.
+     * Sets the source of the command display's buttons and the action of a right press on the map.
+     * <p>
+     * Each update asks the source for the buttons of the local player's selection when the selection, the game time or the command display
+     * changed, and shows them when their labels changed.
      *
      * @param source        the source, or {@code null} to keep the buttons set with {@link #setCommands}
      * @param defaultAction the action of a right press on the map, or {@code null} for none
@@ -1053,8 +1030,9 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
     }
 
     /**
-     * Sets the theme of the HUD, the waiting dialog and the world layers, from then on regardless of the local player's faction. A theme without
-     * a font takes the screen's font.
+     * Sets the theme of the HUD, the waiting dialog and the world layers and drops the theme table.
+     * <p>
+     * A theme without a font takes the screen's font.
      *
      * @param theme the theme
      */
@@ -1064,9 +1042,9 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
     }
 
     /**
-     * Sets the table that chooses the HUD theme by the local player's faction; the screen applies its choice now and at every update, so a replay
-     * or an observer without local player shows the theme of the viewed player's faction ({@link #setViewedPlayer}), or the table's default
-     * theme while no player is viewed. A theme without a font takes the screen's font.
+     * Sets the table that chooses the theme by the faction of the local player, else of the viewed player, and applies its choice.
+     * <p>
+     * The choice is applied again at every update. A theme without a font takes the screen's font.
      *
      * @param themes the theme table
      */
@@ -1076,9 +1054,7 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
     }
 
     /**
-     * Sets the presenter of the pointer's cursor: from then on the cursor step of every update ({@link #updateCursor}) tells it the screen's
-     * cursor context, for example the engine {@link CursorController} that shows the still pictures of a cursor set on the window's pointer, or
-     * a game's presenter that draws an animated cursor at its own scene time.
+     * Sets the presenter of the pointer's cursor, such as {@link CursorController}, which {@link #updateCursor} tells the cursor context.
      *
      * @param cursor the presenter, or {@code null} to leave the pointer alone
      */
@@ -1087,7 +1063,7 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
     }
 
     /**
-     * Sets the listener of the HUD's button presses, selections, refused actions and waiting producers, for example the mod's sounds and messages.
+     * Sets the listener of the HUD's button presses, selections, refused actions and waiting producers.
      *
      * @param listener the listener, or {@code null} for none
      */
@@ -1097,7 +1073,7 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
 
 
     /**
-     * Registers the screen's slash commands: the camera driver's commands.
+     * Registers the screen's console commands, the camera driver's commands.
      *
      * @param registry the registry of the client's commands
      */
@@ -1106,8 +1082,7 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
     }
 
     /**
-     * Updates the screen for the time since the last frame and the interface ticks its interface pacer counts for that time
-     * ({@link #getInterfacePacer}, {@link #update(long, int)}).
+     * Updates the screen for the time since the last frame with the interface ticks its interface pacer counts for that time.
      *
      * @param milliseconds the time since the last frame
      */
@@ -1116,11 +1091,10 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
     }
 
     /**
-     * Updates the screen for the time since the last frame and the interface ticks due since, in the default order of its steps: plays the
-     * effects of the session's ticks ({@link #playEffects}), updates the parts ({@link #updateParts(long, int)}), shows or hides the placement
-     * footprint ({@link #updatePlacement}) and shows the cursor ({@link #updateCursor}). A game that orders the steps around its own playback, for
-     * example plays the effects after work of its own, or takes over a step, for example with a placement preview of its own, calls the other
-     * steps itself in its order instead. A game whose interface ticks run on a clock of its own passes their count here.
+     * Updates the screen for the time since the last frame and the interface ticks due since.
+     * <p>
+     * Runs {@link #playEffects}, {@link #updateParts(long, int)}, {@link #updatePlacement} and {@link #updateCursor} in this order. A game may
+     * call these steps itself instead.
      *
      * @param milliseconds   the time since the last frame
      * @param interfaceTicks the number of interface ticks due since the last frame
@@ -1136,17 +1110,14 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
     }
 
     /**
-     * Plays the effects the session's ticks submitted since the last play step, outside the ticks
-     * ({@link org.fogofwarlabs.sc4j.engine.simulation.TickEffects#play()}), so the producers that started waiting reach the notices: the first
-     * step of {@link #update(long, int)}.
+     * Plays the effects that the session's ticks submitted since the last play step, the first step of {@link #update(long, int)}.
      */
     public void playEffects() {
         this.simulation.getEffects().play();
     }
 
     /**
-     * Updates the screen's parts for the time since the last frame and the interface ticks its interface pacer counts for that time
-     * ({@link #getInterfacePacer}, {@link #updateParts(long, int)}).
+     * Updates the screen's parts for the time since the last frame with the interface ticks its interface pacer counts for that time.
      *
      * @param milliseconds the time since the last frame
      */
@@ -1156,12 +1127,10 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
 
     /**
      * Updates the screen's parts for the time since the last frame and the interface ticks due since, the second step of
-     * {@link #update(long, int)}: keeps the selection current, moves the camera once per interface tick ({@link CameraDriver#updateTick}) and
-     * then for the time ({@link CameraDriver#update}) with the position of the screen's pointer for the edge scroll ({@link #getPointer}), runs
-     * the timed visuals of the world view's layers ({@link WorldView#update}), moves the minimap's time on, shows the viewed player on a resource
-     * or selection display that took its role since, refreshes the command display from its source when the selection changed, the game
-     * advanced or another display took the role, tells the listener of a producer that starts waiting, moves the message display's time on and
-     * applies the theme of its theme table.
+     * {@link #update(long, int)}.
+     * <p>
+     * Updates the selection, the camera driver once per interface tick and once for the time, the world view, the minimap, the viewed player,
+     * the command card, the notices, the message display and the theme of the theme table.
      *
      * @param milliseconds   the time since the last frame
      * @param interfaceTicks the number of interface ticks due since the last frame
@@ -1206,8 +1175,8 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
     }
 
     /**
-     * Shows the placement footprint while the pending action waits for a building's site, with the action's builder, and hides it otherwise:
-     * the third step of {@link #update(long, int)}.
+     * Shows the placement footprint while the pending action waits for a building's site and hides it otherwise, the third step of
+     * {@link #update(long, int)}.
      */
     public void updatePlacement() {
         CommandAction pending = this.issuer.getPendingAction();
@@ -1224,8 +1193,8 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
     }
 
     /**
-     * Shows the cursor of the pointer's cursor context ({@link #getCursorResolver}) with the order type of the pending action on the screen's
-     * cursor presenter, while it has one ({@link #setCursor}): the last step of {@link #update(long, int)}.
+     * Shows the pointer's cursor context with the order type of the pending action on the cursor presenter, if set, the last step of
+     * {@link #update(long, int)}.
      */
     public void updateCursor() {
         CursorPresenter presenter = this.cursor;
@@ -1237,11 +1206,10 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
     }
 
     /**
-     * Lays the screen out on a canvas of a size without drawing: gives the camera the size as its screen size, lays the HUD out, gives the camera
-     * the edges the HUD covers as its view insets ({@link Camera#setViewInsets}), places the waiting dialog at the centre of the free part and
-     * the shown placement footprint at the screen's pointer ({@link #getPointer}). {@link #drawContent} runs it before it draws; a game whose own
-     * renderer draws the world and the HUD (for example parts that show through {@link HudArea}s) runs it at each frame instead and draws from the
-     * camera and the bounds of the HUD's parts.
+     * Lays the screen out on a canvas of a size without drawing.
+     * <p>
+     * Sets the camera's screen size and view insets, lays the HUD out, places the waiting dialog and moves a shown placement footprint to the
+     * pointer. {@link #drawContent} calls it before drawing.
      *
      * @param width  the width of the canvas in logical units
      * @param height the height of the canvas in logical units
@@ -1259,8 +1227,7 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
     }
 
     /**
-     * Draws the screen into the framebuffer in the logical units of a surface: begins the canvas on the surface, draws the backdrop over the
-     * whole framebuffer, the world view over all of it and the HUD over the world.
+     * Draws the screen into the framebuffer in the logical units of a surface: the backdrop, the world view and the HUD.
      *
      * @param surface the interface surface of the frame
      * @throws IOException if a world layer cannot read a resource it draws
@@ -1276,8 +1243,7 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
     }
 
     /**
-     * Draws the screen on a canvas that has begun, for a scene that draws more over it: lays the screen out ({@link #layOut}), then draws the
-     * backdrop over the whole canvas, the world view over all of it and the HUD over the world.
+     * Lays the screen out and draws it on a begun canvas: the backdrop, the world view and the HUD.
      *
      * @param width  the width of the canvas in logical units
      * @param height the height of the canvas in logical units
@@ -1299,9 +1265,7 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
     }
 
     /**
-     * Handles an input event through the screen's input route ({@link ScreenInput}); a HUD button the event pressed is told to the listener after
-     * the route unless its action was refused, and an event that changed the selection, while units are selected, tells the listener that units
-     * were selected.
+     * Handles an input event through the screen's input route and reports the HUD press and a changed, non-empty selection to the notices.
      *
      * @param event the event
      * @return {@code true} if a part of the screen took the event, {@code false} otherwise
@@ -1324,8 +1288,9 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
     }
 
     /**
-     * Hands an event to the issuer, the issuer's step of the screen's input route: every key event, and a pointer press while an action waits for
-     * its target or of another button than the left one; an issuer action ends a running selection drag.
+     * Hands a key event, or a pointer press while an action is pending or of a button other than the left one, to the issuer.
+     * <p>
+     * An event the issuer takes cancels the selection drag.
      *
      * @param event the event
      * @return {@code true} if the issuer took the event, {@code false} otherwise
@@ -1344,8 +1309,9 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
     }
 
     /**
-     * Hands a pointer event to the HUD, the HUD's step of the screen's input route: a pointer move updates the HUD's hover and goes on along the
-     * route; other pointer events, the wheel and file drops end at a HUD widget. The HUD takes no keys: its keys are the issuer's hotkeys.
+     * Hands an event with a position to the HUD.
+     * <p>
+     * A pointer move updates the HUD's hover and is never taken. The HUD takes no key events.
      *
      * @param event the event
      * @return {@code true} if the HUD took the event, {@code false} otherwise
@@ -1391,8 +1357,7 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
     }
 
     /**
-     * Shows the viewed player on the resource display and as the selection display's overview player where the display is not the one the player
-     * was last shown on, for example a display a game set after {@link #setViewedPlayer}.
+     * Shows the viewed player on the resource display and the selection display's overview if the display changed since it was last shown.
      */
     private void showViewedPlayer() {
         ResourceDisplay resources = this.hud.getResourceDisplay();
@@ -1411,8 +1376,8 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
     }
 
     /**
-     * Asks the card source for the buttons of the selection when the selection changed, the game advanced or another command display took the role
-     * since the last refresh, and shows them when their labels changed on the shown display.
+     * Asks the card source for the buttons of the selection when the selection, the game time or the command display changed, and shows them
+     * when their labels changed.
      */
     private void updateCommandCard(@Nullable Player player) {
         CommandCardSource source = this.commandCardSource;
@@ -1475,8 +1440,8 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
     }
 
     /**
-     * Applies a theme to the HUD, the waiting dialog, the world view's layers and the placement layer (also when the world view leaves it out),
-     * with the screen's font where the theme has none; a theme applied already changes nothing.
+     * Applies a theme with the screen's font as fallback to the HUD, the waiting dialog, the world layers and the placement layer, unless it is
+     * applied already.
      */
     private void applyTheme(@NotNull Theme theme) {
         WaitingDialog dialog = this.waitingDialog;
@@ -1504,8 +1469,9 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
     }
 
     /**
-     * Places the waiting dialog at the centre of the world the HUD leaves free and keeps it on the client's layer stack while the session waits;
-     * opening it cancels the press the HUD holds, whose release goes to the dialog.
+     * Places the waiting dialog at the centre of the free view and keeps it on the layer stack while the session waits.
+     * <p>
+     * Pushing the dialog cancels the HUD's held press.
      */
     private void placeWaitingDialog(int width, int height) {
         WaitingDialog dialog = this.waitingDialog;
@@ -1530,8 +1496,10 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
     }
 
     /**
-     * Disposes resources: stops hearing the simulation's production waits, takes the waiting dialog off the layer stack, closes the HUD's parts
-     * (the minimap's uploaded image) and the colour terrain layer the screen created, which stops hearing the terrain.
+     * Disposes resources.
+     * <p>
+     * Removes the production wait listener and the waiting dialog, and closes the HUD and the colour terrain layer the screen created. A camera
+     * and world layers given by the game stay open.
      */
     @Override
     public void close() {

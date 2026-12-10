@@ -14,13 +14,11 @@ import java.util.IdentityHashMap;
 import java.util.Map;
 
 /**
- * Composes team colours into canvas textures, the one team colour rule of every drawer (pictures, unit and projectile sprites): the team colour
- * is mixed into the colour layer by the mask, {@code rgb = mix(rgb, team, mask / 255)}, and a shadow layer shows as black under the picture.
+ * Composes pictures and sprite frames in team colours into canvas textures. The mask mixes the team colour into the colour layer,
+ * {@code rgb = mix(rgb, team, mask / 255)}, and a shadow layer shows as black under the picture.
  * <p>
- * A drawing ({@link #draw(Picture, int, float, float, float, float, float, float, float, float, int)},
- * {@link #draw(SpriteSheet, int, int, float, float, float, float, int)}) on a canvas that draws team colour masks
- * ({@link Canvas#supportsTeamColorMask}) uploads two textures per picture or sprite frame: the composed picture in black where its mask is
- * full, and the mask weighted by the picture's coverage over its shadow; the canvas adds the team colour, so no texture is made per team colour.
+ * On a canvas that draws team colour masks ({@link Canvas#supportsTeamColorMask}) the draw methods upload two textures per picture or sprite
+ * frame, the picture composed in black and the mask weighted by the picture's coverage over its shadow, and the canvas adds the team colour.
  * On another canvas, and for {@link #getTexture}, a picture or sprite frame is composed once per team colour. Every texture is uploaded at its
  * first use and stays until {@link #close()}; finding an uploaded texture allocates nothing.
  */
@@ -34,9 +32,11 @@ public final class TeamColorTextures implements AutoCloseable {
     private static final int GREEN_SHIFT = 8;
     private static final int BLUE_SHIFT = 0;
     private static final int ALPHA_SHIFT = 24;
+
     private static final int CHANNEL_MASK = 0xFF;
     private static final int RGB_MASK = 0xFFFFFF;
     private static final int OPAQUE_ALPHA = 0xFF000000;
+
     private static final int HALF = 2;
 
     private static final int PICTURE_FRAME = 0;
@@ -49,8 +49,8 @@ public final class TeamColorTextures implements AutoCloseable {
     private static final int GROWTH_FACTOR = 2;
 
     /**
-     * Holds the textures of one picture or sprite frame: the composed texture per team colour, searched in order since a game shows few team
-     * colours, and the mask texture of the masked drawing.
+     * Holds the textures of one picture or sprite frame: the composed texture per team colour, searched in order, and the mask texture of the
+     * masked drawing.
      */
     private static final class FrameTextures {
         private int @NotNull [] colors;
@@ -164,7 +164,7 @@ public final class TeamColorTextures implements AutoCloseable {
 
             int maskValue = mask != null ? mask.getValue(offset + index) : 0;
             int rgb = mix(pixel, teamColor, maskValue);
-            // The picture is drawn over its shadow: the shadow shows through a translucent pixel as black.
+            // The shadow shows through a translucent pixel as black.
             int covered = alpha + shadowAlpha * (CHANNEL_MASK - alpha) / CHANNEL_MASK;
             int red = (rgb >>> RED_SHIFT & CHANNEL_MASK) * alpha / covered;
             int green = (rgb >>> GREEN_SHIFT & CHANNEL_MASK) * alpha / covered;
@@ -177,10 +177,8 @@ public final class TeamColorTextures implements AutoCloseable {
     }
 
     /**
-     * Composes the mask pixels of the masked drawing as opaque gray: the weight of the team colour, the mask value scaled by the share of the
-     * picture in the pixel's coverage over its shadow, so that the canvas's sum with the picture composed in black
-     * ({@link Canvas#drawTexture(Texture, Texture, int, float, float, float, float, float, float, float, float, int)}) gives the colour of
-     * {@link #compose}.
+     * Composes the mask pixels of the masked drawing as opaque gray: the mask value scaled by the share of the picture in the pixel's coverage
+     * over its shadow. Added by the canvas to the picture composed in black, it gives the colour of {@link #compose}.
      */
     private static int @NotNull [] composeMask(@NotNull PixelLayer color, @NotNull PixelLayer mask, @Nullable PixelLayer shadow,
                                                int offset, int length) {
@@ -332,8 +330,7 @@ public final class TeamColorTextures implements AutoCloseable {
         }
 
         FrameTextures frame = this.findFrame(picture, PICTURE_FRAME_COUNT, PICTURE_FRAME);
-        Texture texture = this.getComposedTexture(frame, picture.getColor(), mask, null, 0, picture.getWidth(), picture.getHeight(),
-                                                  NO_TEAM_COLOR);
+        Texture texture = this.getComposedTexture(frame, picture.getColor(), mask, null, 0, picture.getWidth(), picture.getHeight(), NO_TEAM_COLOR);
         Texture maskTexture = this.getMaskTexture(frame, picture.getColor(), mask, null, 0, picture.getWidth(), picture.getHeight());
 
         this.canvas.drawTexture(texture, maskTexture, teamColor & RGB_MASK, x, y, width, height, left, top, right, bottom, color);

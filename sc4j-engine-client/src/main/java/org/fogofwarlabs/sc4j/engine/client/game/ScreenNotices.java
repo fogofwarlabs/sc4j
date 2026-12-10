@@ -10,11 +10,10 @@ import org.jetbrains.annotations.Nullable;
 import java.util.List;
 
 /**
- * Tells a game screen's {@link HudListener} what the player does and what holds the player back: the notices part of the screen. The screen
- * frames each input event ({@link #beginEvent}, {@link #endEvent}), notes the HUD presses of its route, reports presses outside it, the issuer's
- * refusals and the selections the player's input made, hands it the simulation's production waits (as a {@link ProductionWaitListener.Handler})
- * and updates it at every frame. The engine default is the {@link StandardScreenNotices} (message lines in the engine texts of the run's
- * locale); a game with messages and rules of its own supplies its own notices.
+ * Tells a game screen's {@link HudListener} of HUD presses, refused actions, selections and production waits.
+ * <p>
+ * The screen frames each input event with {@link #beginEvent} and {@link #endEvent} and calls {@link #update} at every frame. The engine
+ * default is {@link StandardScreenNotices}.
  */
 public interface ScreenNotices extends ProductionWaitListener.Handler {
     /**
@@ -23,7 +22,7 @@ public interface ScreenNotices extends ProductionWaitListener.Handler {
     @Nullable HudListener getListener();
 
     /**
-     * Sets the listener of the HUD's button presses and refused actions, for example the game's sounds and messages.
+     * Sets the listener of the HUD's button presses and refused actions.
      *
      * @param listener the listener, or {@code null} for none
      */
@@ -31,29 +30,27 @@ public interface ScreenNotices extends ProductionWaitListener.Handler {
 
 
     /**
-     * Begins an input event: the event's HUD button press ({@link #notePress}) is told at its end ({@link #endEvent}) unless a refusal is reported
-     * meanwhile.
+     * Begins an input event.
      */
     void beginEvent();
 
     /**
-     * Notes that the current input event pressed a HUD button, told at the event's end.
+     * Notes that the current input event pressed a HUD button.
      */
     void notePress();
 
     /**
-     * Ends an input event: tells the listener of the event's HUD button press, unless the button's action was refused.
+     * Ends an input event and tells the listener of its HUD button press unless an action was refused in the event.
      */
     void endEvent();
 
     /**
-     * Tells the listener that a press on a HUD button ran it, unless an action was refused in the current event; a press outside the screen's
-     * input route (for example on the waiting dialog) is told at once.
+     * Tells the listener of a HUD button press at once unless an action was refused in the current event.
      */
     void reportPress();
 
     /**
-     * Tells the listener of an action the game's rules refused, with the refusal as a message line.
+     * Tells the listener of a refused action with the refusal as a message line.
      *
      * @param refusal the refused verdict
      */
@@ -67,8 +64,7 @@ public interface ScreenNotices extends ProductionWaitListener.Handler {
     void reportSelection(@NotNull List<@NotNull Unit> units);
 
     /**
-     * Tells the listener of what the production waits since the last update hold back, for example the first producer of the local player that
-     * started waiting.
+     * Tells the listener of the production waits since the last update.
      */
     void update();
 }

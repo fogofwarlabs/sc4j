@@ -22,9 +22,7 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 
 /**
- * Tests the minimap mapping between its rectangle and the map in both engine projections: the rectangle shows the map's projected bounds at their own
- * aspect, centred (a square from above, a diamond twice as wide as high in the isometric projection), a press moves the camera there, and pings
- * move on with the time.
+ * Tests the minimap's mapping between its rectangle and the map in both engine projections, its camera press and its pings.
  */
 final class MinimapTest {
     private static final float MINIMAP_LEFT = 10;

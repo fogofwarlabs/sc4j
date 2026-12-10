@@ -8,8 +8,7 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Offers the operating system services that only some platforms have ({@link ClientPlatform#getExtras}): the system pointer speed, the
- * operating system's tick count and the gamma ramp of a fullscreen window's monitor. A client checks for each one and goes without it where
- * the platform has none.
+ * tick counter and the gamma ramp of a fullscreen window's monitor.
  */
 public interface PlatformExtras {
     /**
@@ -28,8 +27,7 @@ public interface PlatformExtras {
     }
 
     /**
-     * Finds the operating system's millisecond tick counter, for a client whose timing follows the host's own tick count. Without one a client
-     * may count on a {@link org.fogofwarlabs.sc4j.engine.client.host.MonotonicHostTickClock} instead.
+     * Finds the operating system's millisecond tick counter.
      *
      * @return the tick clock, or {@code null} if the platform reads no tick count
      */
@@ -38,7 +36,7 @@ public interface PlatformExtras {
     }
 
     /**
-     * Finds the gamma control of a window: the window closes it.
+     * Finds the gamma control of a window; the window closes it.
      *
      * @param window the window of this platform
      * @return the gamma control, one per window, or {@code null} if the platform does not let a program set gamma ramps

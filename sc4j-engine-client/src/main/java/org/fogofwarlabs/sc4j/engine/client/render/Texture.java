@@ -5,11 +5,11 @@ import org.jetbrains.annotations.NotNull;
 import java.nio.ByteBuffer;
 
 /**
- * Holds a two-dimensional image of a {@link GraphicsDevice} ({@link GraphicsDevice#createTexture}, {@link Canvas#uploadTexture}): drawn by the
- * device's canvases, sampled by its shader passes and drawn into as a color target of a {@link RenderTarget}.
+ * Holds a two-dimensional image of a {@link GraphicsDevice} ({@link GraphicsDevice#createTexture}, {@link Canvas#uploadTexture}) that canvases
+ * draw, passes sample and a {@link RenderTarget} draws into as a color target.
  * <p>
- * Texel rows count from the top of the image as it was written. A texture drawn into as a color target holds the drawn rows in the target's
- * order: a canvas or pass that samples it draws it with the top and bottom texture coordinates swapped to show it upright.
+ * Texel rows count from the top of the image as it was written. A texture drawn into as a color target holds the rows in the target's order;
+ * it shows upright when sampled with the top and bottom texture coordinates swapped.
  */
 public interface Texture extends SampledTexture {
     /**
@@ -28,7 +28,7 @@ public interface Texture extends SampledTexture {
     @NotNull TextureSampling getSampling();
 
     /**
-     * Sets how the texture is sampled from now on, for example a target that is drawn scaled in one frame and pixel-exact in the next.
+     * Sets how the texture is sampled.
      *
      * @param sampling the sampling
      * @throws IllegalStateException if the texture is closed
@@ -62,8 +62,7 @@ public interface Texture extends SampledTexture {
     }
 
     /**
-     * Replaces rows of an {@link TextureFormat#RGBA8} texture from packed {@code 0xRRGGBBAA} ints of the whole texture, for an image of which
-     * only some rows changed.
+     * Replaces rows of an {@link TextureFormat#RGBA8} texture from packed {@code 0xRRGGBBAA} ints of the whole texture.
      *
      * @param top    the first row to replace
      * @param bottom the last row to replace; nothing is replaced when it is above the first

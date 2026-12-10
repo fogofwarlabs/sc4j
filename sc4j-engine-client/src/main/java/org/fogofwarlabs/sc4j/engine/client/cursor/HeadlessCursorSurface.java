@@ -7,8 +7,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Serves a client without window, for example an offscreen run or a test: it shows nothing and only remembers the last shown picture. No platform
- * shows its pictures, so it is never available ({@link #isAvailable}).
+ * Serves a client without window: it shows nothing and remembers the last shown picture. It is never available ({@link #isAvailable}).
  */
 public final class HeadlessCursorSurface implements CursorSurface {
     private @Nullable DetailSet<Picture> shown;
@@ -37,7 +36,7 @@ public final class HeadlessCursorSurface implements CursorSurface {
     }
 
     /**
-     * @return {@code true} if the platform shows cursor pictures (it has not refused one), {@code false} otherwise; without window always {@code false}
+     * @return {@code false}: without window no platform shows cursor pictures
      */
     @Override
     public boolean isAvailable() {
@@ -45,8 +44,7 @@ public final class HeadlessCursorSurface implements CursorSurface {
     }
 
     /**
-     * Sets how many platform pixels each picture pixel covers, so that the pointer keeps its size on a scaled display; a picture shown already
-     * is shown again at the new scale.
+     * Sets how many platform pixels each picture pixel covers and shows a shown picture again at the new scale.
      * <p>
      * Without window it only remembers the scale.
      *
@@ -64,8 +62,8 @@ public final class HeadlessCursorSurface implements CursorSurface {
 
 
     /**
-     * Shows a picture as the pointer, from the detail of the scale; the picture's anchor is the hot spot. Showing the same set again builds
-     * nothing new.
+     * Shows a picture as the pointer, built from the detail of the scale with the picture's anchor as hot spot. Showing the same set again
+     * builds nothing new.
      * <p>
      * Without window it only remembers the picture.
      *
@@ -85,8 +83,7 @@ public final class HeadlessCursorSurface implements CursorSurface {
     }
 
     /**
-     * Shows no pointer over the window (a blank picture), for frames whose cursor the client draws itself or that show none. Nothing changes
-     * while the surface is unavailable.
+     * Shows a blank pointer over the window. Nothing changes while the surface is unavailable.
      * <p>
      * Without window it only forgets the shown picture.
      */

@@ -9,7 +9,7 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 
 /**
- * Tests the pixels of a platform cursor: a picture scaled by whole platform pixels, built from the detail picture of the scale.
+ * Tests that the pixels of a platform cursor scale the picture or take the detail picture of the scale.
  */
 final class GlfwCursorSurfaceTest {
     private static final int RED = 0xFFFF0000;

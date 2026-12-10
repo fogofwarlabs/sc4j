@@ -8,13 +8,11 @@ import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Draws the frames of a visual type from its sprite sheet, laid out as a grid: one row per facing (row {@code 0} faces up on the screen, the
- * rows turn clockwise; a sheet of one row has no facings) and one column per frame number of the visual's animations. The simulation gives each
- * entity its frame number (the visual state of the animation system); the sprite picks the row from the entity's heading turned to the screen
- * through the projection ({@link WorldProjection#toScreenDirection}).
+ * Draws the frames of a visual type from a sprite sheet laid out as a grid: one row per facing, row {@code 0} facing up on the screen and the rows
+ * turning clockwise, and one column per frame number. The row follows the entity's heading turned to the screen
+ * ({@link WorldProjection#toScreenDirection}); a sheet of one row has no facings.
  * <p>
- * The sheet may have detail sheets ({@link DetailSet}) with the same frames at a multiple of the size; a layer places the sheet's frame and
- * draws its pixels from the detail of the drawing's pixels per sheet pixel.
+ * The sheet may have detail sheets ({@link DetailSet}) with the same frames at a multiple of the size.
  */
 public final class VisualSprite {
     private static final int HALF = 2;
@@ -30,8 +28,8 @@ public final class VisualSprite {
      *
      * @param sheets        the sprite sheet with its detail sheets
      * @param facings       the facing rows of the sheet's grid, {@code 1} for a sheet without facings
-     * @param standingFrame the frame number an entity of the visual shows when it stands, such as the ghost of a building before it is placed
-     * @throws IllegalArgumentException if the facings are not positive or do not divide the sheet's frames, or the standing frame is outside the grid's columns
+     * @param standingFrame the frame number an entity of the visual shows when it stands
+     * @throws IllegalArgumentException if the sheet has no grid of the facing rows with the standing frame's column
      */
     public VisualSprite(@NotNull DetailSet<SpriteSheet> sheets, int facings, int standingFrame) {
         int frameCount = sheets.getResource().getFrameCount();
@@ -94,8 +92,7 @@ public final class VisualSprite {
     }
 
     /**
-     * Selects the frame of an entity of the visual that stands, for example the ghost of a building before it is placed: the standing frame
-     * of the first facing row.
+     * Selects the frame an entity of the visual shows when it stands: the standing frame of the first facing row.
      *
      * @return the frame index in the sheet
      */

@@ -8,10 +8,8 @@ import org.jetbrains.annotations.Nullable;
 import java.util.Locale;
 
 /**
- * Holds the engine camera slash commands of a camera and its scroll, which the screen that owns the camera registers: {@code /camera} (show or centre
- * the camera), {@code /zoom} (zoom and zoom limits in percent), {@code /edgescroll} (edge scrolling on, off or its speed) and {@code /keyscroll}
- * (key scrolling on, off or its speed) of a camera scroll. The speeds are those of a continuous rate ({@link ContinuousScrollRate}); a scroll at
- * another rate, for example a stepped one, turns on and off but keeps the speed its game sets.
+ * Holds the slash commands of a {@link Camera} and its {@link CameraScroll}: {@code /camera}, {@code /zoom}, {@code /edgescroll} and
+ * {@code /keyscroll}. The speed commands apply to a {@link ContinuousScrollRate}; a scroll at another rate only turns on and off.
  */
 public final class CameraCommands {
     private static final float PERCENT = 100;
@@ -162,7 +160,7 @@ public final class CameraCommands {
      * Creates a {@link CameraCommands} instance.
      *
      * @param camera the camera the commands change
-     * @param scroll the camera's scroll, whose edge and key scrolling the commands turn on or off and whose continuous rate's speeds they set
+     * @param scroll the camera scroll the commands change
      */
     public CameraCommands(@NotNull Camera camera, @NotNull CameraScroll scroll) {
         this.camera = camera;

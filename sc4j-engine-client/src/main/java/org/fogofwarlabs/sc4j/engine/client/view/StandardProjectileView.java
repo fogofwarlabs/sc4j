@@ -11,8 +11,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Reads one projectile slot of an engine game's projectile pool: the engine default {@link ProjectileView}. The flight is the slot's pool
- * generation; the heading is the projectile system's direction.
+ * Engine default {@link ProjectileView} of one slot of the game's projectile pool. The flight is the slot's pool generation.
  */
 final class StandardProjectileView implements ProjectileView {
     private final @NotNull EntityPool<@NotNull Projectile> pool;
@@ -26,7 +25,7 @@ final class StandardProjectileView implements ProjectileView {
      *
      * @param pool       the game's projectile pool
      * @param motion     the motion state of the projectiles
-     * @param visuals    the visual state of the projectiles, or {@code null} for a game whose animation system does not animate them
+     * @param visuals    the visual state of the projectiles, or {@code null} if the game does not animate them
      * @param projectile the projectile of one slot of the pool
      */
     StandardProjectileView(@NotNull EntityPool<@NotNull Projectile> pool, @NotNull MotionState motion, @Nullable VisualState visuals,
@@ -47,7 +46,7 @@ final class StandardProjectileView implements ProjectileView {
     }
 
     /**
-     * @return the flight of the projectile's pool slot, which changes when the slot carries a new projectile
+     * @return the flight of the projectile's pool slot, which changes when the slot is reused
      */
     @Override
     public int getFlight() {
@@ -55,7 +54,7 @@ final class StandardProjectileView implements ProjectileView {
     }
 
     /**
-     * @return the motion profile of the projectile, which names its visual, or {@code null} if it has none
+     * @return the motion profile of the projectile, or {@code null} if it has none
      */
     @Override
     public @Nullable MotionProfile getMotionProfile() {
@@ -63,7 +62,7 @@ final class StandardProjectileView implements ProjectileView {
     }
 
     /**
-     * @return the visual type the projectile shows, from the visual state of the animation system, or {@code null} for none
+     * @return the visual type the projectile shows, or {@code null} for none
      */
     @Override
     public @Nullable VisualType getVisualType() {
@@ -73,7 +72,7 @@ final class StandardProjectileView implements ProjectileView {
     }
 
     /**
-     * @return the frame the projectile's visual shows, from the visual state of the animation system; the facing row comes from the heading
+     * @return the frame the projectile's visual shows; the facing row comes from the heading
      */
     @Override
     public int getVisualFrame() {
@@ -99,7 +98,7 @@ final class StandardProjectileView implements ProjectileView {
     }
 
     /**
-     * @return the direction the projectile flies, in the resolution of the projectile system's motion model
+     * @return the direction the projectile flies
      */
     @Override
     public @NotNull Direction getHeading() {

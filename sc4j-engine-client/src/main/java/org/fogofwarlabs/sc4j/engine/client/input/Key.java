@@ -5,9 +5,8 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Names the keys of a keyboard by their position on a US layout, independent of the platform's key codes; a host input adapter maps
- * its key codes to these keys ({@link org.fogofwarlabs.sc4j.engine.client.host.WindowInput} of the host). A key the adapter
- * cannot name is {@link #UNKNOWN}. Typed text arrives as characters ({@link InputEvent.Type#CHARACTER_TYPED}), not as keys.
+ * Names the keys of a keyboard by their position on a US layout, independent of the platform's key codes. A key the host cannot name is
+ * {@link #UNKNOWN}. Typed text arrives as characters ({@link InputEvent.Type#CHARACTER_TYPED}), not as keys.
  */
 public enum Key {
     /**
@@ -533,7 +532,7 @@ public enum Key {
     }
 
     /**
-     * Finds the key that types a character on a US layout without modifiers, the first of the main keyboard before the keypad.
+     * Finds the key that types a character on a US layout without modifiers, a main keyboard key before a keypad key.
      *
      * @param character the Unicode code point; a letter in either case
      * @return the key, or {@code null} if no key types the character
@@ -587,8 +586,7 @@ public enum Key {
     }
 
     /**
-     * Returns the character the key types on a US layout without modifiers: the key character of a key event that names no layout of its own
-     * ({@link InputEvent#createKey(InputEvent.Type, Key, int)}).
+     * Returns the character the key types on a US layout without modifiers.
      *
      * @return the Unicode code point ({@code a} for {@link #A}, {@code 1} for {@link #DIGIT_1} and {@link #KEYPAD_1}), or {@code 0} if the key types none
      */

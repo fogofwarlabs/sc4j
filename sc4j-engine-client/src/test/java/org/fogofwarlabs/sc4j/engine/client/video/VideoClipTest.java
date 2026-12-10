@@ -8,8 +8,7 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 
 /**
- * Tests that a whole clip takes its frame durations from the gaps between presentation times, with the frame period for missing times and the
- * last frame, and that a clip decoder reads a stream whole.
+ * Checks that a clip takes its frame durations from presentation times or the frame period and that a clip decoder reads a stream whole.
  */
 final class VideoClipTest {
     private static final int WIDTH = 2;
@@ -60,7 +59,7 @@ final class VideoClipTest {
         }
 
         /**
-         * @return the presentation time of the frame last returned by {@link #readNextFrame} or {@link #readNextLoopedFrame} in milliseconds, or {@code -1} if the frame has none
+         * @return the presentation time in milliseconds of the frame last read by {@link #readNextFrame} or {@link #readNextLoopedFrame}, {@code -1} if none
          */
         @Override
         public long getLastFrameMilliseconds() {

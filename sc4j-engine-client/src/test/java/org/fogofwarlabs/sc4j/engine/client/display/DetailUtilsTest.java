@@ -19,8 +19,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 /**
- * Tests loading the detail versions of pictures, sprite sheets and tilesets from a standard pack: found under {@code <id>-<n>x}, checked to
- * place everything at their multiple, and detail sprite sheets kept out of the pack's animation sets.
+ * Tests that the detail versions of pictures, sprite sheets and tilesets load from a pack and are rejected if they do not match at their
+ * multiple.
  */
 final class DetailUtilsTest {
     private static final int OPAQUE_RED = 0xFFFF0000;

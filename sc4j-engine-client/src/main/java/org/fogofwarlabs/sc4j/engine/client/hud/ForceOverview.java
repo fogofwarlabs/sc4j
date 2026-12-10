@@ -14,9 +14,8 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * Shows the forces of a player in a {@link SelectionPanel} while nothing is selected: one cell or card of its {@link SelectionGrid} per unit
- * type the player owns, in the order of the type's first unit in the game, with the type's portrait and the number of the player's units of
- * it; the hovered square cell's tooltip names the type. A press on one selects the player's units of that type, up to the selection's
+ * Shows the forces of a player in a {@link SelectionPanel} while nothing is selected: one cell of its {@link SelectionGrid} per unit type the
+ * player owns, with the type's portrait and unit count. A press on a cell selects the player's units of that type, up to the selection's
  * capacity.
  */
 final class ForceOverview {
@@ -48,8 +47,7 @@ final class ForceOverview {
 
 
     /**
-     * Draws the overview of the player's forces, then the tooltip of a hovered square cell: the unit type's name and the number of the player's
-     * units of it.
+     * Draws the overview of the player's forces and the tooltip of a hovered square cell: the unit type's name and unit count.
      *
      * @param canvas the canvas that draws
      * @param theme  the theme
@@ -104,8 +102,8 @@ final class ForceOverview {
     }
 
     /**
-     * Collects the overview of the player's forces: the first unit of each unit type the player owns, in the order of the game's units, and in
-     * {@link #counts} the number of the player's units of each.
+     * Collects the first unit of each unit type the player owns in the order of the game's units, and the unit count of each type in
+     * {@link #counts}.
      *
      * @return the first unit of each type, a list the overview reuses; empty without player
      */
@@ -162,6 +160,8 @@ final class ForceOverview {
 
     /**
      * Selects the units of a unit's owner and type in the order of the game's units, up to the selection's capacity.
+     *
+     * @param first the unit whose owner and type are selected
      */
     private void selectType(@NotNull Unit first) {
         GameView view = this.panel.getView();

@@ -90,7 +90,7 @@ public final class GraphicsCapabilities {
     }
 
     /**
-     * Returns whether textures may have a format, for example a block compressed one.
+     * Checks whether the device creates textures of a format.
      *
      * @param format the format
      * @return {@code true} if the device creates textures of the format, {@code false} otherwise

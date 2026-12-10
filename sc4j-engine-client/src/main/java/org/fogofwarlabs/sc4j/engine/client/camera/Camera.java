@@ -1,29 +1,19 @@
 package org.fogofwarlabs.sc4j.engine.client.camera;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.client.camera.scripted.CameraTargetScroll;
 import org.fogofwarlabs.sc4j.engine.client.projection.WorldProjection;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Holds the world camera of a client: the position of the top-left corner of the screen area that shows the map on the projected plane of
- * the client's {@link WorldProjection} and the zoom (screen pixels per projected pixel) between a lower and an upper limit. The camera keeps
- * the shown area inside the map's bounds on the projected plane (the box of the projected map) and the centre of the shown area over the map,
- * so a turned map (a diamond in the isometric projection) never leaves more than about half the screen empty at the corners of its box. On an
- * axis on which the map is shorter than the shown area the camera has no room: the shown area is centred over the map, or starts at its left
- * or top edge ({@link #setMapAlignment}). Every change clamps the camera at once. With the top-down square projection the projected plane is
- * the world plane, and the box is the map.
+ * Holds the world camera of a client: the top-left corner of the screen area on the projected plane of a {@link WorldProjection} and the zoom
+ * (screen pixels per projected pixel) between a lower and an upper limit.
  * <p>
- * Parts of the screen area may be covered, for example by a HUD over its top and bottom rows: the view insets ({@link #setViewInsets}) leave
- * the free part of the screen area, the shown area ({@link #getShownX}, {@link #getShownWidth}), and the camera keeps that part inside the
- * map's bounds and centred over the map instead of the whole screen area, so the covered rows may show past the map's edge. Without insets the
- * shown area is the whole screen area.
+ * Every change clamps the camera: the shown area stays inside the map's projected bounds and its centre stays over the map. On an axis on
+ * which the map is shorter than the shown area, the map alignment ({@link #setMapAlignment}) places the shown area.
  * <p>
- * The camera keeps its view in its {@link ViewTransform} ({@link #getTransform}), the one state the world layers draw through and the
- * pointer maps back through.
- * <p>
- * The camera is the engine's {@link CameraControl}: a {@link CameraScroll} scrolls it by keys and at the screen edges, a {@link CameraTargetScroll}
- * and {@link ViewJumps} move it. The client's slash commands ({@link CameraCommands}) change the zoom and its limits.
+ * The view insets ({@link #setViewInsets}) mark covered edges of the screen area; the shown area is the free part between them
+ * ({@link #getShownX}, {@link #getShownWidth}). Without insets it is the whole screen area. The view is kept in one {@link ViewTransform}
+ * ({@link #getTransform}).
  */
 public final class Camera implements CameraControl {
     /**
@@ -36,8 +26,7 @@ public final class Camera implements CameraControl {
     public static final float DEFAULT_MAXIMUM_ZOOM = 2;
 
     /**
-     * Finds the smallest camera position on one axis: the lower bound, or the aligned position when the shown length is at least the length of
-     * the bounds.
+     * Finds the smallest camera position on one axis: the lower bound, or the aligned position if the shown length covers the bounds.
      *
      * @param shown     the shown length in projected pixels
      * @param minimum   the lower bound on the axis
@@ -56,8 +45,8 @@ public final class Camera implements CameraControl {
     }
 
     /**
-     * Finds the largest camera position on one axis: the upper bound less the shown length, or the aligned position when the shown length is
-     * at least the length of the bounds.
+     * Finds the largest camera position on one axis: the upper bound less the shown length, or the aligned position if the shown length covers
+     * the bounds.
      *
      * @param shown     the shown length in projected pixels
      * @param minimum   the lower bound on the axis
@@ -111,8 +100,8 @@ public final class Camera implements CameraControl {
     private float insetBottom;
 
     /**
-     * Creates a {@link Camera} instance at the top-left corner of a map's projected bounds without zoom, with the default zoom limits, centred
-     * over a map shorter than the shown area ({@link MapAlignment#CENTER}).
+     * Creates a {@link Camera} instance at the top-left corner of the map's projected bounds with zoom {@code 1}, the default zoom limits and
+     * {@link MapAlignment#CENTER}.
      *
      * @param projection the projection of the client's world view
      * @param mapWidth   the map width in world units
@@ -150,7 +139,7 @@ public final class Camera implements CameraControl {
     }
 
     /**
-     * @return the view transform that holds the camera's screen area, position and zoom; it changes only through the camera
+     * @return the view transform with the screen area, position and zoom, changed only through the camera
      */
     public @NotNull ViewTransform getTransform() {
         return this.transform;
@@ -263,8 +252,8 @@ public final class Camera implements CameraControl {
     }
 
     /**
-     * Sets the covered parts at the edges of the screen area, for example the rows a HUD covers, and clamps the camera: the free part between
-     * them is the shown area the camera keeps inside the map. Insets that leave no free part leave one pixel.
+     * Sets the covered pixels at the edges of the screen area and clamps the camera. The free part between them is the shown area; insets that
+     * leave no free part leave one pixel.
      *
      * @param left   the covered columns at the left edge, in pixels
      * @param top    the covered rows at the top edge, in pixels
@@ -304,7 +293,7 @@ public final class Camera implements CameraControl {
     }
 
     /**
-     * @return the smallest x of the position: the shown area starts at the left bound, or is placed over a narrower map's bounds by the map alignment ({@link #getMapAlignment})
+     * @return the smallest x of the position; over a narrower map the map alignment ({@link #getMapAlignment}) places the shown area
      */
     @Override
     public float getMinimumX() {
@@ -324,7 +313,7 @@ public final class Camera implements CameraControl {
     }
 
     /**
-     * @return the smallest y of the position: the shown area starts at the top bound, or is placed over a lower map's bounds by the map alignment ({@link #getMapAlignment})
+     * @return the smallest y of the position; over a lower map the map alignment ({@link #getMapAlignment}) places the shown area
      */
     @Override
     public float getMinimumY() {
@@ -360,28 +349,28 @@ public final class Camera implements CameraControl {
     }
 
     /**
-     * @return the projected x shown at the left edge of the free part of the screen area, inside the view insets
+     * @return the projected x shown at the left edge of the shown area, inside the view insets
      */
     public float getShownX() {
         return this.transform.getCameraX() + this.insetLeft / this.transform.getZoom();
     }
 
     /**
-     * @return the projected y shown at the top edge of the free part of the screen area, inside the view insets
+     * @return the projected y shown at the top edge of the shown area, inside the view insets
      */
     public float getShownY() {
         return this.transform.getCameraY() + this.insetTop / this.transform.getZoom();
     }
 
     /**
-     * @return the width of the free part of the screen area in projected pixels, at least one screen pixel
+     * @return the width of the shown area inside the view insets in projected pixels, at least one screen pixel
      */
     public float getShownWidth() {
         return findFreeLength(this.transform.getWidth(), this.insetLeft, this.insetRight) / this.transform.getZoom();
     }
 
     /**
-     * @return the height of the free part of the screen area in projected pixels, at least one screen pixel
+     * @return the height of the shown area inside the view insets in projected pixels, at least one screen pixel
      */
     public float getShownHeight() {
         return findFreeLength(this.transform.getHeight(), this.insetTop, this.insetBottom) / this.transform.getZoom();
@@ -396,7 +385,7 @@ public final class Camera implements CameraControl {
     }
 
     /**
-     * Sets the zoom, limited to the zoom limits, keeping the centre of the shown area (the free part of the screen area), and clamps the camera.
+     * Sets the zoom, limited to the zoom limits, keeps the centre of the shown area and clamps the camera.
      *
      * @param zoom the screen pixels per projected pixel
      * @throws IllegalArgumentException if the zoom is not positive
@@ -458,7 +447,7 @@ public final class Camera implements CameraControl {
     /**
      * Sets where the shown area sits on an axis on which the map is shorter than it, and clamps the camera.
      *
-     * @param mapAlignment the alignment: centred over the map, or at its left or top edge
+     * @param mapAlignment the alignment
      */
     public void setMapAlignment(@NotNull MapAlignment mapAlignment) {
         ViewTransform view = this.transform;
@@ -470,7 +459,7 @@ public final class Camera implements CameraControl {
 
 
     /**
-     * Moves the camera to a position of the top-left corner; the camera keeps itself inside the map as it does for every move.
+     * Moves the top-left corner of the camera to a position, kept inside the map.
      *
      * @param x the projected x shown at the left edge
      * @param y the projected y shown at the top edge
@@ -483,8 +472,7 @@ public final class Camera implements CameraControl {
     }
 
     /**
-     * Moves the camera so that a world position is in the centre of the shown area (the free part of the screen area), as far as the map's
-     * bounds allow.
+     * Moves the camera to show a world position in the centre of the shown area, as far as the map's bounds allow.
      *
      * @param worldX the world x
      * @param worldY the world y
@@ -529,9 +517,9 @@ public final class Camera implements CameraControl {
     }
 
     /**
-     * Sets the transform to a screen area, a position and a zoom, then keeps the shown area (the free part of the screen area) inside the map's
-     * bounds and its centre over the map, or at the map alignment's place on an axis on which the map is shorter. The shown area is clamped on
-     * the projected plane; the camera position is its corner less the covered part at the left and top.
+     * Sets the transform to a screen area, position and zoom, then keeps the shown area inside the map's projected bounds with its centre over
+     * the map, or at the map alignment's place on an axis on which the map is shorter. The camera position is the shown area's corner less the
+     * covered part at the left and top.
      *
      * @param screenWidth  the width of the screen area in pixels
      * @param screenHeight the height of the screen area in pixels

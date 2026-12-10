@@ -5,8 +5,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.Locale;
 
 /**
- * Serves a window without platform input method: the default {@link TextInputMethod} off Windows. Text arrives as typed characters only; text
- * input is never enabled and no composition events come.
+ * Serves a window without a platform input method: text input is never enabled and no composition events come.
  */
 public final class NoTextInputMethod implements TextInputMethod {
     /**
@@ -24,12 +23,12 @@ public final class NoTextInputMethod implements TextInputMethod {
     }
 
     /**
-     * Enables or disables text input: attaches the input method to the window or detaches it. When the platform refuses the change, the state
-     * stays as it was ({@link #isEnabled}).
+     * Enables or disables text input by attaching the input method to the window or detaching it; a change the platform refuses leaves the
+     * state as it was.
      * <p>
      * Without input method nothing changes.
      *
-     * @param enabled whether an edit control takes text
+     * @param enabled whether text input is enabled
      */
     @Override
     public void setEnabled(boolean enabled) {
@@ -58,7 +57,7 @@ public final class NoTextInputMethod implements TextInputMethod {
 
 
     /**
-     * Cancels the composition in progress, for example after the edit control refused one of its characters.
+     * Cancels the composition in progress.
      * <p>
      * Without input method there is none.
      */

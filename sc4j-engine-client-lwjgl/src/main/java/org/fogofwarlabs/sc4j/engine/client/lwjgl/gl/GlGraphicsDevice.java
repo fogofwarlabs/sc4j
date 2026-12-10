@@ -23,8 +23,7 @@ import static org.lwjgl.opengl.GL33C.*;
  * platform. Every operation works on the context current on the calling thread, which the window made current for its device. It compiles the
  * GLSL core versions from {@code 330} up to the context's version.
  * <p>
- * One canvas drawing or one pass runs at a time. While a canvas draws, a change of a texture first submits the canvas's pending quads, so they
- * draw with the texels they were batched with.
+ * One canvas drawing or one pass runs at a time. While a canvas draws, a change of a texture first submits the canvas's pending quads.
  */
 public final class GlGraphicsDevice implements GraphicsDevice {
     /**
@@ -363,7 +362,7 @@ public final class GlGraphicsDevice implements GraphicsDevice {
     }
 
     /**
-     * Submits the pending quads of the drawing canvas, before a resource they may draw changes.
+     * Submits the pending quads of the drawing canvas.
      */
     void flushCanvas() {
         GlCanvas canvas = this.drawingCanvas;
@@ -394,7 +393,7 @@ public final class GlGraphicsDevice implements GraphicsDevice {
 
     /**
      * Returns bytes in native memory for an upload: the buffer's own bytes when it is direct, else a copy in the device's staging memory,
-     * which every upload and read reuses (an OpenGL upload has taken the bytes when it returns).
+     * which every upload and read reuses.
      *
      * @param buffer the bytes from the buffer's position
      * @param length the bytes the upload reads

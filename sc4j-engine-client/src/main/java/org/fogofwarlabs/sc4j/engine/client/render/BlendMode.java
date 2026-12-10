@@ -17,17 +17,17 @@ public final class BlendMode {
      */
     public static final @NotNull BlendMode ALPHA = of(BlendFactor.SOURCE_ALPHA, BlendFactor.ONE_MINUS_SOURCE_ALPHA);
     /**
-     * Straight alpha over the present color, with the alpha accumulating as coverage, so that a transparent target ends up holding
-     * premultiplied color: the blending of the canvases.
+     * Straight alpha over the present color, with the alpha accumulating as coverage; a transparent target ends up holding premultiplied
+     * color. The default blending of a {@link Canvas}.
      */
     public static final @NotNull BlendMode ALPHA_COVERAGE = separate(BlendFactor.SOURCE_ALPHA, BlendFactor.ONE_MINUS_SOURCE_ALPHA,
                                                                      BlendFactor.ONE, BlendFactor.ONE_MINUS_SOURCE_ALPHA);
     /**
-     * Premultiplied alpha over the present color, for example to compose a layer drawn with {@link #ALPHA_COVERAGE}.
+     * Premultiplied alpha over the present color.
      */
     public static final @NotNull BlendMode PREMULTIPLIED = of(BlendFactor.ONE, BlendFactor.ONE_MINUS_SOURCE_ALPHA);
     /**
-     * The present color multiplied by the drawn color, for example a darkening layer.
+     * The present color multiplied by the drawn color.
      */
     public static final @NotNull BlendMode MULTIPLY = of(BlendFactor.ZERO, BlendFactor.SOURCE_COLOR);
 

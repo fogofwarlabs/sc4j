@@ -5,11 +5,11 @@ import org.jetbrains.annotations.NotNull;
 import java.io.IOException;
 
 /**
- * Runs between two scenes of a {@link SceneSwitcher}: while it runs, the outgoing scene stays current (updated and drawn) and
- * the transition draws over it; when it completes, the switcher switches to the incoming scene. A transition object runs once.
+ * Runs between two scenes of a {@link SceneSwitcher}: the outgoing scene stays current and the transition draws over it; when it completes, the
+ * switcher switches to the incoming scene. A transition object runs once.
  * <p>
- * While a scene covers the outgoing scene ({@link SceneSwitcher#cover}), the transition runs on but is not drawn, and the switch at its
- * end replaces the covered scene.
+ * While a scene covers the outgoing scene ({@link SceneSwitcher#cover}), the transition runs but is not drawn, and the switch at its end replaces
+ * the covered scene.
  *
  * @param <S> the type of the surface the scenes draw on
  */

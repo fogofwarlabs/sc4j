@@ -7,9 +7,9 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Shows the cursor picture of the current {@link CursorContext} on a {@link CursorSurface}, the engine default {@link CursorPresenter}: a screen
- * tells it the context every frame, and it passes the picture of its {@link CursorSet} to the surface only when the picture changes. Without
- * cursor set, or where the set has no picture, the platform's own arrow is shown.
+ * Shows the cursor picture of the current {@link CursorContext} on a {@link CursorSurface}; the engine default {@link CursorPresenter}. It
+ * passes the picture of its {@link CursorSet} to the surface only when the picture changes. Without cursor set, or where the set has no
+ * picture, the platform's own arrow is shown.
  */
 public final class CursorController implements CursorPresenter {
     private final @NotNull CursorSurface surface;
@@ -67,7 +67,7 @@ public final class CursorController implements CursorPresenter {
 
 
     /**
-     * Shows the cursor of a context: passes the picture its cursor set finds to the surface, when it differs from the shown one.
+     * Shows the cursor of a context: passes the picture its cursor set finds to the surface if it differs from the shown one.
      *
      * @param context   the cursor context of the pointer
      * @param orderType the order type of the waiting targeted action, or {@code null} for none

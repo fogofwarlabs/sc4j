@@ -7,10 +7,8 @@ import java.util.ArrayDeque;
 import java.util.Deque;
 
 /**
- * Runs {@link LoadingTask}s one after another on the render thread in time slices, so that a loading screen keeps drawing: the client loop
- * calls {@link #advance(long)} once per frame while {@link #isLoading()} and then draws its loading screen from {@link #getTitle()} and
- * {@link #getProgress()}. One service serves every loading of a client (startup, a graphics change, a game start); input and the simulation
- * wait meanwhile.
+ * Runs {@link LoadingTask}s one after another on the render thread in time slices. The client loop calls {@link #advance(long)} once per frame
+ * while {@link #isLoading()} and draws the loading screen from {@link #getTitle()} and {@link #getProgress()}.
  */
 public final class LoadingService {
     private final @NotNull Deque<LoadingTask> queue;
@@ -51,7 +49,7 @@ public final class LoadingService {
 
 
     /**
-     * Starts a task, canceling the running and queued ones (a newer request of the same kind replaces an older one).
+     * Starts a task, canceling the running and queued ones.
      *
      * @param task the task
      */
@@ -77,9 +75,9 @@ public final class LoadingService {
     }
 
     /**
-     * Advances the running task by up to a time budget; a finished task is replaced by the next queued one within the same budget.
+     * Advances the running task within a time budget; a finished task is replaced by the next queued one within the same budget.
      *
-     * @param budgetNanoseconds the render-thread time for this frame
+     * @param budgetNanoseconds the render-thread time for this frame in nanoseconds
      */
     public void advance(long budgetNanoseconds) {
         long deadline = System.nanoTime() + budgetNanoseconds;

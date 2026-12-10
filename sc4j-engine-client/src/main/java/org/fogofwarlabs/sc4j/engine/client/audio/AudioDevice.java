@@ -5,18 +5,17 @@ import org.fogofwarlabs.sc4j.engine.resource.audio.SoundClip;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Plays sound: the output backend of the engine audio. A device uploads {@link SoundClip}s into {@link AudioBuffer}s and creates the
- * {@link AudioVoice}s that play them, and the {@link StreamVoice}s that play clips arriving while they play; which voice plays what at which
- * gain is decided above it.
+ * Output backend of the engine audio. Uploads {@link SoundClip}s into {@link AudioBuffer}s and creates the {@link AudioVoice}s that play them
+ * and the {@link StreamVoice}s that play queued clips.
  * <p>
- * A device and its objects are used from one thread, the client thread. Operations report device failures as {@link IllegalStateException}s;
- * releasing never throws.
+ * A device and its objects are used from the client thread. Operations report device failures as {@link IllegalStateException}s; releasing
+ * never throws.
  * <p>
- * The client platform opens it ({@link ClientPlatform#openAudio}).
+ * Opened by {@link ClientPlatform#openAudio}.
  */
 public interface AudioDevice extends AutoCloseable {
     /**
-     * @return the time base of playback in nanoseconds, monotonic: voices finish their buffers on it
+     * @return the monotonic playback time in nanoseconds, on which voices finish their buffers
      */
     long getTime();
 
@@ -49,7 +48,7 @@ public interface AudioDevice extends AutoCloseable {
 
 
     /**
-     * Closes the device. Buffers and voices that were not released are released with it and must not be used again.
+     * Closes the device and releases the buffers and voices that were not released. They must not be used again.
      */
     @Override
     void close();

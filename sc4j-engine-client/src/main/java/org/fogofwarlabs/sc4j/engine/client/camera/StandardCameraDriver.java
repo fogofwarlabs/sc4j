@@ -10,19 +10,15 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Moves a screen's camera by the player's input, the engine default {@link CameraDriver}: the scroll keys held and the pointer at a screen edge,
- * through a {@link CameraScroll} at a {@link ScrollRate}. The keys are the bindings of a key table to {@link ScrollDirection}s
- * ({@link #createDefaultBindings}: the arrow keys, with any modifiers); the rate is continuous ({@link ContinuousScrollRate}), which scrolls at
- * every frame's update ({@link #update}) by the elapsed time, or stepped ({@link SteppedScrollRate}), which scrolls one step at every interface
- * tick ({@link #updateTick}) ({@link ScrollRate#isStepped}). It keeps which bound keys are held from their press and release events
- * ({@link #handleKey}); an edge scroll pauses while a drag (for example a selection box) runs. The camera's slash commands are
- * {@link CameraCommands} ({@link #createCommands}).
+ * Scrolls a screen's camera through a {@link CameraScroll} while bound scroll keys are held or the pointer rests at a screen edge; the engine
+ * default {@link CameraDriver}. A {@link ContinuousScrollRate} scrolls at {@link #update} by the elapsed time, a {@link SteppedScrollRate} one
+ * step at {@link #updateTick}. The edge scroll pauses while a drag runs.
  */
 public final class StandardCameraDriver implements CameraDriver {
     private static final @NotNull ScrollDirection @NotNull [] DIRECTIONS = ScrollDirection.values();
 
     /**
-     * Creates the default scroll key bindings: the arrow keys, repeatable, whatever modifiers are held.
+     * Creates the default scroll key bindings: the arrow keys, repeatable, with any modifiers.
      *
      * @return the created {@link KeyBindingTable} instance
      */
@@ -50,7 +46,7 @@ public final class StandardCameraDriver implements CameraDriver {
      *
      * @param camera   the camera it moves
      * @param rate     the rate of the scroll by keys and screen edges
-     * @param bindings the bindings of the scroll keys, kept and read at every key event, so a game rebinds them while it runs
+     * @param bindings the bindings of the scroll keys, read at every key event
      */
     public StandardCameraDriver(@NotNull Camera camera, @NotNull ScrollRate rate, @NotNull KeyBindingTable<ScrollDirection> bindings) {
         this.camera   = camera;
@@ -84,8 +80,7 @@ public final class StandardCameraDriver implements CameraDriver {
     }
 
     /**
-     * Sets the rate of the scroll by keys and screen edges, for example a stepped rate whose table the game's scroll speed option chooses; the
-     * scroll's acceleration starts over.
+     * Sets the rate of the scroll by keys and screen edges and restarts the scroll's acceleration.
      *
      * @param rate the rate
      */
@@ -118,7 +113,7 @@ public final class StandardCameraDriver implements CameraDriver {
 
 
     /**
-     * Keeps whether each bound scroll key is held, from its press and release events (a repeat of a held key holds it too).
+     * Handles a key event of the screen's input route and records whether each bound scroll key is held.
      *
      * @param event the event
      * @return {@code true} if the event is one of a bound scroll key, {@code false} otherwise
@@ -154,8 +149,7 @@ public final class StandardCameraDriver implements CameraDriver {
     }
 
     /**
-     * Scrolls the camera one step of a stepped rate while scroll keys are held or the pointer rests at a screen edge; a continuous rate scrolls
-     * at the frame's update instead.
+     * Moves the camera for one interface tick: one step of a stepped rate. A continuous rate moves nothing here.
      *
      * @param pointerX the logical column of the pointer, negative without pointer
      * @param pointerY the logical row of the pointer
@@ -169,10 +163,9 @@ public final class StandardCameraDriver implements CameraDriver {
     }
 
     /**
-     * Scrolls the camera of a continuous rate for the time since the last frame while scroll keys are held or the pointer rests at a screen edge;
-     * a stepped rate scrolls at the interface ticks instead.
+     * Moves the camera for the time since the last frame at a continuous rate. A stepped rate moves nothing here.
      *
-     * @param milliseconds the time since the last frame
+     * @param milliseconds the time since the last frame in milliseconds
      * @param pointerX     the logical column of the pointer, negative without pointer
      * @param pointerY     the logical row of the pointer
      * @param dragging     whether a drag runs, which pauses the edge scroll
@@ -185,7 +178,7 @@ public final class StandardCameraDriver implements CameraDriver {
     }
 
     /**
-     * Creates the camera's slash commands: the camera and camera scroll commands of {@link CameraCommands}.
+     * Creates a {@link CameraCommands} instance for the camera and its scroll.
      *
      * @return the created {@link CameraCommands} instance
      */
@@ -194,7 +187,7 @@ public final class StandardCameraDriver implements CameraDriver {
     }
 
     /**
-     * Registers the camera's slash commands in a registry: the camera and camera scroll commands of {@link CameraCommands}.
+     * Registers the camera's slash commands in a registry.
      *
      * @param registry the registry of the client's commands
      */
@@ -204,9 +197,9 @@ public final class StandardCameraDriver implements CameraDriver {
     }
 
     /**
-     * Scrolls the camera for one update of the scroll by the held keys and the pointer's edge.
+     * Scrolls the camera for one update by the held keys and the pointer's edge.
      *
-     * @param milliseconds the time of the update, for a continuous rate
+     * @param milliseconds the time of the update in milliseconds, for a continuous rate
      * @param pointerX     the logical column of the pointer, negative without pointer
      * @param pointerY     the logical row of the pointer
      * @param dragging     whether a drag runs, which pauses the edge scroll

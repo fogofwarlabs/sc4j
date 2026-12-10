@@ -5,7 +5,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
- * Tests that the silent device's voices play for the length of their samples on its clock, loop until stopped and play stream clips in order.
+ * Checks that the silent device's voices play for the length of their samples on its clock, loop until stopped and play stream clips in order.
  */
 final class SilentAudioDeviceTest {
     private static final int SAMPLE_RATE = 1000;

@@ -7,11 +7,15 @@ import java.io.IOException;
 import java.io.InputStream;
 
 /**
- * Reads the test clips of the video tests: {@code video/colors.webm}, three {@code 16x16} VP8 frames at {@code 10} frames per second (red, green,
- * then blue with alpha {@code 128}) with a mono {@code 48} kHz Opus track of {@code 0.3} seconds, {@code video/colors-20x16.webm}, three
- * opaque {@code 20x16} VP8 frames (red, green, then blue) without audio, whose width is not a multiple of eight, and {@code video/red-flac.mkv},
- * three red {@code 16x16} VP8 frames with a stereo {@code 48} kHz {@code 24}-bit FLAC track of {@code 0.3} seconds at the constant levels
- * {@code -0.25} (left) and {@code 0.5} (right), which FFmpeg decodes to {@code 32}-bit samples.
+ * Reads the clips of the video tests.
+ * <p>
+ * {@code video/colors.webm}: three {@code 16x16} VP8 frames at {@code 10} frames per second (red, green, then blue with alpha {@code 128}) with
+ * a mono {@code 48} kHz Opus track of {@code 0.3} seconds.
+ * <p>
+ * {@code video/colors-20x16.webm}: three opaque {@code 20x16} VP8 frames (red, green, then blue) without audio.
+ * <p>
+ * {@code video/red-flac.mkv}: three red {@code 16x16} VP8 frames with a stereo {@code 48} kHz {@code 24}-bit FLAC track of {@code 0.3} seconds
+ * at the constant levels {@code -0.25} (left) and {@code 0.5} (right), decoded by FFmpeg to {@code 32}-bit samples.
  */
 final class VideoTestResources {
     static final @NotNull String COLOR_CLIP = "/video/colors.webm";

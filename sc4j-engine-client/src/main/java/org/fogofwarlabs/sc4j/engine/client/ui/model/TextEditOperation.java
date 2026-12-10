@@ -35,11 +35,11 @@ public enum TextEditOperation {
     REDO;
 
     /**
-     * Returns the edit operation of a key, the one key mapping every text input uses: Ctrl+A, Ctrl+X, Ctrl+C, Ctrl+V, Ctrl+Z and Ctrl+Shift+Z.
+     * Returns the edit operation of a key: Ctrl+A, Ctrl+X, Ctrl+C, Ctrl+V, Ctrl+Z or Ctrl+Shift+Z.
      *
      * @param key       the key
      * @param modifiers the modifier mask ({@link KeyModifier#getMask()} bits)
-     * @return the operation, or {@code null} when the key is none
+     * @return the operation, or {@code null} if the key has none
      */
     public static @Nullable TextEditOperation ofKey(@NotNull Key key, int modifiers) {
         int held = modifiers & (KeyModifier.SHIFT.getMask() | KeyModifier.CONTROL.getMask() | KeyModifier.ALT.getMask());

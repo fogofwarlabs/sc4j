@@ -26,9 +26,10 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Starts an engine-only client session of the skirmish map without installed game data: two engine default computer players (wardens and raiders), a
- * neutral player and the person of {@link #LOCAL_SLOT}, whose commands go through the session's local command queue. The game's command types
- * are the order command type of {@link #ORDER_COMMAND_ID} ({@link #getOrders()}).
+ * Starts an engine-only local client session of the skirmish map without installed game data.
+ * <p>
+ * The players are two computer players (wardens and raiders), a neutral player and the local person of {@link #LOCAL_SLOT}. The game's only
+ * command type is the order command type of {@link #ORDER_COMMAND_ID}.
  */
 public final class SkirmishSessionScenario {
     /**
@@ -47,8 +48,7 @@ public final class SkirmishSessionScenario {
     private static final long SEED = 0x5C4A_2026_1105L;
 
     /**
-     * Creates the engine game screen of a session with the engine parts, in the square projection, with the content's ids as names and the
-     * English texts.
+     * Creates the engine game screen of a session with the engine parts, the square projection, the content ids as names and English texts.
      *
      * @param session the session the screen shows
      * @param view    the view of the session's game
@@ -64,7 +64,7 @@ public final class SkirmishSessionScenario {
     }
 
     /**
-     * Returns the engine selection of a screen with the engine selection part, which the tests change.
+     * Returns the selection of a screen with the engine selection part.
      *
      * @param screen the screen
      * @return the selection
@@ -72,6 +72,7 @@ public final class SkirmishSessionScenario {
     public static @NotNull OrderedSelection getOrderedSelection(@NotNull GameScreen screen) {
         return Assertions.assertInstanceOf(OrderedSelection.class, screen.getSelection());
     }
+
 
     private final @NotNull SkirmishScenario scenario;
     private final @NotNull MapModel map;
@@ -83,8 +84,7 @@ public final class SkirmishSessionScenario {
     private final @NotNull GameView view;
 
     /**
-     * Creates a {@link SkirmishSessionScenario} instance: loads the map, creates the game, places the map's units and opens a local session
-     * with the engine default view of the local player.
+     * Creates a {@link SkirmishSessionScenario} instance with a local session of the loaded map and the local player's engine default view.
      *
      * @throws IOException if the map cannot be read
      */

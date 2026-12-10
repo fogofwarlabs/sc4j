@@ -18,10 +18,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Tests the routing of pointer and key input through the open layers, modality, placement and the pointer capture of the layer stack, the
- * layers that run their input by procedures of their own, the hover of a layer with its own hover test, the routing of a pointer move while a
- * layer holds a press, the cancel of a press a layer still holds at a left press, the layers in a coordinate space of their own that a renderer
- * draws, and the routing of the input method's composition and of file drops.
+ * Tests how a layer stack routes pointer, key, composition and file drop input through its layers, places them and draws them.
  */
 final class UiLayerStackTest {
     private static final float LAYER_SIZE = 50;
@@ -45,6 +42,10 @@ final class UiLayerStackTest {
      */
     private static final class CountingDrag implements PointerDrag {
         private int cancelled;
+
+        private CountingDrag() {
+            this.cancelled = 0;
+        }
 
         @Override
         public void move(float x, float y) {
@@ -100,8 +101,7 @@ final class UiLayerStackTest {
     }
 
     /**
-     * Runs its input by a procedure of its own: keeps the type of every event it is handed, presses and releases its widgets itself and takes
-     * the pointer events only.
+     * Handles its input itself: notes the type of every event it is handed, presses and releases its widgets and takes the pointer events only.
      */
     private static final class ProcedureLayer extends UiLayer {
         private final @NotNull List<InputEvent.Type> events;

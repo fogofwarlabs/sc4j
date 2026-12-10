@@ -3,10 +3,8 @@ package org.fogofwarlabs.sc4j.engine.client.camera;
 import org.fogofwarlabs.sc4j.engine.client.camera.scripted.CameraTargetScroll;
 
 /**
- * Moves a world camera for the camera scrolls and jumps ({@link CameraScroll}, {@link CameraTargetScroll}, {@link ViewJumps}): the hook
- * between them and the camera of a client. The position is the top-left corner of the shown area on the projected plane of the client's
- * projection, in projected pixels, between a smallest and a largest position on each axis. The engine {@link Camera} is one; a game with its
- * own camera supplies its own.
+ * Moves a world camera for {@link CameraScroll}, {@link CameraTargetScroll} and {@link ViewJumps}. The position is the top-left corner of the
+ * shown area on the projected plane, in projected pixels, between a smallest and a largest position on each axis.
  */
 public interface CameraControl {
     /**
@@ -56,7 +54,7 @@ public interface CameraControl {
 
 
     /**
-     * Moves the camera to a position of the top-left corner; the camera keeps itself inside the map as it does for every move.
+     * Moves the top-left corner of the camera to a position, kept inside the map.
      *
      * @param x the projected x shown at the left edge
      * @param y the projected y shown at the top edge

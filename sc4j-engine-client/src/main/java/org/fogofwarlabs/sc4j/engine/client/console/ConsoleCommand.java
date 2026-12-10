@@ -4,14 +4,18 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.function.BooleanSupplier;
 
 /**
- * Declares one console command of the client: its syntax, one-line summary, the argument forms with their handlers, where it works and examples.
- * The command dispatches on the declared forms (a form with no arguments, sub-commands keyed by their first word, and a fallback for any other first
- * word), and {@code /help <command>} prints the detailed help generated from the same declaration, so the dispatch and its documentation cannot
- * diverge.
+ * Declares one console command of the client: its syntax, one-line summary, argument forms with their handlers, where it works and examples.
+ * The command dispatches on the declared forms: a form without arguments, sub-commands keyed by their first word, and a fallback for any other
+ * first word. {@code /help <command>} prints help generated from the same declaration.
  */
 public final class ConsoleCommand {
     /**
@@ -159,6 +163,7 @@ public final class ConsoleCommand {
         lines.add(line.toString());
     }
 
+
     private final @NotNull String name;
     private final @NotNull String syntax;
     private final @NotNull String summary;
@@ -236,8 +241,8 @@ public final class ConsoleCommand {
     }
 
     /**
-     * Returns the detailed help of {@code /help <command>}: the summary line, the description, every argument form with its meaning, the sections,
-     * where the command works and the examples, wrapped at {@link #HELP_WIDTH}.
+     * Returns the detailed help of {@code /help <command>}: the summary line, the description, every argument form with its meaning, the
+     * sections, where the command works and the examples, wrapped at {@link #HELP_WIDTH}.
      *
      * @return the help lines
      */
@@ -414,8 +419,8 @@ public final class ConsoleCommand {
 
 
     /**
-     * Runs the command: a failed requirement replies with its refusal; otherwise the form without arguments, the sub-command of the first word or the
-     * fallback runs, and an argument no form takes replies with the usage.
+     * Runs the command: a failed requirement replies with its refusal; otherwise the form without arguments, the sub-command of the first word
+     * or the fallback runs. An argument no form takes replies with the usage.
      *
      * @param arguments the words after the command name
      * @return the message describing the effect or the error

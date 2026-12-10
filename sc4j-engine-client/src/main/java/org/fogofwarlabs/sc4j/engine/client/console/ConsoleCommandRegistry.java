@@ -2,12 +2,18 @@ package org.fogofwarlabs.sc4j.engine.client.console;
 
 import org.jetbrains.annotations.NotNull;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collection;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 
 /**
- * Holds the client's slash commands, typed in a console or chat line: every line that starts with {@code /} is looked up here and is not chat. Each
- * command is a {@link ConsoleCommand}; the built-in {@code /help} (also {@code /?}) lists them or prints one command's detailed help, and
- * {@code /more} shows the next page of a reply longer than the message area ({@link #runPaged}).
+ * Holds the client's slash commands, typed in a console or chat line: every line that starts with {@code /} is a command line, not chat. The
+ * built-in {@code /help} (also {@code /?}) lists the commands or prints one command's detailed help, and {@code /more} shows the next page of
+ * a long reply ({@link #runPaged}).
  */
 public final class ConsoleCommandRegistry {
     /**
@@ -35,6 +41,7 @@ public final class ConsoleCommandRegistry {
         return line.startsWith(PREFIX);
     }
 
+
     private final @NotNull Map<@NotNull String, @NotNull ConsoleCommand> commands;
     private final @NotNull ConsoleReplyPager pager;
 
@@ -49,7 +56,6 @@ public final class ConsoleCommandRegistry {
         this.commands = new LinkedHashMap<>();
         this.pager    = new ConsoleReplyPager(pageLines);
     }
-
 
     /**
      * @return the registered commands in registration order
@@ -69,8 +75,8 @@ public final class ConsoleCommandRegistry {
     }
 
     /**
-     * Runs a command line: {@code /help} and {@code /?} return the command list, {@code /help <command>} that command's detailed help, {@code /more}
-     * the next page of the last paged reply, a registered name runs its command with the remaining words, anything else returns
+     * Runs a command line: {@code /help} and {@code /?} return the command list, {@code /help <command>} that command's detailed help,
+     * {@code /more} the next page of the last paged reply, a registered name runs its command with the remaining words, anything else returns
      * {@link #UNKNOWN_COMMAND}.
      *
      * @param line the typed line
@@ -99,8 +105,8 @@ public final class ConsoleCommandRegistry {
     }
 
     /**
-     * Runs a command line for the message area: {@code /more} returns the next page of the last reply, any other line runs ({@link #run}) and returns
-     * the first page of its reply.
+     * Runs a command line for the message area: {@code /more} returns the next page of the last reply, any other line runs ({@link #run}) and
+     * returns the first page of its reply.
      *
      * @param line the typed line
      * @return the lines to show, empty for an empty reply
@@ -114,7 +120,7 @@ public final class ConsoleCommandRegistry {
     }
 
     /**
-     * @return the line of each command, {@code "/name arguments - summary"} wrapped at {@link ConsoleCommand#HELP_WIDTH}, starting with the built-in commands
+     * @return the built-in command lines, then the {@code "/name arguments - summary"} line of each command wrapped at {@link ConsoleCommand#HELP_WIDTH}
      */
     public @NotNull List<String> getHelpLines() {
         List<String> lines = new ArrayList<>();

@@ -5,15 +5,15 @@ import org.fogofwarlabs.sc4j.engine.client.display.UiSurface;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Draws the 2D interface: textures, distance field glyphs, filled and outlined rectangles and lines, in drawing coordinates with a top-left
- * origin, into the window or a {@link RenderTarget}. Drawing happens between {@link #begin} and {@link #end}; the canvas may batch it until
- * then. Draw colours are packed {@code 0xRRGGBBAA} with straight alpha and blend over what is drawn below ({@link BlendMode#ALPHA_COVERAGE}
- * unless {@link #setBlendMode} changes it). A canvas may also draw a texture with a team colour through a mask
- * ({@link #supportsTeamColorMask}), so that one texture shows in every team colour.
+ * Draws textures, distance field glyphs, rectangles and lines into the window or a {@link RenderTarget}, in drawing coordinates with a top-left
+ * origin. Drawing happens between {@link #begin} and {@link #end} and may be batched until then.
+ * <p>
+ * Colours are packed {@code 0xRRGGBBAA} with straight alpha and blend with {@link BlendMode#ALPHA_COVERAGE} unless {@link #setBlendMode}
+ * changes it.
  */
 public interface Canvas {
     /**
-     * The distance field value, of {@code 255}, at a glyph's outline ({@link #drawDistanceField}).
+     * The distance field value at a glyph's outline, out of {@code 255} ({@link #drawDistanceField}).
      */
     int DISTANCE_FIELD_EDGE = 180;
 
@@ -26,11 +26,10 @@ public interface Canvas {
     void begin(int width, int height);
 
     /**
-     * Begins drawing over the whole window in the logical units of an interface surface: the surface's logical area maps onto the whole
-     * framebuffer, and {@link #getWidth} and {@link #getHeight} are its logical size.
+     * Begins drawing over the whole window in the logical units of an interface surface; {@link #getWidth} and {@link #getHeight} return its
+     * logical size.
      * <p>
-     * The default supports only a surface whose logical units are framebuffer pixels and begins as {@link #begin(int, int)}; a canvas that
-     * scales overrides it.
+     * The default supports only a surface whose logical units are framebuffer pixels and begins as {@link #begin(int, int)}.
      *
      * @param surface the interface surface of the frame
      * @throws UnsupportedOperationException if the canvas cannot scale and the surface's units are not framebuffer pixels
@@ -45,11 +44,10 @@ public interface Canvas {
     }
 
     /**
-     * Begins drawing into a render target whose pixel grid may differ from the drawing coordinates: the coordinates of
-     * {@code coordinateWidth} by {@code coordinateHeight} map onto the whole target (for example a low resolution target that is scaled up to
-     * the window afterwards). Only color target {@code 0} is drawn.
+     * Begins drawing into color target {@code 0} of a render target; drawing coordinates of {@code coordinateWidth} by
+     * {@code coordinateHeight} map onto the whole target.
      * <p>
-     * The default supports no render target; a canvas of a {@link GraphicsDevice} overrides it.
+     * The default supports no render target.
      *
      * @param target           the target, of the canvas's device
      * @param coordinateWidth  the drawing coordinates' width
@@ -62,15 +60,10 @@ public interface Canvas {
     }
 
     /**
-     * Begins drawing into a render target as {@link #begin(RenderTarget, int, int)} does, limited to a clip rectangle for the whole drawing:
-     * nothing is drawn outside it, {@link #setClip} limits the drawing within it, and a lifted clip returns to it. A renderer that lets other
-     * code draw into a part of its target (for example drawing over a world view) keeps that drawing inside the part this way, whatever clips
-     * the other code sets and lifts.
+     * Begins drawing into a render target as {@link #begin(RenderTarget, int, int)} does, limited to a clip rectangle for the whole drawing.
+     * {@link #setClip} limits the drawing within that rectangle, and a lifted clip returns to it. No clip set before the drawing applies.
      * <p>
-     * A canvas owns the clip of its drawing: a pass or another canvas drawing cannot run at the same time on a device, so no clip of a caller
-     * is in effect when the drawing begins; the clip rectangle of this method takes its place.
-     * <p>
-     * The default supports no render target; a canvas of a {@link GraphicsDevice} overrides it.
+     * The default supports no render target.
      *
      * @param target           the target, of the canvas's device
      * @param coordinateWidth  the drawing coordinates' width
@@ -82,8 +75,7 @@ public interface Canvas {
      * @throws UnsupportedOperationException if the canvas draws into no render target
      * @throws IllegalArgumentException      if the target belongs to another device or has no color target {@code 0}
      */
-    default void begin(@NotNull RenderTarget target, int coordinateWidth, int coordinateHeight,
-                       int clipX, int clipY, int clipWidth, int clipHeight) {
+    default void begin(@NotNull RenderTarget target, int coordinateWidth, int coordinateHeight, int clipX, int clipY, int clipWidth, int clipHeight) {
         throw Exceptions.newUnsupportedOperationException("The canvas {0} draws into no render target.", this.getClass().getSimpleName());
     }
 
@@ -98,8 +90,7 @@ public interface Canvas {
     int getHeight();
 
     /**
-     * Returns the framebuffer pixels one drawing unit covers in the current drawing, so that a drawer can pick pictures of a matching
-     * resolution. The default is {@code 1}.
+     * Returns the framebuffer pixels one drawing unit covers in the current drawing. The default returns {@code 1}.
      *
      * @return the pixels per drawing unit across
      */
@@ -109,7 +100,8 @@ public interface Canvas {
 
     /**
      * Returns whether the canvas draws a texture with a team colour mask
-     * ({@link #drawTexture(Texture, Texture, int, float, float, float, float, float, float, float, float, int)}). The default is {@code false}.
+     * ({@link #drawTexture(Texture, Texture, int, float, float, float, float, float, float, float, float, int)}). The default returns
+     * {@code false}.
      *
      * @return {@code true} if the canvas draws team colour masks, {@code false} otherwise
      */
@@ -123,7 +115,7 @@ public interface Canvas {
      *
      * @param x      the left coordinate
      * @param y      the top coordinate
-     * @param width  the width, or a negative value to draw over the whole target, or the drawing's own clip, again
+     * @param width  the width, or a negative value to lift the limit
      * @param height the height
      */
     void setClip(int x, int y, int width, int height);
@@ -132,7 +124,7 @@ public interface Canvas {
      * Sets how the following drawing combines with what is drawn below, until the drawing ends; every drawing starts with
      * {@link BlendMode#ALPHA_COVERAGE}.
      * <p>
-     * The default supports only {@link BlendMode#ALPHA_COVERAGE}; a canvas that blends otherwise overrides it.
+     * The default supports only {@link BlendMode#ALPHA_COVERAGE}.
      *
      * @param mode the blend mode
      * @throws UnsupportedOperationException if the canvas does not blend in that mode
@@ -148,7 +140,7 @@ public interface Canvas {
      *
      * @param width  the image width in pixels
      * @param height the image height in pixels
-     * @param colors the row-major pixels, top row first, packed {@code 0xAARRGGBB} with straight alpha as the resource model stores them
+     * @param colors the row-major pixels, top row first, packed {@code 0xAARRGGBB} with straight alpha
      * @return the created {@link Texture} instance, closed by the caller
      * @throws IllegalArgumentException if a dimension is not positive or the pixels do not match the dimensions
      */
@@ -185,13 +177,11 @@ public interface Canvas {
                      int color);
 
     /**
-     * Draws part of a texture with a team colour added through a mask, for example a unit sprite in its player's colour. The mask is
-     * sampled at the texture coordinates of the texture; its red channel ({@code 0} to {@code 1}) weights the team colour. The drawn colour
-     * channels are {@code min(texture.rgb + mask.r * team.rgb, 1)}, the drawn alpha is the texture's, and the result is multiplied with the
-     * colour. The texture holds the picture with its team coloured parts black, so that one texture and one mask draw the picture in every team
-     * colour without a texture per colour.
+     * Draws part of a texture with a team colour added through a mask. The mask is sampled at the texture's coordinates and its red channel,
+     * {@code 0} to {@code 1}, weights the team colour: the drawn colour channels are {@code min(texture.rgb + mask.r * team.rgb, 1)}, the
+     * drawn alpha is the texture's, and the result is multiplied with the colour.
      * <p>
-     * The default supports no mask ({@link #supportsTeamColorMask}); a canvas that draws masks overrides both.
+     * The default supports no mask ({@link #supportsTeamColorMask}).
      *
      * @param texture   the texture, of the canvas's device
      * @param mask      the mask texture, of the canvas's device
@@ -215,11 +205,10 @@ public interface Canvas {
     }
 
     /**
-     * Draws part of a one-byte signed distance field page ({@link TextureFormat#R8}, for example of a
-     * {@link org.fogofwarlabs.sc4j.engine.client.text.GlyphAtlas}) as a glyph: the field's edge at {@value #DISTANCE_FIELD_EDGE} of
-     * {@code 255} is the outline, smoothed over the texels around it, filled with the color, with an optional drop shadow.
+     * Draws part of a one-byte signed distance field page ({@link TextureFormat#R8}) as a glyph filled with the colour, with an optional drop
+     * shadow. The field value {@value #DISTANCE_FIELD_EDGE} is the outline, smoothed over the texels around it.
      * <p>
-     * The default draws the page as a picture; a canvas with a distance field shader overrides it.
+     * The default draws the page as a picture.
      *
      * @param page         the page texture, of the canvas's device
      * @param x            the left coordinate
@@ -278,10 +267,9 @@ public interface Canvas {
     void drawLine(float sourceX, float sourceY, float destinationX, float destinationY, float thickness, int color);
 
     /**
-     * Fills a convex quadrilateral, for example the screen outline of a diamond cell or of a footprint.
+     * Fills a convex quadrilateral.
      * <p>
-     * An axis-aligned rectangle fills as {@link #fillRectangle}. The default implementation fills other outlines row by row with one-pixel high
-     * rectangles; a canvas that draws triangles overrides it.
+     * An axis-aligned rectangle fills as {@link #fillRectangle}. The default fills other outlines row by row with one-pixel high rectangles.
      *
      * @param corners the x and y of the four corners in order around the outline, {@value QuadrilateralUtils#CORNER_VALUES} values
      * @param color   the packed colour

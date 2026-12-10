@@ -13,13 +13,12 @@ import java.nio.ShortBuffer;
 import java.util.Arrays;
 
 /**
- * Sets the gamma ramp of the monitor of a fullscreen {@link GlfwHostWindow} through GLFW: the {@link GammaControl} of the LWJGL platform. The ramp
- * is resampled to the monitor's number of values per channel; a monitor whose ramp cannot be read is left as it is. The window restores the
- * monitor's original ramp when it closes ({@link #restore}).
+ * Sets the gamma ramp of the monitor of a fullscreen {@link GlfwHostWindow} through GLFW. The ramp is resampled to the monitor's number of
+ * values per channel; a monitor whose ramp cannot be read is left as it is.
  */
 public final class GlfwGammaControl implements GammaControl {
     /**
-     * The index of the blue channel in a gamma ramp (red {@code 0}, green {@code 1}).
+     * The index of the blue channel in a gamma ramp.
      */
     private static final int BLUE_CHANNEL_INDEX = 2;
     /**
@@ -124,10 +123,9 @@ public final class GlfwGammaControl implements GammaControl {
     }
 
     /**
-     * Applies a gamma ramp to the monitor of the fullscreen window while the window is focused, and gives the monitor its original ramp back
-     * otherwise: when the window is windowed or not focused, has moved to another monitor, or the ramp is {@code null}. A client calls it once
-     * per frame; a monitor is written only when the target monitor or the ramp changes. Closing the window gives the monitor its original ramp
-     * back.
+     * Applies a gamma ramp to the monitor of the fullscreen window while the window is focused; otherwise, or for a {@code null} ramp, gives
+     * the monitor its original ramp back. A monitor is written only when the target monitor or the ramp changes; closing the window restores
+     * the original ramp.
      *
      * @param ramp the {@link #RAMP_SIZE} red, then green, then blue values (unsigned 16-bit), or {@code null} for the original ramp
      * @throws IllegalArgumentException if the ramp does not hold {@link #RAMP_CHANNEL_COUNT} times {@link #RAMP_SIZE} values
@@ -167,7 +165,7 @@ public final class GlfwGammaControl implements GammaControl {
     }
 
     /**
-     * Gives a monitor whose gamma ramp was set its original ramp back.
+     * Restores the original ramp of the monitor whose gamma ramp was set.
      */
     void restore() {
         if (this.gammaMonitor != MemoryUtil.NULL && this.originalGammaRamp != null) {

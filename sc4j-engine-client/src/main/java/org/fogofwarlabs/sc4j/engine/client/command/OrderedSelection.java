@@ -11,9 +11,8 @@ import java.util.List;
 import java.util.function.Predicate;
 
 /**
- * Holds the units a local player has selected, in selection order, each unit once and at most {@link #getCapacity} of them: the engine default
- * {@link EditableSelection}, changed at once by the client's own input (a click, a selection box, a control group recall). A game sets its own
- * capacity ({@link #setCapacity}); {@link #UNBOUNDED_CAPACITY} holds any number of units.
+ * Holds the units a local player has selected, in selection order, each unit once and at most {@link #getCapacity} of them. It changes at once by
+ * the client's own input.
  */
 public final class OrderedSelection implements EditableSelection {
     /**
@@ -105,8 +104,7 @@ public final class OrderedSelection implements EditableSelection {
     }
 
     /**
-     * Returns how often the selection changed, for a part that notices a change by comparing it with an earlier count; a call that left the
-     * units as they were counts as well.
+     * Returns how often the selection changed. A call that left the units as they were counts as well.
      *
      * @return the number of changing calls since the selection was created
      */
@@ -155,7 +153,7 @@ public final class OrderedSelection implements EditableSelection {
      * Adds a unit after the selected ones.
      *
      * @param unit the unit
-     * @return {@code true} if the unit was added, {@code false} otherwise (it is already selected or the selection is full)
+     * @return {@code true} if the unit was added, {@code false} if it is already selected or the selection is full
      */
     public boolean add(@NotNull Unit unit) {
         if (this.isFull() || this.units.contains(unit)) {
@@ -197,7 +195,7 @@ public final class OrderedSelection implements EditableSelection {
     }
 
     /**
-     * Adds a unit that is not selected, or removes one that is: the shift-click of most RTS clients.
+     * Adds a unit that is not selected, or removes one that is.
      *
      * @param unit the unit
      * @return {@code true} if the unit is selected afterwards, {@code false} otherwise
@@ -211,7 +209,7 @@ public final class OrderedSelection implements EditableSelection {
     }
 
     /**
-     * Keeps only the units that pass a test, for example the ones still alive and owned by the player.
+     * Keeps only the units that pass a test.
      *
      * @param test the test
      * @return {@code true} if a unit was removed, {@code false} otherwise

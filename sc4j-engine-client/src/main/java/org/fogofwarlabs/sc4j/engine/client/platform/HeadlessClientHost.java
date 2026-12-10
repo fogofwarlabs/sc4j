@@ -9,8 +9,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Runs a client without a screen: the {@link ClientHost} of the {@link HeadlessPlatform}. Its windows are {@link HeadlessHostWindow}s; events
- * arrive only through {@link HeadlessHostWindow#post}, so polling and waiting return at once.
+ * Runs a client without a screen on {@link HeadlessHostWindow}s; events arrive only through {@link HeadlessHostWindow#post}.
  */
 public final class HeadlessClientHost implements ClientHost {
     private static final double NANOSECONDS_PER_SECOND = 1.0e9;
@@ -42,7 +41,7 @@ public final class HeadlessClientHost implements ClientHost {
 
 
     /**
-     * Creates a hidden headless window of the settings' size with its software graphics device.
+     * Creates a hidden window with its software graphics device.
      *
      * @param settings the window settings
      * @return the created {@link HeadlessHostWindow} instance, closed by the host
@@ -57,14 +56,18 @@ public final class HeadlessClientHost implements ClientHost {
     }
 
     /**
-     * Polls the pending window events: a headless host has none.
+     * Polls the pending window events and runs their callbacks on the calling thread.
+     * <p>
+     * A headless host has none.
      */
     @Override
     public void pollEvents() {
     }
 
     /**
-     * Waits for a window event or the timeout: a headless host returns at once.
+     * Waits for a window event or the timeout, then polls the pending events.
+     * <p>
+     * A headless host returns at once.
      *
      * @param timeoutSeconds the longest wait in seconds
      */
@@ -74,8 +77,9 @@ public final class HeadlessClientHost implements ClientHost {
 
 
     /**
-     * Disposes resources: closes the windows in reverse creation order. A failing step is logged and the later steps still run. Closing again
-     * does nothing.
+     * Disposes resources.
+     * <p>
+     * Closes the windows in reverse creation order. A failing step is logged and the later steps still run; closing again does nothing.
      */
     @Override
     public void close() {

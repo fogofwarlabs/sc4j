@@ -4,7 +4,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
- * Tests the continuous scroll rate: screen pixels per second for the time of an update, divided by the zoom, the acceleration step ignored.
+ * Tests that the continuous scroll rate moves by speed and time, divided by the zoom, whatever the acceleration step.
  */
 final class ContinuousScrollRateTest {
     private static final float KEY_SPEED = 1500;

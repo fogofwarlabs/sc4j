@@ -9,10 +9,8 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * Holds the hotkeys of the command card buttons that a {@link StandardCommandCardSource} creates: one {@link Hotkey} per content type (the train
- * or build button of a unit type, the research button of a tech or an upgrade) and the hotkeys of the rally and cancel buttons. The game fills
- * it from its key bindings, so the hotkeys follow the player's language and choice: a physical key, or the character a key types on the
- * player's keyboard layout. A button without a hotkey has none.
+ * Holds the hotkeys of the command buttons a {@link StandardCommandCardSource} creates: one {@link Hotkey} per content type and the hotkeys of the
+ * rally and cancel buttons.
  */
 public final class CommandHotkeys {
     private final @NotNull Map<@NotNull ContentType, @NotNull Hotkey> typeHotkeys;

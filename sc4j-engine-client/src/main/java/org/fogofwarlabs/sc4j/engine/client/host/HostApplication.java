@@ -5,9 +5,7 @@ import org.jetbrains.annotations.NotNull;
 import java.io.IOException;
 
 /**
- * Runs the frames of a client on a {@link ClientHost}: the host calls {@link #beginFrame}, polls the window events (which
- * reach the application through its window callbacks), calls {@link #runFrame} and then paces a presented frame under
- * {@link #getFrameRateLimit}.
+ * Runs the frames of a client on a {@link ClientHost} ({@link ClientHost#run}).
  */
 public interface HostApplication {
     /**
@@ -19,15 +17,15 @@ public interface HostApplication {
     /**
      * Runs one frame: input, simulation, drawing and presenting.
      *
-     * @return what the frame did
+     * @return the outcome of the frame
      * @throws IOException if the frame cannot read or write a file it needs
      */
     @NotNull FrameResult runFrame() throws IOException;
 
     /**
-     * Returns the frame rate limit of the frame just run. It is read after {@link #runFrame} returned a presented frame.
+     * Returns the frame rate limit of the frame just run; the host reads it after a presented frame.
      *
-     * @return the frames per second the host paces to, or {@code 0} to present without waiting (for example while vertical sync paces the frames)
+     * @return the frames per second the host paces to, or {@code 0} to present without waiting
      */
     int getFrameRateLimit();
 }

@@ -4,21 +4,22 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Plays sounds on a fixed number of channels of one bus: a {@link ChannelPolicy} chooses the channel of each new sound, which then plays at its
- * own gain and stereo position. A channel either borrows its buffer (installed sounds the caller keeps) or owns it (one-off sounds, released when
- * the channel is reused or stopped). Each played sound tells how long it still plays on the device clock ({@link PlayingSound#getRemainingNanos}).
+ * Plays sounds on a fixed number of channels of one bus. A {@link ChannelPolicy} chooses the channel of each new sound, which plays at its own
+ * gain and stereo position.
  * <p>
- * Created by {@link AudioMixer#createChannels}; the voices are created with the channels.
+ * A channel either borrows its buffer, which the caller keeps, or owns it and releases it when the channel is reused or stopped.
+ * <p>
+ * Created with its voices by {@link AudioMixer#createChannels}.
  */
 public final class SoundChannels implements AudioBus.Member {
     private static final long NANOSECONDS_PER_SECOND = 1_000_000_000L;
 
     /**
-     * Creates the voices of the channels; the created ones are released if one fails.
+     * Creates the voices of the channels and releases the created ones if one fails.
      *
      * @param device the device
      * @param count  the number of voices
-     * @return the voices
+     * @return the created voices
      * @throws IllegalStateException if a voice cannot be created
      */
     private static @NotNull AudioVoice @NotNull [] createVoices(@NotNull AudioDevice device, int count) {
@@ -59,7 +60,7 @@ public final class SoundChannels implements AudioBus.Member {
     private boolean closed;
 
     /**
-     * Creates a {@link SoundChannels} instance; the voices created before a failure are released.
+     * Creates a {@link SoundChannels} instance. The voices created before a failure are released.
      *
      * @param mixer  the mixer
      * @param bus    the bus of the sounds
@@ -111,7 +112,7 @@ public final class SoundChannels implements AudioBus.Member {
 
     /**
      * @param sound a sound of these channels
-     * @return {@code true} if the sound still plays on its channel, {@code false} otherwise (it ended, was stopped or was replaced)
+     * @return {@code true} if the sound still plays on its channel, {@code false} if it ended, was stopped or was replaced
      * @throws IllegalStateException if the device fails
      */
     boolean isPlaying(@NotNull PlayingSound sound) {
@@ -154,8 +155,7 @@ public final class SoundChannels implements AudioBus.Member {
 
 
     /**
-     * Plays a sound on the channel the policy chooses: the channel stops, releases a buffer it owns, takes the new buffer at the bus-mixed gain and
-     * position, and starts. An owned buffer that does not play is released.
+     * Plays a sound on the channel the policy chooses, replacing the channel's previous sound. An owned buffer that does not play is released.
      *
      * @param cue    the channel rules of the sound
      * @param buffer the samples
@@ -218,7 +218,7 @@ public final class SoundChannels implements AudioBus.Member {
     }
 
     /**
-     * Stops every channel, detaches every buffer and forgets the cues, for example before the caller releases its borrowed buffers.
+     * Stops every channel, detaches every buffer and forgets the cues. Afterwards the caller may release its borrowed buffers.
      *
      * @throws IllegalStateException if a device operation fails
      */
@@ -282,7 +282,7 @@ public final class SoundChannels implements AudioBus.Member {
 
 
     /**
-     * Stops and releases the voices and the owned buffers; the channels play nothing afterwards. Never throws.
+     * Stops and releases the voices and the owned buffers. Closed channels play nothing. Never throws.
      */
     @Override
     public void close() {
@@ -301,7 +301,7 @@ public final class SoundChannels implements AudioBus.Member {
                 voice.stop();
                 voice.setBuffer(null);
             } catch (RuntimeException exception) {
-                // The voice is released below; a failing device frees it when it closes.
+                // Release the voice anyway; the device frees it when it closes.
             }
 
             voice.release();

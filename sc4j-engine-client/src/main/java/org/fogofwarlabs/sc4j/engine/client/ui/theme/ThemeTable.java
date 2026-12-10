@@ -8,8 +8,8 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * Chooses the {@link Theme} of a player by the player's faction: the faction's theme when the table has one, else the default theme, which
- * also serves a player without faction and an observer.
+ * Chooses the {@link Theme} of a player by faction: the faction's theme if the table has one, else the default theme, which also serves a
+ * player without faction and an observer.
  */
 public final class ThemeTable {
     private final @NotNull Theme defaultTheme;

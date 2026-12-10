@@ -8,8 +8,7 @@ import java.nio.ByteBuffer;
 /**
  * Holds what a {@link RenderPass} or a {@link Canvas} draws into: the window ({@link GraphicsDevice#getWindowTarget}) or up to
  * {@link GraphicsDevice#MAXIMUM_COLOR_TARGETS} textures of the device as color targets ({@link GraphicsDevice#createRenderTarget}), which the
- * fragment outputs of a shader write in order of their index. Color targets may change between passes and during a pass into the target, for
- * example to ping-pong two textures.
+ * fragment outputs of a shader write in order of their index. Color targets may change between passes and during a pass into the target.
  * <p>
  * Pixel rectangles of a target (viewports, scissors, reads and copies) count rows from the top of the target as it is shown.
  */
@@ -53,8 +52,7 @@ public interface RenderTarget extends AutoCloseable {
 
 
     /**
-     * Reads a rectangle of a color target as {@link TextureFormat#RGBA8} pixels, for example for a screenshot. The read waits for the drawing
-     * before it.
+     * Reads a rectangle of a color target as {@link TextureFormat#RGBA8} pixels. The read waits for the drawing before it.
      *
      * @param index  the color target, {@code 0} for the window
      * @param x      the left pixel

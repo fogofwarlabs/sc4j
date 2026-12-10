@@ -18,7 +18,7 @@ final class OpenAlVoice implements AudioVoice {
     private static final float LISTENER_HEIGHT = 0.0f;
 
     /**
-     * Creates an {@link OpenAlVoice} instance on a new source.
+     * Creates an {@link OpenAlVoice} instance on a generated OpenAL source.
      *
      * @param device the device, whose context is current
      * @return the created {@link OpenAlVoice} instance

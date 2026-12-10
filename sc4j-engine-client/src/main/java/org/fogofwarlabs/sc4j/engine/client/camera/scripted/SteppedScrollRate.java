@@ -4,9 +4,8 @@ import org.fogofwarlabs.sc4j.engine.client.camera.ScrollRate;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Scrolls by the steps of a {@link ScrollStepTable}: one step per update, read by the key speed row or the edge speed row and the acceleration
- * step, whatever the time and the zoom. A row outside the table reads the nearest row, and the acceleration steps are the steps of the table.
- * The table is read at every update, so a table that changes while a game runs changes the scrolling at once.
+ * Scrolls by the steps of a {@link ScrollStepTable}: one step per update, read by the key or edge speed row and the acceleration step,
+ * independent of time and zoom. A row outside the table reads the nearest row. The table is read at every update.
  */
 public final class SteppedScrollRate implements ScrollRate {
     private final @NotNull ScrollStepTable steps;
@@ -74,7 +73,7 @@ public final class SteppedScrollRate implements ScrollRate {
     }
 
     /**
-     * @return {@code true}: the rate moves one table step per update, which runs once per interface tick
+     * @return {@code true}: the rate moves one table step per update, run once per interface tick
      */
     @Override
     public boolean isStepped() {
@@ -86,7 +85,7 @@ public final class SteppedScrollRate implements ScrollRate {
      * Reads the distance of an update of key scrolling: the table step of the key speed row.
      *
      * @param step         the acceleration step from {@code 0} through {@link #getStepCount()} {@code - 1}
-     * @param milliseconds the time of the update
+     * @param milliseconds the time of the update in milliseconds
      * @param zoom         the camera's screen pixels per projected pixel
      * @return the distance on each moving axis in projected pixels
      */
@@ -99,7 +98,7 @@ public final class SteppedScrollRate implements ScrollRate {
      * Reads the distance of an update of edge scrolling: the table step of the edge speed row.
      *
      * @param step         the acceleration step from {@code 0} through {@link #getStepCount()} {@code - 1}
-     * @param milliseconds the time of the update
+     * @param milliseconds the time of the update in milliseconds
      * @param zoom         the camera's screen pixels per projected pixel
      * @return the distance on each moving axis in projected pixels
      */

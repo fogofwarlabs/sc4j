@@ -5,7 +5,6 @@ import org.fogofwarlabs.sc4j.engine.client.input.KeyModifier;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.render.PictureRenderer;
 import org.fogofwarlabs.sc4j.engine.client.text.Font;
-import org.fogofwarlabs.sc4j.engine.client.text.TextCutUtils;
 import org.fogofwarlabs.sc4j.engine.client.ui.UiLayer;
 import org.fogofwarlabs.sc4j.engine.client.ui.Widget;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.*;
@@ -21,28 +20,14 @@ import org.jetbrains.annotations.Nullable;
 import java.util.List;
 
 /**
- * Shows the selected units in a HUD rectangle: the engine default selection display ({@link SelectionDisplay}). One selected unit shows its details
- * ({@link UnitDetails}): its type name, portrait and, from the facets of its view, its hit points, damage layers, armour, weapon damage with the
- * unit's kill count ({@link UnitFacets#COMBAT}), the progress of its construction or research ({@link UnitFacets#CONSTRUCTION},
- * {@link UnitFacets#RESEARCH}), and what it does: its current order's text from the {@link OrderTexts} ({@link #setOrderTexts}), with the type name
- * of the order's target unit when the text names it, and the resources it carries ({@code Carrying 8 Gold}) or, for a resource container, holds
- * ({@code 1500 Gold}, {@link UnitFacets#RESOURCES}). Several show grouped by unit type in the cells or cards of a grid ({@link SelectionGrid}): the
- * types in the order of their first selected unit and each type's units in selection order; a card shows its unit type's name, its hit point bar, its
- * hit points and its current order, each text cut at the card's edge ({@link TextCutUtils}); a cell shows the unit's portrait in its owner's team
- * colour and its hit point bar, and the hovered cell shows a {@link Tooltip} over the panel's top edge with its unit type's name and hit points. Hit
- * point bars take the colour of their share ({@link StatusBar#findHitPointColor}). A left press on a cell or card selects that unit alone, with Shift
- * held it removes the unit from the selection.
+ * Shows the selected units in a HUD rectangle: the engine default {@link SelectionDisplay}. Positions are positions of its layer.
  * <p>
- * With nothing selected the panel shows the forces of its player ({@link #setOverviewPlayer}, by default the local player) through its
- * {@link ForceOverview}: one cell or card per unit type the player owns with the number of the player's units of it; a left press on one selects
- * the player's units of that type, up to the selection's capacity.
+ * One selected unit shows its {@link UnitDetails}. Several show grouped by unit type in the cells or cards of a {@link SelectionGrid}; the hovered
+ * cell shows a {@link Tooltip} with its unit type's name and hit points. A left press on a cell or card selects that unit alone, or removes it
+ * from the selection with Shift held. With nothing selected the panel shows the forces of its overview player ({@link #setOverviewPlayer}, by
+ * default the local player) through its {@link ForceOverview}.
  * <p>
- * Its look is the theme's {@link #SKIN}; the plain skin draws what this description says, the engine texts in the run's locale
- * ({@link HudTexts}). The plain skin draws in the theme's {@link HudStyles#SELECTION_PANEL} box, the cells as the theme's
- * {@link HudStyles#SELECTION_SLOT} slots (team colour squares without a slot box), portraits from the theme's icon catalog
- * ({@link HudStyles#ICONS}, {@link HudIcons#PORTRAIT}) and texts in the theme's {@link HudStyles#TEXT_COLOR}, {@link HudStyles#STAT_COLOR} and
- * {@link HudStyles#ACTIVITY_COLOR}, progress in its {@link HudStyles#PROGRESS_COLOR}. Positions are positions of its layer, which for the HUD is
- * the screen. Everything is cut at the panel's edge.
+ * Its look is the theme's {@link #SKIN}; the plain skin draws what this description says in the theme's {@link HudStyles#SELECTION_PANEL} box.
  */
 public final class SelectionPanel extends Widget implements SelectionDisplay {
     /**
@@ -75,6 +60,12 @@ public final class SelectionPanel extends Widget implements SelectionDisplay {
 
     /**
      * Draws a selection panel in the engine's plain look.
+     *
+     * @param canvas the canvas that draws
+     * @param theme  the theme
+     * @param panel  the selection panel
+     * @param x      the panel's left edge on the canvas
+     * @param y      the panel's top edge on the canvas
      */
     private static void drawPlain(@NotNull Canvas canvas, @NotNull Theme theme, @NotNull SelectionPanel panel, float x, float y) {
         panel.drawContent(canvas, theme, x, y);
@@ -176,9 +167,9 @@ public final class SelectionPanel extends Widget implements SelectionDisplay {
     }
 
     /**
-     * Sets the texts of the current order of one selected unit.
+     * Sets the texts of the current orders of the selected units.
      *
-     * @param orderTexts the order texts, or {@code null} to show no order
+     * @param orderTexts the order texts, or {@code null} to show none
      */
     @Override
     public void setOrderTexts(@Nullable OrderTexts orderTexts) {
@@ -228,7 +219,7 @@ public final class SelectionPanel extends Widget implements SelectionDisplay {
     }
 
     /**
-     * @return the text the panel's parts write a line into before they draw it, shared so that drawing allocates nothing
+     * @return the shared text the panel's parts write a line into before they draw it
      */
     @NotNull StringBuilder getLineText() {
         return this.text;
@@ -246,14 +237,14 @@ public final class SelectionPanel extends Widget implements SelectionDisplay {
     }
 
     /**
-     * @return the column of the layer the pointer last moved to over the panel
+     * @return the layer x the pointer last moved to over the panel
      */
     float getPointerX() {
         return this.pointerX;
     }
 
     /**
-     * @return the row of the layer the pointer last moved to over the panel
+     * @return the layer y the pointer last moved to over the panel
      */
     float getPointerY() {
         return this.pointerY;
@@ -268,11 +259,11 @@ public final class SelectionPanel extends Widget implements SelectionDisplay {
 
 
     /**
-     * Returns the selected unit of the cell under a framebuffer position.
+     * Finds the selected unit of the cell under a framebuffer position.
      *
      * @param pointerX the framebuffer column
      * @param pointerY the framebuffer row
-     * @return the unit, or {@code null} if the position shows no cell or card (or one unit is selected)
+     * @return the unit, or {@code null} if the position shows no cell or card or one unit is selected
      */
     public @Nullable Unit findUnitAt(float pointerX, float pointerY) {
         List<Unit> units = this.grid.arrangeCells();
@@ -296,6 +287,13 @@ public final class SelectionPanel extends Widget implements SelectionDisplay {
     /**
      * Draws the slot of a unit: the theme's slot, or without one a square in the owner's team colour, and over it the unit type's portrait in
      * the owner's team colour when the icon catalog has one.
+     *
+     * @param canvas   the canvas that draws
+     * @param theme    the theme
+     * @param unitView the unit's view
+     * @param x        the slot's left edge on the canvas
+     * @param y        the slot's top edge on the canvas
+     * @param size     the slot's side
      */
     void drawSlot(@NotNull Canvas canvas, @NotNull Theme theme, @NotNull UnitView unitView, float x, float y, float size) {
         BoxStyle slot = theme.find(HudStyles.SELECTION_SLOT);
@@ -317,11 +315,11 @@ public final class SelectionPanel extends Widget implements SelectionDisplay {
     }
 
     /**
-     * Puts the text of a unit's current order into the panel's text ({@link #getLineText}): the order's text from the {@link OrderTexts}, followed by
-     * the type name of the order's target unit when the text names it.
+     * Puts the text of a unit's current order into the panel's text ({@link #getLineText}): the order's text from the {@link OrderTexts},
+     * followed by the type name of the order's target unit when the text names it. An order without text leaves the panel's text unchanged.
      *
      * @param unitView the unit's view
-     * @return {@code true} if the unit's order has a text, {@code false} otherwise (the panel's text is then unchanged)
+     * @return {@code true} if the unit's order has a text, {@code false} otherwise
      */
     boolean appendOrderText(@NotNull UnitView unitView) {
         OrderTexts texts = this.orderTexts;
@@ -346,8 +344,13 @@ public final class SelectionPanel extends Widget implements SelectionDisplay {
     }
 
     /**
-     * Draws the plain look: the background and the one unit's details, the cards or the cells (the overview of the player's forces while nothing
-     * is selected), then the tooltip of the hovered cell.
+     * Draws the plain look: the background, the one unit's details, the cards or cells, or the overview while nothing is selected, then the
+     * tooltip of the hovered cell.
+     *
+     * @param canvas the canvas that draws
+     * @param theme  the theme
+     * @param x      the widget's left edge on the canvas
+     * @param y      the widget's top edge on the canvas
      */
     private void drawContent(@NotNull Canvas canvas, @NotNull Theme theme, float x, float y) {
         List<Unit> units = this.selection.getUnits();

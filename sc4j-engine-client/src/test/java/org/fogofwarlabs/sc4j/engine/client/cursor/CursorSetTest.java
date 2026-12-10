@@ -12,7 +12,7 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 
 /**
- * Tests the cursor set: its pictures with their fallbacks, the order pictures of a waiting action, the scroll contexts, and a game's own context.
+ * Tests that the cursor set finds pictures through context fallbacks, waiting order types and game contexts.
  */
 final class CursorSetTest {
     private static @NotNull DetailSet<Picture> createCursor(int hotSpot) {

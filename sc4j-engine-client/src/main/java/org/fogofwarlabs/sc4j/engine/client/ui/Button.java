@@ -8,11 +8,10 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Pushes: a released press, Enter while focused or its hotkey activates it, and its {@link Listener} hears it. A button may instead activate on
- * the press itself ({@link #setPressActivated}), as a HUD button does. It shows its {@link Icon} when it has one, else its text.
+ * the press itself ({@link #setPressActivated}). It shows its {@link Icon} if set, else its text.
  * <p>
- * A selected button, for example the chosen tab of a row of tabs ({@link #setSelected}), stays drawn selected and takes no press and no focus. A
- * latched button ({@link #setLatched}), for example the command whose target is awaited, is drawn pressed. An unavailable button
- * ({@link #setAvailable}) is drawn disabled but still takes presses, so a press can tell why it does nothing.
+ * A selected button ({@link #setSelected}) is drawn selected and takes no press and no focus. A latched button ({@link #setLatched}) is drawn
+ * pressed. An unavailable button ({@link #setAvailable}) is drawn disabled but still takes presses.
  * <p>
  * Its look is the theme's {@link #SKIN}; the plain skin draws the button boxes of its style key ({@link #getStyleKey}, by default {@link #STYLE})
  * with the focus outline when focused, else the fill and frame colours.
@@ -139,7 +138,7 @@ public class Button extends TextWidget {
     }
 
     /**
-     * Sets the style of the button boxes the plain skin draws, for example the HUD's command buttons apart from dialog buttons.
+     * Sets the style of the button boxes the plain skin draws.
      *
      * @param styleKey the style
      */
@@ -164,7 +163,7 @@ public class Button extends TextWidget {
     }
 
     /**
-     * Sets whether the press itself activates the button, as on a HUD, or its release on the button, as in a dialog.
+     * Sets whether the press itself activates the button, or its release on the button.
      *
      * @param pressActivated {@code true} to activate on the press
      */
@@ -173,14 +172,14 @@ public class Button extends TextWidget {
     }
 
     /**
-     * @return {@code true} if the button is selected, for example the chosen tab, {@code false} otherwise
+     * @return {@code true} if the button is selected, {@code false} otherwise
      */
     public final boolean isSelected() {
         return this.selected;
     }
 
     /**
-     * Sets whether the button is selected: a selected button stays drawn selected and takes no press.
+     * Sets whether the button is selected. A selected button is drawn selected and takes no press.
      *
      * @param selected whether the button is selected
      */
@@ -196,7 +195,7 @@ public class Button extends TextWidget {
     }
 
     /**
-     * Sets whether the button is drawn pressed while not held, for example the command whose target is awaited.
+     * Sets whether the button is drawn pressed while not held.
      *
      * @param latched whether the button is latched
      */
@@ -244,7 +243,7 @@ public class Button extends TextWidget {
     }
 
     /**
-     * Sets the team colour of an icon with a team colour mask, for example a portrait in its owner's colour.
+     * Sets the team colour of an icon with a team colour mask.
      *
      * @param iconTeamColor the team colour, packed {@code 0xRRGGBB}, or {@link PictureRenderer#NO_TEAM_COLOR}
      */
@@ -282,8 +281,8 @@ public class Button extends TextWidget {
     }
 
     /**
-     * Called when the press of the widget is released, on the widget or elsewhere: a release on the button activates it, and a button activated
-     * by its press reports nothing more.
+     * Called when the press of the widget is released, on the widget or elsewhere: a release on the button activates it unless the button
+     * activates on its press.
      *
      * @param x      the x relative to the widget
      * @param y      the y relative to the widget

@@ -12,10 +12,11 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Gives the selected units one order type: an action, targeted or not, that submits one {@link IssueOrderCommandType} command for each selected
- * unit of the local player the game's rules let take the order at its target ({@link PlayerActions#checkOrder}). A targeted order aims at the
- * target unit or position, an untargeted one at the unit's own position; with a point order type, a target without unit issues that type instead
- * (for example attack-move for attack). The action is refused ({@link #findRefusal}) while no selected unit may take the order.
+ * Gives the selected units one order type. The action submits one {@link IssueOrderCommandType} command for each selected unit of the local
+ * player the game's rules let take the order at its target ({@link PlayerActions#checkOrder}).
+ * <p>
+ * A targeted order aims at the target unit or position, an untargeted one at the unit's own position. With a point order type, a target without
+ * a unit issues that type instead.
  */
 public final class OrderAction implements CommandAction {
     private final @NotNull Game game;
@@ -93,7 +94,7 @@ public final class OrderAction implements CommandAction {
     }
 
     /**
-     * Finds the order the action issues, so that the screen shows its cursor while the action waits for its target.
+     * Finds the order type the action issues.
      *
      * @return the order type
      */
@@ -104,16 +105,16 @@ public final class OrderAction implements CommandAction {
 
 
     /**
-     * Submits the action's commands. A targeted action is still the waiting action of the issuer's {@link TargetingMode} while it is
-     * issued; it may refuse the target (for example a place a building cannot stand on), and then it keeps waiting for another.
+     * Submits the action's commands. A targeted action stays the pending action of the issuer's {@link TargetingMode} while it is issued; if it
+     * refuses the target, it keeps waiting for another.
      * <p>
-     * Submits one order command for each selected unit of the local player the game's rules let take the order: at the target, or at the unit's
-     * own position without target.
+     * Submits one order command for each selected unit of the local player the game's rules let take the order, at the target or, without a
+     * target, at the unit's own position.
      *
-     * @param issuer the issuer: the local player, the selection and the command sink
+     * @param issuer the issuer with the local player, the selection and the command sink
      * @param target the target the player pointed at, or {@code null} for an action without a target
-     * @param queued whether the commands queue after the units' current orders (Shift held)
-     * @return {@code true} always: the action takes every target
+     * @param queued whether the commands queue after the units' current orders
+     * @return {@code true} always, the action takes every target
      */
     @Override
     public boolean issue(@NotNull CommandIssuer issuer, @Nullable CommandTarget target, boolean queued) {
@@ -139,12 +140,12 @@ public final class OrderAction implements CommandAction {
     }
 
     /**
-     * Finds why the action cannot run now for the issuer's player and selection: the verdict of the game's rules.
+     * Finds why the action cannot run for the issuer's player and selection.
      * <p>
-     * Without a selected unit that may take the order, the verdict of the first selected unit of the player that could take it later, else of the
-     * first selected unit of the player.
+     * Returns the verdict of the first selected unit of the player that may take the order later, else that of the first selected unit of the
+     * player.
      *
-     * @param issuer the issuer: the local player and the selection
+     * @param issuer the issuer with the local player and the selection
      * @return the refused verdict, or {@code null} if the action may run
      */
     @Override
@@ -153,9 +154,8 @@ public final class OrderAction implements CommandAction {
     }
 
     /**
-     * Checks whether the game's rules let a player give a unit the action's order now, before the player points at a target
-     * ({@link PlayerActions#checkOrder}): the order aimed at the unit and its own position, a target that every order target kind takes, so the
-     * verdict is about the unit, the order type and the unit's current order. The command card shows an order button by this check.
+     * Checks whether the game's rules let a player give a unit the action's order before a target is chosen ({@link PlayerActions#checkOrder}).
+     * The order is aimed at the unit at its own position, so the verdict depends only on the unit, the order type and the unit's current order.
      *
      * @param player the player
      * @param unit   the unit

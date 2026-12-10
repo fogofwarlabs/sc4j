@@ -31,27 +31,21 @@ import java.util.Locale;
 import java.util.function.LongSupplier;
 
 /**
- * Holds one GLFW window of a {@link GlfwClientHost} with its OpenGL context and {@link GlGraphicsDevice}: the {@link HostWindow} of the LWJGL
- * platform. It holds its size, display mode, vertical sync, close request and presentation, creates the window's input ({@link GlfwInput})
- * and pointer ({@link GlfwCursorSurface}), and serves the window services (focus, key state, pointer, clipboard, dropped files, gamma ramp)
- * through GLFW. A window is created hidden ({@link ClientHost#createWindow}); {@link #show} shows it.
+ * Holds one GLFW window of a {@link GlfwClientHost} with its OpenGL context and {@link GlGraphicsDevice}. A window is created hidden
+ * ({@link ClientHost#createWindow}); {@link #show} shows it.
  * <p>
- * The display mode keeps the windowed bounds while the window is fullscreen or borderless, so returning to windowed mode restores them. The
- * swap interval is only passed on when it changes. A buffer swap waits until the previous frame's commands completed, so at most one presented
- * frame is queued ahead of the display.
- * <p>
- * On Wayland, where a program can neither read nor set window positions, move the pointer or set gamma ramps, the window is never placed (the
- * compositor places it), the pointer is never moved and gamma ramps are not applied.
+ * A buffer swap waits until the commands before the previous swap completed, so at most one presented frame is queued ahead of the display.
+ * On Wayland the window is never placed, the pointer is never moved and gamma ramps are not applied.
  */
 @ApiStatus.Internal
 public final class GlfwHostWindow implements HostWindow {
     /**
-     * The extensions that allow adaptive vertical sync (late swaps tear instead of waiting).
+     * The extensions that allow adaptive vertical sync.
      */
     private static final @NotNull String WGL_SWAP_CONTROL_TEAR = "WGL_EXT_swap_control_tear";
     private static final @NotNull String GLX_SWAP_CONTROL_TEAR = "GLX_EXT_swap_control_tear";
     /**
-     * The swap intervals of the vertical sync modes: present at once, wait for every vertical blank, and adaptive.
+     * The swap intervals of the vertical sync modes.
      */
     private static final int SWAP_INTERVAL_OFF = 0;
     private static final int SWAP_INTERVAL_ON = 1;
@@ -172,9 +166,7 @@ public final class GlfwHostWindow implements HostWindow {
     }
 
     /**
-     * Returns the GLFW handle of the window, for the engine's GLFW classes that install window callbacks or read the window directly.
-     *
-     * @return the window handle
+     * @return the GLFW handle of the window
      */
     public long getHandle() {
         return this.handle;
@@ -189,8 +181,9 @@ public final class GlfwHostWindow implements HostWindow {
     }
 
     /**
-     * Returns the window's graphics device, readied for the calling thread on the first call: the window's OpenGL context is made current
-     * there and its function table created.
+     * Returns the window's graphics device, readied for the calling thread on the first call; the thread that owns the window draws through it.
+     * <p>
+     * Readying makes the window's OpenGL context current and creates its function table.
      *
      * @return the device; one instance per window
      * @throws IllegalStateException if the device cannot be readied
@@ -233,13 +226,13 @@ public final class GlfwHostWindow implements HostWindow {
         }
 
         this.changeDisplayMode(mode, defaultWidth, defaultHeight);
-        // The content area moved or changed size: the pointer clip follows it.
+        // The pointer clip follows the content area.
         this.applyPointerClip();
     }
 
     /**
-     * Sets the size of the window in windowed mode, in the units of the window's size ({@link WindowSettings#isScaledToMonitor}): a window in
-     * windowed mode takes it at once, a fullscreen or borderless window when it returns to windowed mode.
+     * Sets the size of the window in windowed mode, in the units of the window's size ({@link WindowSettings#isScaledToMonitor}).
+     * A fullscreen or borderless window takes it when it returns to windowed mode.
      *
      * @param width  the width of the content area
      * @param height the height of the content area
@@ -327,11 +320,12 @@ public final class GlfwHostWindow implements HostWindow {
     }
 
     /**
-     * Sets how presented frames wait for the display when it differs from the applied mode, as the swap interval of the window's context,
-     * which the call makes current on the calling thread first. An adaptive request falls back to {@link VsyncMode#ON} when the driver offers
-     * no tear control extension.
+     * Sets how presented frames wait for the display when it differs from the applied mode. An adaptive request falls back to {@link VsyncMode#ON}
+     * when the platform cannot tear late frames.
+     * <p>
+     * The mode is set as the swap interval of the window's context, which the call makes current on the calling thread first.
      *
-     * @param mode the vertical sync
+     * @param mode the vertical sync mode
      */
     @Override
     public void setVsync(@NotNull VsyncMode mode) {
@@ -417,8 +411,7 @@ public final class GlfwHostWindow implements HostWindow {
     }
 
     /**
-     * Returns the operating system's scale of the monitor the window is on, for example {@code 1.5} at a display scale of 150%; it changes
-     * when the window moves to a monitor of another scale.
+     * Returns the operating system's display scale of the monitor the window is on.
      *
      * @return the content scale across, {@code 1} when the platform reports none
      */
@@ -538,16 +531,18 @@ public final class GlfwHostWindow implements HostWindow {
             case HIDDEN -> GLFW.GLFW_CURSOR_HIDDEN;
             case CAPTURED -> GLFW.GLFW_CURSOR_CAPTURED;
         });
-        // GLFW captures the whole content area (and releases it on focus loss, during a move or resize and for another mode); a clip narrows it.
+        // GLFW captures the whole content area; a clip narrows it.
         this.applyPointerClip();
     }
 
     /**
-     * Narrows the captured area to a rectangle: while the pointer mode is {@link PointerMode#CAPTURED}, the window is focused and not minimized,
-     * the pointer stays inside the rectangle instead of the whole content area. On Windows the system cursor is clipped ({@code ClipCursor});
-     * elsewhere a pointer reported outside is moved to the nearest point inside, where the platform lets a program move the pointer. The clip
-     * follows the content area when the display mode changes; after a move, a resize or a focus change, GLFW captures the whole content area
-     * again and the clip is applied again as soon as the pointer passes its edge.
+     * Sets the rectangle of the content area a captured pointer stays in.
+     * <p>
+     * The clip holds while the pointer mode is {@link PointerMode#CAPTURED} and the window is focused and not minimized
+     * ({@link PointerClip#isApplied}); otherwise it is released. It is kept in framebuffer pixels and follows the content area's position and size.
+     * <p>
+     * On Windows the system cursor is clipped; elsewhere a pointer reported outside is moved to the nearest point inside, where the platform
+     * allows it.
      *
      * @param clip the rectangle in framebuffer pixels, or {@code null} for the whole content area
      */
@@ -564,12 +559,12 @@ public final class GlfwHostWindow implements HostWindow {
     }
 
     /**
-     * Keeps a pointer position the window reported inside the applied clip: a position outside applies the clip again (the platform's own
-     * capture replaced it) and moves the pointer to the nearest point inside, which the window reports next.
+     * Keeps a reported pointer position inside the applied clip: a position outside applies the clip again and moves the pointer to the nearest
+     * point inside.
      *
      * @param x the reported column in window coordinates
      * @param y the reported row in window coordinates
-     * @return {@code true} if the position was outside and the pointer moved, {@code false} if it stays as reported
+     * @return {@code true} if the position was outside and the pointer moved, {@code false} otherwise
      */
     boolean confinePointer(double x, double y) {
         int[] bounds = this.pointerClipBounds;
@@ -593,9 +588,9 @@ public final class GlfwHostWindow implements HostWindow {
     }
 
     /**
-     * Applies the pointer clip when it holds the pointer ({@link PointerClip#isApplied}): the window bounds for {@link #confinePointer} and, on
-     * Windows, the system cursor clip in screen coordinates. A clip removed from a captured, focused window gives the system cursor the whole
-     * content area back, as GLFW's capture keeps it.
+     * Applies the pointer clip when it holds the pointer ({@link PointerClip#isApplied}): sets the window bounds for {@link #confinePointer} and,
+     * on Windows, clips the system cursor in screen coordinates. Without a clip, a captured, focused window clips the system cursor to the
+     * whole content area.
      */
     private void applyPointerClip() {
         PointerClip clip = this.pointerClip;
@@ -634,8 +629,7 @@ public final class GlfwHostWindow implements HostWindow {
     }
 
     /**
-     * Moves the pointer to a point of the content area. Nothing moves while the window does not have the input focus, or on a platform that
-     * does not let a program move the pointer.
+     * Moves the pointer to a point of the content area; nothing moves while the window is not focused or where the platform does not allow it.
      *
      * @param x the column in window coordinates
      * @param y the row in window coordinates
@@ -679,7 +673,7 @@ public final class GlfwHostWindow implements HostWindow {
     }
 
     /**
-     * Returns the gamma control of the window, created on the first call.
+     * Finds the gamma control of the window, created on the first call.
      *
      * @return the gamma control, or {@code null} on a platform that does not let a program set gamma ramps
      */
@@ -708,9 +702,8 @@ public final class GlfwHostWindow implements HostWindow {
     }
 
     /**
-     * Centers the window, frame included, in the primary monitor's work area (the desktop without the task bar); a window larger
-     * than the work area is first made as large as the work area allows. Without a primary monitor nothing changes. On a platform that does
-     * not let a program place windows the window is only fitted and the platform places it.
+     * Centers the window, frame included, in the primary monitor's work area, first shrinking a window larger than the work area.
+     * Without a primary monitor nothing changes; where the platform places windows itself, the window is only shrunk.
      */
     @Override
     public void center() {
@@ -764,7 +757,7 @@ public final class GlfwHostWindow implements HostWindow {
     }
 
     /**
-     * Shows the window. An offscreen client never shows its window.
+     * Shows the window.
      */
     @Override
     public void show() {
@@ -772,8 +765,9 @@ public final class GlfwHostWindow implements HostWindow {
     }
 
     /**
-     * Presents the frame drawn into the window's target: swaps the window's buffers. While the window's context is current, it then waits until
-     * the commands before the previous swap completed, so that the next frame starts at most one frame ahead of the display.
+     * Presents the frame drawn into the window's target ({@link GlGraphicsDevice#getWindowTarget}).
+     * <p>
+     * Swaps the window's buffers; while the window's context is current, then waits until the commands before the previous swap completed.
      */
     @Override
     public void present() {
@@ -861,8 +855,9 @@ public final class GlfwHostWindow implements HostWindow {
 
 
     /**
-     * Disposes resources: gives a monitor whose gamma ramp the window set its original ramp back, frees the window's callbacks and destroys
-     * the window; its graphics device and the resources made through it are gone with it. Closing again does nothing.
+     * Disposes resources.
+     * <p>
+     * Releases the window's graphics device and extras, frees its callbacks and destroys the window; closing again does nothing.
      */
     @Override
     public void close() {
@@ -874,7 +869,7 @@ public final class GlfwHostWindow implements HostWindow {
 
         WindowsCursorClip system = this.cursorClip;
 
-        // A window that lost the focus had its clip released already; another program may hold the cursor clip since.
+        // An unfocused window released its clip already; another program may hold the cursor clip.
         if (system != null && this.cursorClipApplied && this.isFocused()) {
             system.release();
             this.cursorClipApplied = false;

@@ -4,7 +4,7 @@ import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Draws the box of a part of the interface into a rectangle: the background and frame of a panel, a HUD block, a slot or a button.
+ * Draws a box into a rectangle, such as the background and frame of a panel or a button.
  */
 public interface BoxStyle {
     /**

@@ -10,10 +10,8 @@ import java.io.IOException;
 import java.util.regex.Pattern;
 
 /**
- * Declares one typed property of dialog controls: its name in dialog files, the class of its values and the codec that reads a value from a
- * parsed JSON value. A control kind declares the properties it reads ({@link ControlKind}); a definition holds the values of its kind's
- * properties ({@link ControlDefinition#find}). A game declares its own properties once, as constants, for example the flags of its native
- * controls; the engine's are in {@link ControlProperties}. Properties compare by identity.
+ * Declares a typed property of dialog controls: its name in dialog files, the class of its values and the {@link Codec} that reads a value from
+ * a parsed JSON value. Properties compare by identity.
  *
  * @param <T> the value type
  */
@@ -86,7 +84,7 @@ public final class ControlProperty<T> {
     }
 
     /**
-     * Creates a {@link ControlProperty} instance of a hotkey, a string of one Latin letter, in either case, or digit in files
+     * Creates a {@link ControlProperty} instance of a hotkey, a string of one Latin letter of either case or one digit in files
      * ({@link TextWidget#findHotkey}).
      *
      * @param name the name in dialog files
@@ -98,7 +96,7 @@ public final class ControlProperty<T> {
     }
 
     /**
-     * Creates a {@link ControlProperty} instance of any value class with its own codec, for example a game's set of native flags.
+     * Creates a {@link ControlProperty} instance of any value class with its own codec.
      *
      * @param <T>   the value type
      * @param name  the name in dialog files

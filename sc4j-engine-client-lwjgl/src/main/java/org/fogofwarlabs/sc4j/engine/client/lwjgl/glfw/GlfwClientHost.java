@@ -16,9 +16,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Runs a client on GLFW: the {@link ClientHost} of the LWJGL platform. It initializes the library, creates the windows with their OpenGL core
- * profile contexts of the host's version and the hidden windows of shared contexts, and releases everything in reverse order. One host exists
- * per process; it is used from the thread that created it.
+ * Runs a client on GLFW: creates windows with OpenGL core profile contexts of the host's version and hidden windows for shared contexts, and
+ * releases everything in reverse order. One host exists per process and is used from the thread that created it.
  */
 public final class GlfwClientHost implements ClientHost {
     /**
@@ -27,13 +26,13 @@ public final class GlfwClientHost implements ClientHost {
     private static final int SHARED_WINDOW_SIZE = 1;
 
     /**
-     * Creates a {@link GlfwClientHost} instance: installs an error callback that prints the library's errors to the standard
-     * error stream and initializes the windowing library.
+     * Creates a {@link GlfwClientHost} instance: installs an error callback that prints GLFW errors to the standard error stream and
+     * initializes GLFW.
      *
      * @param contextMajorVersion the OpenGL major version of the windows' core profile contexts
      * @param contextMinorVersion the OpenGL minor version of the windows' core profile contexts
      * @return the created {@link GlfwClientHost} instance
-     * @throws IllegalStateException if the windowing library cannot be initialized
+     * @throws IllegalStateException if GLFW cannot be initialized
      */
     public static @NotNull GlfwClientHost initialize(int contextMajorVersion, int contextMinorVersion) {
         GLFWErrorCallback errorCallback = GLFWErrorCallback.createPrint(System.err);
@@ -78,7 +77,7 @@ public final class GlfwClientHost implements ClientHost {
     }
 
     /**
-     * @return the seconds since the windowing library was initialized
+     * @return the seconds since GLFW was initialized
      */
     @Override
     public double getTime() {
@@ -105,8 +104,9 @@ public final class GlfwClientHost implements ClientHost {
     }
 
     /**
-     * Creates a hidden window with an OpenGL core profile context of the host's version. Its context becomes current on the thread that
-     * first asks for its graphics device ({@link GlfwHostWindow#getGraphicsDevice}).
+     * Creates a hidden window with its graphics device.
+     * <p>
+     * The window has an OpenGL core profile context of the host's version, made current on the thread that first asks for its graphics device.
      *
      * @param settings the window settings
      * @return the created {@link GlfwHostWindow} instance, closed by the host
@@ -157,7 +157,7 @@ public final class GlfwClientHost implements ClientHost {
     }
 
     /**
-     * Polls the pending window events; their callbacks run on this thread.
+     * Polls the pending window events and runs their callbacks on the calling thread.
      */
     @Override
     public void pollEvents() {
@@ -165,7 +165,7 @@ public final class GlfwClientHost implements ClientHost {
     }
 
     /**
-     * Waits for a window event or the timeout, then handles the pending events, for example while a window is minimized.
+     * Waits for a window event or the timeout, then polls the pending events.
      *
      * @param timeoutSeconds the longest wait in seconds
      */
@@ -176,9 +176,10 @@ public final class GlfwClientHost implements ClientHost {
 
 
     /**
-     * Disposes resources: destroys the shared contexts and the windows in reverse creation order, clears the thread's OpenGL function table,
-     * terminates the windowing library and frees its error callback. A failing step is logged and the later steps still run. Closing again
-     * does nothing.
+     * Disposes resources.
+     * <p>
+     * Destroys the shared contexts and the windows in reverse creation order, clears the thread's OpenGL function table, terminates GLFW and
+     * frees its error callback. A failing step is logged and the later steps still run; closing again does nothing.
      */
     @Override
     public void close() {

@@ -9,7 +9,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Tests the list model: selection and scrolling into view, item changes, navigation keys, the wheel and row presses.
+ * Checks that {@link ListModel} keeps the selection in view and moves it on item changes, navigation keys, the wheel and row presses.
  */
 final class ListModelTest {
     private static final int ITEMS = 10;

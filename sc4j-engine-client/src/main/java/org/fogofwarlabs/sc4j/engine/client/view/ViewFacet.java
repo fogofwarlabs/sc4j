@@ -3,10 +3,9 @@ package org.fogofwarlabs.sc4j.engine.client.view;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Names one facet of the unit views: an aspect of a unit that a system of the game keeps, read through the facet's own interface
- * ({@link UnitView#find}). The engine facets are the constants of {@link UnitFacets}; a game declares its own facets with {@link #of} and gives
- * the game view a factory for each ({@link StandardGameView.Builder#setFacet}), or replaces the factory of an engine facet. Facets compare by
- * identity.
+ * Names one facet of the unit views, read through the facet's interface ({@link UnitView#find}). The engine facets are the constants of
+ * {@link UnitFacets}; a game declares its own with {@link #of} and registers a factory for each ({@link StandardGameView.Builder#setFacet}).
+ * Facets compare by identity.
  *
  * @param <T> the facet interface
  */

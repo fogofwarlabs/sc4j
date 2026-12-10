@@ -9,9 +9,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Mixes the client's sound on one {@link AudioDevice}: a master bus with the buses under it ({@link AudioBus}), sound channels with their channel
- * rules ({@link SoundChannels}), music channels ({@link MusicChannel}) and streams ({@link AudioStream}). Which sounds a game plays, at which
- * priority and volume, is the mod's; the mixer decides channels and gains.
+ * Mixes the client's sound on one {@link AudioDevice} through a master bus with buses under it ({@link AudioBus}), sound channels
+ * ({@link SoundChannels}), music channels ({@link MusicChannel}) and streams ({@link AudioStream}).
  * <p>
  * Used from the client thread. Closing the mixer closes everything it created, then the device; closed parts play nothing and ignore calls.
  */
@@ -43,7 +42,7 @@ public final class AudioMixer implements AutoCloseable {
     }
 
     /**
-     * @return the device's time base in nanoseconds ({@link AudioDevice#getTime()})
+     * @return the device's playback time in nanoseconds ({@link AudioDevice#getTime()})
      */
     public long getTime() {
         return this.device.getTime();

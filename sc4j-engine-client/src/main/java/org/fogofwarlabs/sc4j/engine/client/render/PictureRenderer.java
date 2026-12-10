@@ -17,17 +17,14 @@ import java.util.IdentityHashMap;
 import java.util.Map;
 
 /**
- * Loads the {@link Picture}s of a resource provider once and draws them on one {@link Canvas}: scaled into a rectangle ({@link PictureScaling}) or
- * sliced (nine-slice by the picture's borders, the edges and the centre stretched or repeated, {@link SliceFill}). A picture with a team colour mask
- * is drawn in a team colour by the engine's one team colour rule ({@link TeamColorTextures}): through its mask on a canvas that draws team colour
- * masks, composed per team colour otherwise; each texture is uploaded at its first drawing and kept until {@link #close()}. A picture without
- * mask ignores the team colour.
+ * Loads the {@link Picture}s of a resource provider once and draws them on one {@link Canvas}: scaled ({@link PictureScaling}), sliced by their
+ * borders ({@link SliceFill}) or tiled. A picture with a team colour mask is drawn in a team colour through {@link TeamColorTextures}; a picture
+ * without mask ignores the team colour. Textures are uploaded at their first drawing and kept until {@link #close()}.
  * <p>
- * A picture may have detail pictures: the same picture drawn at a whole multiple of its size, which the provider names {@code <key>-2x},
- * {@code <key>-3x} and {@code <key>-4x} ({@link DetailUtils#loadPictures}), each with its own team colour mask and borders. A picture is laid
- * out at its own size and drawn from the smallest detail whose multiple is at least the physical pixels per picture pixel (the canvas's
- * {@link Canvas#getPixelScale} times the canvas units per picture pixel of the drawing), or from the largest one when none is that large; a
- * picture without details is scaled.
+ * A picture may have detail pictures at whole multiples of its size, named {@code <key>-2x}, {@code <key>-3x} and {@code <key>-4x}
+ * ({@link DetailUtils#loadPictures}). A picture is laid out at its own size and drawn from the smallest detail whose multiple is at least the
+ * framebuffer pixels per picture pixel ({@link Canvas#getPixelScale} times the canvas units per picture pixel), or else from the largest one;
+ * a picture without details is scaled.
  */
 public final class PictureRenderer implements AutoCloseable {
     /**
@@ -84,8 +81,7 @@ public final class PictureRenderer implements AutoCloseable {
     }
 
     /**
-     * Returns a picture of the provider with its detail pictures, loading them at the first call; every call for a key returns the same set,
-     * for example for a cursor that is shown from its details.
+     * Returns a picture of the provider with its detail pictures, loading them at the first call; every call for a key returns the same set.
      *
      * @param key the key of the picture
      * @return the picture with its details
@@ -106,8 +102,7 @@ public final class PictureRenderer implements AutoCloseable {
     }
 
     /**
-     * Returns a picture of the provider, loading it at the first call, or nothing when the provider has none under the key, for a look that
-     * falls back to the engine default where the mod has no picture.
+     * Finds a picture of the provider, loading it at the first call.
      *
      * @param key the key of the picture
      * @return the picture, or {@code null} if the provider has no picture under the key
@@ -214,10 +209,10 @@ public final class PictureRenderer implements AutoCloseable {
 
     /**
      * Draws a picture sliced into a rectangle by its borders (nine-slice): the corners keep their size, the edges run along their side and the
-     * centre fills the rest, stretched or repeated at the picture's own size by the fill. A rectangle narrower or lower than the borders of an
-     * axis shrinks those borders in proportion. The pieces come from the detail picture of the picture's own size, cut by that detail's
-     * borders. A picture without borders is all centre: {@link SliceFill#TILE} repeats the whole picture over the rectangle from its top left
-     * corner.
+     * centre fills the rest, stretched or repeated at the picture's own size by the fill.
+     * <p>
+     * A rectangle narrower or lower than the borders of an axis shrinks those borders in proportion. The pieces come from the detail picture of
+     * the picture's own size, cut by that detail's borders. A picture without borders is all centre.
      *
      * @param canvas  the canvas of this renderer, between its begin and end
      * @param picture the picture
@@ -273,8 +268,8 @@ public final class PictureRenderer implements AutoCloseable {
     }
 
     /**
-     * Repeats a whole picture at its own size over a rectangle in a grid of tiles through an origin, so rectangles drawn with the same origin
-     * show one continuous texture; the tiles at the rectangle's edges are cut to it. The tiles come from the detail picture of the picture's own
+     * Repeats a whole picture at its own size over a rectangle in a grid of tiles aligned to an origin; the tiles at the rectangle's edges are
+     * cut to it. Rectangles drawn with the same origin show one continuous texture. The tiles come from the detail picture of the picture's own
      * size.
      *
      * @param canvas  the canvas of this renderer, between its begin and end
@@ -283,7 +278,7 @@ public final class PictureRenderer implements AutoCloseable {
      * @param y       the top coordinate of the rectangle
      * @param width   the width of the rectangle
      * @param height  the height of the rectangle
-     * @param originX the left coordinate of one tile of the grid, for example {@code 0} for the canvas origin
+     * @param originX the left coordinate of one tile of the grid
      * @param originY the top coordinate of one tile of the grid
      * @param color   the packed {@code 0xRRGGBBAA} colour multiplied with the picture, {@link #OPAQUE_WHITE} for none
      * @throws IllegalArgumentException if the canvas is not the canvas of this renderer

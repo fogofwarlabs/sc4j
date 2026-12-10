@@ -4,8 +4,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
- * Tests view jumps: centring snaps the top-left corner, the alert position is stored as the top-left corner without a snap (in the default
- * keeper or a game's own), camera slots jump back exactly, and each jump reads the camera when it is made.
+ * Tests that view jumps centre with a snap, store and read alert positions, and jump back to camera slots exactly.
  */
 final class ViewJumpsTest {
     private static final int CAMERA_X = 100;

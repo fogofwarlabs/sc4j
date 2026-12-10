@@ -4,12 +4,10 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Fits an interface designed for a fixed area (for example a 4:3 area) into a logical area of another size: the design area keeps its aspect
- * ratio and is as large as the logical area allows; the rest of the logical area is left over as bars. The design area is centred, or placed
- * by an alignment on each axis ({@code 0} at the area's start, {@code 1} at its end), for example standing on the bottom edge. A client that
- * lays its interface out in a fixed area makes the fit on the logical surface ({@link #of(UiSurface, float, float, float, float)}), draws
- * through it and maps the pointer back with {@link #toDesignX} and {@link #toDesignY}; {@link #toFramebuffer} gives the same fit in the
- * surface's framebuffer pixels.
+ * Fits a design area of a fixed size into a logical area of another size: the design area keeps its aspect ratio and is as large as the
+ * logical area allows; the rest is left as bars. An alignment on each axis places the design area, from {@code 0} at the area's start to
+ * {@code 1} at its end. {@link #toDesignX} and {@link #toDesignY} map the pointer back; {@link #toFramebuffer} gives the fit in framebuffer
+ * pixels.
  */
 public final class LetterboxFit {
     /**
@@ -27,8 +25,7 @@ public final class LetterboxFit {
 
     /**
      * Creates a {@link LetterboxFit} instance that fits a design area into the whole logical area of an interface surface. The logical area is
-     * taken at its exact size, the framebuffer divided by the display scale without rounding to whole units, so that one design unit covers the
-     * same framebuffer pixels across and down and the fit in framebuffer pixels ({@link #toFramebuffer}) is the fit to the framebuffer.
+     * taken at its exact size, the framebuffer divided by the display scale without rounding.
      *
      * @param surface             the interface surface
      * @param designWidth         the width of the design area
@@ -123,8 +120,8 @@ public final class LetterboxFit {
     }
 
     /**
-     * Returns this fit, made on the logical area of a surface ({@link #of(UiSurface, float, float, float, float)}), in the surface's framebuffer
-     * pixels: its scale and edges times the display scale. At a display scale of {@code 1} the fit is returned unchanged.
+     * Converts this fit, made on the logical area of a surface ({@link #of(UiSurface, float, float, float, float)}), to the surface's
+     * framebuffer pixels: its scale and edges times the display scale. At a display scale of {@code 1} it returns this fit.
      *
      * @param surface the interface surface whose logical area the fit was made on
      * @return the fit in framebuffer pixels per design unit

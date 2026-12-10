@@ -9,11 +9,9 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Holds the state of a widget that shows a text and can be activated by the keyboard: its text and alignment, its hotkey and whether Enter
- * (the default widget) or Escape (the cancel widget) activates it. The base of the engine's labels, buttons, check boxes, drop-down lists and
- * text inputs; a widget without text, such as a panel, a list or a HUD widget, extends {@link Widget} directly.
+ * (the default widget) or Escape (the cancel widget) activates it.
  * <p>
- * A hotkey is a {@link Key}, the same type as the command card's hotkeys: a typed Latin letter, in either case, or digit activates the first
- * shown, enabled widget of its layer with that key ({@link #findHotkey}).
+ * A typed Latin letter, in either case, or digit activates the first shown, enabled widget of its layer with that hotkey ({@link #findHotkey}).
  */
 public abstract class TextWidget extends Widget {
     private static final float HALF = 2;

@@ -6,9 +6,7 @@ import org.jetbrains.annotations.NotNull;
 import java.io.IOException;
 
 /**
- * Turns a dialog file, a raw file of a provider ({@code ResourceTypes.FILE}), into a {@link DialogDefinition}: the extension point of dialog
- * files. The engine's JSON format is one ({@link JsonDialogFormat}); a game adds its own format, for example its native interface files with
- * their overlay rules, and registers it in a {@link DialogFormatRegistry}, which chooses a format by name or by the file's name suffix.
+ * Reads dialog files, raw files of a provider ({@code ResourceTypes.FILE}), into {@link DialogDefinition} instances.
  */
 public interface DialogFormat {
     /**
@@ -22,10 +20,10 @@ public interface DialogFormat {
     @NotNull String getFileSuffix();
 
     /**
-     * Reads a dialog file; control kinds named in the file resolve through a registry.
+     * Reads a dialog file.
      *
      * @param file  the dialog file
-     * @param name  the dialog's id, its name for diagnostics
+     * @param name  the dialog id, used as its name in diagnostics
      * @param kinds the control kinds the file may name
      * @return the dialog definition
      * @throws IOException if the file is not a dialog of the format, or names a kind or property the registry does not hold

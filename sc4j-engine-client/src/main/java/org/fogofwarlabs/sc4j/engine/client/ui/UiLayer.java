@@ -13,34 +13,19 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Holds the root of one widget tree on a {@link UiLayerStack}: a dialog, a popup, the in-game HUD. It places itself on the surface
- * ({@link Placement}), draws its widgets in its {@link Theme}, and runs its input: the pointer here, the focus, Enter, Escape and hotkeys through
- * its own key routing object.
+ * Holds the root of one widget tree on a {@link UiLayerStack}, such as a dialog, a popup or a HUD. It places itself on the surface
+ * ({@link Placement}) or in its own space ({@link #setSpace}), draws its widgets in its {@link Theme} and routes their pointer and key input.
+ * Activations, value changes, hovers and cancels go to its {@link LayerController}. A modal layer takes all pointer input and every key while it
+ * is on a stack.
  * <p>
- * A left press goes to an open list first, else to the topmost shown widget at the pointer that is solid ({@link Widget#isSolid}) or takes
- * presses while enabled, when that widget is enabled and takes presses: a solid widget, also one that is disabled or takes no presses, keeps the
- * press from the widgets under it. The pressed widget takes the focus when it takes the focus. The release goes to the pressed widget wherever
- * it lies ({@link Widget#onReleased}), and only a release on the widget activates it; a press the layer drops without a release is a cancel the
- * widget hears ({@link #cancelPress}, {@link Widget#onPressCanceled}). A press of another button on a solid widget is taken without an action.
- * Keys and characters go to the focused widget first. Tab moves the focus through the focusable widgets in drawing order; Enter activates the
- * focused widget, else the default widget; Escape activates the cancel widget, else reports a cancel; a typed hotkey activates the first widget
- * with it. Activations, value changes, each widget the pointer moves onto and cancels go to the layer's {@link LayerController}
- * ({@link #getController}), which runs the handlers bound to them. A modal layer takes all pointer input and every key while it is on a stack.
+ * A left press goes to the widget {@link #findWidgetAt} finds; the release goes to the pressed widget wherever it lies ({@link Widget#onReleased}),
+ * and a press dropped without a release is canceled ({@link #cancelPress}). Keys and characters go to the focused widget first; Tab moves the
+ * focus, Enter activates the focused or the default widget, Escape the cancel widget or reports a cancel, and a typed hotkey its widget.
  * <p>
- * A layer lives on the surface of its stack, or in a coordinate space of its own that a scene's renderer draws it into ({@link #setSpace}),
- * for example a game's dialogs on a compose target of the game's native resolution.
- * <p>
- * A game whose layers follow other rules extends this class: {@link #findWidgetAt} chooses the widget a press goes to, {@link #findHoverAt} the
- * widget the pointer hovers (by default the same), {@link #isFocusedOnPress} whether a press moves the focus; its own key routing can replace
- * {@link #handleKey}, {@link #handleCharacter}, {@link #handleComposition} and {@link #isTakingText}. A layer whose input a game runs by its own
- * procedures replaces {@link #handleInput} and {@link #handleHeldMove}, which the stack hands the events routed to the layer, and presses, drags
- * and releases its widgets itself ({@link #pressAt}, {@link #press}, {@link #drag}, {@link #release}). A layer that hovers while a press is held
- * ({@link #setHoveringWhilePressed}) moves its hover with the pointer during the press. While a layer holds a press, its {@link MoveRouting} says
- * whether it takes every pointer move (the engine rule) or keeps only the press and lets the hover go on to the layer under the pointer
- * ({@link #setMoveRouting}).
- * <p>
- * Widgets are addressed as objects; {@link #findWidget(int)} and {@link #findWidget(String)} find one by id or name, for content that names
- * widgets.
+ * A subclass may change the press target ({@link #findWidgetAt}), the hover target ({@link #findHoverAt}), the focus on press
+ * ({@link #isFocusedOnPress}), the key routing ({@link #handleKey}, {@link #handleCharacter}, {@link #handleComposition}, {@link #isTakingText})
+ * and the input handling ({@link #handleInput}, {@link #handleHeldMove}) through {@link #pressAt}, {@link #press}, {@link #drag} and
+ * {@link #release}.
  */
 public class UiLayer extends Container {
     /**
@@ -63,7 +48,7 @@ public class UiLayer extends Container {
          */
         CENTERED,
         /**
-         * The layer covers the whole surface, for example a HUD.
+         * The layer covers the whole surface.
          */
         FILL
     }
@@ -73,7 +58,7 @@ public class UiLayer extends Container {
      */
     public enum MoveRouting {
         /**
-         * The layer takes the move, the engine rule: it drags its pressed widget and, when it hovers while pressed
+         * The layer takes the move: it drags its pressed widget and, when it hovers while pressed
          * ({@link #isHoveringWhilePressed}), moves its hover; every other layer hovers nothing.
          */
         PRESS_HOLDER,
@@ -84,6 +69,17 @@ public class UiLayer extends Container {
          */
         HOVER_UNDER_POINTER
     }
+
+    private static boolean isWithin(@NotNull Widget widget, @NotNull Widget ancestor) {
+        for (Widget current = widget; current != null; current = current.getParent()) {
+            if (current == ancestor) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
 
     private final boolean modal;
 
@@ -104,8 +100,8 @@ public class UiLayer extends Container {
     private int modifiers;
 
     /**
-     * Creates an empty {@link UiLayer} instance at the origin with the fixed placement and a controller without bindings, keeping its hover
-     * while a press is held and taking every pointer move while it holds a press ({@link MoveRouting#PRESS_HOLDER}).
+     * Creates an empty {@link UiLayer} instance at the origin with the fixed placement, a controller without bindings, the hover kept while a
+     * press is held and {@link MoveRouting#PRESS_HOLDER}.
      *
      * @param name  the layer name, its widget name ({@link #getName}), for diagnostics
      * @param theme the theme its widgets draw in
@@ -181,9 +177,8 @@ public class UiLayer extends Container {
     }
 
     /**
-     * Sets the coordinate space the layer lives in: on a stack it is placed in the space's size, receives the pointer positions mapped into the
-     * space, and is drawn by the renderer of the space ({@link UiLayerStack#draw(Canvas, UiSpace)}) instead of with the surface's layers. The
-     * stack places it anew at its next placement.
+     * Sets the coordinate space the layer lives in. On a stack the layer is placed in the space's size at the next placement, receives pointer
+     * positions mapped into the space and is drawn by {@link UiLayerStack#draw(Canvas, UiSpace)} instead of with the surface's layers.
      *
      * @param space the space, or {@code null} for the surface of the stack
      */
@@ -199,8 +194,8 @@ public class UiLayer extends Container {
     }
 
     /**
-     * Sets whether the hover follows the pointer while a widget of the layer holds the press: a pointer move then drags the pressed widget and
-     * hovers the widget under the pointer ({@link #findHoverAt}); otherwise the hover stays until the release.
+     * Sets whether the hover follows the pointer ({@link #findHoverAt}) while a widget of the layer holds the press; otherwise the hover stays
+     * until the release.
      *
      * @param hoveringWhilePressed {@code true} to move the hover while a press is held, {@code false} to keep it
      */
@@ -216,9 +211,7 @@ public class UiLayer extends Container {
     }
 
     /**
-     * Sets how the stack routes a pointer move while the layer holds a press: the layer takes every move ({@link MoveRouting#PRESS_HOLDER}, the
-     * engine rule), or it keeps the press and the hover goes on to the layer under the pointer ({@link MoveRouting#HOVER_UNDER_POINTER}), for
-     * example for dialogs whose hover follows the pointer across dialogs during a press.
+     * Sets how the stack routes a pointer move while the layer holds a press.
      *
      * @param moveRouting the routing of a pointer move during the layer's press
      */
@@ -249,7 +242,7 @@ public class UiLayer extends Container {
     }
 
     /**
-     * Sets the theme its widgets draw in, for example the theme of the viewed player's faction.
+     * Sets the theme its widgets draw in.
      *
      * @param theme the theme
      */
@@ -335,7 +328,7 @@ public class UiLayer extends Container {
     }
 
     /**
-     * Returns the modifier mask of the input event the layer handles, for a widget that acts on modifiers.
+     * Returns the modifier mask of the input event the layer is handling.
      *
      * @return the modifier mask ({@link org.fogofwarlabs.sc4j.engine.client.input.KeyModifier#getMask()} bits), {@code 0} outside input handling
      */
@@ -373,7 +366,7 @@ public class UiLayer extends Container {
     }
 
     /**
-     * Finds a widget by its id, for content that names widgets by id.
+     * Finds a widget by its id.
      *
      * @param id the id
      * @return the first top-level widget with the id in drawing order, else the first descendant with it, or {@code null} if no widget has it
@@ -395,7 +388,7 @@ public class UiLayer extends Container {
     }
 
     /**
-     * Finds a widget by its name, for content that names widgets.
+     * Finds a widget by its name.
      *
      * @param name the name
      * @return the first widget with the name, depth first in drawing order, or {@code null} if no widget has it
@@ -411,18 +404,17 @@ public class UiLayer extends Container {
     }
 
     /**
-     * Puts a widget in the place of a widget of this layer: content that turns a built widget into a richer one (a list its screen fills, a
-     * widget a game attaches) uses it instead of a factory. The replacement takes the replaced widget's place in drawing order, its id, name, bounds,
-     * shown, enabled and text state, its children (a container's), and the hover, press and focus it held (the focus only when the replacement
-     * takes it); then {@link Widget#onReplacing} lets the replacement take over its own state. A replace is the replaced tree leaving the layer
-     * and the replacement's tree joining it: the bindings of the replaced widget and its children end ({@link LayerController#bind(Widget)};
-     * the bindings by id and name hold on), every widget of the replaced tree hears {@link Widget#onDetached}, and the replacement and the
-     * children it took hear {@link Widget#onAttached}, so a widget that binds its own handlers or its children's binds them once again.
+     * Puts a widget in the place of a widget of this layer. The replacement takes the replaced widget's place in drawing order, its id, name,
+     * bounds, visibility, enabled state and text, its children, and the hover, press and focus it held (the focus only if the replacement takes
+     * it); then {@link Widget#onReplacing} is called.
+     * <p>
+     * The bindings of the replaced tree by widget end ({@link LayerController#bind(Widget)}) and the bindings by id and name hold on. The replaced
+     * tree hears {@link Widget#onDetached}, then the replacement's tree hears {@link Widget#onAttached}.
      *
      * @param <T>         the class of the replacement
      * @param widget      a widget of this layer
      * @param replacement the new widget: in no container, without children, a container if the replaced widget has children
-     * @return the replacement, now a widget of this layer
+     * @return the replacement, a widget of this layer
      * @throws IllegalArgumentException if the widget is not one of this layer's, or the replacement is in a container, has children, or cannot take the replaced widget's children
      */
     public final <T extends Widget> @NotNull T replaceWidget(@NotNull Widget widget, @NotNull T replacement) {
@@ -507,16 +499,6 @@ public class UiLayer extends Container {
         this.controller.forget(widget);
     }
 
-    private static boolean isWithin(@NotNull Widget widget, @NotNull Widget ancestor) {
-        for (Widget current = widget; current != null; current = current.getParent()) {
-            if (current == ancestor) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
     /**
      * Finds the widget a press at a point goes to: an open list first, else the topmost shown widget there that is solid or takes presses while
      * enabled, when that widget is enabled and takes presses. A solid widget that is disabled or takes no presses keeps the press from the
@@ -539,8 +521,7 @@ public class UiLayer extends Container {
     }
 
     /**
-     * Finds the widget the pointer hovers at a point: what a pointer move hovers and the stack's move routing asks. By default the widget a press
-     * goes there ({@link #findWidgetAt}); a game's layer may hover more, for example shown widgets that are disabled.
+     * Finds the widget the pointer hovers at a point. The default is the widget a press there goes to ({@link #findWidgetAt}).
      *
      * @param x the x relative to the layer
      * @param y the y relative to the layer
@@ -629,9 +610,10 @@ public class UiLayer extends Container {
     }
 
     /**
-     * Ends the held press without a release, so nothing activates, for example when the pressed widget starts a pointer drag of its own; the
-     * widget hears the cancel ({@link Widget#onPressCanceled}). A new press of the layer, a left press elsewhere on its stack, a widget hidden or
-     * leaving the layer and the layer leaving its stack cancel the held press the same way.
+     * Ends the held press without a release: nothing activates and the widget hears the cancel ({@link Widget#onPressCanceled}).
+     * <p>
+     * The press is also canceled by a new press of the layer, a left press elsewhere on its stack, the pressed widget being hidden or leaving
+     * the layer, and the layer leaving its stack.
      */
     public final void cancelPress() {
         Widget widget = this.pressed;
@@ -659,9 +641,8 @@ public class UiLayer extends Container {
     }
 
     /**
-     * Releases the held press: tests whether the release lies on the pressed widget while it still holds the press ({@link #findWidgetAt}),
-     * ends the press and tells the widget, on it or elsewhere ({@link Widget#onReleased}). A widget a release on it activates is reported to the
-     * controller.
+     * Releases the held press and tells the pressed widget ({@link Widget#onReleased}) whether the release lies on it ({@link #findWidgetAt}).
+     * A widget that a release on it activates is reported to the controller.
      *
      * @param x the x relative to the layer
      * @param y the y relative to the layer
@@ -701,8 +682,8 @@ public class UiLayer extends Container {
     }
 
     /**
-     * Returns whether typed text goes to a widget of the layer that edits text, so the client lets the input method compose text: by default
-     * whether the focused widget is shown, enabled and edits text ({@link Widget#isTextInput}).
+     * Returns whether the layer takes typed text; the client enables input method composition while it does. The default checks whether the
+     * focused widget is shown, enabled and edits text ({@link Widget#isTextInput}).
      *
      * @return {@code true} if the layer takes text, {@code false} otherwise
      */
@@ -721,7 +702,7 @@ public class UiLayer extends Container {
 
     /**
      * Takes a typed character through the layer's key routing: the focused widget first, else the first shown, enabled widget whose hotkey the
-     * character stands for ({@link TextWidget#findHotkey}, a Latin letter in either case or a digit) activates.
+     * character stands for ({@link TextWidget#findHotkey}) activates.
      *
      * @param codePoint the character
      * @return {@code true} if the layer used the character, {@code false} otherwise
@@ -758,13 +739,13 @@ public class UiLayer extends Container {
     }
 
     /**
-     * Handles an input event with the left button as the pressing button: a pointer movement drags the held press (and moves the hover of a layer
-     * that hovers while pressed) or updates the hovered widget ({@link #findHoverAt}), a left press and release go to {@link #pressAt} and
-     * {@link #release}, a press or release of another button is taken on a solid widget only, a key press or repeat goes to {@link #handleKey}
-     * ({@link UiKey#find}), a typed character to {@link #handleCharacter}, a wheel movement to {@link #handleWheel}, one step per wheel unit
-     * toward the user, an event of the input method's composition to {@link #handleComposition}, and dropped files to the widget a press there
-     * goes to ({@link Widget#handleFilesDropped}), else to a solid widget there. Pointer positions are relative to the layer's surface; the
-     * layer's position is subtracted.
+     * Handles an input event whose pointer position is relative to the layer's surface.
+     * <p>
+     * A pointer move drags the held press or updates the hover ({@link #findHoverAt}). A left press and release go to {@link #pressAt} and
+     * {@link #release}; a press or release of another button is taken on a solid widget only. A key press or repeat goes to {@link #handleKey}
+     * ({@link UiKey#find}), a typed character to {@link #handleCharacter}, a wheel movement to {@link #handleWheel} as one step per unit toward
+     * the user, a composition event to {@link #handleComposition}, and dropped files to the widget a press there goes to
+     * ({@link Widget#handleFilesDropped}), else to a solid widget there.
      *
      * @param event the event
      * @return {@code true} if the layer used the event (a modal layer uses every left press and release and every drop), {@code false} otherwise
@@ -833,9 +814,7 @@ public class UiLayer extends Container {
 
     /**
      * Handles a pointer move while the layer holds a press and the hover goes on to another layer ({@link MoveRouting#HOVER_UNDER_POINTER}):
-     * the move drags the pressed widget, and the layer's hover stays as the stack set it. A layer that handles its input by procedures of its own
-     * ({@link #handleInput}) takes these moves here too. The pointer position is relative to the layer's surface; the layer's position is
-     * subtracted.
+     * the move drags the pressed widget, and the layer's hover stays as the stack set it. The pointer position is relative to the layer's surface.
      *
      * @param event the pointer move
      */

@@ -5,8 +5,8 @@ import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Reads the production queue of one unit for the client ({@link UnitFacets#PRODUCTION}): its capacity, its entries, the progress of the front
- * entry and why the front entry waits. The facet is present for a unit with a queue.
+ * Reads the production queue of one unit ({@link UnitFacets#PRODUCTION}): capacity, entries, progress of the front entry and why it waits. The
+ * facet is present for a unit with a queue.
  */
 public interface ProductionView extends UnitFacet {
     /**
@@ -15,12 +15,12 @@ public interface ProductionView extends UnitFacet {
     int getQueueCapacity();
 
     /**
-     * @return how many entries the queue holds now
+     * @return how many entries the queue holds
      */
     int getQueueLength();
 
     /**
-     * Returns the unit type of one entry of the queue, the entry in progress in slot {@code 0}.
+     * Returns the unit type of a queue entry; slot {@code 0} is the entry in progress.
      *
      * @param slot the queue slot, below the queue length
      * @return the unit type
@@ -34,8 +34,7 @@ public interface ProductionView extends UnitFacet {
     float getProgress();
 
     /**
-     * Returns why the front entry waits, as the game's rules say: the verdict of the capacity the entry waits for, {@link ActionVerdict#ALLOWED}
-     * while it does not wait.
+     * Returns why the front entry waits: the verdict of the capacity it waits for, or {@link ActionVerdict#ALLOWED} if it does not wait.
      *
      * @return the verdict
      */

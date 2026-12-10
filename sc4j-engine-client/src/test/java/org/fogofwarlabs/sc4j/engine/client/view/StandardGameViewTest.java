@@ -40,11 +40,7 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Tests the engine default game view on the skirmish map: players with their factions and colours, units by object with their read-only state,
- * unit search by point and rectangle, visibility and resources of the local player, the units of a game with only the default systems, which
- * show none of the facets of the missing systems, the facets a game adds or replaces, a rally point on an enemy unit that shows only what the
- * owner sees, dying units apart from the units and the unit search, and the views of unit and projectile pools that grow after the view was
- * built.
+ * Tests that {@link StandardGameView} shows the players, units, facets, visibility and resources of a game, also for dying units and growing pools.
  */
 final class StandardGameViewTest {
     private static final int SCOUT_X = 400;

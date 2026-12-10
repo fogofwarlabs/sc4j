@@ -8,8 +8,8 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * Holds the text the selection panel shows for a unit's current order, for example {@code Moving}: per order type a text, and whether the
- * target unit's type name follows it ({@code Attacking} + {@code Grubber}). An order type without a text shows nothing, such as an idle order.
+ * Holds the texts the selection panel shows for a unit's current order: per order type a text and whether the target unit's type name follows
+ * it. An order type without a text shows nothing.
  */
 public final class OrderTexts {
     private final @NotNull Map<@NotNull OrderType, @NotNull String> texts;
@@ -47,10 +47,10 @@ public final class OrderTexts {
     }
 
     /**
-     * Answers whether the type name of an order's target unit follows the order type's text.
+     * Checks whether the type name of an order's target unit follows the order type's text.
      *
      * @param orderType the order type
-     * @return {@code true} if the target's name follows the text, {@code false} otherwise or if the order type shows no text
+     * @return {@code true} if the target's name follows the text, {@code false} otherwise
      */
     public boolean isTargetNamed(@NotNull OrderType orderType) {
         return this.targetNamed.getOrDefault(orderType, false);

@@ -4,13 +4,12 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Holds the interface surface of one frame: the window's framebuffer in physical pixels and the same area in logical units, the units
- * a client lays its interface out in and receives the pointer in. The logical size is the framebuffer size divided by the
- * {@link DisplayScale}, rounded, at least one unit; the logical area covers the whole framebuffer, so each axis has its own pixel scale
- * (framebuffer pixels per logical unit), equal to the display scale up to the rounding.
+ * Holds the interface surface of one frame: the window's framebuffer in physical pixels and the same area in logical units. The logical size
+ * is the framebuffer size divided by the {@link DisplayScale}, rounded, at least one unit; each axis has its own pixel scale (framebuffer
+ * pixels per logical unit).
  * <p>
- * The engine lays interfaces out in at least {@value #MINIMUM_WIDTH} by {@value #MINIMUM_HEIGHT} logical units: a surface whose logical
- * area is smaller is fitted ({@link #fitTo}) at a lower display scale, so that every layout made for the minimum area fits.
+ * The engine lays interfaces out in at least {@value #MINIMUM_WIDTH} by {@value #MINIMUM_HEIGHT} logical units; {@link #fitTo} fits a smaller
+ * surface at a lower display scale.
  */
 public final class UiSurface {
     /**
@@ -158,9 +157,8 @@ public final class UiSurface {
     }
 
     /**
-     * Fits the surface to a logical area: returns a surface of the same framebuffer whose logical area is at least the given size. When this
-     * surface's logical area is large enough on both axes, it is returned; otherwise the display scale is lowered (never raised) until the
-     * smaller axis fits, so the content keeps its proportions and shows whole, at fewer framebuffer pixels per logical unit.
+     * Fits the surface to a logical area of at least the given size. Returns this surface if its logical area is large enough on both axes,
+     * otherwise a surface of the same framebuffer at a display scale lowered until the smaller axis fits.
      *
      * @param width  the logical width needed
      * @param height the logical height needed

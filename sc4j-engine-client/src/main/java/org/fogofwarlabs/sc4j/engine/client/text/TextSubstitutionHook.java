@@ -7,8 +7,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Rewrites the interface text a mod shows before it is laid out: a mod replaces names or terms of its installed string tables (for
- * example a product name) once, when the strings are loaded, never in keys, file names or text that a map or a player wrote.
+ * Rewrites the interface text of a mod's string tables before it is laid out.
+ * <p>
+ * A mod applies it once to the loaded string tables, never to keys, file names or text that a map or a player wrote.
  */
 public interface TextSubstitutionHook {
     /**

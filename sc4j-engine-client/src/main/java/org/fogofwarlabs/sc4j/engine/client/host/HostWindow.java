@@ -11,13 +11,8 @@ import org.jetbrains.annotations.Nullable;
 import java.util.function.LongSupplier;
 
 /**
- * Holds one window of a {@link ClientHost} with its {@link GraphicsDevice}: its size, display mode, vertical sync, close request and frame
- * presentation, the window's input ({@link #createInput}) and pointer ({@link #createCursorSurface}), and the window services a client needs
- * besides: focus and minimized state, key state, pointer position and mode, clipboard and dropped files. A window is created hidden
- * ({@link ClientHost#createWindow}); {@link #show} shows it.
- * <p>
- * The display mode keeps the windowed bounds while the window is fullscreen or borderless, so returning to windowed mode restores them. The
- * vertical sync is only passed on when it changes.
+ * Holds one window of a {@link ClientHost} with its {@link GraphicsDevice}, input, pointer and window services.
+ * A window is created hidden ({@link ClientHost#createWindow}); {@link #show} shows it.
  */
 public interface HostWindow extends AutoCloseable {
     /**
@@ -50,8 +45,8 @@ public interface HostWindow extends AutoCloseable {
     void setDisplayMode(@NotNull DisplayMode mode, int defaultWidth, int defaultHeight);
 
     /**
-     * Sets the size of the window in windowed mode, in the units of the window's size ({@link WindowSettings#isScaledToMonitor}): a window in
-     * windowed mode takes it at once, a fullscreen or borderless window when it returns to windowed mode.
+     * Sets the size of the window in windowed mode, in the units of the window's size ({@link WindowSettings#isScaledToMonitor}).
+     * A fullscreen or borderless window takes it when it returns to windowed mode.
      *
      * @param width  the width of the content area
      * @param height the height of the content area
@@ -63,7 +58,7 @@ public interface HostWindow extends AutoCloseable {
      * Sets how presented frames wait for the display when it differs from the applied mode. An adaptive request falls back to {@link VsyncMode#ON}
      * when the platform cannot tear late frames.
      *
-     * @param mode the vertical sync
+     * @param mode the vertical sync mode
      */
     void setVsync(@NotNull VsyncMode mode);
 
@@ -88,8 +83,7 @@ public interface HostWindow extends AutoCloseable {
     int getFramebufferHeight();
 
     /**
-     * Returns the operating system's scale of the monitor the window is on, for example {@code 1.5} at a display scale of 150%; it changes
-     * when the window moves to a monitor of another scale.
+     * Returns the operating system's display scale of the monitor the window is on.
      *
      * @return the content scale across, {@code 1} when the platform reports none
      */
@@ -153,18 +147,17 @@ public interface HostWindow extends AutoCloseable {
     void setPointerMode(@NotNull PointerMode mode);
 
     /**
-     * Narrows the captured area to a rectangle of the content area: while the pointer mode is {@link PointerMode#CAPTURED}, the window is
-     * focused and not minimized, the pointer stays inside the rectangle instead of the whole content area. The clip is released while the window
-     * is not focused, minimized or closed and for another pointer mode, and holds again when the pointer is captured again. It is kept in
-     * framebuffer pixels and follows the content area's position and size.
+     * Sets the rectangle of the content area a captured pointer stays in.
+     * <p>
+     * The clip holds while the pointer mode is {@link PointerMode#CAPTURED} and the window is focused and not minimized
+     * ({@link PointerClip#isApplied}); otherwise it is released. It is kept in framebuffer pixels and follows the content area's position and size.
      *
      * @param clip the rectangle in framebuffer pixels, or {@code null} for the whole content area
      */
     void setPointerClip(@Nullable PointerClip clip);
 
     /**
-     * Moves the pointer to a point of the content area. Nothing moves while the window does not have the input focus, or on a platform that
-     * does not let a program move the pointer.
+     * Moves the pointer to a point of the content area; nothing moves while the window is not focused or where the platform does not allow it.
      *
      * @param x the column in window coordinates
      * @param y the row in window coordinates
@@ -185,14 +178,13 @@ public interface HostWindow extends AutoCloseable {
     void requestClose();
 
     /**
-     * Centers the window, frame included, in the primary monitor's work area (the desktop without the task bar); a window larger
-     * than the work area is first made as large as the work area allows. Without a primary monitor nothing changes. On a platform that does
-     * not let a program place windows the window is only fitted and the platform places it.
+     * Centers the window, frame included, in the primary monitor's work area, first shrinking a window larger than the work area.
+     * Without a primary monitor nothing changes; where the platform places windows itself, the window is only shrunk.
      */
     void center();
 
     /**
-     * Shows the window. An offscreen client never shows its window.
+     * Shows the window.
      */
     void show();
 
@@ -239,8 +231,9 @@ public interface HostWindow extends AutoCloseable {
 
 
     /**
-     * Disposes resources: releases the window's graphics device and extras, frees the window's callbacks and destroys the window.
-     * Closing again does nothing.
+     * Disposes resources.
+     * <p>
+     * Releases the window's graphics device and extras, frees its callbacks and destroys the window; closing again does nothing.
      */
     @Override
     void close();

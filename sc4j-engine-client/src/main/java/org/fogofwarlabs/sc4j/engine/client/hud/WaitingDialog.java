@@ -16,23 +16,16 @@ import java.util.List;
 import java.util.function.Function;
 
 /**
- * Shows the network waiting dialog of a network game as a modal layer: the engine default dialog over the waiting state of the session's
- * barrier of the turns or confirmed inputs ({@link SessionStatus#getWaitingState()}), of an engine session or of a game's own network driver.
- * It is shown while the waiting state's countdown runs ({@link #isWaiting}).
+ * Shows the network waiting dialog of a network game as a modal layer over the session's waiting state
+ * ({@link SessionStatus#getWaitingState()}). It is shown while the waiting state's countdown runs ({@link #isWaiting}).
  * <p>
- * The dialog shows the title ({@link HudText#WAITING_TITLE}), one row per overdue participant and the drop button
- * ({@link HudText#WAITING_DROP}), in the engine texts of the run's locale ({@link HudTexts}). A row shows the participant's name and its
- * seconds ({@link #getCountdownSeconds(LockstepPeer)}). The names come from the mod ({@link #setPeerNames}), by default
- * {@link HudText#WAITING_PLAYER} of the participant's player. The drop button is enabled while a person may drop an overdue participant
- * ({@link WaitingState#canRequestDrop}); its press drops those participants ({@link SessionStatus#dropWaitingPeers()}).
+ * The dialog shows a title, one row per overdue participant with its name and seconds ({@link #getCountdownSeconds(LockstepPeer)}) and a drop
+ * button. The names come from {@link #setPeerNames}, by default {@link HudText#WAITING_PLAYER} of the participant's player. The drop button is
+ * enabled while a person may drop an overdue participant ({@link WaitingState#canRequestDrop}) and drops those participants
+ * ({@link SessionStatus#dropWaitingPeers()}). The host lays the dialog out around a point at each frame ({@link #placeAt}).
  * <p>
- * Its host puts it on the client's {@link org.fogofwarlabs.sc4j.engine.client.ui.UiLayerStack} while it waits and lays it out around a point
- * at each frame ({@link #placeAt}): its size follows its rows.
- * <p>
- * The dialog draws in the theme's dialog box, padded by its padding ({@link HudStyles#DIALOG}, {@link HudStyles#DIALOG_PADDING}), the names in
- * the theme's {@link HudStyles#NAME_COLOR}. A row's seconds until a person may drop it are in {@link HudStyles#STAT_COLOR}, its seconds until
- * it is dropped by itself in {@link HudStyles#REFUSAL_COLOR}. The button is a toolkit {@link Button} in the theme's {@link HudStyles#BUTTON}
- * boxes.
+ * The dialog draws in the theme's {@link HudStyles#DIALOG} box. A row's seconds until a person may drop it are in {@link HudStyles#STAT_COLOR},
+ * its seconds until it is dropped by itself in {@link HudStyles#REFUSAL_COLOR}.
  */
 public final class WaitingDialog extends UiLayer {
     /**
@@ -100,7 +93,7 @@ public final class WaitingDialog extends UiLayer {
     }
 
     /**
-     * Sets the shown name of each participant, for example the names of the room's members.
+     * Sets the shown name of each participant.
      *
      * @param peerNames the name of each participant
      */
@@ -148,7 +141,7 @@ public final class WaitingDialog extends UiLayer {
     }
 
     /**
-     * @return {@code true} while the waiting state's countdown runs and the dialog shows, {@code false} otherwise
+     * @return {@code true} if the waiting state's countdown runs, {@code false} otherwise
      */
     public boolean isWaiting() {
         return this.getCountdownSeconds() != HIDDEN;
@@ -245,6 +238,9 @@ public final class WaitingDialog extends UiLayer {
 
     /**
      * Writes the seconds of a participant's row, nothing while it shows none.
+     *
+     * @param peer the participant
+     * @return the countdown text
      */
     private @NotNull StringBuilder writeCountdown(@NotNull LockstepPeer peer) {
         int seconds = this.getCountdownSeconds(peer);

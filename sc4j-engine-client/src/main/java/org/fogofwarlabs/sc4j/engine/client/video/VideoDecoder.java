@@ -1,18 +1,18 @@
 package org.fogofwarlabs.sc4j.engine.client.video;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.client.platform.ClientPlatform;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
 
 /**
- * Opens in-memory video clips as {@link VideoStream}s: the video decoder of the client platform
- * ({@link org.fogofwarlabs.sc4j.engine.client.platform.ClientPlatform#getVideoDecoder}).
+ * Opens in-memory video clips as {@link VideoStream}s. The client platform provides one ({@link ClientPlatform#getVideoDecoder}).
  */
 @FunctionalInterface
 public interface VideoDecoder {
     /**
-     * The decoder of a platform without video: it opens no clip.
+     * The decoder of a platform without video, which opens no clip.
      */
     @NotNull VideoDecoder NONE = (clip, withAudio) -> {
         throw Exceptions.newIOException("The client platform decodes no video.");

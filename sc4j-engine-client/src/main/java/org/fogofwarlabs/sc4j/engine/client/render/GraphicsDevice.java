@@ -4,24 +4,19 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Creates and draws the GPU resources of one window ({@link org.fogofwarlabs.sc4j.engine.client.host.HostWindow#getGraphicsDevice}): the 2D
- * {@link DeviceCanvas} of interface drawing, {@link Texture}s, {@link TextureArray}s and {@link TextureBuffer}s, {@link RenderTarget}s,
- * {@link ShaderProgram}s and {@link VertexBuffer}s of a renderer's own {@link RenderPass}es, and the {@link GpuTimestamps} of frame
- * diagnostics. The client platform chooses the implementation; a renderer draws everything through these objects.
+ * Creates and draws the GPU resources of one window ({@link org.fogofwarlabs.sc4j.engine.client.host.HostWindow#getGraphicsDevice}):
+ * canvases, textures, texture arrays, texture buffers, render targets, shader programs, vertex buffers and GPU timestamps.
  * <p>
- * A device and the resources it creates are used from the thread that owns the window, between the window's creation and its close; a loader
- * thread uploads through a {@link SharedGraphicsContext}. A device compiles shader sources of the languages its capabilities list
- * ({@link GraphicsCapabilities#getShaderLanguages}).
+ * A device and its resources are used from the thread that owns the window, between the window's creation and its close; a loader thread
+ * uploads through a {@link SharedGraphicsContext}. A device compiles shader sources of the languages in
+ * {@link GraphicsCapabilities#getShaderLanguages}.
  * <p>
- * A write of a texture, texture array, texture buffer or vertex buffer takes its data before it returns, so the caller may reuse its buffer at
- * once. A direct buffer is read in place; a heap buffer is copied through staging memory that the device keeps and reuses, so a write
- * allocates no native memory of its own.
+ * A write of a texture, texture array, texture buffer or vertex buffer takes its data before it returns. A direct buffer is read in place; a
+ * heap buffer is copied through staging memory that the device reuses.
  * <p>
- * One pass or one canvas drawing runs at a time ({@link #beginPass}, {@link Canvas#begin}): the device has one current drawing state (the
- * bound target, viewport, scissor, blend mode, color masks, program and textures), and a pass or canvas owns it from its begin to its end.
- * Running both at once would mean saving and restoring that state at every switch, which is what an end and a new begin already do. A pass
- * may stay open across a renderer's flushes: writes of textures and vertex buffers, new resources, color target changes of its own target
- * and reads of targets all run while it is open, without ending it.
+ * One pass or one canvas drawing runs at a time ({@link #beginPass}, {@link Canvas#begin}) and owns the drawing state (target, viewport,
+ * scissor, blend mode, color masks, program and textures) from its begin to its end. Writes, new resources, color target changes of the
+ * pass's own target and reads of targets do not end an open pass.
  */
 public interface GraphicsDevice {
     /**

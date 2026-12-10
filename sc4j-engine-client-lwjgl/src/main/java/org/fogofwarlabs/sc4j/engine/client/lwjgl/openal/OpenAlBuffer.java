@@ -15,7 +15,7 @@ final class OpenAlBuffer implements AudioBuffer {
     private static final int STEREO_CHANNELS = 2;
 
     /**
-     * Creates an {@link OpenAlBuffer} instance holding an uploaded mono or stereo clip; the OpenAL buffer is deleted if the upload fails.
+     * Creates an {@link OpenAlBuffer} instance holding an uploaded mono or stereo clip. Deletes the OpenAL buffer if the upload fails.
      *
      * @param device the device, whose context is current
      * @param clip   the samples
@@ -116,7 +116,7 @@ final class OpenAlBuffer implements AudioBuffer {
 
 
     /**
-     * Releases the samples. A released buffer must not be used again; a voice must not hold it when it is released. Never throws.
+     * Releases the samples. No voice may hold the buffer when it is released, and a released buffer must not be used again. Never throws.
      * <p>
      * An OpenAL error of the deletion is discarded; the device frees what remains when it closes.
      */

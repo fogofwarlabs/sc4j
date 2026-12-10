@@ -19,21 +19,14 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * Records optional per-frame phase timing of a client loop, a host diagnostic: each rendered frame writes one CSV row with the CPU and GPU time of
- * every phase. The loop calls {@link #beginFrame()}, {@link #mark(int)} at the end of each phase (phases are numbered in call order, and each
- * mark closes the phase that started at the previous mark) and {@link #endFrame(int)}. The system property {@value #PROPERTY} or the
- * environment variable {@value #ENVIRONMENT_VARIABLE} names the output file ({@link #findConfiguredFile()}); a client without it opens no
- * timing, so disabled timing costs one null check per mark. Presentation only; it never touches simulation state.
+ * Records per-frame phase timing of a client loop: each rendered frame writes one CSV row with the CPU and GPU time of every phase.
  * <p>
- * Each mark also writes a GPU timestamp ({@link GpuTimestamps}); the GPU time of a phase is the distance between its timestamp and the
- * previous one, read {@link #GPU_FRAMES} frames later without waiting, so the {@code gpu*} columns of a row belong to an earlier frame,
- * normally {@link #GPU_FRAMES} rows earlier ({@code -1} when the result was not available). The distances include the GPU's idle time between
- * submissions: while the GPU keeps up, the per-phase split follows the driver's flushes, and only {@code gpuTotalMicroseconds} (first to last
- * timestamp) is a reliable measure. The mark of the last phase (the buffer swap of a usual loop) flushes the device, so that its timestamp is
- * not held back until the next frame's first flush.
+ * The loop calls {@link #beginFrame()}, {@link #mark(int)} at the end of each phase and {@link #endFrame(int)}. {@link #findConfiguredFile()}
+ * reads the output file from the system property {@value #PROPERTY} or the environment variable {@value #ENVIRONMENT_VARIABLE}.
  * <p>
- * The client hands the opened timing to what adds to its current frame: sound output ({@link #addSound(long)}) and the simulation
- * ({@link #addSimulationTick()}).
+ * Each mark also writes a GPU timestamp ({@link GpuTimestamps}), read {@link #GPU_FRAMES} frames later without waiting, so the {@code gpu*}
+ * columns of a row belong to an earlier frame; they are {@code -1} when the result is not available. The per-phase GPU times include the
+ * GPU's idle time between submissions; {@code gpuTotalMicroseconds} spans the first to the last timestamp of the frame.
  */
 public final class FrameTiming implements AutoCloseable {
     /**
@@ -199,9 +192,9 @@ public final class FrameTiming implements AutoCloseable {
 
 
     /**
-     * Adds time spent in sound output to the current frame (called from the playback path).
+     * Adds time spent in sound output to the current frame.
      *
-     * @param nanoseconds the playback time to add
+     * @param nanoseconds the sound output time in nanoseconds
      */
     public void addSound(long nanoseconds) {
         this.soundNanoseconds += nanoseconds;
@@ -281,7 +274,7 @@ public final class FrameTiming implements AutoCloseable {
     /**
      * Ends the phase that began at the previous mark; the mark of the last phase also flushes the device.
      *
-     * @param phase the phase index, from {@code 0} below the number of phase names
+     * @param phase the phase index, from {@code 0} to the phase count minus one
      */
     public void mark(int phase) {
         long now = System.nanoTime();
@@ -297,9 +290,9 @@ public final class FrameTiming implements AutoCloseable {
     }
 
     /**
-     * Writes the frame timing row and records summary samples and slow-phase diagnostics.
+     * Ends the frame: writes its CSV row, records its total time for the summary and logs a slow frame.
      *
-     * @param gameTick the game's tick
+     * @param gameTick the game tick written to the row
      */
     public void endFrame(int gameTick) {
         long total = System.nanoTime() - this.frameStartNanoseconds;
@@ -365,8 +358,11 @@ public final class FrameTiming implements AutoCloseable {
         return sum;
     }
 
+
     /**
-     * Disposes resources: logs the collected summary, deletes the GPU timestamps and closes the writer.
+     * Disposes resources.
+     * <p>
+     * Logs the summary, deletes the GPU timestamps and closes the writer.
      */
     @Override
     public void close() {

@@ -4,7 +4,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
- * Tests the check model: a check box toggles when activated, an option button checks itself.
+ * Checks that {@link CheckModel} toggles a check box and checks an option button on activation.
  */
 final class CheckModelTest {
     @Test

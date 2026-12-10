@@ -5,9 +5,8 @@ import org.fogofwarlabs.sc4j.engine.client.world.layer.StatusBar;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Declares the style keys of the engine HUD widgets with the engine's plain default look: translucent black panels on a translucent black
- * console plate, a grey minimap border, team colour squares as slots, flat buttons, and tooltips and dialogs with a light outline. A game's
- * HUD theme sets these keys (per faction through a {@link org.fogofwarlabs.sc4j.engine.client.ui.theme.ThemeTable}).
+ * Declares the style keys of the engine HUD widgets with the engine's plain default look. A game's HUD theme sets these keys, per faction
+ * through a {@link ThemeTable}.
  */
 public final class HudStyles {
     private static final int PANEL_COLOR = 0x000000A0;
@@ -26,15 +25,15 @@ public final class HudStyles {
      */
     public static final @NotNull StyleKey<BoxStyle> RESOURCE_BAR = StyleKey.of("hud-resource-bar", new ColorBoxStyle(PANEL_COLOR));
     /**
-     * The plate of the bottom console: the box over the console's whole rectangle, drawn behind its panels and seen between them.
+     * The plate of the bottom console, drawn behind its panels.
      */
     public static final @NotNull StyleKey<BoxStyle> CONSOLE = StyleKey.of("hud-console", new ColorBoxStyle(PANEL_COLOR));
     /**
-     * The box drawn under the minimap's terrain, seen where the map does not cover the panel (the corners of an isometric map).
+     * The box drawn under the minimap's terrain, seen where the map does not cover the panel.
      */
     public static final @NotNull StyleKey<BoxStyle> MINIMAP_BACKGROUND = StyleKey.of("hud-minimap-background", ColorBoxStyle.NONE);
     /**
-     * The box drawn over the minimap, its border.
+     * The border box drawn over the minimap.
      */
     public static final @NotNull StyleKey<BoxStyle> MINIMAP_BORDER = StyleKey.of("hud-minimap-border",
                                                                                  new ColorBoxStyle(0, MINIMAP_BORDER_COLOR, OUTLINE_THICKNESS));
@@ -63,8 +62,7 @@ public final class HudStyles {
      */
     public static final @NotNull StyleKey<BoxStyle> QUEUE_PANEL = StyleKey.of("hud-queue-panel", new ColorBoxStyle(PANEL_COLOR));
     /**
-     * The boxes of the HUD buttons (command card, queue slots, replay and dialog buttons); a button whose targeted action waits is drawn
-     * pressed.
+     * The boxes of the HUD buttons; a button whose targeted action waits is drawn pressed.
      */
     public static final @NotNull StyleKey<ButtonStyle> BUTTON = StyleKey.of(
             "hud-button",
@@ -87,8 +85,7 @@ public final class HudStyles {
      */
     public static final @NotNull StyleKey<Float> DIALOG_PADDING = StyleKey.of("hud-dialog-padding", 8f);
     /**
-     * The catalog of the HUD's content pictures (unit and order icons, portraits, resource and capacity icons, {@link HudIcons}), kept apart
-     * from the styles; a widget shows text where it has no icon.
+     * The catalog of the HUD's content pictures by {@link HudIcons} kinds; a widget shows text where it has no icon.
      */
     public static final @NotNull StyleKey<IconCatalog> ICONS = StyleKey.of("hud-icons", IconCatalog.createEmpty());
     /**
@@ -136,7 +133,7 @@ public final class HudStyles {
      */
     public static final @NotNull StyleKey<Integer> MESSAGE_COLOR = StyleKey.of("hud-message-color", 0xF0E6C8FF);
     /**
-     * The colour of the status line over the world, for example the game time and the speed.
+     * The colour of the status line over the world.
      */
     public static final @NotNull StyleKey<Integer> STATUS_COLOR = StyleKey.of("hud-status-color", 0xC8D2DCFF);
     /**

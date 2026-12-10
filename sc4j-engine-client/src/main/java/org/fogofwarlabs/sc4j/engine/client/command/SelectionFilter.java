@@ -8,10 +8,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Chooses the units of a selection from candidate units, by the hooks of its {@link SelectionRules}: the engine's selection filter for a box,
- * for every unit of a clicked unit's kind, and for adding units to a selection. Each filter keeps the candidates' order, takes each unit
- * once and at most {@link #getCapacity} units; once full, a later unit replaces the first taken unit with a lower replacement key. The filters
- * read the units and change nothing.
+ * Chooses the units of a selection from candidate units by its {@link SelectionRules}: for a box, for every unit of a clicked unit's kind and for
+ * adding units to a selection. Each filter keeps the candidates' order, takes each unit once and at most {@link #getCapacity} units; once full, a
+ * later unit replaces the first taken unit with a lower replacement key. The filters change no unit.
  *
  * @param <U> the unit class of the game
  */
@@ -45,7 +44,7 @@ public final class SelectionFilter<U extends Unit> {
 
     /**
      * Chooses the units of a box. Each candidate stands for its main unit; the units that may be selected and join a multiple selection are
-     * taken. When none of them does, the last unit that may be selected (for example a building or another player's unit) is the result alone.
+     * taken. If none does, the last unit that may be selected is the result alone.
      *
      * @param listed the units inside the box, in the game's search order
      * @return the chosen units, at most {@link #getCapacity}
@@ -84,11 +83,10 @@ public final class SelectionFilter<U extends Unit> {
     }
 
     /**
-     * Chooses the units of a clicked unit's kind: the clicked unit first, kept even when it does not join a multiple selection (a building
-     * selects only itself), then the candidates of its kind that may be selected and join a multiple selection. The clicked unit is never
-     * replaced.
+     * Chooses the units of a clicked unit's kind: the clicked unit first, kept even if it does not join a multiple selection and never replaced,
+     * then the candidates of its kind that may be selected and join a multiple selection.
      *
-     * @param listed  the candidate units, for example those on the screen, in the game's search order
+     * @param listed  the candidate units in the game's search order
      * @param clicked the clicked unit
      * @return the chosen units, at most {@link #getCapacity}
      */
@@ -118,12 +116,12 @@ public final class SelectionFilter<U extends Unit> {
     }
 
     /**
-     * Adds units to a selection: the new units join when the first selected unit and the first new unit both join a multiple selection; once
-     * the selection is full a new unit replaces only an earlier added unit with a lower key.
+     * Adds units to a selection. The added units join only if the first selected unit and the first added unit both join a multiple selection;
+     * once the selection is full, an added unit replaces only an earlier added unit with a lower key.
      *
      * @param selection the current selection in order
-     * @param added     the newly chosen units
-     * @return the merged selection; the current selection itself when nothing can be added
+     * @param added     the chosen units to add
+     * @return the merged selection, or the current selection itself if nothing can be added
      */
     public @NotNull List<U> merge(@NotNull List<U> selection, @NotNull List<U> added) {
         if (selection.size() >= this.capacity || added.isEmpty() || selection.isEmpty()) {
@@ -156,6 +154,10 @@ public final class SelectionFilter<U extends Unit> {
 
     /**
      * Replaces the first unit from a slot on whose key is lower, compared unsigned, than the candidate's.
+     *
+     * @param units     the units
+     * @param firstSlot the first slot that may be replaced
+     * @param candidate the candidate unit
      */
     private void replaceLower(@NotNull List<U> units, int firstSlot, @NotNull U candidate) {
         int key = this.rules.getReplacementKey(candidate);

@@ -9,9 +9,9 @@ import org.jetbrains.annotations.Nullable;
 import java.util.function.Supplier;
 
 /**
- * Holds the engine session slash commands of a game or a replay, which the scene that runs the session registers: {@code /speed} (show the
- * speed, or set one of the pacer's speed steps), {@code /pause} and {@code /resume}, and {@code /leave}. A session whose ticks this machine
- * alone does not pace (a network game) gets {@code /leave} only.
+ * Holds the engine session commands of a game or a replay: {@code /speed}, {@code /pause}, {@code /resume} and {@code /leave}.
+ * <p>
+ * A session without {@link Pause} gets {@code /leave} only.
  */
 public final class SessionCommands {
     /**
@@ -22,7 +22,7 @@ public final class SessionCommands {
         /**
          * Pauses or resumes the session.
          *
-         * @param paused whether the session pauses
+         * @param paused {@code true} to pause, {@code false} to resume
          */
         void setPaused(boolean paused);
     }
@@ -64,8 +64,8 @@ public final class SessionCommands {
      * Creates a {@link SessionCommands} instance.
      *
      * @param pacer the pacer of the session, whose speed steps {@code /speed} offers
-     * @param pause pauses and resumes the session, or {@code null} for a session this machine does not pace alone (no speed and no pause)
-     * @param leave leaves the session and returns the reply line, for example {@code Left the game.}
+     * @param pause the pause of the session, or {@code null} for a session this machine does not pace alone
+     * @param leave leaves the session and returns the reply line
      */
     public SessionCommands(@NotNull SimulationPacer pacer, @Nullable Pause pause, @NotNull Supplier<@NotNull String> leave) {
         this.pacer = pacer;

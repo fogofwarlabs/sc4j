@@ -15,19 +15,19 @@ import org.jetbrains.annotations.Nullable;
 import java.io.IOException;
 
 /**
- * Builds the widgets of a {@link DialogDefinition} into a {@link UiLayer}: the definition layer over the code-first toolkit. Each control
- * becomes the widget of its kind's {@link WidgetFactory}, the one its client binds in the builder's {@link WidgetFactoryRegistry} or else the
- * one the kind declares; the builder then applies the rest of the definition through the widget's code API: id, name and bounds, for a text
- * widget ({@link TextWidget}) the text and alignment when the definition has them and the hotkey, default and cancel flags, the other common
- * properties ({@link ControlProperties#COMMON}: hidden, disabled) and the children, in a container. A factory that takes the text or the
- * children itself ({@link WidgetFactory#appliesText}, {@link WidgetFactory#buildsChildren}) creates any widget for a control that carries both;
- * a factory that sets the shown and enabled state itself ({@link WidgetFactory#appliesState}) keeps it from the hidden and disabled properties.
- * Factories read the context of the builder (for example the client or the game whose dialogs it builds, {@link #requireContext}) and its pictures;
- * lists take their row height from their theme.
+ * Builds the widgets of a {@link DialogDefinition} into a {@link UiLayer}.
+ * <p>
+ * Each control becomes the widget of its kind's {@link WidgetFactory}: the one bound in the builder's {@link WidgetFactoryRegistry}, else the one
+ * the kind declares. The builder then sets the id, name and bounds, the text, alignment, hotkey, default and cancel flags of a
+ * {@link TextWidget}, the hidden and disabled state, and adds the children to a container. A factory takes over the text, the state or the
+ * children through {@link WidgetFactory#appliesText}, {@link WidgetFactory#appliesState} and {@link WidgetFactory#buildsChildren}.
  */
 public final class DialogBuilder {
     /**
-     * Applies the text, alignment, hotkey and default and cancel flags of a definition to a text widget.
+     * Applies the text, alignment, hotkey, default and cancel flags of a definition to a text widget.
+     *
+     * @param widget     the text widget
+     * @param definition the control definition
      */
     private static void applyText(@NotNull TextWidget widget, @NotNull ControlDefinition definition) {
         String text = definition.getText();
@@ -48,15 +48,14 @@ public final class DialogBuilder {
     private final @Nullable PictureRenderer pictures;
 
     /**
-     * Creates a {@link DialogBuilder} instance without context, bindings and pictures: every kind uses the factory it declares, and a control
-     * with a picture fails to build.
+     * Creates a {@link DialogBuilder} instance without context, factory bindings and pictures.
      */
     public DialogBuilder() {
         this(null);
     }
 
     /**
-     * Creates a {@link DialogBuilder} instance without context and bindings: every kind uses the factory it declares.
+     * Creates a {@link DialogBuilder} instance without context and factory bindings.
      *
      * @param pictures the renderer whose provider holds the pictures of controls, or {@code null} for none
      */
@@ -67,8 +66,8 @@ public final class DialogBuilder {
     /**
      * Creates a {@link DialogBuilder} instance.
      *
-     * @param context   the object the factories read, for example the client or the game whose dialogs it builds, or {@code null} for none
-     * @param factories the widget factories the client binds to kinds
+     * @param context   the object the factories read, or {@code null} for none
+     * @param factories the widget factories bound to kinds
      * @param pictures  the renderer whose provider holds the pictures of controls, or {@code null} for none
      */
     public DialogBuilder(@Nullable Object context, @NotNull WidgetFactoryRegistry factories, @Nullable PictureRenderer pictures) {
@@ -78,7 +77,7 @@ public final class DialogBuilder {
     }
 
     /**
-     * @return the widget factories the client binds to kinds
+     * @return the widget factories bound to kinds
      */
     public @NotNull WidgetFactoryRegistry getFactories() {
         return this.factories;
@@ -115,7 +114,7 @@ public final class DialogBuilder {
     }
 
     /**
-     * Loads the picture of a control as a texture of the builder's picture renderer, which keeps it.
+     * Loads a control picture as a texture of the builder's picture renderer, which keeps the texture.
      *
      * @param key the picture's resource key
      * @return the texture
@@ -132,7 +131,7 @@ public final class DialogBuilder {
     }
 
     /**
-     * Builds a layer of a dialog definition, at the position and size the definition gives.
+     * Builds a layer of a dialog definition at the definition's position and size.
      *
      * @param definition the dialog definition
      * @param theme      the theme its widgets draw in
@@ -151,8 +150,7 @@ public final class DialogBuilder {
     }
 
     /**
-     * Builds the widgets of a dialog definition into an empty layer, for example of a game's own layer class, and gives the layer the position
-     * and size the definition gives.
+     * Builds the widgets of a dialog definition into an empty layer and sets the layer to the definition's position and size.
      *
      * @param layer      the empty layer
      * @param definition the dialog definition
@@ -173,12 +171,12 @@ public final class DialogBuilder {
     }
 
     /**
-     * Builds the widget of one control with its children, for example to put it into a game's own container.
+     * Builds the widget of a control with its children.
      *
      * @param definition the control definition
      * @return the built widget
      * @throws IOException              if a picture of the control or a child cannot be read
-     * @throws IllegalArgumentException if a control with children is not built as a container, or a control with a text, hotkey, default or cancel flag not as a text widget, by a factory that leaves them to the builder
+     * @throws IllegalArgumentException if the builder applies children or a text, hotkey, default or cancel flag to a widget that is no container or text widget
      * @throws IllegalStateException    if the kind of the control or a child has no widget factory
      */
     public @NotNull Widget buildWidget(@NotNull ControlDefinition definition) throws IOException {

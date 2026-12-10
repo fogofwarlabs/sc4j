@@ -27,11 +27,10 @@ import java.util.IdentityHashMap;
 import java.util.Map;
 
 /**
- * Holds the {@link VisualSprite} of every visual type of a content whose sprite sheet the resources have, the engine default binding of the
- * visuals to their pictures: the sheet is the one the visual type names ({@link VisualProperties#SPRITE_SHEET}, by default the visual's own
- * name) with its detail sheets ({@link DetailUtils#loadSpriteSheets}), the rows are its facings ({@link VisualProperties#FACINGS}), and the
- * standing frame is the first frame the {@link AnimationKind#IDLE} animation of its set shows before it first pauses ({@code 0} without one).
- * A visual type whose sheet the resources do not have has no sprite.
+ * Holds the {@link VisualSprite} of every visual type of a content whose sprite sheet the resources have. The sheet is the one the visual type
+ * names ({@link VisualProperties#SPRITE_SHEET}, by default the visual's own name) with its detail sheets ({@link DetailUtils#loadSpriteSheets}),
+ * the rows are its facings ({@link VisualProperties#FACINGS}), and the standing frame is the first frame the {@link AnimationKind#IDLE} animation
+ * shows before it first pauses, {@code 0} without one.
  */
 public final class VisualSprites {
     /**
@@ -114,8 +113,7 @@ public final class VisualSprites {
     }
 
     /**
-     * Finds the sprite of the visual a unit type names ({@link UnitProperties#VISUAL}), for a unit that does not exist yet such as the ghost of
-     * a building.
+     * Finds the sprite of the visual a unit type names ({@link UnitProperties#VISUAL}).
      *
      * @param type the unit type
      * @return the sprite, or {@code null} for a type without visual or a visual without a sheet

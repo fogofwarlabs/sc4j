@@ -11,10 +11,11 @@ import java.util.Set;
 
 /**
  * Draws into pictures in memory without a GPU: the {@link GraphicsDevice} of the headless platform. The window target is a picture of a fixed
- * size ({@link #getWindowImage()}); textures are pictures ({@link TextureFormat#RGBA8}, {@link TextureFormat#RG8} and {@link TextureFormat#R8});
- * canvases are {@link ImageCanvas}es. Render passes clear and copy pictures but run no shader: their draws, texture arrays, texture buffers and
- * vertex buffers keep only their sizes, and its shader programs of {@link ShaderLanguage#GLSL_330} sources are not compiled. It has no shared
- * context and its timestamps are always {@code 0}.
+ * size ({@link #getWindowImage()}), textures are pictures ({@link TextureFormat#RGBA8}, {@link TextureFormat#RG8} and {@link TextureFormat#R8})
+ * and canvases are {@link ImageCanvas}es.
+ * <p>
+ * Render passes clear and copy pictures but run no shader. Texture arrays, texture buffers and vertex buffers keep only their sizes, and shader
+ * programs of {@link ShaderLanguage#GLSL_330} sources are not compiled. The device has no shared context and its timestamps read {@code 0}.
  */
 public final class ImageGraphicsDevice implements GraphicsDevice {
     private static final @NotNull String DESCRIPTION = "SC4J software device";

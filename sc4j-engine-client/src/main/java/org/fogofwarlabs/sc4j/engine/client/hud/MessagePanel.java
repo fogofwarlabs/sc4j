@@ -9,10 +9,8 @@ import org.jetbrains.annotations.NotNull;
 
 /**
  * Shows the message lines and the typed line of a {@link Console} under a status line in a HUD rectangle: the engine default
- * {@link MessageDisplay}. The status line stands at the top right of the rectangle in the theme's {@link HudStyles#STATUS_COLOR}; the console's
- * lines stand from the left edge one text row lower in the theme's {@link HudStyles#MESSAGE_COLOR}, each on its backing and fading as the
- * console's line times say ({@link Console#draw}). The panel takes no press, so the world under it stays pointable; its host opens the console
- * and hands it the typed keys.
+ * {@link MessageDisplay}. The status line stands at the top right in the theme's {@link HudStyles#STATUS_COLOR}, the console's lines one text row
+ * lower in the theme's {@link HudStyles#MESSAGE_COLOR}. The panel takes no press.
  */
 public final class MessagePanel extends Widget implements MessageDisplay {
     private final @NotNull Console console;

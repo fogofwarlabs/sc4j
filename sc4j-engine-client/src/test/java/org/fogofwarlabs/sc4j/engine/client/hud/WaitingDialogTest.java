@@ -29,10 +29,7 @@ import java.io.IOException;
 import java.util.List;
 
 /**
- * Tests the network waiting dialog of the engine game screen: a local session has none; a network session shows it at the world's centre
- * only while its barrier has overdue participants. A row counts down to the time a person may drop its participant, then to its drop. The drop
- * button is disabled until a person may drop a participant; then its press requests the drop at the transport and counts as a button press. A
- * minimap drag released over the dialog ends, and opening the dialog cancels the press the HUD holds.
+ * Tests the network waiting dialog of the engine game screen: when it shows, its countdowns, its drop button and the presses it ends.
  */
 final class WaitingDialogTest {
     private static final int WIDTH = 800;
@@ -108,8 +105,8 @@ final class WaitingDialogTest {
         }
 
         /**
-         * Called when the layer drops the press of the area without a release: a new press of the HUD, the area hidden or leaving the HUD, the HUD
-         * closing, a modal layer opening over the game screen. The area no longer holds the press, and nothing activates.
+         * Called when the layer drops the press of the area without a release, for example when the area is hidden or the HUD closes. Nothing
+         * activates.
          *
          * @param area the area whose press ended
          */
