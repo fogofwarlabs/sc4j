@@ -105,8 +105,7 @@ public final class DemoGameScreen implements AutoCloseable {
         }
 
         /**
-         * Called when the player's input (a click, a selection box, a selection panel cell, a key) changed the selection and units are
-         * selected; a selection the game changes (a unit that died) is not reported.
+         * Called when the player's input changed the selection and units are selected. Selection changes by the game are not reported.
          * <p>
          * Plays the selection sound of the first unit: a building's knock (a structure that holds no resources) or a unit's notes.
          *
@@ -122,7 +121,7 @@ public final class DemoGameScreen implements AutoCloseable {
         }
 
         /**
-         * Called when the player tries to run an action that is refused now, by a button or a hotkey.
+         * Called when an action the player runs by a button or a hotkey is refused.
          * <p>
          * Plays the refusal sound and shows the message.
          *
@@ -136,8 +135,8 @@ public final class DemoGameScreen implements AutoCloseable {
         }
 
         /**
-         * Called when the front entry of a producer of the local player starts waiting ({@link ProductionView#getWaitingVerdict}); the screen
-         * calls it once per producer and wait, for at most one producer per update.
+         * Called when the front entry of a producer of the local player starts waiting ({@link ProductionView#getWaitingVerdict}), once per
+         * producer and wait and for at most one producer per update.
          * <p>
          * Plays the refusal sound and shows the message.
          *
