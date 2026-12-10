@@ -155,12 +155,12 @@ public final class ModReleaseDialogs {
         cancel.requestFocus();
         shown.runWork(this.texts.get("mods.install.finding"), cancelled,
                       progress -> ModRelease.findAll(client, source.getRepository(), entry.getJarName()), releases -> {
-            this.shell.closeDialog(shown);
-            this.openConfirmation(this.texts.get("mods.version.title"),
-                                  release -> this.texts.format("mods.version.confirm", name, release.getRepository(), release.getTag()),
-                                  this.texts.get("mods.install.start"), releases, source.getRelease(), entry);
-        }, this::describe, () -> {
-        });
+                    this.shell.closeDialog(shown);
+                    this.openConfirmation(this.texts.get("mods.version.title"),
+                                          release -> this.texts.format("mods.version.confirm", name, release.getRepository(), release.getTag()),
+                                          this.texts.get("mods.install.start"), releases, source.getRelease(), entry);
+                }, this::describe, () -> {
+                });
     }
 
     /**

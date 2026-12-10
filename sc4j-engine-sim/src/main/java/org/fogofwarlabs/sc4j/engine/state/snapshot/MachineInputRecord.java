@@ -484,7 +484,7 @@ public final class MachineInputRecord {
         this.data         = ensureCapacity(this.data, this.dataLength + frameLength, this.dataLength);
 
         this.frameOffsets[this.frameCount] = this.dataLength;
-        this.dataLength                    = encode(this.data, this.dataLength, values, length, this.lastValues, this.lastLength);
+                                             this.dataLength = encode(this.data, this.dataLength, values, length, this.lastValues, this.lastLength);
         this.frameCount++;
 
         this.lastValues = ensureCapacity(this.lastValues, length, 0);

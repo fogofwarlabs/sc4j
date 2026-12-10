@@ -119,7 +119,7 @@ public final class StandardEconomySystem implements EconomySystem, UnitLifecycle
 
             factionKinds[kind] = scoped != null && scoped;
             offsets[kind]      = slotCount;
-            slotCount += factionKinds[kind] ? factionCount : 1;
+                                 slotCount += factionKinds[kind] ? factionCount : 1;
         }
 
         this.resourceKinds = content.getTypes(ResourceKind.KIND);

@@ -57,7 +57,7 @@ public final class NetworkCoordinate {
             int component = (int) reader.readUnsigned32();
 
             // No Math.abs: the absolute value of the smallest int is negative and would pass.
-            valid &= component >= -MAXIMUM_MILLIS && component <= MAXIMUM_MILLIS;
+                               valid &= component >= -MAXIMUM_MILLIS && component <= MAXIMUM_MILLIS;
             components[axis] = component;
         }
 

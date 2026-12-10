@@ -45,7 +45,7 @@ public final class VertexLayout {
             }
 
             offsets[index] = stride;
-            stride += components;
+                             stride += components;
         }
 
         return new VertexLayout(componentCounts.clone(), offsets, stride);

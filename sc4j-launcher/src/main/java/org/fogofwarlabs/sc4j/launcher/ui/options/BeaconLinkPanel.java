@@ -124,7 +124,7 @@ final class BeaconLinkPanel {
         apply.setOnAction(event -> this.apply());
         this.advancedToggle.setOnAction(event -> this.toggleAdvanced());
 
-        portRow  = LayoutUtils.createRow(Spacing.M, LabelUtils.createLabel(texts.get("beaconlink.port"), "field-label"), this.port, apply);
+        portRow = LayoutUtils.createRow(Spacing.M, LabelUtils.createLabel(texts.get("beaconlink.port"), "field-label"), this.port, apply);
         portRow.setAlignment(Pos.CENTER_LEFT);
         settings = LayoutUtils.createColumn(Spacing.S, this.helping, help, this.mapping, portRow);
         status   = LayoutUtils.createColumn(Spacing.XS, this.state, this.reachability, this.addresses, this.peers);

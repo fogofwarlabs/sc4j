@@ -175,7 +175,7 @@ public final class WindowsTextInputMethod implements TextInputMethod {
                                                            FunctionDescriptor.of(ValueLayout.JAVA_LONG, ValueLayout.ADDRESS, ValueLayout.JAVA_INT,
                                                                                  ValueLayout.JAVA_LONG));
 
-        this.window  = MemorySegment.ofAddress(GLFWNativeWin32.glfwGetWin32Window(window.getHandle()));
+        this.window = MemorySegment.ofAddress(GLFWNativeWin32.glfwGetWin32Window(window.getHandle()));
         // Detaches the window's own context and keeps it.
         this.context = (MemorySegment) this.associateContext.invokeExact(this.window, MemorySegment.NULL);
 

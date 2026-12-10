@@ -89,7 +89,7 @@ final class TurnFragments {
 
         bytes.get(part);
         reassembly.fragments[fragment] = part;
-        reassembly.length += part.length;
+                                         reassembly.length += part.length;
         reassembly.missing--;
 
         if (reassembly.missing > 0) {

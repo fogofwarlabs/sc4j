@@ -207,13 +207,16 @@ final class TopicSwarmsTest {
         };
         PeerRouting routing = new PeerRouting(configuration, encoder, PeerId.solveProof(own.getPublicKey(), PROOF_DIFFICULTY),
                                               new CoordinateEstimator(this.random.split()), () -> true, sink, this.random.split(), "test",
-                                              reason -> {});
+                                              reason -> {
+                                              });
 
         this.addressTokens = new AddressTokens(secret);
         this.graylist      = new Graylist(configuration.getRateLimiterCapacity(), configuration.getPenaltyLimit(),
                                           configuration.getPenaltyMemoryMillis(), configuration.getGraylistMillis());
         this.topics        = new TopicSwarms(configuration, encoder, this.clock, routing, this.addressTokens, this.graylist, sink,
-                                             this.random.split(), reason -> {}, signOut -> {});
+                                             this.random.split(), reason -> {
+        }, signOut -> {
+        });
 
         this.nextHost = 0;
     }

@@ -5,7 +5,10 @@ import org.fogofwarlabs.sc4j.engine.game.MapReference;
 import org.fogofwarlabs.sc4j.engine.map.storage.MapFolders;
 import org.fogofwarlabs.sc4j.net.InMemoryDatagramNetwork;
 import org.fogofwarlabs.sc4j.net.test.ManualNetworkClock;
-import org.fogofwarlabs.sc4j.net.transfer.*;
+import org.fogofwarlabs.sc4j.net.transfer.TransferDownload;
+import org.fogofwarlabs.sc4j.net.transfer.TransferFailure;
+import org.fogofwarlabs.sc4j.net.transfer.TransferPayload;
+import org.fogofwarlabs.sc4j.net.transfer.TransferSource;
 import org.fogofwarlabs.sc4j.net.udp.LanNetwork;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -132,7 +135,7 @@ final class MapExchangeTest {
                 throw Exceptions.newIOException("The received bytes at {0} differ from the contents.", this.length);
             }
 
-            this.length       += data.remaining();
+            this.length += data.remaining();
             this.writtenBytes += data.remaining();
             data.position(data.limit());
         }

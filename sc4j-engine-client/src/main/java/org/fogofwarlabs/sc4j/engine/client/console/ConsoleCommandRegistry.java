@@ -2,13 +2,7 @@ package org.fogofwarlabs.sc4j.engine.client.console;
 
 import org.jetbrains.annotations.NotNull;
 
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Collection;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
+import java.util.*;
 
 /**
  * Holds the client's slash commands, typed in a console or chat line: every line that starts with {@code /} is a command line, not chat. The

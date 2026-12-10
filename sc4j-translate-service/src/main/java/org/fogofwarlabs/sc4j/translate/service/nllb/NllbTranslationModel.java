@@ -163,7 +163,7 @@ public final class NllbTranslationModel implements TranslationModel {
             int pieceCount = Math.min(pieces.length, MAXIMUM_SENTENCE_TOKENS - LANGUAGE_AND_END_TOKENS);
             String[] source = new String[pieceCount + LANGUAGE_AND_END_TOKENS];
 
-            source[0]              = sourceToken;
+            source[0] = sourceToken;
             System.arraycopy(pieces, 0, source, 1, pieceCount);
             source[pieceCount + 1] = END_TOKEN;
 

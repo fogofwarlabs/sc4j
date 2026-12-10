@@ -42,7 +42,7 @@ public final class DemoOrders {
     public DemoOrders(@NotNull ContentSchema schema, @NotNull String namespace) {
         this.orders = StandardOrders.find(schema, namespace);
 
-        this.tickRateCommand =new SetTickRateCommandType(TICK_RATE_COMMAND_ID);
+        this.tickRateCommand = new SetTickRateCommandType(TICK_RATE_COMMAND_ID);
         this.commands        = new StandardCommands.Builder().addCommand(this.tickRateCommand).build();
     }
 

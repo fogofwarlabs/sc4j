@@ -119,7 +119,7 @@ final class PendingRequest {
      * @param nextSendMillis the protocol clock time of the next resend or the timeout
      */
     void countResend(long nextSendMillis) {
-        this.resent         = true;
+        this.resent = true;
         this.sendsLeft--;
         this.nextSendMillis = nextSendMillis;
     }

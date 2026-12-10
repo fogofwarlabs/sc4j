@@ -1,11 +1,6 @@
 package org.fogofwarlabs.sc4j.translate.link;
 
-import org.fogofwarlabs.sc4j.translate.ProtectedSpan;
-import org.fogofwarlabs.sc4j.translate.Translation;
-import org.fogofwarlabs.sc4j.translate.TranslationContext;
-import org.fogofwarlabs.sc4j.translate.TranslationPriority;
-import org.fogofwarlabs.sc4j.translate.TranslationRequest;
-import org.fogofwarlabs.sc4j.translate.TranslationStatus;
+import org.fogofwarlabs.sc4j.translate.*;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
