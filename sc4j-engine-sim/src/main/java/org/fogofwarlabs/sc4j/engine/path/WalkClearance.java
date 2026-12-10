@@ -759,7 +759,8 @@ final class WalkClearance {
                 if (other != OUTSIDE && this.marks[other] != componentMark && this.isJoined(cell, other)) {
                     this.marks[other]  = componentMark;
                     this.queue[tail++] = other;
-                                         lowest = Math.min(lowest, other);
+
+                    lowest = Math.min(lowest, other);
                 }
             }
         }
