@@ -18,21 +18,16 @@ import java.io.IOException;
  * Two counters:
  * <ul>
  *     <li>{@link #getTick()} counts every tick, paused ticks included. Between ticks it is the number of the next tick, {@code 0} before the first;
- *     during a tick it is the number of the running tick. Sessions, timelines, replays and the state hash of a tick use it.</li>
+ *     during a tick it is the number of the running tick.</li>
  *     <li>{@link #getGameTime()} counts the ticks that advanced the game. Between ticks it is the number of advanced ticks; during an advancing tick
- *     it includes the running one, {@code 1} for the first. Game rules read it.</li>
+ *     it includes the running one, {@code 1} for the first.</li>
  * </ul>
  * The tick rate ({@link #getTickRate()}) is the duration of one tick at the game's current speed: the nominal one of the game's definition
  * ({@link org.fogofwarlabs.sc4j.engine.game.GameDefinition#getTickRate()}) until a command or a phase sets another, which takes effect at the next
- * tick. The engine runs a tick the same at any tick rate; a client paces the ticks by it
- * ({@link org.fogofwarlabs.sc4j.engine.session.SimulationPacer#setGameClock}) and a tick-stamped network session sizes its input delay by it.
+ * tick. Both counters, the paused flag and the tick rate are part of the state hash and the state snapshot.
  * <p>
- * Both counters, the paused flag and the tick rate are part of the state hash and the state snapshot, so every machine of a network game changes
- * the tick rate at the same tick and a restore brings back the tick rate of the restored tick.
- * <p>
- * A driver may hold one tick paused from outside the game ({@link #holdTick()}), for example a replay viewer's pause that keeps running
- * ticks: the held tick runs as a paused tick, the game's own paused flag stays as it is. The hold is runner state: it lasts until the end of
- * the tick and is neither hashed nor snapshotted.
+ * A driver may hold one tick paused from outside the game ({@link #holdTick()}): the held tick runs as a paused tick and the game's own paused flag
+ * stays as it is. The hold lasts until the end of the tick and is neither hashed nor snapshotted.
  */
 public final class GameClock implements StateHashContributor, SnapshotContributor {
     private int tick;
@@ -43,7 +38,7 @@ public final class GameClock implements StateHashContributor, SnapshotContributo
     private boolean held;
 
     /**
-     * Creates a {@link GameClock} instance before the first tick, not paused. The game creates its clock.
+     * Creates a {@link GameClock} instance before the first tick, not paused.
      *
      * @param tickRate the duration of one tick at the start, the nominal one of the game's definition
      */
@@ -118,9 +113,9 @@ public final class GameClock implements StateHashContributor, SnapshotContributo
     }
 
     /**
-     * Holds the next tick paused from outside the game: its inputs still hand over their commands, then only the phases that run while paused
-     * run, and the game time does not advance; the game's own paused flag is not changed. A driver calls it between ticks, before the tick
-     * runs (in its inputs' {@link org.fogofwarlabs.sc4j.engine.simulation.TickInputs#prepare}); the hold ends with the tick.
+     * Holds the next tick paused from outside the game: its inputs still hand over their commands, only the phases that run while paused run and
+     * the game time does not advance; the game's own paused flag is not changed. Called between ticks, before the tick runs (in
+     * {@link org.fogofwarlabs.sc4j.engine.simulation.TickInputs#prepare}); the hold ends with the tick.
      */
     public void holdTick() {
         this.held = true;

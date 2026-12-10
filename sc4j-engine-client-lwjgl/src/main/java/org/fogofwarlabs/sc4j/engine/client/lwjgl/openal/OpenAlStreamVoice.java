@@ -10,9 +10,8 @@ import java.util.Deque;
 import static org.lwjgl.openal.AL10.*;
 
 /**
- * Plays queued clips on an OpenAL source: each clip is uploaded into a buffer of the source's buffer queue, and the buffers OpenAL finished are
- * unqueued and deleted when the next clip is queued, when the pending clips are counted and when the voice stops. A pan places the source on a
- * unit circle in front of the listener, relative to it.
+ * Plays queued clips on an OpenAL source, one queued buffer per clip. Finished buffers are deleted when a clip is queued, the pending clips are
+ * counted or the voice stops. A pan places the source on a unit circle in front of the listener, relative to it.
  */
 final class OpenAlStreamVoice implements StreamVoice {
     private static final float CENTRE = 0.0f;
@@ -20,7 +19,7 @@ final class OpenAlStreamVoice implements StreamVoice {
     private static final float LISTENER_HEIGHT = 0.0f;
 
     /**
-     * Creates an {@link OpenAlStreamVoice} instance on a new source.
+     * Creates an {@link OpenAlStreamVoice} instance on a generated OpenAL source.
      *
      * @param device the device, whose context is current
      * @return the created {@link OpenAlStreamVoice} instance

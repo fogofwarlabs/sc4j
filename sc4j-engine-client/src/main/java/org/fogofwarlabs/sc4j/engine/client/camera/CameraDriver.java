@@ -5,11 +5,9 @@ import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Moves the {@link Camera} of a game screen by the player's input: the camera part of the screen, which hands it the key events of its input
- * route, updates it at every interface tick ({@link #updateTick}, for a camera that moves a fixed step per tick) and at every frame
- * ({@link #update}, for a camera that moves by the elapsed time) with the pointer's position, asks it the edge the pointer scrolls toward (for the
- * scroll cursors) and registers its slash commands. The engine default is the {@link StandardCameraDriver} (scroll keys and screen edges at a
- * {@link ScrollRate}); a game whose camera moves by rules of its own supplies its own driver over the screen's camera.
+ * Moves the {@link Camera} of a game screen by the player's input. The screen passes it its key events, updates it at every interface tick
+ * ({@link #updateTick}) and every frame ({@link #update}) and reads the scroll edge for the scroll cursors. {@link StandardCameraDriver} is the
+ * engine default.
  */
 public interface CameraDriver {
     /**
@@ -29,7 +27,7 @@ public interface CameraDriver {
 
 
     /**
-     * Takes a key event of the screen's input route, for example a scroll key held or released.
+     * Handles a key event of the screen's input route.
      *
      * @param event the event
      * @return {@code true} if the driver used the event, {@code false} otherwise
@@ -37,8 +35,8 @@ public interface CameraDriver {
     boolean handleKey(@NotNull InputEvent event);
 
     /**
-     * Moves the camera for one interface tick, for a camera that moves a fixed step per tick: the screen calls it once for each interface tick
-     * due before the frame's update ({@link #update}). By default it moves nothing.
+     * Moves the camera for one interface tick. The screen calls it once for each due interface tick before {@link #update}. The default moves
+     * nothing.
      *
      * @param pointerX the logical column of the pointer, negative without pointer
      * @param pointerY the logical row of the pointer
@@ -48,9 +46,9 @@ public interface CameraDriver {
     }
 
     /**
-     * Moves the camera for the time since the last frame, for example while scroll keys are held or the pointer rests at a screen edge.
+     * Moves the camera for the time since the last frame.
      *
-     * @param milliseconds the time since the last frame
+     * @param milliseconds the time since the last frame in milliseconds
      * @param pointerX     the logical column of the pointer, negative without pointer
      * @param pointerY     the logical row of the pointer
      * @param dragging     whether a drag runs, which pauses the edge scroll

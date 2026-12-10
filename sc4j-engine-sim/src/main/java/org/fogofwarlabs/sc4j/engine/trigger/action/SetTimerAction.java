@@ -7,8 +7,8 @@ import org.fogofwarlabs.sc4j.engine.trigger.TriggerTimers;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Sets a timer of the trigger system to a time in the time unit of the timers ({@link TriggerTimers#set}), through the timers of the context
- * ({@link TriggerContext#requireTimers}). It does nothing for a timer the trigger system does not have, and always finishes.
+ * Sets a timer to a time in the time unit of the timers ({@link TriggerContext#requireTimers}, {@link TriggerTimers#set}). It does nothing for
+ * a timer the trigger system does not have, and always finishes.
  */
 public final class SetTimerAction implements TriggerAction {
     private final int timer;

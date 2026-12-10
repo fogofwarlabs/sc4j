@@ -6,9 +6,8 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Names content for the player: the shown name of a unit type, a resource or capacity kind, a tech or an upgrade, in the player's language. The
- * HUD shows these names in its texts and fills them into the engine texts that name content (for example a refusal's missing resource). A game
- * also names the refusals of its own placement rules ({@link #findSiteRefusalText}).
+ * Names content in the player's language: unit types, resource and capacity kinds, techs, upgrades and the refusals of the game's own placement
+ * rules.
  */
 @FunctionalInterface
 public interface ContentNames {
@@ -21,11 +20,11 @@ public interface ContentNames {
     @NotNull String getName(@NotNull ContentType type);
 
     /**
-     * Finds the shown text of a site the game's placement rules refuse, in the player's language, for example the text of a refusal the game
-     * defines ({@link PlacementVerdict#ofRefusal}) by its name ({@link PlacementVerdict#getName()}). The default has none.
+     * Finds the shown text of a placement refusal, such as one the game defines ({@link PlacementVerdict#ofRefusal}). The default returns
+     * {@code null}.
      *
      * @param refusal the verdict of the placement rules for the site
-     * @return the short line without a final period, or {@code null} for the HUD's own text of a site that does not take the building
+     * @return the short line without a final period, or {@code null} to use the HUD's own text
      */
     default @Nullable String findSiteRefusalText(@NotNull PlacementVerdict refusal) {
         return null;

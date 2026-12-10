@@ -15,13 +15,12 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Plays a replay back headless ({@value #NAME}) and checks that it reproduces its game: the replay of the run's {@code --replay}, read by its
- * format ({@link org.fogofwarlabs.sc4j.engine.file.GameFileFormat#readPlayback}), with the forward-only player the replay creates
- * ({@link GamePlayback#createPlayer} with {@link ReplayPlayer#FORWARD_ONLY}) on a game the mod creates from the replay's setup
- * ({@link ModPlaybackGames#createGame}), to the replay's end, with the shared state hash after every tick
- * ({@link Simulation#computeSharedTickHash()}), and closes the player at the end ({@link ReplayPlayer#close()}). It fails when a state hash
- * checkpoint of the recording differs. A mod with games or with playback games only ({@link ModRegistration#registerPlaybackGames}) has it.
- * Its arguments:
+ * Plays a replay back headless ({@value #NAME}) and checks that it reproduces its game. The task reads the replay of the run's
+ * {@code --replay} by its format ({@link org.fogofwarlabs.sc4j.engine.file.GameFileFormat#readPlayback}) and plays it to its end with the
+ * forward-only player the replay creates ({@link GamePlayback#createPlayer} with {@link ReplayPlayer#FORWARD_ONLY}) on a game the mod creates
+ * from the replay's setup ({@link ModPlaybackGames#createGame}), keeping the shared state hash after every tick
+ * ({@link Simulation#computeSharedTickHash()}). It fails when a state hash checkpoint of the recording differs. A mod with games or with
+ * playback games only ({@link ModRegistration#registerPlaybackGames}) has it. Its arguments:
  * {@snippet lang = "text":
  * --tick-hashes <file>   writes the shared state hash after every tick, one hexadecimal number per line
  * --outcome <file>       writes the ticks and every player's outcome
@@ -44,8 +43,7 @@ public final class PlayReplayTask implements HeadlessTask {
 
     private static final @NotNull Set<@NotNull String> VALUE_OPTIONS = Set.of(TICK_HASHES_OPTION, OUTCOME_OPTION);
 
-    private static @NotNull ReplayPlayer createPlayer(@NotNull ModPlaybackGames games, @NotNull GamePlayback replay, @NotNull Path file) throws ModException,
-                                                                                                                                                IOException {
+    private static @NotNull ReplayPlayer createPlayer(@NotNull ModPlaybackGames games, @NotNull GamePlayback replay, @NotNull Path file) throws ModException, IOException {
         try {
             return replay.createPlayer(games, ReplayPlayer.FORWARD_ONLY);
         } catch (IllegalArgumentException exception) {
@@ -68,6 +66,7 @@ public final class PlayReplayTask implements HeadlessTask {
         return NAME;
     }
 
+
     /**
      * Runs the task until it is done.
      * <p>
@@ -75,7 +74,7 @@ public final class PlayReplayTask implements HeadlessTask {
      *
      * @param run     the mod's run: context, identity, game definition, games, resources, formats and services
      * @param request what the run is asked to start: the replay to play
-     * @throws ModException if the task refuses its arguments, the request names no replay or one of a format that plays no games back, the mod registered neither games nor playback games or has no map of the replay, the replay cannot be read or does not reproduce its game, or a file cannot be written
+     * @throws ModException if the task refuses its arguments or the request, the mod has no playback games or no map of the replay, the replay cannot be read or does not reproduce its game, or a file cannot be written
      */
     @Override
     public void run(@NotNull ModRun run, @NotNull LaunchRequest request) throws ModException {

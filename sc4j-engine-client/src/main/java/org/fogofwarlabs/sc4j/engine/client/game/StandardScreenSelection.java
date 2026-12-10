@@ -15,11 +15,10 @@ import org.jetbrains.annotations.NotNull;
 import java.util.function.Predicate;
 
 /**
- * Keeps the local player's selection of a game screen, the engine default {@link ScreenSelection}: the {@link OrderedSelection} the client's own
- * input changes, the {@link WorldPicker} that finds units and targets under the pointer through the camera, and the {@link SelectionBox} that
- * selects by press or drag. The selection holds any number of units until the game sets a capacity ({@link GameScreen#setSelectionCapacity},
- * {@link OrderedSelection#setCapacity}). At every update it drops selected units that left the game (dying or removed, {@link Unit#isInGame()})
- * or the map, or that the local player no longer sees ({@link #update}).
+ * Keeps the local player's selection of a game screen, the engine default {@link ScreenSelection}.
+ * <p>
+ * It uses an {@link OrderedSelection} without capacity limit, a {@link WorldPicker} and a {@link SelectionBox}. Each update drops selected units
+ * that left the game or the map or that the local player does not see.
  */
 public final class StandardScreenSelection implements ScreenSelection {
     private final @NotNull GameView view;
@@ -35,7 +34,7 @@ public final class StandardScreenSelection implements ScreenSelection {
      *
      * @param view    the game view
      * @param camera  the camera of the world view
-     * @param capture the pointer capture of the client's layer stack, which holds the selection box's drag
+     * @param capture the pointer capture that holds the selection box's drag
      */
     public StandardScreenSelection(@NotNull GameView view, @NotNull Camera camera, @NotNull PointerCapture capture) {
         this.view = view;
@@ -64,7 +63,7 @@ public final class StandardScreenSelection implements ScreenSelection {
     }
 
     /**
-     * @return the selection box, the selection drag, which pauses the edge scroll while it runs
+     * @return the selection box, which pauses the edge scroll while it runs
      */
     @Override
     public @NotNull SelectionBox getDrag() {
@@ -73,10 +72,10 @@ public final class StandardScreenSelection implements ScreenSelection {
 
 
     /**
-     * Takes an input event of the screen's input route: the selection box's press, drag and release.
+     * Handles an input event of the screen's input route.
      *
      * @param event the event
-     * @return {@code true} if the selection box used the event, {@code false} otherwise
+     * @return {@code true} if the selection used the event, {@code false} otherwise
      */
     @Override
     public boolean handleInput(@NotNull InputEvent event) {
@@ -84,7 +83,7 @@ public final class StandardScreenSelection implements ScreenSelection {
     }
 
     /**
-     * Ends the selection box's running press or drag without selecting, for example when an issued action took the press.
+     * Ends the running selection press or drag without selecting.
      */
     @Override
     public void cancelDrag() {
@@ -92,7 +91,9 @@ public final class StandardScreenSelection implements ScreenSelection {
     }
 
     /**
-     * Drops the selected units that left the game or the map, or that the local player no longer sees.
+     * Updates the selection at a frame.
+     * <p>
+     * Drops the selected units that left the game or the map or that the local player does not see.
      */
     @Override
     public void update() {

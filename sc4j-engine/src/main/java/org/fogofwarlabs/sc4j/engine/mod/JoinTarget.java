@@ -113,6 +113,7 @@ public final class JoinTarget {
         return this.beaconLinkRoom;
     }
 
+
     /**
      * @return the text form ({@link #parse})
      */

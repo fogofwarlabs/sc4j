@@ -5,7 +5,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
- * Tests the engine loading service: task order, progress, titles and cancellation.
+ * Tests that {@link LoadingService} runs tasks in order and reports their progress, titles and cancellation.
  */
 final class LoadingServiceTest {
     private static final long BUDGET = 1_000_000_000L;
@@ -30,7 +30,7 @@ final class LoadingServiceTest {
         }
 
         /**
-         * @return the text shown on the loading screen, for example {@code "Loading graphics"}
+         * @return the text shown on the loading screen
          */
         @Override
         public @NotNull String getTitle() {
@@ -46,9 +46,9 @@ final class LoadingServiceTest {
         }
 
         /**
-         * Does up to about {@code budgetNanoseconds} of work on the render thread (with the graphics context current).
+         * Does up to about {@code budgetNanoseconds} of work on the render thread with the graphics context current.
          *
-         * @param budgetNanoseconds the time after which the call returns
+         * @param budgetNanoseconds the time budget in nanoseconds
          * @return the progress from {@code 0} to {@code 1}
          */
         @Override

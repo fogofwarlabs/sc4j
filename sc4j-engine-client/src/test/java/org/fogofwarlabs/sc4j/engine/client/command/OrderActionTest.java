@@ -29,8 +29,8 @@ import java.util.List;
 import java.util.function.Function;
 
 /**
- * Tests the engine order action: one order command per selected unit, to the pointed target or the unit's own position, executed by the game as
- * the player's orders, the point order type of an action on a position without a unit, and the check of an order by a preview of its command.
+ * Checks that {@link OrderAction} submits one order command per selected unit at the target or the unit's own position, uses the point order type
+ * on a position without a unit and checks an order by a preview of its command.
  */
 final class OrderActionTest {
     private static final int COMMAND_ID = 3;
@@ -40,8 +40,12 @@ final class OrderActionTest {
     private static final int START_X = 20;
     private static final int START_Y = 24;
 
+    private static final int POOL_CAPACITY = 4;
+    private static final int TOP_SPEED = 512;
+    private static final int HIT_POINTS = 10;
+
     /**
-     * Executes every submitted order command at once.
+     * Executes every submitted command at once and counts the commands.
      */
     private static final class ExecutingSink implements CommandSink {
         private final @NotNull Game game;
@@ -195,8 +199,8 @@ final class OrderActionTest {
 
     private @NotNull Game createGame(@NotNull Function<@NotNull Game, @NotNull OrderValidator> validators) {
         GameDefinition.Builder builder = new GameDefinition.Builder()
-                .setPoolCapacity(Unit.KIND, 4)
-                .setPoolCapacity(StandardOrderSystem.QUEUED_ORDERS, 4)
+                .setPoolCapacity(Unit.KIND, POOL_CAPACITY)
+                .setPoolCapacity(StandardOrderSystem.QUEUED_ORDERS, POOL_CAPACITY)
                 .useSystem(MovementSystem.KEY, context -> new StandardMovementSystem(SkirmishScenario.MOTION_MODEL))
                 .useSystem(ProductionSystem.KEY, context -> new StandardProductionSystem.Builder(SkirmishScenario.QUEUE_CAPACITY).build())
                 .useSystem(OrderSystem.KEY,
@@ -205,9 +209,10 @@ final class OrderActionTest {
         builder.getContent().register(this.move);
         builder.getContent().register(this.attack);
         builder.getContent().register(this.attackMove);
-        builder.getContent().register(this.walker, new TypeDefinition.Builder<>(MotionProfile.KIND).set(MotionProperties.TOP_SPEED, 512).build());
+        builder.getContent().register(this.walker, new TypeDefinition.Builder<>(MotionProfile.KIND).set(MotionProperties.TOP_SPEED, TOP_SPEED)
+                                                                                                   .build());
         builder.getContent().register(this.soldier, new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.MOTION_PROFILE, this.walker)
-                                                                                               .set(UnitProperties.HIT_POINTS, 10)
+                                                                                               .set(UnitProperties.HIT_POINTS, HIT_POINTS)
                                                                                                .build());
 
         GameSetup setup = new GameSetup.Builder(new MapReference("empty", new byte[0]))

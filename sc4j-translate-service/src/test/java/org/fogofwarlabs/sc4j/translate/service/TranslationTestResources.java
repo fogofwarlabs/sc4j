@@ -28,7 +28,6 @@ public final class TranslationTestResources {
      * The token ids and decoded texts of the NLLB SentencePiece model for a set of texts, written by the reference implementation.
      */
     public static final @NotNull String SENTENCEPIECE_FIXTURE = "sentencepiece-nllb.json";
-
     /**
      * The three most probable labels and their probabilities of the lid218e fastText model for a set of texts, written by the reference
      * implementation.
@@ -87,6 +86,7 @@ public final class TranslationTestResources {
 
         return folder;
     }
+
 
     private TranslationTestResources() {
     }

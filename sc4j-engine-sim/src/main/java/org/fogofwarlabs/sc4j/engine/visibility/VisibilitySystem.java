@@ -8,21 +8,12 @@ import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Decides what each player sees: sight of units over the map, explored and visible areas, cloaking and detection. Combat, orders, computer players
- * and the client ask it whether a player sees a point or a unit.
+ * Decides what each player sees: sight of units, explored and visible areas, cloaking and detection. Positions and ranges are world units.
  * <p>
- * Positions and ranges are world units.
+ * Sight changes when {@link #updateSight} or the system's phase runs. The queries read the state of the last update, change nothing, draw no
+ * random value and allocate nothing. Players are visited in ascending slot order. The default is {@link OmniscientVisibility}.
  * <p>
- * Determinism contract: sight is updated at the points of the tick the mod's phases call {@link #updateSight} (for example after a unit moved, or
- * every n-th tick for the whole map); the queries read the state of the last update, change nothing, draw no random value and allocate nothing.
- * Players are visited in ascending slot order.
- * <p>
- * The system is a tick phase the mod lists where sight is updated; a game without visibility system gets {@link OmniscientVisibility}, under
- * which every player sees everything.
- * <p>
- * The interface does not force a tick phase: the standard implementation is also a {@link TickPhase} that the mod lists by the system's key
- * (the default), and a game that runs this step inside its own sequence of another system implements the interface alone and calls its own
- * implementation where its sequence needs it.
+ * The interface does not require a tick phase; {@link StandardVisibilitySystem} is also a {@link TickPhase}.
  */
 public interface VisibilitySystem extends GameSystem {
     /**

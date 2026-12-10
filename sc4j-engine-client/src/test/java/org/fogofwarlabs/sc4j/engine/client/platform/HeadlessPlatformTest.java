@@ -21,8 +21,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Tests the headless platform: a window that runs frames without a screen, takes posted input and draws through its software device, silent
- * audio on the given clock, the decoders and no extras.
+ * Tests that the headless platform runs frames without a screen, takes posted input, draws through its software device and has silent audio,
+ * the WAVE decoder, no video and no extras.
  */
 final class HeadlessPlatformTest {
     private static final @NotNull String TITLE = "headless test";
@@ -52,7 +52,7 @@ final class HeadlessPlatformTest {
         /**
          * Runs one frame: input, simulation, drawing and presenting.
          *
-         * @return what the frame did
+         * @return the outcome of the frame
          */
         @Override
         public @NotNull FrameResult runFrame() {
@@ -63,9 +63,9 @@ final class HeadlessPlatformTest {
         }
 
         /**
-         * Returns the frame rate limit of the frame just run. It is read after {@link #runFrame} returned a presented frame.
+         * Returns the frame rate limit of the frame just run; the host reads it after a presented frame.
          *
-         * @return the frames per second the host paces to, or {@code 0} to present without waiting (for example while vertical sync paces the frames)
+         * @return the frames per second the host paces to, or {@code 0} to present without waiting
          */
         @Override
         public int getFrameRateLimit() {

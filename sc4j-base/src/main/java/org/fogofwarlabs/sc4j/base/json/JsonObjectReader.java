@@ -11,8 +11,7 @@ import java.util.*;
 /**
  * Reads the typed fields of one parsed JSON object (the values {@link JsonReader} produces): engine data files, maps, settings and the file
  * stores of the programs. Every field failure is a {@link JsonFieldException} that names the field path, such as {@code units.json.hitPoints}
- * or {@code settings[1].label}, and what is wrong, so a broken file tells where it is broken; a reader that collects every problem of a
- * file catches it per field.
+ * or {@code settings[1].label}, and what is wrong.
  * <p>
  * The location of an object is the path of its fields: a file name for a file root, an empty string for a root without a name. A field path
  * joins it and the field name with a dot, an array element path appends {@code [index]}. A field whose value is {@code null} counts as

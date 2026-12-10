@@ -17,21 +17,20 @@ import java.util.Set;
 import java.util.function.Consumer;
 
 /**
- * Shows the About dialog over the launcher: the SC4J logo, the launcher and engine API versions, the publisher, SC4J's licence and fonts, the
- * Beacon.Link privacy statement (what other players see, what this install keeps), then the legal notices the installed mods declare, each
- * mod's notices under its name. The text below the logo scrolls when the window is lower than the dialog.
+ * Shows the About dialog: the SC4J logo, the launcher and engine API versions, the publisher, the licence and fonts, the Beacon.Link privacy
+ * statement and the legal notices of the installed mods. The text below the logo scrolls when the window is lower than the dialog.
  */
 public final class AboutDialog {
     private static final @NotNull String PUBLISHER_NAME = "Fog of War Labs";
     private static final @NotNull String PUBLISHER_WEBSITE = "https://github.com/fogofwarlabs";
 
     /**
-     * Creates the notices of the mods in the display language (with its fallbacks), each mod's under its name; a mod without notices is left
-     * out, and a mod id is shown once.
+     * Creates a column of the mods' notices in the display language, each mod's notices under its name. Mods without notices are left out,
+     * and each mod id is shown once.
      *
      * @param texts the launcher texts of the display language
      * @param mods  the manifests of the installed mods, in listed order
-     * @return the created column, empty when no mod declares notices
+     * @return the created column, empty if no mod declares notices
      */
     private static @NotNull VBox createModNotices(@NotNull LauncherTexts texts, @NotNull List<@NotNull ModManifest> mods) {
         VBox column = LayoutUtils.createColumn(Spacing.M);
@@ -61,7 +60,7 @@ public final class AboutDialog {
     /**
      * Creates a {@link AboutDialog} instance.
      *
-     * @param shell       shows the dialog
+     * @param shell       the shell that shows the dialog
      * @param texts       the launcher texts of the display language
      * @param version     the launcher version
      * @param imageScale  the screen pixels per logical unit the logos are decoded for

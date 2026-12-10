@@ -7,8 +7,7 @@ import org.fogofwarlabs.sc4j.engine.animation.AnimationStep;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Pauses the program for a fixed number of ticks: it goes on at the next position in the update {@code ticks} updates
- * later.
+ * Pauses the program for a fixed number of updates, then goes on at the next position.
  */
 public final class Wait extends AnimationInstruction {
     private final int ticks;

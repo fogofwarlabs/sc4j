@@ -12,8 +12,7 @@ import java.util.*;
  * (sender key, nonce) pair was not seen while it could still be inside the window. The cache is bounded in total and per source, the
  * receiver's own grouping of messages (for example the source address of a node's datagrams, or the sender of a client's signals): when the
  * source's share or the whole cache is full of entries that are still needed, new messages are refused ({@link ReplayCheck#SOURCE_FULL},
- * {@link ReplayCheck#FULL}) instead of forgetting an entry, so a replay can never pass. The share of a source keeps one source from filling
- * the cache for every other one.
+ * {@link ReplayCheck#FULL}) instead of forgetting an entry. The share of a source keeps one source from filling the cache.
  * <p>
  * An entry is kept for twice the window after it was accepted: its timestamp is at most one window ahead of the receiver's clock and leaves
  * the window one window later. Entries are kept in acceptance order, so expired entries are removed from the front.

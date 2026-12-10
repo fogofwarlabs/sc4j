@@ -4,9 +4,8 @@ import org.fogofwarlabs.sc4j.engine.simulation.TickRecorder;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Records one game for a replay file of the format that created it ({@link GameFileFormat#createRecording}): the recorder of the game's
- * simulation ({@link org.fogofwarlabs.sc4j.engine.simulation.Simulation#setRecorder}) that writes the file of what it recorded. A headless task,
- * a client and a server record a game of any format through it.
+ * Records one game into a replay file of the format that created it ({@link GameFileFormat#createRecording}). It is set as the recorder of
+ * the game's simulation ({@link org.fogofwarlabs.sc4j.engine.simulation.Simulation#setRecorder}).
  */
 public interface GameRecording extends TickRecorder {
     /**

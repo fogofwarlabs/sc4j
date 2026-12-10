@@ -9,7 +9,7 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Holds what a player's presence tells: the player, its display name (shown with the player's tag, {@code Name#abcd12}), the mod it runs
- * (id and version) and whether that is this run's session identity, so that the two can play together, its status and away text, the channel it
+ * (id and version) and whether that is this run's session identity (the two can play together), its status and away text, the channel it
  * chats in, the estimated round trip time to the player and the number of the player's live connections (devices) it was merged from.
  */
 public final class PlayerPresence {

@@ -22,7 +22,8 @@ final class FittedComboBoxTest {
     @BeforeAll
     static void startToolkit() {
         LauncherFxScenario.startToolkit();
-        // Closing the last window would otherwise end the toolkit of this test JVM.
+
+        // Keeps the toolkit running after the last window closes.
         Platform.setImplicitExit(false);
     }
 

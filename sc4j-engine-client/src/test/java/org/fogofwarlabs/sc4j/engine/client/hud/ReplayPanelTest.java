@@ -23,9 +23,7 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Tests the engine default replay panel over an engine replay player: it shows the game time reached and the replay's end time with the
- * speed, a press on its progress bar seeks to the pointed share of the replay, and its buttons pause and play the player, step the pacer's speed
- * down and up and follow the next player, whose name the last button shows.
+ * Tests the engine default replay panel over an engine replay player: its time line, its seeking progress bar and its buttons.
  */
 final class ReplayPanelTest {
     private static final int WIDTH = 400;

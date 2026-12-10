@@ -31,8 +31,8 @@ import java.util.concurrent.CancellationException;
  * against the preset's size and SHA-256 checksum, and only then takes the file's name, so a file of the folder is always complete; files
  * that are already there with their size are kept. A file that a preset folder next to this one holds with the same size and checksum,
  * under any name, such as a file that two presets share, is linked from there, or copied where links are not supported, instead of
- * downloaded, so that a shared file is downloaded once. The installation runs only when {@link #install} is called, on the caller's thread,
- * and stops when {@link #cancel()} is called or the thread is interrupted.
+ * downloaded. The installation runs only when {@link #install} is called, on the caller's thread, and stops when {@link #cancel()} is called
+ * or the thread is interrupted.
  */
 public final class PresetInstallation {
     private static final @NotNull String PARTIAL_SUFFIX = ".part";
@@ -117,6 +117,7 @@ public final class PresetInstallation {
 
         return total;
     }
+
 
     /**
      * Downloads the files of the preset that are missing. A file that fails its size or checksum check is deleted.

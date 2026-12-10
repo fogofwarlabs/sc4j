@@ -37,31 +37,29 @@ import java.util.List;
 import java.util.function.Function;
 
 /**
- * Builds buildings with workers on the buildable tiles of the game's map: the engine default {@link ConstructionSystem}. A mod registers it under
- * {@link ConstructionSystem#KEY} with the build orders of its workers, lists it as a tick phase and registers a {@link BuildBehavior} for each
- * build order ({@link Builder#setBuildOrder}, {@link Builder#addBuildOrder}); the system declares its unit columns ({@link #declareColumns}) and
- * places buildings by {@link StandardPlacementRules} over the terrain of the game's map ({@link Game#findMap()}), or by the game's own placement
- * rules ({@link Builder#setPlacementRulesFactory}).
+ * Builds buildings with workers: the engine default {@link ConstructionSystem}. A mod registers it under {@link ConstructionSystem#KEY} with the
+ * build orders of its workers, lists it as a tick phase and registers a {@link BuildBehavior} for each build order ({@link Builder#setBuildOrder},
+ * {@link Builder#addBuildOrder}). The system declares its unit columns ({@link #declareColumns}) and places buildings by
+ * {@link StandardPlacementRules} over the terrain of the game's map ({@link Game#findMap()}) or by the game's own rules
+ * ({@link Builder#setPlacementRulesFactory}).
  * {@snippet :
  * builder.useSystem(ConstructionSystem.KEY, context -> new StandardConstructionSystem.Builder().setBuildOrder(build).build())
  *        .addTickPhase(ConstructionSystem.KEY);
  *}
  * <p>
  * A worker may construct a type ({@link #checkConstruction(Unit, UnitType)}) when it has an owner and is complete, the type is a structure
- * ({@link UnitTag#STRUCTURE}), the game's requirement system allows {@link RequirementAction#BUILD_UNIT} for the owner with the worker as actor, and
- * the owner can pay the type's cost and has the capacity it uses; the checks and the payment are the game's {@link ProductionRules}. An ordered
- * worker ({@link #orderConstruction}) gets on the site the order the request asks for when it is a build order of the settings
- * ({@link Builder#setBuildOrder}, {@link Builder#addBuildOrder}), or without one the build order of the settings, its target carrying the type as
- * operand, and the type becomes its construction type; the order checks the site only when the settings say so
- * ({@link Builder#setSiteCheckedOnOrder}). The system carries out the build-order steps itself ({@link ConstructionSteps}): its behavior places
- * the building ({@link #placeBuilding}) when it reaches the site and the check still holds with the site's verdict of the placement rules.
- * The cost is spent then, and the building is spawned there and stands under construction ({@link UnitLifecycle#beginConstruction}) for its build
- * time with a share of its full hit points ({@link CombatSystem#getMaximumHitPoints}; {@link Builder#setConstructionStartPercent}, the full hit
- * points unless the mod sets a share) that grows each tick to the full hit points. When the time has passed it is completed
- * ({@link UnitLifecycle#complete}). Cancelling a construction ({@link #cancelConstruction}) refunds a share of the cost
- * ({@link Builder#setConstructionRefundPercent}, the whole cost unless the mod sets a share) and removes the building
- * ({@link RemovalCause#CANCELLED}). A complete unit that returns to construction ({@link UnitLifecycle#restartConstruction}), such as a unit that
- * morphs into a building, stands under construction for its type's build time with the hit points it has and is completed again.
+ * ({@link UnitTag#STRUCTURE}), the requirement system allows {@link RequirementAction#BUILD_UNIT} with the worker as actor, and the owner can pay
+ * the cost and has the capacity; the checks and the payment use the game's {@link ProductionRules}. {@link #orderConstruction} gives the worker
+ * the requested build order, or the default build order without one, with the site as target and the type as operand, and sets its
+ * construction type; it checks the site only with {@link Builder#setSiteCheckedOnOrder}.
+ * <p>
+ * The system carries out the build-order steps itself ({@link ConstructionSteps}). {@link #placeBuilding} checks the site, spends the cost and
+ * spawns the building under construction ({@link UnitLifecycle#beginConstruction}) with the start share of its hit points
+ * ({@link CombatSystem#getMaximumHitPoints}, {@link Builder#setConstructionStartPercent}). Each tick the hit points grow toward the full hit
+ * points; after the build time the building is completed ({@link UnitLifecycle#complete}). Cancelling ({@link #cancelConstruction}) refunds the
+ * refund share of the cost ({@link Builder#setConstructionRefundPercent}) and removes the building ({@link RemovalCause#CANCELLED}). A complete
+ * unit that returns to construction ({@link UnitLifecycle#restartConstruction}) stands under construction for its type's build time with the
+ * hit points it has and is completed again.
  * <p>
  * Determinism contract: the phase visits the units under construction in unit slot order; the system draws no random value and allocates nothing
  * after it is attached. Its state is in its unit columns, which the unit pool mixes into the state hash.
@@ -100,7 +98,7 @@ public final class StandardConstructionSystem implements ConstructionSystem, Con
     private static final int NONE = 0;
 
     /**
-     * Builds {@link StandardConstructionSystem} instances: the settings of the construction rules.
+     * Builds {@link StandardConstructionSystem} instances.
      */
     public static final class Builder {
         private @Nullable OrderType buildOrder;
@@ -113,9 +111,8 @@ public final class StandardConstructionSystem implements ConstructionSystem, Con
         private @NotNull Function<@NotNull Game, @NotNull PlacementRules> placementRulesFactory;
 
         /**
-         * Creates a {@link Builder} instance without build order, whose order leaves the site to the worker's arrival, with the neutral shares: a
-         * cancelled construction refunds the whole cost, and a building starts its construction with its full hit points; buildings stand by
-         * {@link StandardPlacementRules}.
+         * Creates a {@link Builder} instance without build order and without site check on order, with the whole cost refunded for a cancelled
+         * construction, the full hit points at the construction start and {@link StandardPlacementRules}.
          */
         public Builder() {
             this.buildOrder         = null;
@@ -129,8 +126,8 @@ public final class StandardConstructionSystem implements ConstructionSystem, Con
         }
 
         /**
-         * Sets the order a worker gets to construct a building when the construction asks for no order
-         * ({@link StandardConstructionSystem#orderConstruction}); a construction may ask for it too.
+         * Sets the order a worker gets when a construction asks for no order ({@link StandardConstructionSystem#orderConstruction}); a
+         * construction may also ask for it.
          *
          * @param buildOrder the order type, or {@code null} if a construction that asks for no order constructs nothing
          * @return this instance for chaining
@@ -142,11 +139,9 @@ public final class StandardConstructionSystem implements ConstructionSystem, Con
         }
 
         /**
-         * Adds an order a construction may ask for instead of the build order ({@link #setBuildOrder}), for workers that construct by more than
-         * one order: a construction that asks for it
-         * ({@link StandardConstructionSystem#orderConstruction(ActionRequest, Unit, UnitType, int, int, OrderType)}) gives the worker this order,
-         * and the mod registers a {@link BuildBehavior} for it as for the build order. A construction that asks for an order neither set nor added
-         * is refused.
+         * Adds another build order a construction may ask for
+         * ({@link StandardConstructionSystem#orderConstruction(ActionRequest, Unit, UnitType, int, int, OrderType)}); the mod registers a
+         * {@link BuildBehavior} for it. A construction that asks for an order neither set nor added is refused.
          *
          * @param buildOrder the order type
          * @return this instance for chaining
@@ -159,7 +154,7 @@ public final class StandardConstructionSystem implements ConstructionSystem, Con
 
         /**
          * Sets whether an order to construct checks the site ({@link StandardConstructionSystem#isSiteCheckedOnOrder()}): with {@code true} the
-         * order is refused at a site the building cannot stand on now; with {@code false} the site is checked only when the worker places the
+         * order is refused at a site the building cannot stand on; with {@code false} the site is checked only when the worker places the
          * building.
          *
          * @param siteCheckedOnOrder whether the order checks the site
@@ -198,9 +193,9 @@ public final class StandardConstructionSystem implements ConstructionSystem, Con
         }
 
         /**
-         * Sets how the system creates the rules of where buildings may stand when it is attached, in place of {@link StandardPlacementRules}: for
-         * example rules that refuse a site for a reason of the game's own ({@link PlacementVerdict#ofRefusal}) or attach a footprint to a site
-         * ({@link PlacementRules#findAttachedFootprint}). The checks of the system and its {@link #getPlacementRules()} use the created rules.
+         * Sets the factory of the placement rules the system creates when it is attached, in place of {@link StandardPlacementRules}, such as
+         * rules with refusals of the game's own ({@link PlacementVerdict#ofRefusal}) or attached footprints
+         * ({@link PlacementRules#findAttachedFootprint}). The system's checks and {@link #getPlacementRules()} use the created rules.
          *
          * @param placementRulesFactory creates the placement rules of the game, with every system of the game created
          * @return this instance for chaining
@@ -336,7 +331,7 @@ public final class StandardConstructionSystem implements ConstructionSystem, Con
     }
 
     /**
-     * Returns the ticks the construction of a building takes in all, so that its progress is the share of this time that has passed.
+     * Returns the total ticks of the construction of a building.
      * <p>
      * The time is the build time of the building's type, at least one tick.
      *
@@ -368,11 +363,11 @@ public final class StandardConstructionSystem implements ConstructionSystem, Con
     }
 
     /**
-     * Tells whether an order to construct checks the site ({@link #orderConstruction}). When it does, an order is refused whose site the check
-     * with the site refuses now ({@link #checkConstruction(Unit, UnitType, int, int)}); otherwise the order checks the worker and the type alone
-     * and the site is checked when the building is placed.
+     * Checks whether an order to construct checks the site ({@link #orderConstruction}). If so, the order applies
+     * {@link #checkConstruction(Unit, UnitType, int, int)}; otherwise it checks the worker and the type, and the site is checked when the building
+     * is placed.
      * <p>
-     * The settings say whether it does ({@link Builder#setSiteCheckedOnOrder}).
+     * Set by {@link Builder#setSiteCheckedOnOrder}.
      *
      * @return {@code true} if an order checks the site, {@code false} otherwise
      */
@@ -384,7 +379,7 @@ public final class StandardConstructionSystem implements ConstructionSystem, Con
     /**
      * Finds the steps of a worker's build order this system carries out.
      * <p>
-     * The standard system carries out every step itself.
+     * The system carries out every step itself.
      *
      * @return this system
      */
@@ -395,9 +390,8 @@ public final class StandardConstructionSystem implements ConstructionSystem, Con
 
 
     /**
-     * Declares the columns this system keeps per entity, such as its per-unit state; the game creates them in its pools after the columns of
-     * the game definition, in system registration order. Called once per game, after every system is created and before the pools exist; the
-     * default declares nothing.
+     * Declares the columns this system keeps per entity; the game creates them in its pools after the columns of the game definition, in system
+     * registration order. Called once per game, after every system is created and before the pools exist.
      * <p>
      * Declares the unit columns of this system: the remaining construction time of a building, and the construction type and constructed
      * building of a worker.
@@ -414,9 +408,8 @@ public final class StandardConstructionSystem implements ConstructionSystem, Con
     /**
      * Resolves what this system uses from the game. Called once, after every system exists.
      * <p>
-     * Binds the unit lifecycle, the production rules of the game ({@link ProductionRules}), the placement rules the builder's factory creates
-     * ({@link StandardPlacementRules} over the terrain of the game's map by default), the unit pool with this system's columns, the order system,
-     * which gives the build orders, and the combat system, which holds the hit points of a building under construction.
+     * Binds the unit lifecycle, the production rules of the game ({@link ProductionRules}), the placement rules from the builder's factory, the
+     * unit pool with this system's columns, the order system and the combat system.
      *
      * @param game the game
      * @throws IllegalArgumentException if the unit pool lacks a column of this system
@@ -444,8 +437,7 @@ public final class StandardConstructionSystem implements ConstructionSystem, Con
     }
 
     /**
-     * Checks whether a worker may construct a building type now, wherever its site will be, by the rules {@link #orderConstruction} applies. The
-     * owner of the worker is the player the check is for.
+     * Checks whether a worker may construct a building type for its owner, wherever its site is, by the rules {@link #orderConstruction} applies.
      * <p>
      * In this order: the worker has an owner and is complete, the type is a structure, the requirement, the cost, the capacity.
      *
@@ -485,10 +477,10 @@ public final class StandardConstructionSystem implements ConstructionSystem, Con
     }
 
     /**
-     * Checks whether a worker may construct a building type at a site now: {@link #checkConstruction(Unit, UnitType)}, then the site by the
-     * placement rules with the worker as the builder of the site, as the placement of the building checks it ({@link ConstructionSteps}).
+     * Checks whether a worker may construct a building type at a site: {@link #checkConstruction(Unit, UnitType)}, then the site by the placement
+     * rules with the worker as builder, as the placement of the building checks it ({@link ConstructionSteps}).
      * <p>
-     * The worker is the builder of the site's check, so it does not block its own site unless it is an obstacle.
+     * The worker does not block its own site unless it is an obstacle.
      *
      * @param worker the worker
      * @param type   the building type
@@ -532,19 +524,18 @@ public final class StandardConstructionSystem implements ConstructionSystem, Con
     }
 
     /**
-     * Orders a worker to construct a building at a site after checking it ({@link #checkConstruction(Unit, UnitType)}, with the site when the
-     * system checks it on order, {@link #isSiteCheckedOnOrder()}): the worker goes there and places the building; the cost is spent when the
-     * building is placed. The build order is issued with the request, its target carrying the building type as operand. A preview request
-     * ({@link ActionRequest#isPreview()}) is only checked and changes nothing.
+     * Orders a worker to construct a building at a site after checking it ({@link #checkConstruction(Unit, UnitType)}, with the site if
+     * {@link #isSiteCheckedOnOrder()}). The worker goes there and places the building; the cost is spent at the placement. The build order is
+     * issued with the request and the building type as target operand. A preview request ({@link ActionRequest#isPreview()}) is only checked and
+     * changes nothing.
      * <p>
-     * The build order is the order the request asks for, or without one the order the system chooses: a game whose commands build by different
-     * orders passes each command's order with its request, and the system gives the worker that order or refuses it.
+     * The build order is the order the request asks for or, without one, the order the system chooses. The system gives the worker that order
+     * or refuses it.
      * <p>
-     * The worker is given the requested order if it is a build order of the settings ({@link Builder#setBuildOrder},
-     * {@link Builder#addBuildOrder}), or without requested order the build order of the settings, on the site through the order system, which
-     * checks it ({@link OrderSystem#issue(ActionRequest, Unit, OrderType, OrderTarget, boolean)}), and the type becomes its construction type; a
-     * requested order that is no build order of the settings, or no order at all, constructs nothing ({@link ActionVerdict#UNSUPPORTED}). An
-     * order the order system refuses gets the order system's verdict.
+     * The requested order must be a build order of the settings ({@link Builder#setBuildOrder}, {@link Builder#addBuildOrder}); without one the
+     * build order of the settings is used. Any other order, or no order at all, returns {@link ActionVerdict#UNSUPPORTED}. The order system
+     * issues the order on the site ({@link OrderSystem#issue(ActionRequest, Unit, OrderType, OrderTarget, boolean)}) and its refusal is returned
+     * as is; on success the type becomes the worker's construction type.
      *
      * @param request   the request of the order: the issuing player, the command that carries it and whether it is a preview
      * @param worker    the worker
@@ -585,11 +576,9 @@ public final class StandardConstructionSystem implements ConstructionSystem, Con
 
     /**
      * Places a building under construction for a worker's owner at a site after checking it
-     * ({@link ConstructionSystem#checkConstruction(Unit, UnitType, int, int)}) and spending its cost; the step of the worker's build order that
-     * reached the site.
+     * ({@link ConstructionSystem#checkConstruction(Unit, UnitType, int, int)}) and spending its cost.
      * <p>
-     * The building stands under construction with the start share of its hit points, as the class description says; a unit pool without a free
-     * slot gives the cost back.
+     * The building stands under construction with the start share of its hit points. If the unit pool has no free slot, the cost is refunded.
      *
      * @param worker the worker, the actor of the check
      * @param type   the building type
@@ -630,7 +619,7 @@ public final class StandardConstructionSystem implements ConstructionSystem, Con
     }
 
     /**
-     * Sets the building a worker constructs, after the worker placed it and stays by it.
+     * Sets the building a worker constructs.
      *
      * @param worker   the worker
      * @param building the building
@@ -642,7 +631,7 @@ public final class StandardConstructionSystem implements ConstructionSystem, Con
     }
 
     /**
-     * Clears the construction type and the constructed building of a worker, when its build order ends.
+     * Clears the construction type and the constructed building of a worker.
      *
      * @param worker the worker
      * @throws IllegalStateException if the system is not attached
@@ -656,8 +645,8 @@ public final class StandardConstructionSystem implements ConstructionSystem, Con
     /**
      * Cancels the construction of a building under construction: the owner gets a share of its cost back and the building leaves the game.
      * <p>
-     * The standard system refunds the construction refund share of the cost ({@link Builder#setConstructionRefundPercent}) and removes the
-     * building ({@link UnitLifecycle#remove} with {@link RemovalCause#CANCELLED}).
+     * Refunds the construction refund share of the cost ({@link Builder#setConstructionRefundPercent}) and removes the building
+     * ({@link UnitLifecycle#remove} with {@link RemovalCause#CANCELLED}).
      *
      * @param building the building
      * @return {@code true} if the construction was cancelled, {@code false} if the unit is not under construction

@@ -24,8 +24,7 @@ public final class KeyStrokeUtils {
      * Converts a key stroke to a hotkey.
      *
      * @param stroke the key stroke
-     * @return the hotkey of the named key or of the character with the stroke's modifiers, or {@code null} if the stroke names a key the client
-     *         does not know
+     * @return the hotkey of the named key or character with the stroke's modifiers, or {@code null} if the client does not know the key
      */
     public static @Nullable Hotkey toHotkey(@NotNull KeyStroke stroke) {
         if (stroke.isCharacter()) {

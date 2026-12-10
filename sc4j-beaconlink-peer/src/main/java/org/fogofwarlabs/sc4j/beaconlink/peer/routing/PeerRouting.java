@@ -39,18 +39,20 @@ import java.util.random.RandomGenerator;
  * peer's coordinate (in its card, or beside the named peers), and the time since the request was sent is the round trip time.
  * <p>
  * Who leaves: a table peer that left {@link PeerConfiguration#getMaximumFailures()} requests unanswered in a row (lookup requests, and the
- * hellos it gets after a refresh interval of silence; Kademlia keeps long-lived peers rather than timing them out), and the newest cached
- * peer of its bucket takes its place; a peer outside the table that was not heard from for the dead-peer time.
+ * hellos it gets after a refresh interval of silence), and the newest cached peer of its bucket takes its place; a peer outside the table
+ * that was not heard from for the dead-peer time.
  * <p>
- * The peer joins with a lookup of its own ID as soon as its table holds a peer and its first reachability self-test settled (a peer that
- * sent to another peer cannot take that peer's probe as a proof, so a newcomer tests itself before its lookups contact the network), looks
- * itself up again when its self-test proves it reachable (its lookup requests now carry the reachable flag, so the peers it asks take it
- * into their tables), and refreshes the table with a lookup of a random ID in a random used bucket every refresh interval; while the table
- * holds fewer peers than one bucket (a young or small network), it looks itself up again every few rounds instead.
+ * The peer joins with a lookup of its own ID once its table holds a peer and its first reachability self-test settled: a peer that sent to
+ * another peer cannot take that peer's probe as a proof. It looks itself up again when its self-test proves it reachable (its lookup
+ * requests then carry the reachable flag, and the peers it asks take it into their tables), and refreshes the table with a lookup of a
+ * random ID in a random used bucket every refresh interval; while the table holds fewer peers than one bucket, it looks itself up again
+ * every few rounds instead.
  */
 public final class PeerRouting {
     private static final @NotNull Logger LOGGER = Logger.of(PeerRouting.class);
+
     private static final long REQUEST_NUMBER_MASK = 0xffffffffL;
+
     private static final long QUIET_DIVISOR = 2L;
     private static final int SELF_LOOKUP_PATHS = 1;
     private static final long SPARSE_REFRESH_ROUNDS = 6L;
@@ -174,7 +176,7 @@ public final class PeerRouting {
     }
 
     /**
-     * @return the length of the peer's answer to a hello: a hello request shorter than it is not answered, since its source address is not proved
+     * @return the length of the peer's answer to a hello; a shorter hello request is not answered
      */
     public int getHelloReplyLength() {
         return this.helloReplyLength;
@@ -452,6 +454,10 @@ public final class PeerRouting {
     /**
      * Records a peer whose address and key are proved: it enters the routing table if it says that strangers reach it and its bucket has
      * room, otherwise it is kept among the other known peers.
+     *
+     * @param contact   the peer's key, proof nonce and proved address
+     * @param full      whether the peer says that strangers reach it
+     * @param nowMillis the current time
      */
     private void prove(@NotNull PeerContact contact, boolean full, long nowMillis) {
         IdentityKey key = contact.getKey();
@@ -557,7 +563,7 @@ public final class PeerRouting {
      * Runs one round: drops the peers that were not heard from, greets the seeds without a known peer, greets a few candidates and quiet
      * peers, joins or announces the peer with a lookup of its own ID, refreshes the table and moves the running lookups on.
      *
-     * @param joinAllowed whether the peer's first reachability self-test settled, so that its lookups may contact the network
+     * @param joinAllowed whether the peer's lookups may contact the network: its first reachability self-test settled
      * @param nowMillis   the current time
      */
     public void runRound(boolean joinAllowed, long nowMillis) {
@@ -601,7 +607,7 @@ public final class PeerRouting {
 
     /**
      * Moves the running lookups on, at most every 100 milliseconds: resends or gives up the requests past their time and sends the next ones.
-     * The owner calls it from its loop between rounds, so that a lookup does not wait a round for a timeout.
+     * The owner calls it from its loop between rounds.
      *
      * @param nowMillis the current time
      */
@@ -715,8 +721,8 @@ public final class PeerRouting {
             return false;
         }
 
-        PeerLookup lookup = new PeerLookup(target, start, this.configuration, paths, nowMillis + this.configuration.getMaximumLookupMillis(),
-                                           listener);
+        PeerLookup lookup = new PeerLookup(target, start, this.configuration, paths,
+                                           nowMillis + this.configuration.getMaximumLookupMillis(), listener);
 
         this.lookups.add(lookup);
         lookup.advance(this::sendQuery, this::handleTimeout, nowMillis);
@@ -776,8 +782,10 @@ public final class PeerRouting {
     }
 
     /**
-     * Draws a request number at random: a seed has no key yet, so the request number of a hello is all that ties the seed's answer to the
-     * hello, and a number that follows the last one would let anybody who got one request of the peer answer for the seed.
+     * Draws a random request number that no pending lookup request uses; the request number of a hello is all that ties a seed's answer to
+     * the hello.
+     *
+     * @return the request number
      */
     private long takeRequestNumber() {
         long request = this.random.nextLong() & REQUEST_NUMBER_MASK;

@@ -13,9 +13,8 @@ import java.util.List;
 
 /**
  * Holds the command stream of a game of the standard ruleset: the engine command types at fixed ids ({@link #ORDER_ID} up to
- * {@link #SURRENDER_ID}) and a mod's own command types after them, frozen in one {@link CommandRegistry}. Every engine command acts through the
- * game's player actions. A mod returns the registry as the commands of its games, and its client sends the typed commands of the getters.
- * Replays and network turns carry the ids, so a mod changes them only with a new version.
+ * {@link #SURRENDER_ID}) and a mod's own command types from {@link #FIRST_MOD_ID}, frozen in one {@link CommandRegistry}. Every engine command
+ * acts through the game's player actions. Replays and network turns carry the ids.
  */
 public final class StandardCommands {
     /**
@@ -61,7 +60,7 @@ public final class StandardCommands {
     public static final int FIRST_MOD_ID = 9;
 
     /**
-     * Builds {@link StandardCommands} instances: the engine command types and the mod's own.
+     * Builds {@link StandardCommands} instances.
      */
     public static final class Builder {
         private final @NotNull List<@NotNull CommandType<?>> modCommands;
@@ -134,7 +133,8 @@ public final class StandardCommands {
         this.registry = new CommandRegistry<>(idCount);
 
         for (CommandType<?> type : List.of(this.orderCommand, this.trainCommand, this.constructCommand, this.cancelCommand, this.rallyCommand,
-                                           this.researchTechCommand, this.researchUpgradeCommand, this.cancelResearchCommand, this.surrenderCommand)) {
+                                           this.researchTechCommand, this.researchUpgradeCommand, this.cancelResearchCommand,
+                                           this.surrenderCommand)) {
             this.registry.register(type);
         }
 
@@ -209,7 +209,7 @@ public final class StandardCommands {
     }
 
     /**
-     * @return the frozen registry of every command type by id: the command stream of the games
+     * @return the frozen registry of every command type by id
      */
     public @NotNull CommandRegistry<CommandType<?>> getRegistry() {
         return this.registry;

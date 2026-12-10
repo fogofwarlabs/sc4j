@@ -15,7 +15,6 @@ public final class WasmtimeException extends RuntimeException {
      * The trap code of a call that ran out of fuel.
      */
     public static final int OUT_OF_FUEL_TRAP_CODE = 11;
-
     /**
      * The trap code of a failure without one: an API error or a trap raised by a host function.
      */

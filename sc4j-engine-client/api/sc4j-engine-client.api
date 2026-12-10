@@ -1736,6 +1736,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.hud.WaitingDialog extends
   public boolean isDropButtonAt(float, float);
   public boolean isWaiting();
   public int getCountdownSeconds();
+  public int getCountdownSeconds(org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer);
   public org.fogofwarlabs.sc4j.engine.client.hud.WaitingDialog(org.fogofwarlabs.sc4j.engine.session.SessionStatus, org.fogofwarlabs.sc4j.engine.client.text.Font, org.fogofwarlabs.sc4j.engine.client.hud.HudTexts, org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme);
   public org.fogofwarlabs.sc4j.engine.client.ui.Button getDropButton();
   public static final int HIDDEN = -1;

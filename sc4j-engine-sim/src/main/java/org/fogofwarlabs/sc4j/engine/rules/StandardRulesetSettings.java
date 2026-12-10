@@ -25,11 +25,10 @@ import java.util.function.Function;
 /**
  * Holds the settings of a {@link StandardRuleset} that more than one part of it shares or that it composes: the order types and commands, the
  * pool capacities, the motion model of the units, projectiles and animations, the requirements, the numbers of the engine order behaviors, the
- * computer players, the triggers and the start resources. Every setting has a neutral default; the builder's class description lists them.
+ * computer players, the triggers and the start resources. Every setting has a neutral default ({@link Builder}).
  * <p>
- * The numbers of a single standard system, such as the minimum damage of the combat system or the queue capacity of the production system, are
- * that system's own: a mod sets them by registering the system again under its key after the ruleset defined the game
- * ({@link StandardRuleset}), with the system's constructor or builder.
+ * The numbers of a single standard system, such as the minimum damage of the combat system, are not settings; they are set by registering the
+ * system again under its key ({@link StandardRuleset}).
  */
 public final class StandardRulesetSettings {
     /**
@@ -142,7 +141,7 @@ public final class StandardRulesetSettings {
         }
 
         /**
-         * Sets the command stream of the games: the standard commands with the mod's own.
+         * Sets the command stream of the games.
          *
          * @param commands the commands
          * @return this instance for chaining
@@ -154,8 +153,8 @@ public final class StandardRulesetSettings {
         }
 
         /**
-         * Adds a registration of order behaviors that runs after the engine behaviors are registered: the behaviors of the mod's own order types,
-         * or replacements of engine behaviors by order type.
+         * Adds a registration of order behaviors that runs after the engine behaviors are registered; it may replace an engine behavior by order
+         * type.
          *
          * @param registration registers behaviors in the order system of each game
          * @return this instance for chaining
@@ -196,7 +195,7 @@ public final class StandardRulesetSettings {
         }
 
         /**
-         * Sets the declarative requirements of the content, such as the requirements of a pack.
+         * Sets the declarative requirements of the content.
          *
          * @param requirements the requirements
          * @return this instance for chaining

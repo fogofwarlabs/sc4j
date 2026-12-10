@@ -1,8 +1,8 @@
 package org.fogofwarlabs.sc4j.engine.animation;
 
 /**
- * Marks an {@link AnimationInstruction} that may continue at a fixed position of its program, such as a jump or a call. A
- * program checks every branch target when it is created, so a running program never branches out of its instructions.
+ * Marks an {@link AnimationInstruction} that may continue at a fixed position of its program, such as a jump or a call. A program checks
+ * every branch target when it is created.
  */
 public interface BranchInstruction {
     /**

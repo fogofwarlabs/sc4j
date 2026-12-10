@@ -25,15 +25,19 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Tests the engine default move and stop behaviors and the order start of the standard order system in an engine-only game: issued and
- * finished orders start their behavior, a moved unit ends its order within the arrival distance and idles, a queued move follows, and a stop
- * order stops a moving unit.
+ * Tests the move and stop behaviors and the start of orders that become current in {@link StandardOrderSystem}.
  */
 final class OrderBehaviorTest {
     private static final int UNIT_LIMIT = 4;
     private static final int ORDER_LIMIT = 4;
     private static final int ARRIVAL_DISTANCE = 4;
     private static final int FRAME_LIMIT = 400;
+
+    private static void updateOrders(@NotNull Game game) {
+        for (Unit unit = game.getPool(Unit.KIND).getFirstUsed(); unit != null; unit = game.getPool(Unit.KIND).getNextUsed(unit)) {
+            game.getSystem(OrderSystem.KEY).update(unit);
+        }
+    }
 
     private final @NotNull MotionProfile walker;
     private final @NotNull OrderType idle;
@@ -174,11 +178,5 @@ final class OrderBehaviorTest {
         });
         behaviors.register(this.move, new MoveBehavior(ARRIVAL_DISTANCE));
         behaviors.register(this.stop, new StopBehavior());
-    }
-
-    private static void updateOrders(@NotNull Game game) {
-        for (Unit unit = game.getPool(Unit.KIND).getFirstUsed(); unit != null; unit = game.getPool(Unit.KIND).getNextUsed(unit)) {
-            game.getSystem(OrderSystem.KEY).update(unit);
-        }
     }
 }

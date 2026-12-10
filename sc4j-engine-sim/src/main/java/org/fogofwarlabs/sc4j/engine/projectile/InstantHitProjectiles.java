@@ -10,10 +10,9 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Flies no projectiles: the {@link ProjectileSystem} of a game whose weapons hit at once, which the game definition registers when the mod registers
- * none. A launch launches nothing, so the combat system deals the hit itself
- * ({@link org.fogofwarlabs.sc4j.engine.combat.CombatSystem#dealWeaponDamage}) and no projectile ends ({@link ProjectileSystem#PROJECTILE_ENDED}).
- * It keeps no state, and its phase does nothing.
+ * Flies no projectiles: the {@link ProjectileSystem} the game definition registers when the mod registers none. A launch launches nothing, so
+ * the combat system deals the hit at once ({@link org.fogofwarlabs.sc4j.engine.combat.CombatSystem#dealWeaponDamage}). It keeps no state, and
+ * its phase does nothing.
  */
 public final class InstantHitProjectiles implements ProjectileSystem, TickPhase {
     /**

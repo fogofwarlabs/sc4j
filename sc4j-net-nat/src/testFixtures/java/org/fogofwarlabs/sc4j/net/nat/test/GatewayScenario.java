@@ -16,8 +16,7 @@ import java.util.*;
  * {@code MAP} of PCP, the external address and UDP mapping requests of NAT-PMP. Requests are told apart by their first byte, the version. Each
  * protocol can map, answer with the other protocol's "unsupported version" or stay silent; mapping requests can be refused with a result
  * code, granted another external port and a shorter lifetime. A mapping keeps its external port while it is renewed, and a request with
- * lifetime {@code 0} deletes it. The socket also takes SSDP searches and never answers them, so that a test without a UPnP device can name it
- * as the search address.
+ * lifetime {@code 0} deletes it. The socket also takes SSDP searches and never answers them.
  */
 public final class GatewayScenario implements Closeable {
     private static final @NotNull InetAddress LOOPBACK = InetAddress.ofLiteral("127.0.0.1");
@@ -369,6 +368,12 @@ public final class GatewayScenario implements Closeable {
     /**
      * Records a mapping request and grants its external port: the port of the mapping the internal port holds, else the suggested port (the
      * internal port for none) moved by the port offset; lifetime {@code 0} deletes the mapping.
+     *
+     * @param protocol      the protocol of the request
+     * @param internalPort  the requested internal port
+     * @param suggestedPort the suggested external port, {@code 0} for none
+     * @param lifetime      the requested lifetime in seconds
+     * @return the granted external port
      */
     private int assign(@NotNull MappingProtocol protocol, int internalPort, int suggestedPort, int lifetime) {
         synchronized (this.lifetimes) {

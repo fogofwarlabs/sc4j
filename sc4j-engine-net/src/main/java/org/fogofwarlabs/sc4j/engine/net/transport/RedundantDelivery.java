@@ -13,9 +13,9 @@ import java.util.Arrays;
 /**
  * Delivers the tick-stamped inputs of a rollback session, one turn per tick, and measures the participants' timing ({@link PeerTiming}):
  * every inputs datagram repeats the oldest unacknowledged turns up to {@value #REDUNDANCY_WINDOW} (as many as fit), with the sender's tick,
- * its advantage, the times of the round trip measurement and its acknowledgement of the receiver's turns, so a lost datagram costs no resend
- * wait. A new turn sends the datagram at once; only while no new turn goes out is it sent again after the resend interval, also to
- * acknowledge the receiver's turns. A turn too long for an inputs datagram goes out in fragments with resends as in the {@link ResendDelivery}.
+ * its advantage, the times of the round trip measurement and its acknowledgement of the receiver's turns. A new turn sends the datagram at
+ * once; only while no new turn goes out is it sent again after the resend interval, also to acknowledge the receiver's turns. A turn too long
+ * for an inputs datagram goes out in fragments with resends as in the {@link ResendDelivery}.
  * <p>
  * The round trip is measured from the echo of the receiver's send time: the time between receiving the echo's datagram and sending it, less
  * the time the receiver held the echo.
@@ -290,6 +290,7 @@ public final class RedundantDelivery extends TurnDelivery implements PeerTiming 
         }
 
         transport.send(datagram.flip(), receiver);
+
         this.inputsSentTimes[receiver]      = now;
         this.acknowledgementsSent[receiver] = heldTurns;
     }

@@ -6,7 +6,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
- * Tests the request of an action: the player and the command it names, and its preview, which names the same and is kept by the request.
+ * Tests that an {@link ActionRequest} names its player and command and holds a preview that names the same.
  */
 final class ActionRequestTest {
     private static final int COMMAND_ID = 4;

@@ -745,8 +745,7 @@ final class InspectorObjects {
      *
      * @param target                 the target whose debugger holds the object
      * @param entry                  the object's entry
-     * @param ownProperties          whether only the object's own properties are listed, with its prototype and the values of a host object
-     *                               as internal properties
+     * @param ownProperties          whether only the object's own properties are listed, with its prototype and the values of a host object as internal properties
      * @param accessorPropertiesOnly whether only the accessor properties of the object's prototypes are listed
      * @param nonIndexedOnly         whether the properties of array indices are left out
      * @param preview                whether the objects of the values get previews
@@ -833,8 +832,9 @@ final class InspectorObjects {
         return descriptor;
     }
 
-    private @NotNull Map<String, Object> createInternalProperty(@NotNull InspectedTarget target, @NotNull String name,
-                                                                @NotNull ScriptDebugValue value, @NotNull Origin origin, boolean preview) throws ScriptException {
+    private @NotNull Map<String, Object> createInternalProperty(@NotNull InspectedTarget target,
+                                                                @NotNull String name, @NotNull ScriptDebugValue value,
+                                                                @NotNull Origin origin, boolean preview) throws ScriptException {
         Map<String, Object> property = new LinkedHashMap<>();
 
         property.put("name", name);
@@ -889,8 +889,7 @@ final class InspectorObjects {
      * @return the exception details
      * @throws ScriptException if the memory or the budget runs out
      */
-    @NotNull Map<String, Object> createExceptionDetails(@NotNull InspectedTarget target, @NotNull ScriptDebugValue thrown,
-                                                        @NotNull Origin origin) throws ScriptException {
+    @NotNull Map<String, Object> createExceptionDetails(@NotNull InspectedTarget target, @NotNull ScriptDebugValue thrown, @NotNull Origin origin) throws ScriptException {
         String description = thrown.getDescription();
 
         return this.createExceptionDetails(readCallFrames(target, description), this.createRemoteObject(target, thrown, origin, false));

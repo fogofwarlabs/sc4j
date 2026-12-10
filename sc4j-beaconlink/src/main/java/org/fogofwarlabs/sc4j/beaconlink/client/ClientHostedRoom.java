@@ -19,10 +19,10 @@ import org.jetbrains.annotations.Nullable;
 import java.util.*;
 
 /**
- * Publishes one room of a client at every registered node. The room is signed with a sequence that rises across restarts (at least the epoch second),
- * an expiry one room lifetime ahead and the client's home nodes, and signed again after the refresh time or when the home nodes change; a node that
- * registers the client again (it may have lost its rooms) receives the room again. A withdrawal is a signed advertisement with the withdrawn flag,
- * sent to the nodes that hold the room.
+ * Publishes one room of a client at every registered node. The room is signed with a sequence that rises across restarts (at least the
+ * epoch second), an expiry one room lifetime ahead and the client's home nodes, and signed again after the refresh time or when the home
+ * nodes change; a node that registers the client again receives the room again. A withdrawal is a signed advertisement with the withdrawn
+ * flag, sent to the nodes that hold the room.
  * <p>
  * The client checks the joins of the room ({@link BeaconLinkClient}); the room hands out the channels of the joined participants once they
  * opened. A room with a password is private: it publishes the public half of a join key pair made for it, and a joiner must prove the
@@ -145,7 +145,8 @@ final class ClientHostedRoom implements HostedRoom, RequestOwner {
     boolean acceptsPassword(@NotNull IdentityKey joiner, @NotNull ChannelOffer offer) {
         EphemeralKeyPair keyPair = this.joinKeyPair;
 
-        return keyPair == null || JoinProofUtils.verify(keyPair, offer.getEphemeralKey(), this.client.getKey(), this.number, joiner, this.password,
+        return keyPair == null || JoinProofUtils.verify(keyPair, offer.getEphemeralKey(),
+                                                        this.client.getKey(), this.number, joiner, this.password,
                                                         offer.getProof());
     }
 

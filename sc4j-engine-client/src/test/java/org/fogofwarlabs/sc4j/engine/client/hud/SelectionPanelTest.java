@@ -36,11 +36,7 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Tests the engine default selection panel: one unit shows its name across the top and its hit points, armour, weapon damage and kills, its
- * order with the target and the gold it carries or holds, a building under construction its construction progress, and a group shows its
- * units grouped by type, a small group in a wide panel as cards with each unit's name, hit points and order, one too large for cells of the
- * slot size every unit in smaller cells, the hovered cell's unit named with its hit points in a tooltip over the panel, and with nothing selected
- * the panel shows the player's forces by unit type with their numbers, a press on one selecting the player's units of that type.
+ * Tests the engine default selection panel for one unit, a building under construction, groups of each size and no selection.
  */
 final class SelectionPanelTest {
     private static final int WIDTH = 640;

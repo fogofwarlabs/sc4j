@@ -29,18 +29,15 @@ import org.jetbrains.annotations.Nullable;
 import java.util.*;
 
 /**
- * Shows an engine {@link Game} to the client: the engine default {@link GameView}. It reads the game only through the interfaces of its systems:
- * units and dying units from the unit pool, areas from the {@link SpatialIndex}, visibility from the {@link VisibilitySystem}, resources and
- * capacities from the {@link EconomySystem}, the placement rules from the {@link ConstructionSystem}, relations from the game, the terrain from
- * the game ({@link Game#getTerrain()}) and the unit bounds from the game ({@link Game#getUnitBounds()}). The unit views give the engine facets
- * ({@link UnitFacets}) and the facets the {@link Builder} adds. A player's view comes from the setup's slot of the same index; a player without
- * setup slot has no faction, its own index as team and colour index, and is neutral.
+ * Engine default {@link GameView} of a {@link Game}, read through the game's systems. The unit views give the engine facets ({@link UnitFacets})
+ * and the facets the {@link Builder} adds.
  * <p>
- * The view keeps one unit view per pool slot, created on first use, so reading units every frame allocates nothing.
+ * A player's view comes from the player's setup slot; a player without slot has no faction, its own index as team and colour index, and is
+ * neutral. Unit and projectile views are kept per pool slot and created on first use; the unit and projectile lists are refilled at each call.
  */
 public final class StandardGameView implements GameView {
     /**
-     * The team colours of a view whose builder sets none, by colour index, packed {@code 0xRRGGBB}.
+     * The default team colours by colour index, packed {@code 0xRRGGBB}.
      */
     public static final @NotNull List<@NotNull Integer> DEFAULT_TEAM_COLORS = List.of(
             0x3C78D8, 0xD8503C, 0x48B048, 0xD8C83C, 0x8C50D8, 0x3CC8D8, 0xD8883C, 0xC8C8C8
@@ -60,7 +57,7 @@ public final class StandardGameView implements GameView {
         private final @NotNull List<@NotNull UnitFacetFactory<?>> factories;
 
         /**
-         * Creates a {@link Builder} instance for a game: no local player, every resource kind of the content, the
+         * Creates a {@link Builder} instance for a game with no local player, every resource kind of the content, the
          * {@link #DEFAULT_TEAM_COLORS} and the engine facets.
          *
          * @param game the game
@@ -120,7 +117,7 @@ public final class StandardGameView implements GameView {
         }
 
         /**
-         * Sets the factory of a facet: adds a game's own facet, or replaces the factory of a facet already set, for example an engine facet.
+         * Sets the factory of a facet, adding the facet or replacing the factory of a facet already set.
          *
          * @param <T>     the facet interface
          * @param facet   the facet
@@ -264,7 +261,7 @@ public final class StandardGameView implements GameView {
     }
 
     /**
-     * @return the game time: the number of ticks that advanced the game
+     * @return the game time in ticks
      */
     @Override
     public int getGameTime() {
@@ -299,7 +296,7 @@ public final class StandardGameView implements GameView {
     }
 
     /**
-     * @return the relations of the players (allies, enemies, shared vision), which the client reads and never changes
+     * @return the relations of the players: allies, enemies and shared vision
      */
     @Override
     public @NotNull PlayerRelations getRelations() {
@@ -307,8 +304,8 @@ public final class StandardGameView implements GameView {
     }
 
     /**
-     * Returns the terrain of the game, which changes while the game runs: the layers that draw it hear its changes ({@link GameTerrain#addListener}).
-     * Its map terrain is the map's, as loaded ({@link GameTerrain#getMapTerrain()}).
+     * Returns the terrain of the game. It changes while the game runs ({@link GameTerrain#addListener}); its map terrain is the map as loaded
+     * ({@link GameTerrain#getMapTerrain()}).
      *
      * @return the terrain of the game
      */
@@ -318,7 +315,7 @@ public final class StandardGameView implements GameView {
     }
 
     /**
-     * Finds the rules of where buildings may stand, which the placement footprint shows.
+     * Finds the rules of where buildings may stand.
      *
      * @return the placement rules of the game's construction system, or {@code null} if the game has none
      */
@@ -330,10 +327,9 @@ public final class StandardGameView implements GameView {
     }
 
     /**
-     * Returns the units of the game in pool order, for the layers that draw them all. The view refills one list at each call, so reading the
-     * units every frame allocates nothing.
+     * Returns the units of the game in pool order. The view refills the same list at the next call.
      *
-     * @return the units at the time of the call, a read-only list the next call refills
+     * @return the units at the time of the call, a read-only list
      */
     @Override
     public @NotNull List<@NotNull Unit> getUnits() {
@@ -349,12 +345,11 @@ public final class StandardGameView implements GameView {
     }
 
     /**
-     * Returns the dying units in the order they died, for the layers that draw their death: the retired slots of the unit pool
-     * ({@link EntityPool#getFirstRetired()}). They are not among {@link #getUnits()}, and the spatial index no longer holds them, so
-     * {@link #findUnits} and {@link #findUnitAt} never find them. The view refills one list at each call, so reading them every frame allocates
-     * nothing.
+     * Returns the dying units, the retired slots of the unit pool ({@link EntityPool#getFirstRetired()}), in the order they died. They keep their
+     * owner, type, position and visual until their slot is freed, are not among {@link #getUnits()} and are never found by {@link #findUnits} or
+     * {@link #findUnitAt}. The view refills the same list at the next call.
      *
-     * @return the dying units at the time of the call, a read-only list the next call refills
+     * @return the dying units at the time of the call, a read-only list
      */
     @Override
     public @NotNull List<@NotNull Unit> getDyingUnits() {
@@ -370,8 +365,7 @@ public final class StandardGameView implements GameView {
     }
 
     /**
-     * Returns the read-only state of a unit: the view of its pool slot, created on first use. The views follow the capacity of a growing unit
-     * pool.
+     * Returns the read-only state of a unit: the view of its pool slot, created on first use.
      *
      * @param unit the unit
      * @return the unit's view
@@ -396,13 +390,11 @@ public final class StandardGameView implements GameView {
     }
 
     /**
-     * Returns the projectiles in flight in pool order, for their pictures: the views of their pool slots, created on first use. The views follow
-     * the capacity of a growing projectile pool.
+     * Returns the projectiles in flight in pool order. The view refills the same list at the next call.
      * <p>
-     * The projectiles of a projectile system that gives no engine motion state ({@link ProjectileSystem#getMotionState()} is {@code null}), one
-     * that keeps its own motion model or flies no projectiles, have no views here.
+     * The list is empty if the projectile system gives no motion state ({@link ProjectileSystem#getMotionState()} is {@code null}).
      *
-     * @return the projectiles at the time of the call, a read-only list the next call refills
+     * @return the projectiles at the time of the call, a read-only list
      */
     @Override
     public @NotNull List<@NotNull ProjectileView> getProjectiles() {
@@ -457,8 +449,7 @@ public final class StandardGameView implements GameView {
     }
 
     /**
-     * Finds the unit shown at a world position: of the placed units whose bounds hold the position, the one with the lowest bottom edge
-     * (drawn last), the first in pool order among equals. The candidates come from the game's spatial index.
+     * Finds the placed unit whose bounds hold a world position and whose bottom edge is lowest, the first in pool order among equals.
      *
      * @param x the world x
      * @param y the world y
@@ -545,7 +536,7 @@ public final class StandardGameView implements GameView {
     }
 
     /**
-     * @return the capacity kinds of the content in content order, the capacities the resource bar shows
+     * @return the capacity kinds the resource bar shows, in content order
      */
     @Override
     public @NotNull List<@NotNull CapacityKind> getCapacityKinds() {
@@ -553,8 +544,7 @@ public final class StandardGameView implements GameView {
     }
 
     /**
-     * Returns the capacity of a kind a player's units use, as the game's economy counts it for the player: of the player's faction for a kind
-     * that counts per faction.
+     * Returns the capacity of a kind a player's units use, for the player's faction if the kind counts per faction.
      *
      * @param player the player
      * @param kind   the capacity kind
@@ -566,8 +556,7 @@ public final class StandardGameView implements GameView {
     }
 
     /**
-     * Returns the capacity of a kind a player's units provide, as the game's economy counts it for the player: of the player's faction for a kind
-     * that counts per faction.
+     * Returns the capacity of a kind a player's units provide, for the player's faction if the kind counts per faction.
      *
      * @param player the player
      * @param kind   the capacity kind

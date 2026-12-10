@@ -34,12 +34,10 @@ public final class PackageSwap {
      * The start program of the launcher on Windows.
      */
     public static final @NotNull String WINDOWS_PROGRAM = "SC4J.exe";
-
     /**
      * The console program of the launcher on Windows, which runs the launcher's console commands in the console it is started from.
      */
     public static final @NotNull String WINDOWS_CONSOLE_PROGRAM = "SC4J-cli.exe";
-
     /**
      * The folder of the configurations of {@link #WINDOWS_PROGRAM} and {@link #WINDOWS_CONSOLE_PROGRAM}.
      */
@@ -49,12 +47,10 @@ public final class PackageSwap {
      * The start file of the launcher on Windows.
      */
     public static final @NotNull String WINDOWS_START_FILE = "SC4J.bat";
-
     /**
      * The start file of the launcher on other systems.
      */
     public static final @NotNull String UNIX_START_FILE = "SC4J";
-
     /**
      * The start file of the launcher that Finder opens with a double click on macOS.
      */
@@ -69,7 +65,6 @@ public final class PackageSwap {
             WINDOWS_START_FILE, UNIX_START_FILE, MACOS_START_FILE,
             "LICENSE", "NOTICE", "licenses"
     );
-
     /**
      * The items of {@link #ITEMS} that only the packages of some platforms have: the Windows programs and the macOS start file.
      */
@@ -80,7 +75,6 @@ public final class PackageSwap {
      * The file of a package that names the platform it is built for ({@link PackagePlatform#getId()}), one line.
      */
     public static final @NotNull String PACKAGE_PLATFORM_FILE = InstallLayout.LAUNCHER_FOLDER + "/package-platform.txt";
-
     /**
      * The file of a package, kept in the install, that lists the jars of {@code mods/} the package ships, one file name per line.
      */

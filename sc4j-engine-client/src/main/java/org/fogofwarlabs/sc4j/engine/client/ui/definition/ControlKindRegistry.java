@@ -10,8 +10,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Holds the control kinds a dialog format resolves by name: the engine's kinds ({@link #createStandard}) and the kinds a game registers, for
- * example its animation control. A game builds its dialogs with a registry of its own; nothing global holds kinds.
+ * Holds the control kinds a dialog format resolves by name, in registration order.
  */
 public final class ControlKindRegistry {
     /**
@@ -33,7 +32,7 @@ public final class ControlKindRegistry {
     private final @NotNull Map<@NotNull String, @NotNull ControlKind> kinds;
 
     /**
-     * Creates an empty {@link ControlKindRegistry} instance, for a game that uses none of the engine kinds.
+     * Creates an empty {@link ControlKindRegistry} instance.
      */
     public ControlKindRegistry() {
         this.kinds = new LinkedHashMap<>();

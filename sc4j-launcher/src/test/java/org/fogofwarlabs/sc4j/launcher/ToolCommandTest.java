@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.launcher;
 
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.install.InstallLayout;
 import org.fogofwarlabs.sc4j.launcher.launch.RuntimeCommandLine;
 import org.fogofwarlabs.sc4j.launcher.launch.ToolCommandLine;
@@ -20,8 +21,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Tests the launcher command {@code tool}: the lists of the mods' tools, the refusal of an unknown mod or tool and of a mod with an error,
- * and a tool run in a Java process of its own with its arguments, the install property, the mod's class path and its exit status.
+ * Tests the launcher command {@code tool} of {@link ToolCommand}: the tool lists of the mods, the refusal of an unknown mod or tool and of a
+ * mod with an error, and a tool run in a Java process of its own with its arguments and exit status.
  */
 final class ToolCommandTest {
     private static final @NotNull String MANIFEST = """
@@ -99,7 +100,8 @@ final class ToolCommandTest {
     private static void writeMod(@NotNull InstallLayout install, @NotNull String jarName, @NotNull String modId, @NotNull String engine,
                                  @NotNull String tools) throws IOException {
         Files.createDirectories(install.getModsDirectory());
-        TestJarUtils.write(install.getModsDirectory().resolve(jarName), TestJarUtils.createEntries(MANIFEST.formatted(modId, engine, tools), EchoTool.class));
+        TestJarUtils.write(install.getModsDirectory().resolve(jarName),
+                           TestJarUtils.createEntries(MANIFEST.formatted(modId, engine, tools), EchoTool.class));
     }
 
     private static void writeRuntime(@NotNull InstallLayout install) throws IOException {
@@ -109,7 +111,7 @@ final class ToolCommandTest {
     }
 
     private static int refuseStart(@NotNull ToolCommandLine commandLine) {
-        throw new AssertionError("No tool may start.");
+        throw Exceptions.newAssertionError("No tool may start.");
     }
 
     @Test

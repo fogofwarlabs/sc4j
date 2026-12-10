@@ -7,24 +7,22 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Takes the values of a sound when an animation raises it ({@link StandardSoundEffects}), such as a voice or a volume choice that depends on the
- * state of that tick. The sound effects hold them with the sound, and the sound player gets them with it ({@link SoundEffect#findValues}), so
- * the choice follows the state at raise time and not the state at the later play step.
+ * Takes the values of a sound in the tick an animation raises it ({@link StandardSoundEffects}), such as a voice or a volume choice. The sound
+ * player gets them with the sound ({@link SoundEffect#findValues}).
  * <p>
- * Determinism contract: the taker runs inside the tick; it reads the game, writes nothing the state hash or the state snapshot covers and draws
- * no random value.
+ * The taker runs inside the tick; it reads the game, writes nothing the state hash or the state snapshot covers and draws no random value.
  */
 @FunctionalInterface
 public interface SoundValueTaker {
     /**
-     * Takes no values: every sound has none.
+     * Takes no values.
      */
     @NotNull SoundValueTaker NONE = (game, animated, sound) -> null;
 
     /**
-     * Takes the values of a sound an animated entity raises, in the tick that raises it.
+     * Takes the values of a sound an animated entity raises.
      *
-     * @param game     the game whose tick raises the sound, for the state its systems keep
+     * @param game     the game whose tick raises the sound
      * @param animated the animated entity
      * @param sound    the sound type
      * @return the values, or {@code null} for none

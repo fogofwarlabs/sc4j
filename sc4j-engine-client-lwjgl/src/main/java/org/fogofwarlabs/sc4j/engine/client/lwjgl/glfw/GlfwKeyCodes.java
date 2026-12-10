@@ -12,11 +12,9 @@ import org.lwjgl.glfw.GLFW;
 import java.util.Arrays;
 
 /**
- * Maps the GLFW key, button and modifier codes to the engine input types and back, for the engine's GLFW classes. Every GLFW key has an engine
- * {@link Key}, so a GLFW key survives the round trip {@link #getCode(Key)} of {@link #getKey(int)}; a code GLFW does not name
- * ({@link GLFW#GLFW_KEY_UNKNOWN}) is {@link Key#UNKNOWN} and returns as {@link GLFW#GLFW_KEY_UNKNOWN}.
- * <p>
- * The int codes are the GLFW library's own: they cross only between the GLFW callbacks and the engine input types.
+ * Maps the GLFW key, button and modifier codes to the engine input types and back. Every GLFW key has an engine {@link Key}, so
+ * {@link #getCode(Key)} of {@link #getKey(int)} returns a GLFW key unchanged; a code GLFW does not name is {@link Key#UNKNOWN}, which maps
+ * back to {@link GLFW#GLFW_KEY_UNKNOWN}.
  */
 @ApiStatus.Internal
 public final class GlfwKeyCodes {
@@ -195,7 +193,7 @@ public final class GlfwKeyCodes {
     }
 
     /**
-     * @return the shared codes
+     * @return the shared {@link GlfwKeyCodes} instance
      */
     public static @NotNull GlfwKeyCodes getInstance() {
         return INSTANCE;

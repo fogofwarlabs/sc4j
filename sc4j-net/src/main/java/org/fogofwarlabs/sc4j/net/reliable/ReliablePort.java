@@ -12,11 +12,13 @@ import java.nio.ByteBuffer;
 import java.util.*;
 
 /**
- * Holds the {@link ReliableStream}s of one link, one per remote end: it hands every datagram of the link to the stream of its sender. A port
- * that accepts streams opens a stream for the first data segment of an unknown sender ({@link #accept()}); otherwise a datagram of a sender
- * without stream is dropped. A stream that closed leaves the port at its next poll, so the remote end can connect again. A port that does not
- * accept streams answers every later datagram of a remote end whose stream this end closed, or that failed, with a close until it connects to
- * that remote end again, so a remote end that missed the close learns it.
+ * Holds the {@link ReliableStream}s of one link, one open stream per remote end: it hands every datagram of the link to the stream it belongs to
+ * by the stream ids it carries ({@link ReliableStream#isOwnDatagram}). A port that accepts streams opens a stream for the first data segment of a
+ * new stream of a remote end ({@link #accept()}); the new stream replaces an open stream of the same remote end, which then counts as closed by
+ * the remote end. A stream that closed leaves the port at its next poll, so the remote end can connect again. The port keeps the last closed
+ * stream of every remote end: a later datagram of that stream never opens a stream, and it is answered with a close unless the remote end closed
+ * the stream. A datagram that belongs to no stream of the port and is addressed to a stream id is answered with a close in that id's name, so a
+ * remote end that missed a close learns it; the rest is dropped.
  * <p>
  * The port owns its link and is not thread-safe; its owner polls it ({@link #poll()}).
  *
@@ -35,6 +37,7 @@ public final class ReliablePort<A> implements Closeable {
     private final @NotNull Map<A, @NotNull ReliableStream<A>> closedStreams;
 
     private final @NotNull ByteBuffer receiveBuffer;
+    private final @NotNull ByteBuffer answerBuffer;
 
     /**
      * Creates a {@link ReliablePort} instance without streams, whose streams fail after {@value ReliableStream#TIMEOUT_MILLIS} ms without a
@@ -74,6 +77,7 @@ public final class ReliablePort<A> implements Closeable {
         this.closedStreams = new HashMap<>();
 
         this.receiveBuffer = ByteBuffer.allocate(link.getMaximumDatagramLength());
+        this.answerBuffer  = ByteBuffer.allocate(ReliableStream.HEADER_LENGTH);
     }
 
 
@@ -108,8 +112,9 @@ public final class ReliablePort<A> implements Closeable {
     }
 
     /**
-     * Hands every waiting datagram to the stream of its sender, opening a stream for an accepted sender, answers the remote end of a stream this
-     * end closed or that failed with a close, then flushes every stream and forgets the closed ones.
+     * Hands every waiting datagram to the stream it belongs to, opening a stream for a new stream of a remote end if the port accepts streams,
+     * answers the datagrams of closed or unknown streams with a close, then flushes every stream and moves the closed ones out of the open
+     * streams.
      *
      * @throws IOException if the link fails
      */
@@ -127,17 +132,18 @@ public final class ReliablePort<A> implements Closeable {
             ReliableStream<A> stream = this.streams.get(sender);
             ReliableStream<A> closed = this.closedStreams.get(sender);
 
-            if (stream == null && this.accepting && this.isOpening(datagram)) {
-                stream = new ReliableStream<>(this.link, sender, this.clock, this.timeoutMillis);
-
-                this.add(stream);
-                this.accepted.addLast(stream);
-            }
-
-            if (stream != null) {
+            if (stream != null && stream.isOwnDatagram(datagram)) {
                 stream.handleDatagram(datagram);
-            } else if (closed != null) {
+            } else if (closed != null && closed.isOwnDatagram(datagram)) {
                 closed.answerClosed(datagram);
+            } else if (this.accepting && ReliableStream.isOpening(datagram)) {
+                ReliableStream<A> opened = new ReliableStream<>(this.link, sender, this.clock, this.timeoutMillis);
+
+                this.add(opened);
+                this.accepted.addLast(opened);
+                opened.handleDatagram(datagram);
+            } else {
+                ReliableStream.answerUnknown(this.link, sender, datagram, this.answerBuffer);
             }
         }
 
@@ -149,31 +155,25 @@ public final class ReliablePort<A> implements Closeable {
             if (stream.isClosed()) {
                 this.streams.remove(stream.getRemote(), stream);
                 this.streamList.remove(index);
-
-                if (!this.accepting && !stream.isClosedByPeer()) {
-                    this.closedStreams.put(stream.getRemote(), stream);
-                }
+                this.closedStreams.put(stream.getRemote(), stream);
             }
         }
     }
 
+    /**
+     * Adds an open stream; an open stream of the same remote end it replaces counts as closed by the remote end and becomes its last closed
+     * stream.
+     */
     private void add(@NotNull ReliableStream<A> stream) {
         ReliableStream<A> replaced = this.streams.put(stream.getRemote(), stream);
 
         if (replaced != null) {
+            replaced.closeReplaced();
             this.streamList.remove(replaced);
+            this.closedStreams.put(replaced.getRemote(), replaced);
         }
 
         this.streamList.add(stream);
-        this.closedStreams.remove(stream.getRemote());
-    }
-
-    /**
-     * Tests whether a datagram opens a stream: the first data segment.
-     */
-    private boolean isOpening(@NotNull ByteBuffer datagram) {
-        return datagram.remaining() >= ReliableStream.HEADER_LENGTH &&
-               Byte.toUnsignedInt(datagram.get(datagram.position())) == ReliableStream.DATA && datagram.getInt(datagram.position() + 1) == 0;
     }
 
     /**

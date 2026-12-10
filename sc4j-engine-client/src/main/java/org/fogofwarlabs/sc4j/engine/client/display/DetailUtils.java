@@ -18,15 +18,14 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * Names, loads and picks the detail versions of a font, picture, sprite sheet or tileset: the same resource drawn at a whole multiple of its
- * size, for displays whose pixels are smaller than a canvas unit. A resource provider names the detail of resource {@code <key>} at multiple
- * {@code n} {@code <key>-<n>x}, for example {@code body-2x}, for the multiples {@value #MINIMUM_MULTIPLE} up to {@value #MAXIMUM_MULTIPLE}. A
- * drawer measures and lays out with the resource itself and draws from the smallest detail whose multiple is at least the physical pixels per
- * resource pixel, or from the largest one when none is that large, so that it draws from texels near one per pixel ({@link DetailSet}).
+ * Names, loads and picks the detail versions of a font, picture, sprite sheet or tileset: the same resource at a whole multiple of its size.
+ * The detail of resource {@code <key>} at multiple {@code n} is {@code <key>-<n>x}, for the multiples {@value #MINIMUM_MULTIPLE} up to
+ * {@value #MAXIMUM_MULTIPLE}. A drawer draws from the smallest detail whose multiple is at least the physical pixels per resource pixel, or
+ * from the largest one if none is that large ({@link DetailSet}).
  * <p>
- * Everything a detail places is {@code n} times the resource's: the size of a picture, its anchor and borders; the frame box of a sprite
- * sheet, its anchor and every frame's rectangle; the tile size of a tileset. A detail has the same layers (team colour mask, shadow), frames
- * and tiles as its resource, so that drawing from it only adds pixels.
+ * Everything a detail places is {@code n} times the resource's: the size, anchor and borders of a picture; the frame box, anchor and frame
+ * rectangles of a sprite sheet; the tile size of a tileset. A detail has the same layers (team colour mask, shadow), frames and tiles as its
+ * resource.
  */
 public final class DetailUtils {
     /**
@@ -41,8 +40,7 @@ public final class DetailUtils {
     private static final @NotNull String KEY_SEPARATOR = "-";
     private static final @NotNull String KEY_SUFFIX = "x";
     /**
-     * The tolerance of the pixels per resource pixel when a detail is picked, so that a scale computed from rounded sizes still picks the
-     * detail of its multiple.
+     * The tolerance of the pixels per resource pixel when a detail is picked.
      */
     private static final float TOLERANCE = 0.05f;
 
@@ -106,7 +104,7 @@ public final class DetailUtils {
      * @return the picture with its details
      * @throws ResourceNotFoundException if the provider has no picture under the key
      * @throws IOException               if the picture or a detail cannot be read
-     * @throws IllegalArgumentException  if a detail does not place its size, anchor or borders at its multiple of the picture's, or differs in its team colour mask
+     * @throws IllegalArgumentException  if a detail's size, anchor, borders or team colour mask does not match the picture at its multiple
      */
     public static @NotNull DetailSet<Picture> loadPictures(@NotNull ResourceProvider resources, @NotNull ResourceKey key) throws IOException {
         return load(key, pictureKey -> resources.load(ResourceTypes.PICTURE, pictureKey), DetailUtils::findPictureMismatch);
@@ -120,7 +118,7 @@ public final class DetailUtils {
      * @return the sprite sheet with its details
      * @throws ResourceNotFoundException if the provider has no sprite sheet under the key
      * @throws IOException               if the sheet or a detail cannot be read
-     * @throws IllegalArgumentException  if a detail does not place its frame box, anchor or frames at its multiple of the sheet's, or differs in its frame count or layers
+     * @throws IllegalArgumentException  if a detail's frame box, anchor, frames, frame count or layers do not match the sheet at its multiple
      */
     public static @NotNull DetailSet<SpriteSheet> loadSpriteSheets(@NotNull ResourceProvider resources, @NotNull ResourceKey key) throws IOException {
         return load(key, sheetKey -> resources.load(ResourceTypes.SPRITE_SHEET, sheetKey), DetailUtils::findSpriteSheetMismatch);
@@ -134,7 +132,7 @@ public final class DetailUtils {
      * @return the tile pictures with their details
      * @throws ResourceNotFoundException if the provider has no tileset under the key
      * @throws IOException               if the tile pictures or a detail cannot be read
-     * @throws IllegalArgumentException  if a detail's tile size is not its multiple of the tileset's, or it differs in its tile count, shape or pixel format
+     * @throws IllegalArgumentException  if a detail's tile size, tile count, shape or pixel format does not match the tileset at its multiple
      */
     public static @NotNull DetailSet<TileGraphics> loadTileGraphics(@NotNull ResourceProvider resources, @NotNull ResourceKey key) throws IOException {
         return load(key, tilesetKey -> resources.load(ResourceTypes.TILE_GRAPHICS, tilesetKey), DetailUtils::findTileGraphicsMismatch);

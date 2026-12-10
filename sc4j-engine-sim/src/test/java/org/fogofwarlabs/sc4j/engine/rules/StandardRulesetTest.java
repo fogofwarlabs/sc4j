@@ -37,9 +37,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Tests that the standard ruleset defines a complete engine game in one call and that a mod replaces a system by key and adds an order type
- * with its behavior without engine changes, that the game's triggers move the regions the settings find on its map, and that the standard
- * commands keep their fixed ids.
+ * Tests the game definition of the {@link StandardRuleset}.
  */
 final class StandardRulesetTest {
     private static final int MAP_TILES = 20;
@@ -73,7 +71,8 @@ final class StandardRulesetTest {
         OrderType dance = new OrderType(ContentId.of("test", "dance"));
         List<Unit> dancers = new ArrayList<>();
         StandardRulesetSettings settings = this.scenario.createSettings()
-                                                        .addBehaviors((game, behaviors) -> behaviors.register(dance, (context, unit) -> dancers.add(unit)))
+                                                        .addBehaviors((game, behaviors) -> behaviors.register(dance,
+                                                                                                              (context, unit) -> dancers.add(unit)))
                                                         .build();
         GameDefinition.Builder builder = this.scenario.createDefinition(SkirmishScenario.createOpenMap(MAP_TILES, MAP_TILES), settings);
         int economyIndex = this.findSystemIndex(builder.build(), EconomySystem.KEY);

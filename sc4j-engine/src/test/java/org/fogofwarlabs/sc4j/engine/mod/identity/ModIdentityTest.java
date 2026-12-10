@@ -58,6 +58,7 @@ final class ModIdentityTest {
         return jar;
     }
 
+
     @Test
     void identity_stays_equal_for_the_same_jar_contents_in_any_entry_order(@TempDir @NotNull Path directory) throws IOException, ManifestException {
         Path first = writeJar(directory.resolve("first.jar"), false, "units");

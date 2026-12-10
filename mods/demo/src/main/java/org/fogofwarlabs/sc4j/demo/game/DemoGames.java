@@ -169,7 +169,7 @@ public final class DemoGames implements GameSource {
 
     /**
      * Creates the order of a player to send its first worker, in unit slot order, to the first start location of the map that is not the
-     * player's: a person scouting. The move order replaces the worker's orders, so a game that runs it differs from one that does not.
+     * player's. The move order replaces the worker's orders.
      *
      * @param game   the game, whose map is one of the demo's maps
      * @param player the player

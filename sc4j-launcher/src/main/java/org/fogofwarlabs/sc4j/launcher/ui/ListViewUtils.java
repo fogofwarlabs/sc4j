@@ -55,8 +55,8 @@ public final class ListViewUtils {
 
     /**
      * Creates a list view of log lines that run edge to edge in a flush panel body ({@link PanelUtils#createFlushPanelBody}): the lines sit
-     * close together and are not selected, the first line ({@link #markFirstRow}) starts below the header by the room left of the lines, and
-     * the room below the last line is the same.
+     * close together and are not selected, and the room above the first line ({@link #markFirstRow}) and below the last line equals the room
+     * left of the lines.
      *
      * @param <T> the item type
      * @return the created list view
@@ -70,8 +70,7 @@ public final class ListViewUtils {
     }
 
     /**
-     * Scrolls a list view to its end, now and once more after the scene's next layout pass, in which the items' heights may change (for
-     * example when the scroll bar appears and narrows them).
+     * Scrolls a list view to its end, now and again after the scene's next layout pass.
      *
      * @param list the list view
      */
@@ -100,7 +99,7 @@ public final class ListViewUtils {
     private static void scrollToEnd(@NotNull ListView<?> list) {
         list.scrollTo(list.getItems().size() - 1);
 
-        // The list's flow estimates the positions of items it has not measured; scrolling by the rest of its length ends at its last pixel.
+        // Scrolls to the flow's last pixel; the flow only estimates the positions of unmeasured items.
         if (list.lookup(VIRTUAL_FLOW_SELECTOR) instanceof VirtualFlow<?> flow) {
             flow.scrollPixels(Double.MAX_VALUE);
         }
@@ -116,7 +115,7 @@ public final class ListViewUtils {
     }
 
     /**
-     * Sets a rich cell graphic that spans the cell width (inside its border and padding), so trailing badges align.
+     * Sets a cell graphic that spans the cell width inside its border and padding.
      *
      * @param cell    the list cell
      * @param graphic the graphic

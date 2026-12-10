@@ -15,9 +15,8 @@ import org.jetbrains.annotations.NotNull;
 import java.io.IOException;
 
 /**
- * Cancels what a player's producing unit makes: one entry of its queue ({@link ProductionSystem#cancel(ActionRequest, Unit, int)}), or, for a
- * building under construction, its construction ({@link ConstructionSystem#cancelConstruction(ActionRequest, Unit)}), each with the command's
- * request. It is the engine default command of a person's cancel; a mod registers it in its
+ * Cancels one queue entry of a player's producing unit ({@link ProductionSystem#cancel(ActionRequest, Unit, int)}) or the construction of a
+ * building under construction ({@link ConstructionSystem#cancelConstruction(ActionRequest, Unit)}). A mod registers it in its
  * {@link org.fogofwarlabs.sc4j.engine.command.CommandRegistry} under the id of its command stream.
  * {@snippet :
  * CancelProductionCommandType cancel = new CancelProductionCommandType(3);
@@ -25,10 +24,9 @@ import java.io.IOException;
  *}
  * <p>
  * The payload is {@value #PAYLOAD_LENGTH} little-endian bytes: a reference to the producer (eight bytes, {@link EntityRef#encode()}) and the queue
- * slot (one byte). Executing a command resolves the handle against the game's unit pool: a unit whose slot was freed or reused since does
- * nothing. Otherwise the game's player actions cancel ({@link PlayerActions#cancel}): a unit the issuing player does not own is refused, a
- * building under construction cancels its construction, whatever the slot, any other unit cancels the entry in the slot, and an empty slot does
- * nothing. The refunds are the systems'.
+ * slot (one byte). Executing a command does nothing for a freed or reused producer slot. Otherwise it cancels through
+ * {@link PlayerActions#cancel}: a unit the issuing player does not own is refused, a building under construction cancels its construction
+ * whatever the slot, any other unit cancels the entry in the slot, and an empty slot does nothing.
  * <p>
  * Determinism contract: executing a command changes only the producer's queue or construction and the owner's resources and capacity, through
  * the game's player actions.
@@ -70,7 +68,7 @@ public final class CancelProductionCommandType implements CommandType<CancelProd
 
     /**
      * Creates a {@link CancelProductionCommand} instance that cancels a queue slot of a producer, or the construction of a building under
-     * construction, encoding the producer for the game.
+     * construction.
      *
      * @param game     the game the producer belongs to
      * @param producer the producing unit, or the building under construction

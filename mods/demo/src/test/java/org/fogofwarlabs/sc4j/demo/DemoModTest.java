@@ -24,8 +24,7 @@ import java.util.List;
 /**
  * Tests the demo booted by the engine's mod host on the engine's headless tasks: its jar plays a computer game to its end and records its
  * replay, a run of that replay reproduces the state hash of every game tick and the outcome, two machines in one process play the same network
- * game, its tool lists its maps, and it refuses an unknown map and a damaged replay. (A run with a window opens the demo's client; its scenes
- * are tested offscreen.)
+ * game, its tool lists its maps, and it refuses an unknown map and a damaged replay.
  */
 final class DemoModTest {
     private static final @NotNull String SEED = "20261107";
@@ -34,6 +33,14 @@ final class DemoModTest {
     private static @NotNull LaunchRequest createTask(@NotNull String name) {
         return new LaunchRequest.Builder().setTask(name).build();
     }
+
+    private static @NotNull ModHost openJar(@NotNull Path directory, @NotNull String @NotNull ... arguments) throws IOException,
+                                                                                                                    ModException,
+                                                                                                                    SettingValuesException {
+        return ModHost.open(JarModSource.read(DemoTestResources.getModJar()),
+                            TestModHost.createOptions(directory).setArguments(List.of(arguments)).build());
+    }
+
 
     @Test
     void a_simulated_game_of_the_jar_records_a_replay_that_reproduces_every_game_tick(@TempDir @NotNull Path directory) throws IOException,
@@ -110,12 +117,5 @@ final class DemoModTest {
             Assertions.assertThrows(ModException.class, () -> host.launch(createTask(PlayReplayTask.NAME)), "the task needs a replay");
             Assertions.assertEquals(0, host.runTool(DemoMod.MAPS_TOOL, List.of()));
         }
-    }
-
-    private static @NotNull ModHost openJar(@NotNull Path directory, @NotNull String @NotNull ... arguments) throws IOException,
-                                                                                                                    ModException,
-                                                                                                                    SettingValuesException {
-        return ModHost.open(JarModSource.read(DemoTestResources.getModJar()),
-                            TestModHost.createOptions(directory).setArguments(List.of(arguments)).build());
     }
 }

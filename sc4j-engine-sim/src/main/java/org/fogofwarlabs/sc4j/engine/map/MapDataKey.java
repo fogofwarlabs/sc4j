@@ -3,9 +3,8 @@ package org.fogofwarlabs.sc4j.engine.map;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Identifies one typed extension of a map ({@link MapModel#find}): data of the map's format or of a mod beyond the engine map model, such as
- * the triggers and locations of the engine map format or a mod's own map settings. A key is compared by identity; the format or mod that
- * defines the data keeps it as a constant.
+ * Identifies one typed extension of a map beyond the engine map model ({@link MapModel#find}), such as the triggers of the engine map format.
+ * Keys are compared by identity and kept as constants.
  * {@snippet :
  * public static final MapDataKey<StandardMapData> KEY = MapDataKey.of("sc4j:map-data", StandardMapData.class);
  *}
@@ -24,6 +23,7 @@ public final class MapDataKey<T> {
     public static <T> @NotNull MapDataKey<T> of(@NotNull String name, @NotNull Class<T> type) {
         return new MapDataKey<>(name, type);
     }
+
 
     private final @NotNull String name;
     private final @NotNull Class<T> type;

@@ -40,11 +40,8 @@ import java.util.List;
 import java.util.function.UnaryOperator;
 
 /**
- * Tests the engine default production system in an engine-only game: the queue spends the cost, waits for supply and requirements and creates
- * the unit after its build time, holds the mod's number of entries, cancelling refunds the mod's share and the held supply and keeps the order
- * of the other entries, the supply can be held from the enqueue, a producer that leaves the game gives its held supply back, the wait listener
- * tells a wait at the play step only while its producer stays in the game and the wait of a setup tick at the next play step, a trained unit
- * walks to its producer's rally point, and a trained unit acquires and kills an enemy with the engine combat default.
+ * Tests the engine default production system: queue costs, capacity and supply waits, cancel refunds, the wait listener, rally points and
+ * trained units in combat.
  */
 final class StandardProductionSystemTest {
     private static final int UNIT_LIMIT = 16;
@@ -387,7 +384,7 @@ final class StandardProductionSystemTest {
 
         simulation.addTickListener(new ProductionWaitListener(simulation.getEffects(), (unit, verdict) -> told.add(unit)));
 
-        // The standard production system runs in running ticks only: the wait recorded here stands for one that the setup tick started.
+        // Records a wait as one the setup tick started.
         waits.record(simulation.getTick(), producer, ActionVerdict.ofMissingCapacity(this.supply));
         simulation.setupTick();
 

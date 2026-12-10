@@ -45,7 +45,7 @@ final class GameFileListSceneTest {
 
     private static final @NotNull String MAGIC = "TESTREP ";
     /**
-     * The client time of one tick of the test replays: one second, so that a file of 14 bytes runs {@code 0:14}.
+     * The tick rate of the test replays: one second per tick; a file of 14 bytes runs {@code 0:14}.
      */
     private static final @NotNull TickRate TICK_RATE = TickRate.ofMilliseconds(1000);
     /**
@@ -116,6 +116,7 @@ final class GameFileListSceneTest {
     private static @NotNull String formatDate(long time) {
         return DATE_FORMAT.format(Instant.ofEpochMilli(time).atZone(ZoneId.systemDefault()));
     }
+
 
     @Test
     void game_file_list_scene_lists_the_readable_replays_and_reports_the_choice(@TempDir @NotNull Path storage) throws IOException,

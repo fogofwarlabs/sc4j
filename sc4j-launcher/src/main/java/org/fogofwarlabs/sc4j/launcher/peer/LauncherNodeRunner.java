@@ -12,10 +12,12 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Runs the launcher's node for the launcher application: it starts the node with the install's saved settings, restarts it when the user
- * changes them, and keeps why the node does not run (another launcher of the install holds it, or a broken key file). While another launcher
- * holds the node, it tries again every {@value #LOCK_RETRY_MILLIS} ms and takes the node once that launcher has closed. A node that cannot
- * start leaves the launcher running without it. Used from the user interface thread; the retries run on a daemon thread of their own.
+ * Runs the launcher's node: starts the node with the install's saved settings, restarts it if the user changes them, and keeps the reason
+ * the node does not run (another launcher of the install holds it, or a broken key file).
+ * <p>
+ * While another launcher holds the node, it tries again every {@value #LOCK_RETRY_MILLIS} ms and takes the node once that launcher has
+ * closed. A node that cannot start leaves the launcher running without it. Used from the user interface thread; the retries run on a daemon
+ * thread of their own.
  */
 public final class LauncherNodeRunner implements Closeable {
     /**
@@ -24,6 +26,7 @@ public final class LauncherNodeRunner implements Closeable {
     public static final long LOCK_RETRY_MILLIS = 300_000L;
 
     private static final @NotNull Logger LOGGER = Logger.of(LauncherNodeRunner.class);
+
     private static final @NotNull String THREAD_NAME = "sc4j-launcher-node-retry";
 
     private final @NotNull InstallLayout install;
@@ -40,7 +43,7 @@ public final class LauncherNodeRunner implements Closeable {
     private boolean closed;
 
     /**
-     * Creates a {@link LauncherNodeRunner} instance; the node starts with {@link #start()}.
+     * Creates a {@link LauncherNodeRunner} instance. The node starts with {@link #start()}.
      *
      * @param install the install
      */
@@ -60,7 +63,7 @@ public final class LauncherNodeRunner implements Closeable {
     }
 
     /**
-     * @return the settings the node runs with, or was asked to run with
+     * @return the settings the node runs with or is to run with
      */
     public synchronized @NotNull NodeSettings getSettings() {
         return this.settings;
@@ -83,7 +86,7 @@ public final class LauncherNodeRunner implements Closeable {
     }
 
     /**
-     * @return why the node does not run or the settings were not saved, or {@code null}
+     * @return the reason the node does not run or the settings were not saved, or {@code null} if none
      */
     public synchronized @Nullable String getProblem() {
         return this.problem;
@@ -91,7 +94,7 @@ public final class LauncherNodeRunner implements Closeable {
 
 
     /**
-     * Starts the node with the saved settings and schedules the tries to take the node while another launcher holds it; a settings file that
+     * Starts the node with the saved settings and schedules the tries to take the node while another launcher holds it. A settings file that
      * cannot be read is logged and the default settings are used.
      */
     public synchronized void start() {
@@ -106,10 +109,10 @@ public final class LauncherNodeRunner implements Closeable {
     }
 
     /**
-     * Saves other settings and restarts the node with them; while another launcher holds the node, they apply when this launcher takes it.
+     * Saves changed settings and restarts the node with them. While another launcher holds the node, they apply once this launcher takes it.
      *
      * @param changed the settings
-     * @return why the settings could not be saved or the node could not start with them, or {@code null} otherwise
+     * @return the reason the settings could not be saved or the node could not start with them, or {@code null} otherwise
      */
     public synchronized @Nullable String changeSettings(@NotNull NodeSettings changed) {
         try {
@@ -149,6 +152,7 @@ public final class LauncherNodeRunner implements Closeable {
             this.node          = null;
             this.heldElsewhere = false;
             this.problem       = String.valueOf(exception.getMessage());
+
             LOGGER.warning("BEACON.LINK: the launcher node cannot start: {0}", this.problem);
         }
     }

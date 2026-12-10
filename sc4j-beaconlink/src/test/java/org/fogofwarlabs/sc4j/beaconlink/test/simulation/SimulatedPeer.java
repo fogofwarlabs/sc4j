@@ -49,6 +49,7 @@ public final class SimulatedPeer implements SimulatedNetwork.Endpoint {
 
     /**
      * @return the peer's public address (behind a symmetric NAT, the address of its first mapping is another one)
+     * @throws IllegalStateException if the network has not set the address yet
      */
     public @NotNull InetSocketAddress getAddress() {
         InetSocketAddress current = this.address;

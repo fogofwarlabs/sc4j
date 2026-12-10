@@ -23,8 +23,8 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
 /**
- * Reads a mod jar as a zip file: its manifest {@value #FILE_NAME} at the jar root and the images the manifest names.
- * It never loads or runs a class of the mod, so a broken mod cannot harm the launcher or the runtime that reads it.
+ * Reads a mod jar as a zip file: its manifest {@value #FILE_NAME} at the jar root and the images the manifest names. It never loads or runs a
+ * class of the mod.
  * <p>
  * Reading validates the manifest: the required fields {@code format}, {@code id}, {@code name}, {@code version},
  * {@code engine} and {@code entry}, their syntax, the optional fields' types, the required mods (each with an id of the mod id's syntax, unique
@@ -40,9 +40,8 @@ public final class ModManifestReader {
      * The manifest's jar entry.
      */
     public static final @NotNull String FILE_NAME = "sc4j-mod.json";
-
     /**
-     * The manifest format this release reads.
+     * The manifest format that is read.
      */
     public static final int FORMAT = 1;
 
@@ -50,7 +49,6 @@ public final class ModManifestReader {
      * The largest manifest read, in bytes.
      */
     public static final int MAXIMUM_MANIFEST_SIZE = 1024 * 1024;
-
     /**
      * The largest image read, in bytes.
      */
@@ -60,11 +58,13 @@ public final class ModManifestReader {
     private static final @NotNull Pattern ENTRY_PATTERN = Pattern.compile("([A-Za-z_$][A-Za-z0-9_$]*\\.)*[A-Za-z_$][A-Za-z0-9_$]*");
     private static final @NotNull Pattern ENTRY_NAME_PATTERN = Pattern.compile("[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)*");
     private static final @NotNull Pattern FOLDER_ID_PATTERN = Pattern.compile("[A-Za-z][A-Za-z0-9_-]*");
+
     private static final @NotNull String PARENT_SEGMENT = "..";
     private static final @NotNull String CURRENT_SEGMENT = ".";
     private static final @NotNull String PATH_SEPARATOR = "/";
     private static final @NotNull String WINDOWS_PATH_SEPARATOR = "\\";
     private static final @NotNull String DRIVE_SEPARATOR = ":";
+
     private static final byte @NotNull [] PNG_SIGNATURE = {(byte) 0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n'};
 
     private static final @NotNull String FORMAT_FIELD = "format";
@@ -392,10 +392,12 @@ public final class ModManifestReader {
     }
 
     /**
-     * Normalizes a folder path of {@code folders}: drops empty and {@code .} segments and joins the others with {@code /}.
+     * Normalizes a folder path of {@code folders}: drops empty and {@code .} segments and joins the others with {@code /}. The path is invalid if
+     * it is absolute, names a drive, uses {@code \} as separator, has a {@code ..} segment or a segment with surrounding white space, cannot be a
+     * path of this system or names no folder.
      *
-     * @return the normalized path, or {@code null} when the path is absolute, names a drive, uses {@code \} as separator, has a
-     *         {@code ..} segment or a segment with surrounding white space, cannot be a path of this system or names no folder
+     * @param path the folder path
+     * @return the normalized path, or {@code null} if the path is invalid
      */
     private static @Nullable String normalizeFolderPath(@NotNull String path) {
         if (path.startsWith(PATH_SEPARATOR) || path.contains(WINDOWS_PATH_SEPARATOR) || path.contains(DRIVE_SEPARATOR)) {

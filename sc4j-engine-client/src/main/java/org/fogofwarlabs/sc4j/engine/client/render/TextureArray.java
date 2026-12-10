@@ -5,8 +5,8 @@ import org.jetbrains.annotations.NotNull;
 import java.nio.ByteBuffer;
 
 /**
- * Holds layers of two-dimensional images of one size and format that a shader samples by layer index, for example the tiles of a tile set or
- * the frames of an animated mask ({@link GraphicsDevice#createTextureArray}).
+ * Holds layers of two-dimensional images of one size and format that a shader samples by layer index
+ * ({@link GraphicsDevice#createTextureArray}).
  */
 public interface TextureArray extends SampledTexture {
     /**
@@ -30,7 +30,7 @@ public interface TextureArray extends SampledTexture {
     @NotNull TextureSampling getSampling();
 
     /**
-     * Sets how the layers are sampled from now on.
+     * Sets how the layers are sampled.
      *
      * @param sampling the sampling
      * @throws IllegalStateException if the array is closed

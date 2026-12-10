@@ -29,12 +29,12 @@ import java.util.concurrent.*;
 
 /**
  * Maps a UDP port with UPnP Internet Gateway Device versions 1 and 2 at one device: an SSDP search finds the devices
- * ({@link #search(PortMappingConfiguration)}), a device's description names the control URL of its WAN connection service ({@code WANIPConnection}
- * version 2 first, then version 1, then {@code WANPPPConnection}), and SOAP actions read the external address ({@code GetExternalIPAddress}), map
- * ({@code AddPortMapping}, {@code AddAnyPortMapping} on version 2), renew (the same {@code AddPortMapping}) and delete ({@code DeletePortMapping}).
- * The mapping's internal client is the local address facing the device. A conflict (error {@value #ERROR_CONFLICT}) is answered with another external
- * port, or on version 2 with {@code AddAnyPortMapping}; a device that takes only permanent leases (error {@value #ERROR_ONLY_PERMANENT_LEASES}) is
- * asked again with lease {@code 0}.
+ * ({@link #search(PortMappingConfiguration)}), a device's description names the control URL of its WAN connection service
+ * ({@code WANIPConnection} version 2 first, then version 1, then {@code WANPPPConnection}), and SOAP actions read the external address
+ * ({@code GetExternalIPAddress}), map ({@code AddPortMapping}, {@code AddAnyPortMapping} on version 2), renew (the same
+ * {@code AddPortMapping}) and delete ({@code DeletePortMapping}). The mapping's internal client is the local address facing the device. A
+ * conflict (error {@value #ERROR_CONFLICT}) is answered with another external port, or on version 2 with {@code AddAnyPortMapping}; a device
+ * that takes only permanent leases (error {@value #ERROR_ONLY_PERMANENT_LEASES}) is asked again with lease {@code 0}.
  * <p>
  * Before mapping, the client removes leftover mappings of this computer: the device's mappings ({@code GetGenericPortMappingEntry}) of the
  * UDP protocol to the local address with the configured description whose internal port no socket of this computer holds.
@@ -59,8 +59,7 @@ final class UpnpClient implements MappingClient {
     private static final @NotNull String HTTP_SCHEME = "http";
     private static final int HTTP_OK = 200;
     /**
-     * The time an HTTP connection or request to the device may take, in milliseconds: longer than the datagram answer time, since the first
-     * HTTP exchange of a process also starts the HTTP client.
+     * The time an HTTP connection or request to the device may take, in milliseconds.
      */
     private static final long HTTP_TIMEOUT_MILLIS = 8_000L;
     private static final int MAXIMUM_DOCUMENT_LENGTH = 65_536;
@@ -113,9 +112,8 @@ final class UpnpClient implements MappingClient {
 
     /**
      * Searches UPnP devices with SSDP. A search to a multicast address goes out from each IPv4 address of the local interfaces that are up,
-     * on a socket bound to that address, so that two devices at one address on two local networks are both found; a search to another
-     * address goes out from one socket. Each search waits the configured answer time and takes every device that answers with a location
-     * at its own address.
+     * on a socket bound to that address; a search to another address goes out from one socket. Each search waits the configured answer time
+     * and takes every device that answers with a location at its own address.
      *
      * @param configuration the search address and the answer time
      * @return a client for each device found, not yet checked with {@link #find()}
@@ -162,6 +160,11 @@ final class UpnpClient implements MappingClient {
     /**
      * Searches UPnP devices from one socket: the search for each device type, sent twice in the answer time, and every answer with a
      * location at the answering address.
+     *
+     * @param configuration    the search address and the answer time
+     * @param localAddress     the local address the socket is bound to, or {@code null} for any
+     * @param networkInterface the interface multicast searches go out on, or {@code null} for the system's choice
+     * @return a client for each device found
      */
     private static @NotNull List<@NotNull UpnpClient> searchFrom(@NotNull PortMappingConfiguration configuration,
                                                                  @Nullable InetAddress localAddress, @Nullable NetworkInterface networkInterface) {
@@ -222,6 +225,10 @@ final class UpnpClient implements MappingClient {
 
     /**
      * Sends the search for each device type.
+     *
+     * @param socket the socket to send from
+     * @param target the search address and port
+     * @throws IOException if a datagram cannot be sent
      */
     private static void sendSearch(@NotNull DatagramSocket socket, @NotNull InetSocketAddress target) throws IOException {
         for (String searchTarget : SEARCH_TARGETS) {
@@ -270,6 +277,10 @@ final class UpnpClient implements MappingClient {
 
     /**
      * Reads the trimmed text of the first element of a local name below an element.
+     *
+     * @param parent the element to search below
+     * @param name   the local name
+     * @return the trimmed text, or {@code null} if no element has the name
      */
     private static @Nullable String readText(@NotNull Element parent, @NotNull String name) {
         NodeList elements = parent.getElementsByTagNameNS("*", name);
@@ -279,6 +290,10 @@ final class UpnpClient implements MappingClient {
 
     /**
      * Reads a response body of at most {@value #MAXIMUM_DOCUMENT_LENGTH} bytes.
+     *
+     * @param response the response
+     * @return the body
+     * @throws IOException if the body cannot be read or is longer than the limit
      */
     private static byte @NotNull [] readBody(@NotNull HttpResponse<InputStream> response) throws IOException {
         try (InputStream input = response.body()) {
@@ -335,6 +350,10 @@ final class UpnpClient implements MappingClient {
 
     /**
      * Tells whether a URL is a plain HTTP URL at an address.
+     *
+     * @param uri     the URL
+     * @param address the address
+     * @return {@code true} if the URL is an HTTP URL whose host is the address, {@code false} otherwise
      */
     private static boolean isAt(@NotNull URI uri, @NotNull InetAddress address) {
         String host = uri.getHost();
@@ -351,7 +370,10 @@ final class UpnpClient implements MappingClient {
     }
 
     /**
-     * Tells whether no socket of this computer holds a UDP port: a socket on every local address can take it.
+     * Tells whether no socket of this computer holds a UDP port.
+     *
+     * @param port the UDP port
+     * @return {@code true} if a socket on every local address can take the port, {@code false} otherwise
      */
     private static boolean isPortFree(int port) {
         try (DatagramSocket socket = new DatagramSocket(port)) {
@@ -520,6 +542,12 @@ final class UpnpClient implements MappingClient {
 
     /**
      * Takes a WAN connection service whose control URL is at the device's address and that reports an external IPv4 address.
+     *
+     * @param base    the base URL of the description
+     * @param control the service's control URL, relative to the base
+     * @param type    the service type
+     * @return {@code true} if the service is taken, {@code false} otherwise
+     * @throws InterruptedException if the thread is interrupted while it waits for the device
      */
     private boolean useService(@NotNull URI base, @NotNull String control, @NotNull String type) throws InterruptedException {
         URI resolved;
@@ -567,6 +595,8 @@ final class UpnpClient implements MappingClient {
     /**
      * Removes the device's leftover mappings of this computer: UDP, to the local address, with the configured description, and with an
      * internal port no socket of this computer holds.
+     *
+     * @throws InterruptedException if the thread is interrupted while it waits for the device
      */
     private void removeLeftovers() throws InterruptedException {
         InetAddress local = this.localAddress;

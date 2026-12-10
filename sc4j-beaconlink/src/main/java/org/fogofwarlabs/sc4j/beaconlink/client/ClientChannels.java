@@ -34,9 +34,8 @@ import java.util.random.RandomGenerator;
  * <p>
  * A signal is taken only from a registered node, for the session's key and connection, inside the replay window, with a valid signature of
  * the sender. Its nonce is remembered under its sender, bounded per sender, and only when the session acts on it: an answer or a refusal of a
- * channel it has, an offer it waits for or keeps, a join of a room it holds. So other participants' signals cannot fill what the session
- * remembers of each other's. A join offer that never connects holds its channel only until {@value #MAXIMUM_PENDING_JOINS} newer ones arrive;
- * then the oldest gives way, so strangers cannot fill the session's channels and keep real joiners out.
+ * channel it has, an offer it waits for or keeps, a join of a room it holds. A join offer that never connects holds its channel only until
+ * {@value #MAXIMUM_PENDING_JOINS} newer ones arrive; then the oldest gives way.
  * <p>
  * An offer that joins a room the session holds is answered only when the joiner's session identity (engine version included) equals the
  * run's; otherwise the session refuses it with the first differing part ({@link JoinRefusal}). A relay frame from a participant the session
@@ -231,7 +230,7 @@ final class ClientChannels {
 
     /**
      * Joins a room: opens a channel to the room's host and asks it to let this participant join. When the session shares no node with the
-     * host, it registers at the host's home nodes named by the room's advertisement, so that its signals reach the host.
+     * host, it registers at the host's home nodes named by the room's advertisement.
      *
      * @param room     the room, found by a search
      * @param password the password of a private room, ignored for a public room
@@ -265,6 +264,9 @@ final class ClientChannels {
     /**
      * Tells which side of a channel to another participant offers: the side with the lower key, and of two connections of one account the
      * side with the lower connection number (both unsigned).
+     *
+     * @param peer the other participant
+     * @return {@code true} if this side offers, {@code false} otherwise
      */
     private boolean isOfferingTo(@NotNull LinkParticipant peer) {
         int order = this.client.getKey().compareTo(IdentityKey.of(peer.getPlayer().getKey()));
@@ -444,7 +446,7 @@ final class ClientChannels {
 
         long signalMillis = envelope.getTimestampMillis();
 
-        // A repeated answer changes nothing, so a replayed offer of an answered channel needs no remembered nonce.
+        // A replayed offer of an answered channel only repeats the answer and needs no remembered nonce.
         if (channel != null && channel.isAwaitingOffer()) {
             return this.isNewSignal(envelope, nowMillis) && channel.acceptOffer(offer, node, signalMillis, nowMillis);
         }
@@ -501,7 +503,7 @@ final class ClientChannels {
             refusal = JoinRefusal.WRONG_PASSWORD;
         }
 
-        // A refusal changes nothing at this side, so a replayed refused join needs no remembered nonce either.
+        // A replayed refused join only repeats the refusal and needs no remembered nonce.
         if (room == null || refusal != null) {
             this.refuseJoin(sender, offer, refusal, node);
 
@@ -537,8 +539,7 @@ final class ClientChannels {
     }
 
     /**
-     * Closes the oldest join channel that did not open yet when {@value #MAXIMUM_PENDING_JOINS} of them are waiting, so that a new join gets
-     * its place.
+     * Closes the oldest join channel that did not open yet when {@value #MAXIMUM_PENDING_JOINS} of them are waiting.
      */
     private void makeRoomForJoin() {
         PeerChannel oldest = null;

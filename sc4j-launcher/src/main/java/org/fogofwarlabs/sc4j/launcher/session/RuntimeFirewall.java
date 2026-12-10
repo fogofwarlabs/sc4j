@@ -27,7 +27,7 @@ public final class RuntimeFirewall {
     private static final @NotNull String THREAD_NAME = "sc4j-launcher-firewall";
 
     /**
-     * Creates the {@link RuntimeFirewall} of a Java program with the firewall of the operating system ({@link InboundFirewall#createDefault()}).
+     * Creates a {@link RuntimeFirewall} instance for a Java program with the operating system's firewall ({@link InboundFirewall#createDefault()}).
      *
      * @param program the Java program the launcher starts games with, an absolute path
      * @return the created {@link RuntimeFirewall} instance, or {@link #UNCHECKED} when the program is the launcher's own executable
@@ -37,7 +37,7 @@ public final class RuntimeFirewall {
     }
 
     /**
-     * Creates the {@link RuntimeFirewall} of a Java program.
+     * Creates a {@link RuntimeFirewall} instance for a Java program.
      *
      * @param firewall       the firewall
      * @param program        the Java program the launcher starts games with, an absolute path
@@ -55,11 +55,11 @@ public final class RuntimeFirewall {
     }
 
     /**
-     * Gives the state that stands for two states, the worse one: {@link FirewallState#BLOCKED}, then {@link FirewallState#NO_RULE},
+     * Returns the worse of two states, from the worst: {@link FirewallState#BLOCKED}, then {@link FirewallState#NO_RULE},
      * {@link FirewallState#UNKNOWN}, {@link FirewallState#CHECKING}, {@link FirewallState#ALLOWED} and {@link FirewallState#NOT_NEEDED}.
      *
-     * @param first  a state
-     * @param second another state
+     * @param first  the first state
+     * @param second the second state
      * @return the worse state
      */
     public static @NotNull FirewallState combine(@NotNull FirewallState first, @NotNull FirewallState second) {
@@ -80,12 +80,14 @@ public final class RuntimeFirewall {
 
     private final @Nullable InboundFirewall firewall;
     private final @Nullable Path program;
+
     private final @NotNull AtomicReference<@NotNull FirewallState> state;
 
     private RuntimeFirewall(@Nullable InboundFirewall firewall, @Nullable Path program) {
         this.firewall = firewall;
         this.program  = program;
-        this.state    = new AtomicReference<>(program == null ? FirewallState.NOT_NEEDED : FirewallState.CHECKING);
+
+        this.state = new AtomicReference<>(program == null ? FirewallState.NOT_NEEDED : FirewallState.CHECKING);
     }
 
     /**
@@ -130,6 +132,7 @@ public final class RuntimeFirewall {
         }
 
         LOGGER.info("LAUNCHER: firewall allow requested for {0}", checkedProgram);
+
         Thread.ofVirtual().name(THREAD_NAME).start(() -> {
             checked.requestAllow(List.of(checkedProgram));
             this.readState(checked, checkedProgram);

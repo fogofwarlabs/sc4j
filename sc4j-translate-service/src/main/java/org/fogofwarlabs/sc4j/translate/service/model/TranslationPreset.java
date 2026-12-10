@@ -60,20 +60,20 @@ public interface TranslationPreset {
     @Nullable Locale findLanguage(@NotNull String code);
 
     /**
-     * Loads the translation model from the installed files.
+     * Creates a {@link TranslationModel} instance from the installed files.
      *
      * @param folder  the folder holding the preset's files
      * @param options the options of the model, such as its device; the preset applies those its model supports
-     * @return the loaded translation model, which the caller closes
+     * @return the created {@link TranslationModel} instance, which the caller closes
      * @throws ModelException if a file is missing or cannot be loaded
      */
     @NotNull TranslationModel createTranslationModel(@NotNull Path folder, @NotNull TranslationModelOptions options) throws ModelException;
 
     /**
-     * Loads the language identifier from the installed files.
+     * Creates a {@link LanguageIdentifier} instance from the installed files.
      *
      * @param folder the folder holding the preset's files
-     * @return the loaded language identifier, which the caller closes, or {@code null} when the preset has none
+     * @return the created {@link LanguageIdentifier} instance, which the caller closes, or {@code null} when the preset has none
      * @throws ModelException if a file is missing or cannot be loaded
      */
     @Nullable LanguageIdentifier createLanguageIdentifier(@NotNull Path folder) throws ModelException;

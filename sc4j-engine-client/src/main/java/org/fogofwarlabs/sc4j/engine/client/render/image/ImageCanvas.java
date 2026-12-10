@@ -14,19 +14,18 @@ import java.awt.geom.Rectangle2D;
 import java.awt.image.BufferedImage;
 
 /**
- * Draws into a picture in memory: the canvas of an {@link ImageGraphicsDevice}, the engine's software {@link Canvas} on Java2D, for offscreen
- * frames of a client (screenshots, checks of screens) without a window. Drawing has no antialiasing and textures are sampled
- * nearest-neighbour, so a frame is the same on every machine. The device's window picture is the framebuffer: drawing begun on an interface
- * surface ({@link #begin(UiSurface)}) is in its logical units, scaled onto the picture; drawing begun on a render target draws into the picture
- * of its color target {@code 0}.
+ * Draws into pictures in memory with Java2D: the {@link Canvas} of an {@link ImageGraphicsDevice}. Drawing has no antialiasing and textures
+ * are sampled nearest-neighbour. The device's window picture is the framebuffer; drawing begun on a render target draws into the picture of
+ * its color target {@code 0}.
  * <p>
- * A texture drawn with a colour other than opaque white is multiplied with it channel by channel, alpha included; each colour's tinted copy
- * of a texture is made once and kept with the texture. A texture drawn with a team colour mask is composed on the CPU, once per mask, team
- * colour and colour, and kept the same way. A distance field glyph draws the texels whose field reaches {@link Canvas#DISTANCE_FIELD_EDGE} in
- * its colour, without a shadow.
+ * A texture drawn with a colour other than opaque white is multiplied with it channel by channel, alpha included; the tinted copy is made
+ * once per colour and kept with the texture. A texture drawn with a team colour mask is composed on the CPU once per mask, team colour and
+ * colour and kept the same way. A distance field glyph draws the texels whose field reaches {@link Canvas#DISTANCE_FIELD_EDGE} in its colour,
+ * without a shadow.
  */
 public final class ImageCanvas implements DeviceCanvas {
     private static final int OPAQUE_BLACK = 0x000000FF;
+
     private static final int RGBA_RED_SHIFT = 24;
     private static final int RGBA_GREEN_SHIFT = 16;
     private static final int RGBA_BLUE_SHIFT = 8;
@@ -116,10 +115,10 @@ public final class ImageCanvas implements DeviceCanvas {
     }
 
     /**
-     * Begins drawing over the whole window in the logical units of an interface surface: the surface's logical area maps onto the whole
-     * framebuffer, and {@link #getWidth} and {@link #getHeight} are its logical size.
+     * Begins drawing over the whole window in the logical units of an interface surface; {@link #getWidth} and {@link #getHeight} return its
+     * logical size.
      * <p>
-     * The picture is the framebuffer; the surface's logical area maps onto the whole picture.
+     * The surface's logical area maps onto the whole window picture.
      *
      * @param surface the interface surface of the frame
      */
@@ -132,9 +131,8 @@ public final class ImageCanvas implements DeviceCanvas {
     }
 
     /**
-     * Begins drawing into a render target whose pixel grid may differ from the drawing coordinates: the coordinates of
-     * {@code coordinateWidth} by {@code coordinateHeight} map onto the whole target (for example a low resolution target that is scaled up to
-     * the window afterwards). Only color target {@code 0} is drawn.
+     * Begins drawing into color target {@code 0} of a render target; drawing coordinates of {@code coordinateWidth} by
+     * {@code coordinateHeight} map onto the whole target.
      *
      * @param target           the target, of the canvas's device
      * @param coordinateWidth  the drawing coordinates' width
@@ -167,13 +165,8 @@ public final class ImageCanvas implements DeviceCanvas {
     }
 
     /**
-     * Begins drawing into a render target as {@link #begin(RenderTarget, int, int)} does, limited to a clip rectangle for the whole drawing:
-     * nothing is drawn outside it, {@link #setClip} limits the drawing within it, and a lifted clip returns to it. A renderer that lets other
-     * code draw into a part of its target (for example drawing over a world view) keeps that drawing inside the part this way, whatever clips
-     * the other code sets and lifts.
-     * <p>
-     * A canvas owns the clip of its drawing: a pass or another canvas drawing cannot run at the same time on a device, so no clip of a caller
-     * is in effect when the drawing begins; the clip rectangle of this method takes its place.
+     * Begins drawing into a render target as {@link #begin(RenderTarget, int, int)} does, limited to a clip rectangle for the whole drawing.
+     * {@link #setClip} limits the drawing within that rectangle, and a lifted clip returns to it. No clip set before the drawing applies.
      *
      * @param target           the target, of the canvas's device
      * @param coordinateWidth  the drawing coordinates' width
@@ -185,8 +178,7 @@ public final class ImageCanvas implements DeviceCanvas {
      * @throws IllegalArgumentException if the target belongs to another device or has no color target {@code 0}
      */
     @Override
-    public void begin(@NotNull RenderTarget target, int coordinateWidth, int coordinateHeight,
-                      int clipX, int clipY, int clipWidth, int clipHeight) {
+    public void begin(@NotNull RenderTarget target, int coordinateWidth, int coordinateHeight, int clipX, int clipY, int clipWidth, int clipHeight) {
         this.begin(target, coordinateWidth, coordinateHeight);
 
         Rectangle2D clip = new Rectangle2D.Float(clipX * this.scaleX, clipY * this.scaleY,
@@ -229,8 +221,7 @@ public final class ImageCanvas implements DeviceCanvas {
     }
 
     /**
-     * Returns the framebuffer pixels one drawing unit covers in the current drawing, so that a drawer can pick pictures of a matching
-     * resolution.
+     * Returns the framebuffer pixels one drawing unit covers in the current drawing.
      *
      * @return the pixels per drawing unit across
      */
@@ -243,7 +234,7 @@ public final class ImageCanvas implements DeviceCanvas {
      * Returns whether the canvas draws a texture with a team colour mask
      * ({@link #drawTexture(Texture, Texture, int, float, float, float, float, float, float, float, float, int)}).
      *
-     * @return {@code true}: the canvas composes masked textures on the CPU
+     * @return {@code true}; the canvas composes masked textures on the CPU
      */
     @Override
     public boolean supportsTeamColorMask() {
@@ -256,7 +247,7 @@ public final class ImageCanvas implements DeviceCanvas {
      *
      * @param x      the left coordinate
      * @param y      the top coordinate
-     * @param width  the width, or a negative value to draw over the whole target, or the drawing's own clip, again
+     * @param width  the width, or a negative value to lift the limit
      * @param height the height
      */
     @Override
@@ -306,7 +297,7 @@ public final class ImageCanvas implements DeviceCanvas {
      *
      * @param width  the image width in pixels
      * @param height the image height in pixels
-     * @param colors the row-major pixels, top row first, packed {@code 0xAARRGGBB} with straight alpha as the resource model stores them
+     * @param colors the row-major pixels, top row first, packed {@code 0xAARRGGBB} with straight alpha
      * @return the created {@link Texture} instance, closed by the caller
      * @throws IllegalArgumentException if a dimension is not positive or the pixels do not match the dimensions
      */
@@ -360,11 +351,9 @@ public final class ImageCanvas implements DeviceCanvas {
     }
 
     /**
-     * Draws part of a texture with a team colour added through a mask, for example a unit sprite in its player's colour. The mask is
-     * sampled at the texture coordinates of the texture; its red channel ({@code 0} to {@code 1}) weights the team colour. The drawn colour
-     * channels are {@code min(texture.rgb + mask.r * team.rgb, 1)}, the drawn alpha is the texture's, and the result is multiplied with the
-     * colour. The texture holds the picture with its team coloured parts black, so that one texture and one mask draw the picture in every team
-     * colour without a texture per colour.
+     * Draws part of a texture with a team colour added through a mask. The mask is sampled at the texture's coordinates and its red channel,
+     * {@code 0} to {@code 1}, weights the team colour: the drawn colour channels are {@code min(texture.rgb + mask.r * team.rgb, 1)}, the
+     * drawn alpha is the texture's, and the result is multiplied with the colour.
      * <p>
      * The masked picture is composed on the CPU and kept with the texture per mask, team colour and colour.
      *
@@ -488,7 +477,7 @@ public final class ImageCanvas implements DeviceCanvas {
     }
 
     /**
-     * Fills a convex quadrilateral, for example the screen outline of a diamond cell or of a footprint.
+     * Fills a convex quadrilateral.
      * <p>
      * The canvas fills every outline as one polygon.
      *

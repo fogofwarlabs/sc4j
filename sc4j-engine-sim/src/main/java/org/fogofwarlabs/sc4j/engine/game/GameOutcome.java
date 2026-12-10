@@ -18,13 +18,12 @@ import java.io.IOException;
 import java.util.Arrays;
 
 /**
- * Holds where each player of a game stands ({@link PlayerOutcome}) and whether the game is over. The game owns one instance; triggers, the
- * surrender command and the mod's rules decide about players ({@link #decide}), and clients, computer players and sessions read it. A player's
- * outcome changes once, from {@link PlayerOutcome#PLAYING}; the {@link #PLAYER_DECIDED} hooks hear each decision. The participants are the
- * players whose setup slots are not neutral; the game is over when every participant is decided.
+ * Holds where each player of a game stands ({@link PlayerOutcome}) and whether the game is over. Rules decide about players ({@link #decide});
+ * a player's outcome changes once, from {@link PlayerOutcome#PLAYING}, and the {@link #PLAYER_DECIDED} hooks hear each decision. The game is
+ * over when every participant, a player of a non-neutral setup slot, is decided.
  * <p>
- * Determinism contract: a decision runs at the point of the tick its caller runs and calls the hooks in registration order; the queries read
- * the state only and allocate nothing. The outcome of every player is mixed into the state hash and written to the snapshot in player order.
+ * Determinism contract: a decision calls the hooks in registration order; the queries read the state only and allocate nothing. The outcome of
+ * every player is mixed into the state hash and written to the snapshot in player order.
  */
 public final class GameOutcome implements StateHashContributor, SnapshotContributor {
     /**
@@ -44,7 +43,7 @@ public final class GameOutcome implements StateHashContributor, SnapshotContribu
     private final int @NotNull [] outcomes;
 
     /**
-     * Creates a {@link GameOutcome} instance with every player playing. The game creates its outcome when it is created.
+     * Creates a {@link GameOutcome} instance with every player playing.
      *
      * @param participants the players whose outcome decides whether the game is over, sized to the player count of the game
      * @param hooks        the hooks of {@link #PLAYER_DECIDED}

@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.engine.script.ScriptException;
 import org.fogofwarlabs.sc4j.engine.script.ScriptMachine;
 import org.fogofwarlabs.sc4j.engine.script.ScriptMachineSettings;
 import org.fogofwarlabs.sc4j.engine.script.ScriptRuntime;
+import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
@@ -13,12 +14,11 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 /**
- * Tests that the demo reaches the engine's script host: the runtime of the folder that the system property
- * {@code org.fogofwarlabs.sc4j.wasmtime.librarypath} names loads the precompiled QuickJS build, and its machine runs a script with a host
- * function of the demo.
+ * Tests that the engine's script host, loaded from the folder that the system property {@code org.fogofwarlabs.sc4j.wasmtime.librarypath}
+ * names, runs the precompiled QuickJS build with a host function of the demo.
  */
 final class DemoScriptTest {
-    private static final String LIBRARY_PATH_PROPERTY = "org.fogofwarlabs.sc4j.wasmtime.librarypath";
+    private static final @NotNull String LIBRARY_PATH_PROPERTY = "org.fogofwarlabs.sc4j.wasmtime.librarypath";
 
     private static final long SEED = 20261206L;
     private static final int UNIT_COST = 50;

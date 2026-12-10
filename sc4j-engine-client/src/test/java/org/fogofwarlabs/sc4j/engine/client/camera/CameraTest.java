@@ -6,9 +6,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
- * Tests the engine camera: it stays inside the map and centres a small map, keeps the centre of the shown area over an isometric map's
- * diamond, zooms within its limits around the centre, gives the range of its top-left corner to the camera scrolls, keeps the free part of
- * the screen area inside its view insets in the map, and places it at the top-left edge of a smaller map with the start alignment.
+ * Tests that the camera clamps its position, zoom and shown area to the map, the zoom limits, the view insets and the map alignment.
  */
 final class CameraTest {
     private static final int MAP_WIDTH = 2000;

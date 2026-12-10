@@ -15,10 +15,9 @@ import java.lang.invoke.MethodType;
 import java.util.Locale;
 
 /**
- * Binds a GLFW window to the Windows input method (IMM) through the foreign function API: the engine default {@link TextInputMethod} on
- * Windows. The window's input context is taken away at creation and kept; enabling text input associates it with the window again. A window
- * procedure installed in front of GLFW's own takes the composition messages while text input is enabled: it hides the system composition
- * window and reports the result and the composition to the {@link TextCompositionListener}.
+ * Binds a GLFW window to the Windows input method (IMM) through the foreign function API. The window's input context is detached at creation
+ * and kept; enabling text input attaches it again. While text input is enabled, a window procedure in front of GLFW's own hides the system
+ * composition window and reports the result and the composition to the {@link TextCompositionListener}.
  */
 @ApiStatus.Internal
 public final class WindowsTextInputMethod implements TextInputMethod {
@@ -37,14 +36,16 @@ public final class WindowsTextInputMethod implements TextInputMethod {
      */
     private static final int ATTR_INPUT = 0;
     /**
-     * The input-method notification selecting composition-string operations ({@code NI_COMPOSITIONSTR}) and its cancel action
-     * ({@code CPS_CANCEL}).
+     * The input method notification that selects composition string operations.
      */
     private static final int NI_COMPOSITIONSTR = 0x15;
+    /**
+     * The composition string operation that cancels the composition.
+     */
     private static final int CPS_CANCEL = 4;
 
     /**
-     * {@code IME_CMODE_NATIVE}: bit {@code 0} of the conversion status.
+     * {@code IME_CMODE_NATIVE}: the native conversion bit of the conversion status.
      */
     private static final int NATIVE_CONVERSION = 1;
     /**
@@ -67,7 +68,7 @@ public final class WindowsTextInputMethod implements TextInputMethod {
     private static final @NotNull String KERNEL_LIBRARY = "kernel32.dll";
 
     /**
-     * Binds {@code LCIDToLocaleName} on first use, once.
+     * Binds {@code LCIDToLocaleName} on first use.
      */
     private static final class LocaleNameFunction {
         private static final @Nullable MethodHandle HANDLE = bind();
@@ -94,7 +95,7 @@ public final class WindowsTextInputMethod implements TextInputMethod {
     /**
      * Returns the locale of a Windows language ID ({@code LCIDToLocaleName}).
      *
-     * @param languageId the language ID, for example {@code 0x0412} for Korean
+     * @param languageId the Windows language ID
      * @return the locale, or {@code null} if Windows names no locale by the ID or the function is unavailable
      */
     static @Nullable Locale findLocale(int languageId) {
@@ -141,9 +142,8 @@ public final class WindowsTextInputMethod implements TextInputMethod {
     private boolean enabled;
 
     /**
-     * Creates a {@link WindowsTextInputMethod} instance: binds the system functions, takes the window's input context away and installs the
-     * window procedure; the window gets its context back when the window procedure cannot be installed. The client starts with native access
-     * enabled for the bindings.
+     * Creates a {@link WindowsTextInputMethod} instance: binds the system functions, detaches the window's input context and installs the
+     * window procedure. The window gets its context back when the window procedure cannot be installed.
      *
      * @param window the GLFW window
      * @throws Throwable if a system function cannot be bound or called
@@ -176,13 +176,12 @@ public final class WindowsTextInputMethod implements TextInputMethod {
                                                                                  ValueLayout.JAVA_LONG));
 
         this.window = MemorySegment.ofAddress(GLFWNativeWin32.glfwGetWin32Window(window.getHandle()));
-        // The window's own context is taken away and kept.
+        // Detaches the window's own context and keeps it.
         this.context = (MemorySegment) this.associateContext.invokeExact(this.window, MemorySegment.NULL);
 
         try {
-            MethodHandle procedure = MethodHandles.lookup().findVirtual(WindowsTextInputMethod.class, "windowProcedure",
-                                                                        MethodType.methodType(long.class, MemorySegment.class, int.class, long.class,
-                                                                                              long.class)).bindTo(this);
+            MethodType procedureType = MethodType.methodType(long.class, MemorySegment.class, int.class, long.class, long.class);
+            MethodHandle procedure = MethodHandles.lookup().findVirtual(WindowsTextInputMethod.class, "windowProcedure", procedureType).bindTo(this);
             MemorySegment stub = linker.upcallStub(procedure,
                                                    FunctionDescriptor.of(ValueLayout.JAVA_LONG, ValueLayout.ADDRESS, ValueLayout.JAVA_INT,
                                                                          ValueLayout.JAVA_LONG, ValueLayout.JAVA_LONG),
@@ -210,10 +209,10 @@ public final class WindowsTextInputMethod implements TextInputMethod {
     }
 
     /**
-     * Enables or disables text input: attaches the input method to the window or detaches it. When the platform refuses the change, the state
-     * stays as it was ({@link #isEnabled}).
+     * Enables or disables text input by attaching the input method to the window or detaching it; a change the platform refuses leaves the
+     * state as it was.
      *
-     * @param enabled whether an edit control takes text
+     * @param enabled whether text input is enabled
      */
     @Override
     public void setEnabled(boolean enabled) {
@@ -273,7 +272,7 @@ public final class WindowsTextInputMethod implements TextInputMethod {
 
 
     /**
-     * Cancels the composition in progress, for example after the edit control refused one of its characters.
+     * Cancels the composition in progress.
      */
     @Override
     public void cancelComposition() {

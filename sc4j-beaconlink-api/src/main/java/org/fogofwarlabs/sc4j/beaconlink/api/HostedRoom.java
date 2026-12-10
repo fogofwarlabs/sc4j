@@ -33,7 +33,7 @@ public interface HostedRoom extends PublishedRoom {
      *
      * @param description the new description
      * @throws IllegalArgumentException if a name is longer than the room advertisement allows
-     * @throws IllegalStateException    if the room was withdrawn
+     * @throws IllegalStateException    if the room is withdrawn
      */
     @Override
     void update(@NotNull RoomDescription description);

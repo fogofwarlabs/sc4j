@@ -17,16 +17,13 @@ import java.util.List;
 import java.util.function.LongSupplier;
 
 /**
- * Records a running game for the engine replay format: the {@link TickRecorder} of the game's simulation
- * ({@link org.fogofwarlabs.sc4j.engine.simulation.Simulation#setRecorder}), so it hears every tick once and every command the game runs, of every
- * input (the local person, the network turns, a mod's own stream), at the tick it runs. Computer players act in their system's phase and send
- * no command; a replay runs them again. Every {@link #getCheckpointInterval() checkpoint interval} ticks it also keeps the tick's shared state
- * hash, which a replay player compares with its own. {@link #createReplay()} gives the replay recorded so far; {@link EngineReplayFormat#write}
- * writes it.
+ * Records a running game for the engine replay format as the {@link TickRecorder} of the game's simulation
+ * ({@link org.fogofwarlabs.sc4j.engine.simulation.Simulation#setRecorder}): every tick once and every command at the tick it runs. Every
+ * {@link #getCheckpointInterval() checkpoint interval} ticks it keeps the tick's shared state hash. {@link #createReplay()} returns the replay
+ * recorded so far.
  * <p>
- * A recording starts at the game's tick when the recorder is created: a game before its first tick is recorded from its setup, a game resumed
- * later (from a saved game) from a state snapshot of that tick. The recorder is set on the simulation before the next tick and used on the
- * game's thread. It encodes each command's payload when the command runs, so a command object changed later does not change the recording.
+ * A recording starts at the game's tick when the recorder is created, from the setup or from a start snapshot. The recorder encodes each
+ * command's payload when the command runs. It is used on the game's thread.
  */
 public final class ReplayRecorder implements TickRecorder {
     private final @NotNull SessionIdentity identity;
@@ -44,8 +41,7 @@ public final class ReplayRecorder implements TickRecorder {
     private int endTick;
 
     /**
-     * Creates a {@link ReplayRecorder} instance at a game's tick. {@link EngineReplayFormat#createRecorder} creates it with the format's
-     * identity.
+     * Creates a {@link ReplayRecorder} instance at a game's tick.
      *
      * @param identity           the identity of the mod that records the game
      * @param setup              the setup the game was created from
@@ -81,14 +77,14 @@ public final class ReplayRecorder implements TickRecorder {
     }
 
     /**
-     * @return the first recorded tick: {@code 0}, or the tick of the resumed game the recorder was created at
+     * @return the first recorded tick: {@code 0}, or the tick of the start snapshot
      */
     public int getStartTick() {
         return this.startTick;
     }
 
     /**
-     * @return the tick the recording reached: the next tick it records
+     * @return the next tick the recorder records
      */
     public int getEndTick() {
         return this.endTick;
@@ -96,11 +92,12 @@ public final class ReplayRecorder implements TickRecorder {
 
 
     /**
-     * Called once per recorded tick, before the tick's commands: counts the tick and, at every checkpoint interval after the first tick, keeps
-     * the state hash of the tick.
+     * Called once per recorded tick, before the tick's commands.
+     * <p>
+     * Keeps the state hash of a checkpoint tick.
      *
-     * @param tick     the tick, the next one the recorder has not recorded
-     * @param tickHash supplies the state hash of the tick on demand: the game's shared state hash between ticks, before the tick's commands ({@link org.fogofwarlabs.sc4j.engine.simulation.Simulation#computeSharedTickHash()})
+     * @param tick     the tick, the next unrecorded one
+     * @param tickHash supplies the shared state hash before the tick's commands ({@link org.fogofwarlabs.sc4j.engine.simulation.Simulation#computeSharedTickHash()})
      * @throws IllegalStateException if the tick is not the next unrecorded one
      */
     @Override
@@ -117,7 +114,7 @@ public final class ReplayRecorder implements TickRecorder {
     }
 
     /**
-     * Tests whether the recorder reads the state hash of a tick when the tick is recorded ({@link #recordTick}): at a checkpoint tick only.
+     * Tests whether the recorder reads the state hash of a tick when the tick is recorded ({@link #recordTick}).
      *
      * @param tick the tick
      * @return {@code true} if the tick is a checkpoint tick, {@code false} otherwise
@@ -128,7 +125,9 @@ public final class ReplayRecorder implements TickRecorder {
     }
 
     /**
-     * Submits one command of a player: records it with the current tick and its encoded payload.
+     * Submits one command of a player.
+     * <p>
+     * Records the command with the current tick and its encoded payload.
      *
      * @param <C>     the command class
      * @param player  the issuing player
@@ -159,7 +158,7 @@ public final class ReplayRecorder implements TickRecorder {
     }
 
     /**
-     * Creates the replay of the game recorded so far: the start, and the commands and checkpoints of the ticks recorded until now.
+     * Creates the replay of the ticks recorded so far.
      *
      * @return the created {@link EngineReplay} instance
      */

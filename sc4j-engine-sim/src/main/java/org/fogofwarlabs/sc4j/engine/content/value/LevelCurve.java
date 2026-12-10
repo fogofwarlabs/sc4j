@@ -14,9 +14,8 @@ import java.util.List;
 
 /**
  * Gives a value per level, such as the cost or the research time of each level of an upgrade. Level {@code 1} is the first level; a curve is
- * immutable and allocates nothing when it is read. The engine has a linear curve ({@link #linear}: a first value and an increment per further
- * level) and a table ({@link #table}: one value per level, the last one for every higher level). A curve is one of these two forms,
- * so that a per-game value of it is hashed and snapshotted ({@link #CODEC}).
+ * immutable and allocates nothing when it is read. A curve is either linear ({@link #linear}: a first value and an increment per further
+ * level) or a table ({@link #table}: one value per level, the last one for every higher level).
  * <p>
  * A data file writes a number (the same value for every level), {@code {"first": 100, "increment": 50}} (linear) or an array of values (table).
  */
@@ -107,6 +106,13 @@ public abstract class LevelCurve {
             this.increment = increment;
         }
 
+        /**
+         * Returns the value of a level.
+         *
+         * @param level the level, at least {@code 1}
+         * @return the value
+         * @throws IllegalArgumentException if the level is below {@code 1}
+         */
         @Override
         public int getValue(int level) {
             return this.first + (requireLevel(level) - FIRST_LEVEL) * this.increment;
@@ -123,6 +129,13 @@ public abstract class LevelCurve {
             this.values = values;
         }
 
+        /**
+         * Returns the value of a level.
+         *
+         * @param level the level, at least {@code 1}
+         * @return the value
+         * @throws IllegalArgumentException if the level is below {@code 1}
+         */
         @Override
         public int getValue(int level) {
             return this.values[Math.min(requireLevel(level), this.values.length) - FIRST_LEVEL];

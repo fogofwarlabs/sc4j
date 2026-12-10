@@ -27,9 +27,8 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * Stands in for GitHub on 127.0.0.1: the REST API's latest release of a repository ({@code /api/repos/<owner>/<name>/releases/latest}) and
- * its list of releases, newest first ({@code /api/repos/<owner>/<name>/releases}), the release files, which are served through a redirect as
- * GitHub serves them, and other files such as a mod catalog. A release file can be paused halfway, so that its download stays in progress
- * until the test resumes it.
+ * its list of releases, newest first ({@code /api/repos/<owner>/<name>/releases}), the release files, served through a redirect, and other
+ * files such as a mod catalog. A release file answer can be paused halfway until the test resumes it.
  */
 public final class ReleaseServerScenario implements AutoCloseable {
     /**
@@ -64,7 +63,7 @@ public final class ReleaseServerScenario implements AutoCloseable {
     }
 
     /**
-     * Gives the SHA-256 checksum of contents the way {@code sha256sum} prints it.
+     * Creates the SHA-256 checksum line of contents as {@code sha256sum} prints it.
      *
      * @param contents the contents
      * @param fileName the file name printed after the checksum
@@ -75,7 +74,7 @@ public final class ReleaseServerScenario implements AutoCloseable {
     }
 
     /**
-     * Gives the entity tag of an API answer: its quoted SHA-256 checksum, so it changes exactly when the answer does.
+     * Creates the entity tag of an API answer: its quoted SHA-256 checksum.
      */
     private static @NotNull String createEntityTag(byte @NotNull [] contents) {
         return '"' + DigestUtils.sha256Hex(contents) + '"';
@@ -123,7 +122,7 @@ public final class ReleaseServerScenario implements AutoCloseable {
     }
 
     /**
-     * @return the address of the REST API, to create a {@link ReleaseClient} with
+     * @return the address of the REST API for a {@link ReleaseClient}
      */
     public @NotNull URI getApi() {
         return this.resolve(API_PATH);
@@ -197,6 +196,7 @@ public final class ReleaseServerScenario implements AutoCloseable {
         }
 
         release.put("assets", listed);
+
         this.setLatestRelease(repository, JsonWriterUtils.write(release).getBytes(StandardCharsets.UTF_8));
 
         List<Object> releases = this.releases.computeIfAbsent(repository, name -> new ArrayList<>());

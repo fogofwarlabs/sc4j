@@ -7,9 +7,8 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 
 /**
- * Tests the error types between host and script: a host function throws an error of each type that the script catches as an instance of its
- * constructor, another name or none becomes an {@code Error}, argument errors are {@code TypeError}s, and a script exception names the
- * thrown error.
+ * Tests the error types between host and script: the errors that host functions throw, argument errors and the error name of a script
+ * exception.
  */
 @RequiresWasmtime
 final class ScriptErrorTypeTest {
@@ -22,6 +21,7 @@ final class ScriptErrorTypeTest {
 
         return runtime.createMachine(new ScriptMachineSettings.Builder(SEED).build());
     }
+
 
     @Test
     void host_function_throws_an_error_of_each_type() throws IOException, ScriptException {

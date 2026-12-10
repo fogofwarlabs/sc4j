@@ -75,7 +75,7 @@ public final class ChatTranslations {
     }
 
     /**
-     * Sets the listener called when a line shows other text: a translation came in or the user switched a line.
+     * Sets the listener called when a line shows other text: a translation arrives or the user switches a line.
      *
      * @param listener the listener, or {@code null} for none
      */
@@ -91,12 +91,12 @@ public final class ChatTranslations {
     }
 
     /**
-     * Finds the translation of a text and asks for it when it is not known yet.
+     * Finds the translation of a text and asks for it if it is not known.
      *
      * @param text            the text of the line
      * @param protectedLength the length of the start of the text that stays as it is, such as the name of an emote, or {@code 0}
      * @param target          the language to translate into
-     * @return the translated text, or {@code null} while nothing translates, the answer has not come or the text was not translated
+     * @return the translated text, or {@code null} while nothing translates, the answer has not arrived or the text was not translated
      */
     @Nullable String findTranslation(@NotNull String text, int protectedLength, @NotNull Locale target) {
         String active = this.activePreset.get();

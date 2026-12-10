@@ -1,8 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.collision;
 
 /**
- * Answers a collision hook gives at a {@link org.fogofwarlabs.sc4j.engine.hook.HookComposition#FIRST_ANSWER} point: the other unit blocks the
- * unit, it does not, or the hook gives no answer and the next hook or the rule's default decides.
+ * Names the answers of a collision hook at a {@link org.fogofwarlabs.sc4j.engine.hook.HookComposition#FIRST_ANSWER} point.
  */
 public enum CollisionAnswer {
     /**

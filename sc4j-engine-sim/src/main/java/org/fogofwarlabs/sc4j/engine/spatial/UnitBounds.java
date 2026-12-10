@@ -5,10 +5,8 @@ import org.jetbrains.annotations.NotNull;
 
 /**
  * Reads the bounds of a unit: the inclusive edges of its rectangle, its size, the point a nearest search measures from and whether the unit is
- * placed in the world. It is a service of the game ({@link org.fogofwarlabs.sc4j.engine.game.Game#getUnitBounds()}) that the spatial index,
- * collision, pathfinding, combat, harvesting and the group arrival share; the engine default reads the collision shape of the unit's type
- * ({@link TableUnitBounds}), and a game definition sets another one with
- * {@link org.fogofwarlabs.sc4j.engine.game.GameDefinition.Builder#setUnitBounds}.
+ * placed in the world. The game shares one instance ({@link org.fogofwarlabs.sc4j.engine.game.Game#getUnitBounds()}); the default is
+ * {@link TableUnitBounds}, and a game definition sets another with {@link org.fogofwarlabs.sc4j.engine.game.GameDefinition.Builder#setUnitBounds}.
  * <p>
  * Coordinates are world units. Determinism contract: every method reads the game state only, changes nothing and allocates nothing.
  */

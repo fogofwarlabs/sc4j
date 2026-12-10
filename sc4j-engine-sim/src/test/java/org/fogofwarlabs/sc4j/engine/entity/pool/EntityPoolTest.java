@@ -12,10 +12,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Tests the entity pool lifecycle: slot order of both standard policies and of a mod policy, two-step allocation, both
- * generation rules, used-slot order, handles, clearing for a restore, the reset of columns, growth, zero-based indices, the link contract
- * of the free list, whose links of allocated and retired slots belong to the policy, both rules for an allocated first free slot, the refusal
- * of a retired one, and the scratch slot of a pool of a kind whose state is its columns.
+ * Tests the {@link EntityPool} lifecycle: slot order, allocation, generations, references, restore, column resets, growth, the free-list link
+ * contract and the scratch slot.
  */
 final class EntityPoolTest {
     private static final @NotNull ColumnKey<IntColumn> RESET_COLUMN = ColumnKey.ofInt("energy", 50, ColumnReset.ON_ALLOCATE);
@@ -28,8 +26,8 @@ final class EntityPoolTest {
     private static final int WRITTEN_MARK = 3;
 
     /**
-     * A policy that starts with the slots in descending order, unlinks a committed slot by moving the head past it,
-     * reuses the most recently freed slot first and advances the generation by two when a slot is initialized.
+     * A policy with descending initial slots that reuses the most recently freed slot first and advances the generation by two on
+     * initialization.
      */
     private enum InitializeTimedPolicy implements SlotPolicy {
         INSTANCE;
@@ -43,7 +41,7 @@ final class EntityPoolTest {
         }
 
         /**
-         * Returns the generation that follows a generation; the pool keeps all {@code 32} bits of the result.
+         * Returns the generation that follows a generation.
          *
          * @param generation the current generation
          * @return the next generation, two more
@@ -100,10 +98,9 @@ final class EntityPoolTest {
     }
 
     /**
-     * A policy that keeps a free list without its last index and, in the free-list links of the allocated slots, an active list of its own, newest
-     * first: a commit moves the head to the next free slot and puts the slot in front of the active list, a free takes the slot out of the active
-     * list and puts it right after the head, and a growth replaces the free list with the added slots, which leaves the earlier free slots
-     * unlinked.
+     * A policy that keeps a free list without its last index and an active list, newest first, in the free-list links of the allocated slots. A
+     * commit puts the slot in front of the active list, a free puts it right after the free head, and a growth replaces the free list with the
+     * added slots.
      */
     private static final class ActiveListPolicy implements SlotPolicy {
         private @Nullable ColumnTable columns;
@@ -218,8 +215,8 @@ final class EntityPoolTest {
     }
 
     /**
-     * A policy whose free list a test writes as a game's memory write does: it links the slots ascending, reuses the most recently freed slot
-     * first and has the generation timing and the rule for an allocated first free slot it is created with.
+     * A policy whose free list a test writes directly. It links the slots ascending, reuses the most recently freed slot first and has the given
+     * generation timing and allocated slot rule.
      */
     private static final class WrittenFreeListPolicy implements SlotPolicy {
         private final @NotNull GenerationTiming generationTiming;

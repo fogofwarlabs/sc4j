@@ -12,8 +12,8 @@ import java.nio.ByteBuffer;
 import static org.lwjgl.opengl.GL11C.*;
 
 /**
- * Tests the OpenGL canvas on a hidden window: the target size, uploaded textures, drawing into a render target, the clip of a drawing,
- * distance field glyphs of an atlas and textures drawn with a team colour mask.
+ * Tests the OpenGL canvas on a hidden window: target sizes, uploaded textures, render targets, drawing clips, distance field glyphs and team
+ * colour masks.
  */
 final class GlCanvasTest {
     private static final int RED_ARGB = 0xFFFF0000;

@@ -16,8 +16,8 @@ import java.util.List;
  * ({@link LinkRoomSearch}); a join opens the channel to the room's host, whose session checks the engine version, the session identity and the
  * password before the channel opens, and shows the channel's state and failure ({@link LinkRoomJoin}). The directory's poll hands every
  * participant whose join a published room accepted to the directory's {@link LinkAdmission}, which may apply a game's own rules, such as a
- * member cap or an address the game assigns each member; an admitted participant joins the overlay, so that the host's lobby receives its
- * greeting on the lobby port, and a refused participant's channel is closed. A guest's lobby reads the channel's refusal from the join.
+ * member cap or an address the game assigns each member; an admitted participant joins the overlay, and a refused participant's channel is
+ * closed. A guest's lobby reads the channel's refusal from the join.
  * <p>
  * The directory is used by the session's thread; the network polls the session.
  */
@@ -95,8 +95,7 @@ public final class LinkRoomDirectory implements RoomDirectory<LinkParticipant> {
      * @param password the password of a private room, ignored for a public room
      * @return the join over the channel to the host: its refusal, state and failure are the channel's
      * @throws IllegalArgumentException if the room is the session's own
-     * @throws IllegalStateException    if the session has a channel to the host already, holds the most channels it allows, or the directory
-     *                                  is closed
+     * @throws IllegalStateException    if the session has a channel to the host already, holds the most channels it allows, or the directory is closed
      */
     @Override
     public @NotNull LinkRoomJoin join(@NotNull FoundRoom<LinkParticipant> room, @NotNull String password) {
@@ -145,6 +144,7 @@ public final class LinkRoomDirectory implements RoomDirectory<LinkParticipant> {
             throw Exceptions.newIllegalStateException("The room directory is closed.");
         }
     }
+
 
     /**
      * Withdraws the published rooms; the session stays open. Calling it again does nothing.

@@ -21,6 +21,7 @@ final class ConnectivityCheckTest {
     private static final @NotNull InetAddress OTHER_PUBLIC_ADDRESS = InetAddress.ofLiteral("198.51.100.17");
     private static final @NotNull InetAddress LOCAL_ADDRESS = InetAddress.ofLiteral("192.168.0.10");
     private static final @NotNull InetAddress LOOPBACK_ADDRESS = InetAddress.ofLiteral("127.0.0.1");
+
     private static final int FIRST_PORT = 36_934;
     private static final int SECOND_PORT = 37_946;
     private static final int LOCAL_PORT = 50_000;

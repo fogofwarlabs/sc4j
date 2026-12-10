@@ -8,12 +8,11 @@ import java.util.function.Function;
 import java.util.regex.Pattern;
 
 /**
- * Names one kind of content, such as the unit types or the factions: an open key a mod declares once, as a constant, and registers in the
- * content registry together with the properties of its types. The engine kinds are the {@code KIND} constants of the engine identity classes
- * ({@link UnitType#KIND} and the others); a mod declares its own kinds the same way. Kinds compare by identity.
+ * Names one kind of content, such as the unit types ({@link UnitType#KIND}) or the factions. Kinds are declared once as constants and compare
+ * by identity.
  * <p>
  * The name is the section name of the kind in data files ({@code "units"}); the factory creates the identity of a content id a data file
- * declares. A kind without factory, such as the animation programs, has identities only the mod's code creates.
+ * declares. Only code creates the identities of a kind without factory.
  *
  * @param <T> the identity type
  */

@@ -9,11 +9,11 @@ import java.util.List;
 
 /**
  * Holds the key bindings of one input mode: each {@link Hotkey}, a physical key or a character, with an exact set of the compared modifiers
- * binds at most one action. A key event matches the binding of its key and of its modifiers within the compared mask (the other modifiers, for
- * example Caps Lock, do not matter), else the binding of the character its key types on the keyboard layout ({@link InputEvent#getKeyCharacter},
- * a letter in either case) and of its modifiers; a repeat matches only a repeatable binding.
+ * binds at most one action. A key event matches the binding of its key and its modifiers within the compared mask, else the binding of the
+ * character its key types on the keyboard layout ({@link InputEvent#getKeyCharacter}, a letter in either case) and its modifiers; a repeat
+ * matches only a repeatable binding.
  * <p>
- * A lookup of a physical key is an array read; a lookup of a character goes through the few character bindings. Neither allocates.
+ * Lookups do not allocate.
  *
  * @param <A> the action class
  */

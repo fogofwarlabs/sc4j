@@ -4,8 +4,7 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Says at which ticks a state hash is taken: every tick after the first whose number is a multiple of an interval, or none. A
- * {@link Simulation} takes its periodic hashes by it, a replay recorder its checkpoints and a rollback session its exchanged hashes.
+ * Selects the ticks at which a state hash is taken: every tick after the first whose number is a multiple of an interval, or none.
  * <p>
  * A schedule is immutable.
  */
@@ -14,6 +13,7 @@ public final class HashSchedule {
      * The interval of the schedule without hashes.
      */
     public static final int NO_INTERVAL = 0;
+
     /**
      * The schedule without hashes.
      */
@@ -24,7 +24,7 @@ public final class HashSchedule {
     public static final @NotNull HashSchedule EVERY_TICK = new HashSchedule(1);
 
     /**
-     * Returns the schedule of a hash every interval ticks.
+     * Returns the schedule of a hash every {@code interval} ticks.
      *
      * @param interval the ticks between two hashes, at least {@code 1}
      * @return the schedule

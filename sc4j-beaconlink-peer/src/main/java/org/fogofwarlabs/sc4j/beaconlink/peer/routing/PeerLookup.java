@@ -16,14 +16,12 @@ import java.util.function.Consumer;
 /**
  * Runs one iterative Kademlia lookup of the full peers closest to a target over one or more disjoint paths (S/Kademlia).
  * <p>
- * The start peers, closest first and under the network limit below, are dealt to the paths in turn. Each path asks up to the parallelism of its
- * unasked peers among its closest ones that did not fail (a peer that does not answer in time is asked once more, so that one lost datagram does not
- * lose a peer); the peers an answer names join the path that asked, unless another path knows them already, so that no peer is on two paths and one
- * bad region of the network cannot steer every path. Among the closest peers a path considers, one IPv4 /16 (IPv6 /32) network counts only a few
- * times ({@link PeerConfiguration#getMaximumPerWideNetworkInLookup()}), so that many IDs of one operator that name only each other cannot fill a path
- * and end it before it reaches the target. A path ends when its considered peers have all answered or failed and no request is outstanding; the
- * lookup ends when every path ended or its time is up. The result is the union of the peers that answered on any path, closest first, under the same
- * network limit.
+ * The start peers, closest first and under the network limit below, are dealt to the paths in turn. Each path asks up to the parallelism of
+ * its unasked peers among its closest ones that did not fail (a peer that does not answer in time is asked once more); the peers an answer
+ * names join the path that asked unless another path knows them already: no peer is on two paths. Among the closest peers a path considers,
+ * one IPv4 /16 (IPv6 /32) network counts only a few times ({@link PeerConfiguration#getMaximumPerWideNetworkInLookup()}). A path ends when
+ * its considered peers have all answered or failed and no request is outstanding; the lookup ends when every path ended or its time is up.
+ * The result is the union of the peers that answered on any path, closest first, under the same network limit.
  * <p>
  * The lookup sends nothing itself: {@link PeerRouting} sends its requests, checks the named peers and hands it the answers and failures.
  */

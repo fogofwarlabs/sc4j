@@ -114,7 +114,7 @@ public final class FastTextLanguageIdentifier implements LanguageIdentifier {
     }
 
     /**
-     * Opens a fastText model file.
+     * Creates a {@link FastTextLanguageIdentifier} instance from a fastText model file.
      *
      * @param file the model file
      * @return the created {@link FastTextLanguageIdentifier} instance, which the caller closes
@@ -356,6 +356,7 @@ public final class FastTextLanguageIdentifier implements LanguageIdentifier {
         return List.of(this.labels);
     }
 
+
     /**
      * Identifies the most probable language of a text.
      *
@@ -591,6 +592,7 @@ public final class FastTextLanguageIdentifier implements LanguageIdentifier {
 
         return probabilities;
     }
+
 
     /**
      * Releases the model file.

@@ -33,7 +33,7 @@ import java.util.List;
  * driven by the {@link ReplayPlayer} the replay creates ({@link GamePlayback#createPlayer}), which keeps a state snapshot every
  * {@value #SNAPSHOT_INTERVAL} ticks for the seeks back, or restarts a game that cannot snapshot: the scene then shows the new game from the next
  * update on. The playback runs at the replayed game's current tick rate times its speed. A seek runs over the next updates
- * ({@link ReplayPlayer#requestSeek}), so the scene keeps drawing its frames while a long seek runs. The console's queue region holds the engine
+ * ({@link ReplayPlayer#requestSeek}) while the scene keeps drawing its frames. The console's queue region holds the engine
  * {@link ReplayPanel}; the status line names the checkpoints the playback missed. Slash commands: the session commands and {@code /seek} (a game
  * time).
  */
@@ -128,25 +128,6 @@ public final class StandardReplayScene extends SessionScene implements ReplayPan
     }
 
     /**
-     * Closes the scene: releases what it holds. A switcher closes a scene it opened when the scene is left or the switcher closes, and the
-     * retained scene ({@link org.fogofwarlabs.sc4j.engine.client.scene.SceneSwitcher#setRetainedScene}) only when the switcher closes,
-     * also if it never opened it. It closes no other scene it never opened, such as a requested scene it never switched to or a scene that
-     * failed to open.
-     * <p>
-     * Releases the screen, the world and the game menu, then closes the replay's player ({@link ReplayPlayer#close()}).
-     */
-    @Override
-    public void close() {
-        super.close();
-
-        ReplayPlayer current = this.player;
-
-        if (current != null) {
-            current.close();
-        }
-    }
-
-    /**
      * Called when a seek back restarted the playback on a new game at the replay's start, before the seek runs the new game's ticks: the scene
      * shows the new game from its next update on.
      *
@@ -161,6 +142,9 @@ public final class StandardReplayScene extends SessionScene implements ReplayPan
     /**
      * Shows the playback's game: the players the viewer follows, the pacing at the game's speed, the screen of its replay session with the replay
      * panel, and the followed player; a shown game's screen is replaced, keeping the camera.
+     *
+     * @param playing   the replay's player
+     * @param replacing {@code true} to replace the screen of a shown game, {@code false} to open the first screen
      */
     private void showGame(@NotNull ReplayPlayer playing, boolean replacing) {
         StandardClient standard = this.getStandard();
@@ -189,6 +173,10 @@ public final class StandardReplayScene extends SessionScene implements ReplayPan
 
     /**
      * Reads the replay for playback through the replay format of the run that recognizes its contents.
+     *
+     * @param context the client the scene runs on
+     * @return the read playback
+     * @throws IOException if the replay cannot be read or no replay format of the run plays it
      */
     private @NotNull GamePlayback readPlayback(@NotNull SceneClient context) throws IOException {
         byte[] contents = Files.readAllBytes(this.file);
@@ -307,5 +295,24 @@ public final class StandardReplayScene extends SessionScene implements ReplayPan
         }
 
         return GameTimeUtils.format(playing.getTick(), tickRate) + " / " + endTime;
+    }
+
+    /**
+     * Closes the scene: releases what it holds. A switcher closes a scene it opened when the scene is left or the switcher closes, and the
+     * retained scene ({@link org.fogofwarlabs.sc4j.engine.client.scene.SceneSwitcher#setRetainedScene}) only when the switcher closes,
+     * also if it never opened it. It closes no other scene it never opened, such as a requested scene it never switched to or a scene that
+     * failed to open.
+     * <p>
+     * Releases the screen, the world and the game menu, then closes the replay's player ({@link ReplayPlayer#close()}).
+     */
+    @Override
+    public void close() {
+        super.close();
+
+        ReplayPlayer current = this.player;
+
+        if (current != null) {
+            current.close();
+        }
     }
 }

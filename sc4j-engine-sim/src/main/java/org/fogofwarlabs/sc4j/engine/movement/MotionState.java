@@ -14,15 +14,15 @@ import org.jetbrains.annotations.Nullable;
 import java.util.List;
 
 /**
- * Holds the motion state of the entities of one pool that a motion model ({@link MotionModel}) moves: the motion profile, the movement control
+ * Holds the motion state of the entities of one pool that a {@link MotionModel} moves: the motion profile, the movement control
  * ({@link MovementControl}) and flags ({@link MovementFlags}), the heading and the directions ({@link Direction}), the turn rate, the speeds,
  * the acceleration, the velocity, the exact position, the destination, the waypoint, the direction target and whether pushing moves the
- * entity. The values are columns of the pool that the owning system declares ({@link #declareColumns}): the movement system for the units, the
- * projectile system for the projectiles. The pool resets them when a slot is allocated and hashes and snapshots them with the pool.
+ * entity. The values are columns of the pool that the owning system declares ({@link #declareColumns}); the pool resets them when a slot is
+ * allocated and hashes and snapshots them with the pool.
  * <p>
  * Speeds, accelerations, exact positions and velocity components are fixed-point values with {@link FixedPointUtils#FRACTION_BITS} fraction
  * bits; map positions are world units; directions are steps of the resolution of the motion model ({@link #getDirectionResolution()}). Reads
- * and writes are array accesses that allocate nothing.
+ * and writes allocate nothing.
  */
 public final class MotionState {
     private static final @NotNull ColumnKey<IntColumn> MOTION_PROFILE = ColumnKey.ofInt("motion.motion-profile", TypeRegistry.NO_INDEX,
@@ -63,14 +63,14 @@ public final class MotionState {
             MOVEMENT_DESTINATION_X, MOVEMENT_DESTINATION_Y, MOVEMENT_WAYPOINT_X, MOVEMENT_WAYPOINT_Y, DIRECTION_TARGET_X, DIRECTION_TARGET_Y,
             IMMOVABLE
     );
+
     /**
      * The movement controls by their position, which the movement control column stores.
      */
     private static final @NotNull MovementControl @NotNull [] CONTROLS = MovementControl.values();
 
     /**
-     * Declares the motion columns for an entity kind. The system that moves the entities of the kind calls this from its own column
-     * declaration.
+     * Declares the motion columns for an entity kind.
      *
      * @param registrar receives the columns
      * @param kind      the entity kind whose entities move

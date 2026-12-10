@@ -3,9 +3,8 @@ package org.fogofwarlabs.sc4j.engine.file;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Identifies one typed value of a game's start beyond the engine's ({@link RecordingStart#find}): data the game or its session holds when the
- * game starts and a replay format writes, such as the records of a lobby that the header of a replay file holds. A key is compared by identity;
- * the game that defines the value keeps it as a constant.
+ * Identifies one typed value of a recording start beyond the engine's own ({@link RecordingStart#find}), such as lobby records a replay
+ * header holds. Keys are compared by identity and kept as constants.
  * {@snippet :
  * public static final StartDataKey<LobbyRecords> LOBBY_RECORDS = StartDataKey.of("my-mod:lobby-records", LobbyRecords.class);
  *}

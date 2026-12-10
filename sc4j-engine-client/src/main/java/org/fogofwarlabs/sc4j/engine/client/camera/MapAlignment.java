@@ -5,11 +5,11 @@ package org.fogofwarlabs.sc4j.engine.client.camera;
  */
 public enum MapAlignment {
     /**
-     * The shown area is centred over the map's bounds, so the room past the map shows at both ends.
+     * The shown area is centred over the map's bounds.
      */
     CENTER,
     /**
-     * The shown area starts at the map's lower bound (its left or top edge on the projected plane), so the room past the map shows at the end.
+     * The shown area starts at the map's lower bound, its left or top edge on the projected plane.
      */
     START
 }

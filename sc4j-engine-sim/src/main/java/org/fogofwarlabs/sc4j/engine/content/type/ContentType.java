@@ -6,21 +6,18 @@ import org.jetbrains.annotations.Nullable;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * Represents one content element of a mod, named by its {@link ContentId}: a unit type, a weapon type, a faction, a resource kind, an
- * animation set or an element of any other {@link ContentKind} a mod registers. A mod declares each identity once, as a constant or as it
- * reads its data files, and refers to it in source; identities compare by reference. An identity holds no per-game values, which live in
- * the per-game tables; an immutable content object (an animation program or set) holds its own data.
+ * Represents one content element of a mod, named by its {@link ContentId}, such as a unit type, a faction or an element of any other
+ * {@link ContentKind}. Identities compare by reference and hold no per-game values; an immutable content object (an animation program or set)
+ * holds its own data.
  * <p>
- * An identity has no index of its own: each registry it is registered in gives it the index of its registration position, so one identity
- * may sit at different indices in different registries ({@link TypeRegistry#indexOf}). It carries only a lookup key, a number fixed when it
- * is created and unique in the JVM, that registries find it by; the key has no meaning, differs between machines and never enters the state.
+ * Each registry gives an identity the index of its registration position ({@link TypeRegistry#indexOf}). The identity carries only a lookup
+ * key, unique in the JVM, that registries find it by; the key differs between machines and never enters the state.
  */
 public abstract class ContentType {
     private static final @NotNull AtomicInteger NEXT_LOOKUP_KEY = new AtomicInteger();
 
     /**
-     * Returns the value a state hash mixes for a type reference: the hash code of the content id, the same on every machine. An entity
-     * mixes its type references this way because it holds no content definition to look up the indices in.
+     * Returns the value a state hash mixes for a type reference: the hash code of the content id, the same on every machine.
      *
      * @param type the type, or {@code null} for none
      * @return the hash code of the content id, or {@code 0} for none

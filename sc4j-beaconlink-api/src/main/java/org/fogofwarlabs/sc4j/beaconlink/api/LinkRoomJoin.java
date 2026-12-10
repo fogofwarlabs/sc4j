@@ -6,9 +6,9 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Holds the join of a Beacon.Link room over the channel to its host ({@link LinkRoomDirectory#join}): the join's refusal is the channel's, and
- * the channel's state and failure show how the join goes, for example a joiner whose pair finds no path ({@link ChannelFailure#PAIR_CANNOT_CONNECT})
- * or whom the host's admission refused ({@link ChannelFailure#CLOSED_BY_PEER}).
+ * Holds the join of a Beacon.Link room over the channel to its host ({@link LinkRoomDirectory#join}): the join's refusal is the channel's,
+ * and the channel's state and failure show how the join goes, for example a joiner whose pair finds no path
+ * ({@link ChannelFailure#PAIR_CANNOT_CONNECT}) or whom the host's admission refused ({@link ChannelFailure#CLOSED_BY_PEER}).
  */
 public final class LinkRoomJoin implements RoomJoin<LinkParticipant> {
     private final @NotNull ParticipantChannel channel;

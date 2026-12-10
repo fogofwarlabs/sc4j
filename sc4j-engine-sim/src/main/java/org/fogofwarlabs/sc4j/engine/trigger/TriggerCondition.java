@@ -3,12 +3,10 @@ package org.fogofwarlabs.sc4j.engine.trigger;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Tests one condition of a trigger: an object that holds its own typed fields, such as the player, the unit type, the region, the comparison and
- * the amount of a unit count ({@link org.fogofwarlabs.sc4j.engine.trigger.condition.UnitCountCondition}). The engine conditions are in
- * {@code engine.trigger.condition}; a game adds its own by implementing this interface, and its map format builds them by name.
+ * Tests one condition of a trigger: an object with its own typed fields, such as
+ * {@link org.fogofwarlabs.sc4j.engine.trigger.condition.UnitCountCondition}. The engine conditions are in {@code engine.trigger.condition}.
  * <p>
- * A condition is immutable and shared by every game of its map, and it does not change the game. It runs for every tested condition of every
- * evaluated trigger, so it allocates nothing per call.
+ * A condition is immutable, shared by every game of its map, does not change the game and allocates nothing per call.
  */
 @FunctionalInterface
 public interface TriggerCondition {

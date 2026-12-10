@@ -12,8 +12,7 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Runs the animation programs of the content's animation library on the visual components of a game ({@link VisualState}), the engine default
- * {@link AnimationInterpreter}: starts animations and updates entities one at a time, with reused {@link AnimationContext}s
- * ({@link ContextStack}), so running allocates nothing. The context of an update holds the entity and its state, so no instruction looks them up.
+ * {@link AnimationInterpreter}. Contexts are reused per nesting level ({@link ContextStack}), so running allocates nothing.
  * <p>
  * An update of an entity that runs its program does exactly one of these:
  * <ul>
@@ -23,21 +22,16 @@ import org.jetbrains.annotations.Nullable;
  *     instruction's ticks minus one and the position the next one) or {@link AnimationStep#END} (the entity stops running, the position is the
  *     one after the instruction).</li>
  * </ul>
- * So a {@code Wait} of {@code n} ticks lets the program go on in the {@code n}-th update after the one that ran it.
+ * A {@code Wait} of {@code n} ticks thus lets the program go on in the {@code n}-th update after the one that ran it.
  * <p>
- * An instruction may start a nested update of another entity, or of the same one, on the same runner, for example when it launches a projectile
- * whose first animation runs at once: each nesting level has its own context, and the outer update goes on from its own position when the
- * nested one returns.
+ * An instruction may start a nested update of any entity on the same runner; the outer update goes on from its own position when the nested
+ * one returns. An outer update takes each instruction from the runner's budget of {@link #getInstructionLimit()} instructions, or from the
+ * caller's budget ({@link #update(VisualState, Entity, InstructionBudget)}); a nested update shares the budget of the update that started it.
+ * The position of each instruction is stored before it runs; a used-up budget fails with an {@link InstructionBudgetExhaustedException} before
+ * the instruction runs.
  * <p>
- * The run budget stays inside the runner: an outer update takes each instruction from the runner's budget of {@link #getInstructionLimit()}
- * instructions, and a nested update shares the budget of the update that started it, so the whole update stays within one limit. A caller with
- * a budget of its own passes it ({@link #update(VisualState, Entity, InstructionBudget)}). The position of each instruction is stored before it
- * runs, so that nested updates see where the entity is and a failure leaves the position at the failing instruction; a used-up budget fails
- * with an {@link InstructionBudgetExhaustedException} before the instruction runs.
- * <p>
- * Determinism contract: instructions run in program order and draw only from the game generator; the runner itself draws nothing. An update
- * that runs past the end of its program fails with an {@link IllegalStateException}; the stored wait timer is then the one before the update,
- * while call stack changes and what the instructions did to the game remain.
+ * The runner itself draws no random value. An update that runs past the end of its program fails with an {@link IllegalStateException}; the
+ * stored wait timer is then the one before the update, while call stack changes and the effects of the instructions remain.
  */
 public final class AnimationRunner implements AnimationInterpreter {
     /**
@@ -45,14 +39,13 @@ public final class AnimationRunner implements AnimationInterpreter {
      */
     public static final int DEFAULT_INSTRUCTION_LIMIT = 65_536;
     /**
-     * The factory of the engine runner, the default interpreter of the {@link StandardAnimationSystem}: it creates an {@link AnimationRunner}
-     * instance for the animation system of one game, drawing from the game generator.
+     * The factory of the engine runner, the default interpreter of the {@link StandardAnimationSystem}. It creates an {@link AnimationRunner}
+     * instance that draws from the game generator.
      */
     public static final @NotNull AnimationInterpreter.Factory FACTORY = AnimationRunner::create;
 
     /**
-     * The context of one nesting level of a runner: the running animation of the entity being updated at that level. It is the
-     * {@link Animated} entity and the {@link CallStack} of its update too.
+     * The context of one nesting level of a runner. It is also the {@link Animated} entity and the {@link CallStack} of its update.
      */
     private static final class RunnerContext implements AnimationContext, Animated, CallStack {
         private final @NotNull AnimationRunner runner;
@@ -106,7 +99,7 @@ public final class AnimationRunner implements AnimationInterpreter {
         }
 
         /**
-         * @return the animated entity; the context holds it for the whole update, so an instruction reads no pool
+         * @return the animated entity
          */
         @Override
         public @NotNull Animated getAnimated() {
@@ -144,7 +137,7 @@ public final class AnimationRunner implements AnimationInterpreter {
         }
 
         /**
-         * @return the budget of the update, shared with the nested updates the instruction starts; an instruction that hands a limit to another part of the game reads the remaining count
+         * @return the instruction budget of the update, shared with the nested updates the instruction starts
          */
         @Override
         public @NotNull InstructionBudget getInstructionBudget() {
@@ -158,7 +151,7 @@ public final class AnimationRunner implements AnimationInterpreter {
         }
 
         /**
-         * @return the random generator of the game, the stream every instruction draws from
+         * @return the random generator of the game
          */
         @Override
         public @NotNull DeterministicRandom getRandom() {
@@ -166,7 +159,7 @@ public final class AnimationRunner implements AnimationInterpreter {
         }
 
         /**
-         * @return the animated entity; an effect checks its class, such as {@code Unit}, to reach the rest of its state
+         * @return the animated entity
          */
         @Override
         public @NotNull Entity getEntity() {
@@ -232,7 +225,7 @@ public final class AnimationRunner implements AnimationInterpreter {
 
 
         /**
-         * Sets the position the program continues at after this instruction, instead of the next position.
+         * Sets the position the program continues at after this instruction.
          *
          * @param position the position, {@code 0} up to the program length minus one
          * @throws IndexOutOfBoundsException if the position is outside the program
@@ -249,8 +242,7 @@ public final class AnimationRunner implements AnimationInterpreter {
         }
 
         /**
-         * Sets how long a {@link AnimationStep#WAIT} pauses the program: it goes on in the update {@code ticks} updates after this one, and the
-         * updates in between only count the wait timer down.
+         * Sets how many updates a {@link AnimationStep#WAIT} pauses the program.
          *
          * @param ticks the number of updates, at least {@code 1}
          * @throws IllegalArgumentException if the ticks are below {@code 1}
@@ -290,9 +282,9 @@ public final class AnimationRunner implements AnimationInterpreter {
         }
 
         /**
-         * Shows a frame on the entity's visual.
+         * Shows a frame on the entity's visual. Changes nothing else and draws no random value.
          *
-         * @param frame the frame number of the visual; how it maps to a picture (facing, mirroring) is up to the client that draws it
+         * @param frame the frame number of the visual
          */
         @Override
         public void showFrame(int frame) {
@@ -400,7 +392,9 @@ public final class AnimationRunner implements AnimationInterpreter {
 
 
     /**
-     * Starts an animation of a set on an entity ({@link VisualState#start}); no instruction runs until the next update.
+     * Starts an animation of a set on an entity; no instruction runs until the next update.
+     * <p>
+     * Starts the program at the set's start position ({@link VisualState#start}).
      *
      * @param state  the visual state of the entity's pool
      * @param entity the entity
@@ -422,8 +416,10 @@ public final class AnimationRunner implements AnimationInterpreter {
     }
 
     /**
-     * Updates one entity as the class description says, within the runner's budget or, for a nested update, the budget of the update that
-     * started it; an entity that does not run its program is left as it is.
+     * Updates one entity once: counts its wait down or runs its program until it waits or ends. An entity whose program does not run is left
+     * unchanged.
+     * <p>
+     * Runs within the runner's budget or, for a nested update, the budget of the update that started it.
      *
      * @param state  the visual state of the entity's pool
      * @param entity the entity
@@ -437,8 +433,8 @@ public final class AnimationRunner implements AnimationInterpreter {
     }
 
     /**
-     * Updates one entity as the class description says, taking each instruction from the caller's budget; an entity that does not run its
-     * program is left as it is and takes nothing from the budget.
+     * Updates one entity once, taking each instruction from the caller's budget. An entity whose program does not run is left unchanged and
+     * takes nothing from the budget.
      *
      * @param state  the visual state of the entity's pool
      * @param entity the entity
@@ -508,8 +504,8 @@ public final class AnimationRunner implements AnimationInterpreter {
     }
 
     /**
-     * Takes the budget of an update without a budget of its own: the budget of the enclosing update for a nested update, else the runner's
-     * budget, refilled to the instruction limit.
+     * Takes the budget of an update without its own: the enclosing update's budget for a nested update, else the runner's budget refilled to
+     * the instruction limit.
      *
      * @return the budget
      */

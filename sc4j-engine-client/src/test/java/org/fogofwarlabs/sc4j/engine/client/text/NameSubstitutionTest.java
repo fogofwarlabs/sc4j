@@ -8,7 +8,7 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 
 /**
- * Tests the name substitution of interface text and its application to string tables.
+ * Tests that {@link NameSubstitution} replaces a name in interface text and string tables.
  */
 final class NameSubstitutionTest {
     private static final @NotNull NameSubstitution SUBSTITUTION = new NameSubstitution("Example.net", "Sample.Link");

@@ -17,10 +17,9 @@ import java.util.*;
  * {@code GET /json/list} (also {@code /json}) that {@code chrome://inspect} sends, and opens a WebSocket session ({@link InspectorSession}) for
  * {@code GET /<target id>} with an upgrade.
  * <p>
- * The server refuses, with status 403, a request whose {@code Host} header names no loopback host ({@code localhost}, {@code 127.0.0.1} or
- * {@code [::1]}), so that a web page cannot reach it through a DNS name bound to this machine, and a request with an {@code Origin} header other
- * than that of DevTools ({@code devtools://}) or of a page on this machine ({@code http://127.0.0.1} or {@code http://localhost}, any port),
- * so that a web page from elsewhere cannot open a session. The target id is random, so that a client must read it from the discovery first.
+ * The server refuses with status 403 a request whose {@code Host} header names no loopback host ({@code localhost}, {@code 127.0.0.1} or
+ * {@code [::1]}) and a request with an {@code Origin} header other than that of DevTools ({@code devtools://}) or of a page on this machine
+ * ({@code http://127.0.0.1} or {@code http://localhost}, any port). The target id is random; a client reads it from the discovery.
  * <p>
  * One thread accepts connections; each connection runs on a thread of its own.
  */
@@ -224,8 +223,7 @@ final class InspectorServer implements Closeable {
         return Integer.parseInt(text) <= LARGEST_PORT;
     }
 
-    private static void writeResponse(@NotNull OutputStream output, @NotNull String status, @NotNull String type,
-                                      @NotNull String body) throws IOException {
+    private static void writeResponse(@NotNull OutputStream output, @NotNull String status, @NotNull String type, @NotNull String body) throws IOException {
         byte[] content = body.getBytes(StandardCharsets.UTF_8);
         String header = "HTTP/1.1 " + status + LINE_END +
                         "Content-Type: " + type + LINE_END +
@@ -329,8 +327,7 @@ final class InspectorServer implements Closeable {
     /**
      * Completes the WebSocket opening handshake of a request and serves the session on the current thread until it ends.
      */
-    private void openSession(@NotNull Socket socket, @NotNull InputStream input, @NotNull OutputStream output,
-                             @NotNull HttpRequest request) throws IOException {
+    private void openSession(@NotNull Socket socket, @NotNull InputStream input, @NotNull OutputStream output, @NotNull HttpRequest request) throws IOException {
         String connectionHeader = request.findHeader("Connection");
         String key = request.findHeader("Sec-WebSocket-Key");
 

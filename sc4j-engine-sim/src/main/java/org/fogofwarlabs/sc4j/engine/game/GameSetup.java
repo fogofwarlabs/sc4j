@@ -9,11 +9,9 @@ import java.util.List;
 
 /**
  * Holds the inputs a game is created from: the map, the player slots and the player count, the seed of the random generator, the options and
- * the pool sizes when they differ from the definition. The player count, the size of every per-player table of the game, comes only from
- * the setup: the highest slot index plus one, or a fixed count a mod's rules use for every game ({@link Builder#setPlayerCount}). Two
- * machines that create a game from the same definition and the same setup get the same game. A setup is an immutable value; what a game
- * draws or builds before its first tick belongs to the definition's initializers ({@link GameInitializer}), and a resumed game restores a
- * state snapshot.
+ * the pool capacities that replace the definition's. The player count, the size of every per-player table, is the highest slot index plus one
+ * or a fixed count ({@link Builder#setPlayerCount}). The same definition and setup create the same game on every machine. A setup is
+ * immutable.
  */
 public final class GameSetup {
     /**
@@ -71,8 +69,7 @@ public final class GameSetup {
         }
 
         /**
-         * Sets a fixed player count, for a mod whose rules use the same number of player slots in every game; every slot index must be below
-         * it. Without it the player count is the highest slot index plus one.
+         * Sets a fixed player count that every slot index must be below. Without it the player count is the highest slot index plus one.
          *
          * @param playerCount the player count, at least {@code 1}
          * @return this instance for chaining
@@ -113,8 +110,8 @@ public final class GameSetup {
         }
 
         /**
-         * Sets pool capacities that replace those of the definition, for example for a map that needs larger pools; a pool capacity these
-         * do not set keeps the definition's value.
+         * Sets pool capacities that replace those of the definition, for example for a map that needs larger pools; a pool capacity these do not
+         * set keeps the definition's value.
          *
          * @param poolCapacities the pool capacities, {@link PoolCapacities#EMPTY} for those of the definition
          * @return this instance for chaining

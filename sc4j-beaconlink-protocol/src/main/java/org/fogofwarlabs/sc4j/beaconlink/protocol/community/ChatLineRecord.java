@@ -163,7 +163,7 @@ public final class ChatLineRecord extends TopicRecord {
     }
 
     /**
-     * @return {@code true} if the line is an emote, {@code false} otherwise (it is said)
+     * @return {@code true} if the line is an emote, {@code false} otherwise
      */
     public boolean isEmote() {
         return this.emote;

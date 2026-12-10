@@ -7,7 +7,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Represents a request of a DevTools session that runs on the host's thread between the calls of the machine or within a pause of the
- * debugger. The thread that runs it and the session's timeout each claim the task before they answer it, so that exactly one of them does.
+ * debugger. The thread that runs it and the session's timeout each claim the task before they answer it; exactly one claim succeeds.
  */
 final class InspectorTask {
     private final @NotNull InspectorSession session;
@@ -86,7 +86,7 @@ final class InspectorTask {
     /**
      * Claims the task for its answer.
      *
-     * @return {@code true} if the caller claimed it, {@code false} if it was claimed before
+     * @return {@code true} if the caller claimed it, {@code false} otherwise
      */
     boolean claim() {
         return this.claimed.compareAndSet(false, true);

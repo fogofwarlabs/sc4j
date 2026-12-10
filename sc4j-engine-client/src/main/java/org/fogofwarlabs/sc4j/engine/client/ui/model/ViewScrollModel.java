@@ -1,9 +1,8 @@
 package org.fogofwarlabs.sc4j.engine.client.ui.model;
 
 /**
- * Scrolls a view over taller content in pixels, as a chat log or a list of rows of any height does: the offset stays between the top
- * and the end of the content, and a view at the end follows the end while the content grows, until it scrolls away. A control draws the
- * bar in its own look and gives the model its track length; the thumb's length is the view's share of the track.
+ * Scrolls a view over taller content in pixels. The offset stays between the top and the end of the content, and a view at the end follows
+ * the end while the content grows until it scrolls away. The thumb length is the view's share of the track.
  */
 public final class ViewScrollModel {
     private float content;
@@ -38,7 +37,7 @@ public final class ViewScrollModel {
     }
 
     /**
-     * Sets the content and view heights; the offset stays inside them, and at the end while it follows the end.
+     * Sets the content and view heights; the offset stays in range, and at the end while it follows the end.
      *
      * @param content the content's height
      * @param view    the view's height
@@ -79,7 +78,7 @@ public final class ViewScrollModel {
     /**
      * @param trackLength   the track's length
      * @param minimumLength the shortest thumb
-     * @return the thumb's length: the view's share of the track, the whole track while the content fits the view, at least the minimum
+     * @return the thumb's length: the view's share of the track, or the whole track if the content fits the view, at least the minimum
      */
     public float getThumbLength(float trackLength, float minimumLength) {
         if (!this.isScrollable()) {
@@ -121,7 +120,7 @@ public final class ViewScrollModel {
     }
 
     /**
-     * Drags the thumb: the offset is the thumb's share of its travel; nothing while the thumb fills the track.
+     * Drags the thumb; the offset is the thumb's share of its travel. Does nothing while the thumb fills the track.
      *
      * @param thumbOffset   the thumb's offset from the track's start
      * @param trackLength   the track's length

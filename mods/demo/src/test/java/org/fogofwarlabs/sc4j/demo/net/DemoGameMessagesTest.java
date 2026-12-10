@@ -7,6 +7,7 @@ import org.fogofwarlabs.sc4j.engine.game.ControllerKind;
 import org.fogofwarlabs.sc4j.engine.game.MapReference;
 import org.fogofwarlabs.sc4j.engine.lockstep.DepartureKind;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer;
+import org.fogofwarlabs.sc4j.engine.lockstep.WaitingTimes;
 import org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity;
 import org.fogofwarlabs.sc4j.engine.net.game.PeerMessages;
 import org.fogofwarlabs.sc4j.engine.net.lobby.LobbyMapState;
@@ -31,7 +32,7 @@ import java.util.function.BooleanSupplier;
 /**
  * Tests the demo network game's ready step and chat with two machines over the UDP transport on 127.0.0.1, started from the demo's lobby: the
  * first tick waits on both machines until each reported it is ready, a machine that leaves before it is ready or does not report within the
- * drop time no longer holds the others, and a chat line reaches every other machine, a whispered line the member of its name, during play.
+ * drop time stops holding the others, and during play a chat line reaches every other machine and a whispered line the member of its name.
  */
 final class DemoGameMessagesTest {
     private static final long SEED = 20261206L;
@@ -41,8 +42,9 @@ final class DemoGameMessagesTest {
 
     private static final long SHORT_OVERDUE_MILLIS = 250L;
     private static final long SHORT_DROP_MILLIS = 500L;
-    private static final @NotNull TransportTimeouts SHORT_TIMEOUTS = new TransportTimeouts(TransportTimeouts.DEFAULT_RESEND_MILLIS,
-                                                                                           SHORT_OVERDUE_MILLIS, SHORT_DROP_MILLIS);
+    private static final @NotNull TransportTimeouts SHORT_TIMEOUTS = new TransportTimeouts(
+            TransportTimeouts.DEFAULT_RESEND_MILLIS, new WaitingTimes(SHORT_OVERDUE_MILLIS, 0L, SHORT_DROP_MILLIS)
+    );
 
     /**
      * Holds the two started machines of a test.
@@ -129,6 +131,7 @@ final class DemoGameMessagesTest {
 
         return Assertions.fail("the game has no other participant");
     }
+
 
     @Test
     void the_first_tick_waits_until_every_machine_is_ready_and_chat_reaches_the_other_machine_during_play() throws IOException, ManifestException {

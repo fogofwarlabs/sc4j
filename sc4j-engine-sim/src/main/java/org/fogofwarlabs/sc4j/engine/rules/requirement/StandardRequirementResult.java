@@ -42,9 +42,8 @@ public enum StandardRequirementResult implements RequirementResult {
     }
 
     /**
-     * Returns whether the player may still meet the requirement with the same actor: the requirement is met, or it misses something the player
-     * can still get (a completed unit, a tech, an upgrade level). A client offers the action of an attainable requirement, refused until it is
-     * met, and hides the others.
+     * Returns whether the player may still meet the requirement with the same actor: it is met, or it misses something the player can still get,
+     * such as a completed unit, a tech or an upgrade level.
      * <p>
      * A type unavailable to the player, an actor of another type, a researched tech and an upgrade at its maximum level are never attainable.
      *

@@ -5,12 +5,12 @@ package org.fogofwarlabs.sc4j.engine.session;
  */
 public enum InputMode {
     /**
-     * The machine waits until every input of the tick arrived, as in classic lockstep; its input delay covers the network latency.
+     * The machine waits until every input of the tick has arrived.
      */
     DELAY,
     /**
-     * The machine predicts the missing inputs and runs the tick; an arrived input that differs from its prediction rolls the game back to the
-     * tick and runs it again.
+     * The machine predicts the missing inputs and runs the tick; an arrived input that differs from the prediction rolls the game back to the
+     * tick.
      */
     ROLLBACK
 }

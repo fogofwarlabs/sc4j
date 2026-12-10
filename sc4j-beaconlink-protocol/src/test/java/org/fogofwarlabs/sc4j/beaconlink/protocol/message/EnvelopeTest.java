@@ -30,12 +30,12 @@ import java.util.List;
 import java.util.SplittableRandom;
 
 /**
- * Tests the signed envelope of the protocol: every message kind (the topic and community kinds included) round trips with a valid signature,
- * unvalidated requests are padded to the length of their answers, and malformed, oversize, cut or changed datagrams are rejected or fail the
- * signature check without an exception; changed bodies of every kind and record that still decode encode again.
+ * Tests that every message kind round trips in a signed {@link Envelope}, that padded requests reach the length of their answers, and that
+ * malformed, cut or changed datagrams are rejected or fail the signature check without an exception.
  */
 final class EnvelopeTest {
     private static final @NotNull Logger LOGGER = Logger.of(EnvelopeTest.class);
+
     private static final long REQUEST_NUMBER = 0xfffffff0L;
     private static final int PORT = 47001;
     private static final int LIFETIME_SECONDS = 120;
@@ -43,21 +43,25 @@ final class EnvelopeTest {
     private static final long CONNECTION = 0x0102030405060708L;
     private static final long CONNECTION_START_MILLIS = 1_700_000_000_000L;
     private static final int CAPACITY = 4;
+
     private static final long FUZZ_SEED = 20261108L;
     private static final int FUZZ_ROUNDS = 2000;
     private static final int BODY_FUZZ_ROUNDS = 5_000;
     private static final int MAXIMUM_BODY_CHANGES = 3;
     private static final byte @NotNull [] BOUNDARY_BYTES = {0, 1, 0x7f, (byte) 0x80, (byte) 0xff};
+
     private static final int FLAGS_OFFSET = 6;
     private static final int KIND_OFFSET = 5;
     private static final int VERSION_OFFSET = 4;
     private static final int BYTE_MASK = 0xff;
+
     private static final long PROOF_NONCE = 77L;
     private static final double COORDINATE_ERROR = 0.25;
     private static final @NotNull NetworkCoordinate COORDINATE = new NetworkCoordinate(new double[]{12.0, -40.0, 7.0}, 9.0);
     private static final @NotNull CoordinateReport REPORT = new CoordinateReport(COORDINATE, COORDINATE_ERROR);
     private static final @NotNull PeerCard CARD = new PeerCard(PROOF_NONCE, true, REPORT);
     private static final @NotNull String SOFTWARE = "sc4j-beaconlink-peer 0.2";
+
     private static final @NotNull TopicKey TOPIC = TopicKey.of(TopicKind.MOD, "test-mod");
     private static final @NotNull TopicKey CHANNEL = TopicKey.ofChannel("General");
     private static final byte @NotNull [] TOKEN = {1, 2, 3, 4};
@@ -195,6 +199,7 @@ final class EnvelopeTest {
         Assertions.assertArrayEquals(datagram, envelope.getDatagram());
     }
 
+
     @Test
     void every_kind_round_trips_with_a_valid_signature() throws UnknownHostException {
         for (Message message : this.createRequests()) {
@@ -266,11 +271,11 @@ final class EnvelopeTest {
         RecentMessage readRecent = (RecentMessage) decode(this.encoder.encodeRequest(new RecentMessage(CHANNEL, true), 1L)).getBody();
         SealedMessage sealed = new SealedMessage(this.sender.getPublicKey(), CONNECTION, ephemeralKey, new byte[]{4, 5});
         SignOutRecord signOut = this.createSignOut();
-        SignOutRecord readSignOut = (SignOutRecord) ((PublishRecordMessage) decode(this.encoder.encodeRequest(new PublishRecordMessage(signOut), 1L))
-                .getBody()).getRecord();
+        byte[] publishSignOut = this.encoder.encodeRequest(new PublishRecordMessage(signOut), 1L);
+        SignOutRecord readSignOut = (SignOutRecord) ((PublishRecordMessage) decode(publishSignOut).getBody()).getRecord();
         SealedMessage readSealed = (SealedMessage) decode(this.encoder.encodeRequest(sealed, 1L)).getBody();
-        GossipMessage readGossip = (GossipMessage) decode(this.encoder.encodeRequest(new GossipMessage(CHANNEL, List.of(presence, line)), 1L))
-                .getBody();
+        byte[] gossip = this.encoder.encodeRequest(new GossipMessage(CHANNEL, List.of(presence, line)), 1L);
+        GossipMessage readGossip = (GossipMessage) decode(gossip).getBody();
         PresenceRecord readPresence = (PresenceRecord) readPublish.getRecord();
         ChatLineRecord readLine = (ChatLineRecord) readGossip.getRecords().getLast();
 
@@ -344,8 +349,8 @@ final class EnvelopeTest {
         InetSocketAddress address = new InetSocketAddress(InetAddress.getByName("192.0.2.7"), PORT);
         TopicMember member = new TopicMember(new PeerContact(this.sender.getPublicKey(), PROOF_NONCE, address), true);
         RoomAdvertisement room = this.createRoom(false);
-        TopicPeersMessage readPeers = (TopicPeersMessage) decode(this.encoder.encodeReply(new TopicPeersMessage(TOPIC, TOKEN, true, List.of(member)),
-                                                                                          1L)).getBody();
+        byte[] peers = this.encoder.encodeReply(new TopicPeersMessage(TOPIC, TOKEN, true, List.of(member)), 1L);
+        TopicPeersMessage readPeers = (TopicPeersMessage) decode(peers).getBody();
         AnnounceMessage readAnnounce = (AnnounceMessage) decode(this.encoder.encodeRequest(new AnnounceMessage(TOPIC, CARD, TOKEN), 1L)).getBody();
         GraftMessage readGraft = (GraftMessage) decode(this.encoder.encodeRequest(new GraftMessage(TOPIC, CARD, TOKEN), 1L)).getBody();
         GossipMessage readGossip = (GossipMessage) decode(this.encoder.encodeRequest(new GossipMessage(TOPIC, List.of(room)), 1L)).getBody();
@@ -438,7 +443,9 @@ final class EnvelopeTest {
         replyPing[FLAGS_OFFSET]              = 1;
         unknownFlag[FLAGS_OFFSET]            = 2;
         longBody[Envelope.HEADER_LENGTH - 1] = 1;
+
         System.arraycopy(ping, 0, trailing, 0, ping.length);
+
         dirtyPadding[Envelope.HEADER_LENGTH + Short.BYTES] = 1;
 
         Assertions.assertEquals(DecodeFailure.TOO_SHORT, reject(new byte[Envelope.MINIMUM_DATAGRAM_LENGTH - 1]));
@@ -535,7 +542,7 @@ final class EnvelopeTest {
                              changed[Envelope.HEADER_LENGTH - 1] & BYTE_MASK;
             int changes = 1 + random.nextInt(MAXIMUM_BODY_CHANGES);
 
-            // Changes inside the body only, so that the body readers see every field out of range: single bits and boundary values.
+            // Flips single bits or writes boundary values inside the body only.
             for (int change = 0; change < changes && bodyLength > 0; change++) {
                 int index = Envelope.HEADER_LENGTH + random.nextInt(bodyLength);
 

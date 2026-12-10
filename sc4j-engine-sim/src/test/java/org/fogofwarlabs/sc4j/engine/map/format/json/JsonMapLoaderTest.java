@@ -34,9 +34,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 /**
- * Tests the engine map format: the skirmish map reads into its terrain, start locations, preplaced units, resources, locations and triggers,
- * a move-location action reads its destination and unit filter, an emptied container keeps its kind, broken maps fail with the location of the
- * broken field, and maps of another format version are refused.
+ * Tests that {@link JsonMapLoader} reads maps of the engine map format and names the broken field of a broken map.
  */
 final class JsonMapLoaderTest {
     private static final @NotNull String MINIMAL_MAP = """

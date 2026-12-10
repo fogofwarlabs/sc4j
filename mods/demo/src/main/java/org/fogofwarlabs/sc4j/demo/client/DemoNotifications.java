@@ -38,6 +38,7 @@ public final class DemoNotifications implements TickListener {
      * The ticks between two under-attack notifications.
      */
     public static final int ATTACK_INTERVAL = 240;
+
     /**
      * The colour of the minimap ping of an attack, packed {@code 0xRRGGBBAA}.
      */
@@ -46,6 +47,7 @@ public final class DemoNotifications implements TickListener {
      * The kind of the minimap ping of an attack, drawn in {@link #ATTACK_PING_COLOR}.
      */
     public static final @NotNull MinimapPingKind ATTACK_PING = MinimapPingKind.of("attack", ATTACK_PING_COLOR);
+
     /**
      * The least time in nanoseconds the sound of a cancelled notification must still play to be stopped: the engine sound listener's default.
      */
@@ -240,6 +242,7 @@ public final class DemoNotifications implements TickListener {
         this.types.keySet().retainAll(this.seen);
         this.hitPoints.keySet().retainAll(this.seen);
         this.constructing.retainAll(this.seen);
+
         this.started = true;
 
         if (notifying && attacked != null && gameView.getGameTime() - this.lastAttackTick >= ATTACK_INTERVAL) {

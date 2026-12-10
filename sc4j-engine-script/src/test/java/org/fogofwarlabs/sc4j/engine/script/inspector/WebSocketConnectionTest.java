@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.script.inspector;
 
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
@@ -15,11 +16,16 @@ import java.util.Arrays;
  * control frames, the closes for broken frames, and the length fields of the server's frames.
  */
 final class WebSocketConnectionTest {
-    private static final byte[] MASK = {0x37, (byte) 0xFA, 0x21, 0x3D};
+    private static final byte @NotNull [] MASK = {0x37, (byte) 0xFA, 0x21, 0x3D};
     private static final int LIMIT = 1024;
 
     /**
      * Creates a client frame with a mask, as RFC 6455 requires of a client.
+     *
+     * @param last    whether the frame is the last one of its message
+     * @param opcode  the opcode of the frame
+     * @param payload the unmasked payload
+     * @return the frame
      */
     private static byte @NotNull [] createClientFrame(boolean last, int opcode, byte @NotNull [] payload) {
         ByteArrayOutputStream frame = new ByteArrayOutputStream();
@@ -59,8 +65,13 @@ final class WebSocketConnectionTest {
 
     /**
      * Reads one message from client frames and returns what the server wrote meanwhile.
+     *
+     * @param input           the client frames
+     * @param expectedMessage the message that the read must return, or {@code null} for none
+     * @return the bytes that the server wrote
+     * @throws IOException if the read fails
      */
-    private static byte @NotNull [] readAndCollect(byte @NotNull [] input, String expectedMessage) throws IOException {
+    private static byte @NotNull [] readAndCollect(byte @NotNull [] input, @Nullable String expectedMessage) throws IOException {
         ByteArrayOutputStream output = new ByteArrayOutputStream();
         WebSocketConnection connection = new WebSocketConnection(new ByteArrayInputStream(input), output, LIMIT);
 
@@ -75,6 +86,7 @@ final class WebSocketConnectionTest {
 
         return (written[2] & 0xFF) << 8 | written[3] & 0xFF;
     }
+
 
     @Test
     void create_accept_key_should_match_the_example_of_rfc_6455() {
@@ -118,8 +130,7 @@ final class WebSocketConnectionTest {
         Assertions.assertEquals(WebSocketConnection.CLOSE_UNSUPPORTED_DATA,
                                 readCloseCode(readAndCollect(createClientFrame(true, WebSocketConnection.OPCODE_BINARY, text("a")), null)));
         Assertions.assertEquals(WebSocketConnection.CLOSE_INVALID_DATA,
-                                readCloseCode(readAndCollect(createClientFrame(true, WebSocketConnection.OPCODE_TEXT, new byte[]{(byte) 0xC3}),
-                                                             null)));
+                                readCloseCode(readAndCollect(createClientFrame(true, WebSocketConnection.OPCODE_TEXT, new byte[]{(byte) 0xC3}), null)));
         Assertions.assertEquals(WebSocketConnection.CLOSE_TOO_BIG,
                                 readCloseCode(readAndCollect(createClientFrame(true, WebSocketConnection.OPCODE_TEXT, new byte[LIMIT + 1]), null)));
     }

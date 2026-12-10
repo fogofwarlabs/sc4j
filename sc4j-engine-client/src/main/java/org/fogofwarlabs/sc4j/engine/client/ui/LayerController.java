@@ -8,18 +8,12 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Attaches behaviour to the widgets of one {@link UiLayer}, whether they were built in code or from a dialog file: the one way a game reacts to
- * its dialogs. Each layer has its controller ({@link UiLayer#getController}).
+ * Attaches behaviour to the widgets of one {@link UiLayer} ({@link UiLayer#getController}).
  * <p>
- * A {@link Binding} selects widgets by a widget itself ({@link #bind(Widget)}), by id ({@link #bind(int)}) or by name ({@link #bind(String)}), or
- * every widget of the layer ({@link #bindAll}), and holds the handlers of their activations (a released press, Enter, Escape or a hotkey), changes (a
- * value the user changed, {@link Widget#reportChanged}) and hovers (the pointer moved onto the widget). A binding by id or name also holds for a
- * widget that takes the place of another ({@link UiLayer#replaceWidget}); a binding of a widget ends when the widget leaves the layer, and a widget
- * that binds handlers of its own binds them again when it joins a layer again ({@link Widget#onAttached}). Handlers run in the order of their
- * bindings, and of their registration within a binding. The layer's cancel handlers run when Escape reaches a layer without a cancel widget
- * ({@link #onCancelled}).
- * <p>
- * {@link #get(int, Class)} and {@link #get(String, Class)} give typed access to the layer's widgets.
+ * A {@link Binding} selects a widget ({@link #bind(Widget)}), widgets by id ({@link #bind(int)}) or by name ({@link #bind(String)}), or every
+ * widget of the layer ({@link #bindAll}), and holds the handlers of their activations, value changes ({@link Widget#reportChanged}) and hovers.
+ * A binding by id or name also holds for a widget that takes the place of another ({@link UiLayer#replaceWidget}); a binding of a widget ends
+ * when the widget leaves the layer. Handlers run in the order of their bindings, and of their registration within a binding.
  */
 public final class LayerController {
     /**
@@ -281,7 +275,7 @@ public final class LayerController {
     }
 
     /**
-     * Binds handlers to every widget of the layer, for example the sound of every activated button.
+     * Binds handlers to every widget of the layer.
      *
      * @return the binding
      */

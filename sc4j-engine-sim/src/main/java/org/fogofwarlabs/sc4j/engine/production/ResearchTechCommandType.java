@@ -17,7 +17,7 @@ import org.jetbrains.annotations.NotNull;
 import java.io.IOException;
 
 /**
- * Starts researching a tech at a player's producing unit: the engine default command of a person's research. A mod registers it in its
+ * Starts researching a tech at a player's producing unit. A mod registers it in its
  * {@link org.fogofwarlabs.sc4j.engine.command.CommandRegistry} under the id of its command stream.
  * {@snippet :
  * ResearchTechCommandType research = new ResearchTechCommandType(6);
@@ -25,10 +25,9 @@ import java.io.IOException;
  *}
  * <p>
  * The payload is {@value #PAYLOAD_LENGTH} little-endian bytes: a reference to the producer (eight bytes, {@link EntityRef#encode()}) and the tech
- * index (two bytes). Executing a command resolves the handle against the game's unit pool: a unit whose slot was freed or reused since or a tech
- * index outside the content does nothing. Otherwise the game's player actions validate and start the research ({@link PlayerActions#research}),
- * which refuses a unit the issuing player does not own and what the research system does not allow for the command's request
- * ({@link ResearchSystem#startResearch(ActionRequest, Unit, TechType)}).
+ * index (two bytes). Executing a command does nothing for a freed or reused producer slot or a tech index outside the content. Otherwise it
+ * starts the research through {@link PlayerActions#research}, which refuses a unit the issuing player does not own and what
+ * {@link ResearchSystem#startResearch(ActionRequest, Unit, TechType)} does not allow.
  * <p>
  * Determinism contract: executing a command changes only the producer's research and the owner's resources, through the game's player actions.
  */
@@ -64,7 +63,7 @@ public final class ResearchTechCommandType implements CommandType<ResearchTechCo
 
 
     /**
-     * Creates a {@link ResearchTechCommand} instance that researches a tech at a producer, encoding both for the game.
+     * Creates a {@link ResearchTechCommand} instance that researches a tech at a producer.
      *
      * @param game     the game the producer belongs to
      * @param producer the producing unit

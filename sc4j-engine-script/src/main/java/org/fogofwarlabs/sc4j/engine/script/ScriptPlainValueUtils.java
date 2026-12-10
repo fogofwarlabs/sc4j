@@ -15,7 +15,9 @@ import java.util.*;
  * Encodes and decodes the buffers of plain values between host and script: {@code null}, booleans, numbers, strings, arrays and plain
  * objects, by the value rule of {@link ScriptMachine}: {@code null} is {@link ScriptNull#INSTANCE}, a number an {@link Integer} when it is
  * integral in the range of an {@code int} and not {@code -0}, else a {@link Double}; {@code undefined} (a Java {@code null}) is no plain value
- * inside an array or object. A value is a tag byte, then nothing for {@code null}, {@code false} and {@code true}, 4 bytes for an {@code int}, 8 bytes for a
+ * inside an array or object.
+ * <p>
+ * A value is a tag byte, then nothing for {@code null}, {@code false} and {@code true}, 4 bytes for an {@code int}, 8 bytes for a
  * {@code double}, the UTF-8 length as 4 bytes and the UTF-8 bytes for a string, the element count as 4 bytes and the elements for an array,
  * and the property count as 4 bytes and per property its key (as a string without its tag) and its value for an object; every number is
  * little-endian. Arrays and objects nest at most {@value #MAXIMUM_DEPTH} levels.
@@ -136,7 +138,7 @@ final class ScriptPlainValueUtils {
      *
      * @param value the value
      * @return the bytes of the plain value
-     * @throws IllegalArgumentException if the value is or holds {@code null}, another type or a map key that is no string, contains itself or nests too deep
+     * @throws IllegalArgumentException if the value is or holds {@code null}, another type or a non-string map key, contains itself or nests too deep
      */
     static byte @NotNull [] encode(@NotNull Object value) {
         ByteArrayOutputStream output = new ByteArrayOutputStream();

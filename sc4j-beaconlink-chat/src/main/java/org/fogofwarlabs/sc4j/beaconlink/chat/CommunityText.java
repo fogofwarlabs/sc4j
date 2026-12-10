@@ -179,7 +179,7 @@ public enum CommunityText implements TranslatedText {
      */
     IGNORED,
     /**
-     * The notice of a player no longer ignored.
+     * The notice of a player removed from the ignore list.
      */
     UNIGNORED,
     /**
@@ -223,7 +223,7 @@ public enum CommunityText implements TranslatedText {
      */
     BLOCKED,
     /**
-     * The notice of a player no longer blocked.
+     * The notice of a player removed from the block list.
      */
     UNBLOCKED,
 

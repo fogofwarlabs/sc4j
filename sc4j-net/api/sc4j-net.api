@@ -38,7 +38,7 @@ public final class org.fogofwarlabs.sc4j.net.DelayedDatagramLink<A> implements o
   public A receive(java.nio.ByteBuffer) throws java.io.IOException;
   public int getLostCount();
   public int getMaximumDatagramLength();
-  public org.fogofwarlabs.sc4j.net.DelayedDatagramLink(org.fogofwarlabs.sc4j.net.DatagramLink<A>, org.fogofwarlabs.sc4j.net.NetworkClock, long, long, long, int);
+  public org.fogofwarlabs.sc4j.net.DelayedDatagramLink(org.fogofwarlabs.sc4j.net.DatagramLink<A>, org.fogofwarlabs.sc4j.net.NetworkClock, long, org.fogofwarlabs.sc4j.net.LinkConditions);
   public void close() throws java.io.IOException;
   public void send(java.nio.ByteBuffer, A) throws java.io.IOException;
 }
@@ -61,9 +61,13 @@ public interface org.fogofwarlabs.sc4j.net.GameNetwork<A> extends java.io.Closea
 }
 
 public final class org.fogofwarlabs.sc4j.net.InMemoryDatagramNetwork {
+  public int getLostCount();
   public org.fogofwarlabs.sc4j.net.InMemoryDatagramNetwork();
+  public org.fogofwarlabs.sc4j.net.InMemoryDatagramNetwork(org.fogofwarlabs.sc4j.net.NetworkClock, long);
+  public org.fogofwarlabs.sc4j.net.LinkConditions getConditions(org.fogofwarlabs.sc4j.net.udp.DatagramEndpoint, org.fogofwarlabs.sc4j.net.udp.DatagramEndpoint);
   public org.fogofwarlabs.sc4j.net.udp.DatagramEndpoint open();
   public static final int FIRST_PORT = 40000;
+  public void setConditions(org.fogofwarlabs.sc4j.net.udp.DatagramEndpoint, org.fogofwarlabs.sc4j.net.udp.DatagramEndpoint, org.fogofwarlabs.sc4j.net.LinkConditions);
 }
 
 public final class org.fogofwarlabs.sc4j.net.LatencyClass extends java.lang.Enum<org.fogofwarlabs.sc4j.net.LatencyClass> {
@@ -91,6 +95,20 @@ public final class org.fogofwarlabs.sc4j.net.LatencyEstimate implements java.lan
   public org.fogofwarlabs.sc4j.net.LatencyClass getLatencyClass();
   public static final org.fogofwarlabs.sc4j.net.LatencyEstimate UNKNOWN;
   public static org.fogofwarlabs.sc4j.net.LatencyEstimate of(long);
+}
+
+public final class org.fogofwarlabs.sc4j.net.LinkConditions {
+  public boolean isDelayed();
+  public int getLossPercent();
+  public java.lang.String toString();
+  public long chooseTransitMillis(java.util.Random);
+  public long getJitterMillis();
+  public long getLatencyMillis();
+  public org.fogofwarlabs.sc4j.net.LinkConditions(long, long, int);
+  public static final int MAXIMUM_LOSS_PERCENT = 100;
+  public static final long LOST = -1l;
+  public static final org.fogofwarlabs.sc4j.net.LinkConditions BROKEN;
+  public static final org.fogofwarlabs.sc4j.net.LinkConditions NONE;
 }
 
 public interface org.fogofwarlabs.sc4j.net.NetworkClock {
@@ -253,6 +271,7 @@ public final class org.fogofwarlabs.sc4j.net.reliable.ReliableStream<A> {
   public boolean isClosedByPeer();
   public boolean isFailed();
   public boolean isFlushed();
+  public boolean isOwnDatagram(java.nio.ByteBuffer);
   public int getAvailable();
   public int read(java.nio.ByteBuffer);
   public long getTimeoutMillis();
@@ -262,7 +281,8 @@ public final class org.fogofwarlabs.sc4j.net.reliable.ReliableStream<A> {
   public static final int ACKNOWLEDGEMENT = 2;
   public static final int CLOSE = 3;
   public static final int DATA = 1;
-  public static final int HEADER_LENGTH = 5;
+  public static final int HEADER_LENGTH = 13;
+  public static final int NO_STREAM_ID = 0;
   public static final int WINDOW_SEGMENTS = 64;
   public static final long INITIAL_RESEND_MILLIS = 250l;
   public static final long KEEP_ALIVE_MILLIS = 1000l;
@@ -296,6 +316,7 @@ public final class org.fogofwarlabs.sc4j.net.reliable.RoundTripEstimator {
 public final class org.fogofwarlabs.sc4j.net.transfer.ByteArrayTransferSink implements org.fogofwarlabs.sc4j.net.transfer.TransferSink {
   public byte[] toByteArray();
   public long getLength();
+  public long getMaximumLength();
   public org.fogofwarlabs.sc4j.net.transfer.ByteArrayTransferSink(int);
   public void read(long, java.nio.ByteBuffer) throws java.io.IOException;
   public void truncate();
@@ -312,16 +333,18 @@ public interface org.fogofwarlabs.sc4j.net.transfer.DatagramRate<A> {
   public abstract int getDatagramRate(A);
 }
 
-public final class org.fogofwarlabs.sc4j.net.transfer.FileTransferSink implements org.fogofwarlabs.sc4j.net.transfer.TransferSink,java.io.Closeable {
+public final class org.fogofwarlabs.sc4j.net.transfer.FileTransferSink implements org.fogofwarlabs.sc4j.net.transfer.TransferSink {
   public long getLength() throws java.io.IOException;
+  public long getMaximumLength();
   public static org.fogofwarlabs.sc4j.net.transfer.FileTransferSink open(java.nio.file.Path) throws java.io.IOException;
+  public static org.fogofwarlabs.sc4j.net.transfer.FileTransferSink open(java.nio.file.Path, long) throws java.io.IOException;
   public void close() throws java.io.IOException;
   public void read(long, java.nio.ByteBuffer) throws java.io.IOException;
   public void truncate() throws java.io.IOException;
   public void write(java.nio.ByteBuffer) throws java.io.IOException;
 }
 
-public final class org.fogofwarlabs.sc4j.net.transfer.FileTransferSource implements org.fogofwarlabs.sc4j.net.transfer.TransferSource,java.io.Closeable {
+public final class org.fogofwarlabs.sc4j.net.transfer.FileTransferSource implements org.fogofwarlabs.sc4j.net.transfer.TransferSource {
   public long getSize();
   public static org.fogofwarlabs.sc4j.net.transfer.FileTransferSource open(java.nio.file.Path) throws java.io.IOException;
   public void close() throws java.io.IOException;
@@ -345,6 +368,7 @@ public final class org.fogofwarlabs.sc4j.net.transfer.TransferFailure extends ja
   public static final org.fogofwarlabs.sc4j.net.transfer.TransferFailure REFUSED;
   public static final org.fogofwarlabs.sc4j.net.transfer.TransferFailure STORAGE_FAILED;
   public static final org.fogofwarlabs.sc4j.net.transfer.TransferFailure TIMED_OUT;
+  public static final org.fogofwarlabs.sc4j.net.transfer.TransferFailure TOO_LARGE;
   public static final org.fogofwarlabs.sc4j.net.transfer.TransferFailure VERIFICATION_FAILED;
   public static org.fogofwarlabs.sc4j.net.transfer.TransferFailure valueOf(java.lang.String);
   public static org.fogofwarlabs.sc4j.net.transfer.TransferFailure[] values();
@@ -385,6 +409,7 @@ public final class org.fogofwarlabs.sc4j.net.transfer.TransferService<A> impleme
   public java.util.List<org.fogofwarlabs.sc4j.net.transfer.TransferDownload<A>> getDownloads();
   public java.util.List<org.fogofwarlabs.sc4j.net.transfer.TransferOffer> getOffers();
   public org.fogofwarlabs.sc4j.net.transfer.TransferDownload<A> request(A, org.fogofwarlabs.sc4j.net.transfer.TransferKey, org.fogofwarlabs.sc4j.net.transfer.TransferSink);
+  public org.fogofwarlabs.sc4j.net.transfer.TransferOffer offer(org.fogofwarlabs.sc4j.net.transfer.TransferKey, org.fogofwarlabs.sc4j.net.transfer.TransferPayload, org.fogofwarlabs.sc4j.net.transfer.TransferSource);
   public org.fogofwarlabs.sc4j.net.transfer.TransferOffer offer(org.fogofwarlabs.sc4j.net.transfer.TransferKey, org.fogofwarlabs.sc4j.net.transfer.TransferSource) throws java.io.IOException;
   public org.fogofwarlabs.sc4j.net.transfer.TransferService(org.fogofwarlabs.sc4j.net.DatagramLink<A>, org.fogofwarlabs.sc4j.net.NetworkClock);
   public org.fogofwarlabs.sc4j.net.transfer.TransferService(org.fogofwarlabs.sc4j.net.DatagramLink<A>, org.fogofwarlabs.sc4j.net.NetworkClock, org.fogofwarlabs.sc4j.net.transfer.DatagramRate<A>);
@@ -398,16 +423,19 @@ public final class org.fogofwarlabs.sc4j.net.transfer.TransferService<A> impleme
   public void update() throws java.io.IOException;
 }
 
-public interface org.fogofwarlabs.sc4j.net.transfer.TransferSink {
+public interface org.fogofwarlabs.sc4j.net.transfer.TransferSink extends java.io.Closeable {
   public abstract long getLength() throws java.io.IOException;
   public abstract void read(long, java.nio.ByteBuffer) throws java.io.IOException;
   public abstract void truncate() throws java.io.IOException;
   public abstract void write(java.nio.ByteBuffer) throws java.io.IOException;
+  public default long getMaximumLength();
+  public default void close() throws java.io.IOException;
 }
 
-public interface org.fogofwarlabs.sc4j.net.transfer.TransferSource {
+public interface org.fogofwarlabs.sc4j.net.transfer.TransferSource extends java.io.Closeable {
   public abstract long getSize();
   public abstract void read(long, java.nio.ByteBuffer) throws java.io.IOException;
+  public default void close() throws java.io.IOException;
 }
 
 public final class org.fogofwarlabs.sc4j.net.transfer.TransferState extends java.lang.Enum<org.fogofwarlabs.sc4j.net.transfer.TransferState> {

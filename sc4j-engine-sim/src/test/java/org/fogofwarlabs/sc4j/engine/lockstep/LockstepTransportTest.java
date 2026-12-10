@@ -25,7 +25,9 @@ final class LockstepTransportTest {
             }
 
             /**
-             * @return the waiting state of the all-turns barrier (the awaited and overdue participants, the drop countdown), or {@code null} if the transport never drops one
+             * Returns the waiting state of the all-turns barrier: the awaited and overdue participants, their connection states and the countdown.
+             *
+             * @return the waiting state, or {@code null} if the transport never drops a participant
              */
             @Override
             public @Nullable WaitingPeers getWaitingState() {
@@ -34,7 +36,7 @@ final class LockstepTransportTest {
 
 
             /**
-             * Sends the local participant's next turn.
+             * Sends the local participant's next turn. The transport copies the bytes; the caller may reuse the array.
              *
              * @param turn the turn bytes
              */
@@ -43,7 +45,7 @@ final class LockstepTransportTest {
             }
 
             /**
-             * Takes the next turn of every participant once all of them arrived.
+             * Takes the next turn of every participant once all of them arrived. The list and its turns stay valid until the next receive.
              *
              * @return the participants' turns in execution order, or {@code null} while a participant's turn is missing
              */
@@ -58,7 +60,7 @@ final class LockstepTransportTest {
     void drop_waiting_peers_should_request_the_drop_of_the_overdue_peers_only() {
         LockstepPeer overdue = new LockstepPeer(0);
         LockstepPeer awaited = new LockstepPeer(1);
-        WaitingPeers waiting = new WaitingPeers(OVERDUE_MILLIS, DROP_MILLIS);
+        WaitingPeers waiting = new WaitingPeers(new WaitingTimes(OVERDUE_MILLIS, 0L, DROP_MILLIS));
         LockstepTransport transport = createTransport(waiting);
 
         waiting.update(List.of(overdue), 0L);
@@ -68,7 +70,7 @@ final class LockstepTransportTest {
         Assertions.assertEquals(List.of(overdue), waiting.takeDueDrops());
         Assertions.assertEquals(List.of(awaited), waiting.getAwaitedPeers());
 
-        // A transport without waiting state ignores the button.
+        // A transport without waiting state ignores the request.
         createTransport(null).dropWaitingPeers();
     }
 }

@@ -20,9 +20,9 @@ import java.util.*;
  * account read and change it at the same time through a {@link SharedFile}. Each user holds its own {@link PlayerListStore}.
  * <p>
  * A user's own change ({@link #add}, {@link #remove}) is merged into the file at once; {@link #reloadWhenDue} reads the file every
- * {@value #RELOAD_INTERVAL_MILLIS} ms, so the users follow each other's changes within seconds. Each entry carries the time of its last
- * change, and of two entries of one key the newer change wins, a removal on an equal time. A removal stays in the file as a removed entry
- * for {@value #REMOVED_ENTRY_MILLIS} ms, so that a process that still holds the player cannot bring it back. At most the given number of
+ * {@value #RELOAD_INTERVAL_MILLIS} ms. Each entry carries the time of its last change, and of two entries of one key the newer change
+ * wins, a removal on an equal time. A removal stays in the file as a removed entry
+ * for {@value #REMOVED_ENTRY_MILLIS} ms; a process that still holds the player does not bring it back meanwhile. At most the given number of
  * players are listed: the oldest additions give way.
  * <p>
  * The file is JSON, format {@value #FORMAT}:
@@ -32,7 +32,8 @@ import java.util.*;
  *   "players": [{"key": "<64 hexadecimal digits>", "time": 1800000000000, "removed": false}]
  * }
  *}
- * Nothing here throws on a file problem: a missing file lists no player, a damaged file lists no player with one warning and is written
+ * <p>
+ * No method throws on a file problem: a missing file lists no player, a damaged file lists no player with one warning and is written
  * again from this user's view at its next change, an invalid entry is skipped, and a merge that cannot write keeps the change for the next
  * one.
  */
@@ -51,8 +52,10 @@ public final class PlayerListStore {
     public static final long REMOVED_ENTRY_MILLIS = 30L * 24L * 60L * 60L * 1_000L;
 
     private static final @NotNull Logger LOGGER = Logger.of(PlayerListStore.class);
+
     private static final int MAXIMUM_FILE_LENGTH = 256 * 1024;
     private static final long NOT_SCHEDULED = Long.MIN_VALUE;
+
     private static final @NotNull String FORMAT_KEY = "format";
     private static final @NotNull String PLAYERS_KEY = "players";
     private static final @NotNull String KEY_KEY = "key";
@@ -275,6 +278,9 @@ public final class PlayerListStore {
 
     /**
      * Orders the entries by the time of their last change, then by key, and drops the oldest listed players beyond the most players.
+     *
+     * @param read the entries by key
+     * @return the kept entries in order
      */
     private @NotNull Map<@NotNull IdentityKey, @NotNull Change> order(@NotNull Map<@NotNull IdentityKey, @NotNull Change> read) {
         List<Map.Entry<IdentityKey, Change>> ordered = new ArrayList<>(read.entrySet());
@@ -298,6 +304,7 @@ public final class PlayerListStore {
     /**
      * Reads the entries of the file's contents.
      *
+     * @param contents the file's contents, or {@code null} if the file does not exist or is empty
      * @return the valid entries by key, or {@code null} if the file does not exist or is damaged (logged)
      */
     private @Nullable Map<@NotNull IdentityKey, @NotNull Change> parse(byte @Nullable [] contents) {

@@ -21,6 +21,7 @@ public final class OutcomeScene extends DemoMenuScene {
      * The pack id of the outcome's dialog.
      */
     public static final @NotNull String DIALOG = "outcome";
+
     /**
      * The id of the title.
      */
@@ -37,6 +38,7 @@ public final class OutcomeScene extends DemoMenuScene {
      * The id of the replay's file.
      */
     public static final int REPLAY_ID = 5;
+
     /**
      * The id of the continue button.
      */

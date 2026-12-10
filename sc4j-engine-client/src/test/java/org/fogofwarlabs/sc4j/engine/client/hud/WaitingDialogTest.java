@@ -29,10 +29,7 @@ import java.io.IOException;
 import java.util.List;
 
 /**
- * Tests the network waiting dialog of the engine game screen: a local session has none; a network session shows it at the world's centre
- * only while its barrier has overdue participants, with their names and the countdown, and a press on its drop button requests their drop at
- * the transport and counts as a button press. A minimap drag released over the dialog ends, and opening the dialog cancels the press the HUD
- * holds.
+ * Tests the network waiting dialog of the engine game screen: when it shows, its countdowns, its drop button and the presses it ends.
  */
 final class WaitingDialogTest {
     private static final int WIDTH = 800;
@@ -40,9 +37,12 @@ final class WaitingDialogTest {
     private static final int LINE_HEIGHT = 6;
     private static final float CHARACTER_WIDTH = 5;
     private static final long OVERDUE_MILLISECONDS = 2000;
+    private static final long DROP_REQUEST_MILLISECONDS = 5000;
     private static final long DROP_MILLISECONDS = 10000;
     private static final long LATER_MILLISECONDS = 3500;
-    private static final int COUNTDOWN_SECONDS = 7;
+    private static final long DROPPABLE_MILLISECONDS = 6000;
+    private static final int DROP_REQUEST_SECONDS = 2;
+    private static final int DROP_SECONDS = 4;
     private static final int REMOTE_SLOT = 0;
     private static final float HALF_DIVISOR = 2;
     private static final @NotNull String REMOTE_NAME = "Morgan#a1b2c3";
@@ -54,7 +54,7 @@ final class WaitingDialogTest {
         private final @NotNull WaitingPeers waiting;
 
         private StalledTransport() {
-            this.waiting = new WaitingPeers(OVERDUE_MILLISECONDS, DROP_MILLISECONDS);
+            this.waiting = new WaitingPeers(new WaitingTimes(OVERDUE_MILLISECONDS, DROP_REQUEST_MILLISECONDS, DROP_MILLISECONDS));
         }
 
         @Override
@@ -105,8 +105,8 @@ final class WaitingDialogTest {
         }
 
         /**
-         * Called when the layer drops the press of the area without a release: a new press of the HUD, the area hidden or leaving the HUD, the HUD
-         * closing, a modal layer opening over the game screen. The area no longer holds the press, and nothing activates.
+         * Called when the layer drops the press of the area without a release, for example when the area is hidden or the HUD closes. Nothing
+         * activates.
          *
          * @param area the area whose press ended
          */
@@ -170,7 +170,7 @@ final class WaitingDialogTest {
     }
 
     @Test
-    void waiting_dialog_shows_the_overdue_players_and_drops_them_on_a_press() throws IOException {
+    void waiting_dialog_shows_the_overdue_players_and_drops_them_on_a_press_once_allowed() throws IOException {
         SkirmishSessionScenario skirmish = new SkirmishSessionScenario();
         LockstepPeer remote = new LockstepPeer(1);
         StalledTransport transport = new StalledTransport();
@@ -200,7 +200,9 @@ final class WaitingDialogTest {
             screen.draw(UiSurface.of(WIDTH, HEIGHT, DisplayScale.ONE));
 
             Assertions.assertTrue(dialog.isWaiting());
-            Assertions.assertEquals(COUNTDOWN_SECONDS, dialog.getCountdownSeconds());
+            Assertions.assertEquals(DROP_REQUEST_SECONDS, dialog.getCountdownSeconds());
+            Assertions.assertEquals(DROP_REQUEST_SECONDS, dialog.getCountdownSeconds(remote), "the row counts down to the drop request");
+            Assertions.assertFalse(dialog.getDropButton().isEnabled(), "nobody may be dropped yet");
             Assertions.assertEquals(WIDTH / HALF_DIVISOR, dialog.getX() + dialog.getWidth() / HALF_DIVISOR,
                                     "the dialog stands at the world's centre");
             Assertions.assertEquals((StandardHudLayout.RESOURCE_BAR_HEIGHT + HEIGHT - StandardHudLayout.PANEL_HEIGHT) / HALF_DIVISOR,
@@ -220,6 +222,17 @@ final class WaitingDialogTest {
             float buttonY = dialog.getY() + dialog.getHeight() - dialog.getTheme().getSize(HudStyles.DIALOG_PADDING) - 2;
 
             Assertions.assertTrue(dialog.isDropButtonAt(buttonX, buttonY));
+
+            press(layers, screen, buttonX, buttonY);
+
+            Assertions.assertEquals(0, listener.pressCount, "the disabled drop button presses nothing");
+            Assertions.assertEquals(List.of(), transport.getWaitingState().takeDueDrops());
+
+            transport.getWaitingState().update(List.of(remote), DROPPABLE_MILLISECONDS);
+            screen.draw(UiSurface.of(WIDTH, HEIGHT, DisplayScale.ONE));
+
+            Assertions.assertTrue(dialog.getDropButton().isEnabled());
+            Assertions.assertEquals(DROP_SECONDS, dialog.getCountdownSeconds(remote), "the row counts down to the drop");
 
             press(layers, screen, buttonX, buttonY);
 

@@ -1,10 +1,9 @@
 /**
  * Defines the tick: the fixed simulation step and the parts of it the engine enforces.
  * <p>
- * A mod sets the ordered {@link org.fogofwarlabs.sc4j.engine.game.tick.TickPhase} list: phase objects and the systems whose interface is a tick phase
- * (orders, production, research, construction, movement, collision, projectiles, visibility, triggers, computer players), each listed by its key
- * without knowing the implementation; a phase's {@link org.fogofwarlabs.sc4j.engine.game.tick.PhaseSchedule} names the tick kinds and the period it
- * runs in. The {@link org.fogofwarlabs.sc4j.engine.game.tick.TickRunner} runs it inside the engine tick skeleton, driven by the game's
+ * A mod sets the ordered {@link org.fogofwarlabs.sc4j.engine.game.tick.TickPhase} list: phase objects and systems that are tick phases, each
+ * listed by its key; a phase's {@link org.fogofwarlabs.sc4j.engine.game.tick.PhaseSchedule} names the tick kinds and the period it runs in. The
+ * {@link org.fogofwarlabs.sc4j.engine.game.tick.TickRunner} runs a tick in this order, driven by the game's
  * {@link org.fogofwarlabs.sc4j.engine.simulation.Simulation}:
  * <ol>
  *     <li>The random generator becomes active.</li>
@@ -16,11 +15,9 @@
  *     <li>The random generator becomes inactive, also when a phase throws.</li>
  * </ol>
  * The state hash of tick {@code n} is the game's state hash between ticks, before tick {@code n}'s commands, with the clock at tick {@code n}
- * ({@link org.fogofwarlabs.sc4j.engine.game.Game#computeStateHash()}, {@link org.fogofwarlabs.sc4j.engine.simulation.Simulation#computeTickHash()});
- * the state snapshots use it, and the network sessions and the replay checkpoints use its shared form, without the parts whose state follows
- * the local machine ({@link org.fogofwarlabs.sc4j.engine.game.Game#computeSharedStateHash()}). The random generator's active flag is not part
- * of it.
+ * ({@link org.fogofwarlabs.sc4j.engine.game.Game#computeStateHash()}, {@link org.fogofwarlabs.sc4j.engine.simulation.Simulation#computeTickHash()}).
+ * The random generator's active flag is not part of it.
  * <p>
- * Setup ticks run the setup phases inside an active random range without commands, clock or hash, for worlds that settle before the first tick.
+ * Setup ticks run the setup phases inside an active random range without commands, clock or hash.
  */
 package org.fogofwarlabs.sc4j.engine.game.tick;

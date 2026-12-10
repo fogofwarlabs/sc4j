@@ -35,28 +35,27 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 
 /**
- * Holds the long-lived services of a running launcher: the host actions (opening web addresses and folders, the chat sound), the session of
- * an account, the launcher's link to the runtimes it starts, its translation and Beacon.Link node, the files of the install it reads and
- * writes, the release client with the launcher updater and the release service that hands the runtimes the launcher's look for the latest
- * release, the mod installer and the mod index, the graphics preference and the executor of the background work. The launcher builds them once
- * when it starts and closes them in the reverse order when it ends.
+ * Holds the long-lived services of the launcher: the host actions (opening web addresses and folders, the chat sound), the session opener,
+ * the launcher's link to the started runtimes, the translation, the Beacon.Link node, the install files, the launcher updater, the release
+ * service, the mod installer, the mod index, the graphics preference and the background executor.
  * <p>
- * The background executor runs on daemon threads, so a look that hangs on the network never keeps the launcher's process alive.
+ * The services are created once at launcher start and closed in reverse order ({@link #close}). The background executor runs on daemon
+ * threads.
  */
 public final class LauncherServices implements Closeable {
     private static final @NotNull String BACKGROUND_THREAD_PREFIX = "launcher-background-";
     private static final int BACKGROUND_THREADS = 4;
 
     /**
-     * Opens the services of a launcher: the launcher's link to the runtimes, with the translation and the release service registered on it, and
-     * the launcher's Beacon.Link node, started with the install's node settings.
+     * Opens the services of the launcher: the launcher's link to the runtimes with the translation and the release service registered on it,
+     * and the Beacon.Link node started with the install's node settings.
      *
      * @param install       the install
      * @param version       the launcher version
-     * @param showDocument  opens a web address in the system browser
-     * @param openFolder    opens a folder in the system file manager
-     * @param playChatSound plays the chat notification sound
-     * @param publisher     runs the session's views on the user interface thread
+     * @param showDocument  the action that opens a web address in the system browser
+     * @param openFolder    the action that opens a folder in the system file manager
+     * @param playChatSound the action that plays the chat notification sound
+     * @param publisher     the executor that publishes session changes on the user interface thread
      * @return the opened services
      */
     public static @NotNull LauncherServices open(@NotNull InstallLayout install, @NotNull String version,
@@ -114,16 +113,16 @@ public final class LauncherServices implements Closeable {
     private final @NotNull ScheduledExecutorService backgroundExecutor;
 
     /**
-     * Creates a {@link LauncherServices} instance from the services the caller opened; the instance registers the translation and its release
-     * service on the launcher's link and closes the services ({@link #close}).
+     * Creates a {@link LauncherServices} instance from opened services and registers the translation and the release service on the launcher's
+     * link. The instance owns the given services and closes them ({@link #close}).
      *
      * @param install       the install
      * @param version       the launcher version
-     * @param showDocument  opens a web address in the system browser
-     * @param openFolder    opens a folder in the system file manager
-     * @param openSession   opens the session of the account the user logs in to
-     * @param playChatSound plays the chat notification sound
-     * @param launcherLink  the launcher's link that the started runtimes connect to, or {@code null} when the launcher has none
+     * @param showDocument  the action that opens a web address in the system browser
+     * @param openFolder    the action that opens a folder in the system file manager
+     * @param openSession   the action that opens the session of the account the user logs in to
+     * @param playChatSound the action that plays the chat notification sound
+     * @param launcherLink  the launcher's link that the started runtimes connect to, or {@code null} if the launcher has none
      * @param translation   the launcher's translation
      * @param nodeRunner    the launcher's Beacon.Link node
      */
@@ -209,7 +208,7 @@ public final class LauncherServices implements Closeable {
     }
 
     /**
-     * @return the address of the launcher's link that the started runtimes connect to, or {@code null} when the launcher has none
+     * @return the address of the launcher's link that the started runtimes connect to, or {@code null} if the launcher has none
      */
     public @Nullable LauncherLinkAddress getLauncherLinkAddress() {
         LauncherLinkHost link = this.launcherLink;
@@ -267,7 +266,7 @@ public final class LauncherServices implements Closeable {
     }
 
     /**
-     * @return the release service that hands the runtimes the launcher's look for the latest release
+     * @return the release service that answers the runtimes' latest release requests
      */
     public @NotNull LauncherReleaseService getReleaseService() {
         return this.releaseService;
@@ -295,7 +294,7 @@ public final class LauncherServices implements Closeable {
     }
 
     /**
-     * @return the executor of the background work, such as pings and looks for updates
+     * @return the executor of the background work, such as pings and update checks
      */
     public @NotNull ScheduledExecutorService getBackgroundExecutor() {
         return this.backgroundExecutor;
@@ -303,8 +302,7 @@ public final class LauncherServices implements Closeable {
 
 
     /**
-     * Closes the services in the reverse order of their start: stops the background work, then closes the Beacon.Link node, the
-     * translation and the launcher's link.
+     * Closes the services in reverse order: the background executor, the Beacon.Link node, the translation and the launcher's link.
      */
     @Override
     public void close() {

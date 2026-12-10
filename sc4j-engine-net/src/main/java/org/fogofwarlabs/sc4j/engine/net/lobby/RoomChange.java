@@ -18,10 +18,11 @@ import java.util.List;
 /**
  * Asks to change a room ({@link RoomState}): a member takes a slot or observes, says it is ready, or chooses the faction, team or color of its
  * slot; the host also opens, closes or gives a slot to a computer player, sets the faction, team or color of a computer slot, swaps what holds
- * two slots, and changes the map, the game options and the session rules. A guest sends its change to the host; the host applies a change only
- * if its {@link RoomRules} allow it ({@link RoomRules#allows}), and applies the change the rules resolve it into ({@link RoomRules#resolve}).
- * The engine's default checks are {@link #isAllowed}. A change that affects a member's slot clears the member's ready flag; a change of the map,
- * the options or the rules clears every ready flag.
+ * two slots, and changes the map, the game options and the session rules.
+ * <p>
+ * The host applies a change only if its {@link RoomRules} allow it ({@link RoomRules#allows}), as the rules resolve it
+ * ({@link RoomRules#resolve}); the engine's default checks are {@link #isAllowed}. A change that affects a member's slot clears the member's
+ * ready flag; a change of the map, the options or the rules clears every ready flag.
  */
 public abstract sealed class RoomChange {
     static final int TAKE_SLOT_CODE = 1;
@@ -529,6 +530,23 @@ public abstract sealed class RoomChange {
      * moved member is not ready. Only the host.
      */
     public static final class SwapSlots extends RoomChange {
+        /**
+         * Returns a slot held as another slot is held: by its state and member.
+         */
+        private static @NotNull RoomSlot holdAs(@NotNull RoomSlot slot, @NotNull RoomSlot holder) {
+            return new RoomSlot(slot.getIndex(), holder.getState(), holder.getMember(), slot.getTeam(), slot.getColorIndex(), slot.getFaction());
+        }
+
+        /**
+         * Returns a room whose member of a peer is not ready.
+         */
+        private static @NotNull RoomState unready(@NotNull RoomState room, @Nullable LockstepPeer peer) {
+            RoomMember moved = peer == null ? null : room.findMember(peer);
+
+            return moved == null ? room : room.withMember(moved.withReady(false));
+        }
+
+
         private final int firstSlotIndex;
         private final int secondSlotIndex;
 
@@ -595,19 +613,6 @@ public abstract sealed class RoomChange {
             RoomState swapped = new RoomState(room.getMap(), slots, room.getMembers(), room.getCapacity(), room.getOptions(), room.getRules());
 
             return unready(unready(swapped, first.getMember()), second.getMember());
-        }
-
-        /**
-         * Returns a slot held as another slot is held: by its state and member.
-         */
-        private static @NotNull RoomSlot holdAs(@NotNull RoomSlot slot, @NotNull RoomSlot holder) {
-            return new RoomSlot(slot.getIndex(), holder.getState(), holder.getMember(), slot.getTeam(), slot.getColorIndex(), slot.getFaction());
-        }
-
-        private static @NotNull RoomState unready(@NotNull RoomState room, @Nullable LockstepPeer peer) {
-            RoomMember moved = peer == null ? null : room.findMember(peer);
-
-            return moved == null ? room : room.withMember(moved.withReady(false));
         }
 
         /**
@@ -686,6 +691,17 @@ public abstract sealed class RoomChange {
      * Sets game options of the room, keeping the others; only the host. The setup codec must know the options and their values.
      */
     public static final class SetOptions extends RoomChange {
+        private static void copy(@NotNull GameOptions options, @NotNull GameOptions.Builder builder) {
+            for (int index = 0; index < options.getCount(); index++) {
+                copyOption(options, options.getOption(index), builder);
+            }
+        }
+
+        private static <T> void copyOption(@NotNull GameOptions options, @NotNull GameOption<T> option, @NotNull GameOptions.Builder builder) {
+            builder.set(option, options.get(option));
+        }
+
+
         private final @NotNull GameOptions values;
 
         SetOptions(@NotNull GameOptions values) {
@@ -722,16 +738,6 @@ public abstract sealed class RoomChange {
             copy(this.values, builder);
 
             return room.withOptions(builder.build());
-        }
-
-        private static void copy(@NotNull GameOptions options, @NotNull GameOptions.Builder builder) {
-            for (int index = 0; index < options.getCount(); index++) {
-                copyOption(options, options.getOption(index), builder);
-            }
-        }
-
-        private static <T> void copyOption(@NotNull GameOptions options, @NotNull GameOption<T> option, @NotNull GameOptions.Builder builder) {
-            builder.set(option, options.get(option));
         }
 
         /**

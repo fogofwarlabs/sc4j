@@ -4,9 +4,8 @@ import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Draws one widget class: a theme gives the skin of each widget class under the class's skin key, so a game replaces the whole look of a
- * widget (for example a native button) without subclassing it. A skin reads the widget's state (hovered, pressed, focused, enabled, text,
- * model) and the theme's other styles.
+ * Draws the widgets of one class. A theme gives the skin of each widget class under the class's skin key; a skin reads the widget's state and
+ * the theme's other styles.
  *
  * @param <W> the widget class
  */

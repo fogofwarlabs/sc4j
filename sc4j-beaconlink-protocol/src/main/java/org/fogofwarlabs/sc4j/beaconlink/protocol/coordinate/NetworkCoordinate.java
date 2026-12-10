@@ -13,9 +13,9 @@ import java.util.Arrays;
  * milliseconds. The estimated round trip time between two hosts is the distance of their points plus both heights; the height stands for the
  * host's access link, which every path of the host crosses.
  * <p>
- * On the wire ({@value #LENGTH} bytes): the {@value #DIMENSIONS} components and the height, each a signed 32-bit count of whole milliseconds,
- * so that a coordinate never tells more than a millisecond. A component lies within {@value #MAXIMUM_MILLIS} milliseconds of the origin,
- * the height between {@code 0} and {@value #MAXIMUM_MILLIS}; a reader refuses anything else.
+ * On the wire ({@value #LENGTH} bytes): the {@value #DIMENSIONS} components and the height, each a signed 32-bit count of whole milliseconds.
+ * A component lies within {@value #MAXIMUM_MILLIS} milliseconds of the origin, the height between {@code 0} and {@value #MAXIMUM_MILLIS}; a
+ * reader refuses anything else.
  */
 public final class NetworkCoordinate {
     /**

@@ -13,8 +13,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Tests the selection filter on the skirmish map with the default rules (own units, a fallback to another player's unit, same kind, adding)
- * and with game rules whose replacement keys decide the units of a full selection.
+ * Checks {@link SelectionFilter} with the standard rules on the skirmish map and with rules whose replacement keys decide a full selection.
  */
 final class SelectionFilterTest {
     private static final int CAPACITY = 24;

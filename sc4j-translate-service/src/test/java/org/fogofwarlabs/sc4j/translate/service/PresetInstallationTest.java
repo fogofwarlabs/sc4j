@@ -46,6 +46,7 @@ final class PresetInstallationTest {
         this.served   = new ConcurrentHashMap<>();
         this.requests = new AtomicInteger();
         this.server   = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
+
         this.server.createContext("/", exchange -> {
             byte[] contents = this.served.get(exchange.getRequestURI().getPath());
 
@@ -75,7 +76,8 @@ final class PresetInstallationTest {
     void install_should_download_check_and_keep_the_files() throws IOException {
         byte[] first = "first file".getBytes(StandardCharsets.UTF_8);
         byte[] second = "second file".getBytes(StandardCharsets.UTF_8);
-        PresetInstallation installation = this.createInstallation(List.of(this.serve("first.bin", first, first), this.serve("second.bin", second, second)));
+        PresetInstallation installation = this.createInstallation(List.of(this.serve("first.bin", first, first),
+                                                                          this.serve("second.bin", second, second)));
         List<long[]> progress = new ArrayList<>();
 
         Assertions.assertFalse(installation.isInstalled());
@@ -150,7 +152,8 @@ final class PresetInstallationTest {
 
         first.delete();
 
-        Assertions.assertArrayEquals(shared, Files.readAllBytes(second.getFolder().resolve("shared.bin")), "deleting one preset keeps the other's file");
+        Assertions.assertArrayEquals(shared, Files.readAllBytes(second.getFolder().resolve("shared.bin")),
+                                     "deleting one preset keeps the other's file");
     }
 
     @Test

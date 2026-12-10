@@ -30,8 +30,7 @@ import java.io.IOException;
 import java.util.List;
 
 /**
- * Tests the engine command card: buttons in the cells they name with gaps between them, the others in the free cells, the grid's limits, a
- * disabled button that neither runs nor binds its hotkey, and hotkeys of a physical key or of the character a key types, queued with Shift.
+ * Tests that the engine command card places buttons in their cells, refuses buttons that do not fit and runs enabled buttons by their hotkeys.
  */
 final class CommandCardTest {
     private static final int WIDTH = 800;
@@ -112,14 +111,14 @@ final class CommandCardTest {
         }
 
         /**
-         * Submits the action's commands. A targeted action is still the waiting action of the issuer's
-         * {@link org.fogofwarlabs.sc4j.engine.client.command.TargetingMode} while it is issued; it may refuse the target (for example a place a
-         * building cannot stand on), and then it keeps waiting for another.
+         * Submits the action's commands. A targeted action stays the pending action of the issuer's
+         * {@link org.fogofwarlabs.sc4j.engine.client.command.TargetingMode} while it is issued; if it refuses the target, it keeps waiting for
+         * another.
          *
-         * @param issuer the issuer: the local player, the selection and the command sink
+         * @param issuer the issuer with the local player, the selection and the command sink
          * @param target the target the player pointed at, or {@code null} for an action without a target
-         * @param queued whether the commands queue after the units' current orders (Shift held)
-         * @return {@code true} if the action took the target (or ran without one), {@code false} if it refused the target
+         * @param queued whether the commands queue after the units' current orders
+         * @return {@code true} if the action took the target or ran without one, {@code false} if it refused the target
          */
         @Override
         public boolean issue(@NotNull CommandIssuer issuer, @Nullable CommandTarget target, boolean queued) {

@@ -27,9 +27,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
- * Tests the engine default movement and collision systems in an engine-only game: units accelerate by their motion profiles to their
- * destination, brake and stop there, follow and turn, ground units follow the path finding default around walls and stop before an
- * unreachable destination, and the collision default finds free positions over the spatial index and the terrain and makes units immovable.
+ * Tests that the {@link StandardMovementSystem} moves, stops, turns and paths units and that the standard collision system finds free positions.
  */
 final class StandardMovementSystemTest {
     private static final int UNIT_LIMIT = 4;
@@ -57,7 +55,7 @@ final class StandardMovementSystemTest {
     private static final @NotNull UnitType SOLDIER = new UnitType(ContentId.of("test", "soldier"));
 
     /**
-     * Reads square bounds around the engine unit position; a unit is placed once it has an owner.
+     * Reads square bounds around the unit position; a unit is placed once it has an owner.
      */
     private static final @NotNull UnitBounds SQUARE_BOUNDS = new UnitBounds() {
         @Override
@@ -105,6 +103,101 @@ final class StandardMovementSystemTest {
             return unit.getOwner() != null;
         }
     };
+
+    private static int runUntilArrived(@NotNull Game game, @NotNull Unit unit) {
+        Simulation simulation = new Simulation(game);
+        MotionState motion = game.getSystem(MovementSystem.KEY).getMotionState();
+
+        int maximumSpeed = 0;
+
+        for (int tick = 0; tick < FRAME_LIMIT && !game.getSystem(MovementSystem.KEY).isAtDestination(unit); tick++) {
+            simulation.tick();
+
+            maximumSpeed = Math.max(maximumSpeed, motion.getCurrentSpeed(unit));
+        }
+
+        return maximumSpeed;
+    }
+
+    private static @NotNull Unit createUnit(@NotNull Game game, int x, int y) {
+        UnitLifecycle lifecycle = game.getUnitLifecycle();
+        Unit unit = lifecycle.spawn(game.getPlayer(0), SOLDIER, x, y);
+
+        Assertions.assertNotNull(unit);
+
+        lifecycle.complete(unit);
+
+        return unit;
+    }
+
+    /**
+     * Creates a ground-passable terrain with a wall of impassable tiles in tile column {@link #WALL_TILE} from the top down to the given length.
+     */
+    private static @NotNull TerrainGrid createWalledTerrain(int wallLength) {
+        TerrainGrid terrain = SkirmishScenario.createOpenTerrain(MAP_TILES, MAP_TILES);
+
+        for (int walkY = 0; walkY < terrain.getWalkGrid().getRowCount(); walkY++) {
+            for (int walkX = 0; walkX < terrain.getWalkGrid().getColumnCount(); walkX++) {
+                boolean wall = walkX * WALK_CELL_SIZE / TILE_SIZE == WALL_TILE && walkY * WALK_CELL_SIZE / TILE_SIZE < wallLength;
+
+                terrain.setPassable(MovementLayer.GROUND, walkX, walkY, !wall);
+            }
+        }
+
+        return terrain;
+    }
+
+    private static @NotNull Game createPathGame(@NotNull TerrainGrid terrain) {
+        GameDefinition.Builder builder = new GameDefinition.Builder()
+                .setPoolCapacity(Unit.KIND, UNIT_LIMIT)
+                .useSystem(SpatialIndex.KEY, context -> new StandardSpatialIndex())
+                .useSystem(PathfindingSystem.KEY, context -> new StandardPathfindingSystem())
+                .useSystem(MovementSystem.KEY, context -> new StandardMovementSystem(SkirmishScenario.MOTION_MODEL))
+                .addTickPhase(MovementSystem.KEY);
+
+        return buildGame(builder, terrain);
+    }
+
+    private static @NotNull Game createGame() {
+        return createGame(null);
+    }
+
+    private static @NotNull Game createGame(@Nullable TerrainGrid terrain) {
+        GameDefinition.Builder builder = new GameDefinition.Builder()
+                .setPoolCapacity(Unit.KIND, UNIT_LIMIT)
+                .useSystem(SpatialIndex.KEY, context -> new StandardSpatialIndex())
+                .useSystem(MovementSystem.KEY, context -> new StandardMovementSystem(SkirmishScenario.MOTION_MODEL))
+                .useSystem(CollisionSystem.KEY, context -> new StandardCollisionSystem(SEARCH_DISTANCE))
+                .addTickPhase(MovementSystem.KEY);
+
+        return buildGame(builder, terrain);
+    }
+
+    /**
+     * Builds a game of the definition with the square unit bounds, on a map of the terrain if there is one.
+     */
+    private static @NotNull Game buildGame(@NotNull GameDefinition.Builder builder, @Nullable TerrainGrid terrain) {
+        builder.setUnitBounds(content -> SQUARE_BOUNDS);
+
+        if (terrain != null) {
+            MapModel map = new MapModel.Builder("walled", terrain).build();
+
+            builder.setMaps(setup -> map);
+        }
+
+        builder.getContent().register(WALKER,
+                                      new TypeDefinition.Builder<>(MotionProfile.KIND).set(MotionProperties.TOP_SPEED, TOP_SPEED)
+                                                                                      .set(MotionProperties.ACCELERATION, ACCELERATION)
+                                                                                      .set(MotionProperties.STOPPING_DISTANCE, STOPPING_DISTANCE)
+                                                                                      .set(MotionProperties.TURN_RATE, TURN_RATE)
+                                                                                      .build());
+        builder.getContent().register(SOLDIER, new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.MOTION_PROFILE, WALKER).build());
+
+        GameSetup setup = new GameSetup.Builder(new MapReference("empty", new byte[0])).addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
+                                                                                       .build();
+
+        return Game.create(builder.build(), setup);
+    }
 
     @Test
     void units_accelerate_to_their_destination_and_stop_there() {
@@ -256,100 +349,5 @@ final class StandardMovementSystemTest {
         Assertions.assertEquals(40, position.getY());
         Assertions.assertTrue(game.getSystem(CollisionSystem.KEY).findFreePosition(unit, 2 * TILE_SIZE, 40, position));
         Assertions.assertTrue(position.getX() - HALF_SIZE >= 2 * TILE_SIZE);
-    }
-
-    private static int runUntilArrived(@NotNull Game game, @NotNull Unit unit) {
-        Simulation simulation = new Simulation(game);
-        MotionState motion = game.getSystem(MovementSystem.KEY).getMotionState();
-
-        int maximumSpeed = 0;
-
-        for (int tick = 0; tick < FRAME_LIMIT && !game.getSystem(MovementSystem.KEY).isAtDestination(unit); tick++) {
-            simulation.tick();
-
-            maximumSpeed = Math.max(maximumSpeed, motion.getCurrentSpeed(unit));
-        }
-
-        return maximumSpeed;
-    }
-
-    private static @NotNull Unit createUnit(@NotNull Game game, int x, int y) {
-        UnitLifecycle lifecycle = game.getUnitLifecycle();
-        Unit unit = lifecycle.spawn(game.getPlayer(0), SOLDIER, x, y);
-
-        Assertions.assertNotNull(unit);
-
-        lifecycle.complete(unit);
-
-        return unit;
-    }
-
-    /**
-     * Creates a ground-passable terrain with a wall of impassable tiles in tile column {@link #WALL_TILE} from the top down to the given length.
-     */
-    private static @NotNull TerrainGrid createWalledTerrain(int wallLength) {
-        TerrainGrid terrain = SkirmishScenario.createOpenTerrain(MAP_TILES, MAP_TILES);
-
-        for (int walkY = 0; walkY < terrain.getWalkGrid().getRowCount(); walkY++) {
-            for (int walkX = 0; walkX < terrain.getWalkGrid().getColumnCount(); walkX++) {
-                boolean wall = walkX * WALK_CELL_SIZE / TILE_SIZE == WALL_TILE && walkY * WALK_CELL_SIZE / TILE_SIZE < wallLength;
-
-                terrain.setPassable(MovementLayer.GROUND, walkX, walkY, !wall);
-            }
-        }
-
-        return terrain;
-    }
-
-    private static @NotNull Game createPathGame(@NotNull TerrainGrid terrain) {
-        GameDefinition.Builder builder = new GameDefinition.Builder()
-                .setPoolCapacity(Unit.KIND, UNIT_LIMIT)
-                .useSystem(SpatialIndex.KEY, context -> new StandardSpatialIndex())
-                .useSystem(PathfindingSystem.KEY, context -> new StandardPathfindingSystem())
-                .useSystem(MovementSystem.KEY, context -> new StandardMovementSystem(SkirmishScenario.MOTION_MODEL))
-                .addTickPhase(MovementSystem.KEY);
-
-        return buildGame(builder, terrain);
-    }
-
-    private static @NotNull Game createGame() {
-        return createGame(null);
-    }
-
-    private static @NotNull Game createGame(@Nullable TerrainGrid terrain) {
-        GameDefinition.Builder builder = new GameDefinition.Builder()
-                .setPoolCapacity(Unit.KIND, UNIT_LIMIT)
-                .useSystem(SpatialIndex.KEY, context -> new StandardSpatialIndex())
-                .useSystem(MovementSystem.KEY, context -> new StandardMovementSystem(SkirmishScenario.MOTION_MODEL))
-                .useSystem(CollisionSystem.KEY, context -> new StandardCollisionSystem(SEARCH_DISTANCE))
-                .addTickPhase(MovementSystem.KEY);
-
-        return buildGame(builder, terrain);
-    }
-
-    /**
-     * Builds a game of the definition with the square unit bounds, on a map of the terrain if there is one.
-     */
-    private static @NotNull Game buildGame(@NotNull GameDefinition.Builder builder, @Nullable TerrainGrid terrain) {
-        builder.setUnitBounds(content -> SQUARE_BOUNDS);
-
-        if (terrain != null) {
-            MapModel map = new MapModel.Builder("walled", terrain).build();
-
-            builder.setMaps(setup -> map);
-        }
-
-        builder.getContent().register(WALKER,
-                                      new TypeDefinition.Builder<>(MotionProfile.KIND).set(MotionProperties.TOP_SPEED, TOP_SPEED)
-                                                                                      .set(MotionProperties.ACCELERATION, ACCELERATION)
-                                                                                      .set(MotionProperties.STOPPING_DISTANCE, STOPPING_DISTANCE)
-                                                                                      .set(MotionProperties.TURN_RATE, TURN_RATE)
-                                                                                      .build());
-        builder.getContent().register(SOLDIER, new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.MOTION_PROFILE, WALKER).build());
-
-        GameSetup setup = new GameSetup.Builder(new MapReference("empty", new byte[0])).addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
-                                                                                       .build();
-
-        return Game.create(builder.build(), setup);
     }
 }

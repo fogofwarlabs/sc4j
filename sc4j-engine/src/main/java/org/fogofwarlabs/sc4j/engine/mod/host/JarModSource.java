@@ -64,6 +64,10 @@ public final class JarModSource extends ModSource {
     /**
      * Reads the manifests of the jars of the mods folder by mod id; a jar that cannot be read is skipped, and an id of several jars maps to
      * {@code null}.
+     *
+     * @param modsDirectory the mods folder
+     * @return the mod jars by mod id, empty if the folder does not exist
+     * @throws ModException if the folder cannot be listed
      */
     private static @NotNull Map<@NotNull String, @Nullable ModArchive> readInstalledMods(@NotNull Path modsDirectory) throws ModException {
         Map<String, ModArchive> installed = new HashMap<>();
@@ -175,6 +179,16 @@ public final class JarModSource extends ModSource {
     /**
      * Creates the class loaders of the mods a manifest requires, in the order of its requirements, each after the class loaders of its own
      * requirements; a mod required twice gets one class loader.
+     *
+     * @param manifest        the manifest whose requirements are resolved
+     * @param installed       the installed mod jars by mod id
+     * @param loader          the loader that creates the class loaders
+     * @param resolved        the class loaders created so far by mod id
+     * @param resolving       the ids of the mods being resolved, for cycle detection
+     * @param releases        receives what releases each created class loader
+     * @param requirementData receives the identity data of each required jar
+     * @return the class loaders of the required mods, in the order of the requirements
+     * @throws ModException if a required mod is missing or unusable, or the requirements form a cycle
      */
     private @NotNull List<@NotNull ModClassLoader> resolveRequirements(@NotNull ModManifest manifest, @NotNull Map<String, ModArchive> installed,
                                                                        @NotNull ModLoader loader,
@@ -247,6 +261,10 @@ public final class JarModSource extends ModSource {
 
     /**
      * Writes the identity of a required jar, without identity data, as identity data of the run.
+     *
+     * @param required the required mod jar
+     * @return the written identity
+     * @throws ModException if the jar cannot be read or the identity cannot be written
      */
     private byte @NotNull [] describeRequired(@NotNull ModArchive required) throws ModException {
         ModIdentity identity = ModIdentity.create(EngineVersion.CURRENT, required.getManifest(), computeDigest(required), List.of());

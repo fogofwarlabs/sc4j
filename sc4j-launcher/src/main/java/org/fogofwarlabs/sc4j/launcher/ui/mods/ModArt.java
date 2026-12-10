@@ -13,16 +13,15 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * Decodes the images a mod jar provides (icon, banner, screenshots) once per size and keeps them while the mod list is
- * shown. A mod without an image, or with an image JavaFX cannot decode, gets the placeholder. Images are decoded at their logical size
- * times the image scale ({@link ThemeUtils#getImageScale}), so they stay sharp on a scaled display.
+ * Decodes the images a mod jar provides (icon, banner, screenshots) once per size and keeps them while the mod list is shown. A mod without
+ * an image, or with an image JavaFX cannot decode, gets the placeholder. Images are decoded at their logical size times the image scale
+ * ({@link ThemeUtils#getImageScale}).
  */
 public final class ModArt {
     private static final @NotNull String KEY_SEPARATOR = "|";
 
     /**
-     * Returns the name a mod is listed with: its manifest name in the display language, or the jar file name when the
-     * manifest is broken.
+     * Returns the name a mod is listed with: its manifest name in the display language, or the jar file name when the manifest is broken.
      *
      * @param entry the mod
      * @param texts the launcher texts of the display language
@@ -36,6 +35,7 @@ public final class ModArt {
 
 
     private final double imageScale;
+
     private final @NotNull Map<@NotNull String, @NotNull Image> images;
 
     /**
@@ -45,7 +45,8 @@ public final class ModArt {
      */
     public ModArt(double imageScale) {
         this.imageScale = imageScale;
-        this.images     = new HashMap<>();
+
+        this.images = new HashMap<>();
     }
 
     /**

@@ -7,11 +7,9 @@ import java.io.IOException;
 import java.util.List;
 
 /**
- * Describes the format of a kind of a mod's game files, the one a client lists, opens and writes: replays and saved games. The engine
- * formats ({@link org.fogofwarlabs.sc4j.engine.replay.EngineReplayFormat}, {@link org.fogofwarlabs.sc4j.engine.save.EngineSaveFormat}) serve
- * a mod without its own; a mod with its own format implements this interface. What a file holds and how a game is played back or resumed from
- * it belongs to the format's implementation. A replay format records a game ({@link #createRecording}) and plays a file back
- * ({@link #readPlayback}), so the default tasks and scenes record and play replays of any format.
+ * Describes the format of one kind of a mod's game files: replays or saved games. The engine formats
+ * ({@link org.fogofwarlabs.sc4j.engine.replay.EngineReplayFormat}, {@link org.fogofwarlabs.sc4j.engine.save.EngineSaveFormat}) serve a mod
+ * without its own. A replay format records games ({@link #createRecording}) and plays files back ({@link #readPlayback}).
  *
  * @param <S> the summary class the format reads
  */
@@ -53,7 +51,7 @@ public interface GameFileFormat<S extends GameFileSummary> {
     boolean matches(byte @NotNull [] contents);
 
     /**
-     * Reads what a file list shows of a file: its map, its tick and its players.
+     * Reads the summary of a file: its map, its tick and its players.
      *
      * @param contents the file contents
      * @return the created summary
@@ -62,11 +60,8 @@ public interface GameFileFormat<S extends GameFileSummary> {
     @NotNull S readSummary(byte @NotNull [] contents) throws IOException;
 
     /**
-     * Creates the recording of a game from its tick on, set as the recorder of the game's simulation before the next tick; a format that
-     * records no games, such as a saved game format, has none. The start holds what the file needs beside the ticks: the game with its setup and
-     * players, the members of its session with their names, the session's rules and the game's own start data, such as the records of a lobby
-     * that a file header holds. The recording hears the game's ticks and commands and the commands of its session
-     * ({@link org.fogofwarlabs.sc4j.engine.simulation.TickRecorder#recordSessionCommand}).
+     * Creates the recording of a game from its current tick on. The caller sets it as the recorder of the game's simulation before the next
+     * tick. The start holds what the file needs beside the ticks: the game, the session members, the session rules and the game's own start data.
      *
      * @param start              the start of the game, between ticks
      * @param checkpointInterval the ticks between two state hash checkpoints, {@code 0} for none; a format without checkpoints ignores it
@@ -78,7 +73,7 @@ public interface GameFileFormat<S extends GameFileSummary> {
     }
 
     /**
-     * Reads a replay file for playback; a format that records no games, such as a saved game format, plays none back.
+     * Reads a replay file for playback.
      *
      * @param contents the file contents
      * @return the created playback, or {@code null} if the format plays no games back

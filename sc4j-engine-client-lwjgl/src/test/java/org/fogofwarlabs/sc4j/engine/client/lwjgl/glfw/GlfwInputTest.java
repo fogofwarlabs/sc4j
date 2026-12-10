@@ -13,7 +13,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Tests the GLFW input adapter on a hidden window: the installed callbacks turn GLFW calls into engine input events with framebuffer positions.
+ * Tests that the GLFW input callbacks of a hidden window feed engine input events in framebuffer pixels.
  */
 final class GlfwInputTest {
     private static final @NotNull String RENDER_SMOKE_PROPERTY = "sc4j.render.smoke";
@@ -45,7 +45,7 @@ final class GlfwInputTest {
 
             input.setSurfaceSize(WIDTH, HEIGHT, WIDTH * SCALE, HEIGHT * SCALE);
 
-            // Taking the installed callbacks out of the window hands them back; calling them is what GLFW does while it polls.
+            // Takes the installed callbacks out of the window to call them as GLFW does while it polls.
             GLFWKeyCallback key = GLFW.glfwSetKeyCallback(handle, null);
             GLFWCharCallback character = GLFW.glfwSetCharCallback(handle, null);
             GLFWCursorPosCallback cursor = GLFW.glfwSetCursorPosCallback(handle, null);

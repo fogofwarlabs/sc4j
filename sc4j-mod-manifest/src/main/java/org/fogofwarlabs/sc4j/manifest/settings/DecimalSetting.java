@@ -10,9 +10,9 @@ import org.jetbrains.annotations.Nullable;
 import java.util.regex.Pattern;
 
 /**
- * Defines a {@code decimal} setting, declared in code: a finite number within the optional minimum and maximum, both inclusive, for example a
- * pointer sensitivity or a gamma. A whole JSON number is a decimal value too. The text form ({@link #parse}) is the number in decimal digits with
- * an optional sign, decimal point and exponent, such as {@code -2}, {@code 0.5} or {@code 1.5E3}.
+ * Defines a {@code decimal} setting, declared in code: a finite number within the optional minimum and maximum, both inclusive. A whole JSON
+ * number is a decimal value too. The text form ({@link #parse}) is the number in decimal digits with an optional sign, decimal point and
+ * exponent, such as {@code -2}, {@code 0.5} or {@code 1.5E3}.
  */
 public final class DecimalSetting extends SettingDefinition<Double> {
     private static final @NotNull Pattern NUMBER = Pattern.compile("[+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][+-]?\\d+)?");
@@ -102,7 +102,7 @@ public final class DecimalSetting extends SettingDefinition<Double> {
     }
 
     /**
-     * Reads the text form of a value, for example a value a user typed.
+     * Reads the text form of a value.
      *
      * @param text the text, such as {@code 1.5}
      * @return the value, or {@code null} if the text is no finite decimal number

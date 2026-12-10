@@ -1,13 +1,15 @@
 package org.fogofwarlabs.sc4j.engine.net.transport;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.lockstep.WaitingPeers;
+import org.fogofwarlabs.sc4j.engine.lockstep.WaitingTimes;
 import org.fogofwarlabs.sc4j.net.NetworkClock;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Holds the timing of a {@link DatagramLockstepTransport} in milliseconds of its {@link NetworkClock}: the least time a sent turn or notice
- * waits for its acknowledgement before it is sent again (the transport waits longer on a path whose measured round trip is longer), after how
- * long an awaited participant is overdue, and after how long it is dropped.
+ * Holds the timing of a {@link DatagramLockstepTransport} in milliseconds of its {@link NetworkClock}: the resend time and the times of its
+ * waiting state ({@link WaitingPeers}). The resend time is the least time a sent turn or notice waits for its acknowledgement; on a path with a
+ * longer measured round trip the transport waits longer.
  */
 public final class TransportTimeouts {
     /**
@@ -15,40 +17,27 @@ public final class TransportTimeouts {
      */
     public static final long DEFAULT_RESEND_MILLIS = 100L;
     /**
-     * The default time after which an awaited participant is overdue.
+     * The default timing: the default resend interval and the engine standard waiting times ({@link WaitingTimes#STANDARD}).
      */
-    public static final long DEFAULT_OVERDUE_MILLIS = 2000L;
-    /**
-     * The default time after which an awaited participant is dropped.
-     */
-    public static final long DEFAULT_DROP_MILLIS = 60000L;
-    /**
-     * The default timing.
-     */
-    public static final @NotNull TransportTimeouts DEFAULTS = new TransportTimeouts(DEFAULT_RESEND_MILLIS, DEFAULT_OVERDUE_MILLIS,
-                                                                                    DEFAULT_DROP_MILLIS);
+    public static final @NotNull TransportTimeouts DEFAULTS = new TransportTimeouts(DEFAULT_RESEND_MILLIS, WaitingTimes.STANDARD);
 
     private final long resendMillis;
-    private final long overdueMillis;
-    private final long dropMillis;
+    private final @NotNull WaitingTimes waitingTimes;
 
     /**
      * Creates a {@link TransportTimeouts} instance.
      *
-     * @param resendMillis  the least time a datagram waits for its acknowledgement before it is sent again, at least {@code 1}
-     * @param overdueMillis the time after which an awaited participant is overdue, {@code 0} or more
-     * @param dropMillis    the time after which an awaited participant is dropped, at least the overdue time
-     * @throws IllegalArgumentException if the resend time is below {@code 1}, the overdue time is negative or the drop time is below the overdue time
+     * @param resendMillis the least time a datagram waits for its acknowledgement before it is sent again, at least {@code 1}
+     * @param waitingTimes the times of the transport's waiting state
+     * @throws IllegalArgumentException if the resend time is below {@code 1}
      */
-    public TransportTimeouts(long resendMillis, long overdueMillis, long dropMillis) {
-        if (resendMillis < 1L || overdueMillis < 0L || dropMillis < overdueMillis) {
-            throw Exceptions.newIllegalArgumentException("Invalid transport timing: resend after {0} ms, overdue after {1} ms, dropped after {2} ms.",
-                                                         resendMillis, overdueMillis, dropMillis);
+    public TransportTimeouts(long resendMillis, @NotNull WaitingTimes waitingTimes) {
+        if (resendMillis < 1L) {
+            throw Exceptions.newIllegalArgumentException("Invalid transport timing: resend after {0} ms.", resendMillis);
         }
 
-        this.resendMillis  = resendMillis;
-        this.overdueMillis = overdueMillis;
-        this.dropMillis    = dropMillis;
+        this.resendMillis = resendMillis;
+        this.waitingTimes = waitingTimes;
     }
 
     /**
@@ -59,17 +48,10 @@ public final class TransportTimeouts {
     }
 
     /**
-     * @return the time after which an awaited participant is overdue
+     * @return the times of the transport's waiting state
      */
-    public long getOverdueMillis() {
-        return this.overdueMillis;
-    }
-
-    /**
-     * @return the time after which an awaited participant is dropped
-     */
-    public long getDropMillis() {
-        return this.dropMillis;
+    public @NotNull WaitingTimes getWaitingTimes() {
+        return this.waitingTimes;
     }
 
 
@@ -78,6 +60,6 @@ public final class TransportTimeouts {
      */
     @Override
     public @NotNull String toString() {
-        return "TransportTimeouts[resend " + this.resendMillis + " ms, overdue " + this.overdueMillis + " ms, drop " + this.dropMillis + " ms]";
+        return "TransportTimeouts[resend " + this.resendMillis + " ms, " + this.waitingTimes + "]";
     }
 }

@@ -32,9 +32,9 @@ import java.util.function.BooleanSupplier;
 
 /**
  * Runs real nodes and Beacon.Link clients on 127.0.0.1 in the test thread, directly or behind emulated NATs: the protocol clock is manual,
- * the test polls every node and client itself, and every wait has a real-time deadline. Clock steps are followed by a short real-time slice
- * of polls, so that loopback datagrams arrive before the next step. The tests of the client and of the protocols over Beacon.Link (the
- * engine's lobby and lockstep transport, a mod's network game) share it; their own parts join the polls ({@link #addPollAction}).
+ * the test polls every node and client itself, and every wait has a real-time deadline. Each clock step is followed by a short real-time
+ * slice of polls in which loopback datagrams arrive. Parts of the protocols over Beacon.Link, such as a lobby, join the polls
+ * ({@link #addPollAction}).
  */
 public final class ClientScenario implements AutoCloseable {
     /**
@@ -50,8 +50,7 @@ public final class ClientScenario implements AutoCloseable {
      */
     public static final long STEP_MILLIS = 1_000L;
     /**
-     * The player stamp difficulty of the scenario's clients and of the nodes of {@link #createNodeBuilder()}: low, so that a client's stamp
-     * costs little time.
+     * The low player stamp difficulty of the scenario's clients and of the nodes of {@link #createNodeBuilder()}.
      */
     public static final int STAMP_DIFFICULTY = 16;
     /**
@@ -306,7 +305,7 @@ public final class ClientScenario implements AutoCloseable {
 
     /**
      * Opens another connection of a client's account on its own 127.0.0.1 socket with a clock of its own, for example one behind the
-     * scenario's clock, whose connection started earlier than the others' clocks tell.
+     * scenario's clock.
      *
      * @param account  a client of the scenario whose account the connection uses
      * @param identity the connection's participant identity
@@ -337,7 +336,7 @@ public final class ClientScenario implements AutoCloseable {
     }
 
     /**
-     * Removes a part added with {@link #addPollAction}; the scenario's polls no longer poll it.
+     * Removes a part added with {@link #addPollAction} from the scenario's polls.
      *
      * @param action the part's poll, as it was added
      */

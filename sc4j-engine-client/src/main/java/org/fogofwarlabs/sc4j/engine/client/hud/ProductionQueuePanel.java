@@ -28,23 +28,16 @@ import org.jetbrains.annotations.Nullable;
 import java.util.List;
 
 /**
- * Shows what the one selected unit makes in a HUD rectangle: the engine default queue panel ({@link QueueDisplay}), hosted in the HUD's queue
- * region ({@link HudLayer#setQueueDisplay}). It is visible while one unit of the local player is selected (any unit in a replay) that stands under
- * construction, researches, or has production queue entries, read through the unit view's facets ({@link UnitFacets#CONSTRUCTION},
- * {@link UnitFacets#RESEARCH}, {@link UnitFacets#PRODUCTION}). The slots stand in rows from the top left as toolkit {@link Button}s in the theme's
- * {@link HudStyles#BUTTON} boxes, as many rows as give the largest square slots in the panel, the block of rows and the progress bar under it
- * centred in the panel's height: a building under construction shows one slot with its own type, a research one slot with the researched tech or
- * upgrade, a queue the slots of its capacity with an entry's unit type each. The bar, as wide as the rows, shows the progress of the construction,
- * the research or the queue's front entry. A front entry that waits ({@link ProductionView#getWaitingVerdict}) shows unavailable over the waiting
- * bar. The hovered filled slot shows a {@link Tooltip} with its type's name and, while it waits, the refused verdict in the run's locale. A left
- * press on a filled slot cancels it through the {@link CancelAction} ({@link #setCancelAction}): the entry, the construction or the research; the
- * panel binds its slots through the {@link org.fogofwarlabs.sc4j.engine.client.ui.LayerController} of each layer it joins. Empty slots are
- * disabled buttons.
+ * Shows what the one selected unit makes in a HUD rectangle: the engine default {@link QueueDisplay}. It is visible while one unit of the local
+ * player, or any unit in a replay, is selected that stands under construction, researches or has production queue entries ({@link UnitFacets}).
+ * Positions are positions of its layer.
  * <p>
- * The panel draws no box of its own, so the box under it (the HUD's queue region) shows through. The icon is the theme's catalog's
- * ({@link HudStyles#ICONS}) unit, tech or upgrade icon, else for a unit type its portrait in the owner's team colour ({@link HudIcons#PORTRAIT}),
- * else the type's name. The bar takes the theme's {@link HudStyles#PROGRESS_COLOR} over its empty colour, or over {@link HudStyles#WAITING_BAR_COLOR}
- * while the entry waits. Positions are positions of its layer, which for the HUD is the screen.
+ * The slots are toolkit {@link Button}s in the theme's {@link HudStyles#BUTTON} boxes, in as many rows as give the largest square slots, over a
+ * progress bar: a construction shows one slot with the unit's own type, a research one slot with the researched type and a queue the slots of its
+ * capacity. A slot shows the theme's icon of its type, else a unit type's portrait in the owner's team colour, else the type's name. A waiting
+ * front entry ({@link ProductionView#getWaitingVerdict}) shows unavailable over a {@link HudStyles#WAITING_BAR_COLOR} bar. The hovered filled
+ * slot shows a {@link Tooltip} with its type's name and the wait's refusal. A left press on a filled slot cancels it through the
+ * {@link CancelAction} ({@link #setCancelAction}). The panel draws no box of its own.
  */
 public final class ProductionQueuePanel extends Container implements QueueDisplay {
     private static final float PADDING = 6;
@@ -120,8 +113,10 @@ public final class ProductionQueuePanel extends Container implements QueueDispla
     }
 
     /**
-     * Returns the number of slots the rows are laid out for: the queue capacity, also for a construction or a research, so its one slot has the
-     * size of a queue slot.
+     * Returns the number of slots the rows are laid out for: the queue capacity, also for a construction or a research.
+     *
+     * @param unit the shown unit
+     * @return the slot count, at least {@code 1}
      */
     private static int getLayoutCount(@NotNull UnitView unit) {
         ProductionView production = unit.find(UnitFacets.PRODUCTION);
@@ -196,7 +191,7 @@ public final class ProductionQueuePanel extends Container implements QueueDispla
     }
 
     /**
-     * Sets the action a press on a filled slot cancels it with, for example the command card's cancel action.
+     * Sets the action a press on a filled slot cancels it with.
      *
      * @param cancelAction the action, or {@code null} if slots cancel nothing
      */
@@ -222,10 +217,10 @@ public final class ProductionQueuePanel extends Container implements QueueDispla
 
 
     /**
-     * Finds the unit the panel shows: the one selected unit, of the local player while the view has one, that stands under construction,
-     * researches or has queue entries.
+     * Finds the unit whose production the display shows: the one selected unit, of the local player while the view has one, that stands under
+     * construction, researches or has queue entries.
      *
-     * @return the unit's view, or {@code null} while the panel shows nothing
+     * @return the unit's view, or {@code null} while the display shows none
      */
     @Override
     public @Nullable UnitView findShownUnit() {
@@ -246,7 +241,7 @@ public final class ProductionQueuePanel extends Container implements QueueDispla
     }
 
     /**
-     * Returns the slot under a position of the layer.
+     * Finds the filled slot under a position of the layer.
      *
      * @param x the x relative to the layer
      * @param y the y relative to the layer
@@ -413,6 +408,9 @@ public final class ProductionQueuePanel extends Container implements QueueDispla
 
     /**
      * Binds the activation of a slot through the controller of the panel's layer.
+     *
+     * @param layer the panel's layer
+     * @param slot  the slot's button
      */
     private void bindSlot(@NotNull UiLayer layer, @NotNull Widget slot) {
         layer.getController().bind(slot).onActivated(this::cancelSlot);
@@ -436,7 +434,9 @@ public final class ProductionQueuePanel extends Container implements QueueDispla
     }
 
     /**
-     * Chooses the row count that gives the largest square slots for a slot count, the bar's row below them.
+     * Chooses the row count that gives the largest square slots for a slot count, with the bar below them.
+     *
+     * @param count the slot count
      */
     private void layOut(int count) {
         float bestSize = -1;

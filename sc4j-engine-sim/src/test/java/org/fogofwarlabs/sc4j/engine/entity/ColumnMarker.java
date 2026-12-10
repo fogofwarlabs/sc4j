@@ -6,8 +6,7 @@ import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * The entity of a test entity kind whose state is its columns: it has no fields of its own, so it adds nothing to the state hash and the state
- * snapshot.
+ * The entity of a test kind whose state is its columns; it adds nothing to the state hash and the snapshot.
  */
 public final class ColumnMarker extends Entity {
     /**

@@ -14,19 +14,18 @@ import org.jetbrains.annotations.NotNull;
 
 /**
  * Moves a unit back and forth between where its patrol started and the target point of the current order, fighting the enemies it meets like
- * an attack-move ({@link AttackMoveBehavior}): the engine default behavior of a patrol order. A mod registers it for its patrol order type; the
- * standard order system declares its unit columns ({@link org.fogofwarlabs.sc4j.engine.order.StandardOrderSystem}).
+ * an attack-move ({@link AttackMoveBehavior}): the engine default behavior of a patrol order. The standard order system
+ * ({@link org.fogofwarlabs.sc4j.engine.order.StandardOrderSystem}) declares its unit columns.
  * {@snippet :
  * behaviors.register(patrol, new PatrolBehavior(game, game.getSystem(CombatSystem.KEY), 16));
  *}
  * <p>
- * When the order starts, the unit's position is kept as the other end of the patrol in two unit columns ({@link #PATROL_ORIGIN_X},
- * {@link #PATROL_ORIGIN_Y}). Each update fights as an attack-move does; when the unit arrives at the target point by the attack-move rules, the
- * two ends swap: the kept end becomes the order's target point and the destination, the reached point the kept end. The order does not end by
- * itself.
+ * When the order starts, the unit's position is kept as the other end of the patrol ({@link #PATROL_ORIGIN_X}, {@link #PATROL_ORIGIN_Y}).
+ * Each update fights as an attack-move does; when the unit arrives at the target point, the two ends swap: the kept end becomes the order's
+ * target point and the destination, the reached point the kept end. The order does not end by itself.
  * <p>
- * Determinism contract: the behavior draws no random value and allocates nothing. Its state is in its unit columns, which the unit pool mixes
- * into the state hash.
+ * Determinism contract: the behavior draws no random value and allocates nothing. Its state is in unit columns, part of the unit pool's state
+ * hash.
  */
 public final class PatrolBehavior implements OrderBehavior<OrderContext> {
     /**
@@ -39,6 +38,7 @@ public final class PatrolBehavior implements OrderBehavior<OrderContext> {
     public static final @NotNull ColumnKey<IntColumn> PATROL_ORIGIN_Y = ColumnKey.ofInt("combat.patrol-origin-y", 0, ColumnReset.ON_ALLOCATE);
 
     private final @NotNull AttackMoveBehavior attackMove;
+
     private final @NotNull IntColumn originX;
     private final @NotNull IntColumn originY;
 
@@ -48,7 +48,7 @@ public final class PatrolBehavior implements OrderBehavior<OrderContext> {
      * @param game            the game, whose unit pool holds the columns of this behavior
      * @param combat          the combat system of the game
      * @param arrivalDistance the distance in world units from a patrol end within which the unit turns back, at least {@code 0}
-     * @throws IllegalArgumentException if the unit pool lacks a column of this behavior, which the standard order system declares
+     * @throws IllegalArgumentException if the unit pool lacks a column of this behavior
      */
     public PatrolBehavior(@NotNull Game game, @NotNull CombatSystem combat, int arrivalDistance) {
         EntityPool<Unit> units = game.getPool(Unit.KIND);
@@ -58,15 +58,17 @@ public final class PatrolBehavior implements OrderBehavior<OrderContext> {
         }
 
         this.attackMove = new AttackMoveBehavior(combat, arrivalDistance);
-        this.originX    = units.getColumn(PATROL_ORIGIN_X);
-        this.originY    = units.getColumn(PATROL_ORIGIN_Y);
+
+        this.originX = units.getColumn(PATROL_ORIGIN_X);
+        this.originY = units.getColumn(PATROL_ORIGIN_Y);
     }
 
     /**
-     * Starts the order of a unit when it becomes the unit's current order: the engine
-     * {@link org.fogofwarlabs.sc4j.engine.order.StandardOrderSystem} calls it right after an
+     * Starts the order of a unit when it becomes the unit's current order.
+     * <p>
+     * {@link org.fogofwarlabs.sc4j.engine.order.StandardOrderSystem} calls it right after
      * {@link org.fogofwarlabs.sc4j.engine.order.OrderSystem#issue} or {@link org.fogofwarlabs.sc4j.engine.order.OrderSystem#finishOrder} made the
-     * order current, with the order's target already on the unit. An order system of a mod may run its own start rules instead.
+     * order current, with the order's target on the unit.
      * <p>
      * The unit's position becomes the end it patrols back to; the target point becomes its destination.
      *

@@ -21,10 +21,8 @@ import java.io.IOException;
 import java.util.List;
 
 /**
- * Tests pointer selection and picking in the engine world view on the skirmish map, by the selection rules: a click selects the pointed unit, a
- * click on the ground clears, Shift removes a selected unit and adds only units that join the selection, a box selects the local player's
- * units or else another unit alone, a double press selects the clicked unit's kind, a game's own rules decide, and the picker gives the
- * pointed unit or position.
+ * Tests that {@link SelectionBox} selects by click, Shift click, box and double press by the selection rules in the square and isometric
+ * projections, and that {@link WorldPicker} gives the pointed unit or position.
  */
 final class SelectionBoxTest {
     private static final int SCREEN_WIDTH = 800;

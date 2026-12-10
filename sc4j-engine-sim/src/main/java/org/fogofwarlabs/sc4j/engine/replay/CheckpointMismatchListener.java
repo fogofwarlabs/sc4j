@@ -1,8 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.replay;
 
 /**
- * Receives the state hash checkpoints of a replay that the replayed game does not reach ({@link ReplayInputs}): the game runs differently
- * from the recorded one from that tick on, for example because its content changed.
+ * Receives the state hash checkpoints of a replay that the replayed game does not match ({@link ReplayInputs}).
  */
 @FunctionalInterface
 public interface CheckpointMismatchListener {

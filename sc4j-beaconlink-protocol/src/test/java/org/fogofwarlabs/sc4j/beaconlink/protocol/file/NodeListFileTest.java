@@ -30,6 +30,7 @@ final class NodeListFileTest {
         return problem;
     }
 
+
     @Test
     void write_and_read_should_keep_plain_and_pinned_entries_in_order(@TempDir @NotNull Path directory) throws IOException {
         IdentityKey key = IdentityKeyPair.generate(new SecureRandom()).getPublicKey();

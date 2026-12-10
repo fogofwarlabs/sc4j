@@ -9,9 +9,8 @@ import org.jetbrains.annotations.Nullable;
 import java.util.Locale;
 
 /**
- * Serves the input method of a {@link HeadlessHostWindow}: it keeps whether text input is enabled and counts the cancelled compositions, and a
- * test composes text through it as a user would ({@link #compose}, {@link #commit}, {@link #cancel}). The composition events reach the listener
- * only while text input is enabled, as a platform's input method sends none while it is detached from the window.
+ * Serves the input method of a {@link HeadlessHostWindow}: it keeps whether text input is enabled, counts the cancelled compositions and sends
+ * composition events ({@link #compose}, {@link #commit}, {@link #cancel}) to the listener while text input is enabled.
  */
 public final class HeadlessTextInputMethod implements TextInputMethod {
     private @Nullable TextCompositionListener listener;
@@ -21,7 +20,7 @@ public final class HeadlessTextInputMethod implements TextInputMethod {
     private int cancelCount;
 
     /**
-     * Creates a {@link HeadlessTextInputMethod} instance with text input disabled, without listener and without composition language.
+     * Creates a {@link HeadlessTextInputMethod} instance with text input disabled.
      */
     public HeadlessTextInputMethod() {
         this.listener          = null;
@@ -40,9 +39,10 @@ public final class HeadlessTextInputMethod implements TextInputMethod {
     }
 
     /**
-     * Enables or disables text input: attaches the input method to the window or detaches it.
+     * Enables or disables text input by attaching the input method to the window or detaching it; a change the platform refuses leaves the
+     * state as it was.
      *
-     * @param enabled whether an edit control takes text
+     * @param enabled whether text input is enabled
      */
     @Override
     public void setEnabled(boolean enabled) {
@@ -87,7 +87,9 @@ public final class HeadlessTextInputMethod implements TextInputMethod {
 
 
     /**
-     * Cancels the composition in progress: the count of cancelled compositions grows by one.
+     * Cancels the composition in progress.
+     * <p>
+     * Counts the cancelled composition.
      */
     @Override
     public void cancelComposition() {

@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.script;
 
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Assertions;
@@ -16,7 +17,7 @@ import java.util.Objects;
  * it fails.
  */
 final class ScriptPrecompiledTest {
-    private static final String LIBRARY_PATH_PROPERTY = "org.fogofwarlabs.sc4j.wasmtime.librarypath";
+    private static final @NotNull String LIBRARY_PATH_PROPERTY = "org.fogofwarlabs.sc4j.wasmtime.librarypath";
 
     private static @Nullable ScriptRuntime runtime;
 
@@ -35,6 +36,7 @@ final class ScriptPrecompiledTest {
             runtime.close();
         }
     }
+
 
     @Test
     void runtime_loads_the_precompiled_build() {

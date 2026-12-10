@@ -9,6 +9,7 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.util.ArrayDeque;
 import java.util.TreeMap;
+import java.util.concurrent.ThreadLocalRandom;
 
 /**
  * Carries a stream of bytes to one remote end over a {@link DatagramLink}, reliably and in order: the written bytes are cut into numbered
@@ -23,9 +24,14 @@ import java.util.TreeMap;
  * The stream does not receive from the link itself: its owner hands it the remote end's datagrams ({@link #handleDatagram}), usually through
  * a {@link ReliablePort}, and calls {@link #flush()} regularly.
  * <p>
- * Wire format, big-endian: the segment type (one byte) and the segment number (four bytes), then for a data segment ({@value #DATA}) its stream
- * bytes; an acknowledgement ({@value #ACKNOWLEDGEMENT}) carries the number of segments its sender holds without gap, a close ({@value #CLOSE})
- * the number of data segments its sender sent. A malformed datagram is ignored.
+ * Every stream end draws a random stream id other than {@value #NO_STREAM_ID} when it is created, and every datagram carries the id of the
+ * sending end and the id of the receiving end as far as the sender heard it. A stream takes only the datagrams addressed to its id, or to no id
+ * yet, from the remote end's id it heard first; the datagrams of an earlier stream between the same two addresses never reach it.
+ * <p>
+ * Wire format, big-endian: the segment type (one byte), the sender's stream id and the receiver's stream id (four bytes each, the receiver's
+ * {@value #NO_STREAM_ID} while the sender heard nothing of it) and the segment number (four bytes), then for a data segment ({@value #DATA})
+ * its stream bytes; an acknowledgement ({@value #ACKNOWLEDGEMENT}) carries the number of segments its sender holds without gap, a close
+ * ({@value #CLOSE}) the number of data segments its sender sent. A malformed datagram is ignored.
  * <p>
  * The stream is not thread-safe and never blocks.
  *
@@ -61,9 +67,13 @@ public final class ReliableStream<A> {
      */
     public static final long MAXIMUM_RESEND_MILLIS = 4000L;
     /**
-     * The bytes of a segment's header: its type and its number.
+     * The bytes of a segment's header: its type, the sender's and the receiver's stream ids and its number.
      */
-    public static final int HEADER_LENGTH = 1 + Integer.BYTES;
+    public static final int HEADER_LENGTH = 1 + 3 * Integer.BYTES;
+    /**
+     * The stream id a datagram carries for a receiver its sender heard nothing of; no stream end has it.
+     */
+    public static final int NO_STREAM_ID = 0;
     /**
      * The type of a data segment.
      */
@@ -76,6 +86,10 @@ public final class ReliableStream<A> {
      * The type of a close.
      */
     public static final int CLOSE = 3;
+
+    private static final int SOURCE_OFFSET = 1;
+    private static final int DESTINATION_OFFSET = SOURCE_OFFSET + Integer.BYTES;
+    private static final int NUMBER_OFFSET = DESTINATION_OFFSET + Integer.BYTES;
 
     /**
      * Holds one sent data segment with the time it was last sent.
@@ -94,10 +108,76 @@ public final class ReliableStream<A> {
         }
     }
 
+    /**
+     * Tests whether a datagram opens a stream: the first data segment of a sender that heard nothing of the receiver.
+     *
+     * @param datagram the datagram, from its position to its limit, which is not read
+     * @return {@code true} if the datagram opens a stream, {@code false} otherwise
+     */
+    static boolean isOpening(@NotNull ByteBuffer datagram) {
+        return isSegment(datagram) && readType(datagram) == DATA && readDestinationStreamId(datagram) == NO_STREAM_ID && readNumber(datagram) == 0;
+    }
+
+    /**
+     * Answers a datagram that belongs to no stream of the receiver with a close in the name of the stream id it is addressed to, so the remote
+     * end of a stream that is gone learns it; a close, a datagram addressed to no id and a malformed datagram get no answer.
+     *
+     * @param <A>      the type of the addresses
+     * @param link     the link to answer on
+     * @param sender   the datagram's sender
+     * @param datagram the datagram, from its position to its limit, which is not read
+     * @param buffer   a buffer of at least {@value #HEADER_LENGTH} bytes for the close
+     * @throws IOException if the link cannot send the close
+     */
+    static <A> void answerUnknown(@NotNull DatagramLink<A> link, @NotNull A sender, @NotNull ByteBuffer datagram,
+                                  @NotNull ByteBuffer buffer) throws IOException {
+        if (isSegment(datagram) && readType(datagram) != CLOSE && readDestinationStreamId(datagram) != NO_STREAM_ID) {
+            buffer.clear().put((byte) CLOSE).putInt(readDestinationStreamId(datagram)).putInt(readSourceStreamId(datagram)).putInt(0);
+            link.send(buffer.flip(), sender);
+        }
+    }
+
+    /**
+     * Tests whether a datagram holds a whole header from a sender with a stream id.
+     */
+    private static boolean isSegment(@NotNull ByteBuffer datagram) {
+        return datagram.remaining() >= HEADER_LENGTH && readSourceStreamId(datagram) != NO_STREAM_ID;
+    }
+
+    private static int readType(@NotNull ByteBuffer datagram) {
+        return Byte.toUnsignedInt(datagram.get(datagram.position()));
+    }
+
+    private static int readSourceStreamId(@NotNull ByteBuffer datagram) {
+        return datagram.getInt(datagram.position() + SOURCE_OFFSET);
+    }
+
+    private static int readDestinationStreamId(@NotNull ByteBuffer datagram) {
+        return datagram.getInt(datagram.position() + DESTINATION_OFFSET);
+    }
+
+    private static int readNumber(@NotNull ByteBuffer datagram) {
+        return datagram.getInt(datagram.position() + NUMBER_OFFSET);
+    }
+
+    private static int createStreamId() {
+        int streamId = ThreadLocalRandom.current().nextInt();
+
+        while (streamId == NO_STREAM_ID) {
+            streamId = ThreadLocalRandom.current().nextInt();
+        }
+
+        return streamId;
+    }
+
+
     private final @NotNull DatagramLink<A> link;
     private final @NotNull A remote;
     private final @NotNull NetworkClock clock;
     private final long timeoutMillis;
+
+    private final int streamId;
+    private int remoteStreamId;
 
     private final @NotNull ArrayDeque<@NotNull ByteBuffer> writes;
     private final @NotNull ArrayDeque<@NotNull Segment> unacknowledged;
@@ -159,6 +239,9 @@ public final class ReliableStream<A> {
         this.clock         = clock;
         this.timeoutMillis = timeoutMillis;
 
+        this.streamId       = createStreamId();
+        this.remoteStreamId = NO_STREAM_ID;
+
         this.writes         = new ArrayDeque<>();
         this.unacknowledged = new ArrayDeque<>();
 
@@ -218,7 +301,7 @@ public final class ReliableStream<A> {
     }
 
     /**
-     * @return {@code true} if the remote end closed the stream, {@code false} otherwise
+     * @return {@code true} if the remote end closed the stream or opened another one in its place, {@code false} otherwise
      */
     public boolean isClosedByPeer() {
         return this.closedByPeer;
@@ -302,10 +385,12 @@ public final class ReliableStream<A> {
 
         for (Segment segment : this.unacknowledged) {
             if (now - segment.sentMillis >= this.roundTrip.getTimeoutMillis()) {
+                ByteBuffer datagram = ByteBuffer.wrap(segment.datagram).putInt(DESTINATION_OFFSET, this.remoteStreamId);
+
                 segment.sentMillis = now;
                 segment.resent     = true;
                 resent             = true;
-                this.send(ByteBuffer.wrap(segment.datagram), now);
+                this.send(datagram, now);
             }
         }
 
@@ -318,7 +403,7 @@ public final class ReliableStream<A> {
         while (this.unacknowledged.size() < WINDOW_SEGMENTS && !this.writes.isEmpty()) {
             ByteBuffer datagram = ByteBuffer.allocate(capacity);
 
-            datagram.put((byte) DATA).putInt(this.nextSegment);
+            datagram.put((byte) DATA).putInt(this.streamId).putInt(this.remoteStreamId).putInt(this.nextSegment);
 
             while (datagram.hasRemaining() && !this.writes.isEmpty()) {
                 ByteBuffer next = this.writes.getFirst();
@@ -358,21 +443,24 @@ public final class ReliableStream<A> {
     }
 
     /**
-     * Takes one datagram of the remote end: stores a data segment in order and acknowledges it, takes an acknowledgement or a close.
+     * Takes one datagram of the remote end: stores a data segment in order and acknowledges it, takes an acknowledgement or a close. The first
+     * datagram taken sets the remote end's stream id; a datagram of another stream ({@link #isOwnDatagram}) is ignored.
      *
      * @param datagram the datagram, from its position to its limit
      * @throws IOException if the link cannot send the acknowledgement
      */
     public void handleDatagram(@NotNull ByteBuffer datagram) throws IOException {
-        if (this.isClosed() || datagram.remaining() < HEADER_LENGTH) {
+        if (this.isClosed() || !this.isOwnDatagram(datagram)) {
             return;
         }
 
         long now = this.clock.getMillis();
-        int type = Byte.toUnsignedInt(datagram.get());
-        int number = datagram.getInt();
+        int type = readType(datagram);
+        int number = readNumber(datagram);
 
-        this.heardMillis = now;
+        this.remoteStreamId = readSourceStreamId(datagram);
+        this.heardMillis    = now;
+        datagram.position(datagram.position() + HEADER_LENGTH);
 
         switch (type) {
             case DATA -> this.handleData(number, datagram, now);
@@ -388,15 +476,52 @@ public final class ReliableStream<A> {
     }
 
     /**
-     * Answers a datagram of the remote end after this end closed the stream or the stream failed: anything but a close gets a close, so a
-     * remote end that missed the close learns it.
+     * Tests whether a datagram belongs to the stream: it is addressed to this end's stream id or to no id, and comes from the remote end's
+     * stream id once the stream heard it. A closed stream that never heard the remote end takes only datagrams addressed to its id, so a new
+     * stream of the remote end does not belong to it.
      *
-     * @param datagram the datagram, from its position to its limit
+     * @param datagram the datagram, from its position to its limit, which is not read
+     * @return {@code true} if the datagram belongs to the stream, {@code false} otherwise
+     */
+    public boolean isOwnDatagram(@NotNull ByteBuffer datagram) {
+        if (!isSegment(datagram)) {
+            return false;
+        }
+
+        int destination = readDestinationStreamId(datagram);
+
+        if (destination != NO_STREAM_ID && destination != this.streamId) {
+            return false;
+        }
+
+        if (this.remoteStreamId != NO_STREAM_ID) {
+            return readSourceStreamId(datagram) == this.remoteStreamId;
+        }
+
+        return destination == this.streamId || !this.isClosed();
+    }
+
+    /**
+     * Answers a datagram of the stream after this end closed it or it failed: anything but a close gets a close, so a remote end that missed
+     * the close learns it. A stream the remote end closed answers nothing.
+     *
+     * @param datagram the datagram, from its position to its limit, which is not read
      * @throws IOException if the link cannot send the close
      */
     void answerClosed(@NotNull ByteBuffer datagram) throws IOException {
-        if (datagram.remaining() >= HEADER_LENGTH && Byte.toUnsignedInt(datagram.get(datagram.position())) != CLOSE) {
-            this.sendControl(CLOSE, this.nextSegment, this.clock.getMillis());
+        if (!this.closedByPeer && readType(datagram) != CLOSE) {
+            this.sendControl(CLOSE, readSourceStreamId(datagram), this.nextSegment, this.clock.getMillis());
+        }
+    }
+
+    /**
+     * Ends the stream because the remote end opened another stream in its place: an open stream counts as closed by the remote end, a closed
+     * one stays as it is.
+     */
+    void closeReplaced() {
+        if (!this.isClosed()) {
+            this.closedByPeer = true;
+            this.clear();
         }
     }
 
@@ -445,7 +570,11 @@ public final class ReliableStream<A> {
     }
 
     private void sendControl(int type, int number, long now) throws IOException {
-        this.send(this.controlBuffer.clear().put((byte) type).putInt(number).flip(), now);
+        this.sendControl(type, this.remoteStreamId, number, now);
+    }
+
+    private void sendControl(int type, int destinationStreamId, int number, long now) throws IOException {
+        this.send(this.controlBuffer.clear().put((byte) type).putInt(this.streamId).putInt(destinationStreamId).putInt(number).flip(), now);
     }
 
     private void clear() {

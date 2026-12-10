@@ -15,7 +15,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Reads the catalog of mods that the Install mod dialog lists:
+ * Reads the catalog of installable mods:
  * {@snippet lang = "json":
  * {
  *   "format": 1,
@@ -30,7 +30,7 @@ import java.util.List;
  *}
  * {@code name} and {@code description} are localized texts of the same form as in the mod manifest ({@link LocalizedText});
  * {@code description} is optional. An entry without a valid name or repository, or with an invalid description, is left out. The reader
- * builds in no entry: without the catalog file the list is empty.
+ * has no built-in entries.
  */
 public final class ModIndex {
     /**
@@ -39,7 +39,7 @@ public final class ModIndex {
     public static final @NotNull URI DEFAULT_ADDRESS = URI.create("https://raw.githubusercontent.com/fogofwarlabs/sc4j-mods/main/mods.json");
 
     /**
-     * The catalog format this release reads.
+     * The catalog format this reader reads.
      */
     public static final int FORMAT = 1;
 

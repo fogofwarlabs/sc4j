@@ -10,8 +10,8 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 
 /**
- * Writes files through a temporary file in the same folder that then replaces the file, so that a failed or interrupted
- * write never leaves a partly written file in its place.
+ * Writes files through a temporary file in the same folder that then replaces the file; a failed or interrupted write never leaves a
+ * partly written file in its place.
  */
 public final class AtomicFileUtils {
     /**
@@ -51,6 +51,7 @@ public final class AtomicFileUtils {
             Files.deleteIfExists(temporary);
         }
     }
+
 
     private AtomicFileUtils() {
     }

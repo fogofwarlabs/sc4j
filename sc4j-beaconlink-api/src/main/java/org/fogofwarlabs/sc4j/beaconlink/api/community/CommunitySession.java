@@ -120,7 +120,7 @@ public interface CommunitySession {
     @NotNull Whisper whisper(@NotNull LinkPlayer player, @NotNull String text);
 
     /**
-     * Ignores a player: its lines and whispers are no longer handed out, and mods hide its rooms. The ignore list belongs to the account: every
+     * Ignores a player: its lines and whispers are not handed out, and mods hide its rooms. The ignore list belongs to the account: every
      * session of the account shares it and follows the others' changes within seconds (a guest's lives in memory for the run). Nothing of it
      * goes on the network.
      *

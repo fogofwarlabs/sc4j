@@ -12,9 +12,8 @@ import org.lwjgl.opengl.GL11C;
 import org.lwjgl.system.MemoryUtil;
 
 /**
- * Holds an OpenGL context that shares the objects of a window's context, on a hidden window of its own: the {@link SharedGraphicsContext} of
- * the LWJGL platform. Attaching makes the context current on the calling thread and creates its function table there; detaching waits for its
- * commands and clears both again.
+ * Holds an OpenGL context that shares the objects of a window's context, on a hidden window of its own. Attaching makes the context current
+ * on the calling thread and creates its function table there; detaching waits for its commands and clears both.
  */
 final class GlfwSharedContext implements SharedGraphicsContext {
     private final long handle;

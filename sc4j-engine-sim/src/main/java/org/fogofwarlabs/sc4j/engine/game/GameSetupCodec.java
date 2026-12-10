@@ -13,11 +13,10 @@ import java.io.IOException;
 import java.util.List;
 
 /**
- * Writes and reads a {@link GameSetup} in the engine's wire form, for the network lobby's start and the engine replay: the map reference, the
- * player slots and the player count, the seed, the options and the pool capacities. Factions cross by their content id, options by their position
- * in the codec's options, which every machine of a mod builds in the same order; option values are {@link Integer}, {@link Long},
- * {@link Boolean} or {@link String} objects. The map reference and the faction have their own wire forms ({@link #writeMap},
- * {@link #writeFaction}), for a lobby that names them before the start.
+ * Writes and reads a {@link GameSetup} in the engine's wire form: the map reference, the player slots and the player count, the seed, the
+ * options and the pool capacities. Factions are written by their content id, options by their position in the codec's options, which every
+ * machine of a mod builds in the same order; option values are {@link Integer}, {@link Long}, {@link Boolean} or {@link String} objects. The map
+ * reference and the faction also have their own wire forms ({@link #writeMap}, {@link #writeFaction}).
  * <p>
  * Wire format ({@link DataOutput}, big-endian): the map name (modified UTF-8), the map digest (its length in four bytes, then its bytes), the number
  * of slots (one byte) and per player its slot index, controller kind ({@link ControllerKind} position), team and color index (four bytes each) and
@@ -288,7 +287,7 @@ public final class GameSetupCodec {
 
     /**
      * Writes option values in the wire form: the option count (two bytes) and per option its position (two bytes), its value kind (one byte)
-     * and its value, for a lobby that negotiates the options before the start.
+     * and its value.
      *
      * @param options the option values
      * @param output  the output

@@ -21,19 +21,14 @@ import org.jetbrains.annotations.Nullable;
 import java.util.List;
 
 /**
- * Draws the terrain of a game with the pictures of a tileset: the engine default terrain {@link WorldLayer} of a mod with tile pictures. Every
- * tile the viewport may show draws the picture its tile code selects ({@link TilesetLegend#selectTile}) into the box of the tile's screen
- * outline through the projection, so square pictures fit the top-down projection and diamond pictures
- * ({@link org.fogofwarlabs.sc4j.engine.resource.graphics.TileShape#DIAMOND}) the isometric one; the transparent corners of a diamond picture show the
- * neighbouring tiles drawn before it. Tiles draw row by row, top row first. A code the legend does not know leaves its tile undrawn.
+ * Engine default terrain {@link WorldLayer} with tile pictures: draws the picture each tile code selects ({@link TilesetLegend#selectTile}) into
+ * the box of the tile's screen outline, row by row, top row first. A code the legend does not know leaves its tile undrawn.
  * <p>
- * The tile code of a tile is its value in the tile layer of the game's terrain ({@link TerrainLayerKey#TILE}, {@link GameView#getTerrain()}),
- * read through a {@link TerrainTileCache}: the picture of a tile is selected when the tile first shows and again after the terrain changed its
- * tile, so a tile the game changes shows its new picture at the next frame. The layer hears the terrain from its first draw until it is closed.
+ * The tile code is the tile's value in the terrain's {@link TerrainLayerKey#TILE} layer; the picture is cached ({@link TerrainTileCache}) and
+ * selected again after the terrain changed the tile. The layer listens to the terrain from its first draw until it is closed.
  * <p>
- * The tile pictures may have detail pictures ({@link DetailSet}) with the same tiles at a multiple of the tile size; a tile is drawn from the
- * detail of the canvas's pixel scale times the canvas units per tile pixel of its box. The pictures are uploaded to the canvas one by one when
- * a tile first shows them, and released by {@link #close}.
+ * A tile is drawn from the detail picture ({@link DetailSet}) of the canvas's pixel scale times the canvas units per tile pixel. Pictures are
+ * uploaded when a tile first shows them and released by {@link #close}.
  */
 public final class TilesetLayer implements WorldLayer, AutoCloseable {
     /**
@@ -67,7 +62,7 @@ public final class TilesetLayer implements WorldLayer, AutoCloseable {
     private final @Nullable Texture @NotNull [] @NotNull [] textures;
 
     /**
-     * Creates a {@link TilesetLayer} instance of the terrain of the view's game; it hears the terrain and uploads nothing until it draws.
+     * Creates a {@link TilesetLayer} instance for the terrain of the view's game; it uploads nothing until it draws.
      *
      * @param canvas   the canvas the layer draws on
      * @param view     the game view
@@ -95,7 +90,7 @@ public final class TilesetLayer implements WorldLayer, AutoCloseable {
     }
 
     /**
-     * Returns the picture the layer draws a tile with, selected from the tile layer at the first call and after a change of the tile.
+     * Returns the picture the layer draws a tile with.
      *
      * @param column the column of the tile
      * @param row    the row of the tile
@@ -168,7 +163,7 @@ public final class TilesetLayer implements WorldLayer, AutoCloseable {
     }
 
     /**
-     * Disposes resources: stops hearing the terrain and releases the uploaded tile pictures.
+     * Disposes resources: stops listening to the terrain and releases the uploaded tile pictures.
      */
     @Override
     public void close() {

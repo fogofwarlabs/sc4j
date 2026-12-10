@@ -9,12 +9,11 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Reads the research of one engine unit through the game's {@link ResearchSystem}: the engine default {@link ResearchView}. The progress comes
- * from the research's remaining and total time.
+ * Engine default {@link ResearchView}, read through the game's {@link ResearchSystem}.
  */
 final class StandardResearchView implements ResearchView {
     /**
-     * Creates the research facet of a unit: a {@link StandardResearchView} instance over the game's research system.
+     * Creates a {@link StandardResearchView} instance for a unit.
      *
      * @param game the game of the unit
      * @param unit the unit

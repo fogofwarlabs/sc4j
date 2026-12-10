@@ -6,12 +6,10 @@ import org.jetbrains.annotations.NotNull;
 import java.util.List;
 
 /**
- * Shows the units a local player has selected, in selection order, each unit once and at most {@link #getCapacity} of them. Commands of the
- * player's input go to the selected units ({@link CommandIssuer}); the HUD shows them.
+ * Shows the units a local player has selected, in selection order, each unit once and at most {@link #getCapacity} of them.
  * <p>
- * This is what the input and the HUD read. Who changes the selection is the client's choice: the engine default {@link OrderedSelection}
- * is changed by the client's own input; a mod whose selection is synchronized game state (changed by selection commands) shows that state
- * through its own implementation.
+ * The engine default {@link OrderedSelection} changes by the client's own input; a mod whose selection is synchronized game state supplies its
+ * own implementation.
  */
 public interface Selection {
     /**
@@ -40,8 +38,7 @@ public interface Selection {
     boolean isFull();
 
     /**
-     * Returns how often the selection changed, for a part that notices a change by comparing it with an earlier count (the command card, the
-     * screen's selection notice); a change that left the units as they were may count as well.
+     * Returns how often the selection changed. A change that left the units as they were may count as well.
      *
      * @return the number of changes since the selection was created
      */

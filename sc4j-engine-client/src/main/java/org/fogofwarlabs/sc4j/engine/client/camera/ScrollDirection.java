@@ -1,8 +1,8 @@
 package org.fogofwarlabs.sc4j.engine.client.camera;
 
 /**
- * Names a direction a held key scrolls the camera in: the action of a {@link StandardCameraDriver}'s key bindings. Each direction has a horizontal
- * and a vertical part, {@code -1}, {@code 0} or {@code 1}; held keys add their parts.
+ * Names a direction a held key scrolls the camera in, the action of the {@link StandardCameraDriver} key bindings. Each direction has a
+ * horizontal and a vertical part of {@code -1}, {@code 0} or {@code 1}; held keys add their parts.
  */
 public enum ScrollDirection {
     /**

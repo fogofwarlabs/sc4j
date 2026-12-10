@@ -9,12 +9,12 @@ import java.net.InetSocketAddress;
 import java.util.List;
 
 /**
- * Accepts a {@link ChannelOffer}: it repeats the initiator's receive number, so that the initiator knows which offer is answered, and gives
- * the responder's receive number, ephemeral X25519 public key and address candidates. The answer goes back through the node the offer came
- * through; a repeated offer gets the same answer.
+ * Accepts a {@link ChannelOffer}: it repeats the initiator's receive number of the answered offer and gives the responder's receive number,
+ * ephemeral X25519 public key and address candidates. The answer goes back through the node the offer came through; a repeated offer gets
+ * the same answer.
  * <p>
- * Fields after the sender's connection: the initiator's receive number (eight bytes), the responder's receive number (eight bytes), the ephemeral
- * public key ({@value EphemeralKeyPair#KEY_LENGTH} bytes) and the address candidates.
+ * Fields after the sender's connection: the initiator's receive number (eight bytes), the responder's receive number (eight bytes), the
+ * ephemeral public key ({@value EphemeralKeyPair#KEY_LENGTH} bytes) and the address candidates.
  */
 public final class ChannelAnswer extends ChannelSignal {
     /**
@@ -55,7 +55,8 @@ public final class ChannelAnswer extends ChannelSignal {
      * @param candidates       the responder's address candidates
      * @throws IllegalArgumentException if the key length is not {@value EphemeralKeyPair#KEY_LENGTH} or there are more than {@value #MAXIMUM_CANDIDATES} candidates
      */
-    public ChannelAnswer(long senderConnection, long offerNumber, long receiveNumber, byte @NotNull [] ephemeralKey,
+    public ChannelAnswer(long senderConnection, long offerNumber,
+                         long receiveNumber, byte @NotNull [] ephemeralKey,
                          @NotNull List<@NotNull InetSocketAddress> candidates) {
         super(senderConnection);
 

@@ -13,14 +13,13 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Defines a {@code directory} setting: the value must name an existing directory that holds every relative path of
- * {@code check.contains} and, when {@code check.containsAny} lists paths, at least one of them (for example the program file of each
- * platform's build of a game).
+ * Defines a {@code directory} setting: the value must name an existing directory that holds every relative path of {@code check.contains}
+ * and, if {@code check.containsAny} lists paths, at least one of them.
  * <p>
- * A directory setting may also declare where a directory of its kind is usually recorded on the computer ({@code detect}): the names of
- * uninstall entries ({@code uninstallEntries}) and folder names below the program folders ({@code programFolders}); an empty value is
- * filled with the first recorded directory that passes the checks ({@link #detect}). With {@code shared} the value is stored once under
- * that name for every mod that declares the same name, instead of once per mod.
+ * A directory setting may declare where a directory of its kind is recorded on the computer ({@code detect}): the names of uninstall entries
+ * ({@code uninstallEntries}) and folder names below the program folders ({@code programFolders}); an empty value is filled with the first
+ * recorded directory that passes the checks ({@link #detect}). With {@code shared} the value is stored once under that name for every mod that
+ * declares the same name.
  */
 public final class DirectorySetting extends SettingDefinition<Path> {
     private static final @NotNull String PATH_LIST_SEPARATOR = ", ";

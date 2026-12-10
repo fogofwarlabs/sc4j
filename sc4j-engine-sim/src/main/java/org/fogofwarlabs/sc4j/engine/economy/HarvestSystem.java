@@ -10,16 +10,13 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Holds the resources on the map and in the hands of workers: what a resource container ({@link UnitTag#RESOURCE_CONTAINER}) holds and what a
- * worker carries. The queries are a read-only view (kinds, amounts, containers, drop-offs, reach) that the client, the computer players and the
- * gather and return orders read; the map setup fills the containers ({@link #setResources}). The steps of a worker's gathering trip are optional
- * ({@link #findTrips()}): a game whose workers gather and deliver by orders of its own implements the view alone, and the engine gather and
- * return orders ({@link GatherBehavior}, {@link ReturnResourcesBehavior}) need a system with trips.
+ * Holds what each resource container ({@link UnitTag#RESOURCE_CONTAINER}) holds and what each worker carries. The steps of a gathering trip
+ * are optional ({@link #findTrips()}); {@link GatherBehavior} and {@link ReturnResourcesBehavior} need them.
  * <p>
  * Positions are world units.
  * <p>
  * Determinism contract: the queries read the game state only, draw no random value and allocate nothing; a search visits the units in the order
- * its implementation documents, the same in every run.
+ * its implementation documents.
  */
 public interface HarvestSystem extends GameSystem {
     /**
@@ -108,10 +105,9 @@ public interface HarvestSystem extends GameSystem {
 
     /**
      * Finds the steps of a worker's gathering trip this system carries out.
-     * <p>
-     * The default returns {@code null}: a system whose workers gather and deliver by orders of the game's own.
      *
      * @return the trip steps, or {@code null} if the system carries out none
+     * @implSpec Returns {@code null}.
      */
     default @Nullable HarvestTrips findTrips() {
         return null;

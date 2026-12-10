@@ -36,19 +36,19 @@ import java.security.SecureRandom;
 import java.util.List;
 
 /**
- * Hosts the Beacon.Link node of a computer in its launcher: a {@link MeshPeer} with the install's peer key ({@link BeaconLinkFiles#getPeerKeyFile()})
- * on a socket of its own, run by a daemon thread while the launcher is open, logged in or not and while games run.
+ * Hosts the Beacon.Link node of a computer in its launcher: a {@link MeshPeer} with the install's peer key
+ * ({@link BeaconLinkFiles#getPeerKeyFile()}) on its own socket, run by a daemon thread while the launcher is open.
  * <p>
  * One launcher of an install runs the node: starting takes the lock file of the install's Beacon.Link folder
- * ({@link BeaconLinkFiles#getNodeLockFile()}), and a further launcher of the install, which finds it locked, runs no node ({@link LauncherNodeRunner}
- * tries again later). So the node keeps one key and one port, and other players' peers files keep a valid entry for it.
+ * ({@link BeaconLinkFiles#getNodeLockFile()}). A further launcher of the install finds it locked and runs no node ({@link LauncherNodeRunner}
+ * tries again later).
  * <p>
  * The role ({@link NodeSettings}) decides how the node takes part. In the {@link NodeRole#AUTOMATIC} role it listens on its port on every
- * IPv4 interface (a free port, logged, when another program holds that port) and becomes a full peer once its reachability self-test proves
- * that strangers reach it; until then, or when the test fails, it is a leaf. With port mapping on ({@link NodeSettings#isPortMapping()}), the
- * automatic role asks the routers to map the node's port ({@link PortMapper}), so that the self-test can pass without a manual forward; the
- * mapping whose external address equals the address the self-test observed is kept, and the others are released. In the {@link NodeRole#OFF}
- * role it is leaf-only on a free port and maps nothing.
+ * IPv4 interface (on a free port, logged, if another program holds that port) and becomes a full peer once its reachability self-test
+ * passes; until then, or if the test fails, it is a leaf. With port mapping on ({@link NodeSettings#isPortMapping()}), the automatic role
+ * asks the routers to map the node's port ({@link PortMapper}); the mapping whose external address equals the address observed by the
+ * self-test is kept, and the others are released. In the {@link NodeRole#OFF} role it is leaf-only on a free port and maps nothing.
+ * <p>
  * Either way it joins through the install's seeds (the user's node list once saved, otherwise the shipped seed list,
  * {@link KnownNodes#readSeeds}) and the learned peers of the install's shared peers file, which it merges into the file every five minutes
  * and when it stops. Host names are resolved on the node's thread. The node's state is published as a {@link LauncherNodeStatus} after every
@@ -56,6 +56,7 @@ import java.util.List;
  */
 public final class LauncherNode implements Closeable {
     private static final @NotNull Logger LOGGER = Logger.of(LauncherNode.class);
+
     private static final @NotNull InetAddress EVERY_IPV4_INTERFACE = InetAddress.ofLiteral("0.0.0.0");
     private static final int ANY_PORT = 0;
     private static final @NotNull String THREAD_NAME = "sc4j-launcher-node";
@@ -161,7 +162,16 @@ public final class LauncherNode implements Closeable {
     }
 
     /**
-     * Opens the node's socket: on the settings' port in the automatic role, or on a free port when that port is taken or the role is off.
+     * Opens the node's socket: on the settings' port in the automatic role, or on a free port if that port is taken or the role is off.
+     *
+     * @param settings      the node's settings
+     * @param host          the address the socket listens on
+     * @param configuration the node's limits and timings
+     * @param keyPair       the node's key pair
+     * @param clock         the protocol clock
+     * @param random        the random source
+     * @return the opened socket
+     * @throws IOException if the socket cannot be opened
      */
     private static @NotNull PeerSocket openSocket(@NotNull NodeSettings settings, @NotNull InetAddress host, @NotNull PeerConfiguration configuration,
                                                   @NotNull IdentityKeyPair keyPair, @NotNull ProtocolClock clock, @NotNull SecureRandom random) throws IOException {
@@ -246,14 +256,18 @@ public final class LauncherNode implements Closeable {
     }
 
     /**
-     * @return the peers proved at their address (the full peers of the routing table, then the leaves) as of its last poll; may be called from any thread
+     * Returns the peers proved at their address as of the last poll. May be called from any thread.
+     *
+     * @return the full peers of the routing table, then the leaves
      */
     public @NotNull List<@NotNull NodeEndpoint> getLiveNodes() {
         return this.liveNodes;
     }
 
     /**
-     * @return the mapping of the node's port kept for the address the peers observed, or {@code null} while none is kept; may be called from any thread
+     * Returns the mapping of the node's port kept for the address the peers observed. May be called from any thread.
+     *
+     * @return the kept mapping, or {@code null} while none is kept
      */
     public @Nullable PortMapping getPortMapping() {
         PortMapper mapper = this.portMapper;
@@ -262,7 +276,9 @@ public final class LauncherNode implements Closeable {
     }
 
     /**
-     * @return the node's state as of its last poll; may be called from any thread
+     * Returns the node's state as of its last poll. May be called from any thread.
+     *
+     * @return the node's state
      */
     public @NotNull LauncherNodeStatus getStatus() {
         return this.status;
@@ -298,8 +314,8 @@ public final class LauncherNode implements Closeable {
 
 
     /**
-     * Stops the node's thread, waits for it (the learned peers are merged into the peers file as it ends), releases the port mapping, closes the
-     * socket and releases the lock file, so that another launcher of the install can take the node. Closing a closed node does nothing.
+     * Stops the node's thread, waits for it (the learned peers are merged into the peers file as it ends), releases the port mapping, closes
+     * the socket and releases the lock file. Closing a closed node does nothing.
      */
     @Override
     public synchronized void close() {

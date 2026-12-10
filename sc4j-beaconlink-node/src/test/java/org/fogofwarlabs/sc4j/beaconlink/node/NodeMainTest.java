@@ -44,9 +44,11 @@ import java.util.regex.Pattern;
 final class NodeMainTest {
     private static final @NotNull InetAddress LOOPBACK = InetAddress.ofLiteral("127.0.0.1");
     private static final long RANDOM_SEED = 20261108L;
+
     private static final @NotNull Pattern LISTEN_LINE = Pattern.compile("listens at /127\\.0\\.0\\.1:(\\d+)");
     private static final @NotNull Pattern CONNECTED_LINE = Pattern.compile("Network state: CONNECTED");
     private static final @NotNull Pattern REACHABLE_LINE = Pattern.compile("Reachable: an unrequested hello arrived from /127\\.0\\.0\\.1:(\\d+)");
+
     private static final long START_SECONDS = 60L;
     private static final long PING_MILLIS = 10_000L;
     private static final long RESEND_MILLIS = 200L;
@@ -94,7 +96,7 @@ final class NodeMainTest {
     }
 
     /**
-     * Keeps draining a node's output, so that the process never blocks on it.
+     * Drains a node's output on a daemon thread until the output ends.
      */
     private static void startDrain(@NotNull BufferedReader reader) {
         Thread drain = new Thread(() -> drain(reader), "node-output");
@@ -156,7 +158,8 @@ final class NodeMainTest {
         try (PrintStream outputStream = new PrintStream(output, true, StandardCharsets.UTF_8);
              PrintStream errorStream = new PrintStream(error, true, StandardCharsets.UTF_8)) {
             Assertions.assertEquals(NodeExitCode.SUCCESS, NodeMain.run(new String[]{"--help"}, outputStream, errorStream));
-            Assertions.assertEquals(NodeExitCode.CONFIGURATION_ERROR, NodeMain.run(new String[]{"--bind", "127.0.0.1:7455"}, outputStream, errorStream));
+            Assertions.assertEquals(NodeExitCode.CONFIGURATION_ERROR,
+                                    NodeMain.run(new String[]{"--bind", "127.0.0.1:7455"}, outputStream, errorStream));
         }
 
         Assertions.assertEquals(NodeCommandLine.USAGE, output.toString(StandardCharsets.UTF_8));

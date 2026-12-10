@@ -10,9 +10,9 @@ import java.util.TreeMap;
 
 /**
  * Holds the turns of one participant at one machine by sequence number: the turns held without gap from the first one, the turns that arrived
- * ahead of a missing one (at most {@value #TURNS_AHEAD_LIMIT} past it), and a window of {@value #KEPT_TURNS} turns kept after their receive for
- * the relays of a drop and the reads of tick-stamped inputs. The arrays of forgotten turns up to {@value #RECYCLED_LENGTH_LIMIT} bytes are
- * reused for later turns of the same length ({@link #obtainArray}), so a steady stream of short turns allocates nothing.
+ * ahead of a missing one (at most {@value #TURNS_AHEAD_LIMIT} past it), and a window of {@value #KEPT_TURNS} turns kept after their receive.
+ * The arrays of forgotten turns up to {@value #RECYCLED_LENGTH_LIMIT} bytes are reused for later turns of the same length
+ * ({@link #obtainArray}).
  */
 public final class TurnLog {
     /**
@@ -147,7 +147,7 @@ public final class TurnLog {
     }
 
     /**
-     * Drops the early turns at and past a sequence number: the participant has no turn there any more.
+     * Drops the early turns at and past a sequence number.
      *
      * @param sequence the first sequence number dropped
      */
@@ -160,7 +160,7 @@ public final class TurnLog {
     }
 
     /**
-     * Forgets the turns more than {@value #KEPT_TURNS} receives old, in batches, so that the log moves its turns only once in many receives.
+     * Forgets the turns more than {@value #KEPT_TURNS} receives old, in batches of at least {@value #KEPT_TURNS} turns.
      *
      * @param received the receives taken so far
      */

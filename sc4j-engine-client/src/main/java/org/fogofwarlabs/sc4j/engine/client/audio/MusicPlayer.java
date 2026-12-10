@@ -6,14 +6,14 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Plays the tracks of a client on one {@link MusicChannel} and sets the gain of its music {@link AudioBus}: the volume (set with
- * {@link #setVolume}, or the gain of a {@link VolumeSource} the player follows, {@link #setVolumeSource}), ducking (a lower level while something
- * else should be heard) and fades. A fade-in raises the level by a step each period, advanced by {@link #update(long)} on the interface clock; a
- * fade-out lowers it by a step each period the same way and stops the music once it is silent, without blocking the caller.
- * The bus gain is {@code volume * (ducked ? duckedLevel : 1) * fadeLevel}, at most {@code 1}.
+ * Plays the tracks of a client on one {@link MusicChannel} and sets the gain of its music {@link AudioBus} from the volume, ducking and fades.
  * <p>
- * A player without a channel (no sound output) keeps its state and plays nothing. The mod keeps its track lists and chooses the next track:
- * {@link #isPlaying()} turns {@code false} when a track that does not loop ends.
+ * The volume is set with {@link #setVolume} or follows a {@link VolumeSource} ({@link #setVolumeSource}). Ducking lowers the level while other
+ * sound should be heard. {@link #update(long)} advances fades by one step per period of the interface clock; a fade-out stops the music once it
+ * is silent. The bus gain is {@code volume * (ducked ? duckedLevel : 1) * fadeLevel}, at most {@code 1}.
+ * <p>
+ * A player without a channel keeps its state and plays nothing. {@link #isPlaying()} returns {@code false} once a track that does not loop
+ * ends; the caller chooses the next track.
  */
 public final class MusicPlayer implements AutoCloseable {
     /**
@@ -155,7 +155,7 @@ public final class MusicPlayer implements AutoCloseable {
     }
 
     /**
-     * @return {@code true} if a fade-out runs: the music stops once it is silent, {@code false} otherwise
+     * @return {@code true} if a fade-out is running, {@code false} otherwise
      */
     public boolean isFadingOut() {
         return this.fadingOut;
@@ -169,12 +169,11 @@ public final class MusicPlayer implements AutoCloseable {
     }
 
     /**
-     * Sets the volume the player follows, for example a volume setting with an on/off switch: from then on the volume is the source's gain, at
-     * once and at every change, audible while the gain is above {@code 0}, and the ducking and the fades multiply it as they multiply a volume
-     * set with {@link #setVolume}. Each change ends a fade-in as {@link #setVolume} does, and a silent gain stops the track; the mod starts a
-     * track again when the gain rises, which it hears as a listener of the source added after the player. The player stops following the source
-     * it followed before; without a source it keeps its last volume. A volume set with {@link #setVolume} meanwhile holds until the source's next
-     * change.
+     * Sets the volume the player follows and stops following the previous one.
+     * <p>
+     * The source's gain is applied as with {@link #setVolume} at once and at every change, audible while above {@code 0}; a silent gain stops
+     * the track. Listeners added to the source after this call run after the player. A volume set with {@link #setVolume} holds until the
+     * source's next change. Without a source the player keeps its last volume.
      *
      * @param volumeSource the volume to follow, or {@code null} to follow none
      */
@@ -198,9 +197,9 @@ public final class MusicPlayer implements AutoCloseable {
     }
 
     /**
-     * Sets the volume and audibility, ends a fade-in and applies the gain; a running fade-out continues from its level.
+     * Sets the volume and audibility, ends a fade-in and applies the gain. A running fade-out continues.
      *
-     * @param volume  the music gain from the settings, clamped to {@code 0} to {@code 1}
+     * @param volume  the music gain from the settings, clamped to {@code 0} through {@code 1}
      * @param audible whether music is audible
      */
     public void setVolume(float volume, boolean audible) {
@@ -231,8 +230,8 @@ public final class MusicPlayer implements AutoCloseable {
 
 
     /**
-     * Starts a fade-in: the level drops to {@code 0} and rises from the next {@link #update} on, while the music is audible. A running
-     * fade-out ends and the track keeps playing.
+     * Starts a fade-in from level {@code 0} that rises from the next {@link #update} while the music is audible. Ends a running fade-out; the
+     * track keeps playing.
      */
     public void startFadeIn() {
         this.fadingOut = false;
@@ -244,7 +243,7 @@ public final class MusicPlayer implements AutoCloseable {
     }
 
     /**
-     * Plays a track on the channel without ducking. A running fade-out ends at full level, as if it had stopped the previous track.
+     * Plays a track on the channel and ends a running fade-out at full level.
      *
      * @param track the decoded track
      * @param loop  whether the track repeats
@@ -268,7 +267,7 @@ public final class MusicPlayer implements AutoCloseable {
     }
 
     /**
-     * Cancels ducking and applies the gain, as the start of a new track does before it plays.
+     * Cancels ducking and applies the gain.
      */
     public void clearDucking() {
         this.ducked = false;
@@ -276,7 +275,7 @@ public final class MusicPlayer implements AutoCloseable {
     }
 
     /**
-     * Stops the channel and ends a running fade-out at full level; a failure is logged.
+     * Stops the channel and ends a running fade-out at full level. A channel failure is logged, not thrown.
      */
     public void stop() {
         MusicChannel output = this.channel;
@@ -299,8 +298,8 @@ public final class MusicPlayer implements AutoCloseable {
     }
 
     /**
-     * Ends a fade-in and starts a fade-out of active music: from the next {@link #update} on the level drops from {@code 1} by the fade-out
-     * step each period, and once it is silent the music stops and the gain is restored. Music that is not active stops at once.
+     * Ends a fade-in and starts a fade-out of active music from level {@code 1}, lowered by the fade-out step each period from the next
+     * {@link #update}. Once silent, the music stops and the gain is restored. Music that is not active stops at once.
      */
     public void fadeOut() {
         this.fadingIn = false;
@@ -320,7 +319,7 @@ public final class MusicPlayer implements AutoCloseable {
     }
 
     /**
-     * Advances the fade steps that are due; the first call after {@link #startFadeIn()} or {@link #fadeOut()} starts its clock.
+     * Advances the due fade steps. The first call after {@link #startFadeIn()} or {@link #fadeOut()} starts the fade clock.
      *
      * @param nowMilliseconds the interface clock in milliseconds
      */
@@ -389,7 +388,7 @@ public final class MusicPlayer implements AutoCloseable {
 
 
     /**
-     * Disposes resources: stops following the volume source, stops the music and closes the music channel; the bus and the mixer stay open.
+     * Stops following the volume source, stops the music and closes the music channel. The bus and the mixer stay open.
      */
     @Override
     public void close() {

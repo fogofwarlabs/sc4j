@@ -4,8 +4,7 @@ import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Decides which units a selection takes: the hooks of the {@link SelectionFilter}. The engine default is {@link StandardSelectionRules}; a
- * game with its own selection rules (which units may be selected together, which unit wins a slot of a full selection) supplies its own.
+ * Decides which units a {@link SelectionFilter} takes. The engine default is {@link StandardSelectionRules}.
  *
  * @param <U> the unit class of the game
  */
@@ -44,7 +43,7 @@ public interface SelectionRules<U extends Unit> {
     int getReplacementKey(@NotNull U unit);
 
     /**
-     * Tells whether a unit is of the same kind as a clicked unit, for the selection of every unit of a kind.
+     * Tells whether a unit is of the same kind as a clicked unit.
      *
      * @param unit    the unit
      * @param clicked the clicked unit

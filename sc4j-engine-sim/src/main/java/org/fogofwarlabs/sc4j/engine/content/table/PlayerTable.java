@@ -13,12 +13,10 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Holds what each player has of the types of one content kind: one column per stored per-player property of the kind, one row per player and
- * type, player-major ({@code playerIndex * typeCount + typeIndex}). The engine registers the unit availability and counts, the upgrade levels and
- * the tech research of {@code PlayerProperties}; a mod registers its own per-player properties the same way. The write, hash and snapshot rules
- * of {@link PropertyTable} apply.
+ * type, player-major ({@code playerIndex * typeCount + typeIndex}). The write, hash and snapshot rules of {@link PropertyTable} apply.
  * <p>
- * A new table has every value at the property default, or at the definition value of the type for a per-player property registered with initial
- * values (the maximum upgrade level of every player starts at the maximum level of the upgrade type).
+ * A new table has every value at the property default, or at the definition value of the type for a per-player property registered with
+ * initial values.
  *
  * @param <T> the identity type
  */
@@ -64,8 +62,7 @@ public final class PlayerTable<T extends ContentType> extends PropertyTable<T> {
     }
 
     /**
-     * Sets the value of a player for a type of a stored per-player property of any family, written through the property itself, such as a value
-     * a schema-driven reader read (map settings). Code that names an engine property uses the typed setters.
+     * Sets the value of a player for a type of a stored per-player property of any family, written through the property itself.
      *
      * @param <V>      the value type
      * @param property the per-player property

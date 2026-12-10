@@ -9,7 +9,7 @@ import java.util.List;
 
 /**
  * Declares the engine properties of the unit types ({@link UnitType#KIND}), which every content registers in the order of
- * {@link #getProperties()}. A data file names each property by its name; a mod adds its own properties to the kind through the content registry.
+ * {@link #getProperties()}.
  */
 public final class UnitProperties {
     /**
@@ -96,9 +96,8 @@ public final class UnitProperties {
      */
     public static final @NotNull IntProperty DYING_TIME = new IntProperty("dyingTime");
     /**
-     * The unit types a unit of the type trains in its production queue, a constant list; none by default. The command card offers them
-     * ({@link org.fogofwarlabs.sc4j.engine.action.PlayerActions#getTrainingOffers}); the production system and the requirements decide whether a
-     * command is accepted.
+     * The unit types a unit of the type trains in its production queue, a constant list; none by default
+     * ({@link org.fogofwarlabs.sc4j.engine.action.PlayerActions#getTrainingOffers}).
      */
     public static final @NotNull ReferenceListProperty<UnitType> TRAINS = new ReferenceListProperty<>("trains", UnitType.KIND);
     /**

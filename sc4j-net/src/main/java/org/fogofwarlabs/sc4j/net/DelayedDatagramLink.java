@@ -1,6 +1,5 @@
 package org.fogofwarlabs.sc4j.net;
 
-import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -20,8 +19,6 @@ import java.util.Random;
  * @param <A> the type of the addresses
  */
 public final class DelayedDatagramLink<A> implements DatagramLink<A> {
-    private static final int PERCENT = 100;
-
     /**
      * Holds a datagram until its release time.
      */
@@ -52,9 +49,7 @@ public final class DelayedDatagramLink<A> implements DatagramLink<A> {
     private final @NotNull NetworkClock clock;
     private final @NotNull Random random;
 
-    private final long latencyMillis;
-    private final long jitterMillis;
-    private final int lossPercent;
+    private final @NotNull LinkConditions conditions;
 
     private final @NotNull PriorityQueue<@NotNull HeldDatagram<A>> held;
 
@@ -64,28 +59,17 @@ public final class DelayedDatagramLink<A> implements DatagramLink<A> {
     /**
      * Creates a {@link DelayedDatagramLink} instance.
      *
-     * @param link          the wrapped link, which the wrapper closes
-     * @param clock         the clock of the release times
-     * @param seed          the seed of the jitter and loss choices
-     * @param latencyMillis the time every datagram is held, {@code 0} or more
-     * @param jitterMillis  the most time a datagram is held on top of the latency, {@code 0} or more
-     * @param lossPercent   the share of datagrams lost, {@code 0} to {@code 100}
-     * @throws IllegalArgumentException if a value is out of its range
+     * @param link       the wrapped link, which the wrapper closes
+     * @param clock      the clock of the release times
+     * @param seed       the seed of the jitter and loss choices
+     * @param conditions the latency, jitter and loss of every sent datagram
      */
-    public DelayedDatagramLink(@NotNull DatagramLink<A> link, @NotNull NetworkClock clock, long seed,
-                               long latencyMillis, long jitterMillis, int lossPercent) {
-        if (latencyMillis < 0L || jitterMillis < 0L || lossPercent < 0 || lossPercent > PERCENT) {
-            throw Exceptions.newIllegalArgumentException("Invalid link: {0} ms latency, {1} ms jitter, {2}% loss.",
-                                                         latencyMillis, jitterMillis, lossPercent);
-        }
-
+    public DelayedDatagramLink(@NotNull DatagramLink<A> link, @NotNull NetworkClock clock, long seed, @NotNull LinkConditions conditions) {
         this.link   = link;
         this.clock  = clock;
         this.random = new Random(seed);
 
-        this.latencyMillis = latencyMillis;
-        this.jitterMillis  = jitterMillis;
-        this.lossPercent   = lossPercent;
+        this.conditions = conditions;
 
         this.held = new PriorityQueue<>();
 
@@ -123,12 +107,12 @@ public final class DelayedDatagramLink<A> implements DatagramLink<A> {
 
         datagram.get(bytes);
 
-        if (this.random.nextInt(PERCENT) < this.lossPercent) {
+        long transitMillis = this.conditions.chooseTransitMillis(this.random);
+
+        if (transitMillis == LinkConditions.LOST) {
             this.lostCount++;
         } else {
-            long jitter = this.jitterMillis > 0L ? this.random.nextLong(this.jitterMillis + 1L) : 0L;
-
-            this.held.add(new HeldDatagram<>(bytes, target, now + this.latencyMillis + jitter, this.sentCount++));
+            this.held.add(new HeldDatagram<>(bytes, target, now + transitMillis, this.sentCount++));
         }
 
         this.release(now);
@@ -164,6 +148,7 @@ public final class DelayedDatagramLink<A> implements DatagramLink<A> {
             next = this.held.peek();
         }
     }
+
 
     /**
      * Closes the wrapped link; the held datagrams are lost.

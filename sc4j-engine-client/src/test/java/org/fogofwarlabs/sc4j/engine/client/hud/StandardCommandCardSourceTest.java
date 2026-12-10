@@ -44,14 +44,7 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Tests the engine default command card: a producer with queue entries shows the cancel button after its training buttons and it cancels the
- * last entry, a producer with an empty queue does not show it, and a building under construction shows only the cancel button, which cancels
- * its construction. A type whose requirement misses a unit shows refused with that unit named, and a type the player cannot pay for or whose
- * queue is full is refused with the reason; the issuer runs no refused action and reports the refusal. A producer shows the rally button,
- * whose command sets the rally point the unit view reads; a worker shows none. Order buttons find their icons by their order type and
- * production buttons by the made unit type. A unit the rules let research shows a button per tech and upgrade, refused while the player cannot
- * pay, and the upgrade's button costs its next level. A content button whose hotkey an earlier button uses as the game screen's bindings compare
- * it (a character as its US key, Shift aside) shows without hotkey.
+ * Tests the engine default command card source: its cancel, rally, production and research buttons, their refusals, icons and hotkeys.
  */
 final class StandardCommandCardSourceTest {
     private static final int ORDER_ID = 0;

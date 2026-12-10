@@ -30,6 +30,7 @@ final class ScriptPendingJobsTest {
         return runtime.createMachine(new ScriptMachineSettings.Builder(SEED).build());
     }
 
+
     @Test
     void host_function_runs_the_pending_jobs_of_the_calling_script() throws IOException, ScriptException {
         try (ScriptMachine machine = createMachine()) {

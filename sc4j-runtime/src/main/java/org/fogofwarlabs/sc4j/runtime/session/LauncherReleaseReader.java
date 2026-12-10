@@ -14,10 +14,9 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
 /**
- * Reads the latest release from the launcher that started the run: it asks the launcher's release service
- * ({@value ReleaseCodecUtils#SERVICE_NAME}) for the launcher's own look, so the run does not read the release again. When the launcher fails
- * the request (it has not looked, or the link closed), the reader reads the release with its fallback reader; an answer that does not come
- * within the timeout fails the read.
+ * Reads the latest release from the launcher that started the run through the launcher's release service
+ * ({@value ReleaseCodecUtils#SERVICE_NAME}). When the launcher fails the request (it has not read the release, or the link closed), the
+ * fallback reader reads the release; an answer that does not come within the timeout fails the read.
  */
 final class LauncherReleaseReader implements ReleaseReader {
     private static final @NotNull Duration ANSWER_TIMEOUT = Duration.ofSeconds(30);
@@ -50,11 +49,12 @@ final class LauncherReleaseReader implements ReleaseReader {
     }
 
     /**
-     * Reads the version of the latest release from the launcher's answer, or with the fallback reader when the launcher fails the request; it
-     * may block, as a status calls it on a thread of its own.
+     * Reads the version of the latest release. The call may block.
+     * <p>
+     * The version comes from the launcher's answer, or from the fallback reader when the launcher fails the request.
      *
      * @return the version of the latest release, such as {@code 0.1.4}
-     * @throws ReleaseException if the launcher's look or the fallback reader cannot read the release, or the wait for the answer times out or is interrupted
+     * @throws ReleaseException if the latest release cannot be read, or the wait for the answer times out or is interrupted
      */
     @Override
     public @NotNull SemanticVersion readLatestVersion() throws ReleaseException {

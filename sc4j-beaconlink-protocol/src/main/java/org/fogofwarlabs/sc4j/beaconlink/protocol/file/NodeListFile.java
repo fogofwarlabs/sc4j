@@ -52,8 +52,7 @@ public final class NodeListFile {
     private static final @NotNull String ADDRESS_KEY = "address";
     private static final @NotNull String KEY_KEY = "key";
     /**
-     * The deepest nesting of arrays and objects read: the root object, the {@code nodes} array and its entry objects need three; deeper input
-     * is refused before it reaches the recursive JSON parser.
+     * The deepest nesting of arrays and objects read; a node list needs three. Deeper input is refused before it is parsed.
      */
     private static final int MAXIMUM_NESTING_DEPTH = 8;
 
@@ -124,9 +123,8 @@ public final class NodeListFile {
 
 
     /**
-     * Selects the node list a reader uses: this file once it exists, otherwise the fallback. The user's node list falls back to the seed list
-     * the install ships, so that an install whose user never saved a node list uses the shipped seeds, and a saved list, an empty one
-     * included, replaces them.
+     * Selects the node list a reader uses: this file once it exists, otherwise the fallback. A saved list, an empty one included, replaces
+     * the fallback.
      *
      * @param fallback the node list used while this file does not exist
      * @return this file if it exists, otherwise {@code fallback}
@@ -228,6 +226,7 @@ public final class NodeListFile {
 
         root.put(FORMAT_KEY, (long) FORMAT);
         root.put(NODES_KEY, entries);
+
         AtomicFileUtils.write(this.path, JsonWriterUtils.write(root).getBytes(StandardCharsets.UTF_8));
     }
 }

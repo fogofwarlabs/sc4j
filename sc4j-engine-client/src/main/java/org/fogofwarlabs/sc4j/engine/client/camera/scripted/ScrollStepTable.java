@@ -1,10 +1,8 @@
 package org.fogofwarlabs.sc4j.engine.client.camera.scripted;
 
 /**
- * Gives the step of a stepped camera scroll in pixels by speed row and step index: the table of a {@link SteppedScrollRate} and of a
- * {@link CameraTargetScroll}. The table reports its own shape, {@link #getSpeedCount()} rows of {@link #getStepCount()} steps each, and a
- * scroll keeps its speed row and its step index inside it. A scroll reads the table at every tick, so a table that changes while a game runs
- * changes the scrolling at once. The engine default is {@link LinearScrollStepTable}.
+ * Gives the step of a stepped camera scroll in pixels by speed row and step index, for a {@link SteppedScrollRate} and a
+ * {@link CameraTargetScroll}. The table has {@link #getSpeedCount()} rows of {@link #getStepCount()} steps each and is read at every tick.
  */
 public interface ScrollStepTable {
     /**
@@ -13,7 +11,7 @@ public interface ScrollStepTable {
     int getSpeedCount();
 
     /**
-     * @return the number of steps of every speed row, at least {@code 1}: a scroll raises its step index by one per moving update up to the last step
+     * @return the number of steps of every speed row, at least {@code 1}
      */
     int getStepCount();
 

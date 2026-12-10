@@ -29,6 +29,7 @@ public final class PeerNetworkScenario implements AutoCloseable {
     private static final @NotNull InetAddress LOOPBACK = InetAddress.ofLiteral("127.0.0.1");
     private static final @NotNull String NAT_NAME_PREFIX = "nat-";
     private static final long RANDOM_SEED = 20261109L;
+
     private static final long POLL_WAIT_MILLIS = 2L;
     private static final int POLLS_PER_ROUND = 10;
     private static final int DATAGRAMS_PER_POLL = 256;
@@ -161,7 +162,7 @@ public final class PeerNetworkScenario implements AutoCloseable {
     }
 
     /**
-     * Stops an outside peer: its socket closes, so datagrams to it are lost.
+     * Stops an outside peer: its socket closes and datagrams to it are lost.
      *
      * @param socket the peer's socket
      */
@@ -177,7 +178,9 @@ public final class PeerNetworkScenario implements AutoCloseable {
      */
     public void stopNatPeer(@NotNull NatPeer natPeer) {
         this.natPeers.remove(natPeer);
+
         natPeer.stopped = true;
+
         natPeer.nat.close();
     }
 
@@ -255,6 +258,7 @@ public final class PeerNetworkScenario implements AutoCloseable {
 
         for (NatPeer natPeer : this.natPeers) {
             natPeer.stopped = true;
+
             IgnoreException.execute(
                     natPeer.nat::close
             );

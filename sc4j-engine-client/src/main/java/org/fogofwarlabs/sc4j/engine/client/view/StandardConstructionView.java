@@ -7,12 +7,11 @@ import org.fogofwarlabs.sc4j.engine.production.ConstructionSystem;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Reads the construction of one engine building through the game's {@link ConstructionSystem}: the engine default {@link ConstructionView}. The
- * progress comes from the construction's remaining and total time.
+ * Engine default {@link ConstructionView}, read through the game's {@link ConstructionSystem}.
  */
 final class StandardConstructionView implements ConstructionView {
     /**
-     * Creates the construction facet of a unit: a {@link StandardConstructionView} instance over the game's construction system.
+     * Creates a {@link StandardConstructionView} instance for a unit.
      *
      * @param game the game of the unit
      * @param unit the unit

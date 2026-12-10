@@ -4,9 +4,8 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Detects desyncs of a lockstep session: it checks every received turn with the session's {@link SyncCheck}, counts the mismatches and
- * reports each one to its {@link DesyncListener}. A mismatch does not stop the session; what to do about it (a message, a log, ending the
- * game) is the listener's decision.
+ * Detects desyncs of a lockstep session: checks every received turn with a {@link SyncCheck}, counts the mismatches and reports each one to a
+ * {@link DesyncListener}. A mismatch does not stop the session.
  */
 public final class DesyncMonitor {
     private final @NotNull SyncCheck check;
@@ -39,7 +38,7 @@ public final class DesyncMonitor {
      * Checks one received turn and reports a mismatch.
      *
      * @param turn the received turn
-     * @param tick the tick about to run, with the game in its state before it
+     * @param tick the tick about to run
      * @return {@code true} if the turn matches or carries no sync value, {@code false} otherwise
      */
     public boolean check(@NotNull PeerTurn turn, int tick) {
@@ -55,10 +54,10 @@ public final class DesyncMonitor {
     }
 
     /**
-     * Counts a mismatch that a session found itself, for example in a turn it decoded already, and reports it.
+     * Counts and reports a mismatch that the session found itself.
      *
      * @param mismatch    what was checked and did not match
-     * @param currentTick the tick about to run, with the game in its state before it
+     * @param currentTick the tick about to run
      */
     public void report(@NotNull SyncMismatch mismatch, int currentTick) {
         this.mismatchCount++;

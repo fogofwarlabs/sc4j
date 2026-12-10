@@ -1,10 +1,7 @@
 package org.fogofwarlabs.sc4j.demo.client;
 
 import org.fogofwarlabs.sc4j.demo.order.DemoOrders;
-import org.fogofwarlabs.sc4j.engine.client.command.CommandAction;
-import org.fogofwarlabs.sc4j.engine.client.command.CommandIssuer;
-import org.fogofwarlabs.sc4j.engine.client.command.CommandTarget;
-import org.fogofwarlabs.sc4j.engine.client.command.RallyAction;
+import org.fogofwarlabs.sc4j.engine.client.command.*;
 import org.fogofwarlabs.sc4j.engine.combat.CombatSystem;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
 import org.fogofwarlabs.sc4j.engine.content.table.TypeTable;
@@ -20,8 +17,8 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Orders the selected units by what a right press points at, the demo's rule of the default action: a worker on a gold mine gathers, a
- * unit on an enemy attacks it, and every other press moves there. One order command goes out per selected unit of the local player that is
+ * Orders the selected units by what a right press points at: a worker on a gold mine gathers, a unit on an enemy attacks it, and every other
+ * press moves there. One order command goes out per selected unit of the local player that is
  * not a building; the selected producers of the player set their rally point there ({@link RallyAction}).
  */
 public final class DemoSmartAction implements CommandAction {
@@ -43,7 +40,7 @@ public final class DemoSmartAction implements CommandAction {
     }
 
     /**
-     * @return {@code true} if the action needs a target the player points at, {@code false} if it runs at once: the action needs its target
+     * @return {@code true} if the action needs a target the player points at, {@code false} if it runs at once
      */
     @Override
     public boolean isTargeted() {
@@ -51,17 +48,16 @@ public final class DemoSmartAction implements CommandAction {
     }
 
     /**
-     * Submits the action's commands. A targeted action is still the waiting action of the issuer's
-     * {@link org.fogofwarlabs.sc4j.engine.client.command.TargetingMode} while it is issued; it may refuse the target (for example a place a
-     * building cannot stand on), and then it keeps waiting for another.
+     * Submits the action's commands. A targeted action stays the pending action of the issuer's {@link TargetingMode} while it is issued; if it
+     * refuses the target, it keeps waiting for another.
      * <p>
      * Submits one order command for each selected unit of the local player that is not a building, and one rally command for each selected
-     * producer of the player.
+     * producer of the player. Refuses a missing target.
      *
-     * @param issuer the issuer: the local player, the selection and the command sink
+     * @param issuer the issuer with the local player, the selection and the command sink
      * @param target the target the player pointed at, or {@code null} for an action without a target
-     * @param queued whether the commands queue after the units' current orders (Shift held)
-     * @return {@code true} if the action took the target (or ran without one), {@code false} if it refused the target: here without a target
+     * @param queued whether the commands queue after the units' current orders
+     * @return {@code true} if the action took the target or ran without one, {@code false} if it refused the target
      */
     @Override
     public boolean issue(@NotNull CommandIssuer issuer, @Nullable CommandTarget target, boolean queued) {

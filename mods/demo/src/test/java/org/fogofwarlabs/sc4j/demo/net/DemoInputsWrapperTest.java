@@ -38,11 +38,10 @@ import java.util.List;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Tests the demo's two-player tick-stamped network game on simulations the game created: each machine runs a setup tick and adds its tick
- * listener before the rollback session takes the simulation, and a wrapper of the game's own passes the session's commands to the game through a
- * queue of its own. In delay mode and in rollback mode, with the second machine running slower, both machines run the same state hash after
- * every tick, record the same replay, which plays back to the same state hashes, and detect no desync; the listeners added before the session
- * hear its ticks.
+ * Tests the demo's two-player tick-stamped network game on simulations the game created, each with a tick listener and a setup tick before the
+ * rollback session takes it and a wrapper that passes the session's commands to the game through its own queue: in delay mode and in rollback
+ * mode, with the second machine slower, both machines have the same state hash after every tick, record the same replay, which plays back to
+ * the same state hashes, and detect no desync; the listeners added before the session hear its ticks.
  */
 final class DemoInputsWrapperTest {
     private static final long SEED = 20261206L;
@@ -68,6 +67,12 @@ final class DemoInputsWrapperTest {
             this.runCount = 0;
         }
 
+        /**
+         * Wraps the inputs of a session into the inputs the session's simulation runs.
+         *
+         * @param sessionInputs the inputs of the session
+         * @return the inputs the simulation runs
+         */
         @Override
         public @NotNull TickInputs wrap(@NotNull TickInputs sessionInputs) {
             LocalInputs queue = new LocalInputs();
@@ -134,11 +139,22 @@ final class DemoInputsWrapperTest {
             this.simulation.setRecorder(this.recording);
         }
 
+        /**
+         * Called after a setup tick ran, before the first tick ({@link Simulation#setupTick}).
+         *
+         * @param game the game in its state after the setup tick
+         */
         @Override
         public void onSetupTick(@NotNull Game game) {
             this.setupTicks++;
         }
 
+        /**
+         * Called after a tick ran, for the first time or again after a restore.
+         *
+         * @param game the game in its state after the tick
+         * @param tick the tick, {@code 0} for the first
+         */
         @Override
         public void onTick(@NotNull Game game, int tick) {
             long hash = game.computeStateHash();
@@ -165,6 +181,7 @@ final class DemoInputsWrapperTest {
                 IssueOrderCommand command = games.createScoutOrder(this.game, this.person);
 
                 Assertions.assertNotNull(command, "the person has a worker and the map another start location");
+
                 this.session.getOutgoingSink().submit(this.person, orders.getOrderCommand(), command);
                 this.submitted = true;
             }
@@ -177,35 +194,12 @@ final class DemoInputsWrapperTest {
         }
     }
 
-    @Test
-    void two_machines_in_delay_mode_on_their_own_simulations_run_the_same_game() throws IOException, ManifestException {
-        try (DemoGameScenario scenario = new DemoGameScenario()) {
-            List<Machine> machines = play(scenario, new DelayChoice(DELAY, InputMode.DELAY));
-
-            for (Machine machine : machines) {
-                Assertions.assertEquals(0, machine.session.getStatistics().getRollbackCount());
-            }
-        }
-    }
-
-    @Test
-    void two_machines_in_rollback_mode_on_their_own_simulations_run_the_same_game() throws IOException, ManifestException {
-        try (DemoGameScenario scenario = new DemoGameScenario()) {
-            List<Machine> machines = play(scenario, new DelayChoice(ROLLBACK_DELAY, InputMode.ROLLBACK));
-            Machine first = machines.getFirst();
-
-            Assertions.assertTrue(first.session.getStatistics().getRollbackCount() > 0, "the faster machine rolls back");
-            Assertions.assertTrue(first.wrapper.runCount > TICK_COUNT, "the ticks that run again run through the game's wrapper");
-        }
-    }
-
-
     /**
      * Plays a game of two machines over the in-memory network up to the last tick, the second machine stepping once every
      * {@value #SLOW_PERIOD} rounds, and asserts that both played the same game.
      */
-    private static @NotNull List<@NotNull Machine> play(@NotNull DemoGameScenario scenario,
-                                                        @NotNull DelayChoice choice) throws IOException, ManifestException {
+    private static @NotNull List<@NotNull Machine> play(@NotNull DemoGameScenario scenario, @NotNull DelayChoice choice) throws IOException,
+                                                                                                                                ManifestException {
         DemoGames games = scenario.getGames();
         DemoOrders orders = scenario.getContent().getOrders();
         MapReference map = scenario.getMaps().requireReference(DemoMaps.ASHEN_FORD);
@@ -234,6 +228,7 @@ final class DemoInputsWrapperTest {
             Machine machine = new Machine(games.createGame(setup), peer, peers, transports, orders, policy, format);
 
             Assertions.assertSame(machine.simulation, machine.session.getSimulation(), "the session runs on the game's simulation");
+
             machines.add(machine);
         }
 
@@ -269,6 +264,29 @@ final class DemoInputsWrapperTest {
         for (Machine machine : List.of(first, second)) {
             Assertions.assertEquals(1, machine.setupTicks, "the setup tick ran on the game's simulation before the session");
             Assertions.assertEquals(0, machine.session.getHashExchange().getDesyncMonitor().getMismatchCount());
+        }
+    }
+
+
+    @Test
+    void two_machines_in_delay_mode_on_their_own_simulations_run_the_same_game() throws IOException, ManifestException {
+        try (DemoGameScenario scenario = new DemoGameScenario()) {
+            List<Machine> machines = play(scenario, new DelayChoice(DELAY, InputMode.DELAY));
+
+            for (Machine machine : machines) {
+                Assertions.assertEquals(0, machine.session.getStatistics().getRollbackCount());
+            }
+        }
+    }
+
+    @Test
+    void two_machines_in_rollback_mode_on_their_own_simulations_run_the_same_game() throws IOException, ManifestException {
+        try (DemoGameScenario scenario = new DemoGameScenario()) {
+            List<Machine> machines = play(scenario, new DelayChoice(ROLLBACK_DELAY, InputMode.ROLLBACK));
+            Machine first = machines.getFirst();
+
+            Assertions.assertTrue(first.session.getStatistics().getRollbackCount() > 0, "the faster machine rolls back");
+            Assertions.assertTrue(first.wrapper.runCount > TICK_COUNT, "the ticks that run again run through the game's wrapper");
         }
     }
 }

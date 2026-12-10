@@ -7,11 +7,9 @@ import org.fogofwarlabs.sc4j.engine.map.grid.GridTopology;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Holds the cells of a grid that a frame's viewport may show: the columns and rows of the cells around the world box of the four corners of the
- * shown area, as the projection maps them back to the world, limited to the grid ({@link CellRange}). The world layers that draw per cell
- * (terrain, tiles, fog) keep one and update it every frame ({@link #update}), so the range allocates nothing. When the cells and the projection
- * line up (square cells shown top-down, diamond cells shown as they are) the range is about the cells the shown area touches; otherwise it also
- * holds cells beside the shown area, which draw outside the screen.
+ * Holds the cells of a grid that a viewport may show: the cells around the world box of the shown area's four corners, limited to the grid
+ * ({@link CellRange}). When cells and projection line up, the range is about the cells the shown area touches; otherwise it also holds cells
+ * beside the shown area.
  */
 public final class VisibleCellRange {
     private static final int HALF_DIVISOR = 2;
@@ -85,9 +83,9 @@ public final class VisibleCellRange {
     }
 
     /**
-     * Writes the screen outline of a cell through the viewport's projection: the cell's four corners in the grid's clockwise order
-     * ({@link GridTopology#getCornerX}), as x and y pairs; for a cell of another corner count, the corners of the world top-left, top-right,
-     * bottom-right and bottom-left corners of the box of the cell's size around its centre.
+     * Writes the screen outline of a cell as x and y pairs: its four corners in the grid's clockwise order ({@link GridTopology#getCornerX}), or for
+     * a cell of another corner count, the top-left, top-right, bottom-right and bottom-left corners of the box of the cell's size around its
+     * centre.
      *
      * @param viewport the frame's viewport
      * @param grid     the grid of the cell

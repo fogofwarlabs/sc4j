@@ -11,12 +11,12 @@ import org.jetbrains.annotations.NotNull;
 import java.util.List;
 
 /**
- * Lists rows of columns to select one from, as the community screens list players, channels and rooms: an optional header row, then one
- * {@link TableRow} per row of a fixed height, each column clipped to its share of the width, and latency bars at the right when the table
- * shows latencies (five bars: good lights five green ones, fair three yellow ones, poor one red one, unknown none). The rows are a
- * {@link ListModel}: a press selects the row under it, the navigation keys move the selection as a list does ({@link ListBox}) and the wheel
- * scrolls; the selection stays visible when it moves. A screen builds it in code or puts it in the place of a built widget of its layer
- * ({@link UiLayer#replaceWidget}).
+ * Lists rows of columns to select one from: an optional header row, then one {@link TableRow} per row of a fixed height, each column clipped to
+ * its share of the width. A table that shows latencies draws five bars at the right of each row: five green ones for good, three yellow ones for
+ * fair, one red one for poor, none for unknown.
+ * <p>
+ * The rows are a {@link ListModel}: a press selects the row under it, the navigation keys move the selection as in a {@link ListBox} and the
+ * wheel scrolls. A moved selection is scrolled into view.
  */
 public final class TableBox extends Widget {
     /**
@@ -153,8 +153,7 @@ public final class TableBox extends Widget {
     }
 
     /**
-     * Called when the press of the widget is released, on the widget or elsewhere: the press selected already, so a release on the table reports
-     * the change.
+     * Called when the press of the widget is released, on the widget or elsewhere: the press selected already.
      *
      * @param x      the x relative to the widget
      * @param y      the y relative to the widget
@@ -167,7 +166,7 @@ public final class TableBox extends Widget {
     }
 
     /**
-     * Activates the widget: a table reports no activation, so Enter reaches the layer's default widget.
+     * Activates the widget: a table reports no activation.
      *
      * @return {@code false} always
      */
@@ -256,6 +255,14 @@ public final class TableBox extends Widget {
     /**
      * Draws the cells of one row, each in its column; a text wider than its column is cut to the part that fits before
      * {@value TextCutUtils#CUT_MARK}.
+     *
+     * @param canvas       the canvas that draws
+     * @param theme        the theme
+     * @param cells        the texts of the columns in order
+     * @param color        the packed text colour
+     * @param x            the table's left edge on the canvas
+     * @param top          the row's top edge on the canvas
+     * @param columnsWidth the width the columns share
      */
     private void drawCells(@NotNull Canvas canvas, @NotNull Theme theme, @NotNull List<@NotNull String> cells, int color,
                            float x, float top, float columnsWidth) {

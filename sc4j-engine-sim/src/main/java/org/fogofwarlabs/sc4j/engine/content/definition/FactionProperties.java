@@ -12,7 +12,7 @@ import java.util.List;
 
 /**
  * Declares the engine properties of the factions ({@link Faction#KIND}), which every content registers in the order of
- * {@link #getProperties()}. A data file names each property by its name; a mod adds its own properties to the kind through the content registry.
+ * {@link #getProperties()}.
  */
 public final class FactionProperties {
     /**

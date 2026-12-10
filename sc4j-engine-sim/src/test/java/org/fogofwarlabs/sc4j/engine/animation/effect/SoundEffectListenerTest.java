@@ -34,12 +34,8 @@ import java.util.Objects;
 import java.util.function.Consumer;
 
 /**
- * Tests the sound effect listener: it submits each sound of a tick with its source entity and its occurrence to the simulation's effect journal,
- * which plays it once also when a restore runs the tick again, stops the playback the player returned for a sound the run again no longer has
- * while at least the listener's minimum of it is left and lets a shorter rest finish, plays equal sounds of one source, or equal sounds without a source, in one tick each, hands the player the values taken when the sound was
- * raised, submits the sounds of a setup tick for the next play step, clears the sounds after each tick and on a restore, takes the sound effects
- * a game without animation system registers as its system, refuses a game whose sound effects system is not its animation sound service, and
- * plays no sound of a tick the client does not present.
+ * Tests the sound effect listener: journal submission and replay after a restore, stopping dropped sounds, equal sounds, taken values, setup
+ * ticks, clearing, the game's own sound effects system and ticks the client does not present.
  */
 final class SoundEffectListenerTest {
     private static final int CALL_STACK_CAPACITY = 1;
@@ -412,7 +408,8 @@ final class SoundEffectListenerTest {
         List<String> voices = new ArrayList<>();
         Unit unit = scenario.spawnUnit(UNIT_X, UNIT_Y);
 
-        simulation.addTickListener(new SoundEffectListener(simulation.getEffects(), playing(effect -> voices.add(effect.requireValues(String.class)))));
+        simulation.addTickListener(new SoundEffectListener(simulation.getEffects(),
+                                                           playing(effect -> voices.add(effect.requireValues(String.class)))));
         simulation.tick();
         unit.setPosition(MOVED_X, UNIT_Y);
         simulation.getEffects().play();

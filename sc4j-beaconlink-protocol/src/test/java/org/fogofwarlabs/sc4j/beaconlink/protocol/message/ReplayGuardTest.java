@@ -17,9 +17,11 @@ import java.security.SecureRandom;
 final class ReplayGuardTest {
     private static final long WINDOW_MILLIS = 30_000L;
     private static final long NOW_MILLIS = 1_800_000_000_000L;
+
     private static final int CAPACITY = 2;
     private static final int SHARED_CAPACITY = 8;
     private static final int SOURCE_CAPACITY = 3;
+
     private static final @NotNull InetAddress SOURCE = InetAddress.ofLiteral("127.0.0.1");
     private static final @NotNull InetAddress OTHER_SOURCE = InetAddress.ofLiteral("192.0.2.7");
 
@@ -62,7 +64,7 @@ final class ReplayGuardTest {
         ReplayGuard<InetAddress> guard = new ReplayGuard<>(WINDOW_MILLIS, SHARED_CAPACITY, SOURCE_CAPACITY);
         IdentityKey victim = IdentityKeyPair.generate(random).getPublicKey();
 
-        // One source signs with a fresh key per message, so no per-key limit applies; only its share of the cache bounds it.
+        // One source signs every message with a fresh key.
         for (int count = 0; count < SHARED_CAPACITY; count++) {
             ReplayCheck expected = count < SOURCE_CAPACITY ? ReplayCheck.ACCEPTED : ReplayCheck.SOURCE_FULL;
 

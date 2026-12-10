@@ -11,7 +11,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Tests the world view's layer order and the viewport's world to screen mapping.
+ * Tests the layer order of {@link WorldView} and the world to screen mapping of the viewport.
  */
 final class WorldViewTest {
     private static final int WIDTH = 640;

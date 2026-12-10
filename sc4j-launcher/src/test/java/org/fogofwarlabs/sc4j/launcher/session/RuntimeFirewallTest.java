@@ -11,9 +11,8 @@ import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
- * Tests the firewall check of the Java program the launcher starts games with through a stand-in firewall: the launcher's own executable is
- * not checked again, a program without a rule is allowed on request and checked again, an allowed program is not requested, and two states
- * stand for the worse one.
+ * Tests {@link RuntimeFirewall} with a stand-in firewall: the check and allow request of the Java program the launcher starts games with,
+ * and the combination of two states into the worse one.
  */
 final class RuntimeFirewallTest {
     private static final @NotNull Path LAUNCHER = Path.of("SC4J", "SC4J.exe").toAbsolutePath();

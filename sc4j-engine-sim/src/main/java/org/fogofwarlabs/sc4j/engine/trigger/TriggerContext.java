@@ -8,19 +8,15 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Carries what a {@link TriggerCondition} or {@link TriggerAction} reads besides its own fields while a trigger system evaluates triggers: the
- * game (its systems, unit lifecycle, player relations and outcome), the player whose triggers run and the time the waits count down by in the
- * update that runs, which states the wait unit of the triggers ({@link #getWaitCountdown()}). A game keeps further state of its triggers
- * (switches, counters) in its own system and reaches it through the game.
+ * Carries what a {@link TriggerCondition} or {@link TriggerAction} reads besides its own fields: the game, the player whose triggers run and the
+ * wait countdown of the update ({@link #getWaitCountdown()}).
  * <p>
- * The timers ({@link TriggerTimers}), the messages ({@link TriggerMessages}) and the regions ({@link TriggerRegions}) are optional services: a
- * context without them returns {@code null} from {@link #findTimers}, {@link #findMessages} and {@link #findRegions}, which it does not need to
- * override. The engine conditions and actions that use a service get it through {@link #requireTimers}, {@link #requireMessages} or
- * {@link #requireRegions} and fail without it; the others run on any context. Every engine condition and action reads its regions through
- * {@link #resolveRegion}, which needs no regions service.
+ * The timers ({@link TriggerTimers}), the messages ({@link TriggerMessages}) and the regions ({@link TriggerRegions}) are optional services;
+ * the find methods return {@code null} by default and the require methods fail without the service. {@link #resolveRegion} needs no regions
+ * service.
  * <p>
  * A trigger system keeps one context per game and updates it while it walks the triggers; a condition or action reads it only during the
- * call and does not keep it.
+ * call.
  */
 public interface TriggerContext {
     /**
@@ -34,13 +30,10 @@ public interface TriggerContext {
     @Nullable Player getCurrentPlayer();
 
     /**
-     * Returns the time by which the trigger system counts the waits of its running triggers down in the update that runs ({@link TriggerWait}),
-     * in the wait unit of its triggers: the unit of the wait actions' times
-     * ({@link org.fogofwarlabs.sc4j.engine.trigger.action.WaitAction}) and of the remaining waits. A game whose waits count another unit than
-     * ticks gives the time of an update in its unit, which may change from one update to the next, such as the duration of a tick at the game
-     * speed.
+     * Returns the time by which the trigger system counts every {@link TriggerWait} down in the running update, in the wait unit of the
+     * triggers ({@link org.fogofwarlabs.sc4j.engine.trigger.action.WaitAction}). The value may change from one update to the next.
      * <p>
-     * The default returns {@code 1}: waits in ticks, counted down by a trigger system that runs every tick.
+     * The default returns {@code 1}: waits in ticks, counted down every tick.
      *
      * @return the time of the update, in the wait unit
      */
@@ -76,7 +69,7 @@ public interface TriggerContext {
     }
 
     /**
-     * Finds where the messages of triggers go.
+     * Finds the messages service of the trigger system.
      * <p>
      * The default returns {@code null}: a trigger system without messages.
      *
@@ -87,7 +80,7 @@ public interface TriggerContext {
     }
 
     /**
-     * Returns where the messages of triggers go.
+     * Returns the messages service of the trigger system.
      *
      * @return the messages
      * @throws IllegalStateException if the trigger system has no messages
@@ -103,7 +96,7 @@ public interface TriggerContext {
     }
 
     /**
-     * Finds where the game moved the regions of its triggers.
+     * Finds the regions service of the trigger system.
      * <p>
      * The default returns {@code null}: a trigger system whose regions never move.
      *
@@ -114,7 +107,7 @@ public interface TriggerContext {
     }
 
     /**
-     * Returns where the game moved the regions of its triggers.
+     * Returns the regions service of the trigger system.
      *
      * @return the regions
      * @throws IllegalStateException if the trigger system moves no regions
@@ -130,7 +123,7 @@ public interface TriggerContext {
     }
 
     /**
-     * Returns a region as the game has it now ({@link TriggerRegions#resolve}): the region itself in a context without regions.
+     * Returns a region with its current bounds ({@link TriggerRegions#resolve}), or the region itself in a context without regions.
      *
      * @param region the region as the map names it
      * @return the region with its current bounds

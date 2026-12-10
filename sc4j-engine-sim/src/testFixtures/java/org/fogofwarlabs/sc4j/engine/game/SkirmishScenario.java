@@ -323,20 +323,6 @@ public final class SkirmishScenario {
     }
 
     /**
-     * Creates a {@link ContentRegistry} instance with the content of the scenario registered: the schema and the types a map names, for reading a
-     * map before the game definition is built.
-     *
-     * @return the created {@link ContentRegistry} instance, open
-     */
-    public @NotNull ContentRegistry createSchema() {
-        ContentRegistry registry = new ContentRegistry();
-
-        this.registerContent(registry);
-
-        return registry;
-    }
-
-    /**
      * @return the resource kinds of the content in registration order
      */
     public @NotNull List<@NotNull ResourceKind> getResourceKinds() {
@@ -471,6 +457,20 @@ public final class SkirmishScenario {
 
 
     /**
+     * Creates a {@link ContentRegistry} instance with the content of the scenario registered: the schema and the types a map names, for reading a
+     * map before the game definition is built.
+     *
+     * @return the created {@link ContentRegistry} instance, open
+     */
+    public @NotNull ContentRegistry createSchema() {
+        ContentRegistry registry = new ContentRegistry();
+
+        this.registerContent(registry);
+
+        return registry;
+    }
+
+    /**
      * Creates a {@link StandardRulesetSettings.Builder} instance with the scenario's numbers: its order types, pools, motion model, requirements and
      * computer decision interval, and the start gold. A test changes them before it builds its definition
      * ({@link #createDefinition(MapModel, StandardRulesetSettings)}).
@@ -487,8 +487,7 @@ public final class SkirmishScenario {
 
     /**
      * Creates a {@link GameDefinition.Builder} instance of a skirmish on a map: the content and the standard ruleset with the scenario's numbers,
-     * every player starting with {@value #START_GOLD} gold; every game of it is played on the map, which the engine default populator puts into the
-     * game. The standard trigger system runs the triggers of the map's engine map format data, none for a map without it.
+     * every player starting with {@value #START_GOLD} gold. The standard trigger system runs the triggers of the map's engine map format data.
      *
      * @param map the map of the games
      * @return the created {@link GameDefinition.Builder} instance, ready to build

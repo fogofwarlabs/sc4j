@@ -1,7 +1,9 @@
 package org.fogofwarlabs.sc4j.engine.client.audio;
 
+import org.fogofwarlabs.sc4j.engine.resource.audio.SoundClip;
+
 /**
- * Holds the samples of one {@link org.fogofwarlabs.sc4j.engine.resource.audio.SoundClip} on an {@link AudioDevice}, ready for its voices.
+ * Holds the samples of one {@link SoundClip} on an {@link AudioDevice} for its voices.
  */
 public interface AudioBuffer {
     /**
@@ -21,7 +23,7 @@ public interface AudioBuffer {
 
 
     /**
-     * Releases the samples. A released buffer must not be used again; a voice must not hold it when it is released. Never throws.
+     * Releases the samples. No voice may hold the buffer when it is released, and a released buffer must not be used again. Never throws.
      */
     void release();
 }

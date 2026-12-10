@@ -29,9 +29,8 @@ import java.util.concurrent.locks.LockSupport;
  * Plays a network game of two machines in one process headless ({@value #NAME}) and checks that both run the same game: a host machine opens a
  * room of the mod's map on its network ({@link LobbyHost}), a guest machine joins it over its own network ({@link LobbyGuest}), both start the
  * mod's game of computer players ({@link ModGames#createSetup}) as the engine's {@link NetworkGame} and run the same ticks, and the shared
- * state hashes of every tick must be equal on both. The game runs over the engine's lobby, network game and lockstep transport, so it tests them and
- * the mod's determinism together. By default the machines are two {@link LanNetwork}s on the loopback address; {@link #play} runs the same
- * test on any {@link GameNetwork}. Its arguments:
+ * state hashes of every tick must be equal on both. The game runs over the engine's lobby, network game and lockstep transport. By default the
+ * machines are two {@link LanNetwork}s on the loopback address; {@link #play} runs the same test on any {@link GameNetwork}. Its arguments:
  * {@snippet lang = "text":
  * --map <name>           the map (default: the mod's first map), with at least two playing slots
  * --seed <number>        the seed of the game's random generator (default 1)
@@ -156,6 +155,10 @@ public final class NetworkTestTask implements HeadlessTask {
 
         /**
          * Runs the next tick while the machine is below the ticks to run, else only answers the other machine.
+         *
+         * @param ticks the ticks to run
+         * @return {@code true} if the machine ran a tick, {@code false} otherwise
+         * @throws IOException if the network fails
          */
         private boolean runTick(int ticks) throws IOException {
             if (this.getTick() < ticks) {
@@ -182,7 +185,7 @@ public final class NetworkTestTask implements HeadlessTask {
      * @param rules        the rules of the network session
      * @param clock        the clock of the lobbies, the transports' resends and timeouts and the departures
      * @return the host's shared state hash after every tick, equal to the guest's
-     * @throws ModException if the mod registered no games, the map has fewer than two playing slots, the room does not start, a tick waits too long, the network fails, or the machines' state hashes differ
+     * @throws ModException if the mod registered no games, the map has fewer than two playing slots, a wait times out, the network fails, or the state hashes differ
      */
     public static <A> @NotNull List<@NotNull Long> play(@NotNull ModRun run,
                                                         @NotNull GameNetwork<A> hostNetwork, @NotNull GameNetwork<A> guestNetwork,
@@ -238,6 +241,9 @@ public final class NetworkTestTask implements HeadlessTask {
 
     /**
      * Creates an open room slot of every playing slot of the setup, each its own team and color; the setup at the start is the mod's.
+     *
+     * @param setup the mod's setup of the game
+     * @return the open room slots
      */
     private static @NotNull List<@NotNull RoomSlot> createRoomSlots(@NotNull GameSetup setup) {
         List<RoomSlot> slots = new ArrayList<>();
@@ -259,6 +265,14 @@ public final class NetworkTestTask implements HeadlessTask {
 
     /**
      * Polls both machines until both members have the map and are ready, then starts the game at the host.
+     *
+     * @param host       the host's network game
+     * @param hostLobby  the host's lobby
+     * @param guest      the guest's network game
+     * @param guestLobby the guest's lobby
+     * @param seed       the seed of the game's random generator
+     * @throws ModException if the room ends before the start or the wait times out
+     * @throws IOException  if the network fails
      */
     private static <A> void startGame(@NotNull NetworkGame<A> host, @NotNull LobbyHost<A> hostLobby, @NotNull NetworkGame<A> guest,
                                       @NotNull GameLobby<A> guestLobby, long seed) throws ModException, IOException {
@@ -319,6 +333,12 @@ public final class NetworkTestTask implements HeadlessTask {
 
     /**
      * Runs the ticks on both machines, each as soon as the other's inputs for it arrived, then brings both up to date until every tick is final.
+     *
+     * @param host  the host machine
+     * @param guest the guest machine
+     * @param ticks the ticks to run
+     * @throws ModException if a wait times out
+     * @throws IOException  if the network fails
      */
     private static <A> void runTicks(@NotNull Machine<A> host, @NotNull Machine<A> guest, int ticks) throws ModException, IOException {
         long deadline = createDeadline();
@@ -347,6 +367,10 @@ public final class NetworkTestTask implements HeadlessTask {
     /**
      * Leaves the game on both machines and lets them answer each other until both departures are acknowledged, at most
      * {@value NetworkGame#DEPARTURE_MILLIS} ms.
+     *
+     * @param host  the host machine
+     * @param guest the guest machine
+     * @throws IOException if the network fails
      */
     private static <A> void leave(@NotNull Machine<A> host, @NotNull Machine<A> guest) throws IOException {
         host.game.leave();
@@ -403,6 +427,7 @@ public final class NetworkTestTask implements HeadlessTask {
     public @NotNull String getName() {
         return NAME;
     }
+
 
     /**
      * Runs the task until it is done.

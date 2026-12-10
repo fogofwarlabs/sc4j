@@ -10,13 +10,13 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 /**
- * Checks that the format registry chooses a game's format by the longest file name suffix or by name, beside the engine's JSON format.
+ * Checks that {@link DialogFormatRegistry} chooses a format by the longest file name suffix or by name.
  */
 final class DialogFormatRegistryTest {
     private static final @NotNull String ENGINE_FILE = "{\"width\": 10, \"height\": 10}";
 
     /**
-     * A game's own format: every file is one dialog with one label named after the file.
+     * A custom format that reads every file as one dialog with one label named after the file.
      */
     private static final class LabelFormat implements DialogFormat {
         @Override

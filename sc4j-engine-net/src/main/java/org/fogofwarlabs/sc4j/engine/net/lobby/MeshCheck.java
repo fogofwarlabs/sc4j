@@ -7,15 +7,13 @@ import org.jetbrains.annotations.NotNull;
 import java.util.*;
 
 /**
- * Checks that the members of a room reach each other on the network (a full mesh) before their game starts, on any network's
- * {@link PeerReachability}: a member connects every other member the host names ({@link #setPeers}) and reports the ones it reaches
- * ({@link #findReachedPeers()}); the host keeps every member's report ({@link #setReport}) and starts only once every pair of members reach
- * each other ({@link #isComplete}). The host and a member reach each other through the lobby. A mod with a lobby of its own uses it the same
- * way.
+ * Checks that the members of a room reach each other on the network (a full mesh) before their game starts, on a {@link PeerReachability}.
+ * A member connects every other member the host names ({@link #setPeers}) and reports the ones it reaches ({@link #findReachedPeers()}); the
+ * host keeps every member's report ({@link #setReport}) and starts only once every pair of members reach each other ({@link #isComplete}).
+ * The host and a member reach each other through the lobby.
  * <p>
- * Each peer is connected on its own: a peer whose connect the network refuses, for example because it holds the most connections it allows,
- * stays out of the peers ({@link #getRefusedPeers()}) while the others are connected, and the next {@link #setPeers} connects it again, as it
- * connects a named peer whose connection failed or was closed.
+ * Each peer is connected on its own. A peer whose connect the network refuses stays out of the peers ({@link #getRefusedPeers()}), and the
+ * next {@link #setPeers} connects it again, as it does a named peer whose connection failed or was closed.
  * <p>
  * The check is not thread-safe; it is used by the thread that polls the network.
  *
@@ -57,9 +55,9 @@ public final class MeshCheck<A> {
 
 
     /**
-     * Sets the peers this member connects: disconnects the ones no longer named and connects, each on its own, every new one and every one whose
-     * connection failed or was closed. A peer whose connect the network refuses stays out of the peers and is a refused peer until a later call
-     * connects it ({@link #getRefusedPeers()}).
+     * Sets the peers this member connects: disconnects the ones no longer named and connects every new one and every one whose connection
+     * failed or was closed. A peer whose connect the network refuses stays out of the peers and is a refused peer until a later call connects
+     * it ({@link #getRefusedPeers()}).
      *
      * @param named the other members' addresses, without this member's own and the host's
      * @return {@code true} if every named peer is connected, {@code false} if the network refused a connect
@@ -119,7 +117,7 @@ public final class MeshCheck<A> {
     }
 
     /**
-     * Tells whether a named peer cannot be reached: its connection failed or was closed, or the network refused its connect.
+     * Checks whether a named peer cannot be reached: its connection failed or was closed, or the network refused its connect.
      *
      * @param peer the peer's address
      * @return {@code true} if the peer is named and the network cannot reach it, {@code false} otherwise
@@ -148,7 +146,7 @@ public final class MeshCheck<A> {
     }
 
     /**
-     * Tells whether every pair of members reach each other: every member's report holds every other member.
+     * Checks whether every pair of members reach each other: every member's report holds every other member.
      *
      * @param members the members' addresses, without the host's
      * @return {@code true} if every pair reach each other, {@code false} otherwise
@@ -168,7 +166,7 @@ public final class MeshCheck<A> {
     }
 
     /**
-     * Disconnects every peer this member connects, for example when it leaves the room before the start.
+     * Disconnects every peer this member connects.
      */
     public void disconnectPeers() {
         for (A peer : this.peers) {

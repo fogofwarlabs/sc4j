@@ -17,11 +17,11 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Finds the cursor context of a game screen's pointer, the engine default {@link CursorResolver}: the scroll direction of the camera driver's edge
- * (not during a selection drag); over the HUD's minimap, the target cursor while an action waits, else the normal one; over the other HUD widgets the
- * normal one; while a building waits for its site, whether the game's placement rules take the pointed site; while another action waits, the target
- * cursor; else the hovered unit the local player sees, as friend (the player or an ally by the game's relations), enemy or neutral (a neutral
- * controller), or the normal cursor. A screen without pointer position or without local player (a replay) hovers nothing.
+ * Finds the cursor context of a game screen's pointer, the engine default {@link CursorResolver}.
+ * <p>
+ * The checks run in this order: the edge scroll direction outside a selection drag, the minimap (target cursor while an action waits), the
+ * other HUD widgets, the building placement, a pending action, and the hovered unit as friend, enemy or neutral. Without pointer position or
+ * local player the cursor is normal.
  */
 public final class StandardCursorResolver implements CursorResolver {
     private final @NotNull GameView view;
@@ -37,12 +37,12 @@ public final class StandardCursorResolver implements CursorResolver {
      * Creates a {@link StandardCursorResolver} instance.
      *
      * @param view         the game view
-     * @param pointer      the screen's pointer, whose position the cursor context follows
+     * @param pointer      the screen's pointer
      * @param cameraDriver the camera driver, whose scroll edge gives the scroll cursors
      * @param selection    the selection, whose drag hides the scroll cursors and whose picker finds the unit under the pointer
      * @param hud          the HUD layer
      * @param placement    the placement layer
-     * @param issuer       the issuer, whose pending action asks for the target cursor
+     * @param issuer       the issuer, whose pending action shows the target cursor
      */
     public StandardCursorResolver(@NotNull GameView view, @NotNull ScreenPointer pointer, @NotNull CameraDriver cameraDriver,
                                   @NotNull ScreenSelection selection, @NotNull HudLayer hud, @NotNull PlacementLayer placement,
@@ -105,7 +105,7 @@ public final class StandardCursorResolver implements CursorResolver {
     }
 
     /**
-     * Checks whether a position of the screen is over the HUD: whether a HUD widget takes it, a {@link HudArea} by its hit shape.
+     * Checks whether a position of the screen is over a HUD widget, a {@link HudArea} by its hit shape.
      *
      * @param x the logical column
      * @param y the logical row

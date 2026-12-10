@@ -348,8 +348,8 @@ public final class ScriptInspector {
     }
 
     /**
-     * Enables the {@code Runtime} events of a session and sends it the execution contexts of the attached target, together, so that no other
-     * target comes between them.
+     * Enables the {@code Runtime} events of a session and sends it the execution contexts of the attached target as one step under the lock of
+     * the inspector.
      *
      * @param session the session
      */
@@ -366,8 +366,8 @@ public final class ScriptInspector {
     }
 
     /**
-     * Enables the {@code Debugger} events of a session and sends it the scripts of the attached target, together, so that no other target
-     * comes between them; the debugger of the target pauses from then on.
+     * Enables the {@code Debugger} events of a session and sends it the scripts of the attached target as one step under the lock of the
+     * inspector; the debugger of the target pauses from then on.
      *
      * @param session the session
      */

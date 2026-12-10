@@ -19,14 +19,13 @@ import java.io.IOException;
 import java.util.List;
 
 /**
- * Reads the fields of one condition or action object of a map's triggers in the engine map format: the object handed to a
- * {@link JsonConditionReader} or {@link JsonActionReader}. Besides the raw object ({@link #getObject()}) it reads the operand forms the
- * engine conditions and actions share, so a game's own reader reads them the same way:
+ * Reads the fields of one condition or action object of the engine map format, passed to a {@link JsonConditionReader} or
+ * {@link JsonActionReader}. Besides the raw object ({@link #getObject()}) it reads the shared operand forms:
  * <ul>
  *     <li>players: {@code "current"} (the default) or a slot index ({@link #getPlayer});</li>
  *     <li>content types by content id, such as {@code "my-mod:footman"} or {@code "sc4j:structure"} ({@link #findType});</li>
  *     <li>regions by the name of a location of the map ({@link #findRegion});</li>
- *     <li>comparisons by name, {@code "at-least"} (the default), {@code "at-most"} or {@code "exactly"} ({@link #getComparison});</li>
+ *     <li>comparisons {@code "at-least"} (the default), {@code "at-most"} or {@code "exactly"} ({@link #getComparison});</li>
  *     <li>the unit filter of the unit conditions and actions: {@code player}, {@code unitType}, {@code unitTag}, {@code location}
  *     ({@link #getUnitFilter}).</li>
  * </ul>
@@ -43,7 +42,7 @@ public final class JsonTriggerFields {
     private final @NotNull List<@NotNull RectangleRegion> locations;
 
     /**
-     * Creates a {@link JsonTriggerFields} instance over one condition or action object; the map loader creates one per object.
+     * Creates a {@link JsonTriggerFields} instance over one condition or action object.
      *
      * @param object    the condition or action object
      * @param types     resolves the content ids the object names
@@ -56,7 +55,7 @@ public final class JsonTriggerFields {
     }
 
     /**
-     * @return the condition or action object, for the fields of a game's own condition or action
+     * @return the condition or action object
      */
     public @NotNull JsonObjectReader getObject() {
         return this.object;

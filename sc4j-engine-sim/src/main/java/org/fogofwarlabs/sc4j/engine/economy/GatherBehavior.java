@@ -12,21 +12,22 @@ import org.fogofwarlabs.sc4j.engine.path.PathfindingSystem;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Gathers resources from the target container of the current order with a harvest system that carries out the gathering trips
- * ({@link HarvestSystem#requireTrips()}): the engine default behavior of a worker's gather order. A mod registers it for its gather order type with
- * the return order and the range a worker looks for another container in.
+ * Gathers resources from the target container of the current order: the default behavior of a worker's gather order. The harvest system must
+ * carry out the gathering trips ({@link HarvestSystem#requireTrips()}).
  * {@snippet :
  * HarvestSystem harvest = game.getSystem(HarvestSystem.KEY);
  * behaviors.register(gather, new GatherBehavior(harvest, returnResources, 320));
  * behaviors.register(returnResources, new ReturnResourcesBehavior(harvest, gather));
  *}
  * <p>
- * When the order starts, its target unit becomes the worker's container ({@link HarvestTrips#setGatherTarget}). Each update: a worker
- * that carries resources gets the return order; a worker whose container is gone or empty takes the nearest container of the same kind within
- * the search range of the order's target point, or ends the order without one; a worker out of reach walks to its container
- * ({@link MovementSystem#setDestination}) and ends the order when the container's position cannot be reached ({@link PathfindingSystem#isReachable})
- * or it stands still out of reach; a worker in reach stops and gathers ({@link HarvestTrips#gather}), and gets the return order once its trip is
- * complete.
+ * When the order starts, its target unit becomes the worker's container ({@link HarvestTrips#setGatherTarget}). Each update:
+ * <ul>
+ *     <li>a worker that carries resources gets the return order;</li>
+ *     <li>a worker without container takes the nearest container within the search range of the order's target point, or ends the order;</li>
+ *     <li>a worker out of reach walks to its container ({@link MovementSystem#setDestination}), and ends the order if the container is
+ *     unreachable ({@link PathfindingSystem#isReachable}) or it stopped out of reach;</li>
+ *     <li>a worker in reach stops and gathers ({@link HarvestTrips#gather}), and gets the return order once its trip is complete.</li>
+ * </ul>
  * <p>
  * Determinism contract: the behavior draws no random value and allocates nothing.
  */
@@ -40,7 +41,7 @@ public final class GatherBehavior implements OrderBehavior<OrderContext> {
     /**
      * Creates a {@link GatherBehavior} instance.
      *
-     * @param harvest     the harvest system of the game, which carries out the gathering trips
+     * @param harvest     the harvest system of the game
      * @param returnOrder the order type a worker gets to bring what it gathered to a drop-off
      * @param searchRange the distance in world units from the order's target point within which a worker looks for another container
      * @throws IllegalStateException if the harvest system carries out no gathering trips
@@ -55,6 +56,9 @@ public final class GatherBehavior implements OrderBehavior<OrderContext> {
 
     /**
      * Starts the order of a unit when it becomes the unit's current order.
+     * <p>
+     * {@link org.fogofwarlabs.sc4j.engine.order.StandardOrderSystem} calls it right after {@link OrderSystem#issue} or
+     * {@link OrderSystem#finishOrder} made the order current, with the order's target on the unit.
      * <p>
      * The order's target unit becomes the worker's container and its gathering trip restarts.
      *

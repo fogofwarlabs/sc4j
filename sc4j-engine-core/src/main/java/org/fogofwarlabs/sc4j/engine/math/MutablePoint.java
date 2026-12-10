@@ -1,8 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.math;
 
 /**
- * Holds a position that a query writes into, so that a query returning a position allocates nothing: the caller keeps
- * one instance and passes it to every call.
+ * Holds a position that a query writes into. The caller keeps one instance and passes it to every call, so the query allocates nothing.
  */
 public final class MutablePoint {
     private int x;

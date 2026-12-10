@@ -27,8 +27,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Tests the cursor choice without window: the controller that shows a picture only when it changes, and the cursor contexts of the offscreen
- * game screen of the skirmish map (edges, HUD, waiting action, hovered unit).
+ * Tests that the cursor controller shows a picture only when it changes and that a game screen finds the cursor context of the pointer.
  */
 final class CursorControllerTest {
     private static final int WIDTH = 800;

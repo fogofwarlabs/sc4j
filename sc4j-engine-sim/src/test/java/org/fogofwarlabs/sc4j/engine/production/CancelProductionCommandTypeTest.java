@@ -26,19 +26,21 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 
 /**
- * Tests the engine cancel command: its payload reads back into an equal command, it cancels a queue slot of the issuing player's producer only
- * with the mod's refund, and it cancels the construction of a building under construction with the mod's construction refund.
+ * Tests the engine cancel command: its payload round trip and the cancel of a queue slot or a construction of the issuing player's unit.
  */
 final class CancelProductionCommandTypeTest {
     private static final int CANCEL_ID = 3;
+
     private static final int SOLDIER_COST = 50;
     private static final int TOWER_COST = 80;
     private static final int TOWER_TIME = 30;
     private static final int GOLD = 1000;
+    private static final int FULL_REFUND_PERCENT = 100;
+
     private static final int SITE_X = 200;
     private static final int SITE_Y = 200;
+
     private static final int UNIT_LIMIT = 8;
-    private static final int FULL_REFUND_PERCENT = 100;
 
     private final @NotNull ResourceKind gold;
     private final @NotNull MotionProfile walker;

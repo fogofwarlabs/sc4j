@@ -4,7 +4,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
- * Tests the documented state hash function; its values are an engine contract, so the expected value is fixed here.
+ * Tests the state hash function against fixed values.
  */
 final class StateHashTest {
     @Test

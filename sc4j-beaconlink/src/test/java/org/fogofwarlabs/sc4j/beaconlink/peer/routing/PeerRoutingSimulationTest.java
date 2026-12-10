@@ -28,10 +28,12 @@ import java.util.*;
  */
 final class PeerRoutingSimulationTest {
     private static final @NotNull Logger LOGGER = Logger.of(PeerRoutingSimulationTest.class);
+
     private static final long RANDOM_SEED = 20261109L;
     private static final int REGIONS = 8;
     private static final double LOSS_RATE = 0.01;
     private static final int PROOF_DIFFICULTY = 8;
+
     private static final int SEED_COUNT = 3;
     private static final int PEER_COUNT = 1000;
     private static final int CHURN_PERCENT = 20;
@@ -39,12 +41,14 @@ final class PeerRoutingSimulationTest {
     private static final long JOIN_INTERVAL_MILLIS = 100L;
     private static final long SETTLE_MILLIS = 60_000L;
     private static final long CHURN_SETTLE_MILLIS = 30_000L;
+
     private static final int LOOKUP_COUNT = 300;
     private static final int LOOKUPS_PER_BATCH = 10;
     private static final long BATCH_MILLIS = 2_000L;
     private static final long LOOKUP_END_MILLIS = 35_000L;
     private static final double REQUIRED_SUCCESS = 0.99;
     private static final long NANOS_PER_MILLI = 1_000_000L;
+
     private static final int HONEST_COUNT = 300;
     private static final int SYBIL_COUNT = 200;
     private static final int SYBIL_FIRST_OCTET = 66;
@@ -54,6 +58,7 @@ final class PeerRoutingSimulationTest {
     private static final int VICTIM_LOOKUP_COUNT = 100;
     private static final int LOOKUPS_PER_ATTACK = 5;
     private static final long STEP_MILLIS = 500L;
+
     /**
      * The NATs of the peers, in turn: half public hosts, one in ten behind a full-cone NAT (full peers too), the rest behind NATs that drop
      * strangers (leaves).
@@ -115,6 +120,7 @@ final class PeerRoutingSimulationTest {
 
         return text.toString();
     }
+
 
     private final @NotNull PeerConfiguration configuration;
 
@@ -198,6 +204,7 @@ final class PeerRoutingSimulationTest {
                 SimulatedPeer entry = byKey.get(contact.getKey());
 
                 tableEntries++;
+
                 Assertions.assertNotNull(entry);
                 Assertions.assertTrue(entry.getPeer().getReachability().isFullPeer(), "a routing table holds a leaf");
             }

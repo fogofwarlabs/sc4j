@@ -13,9 +13,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Holds the ordered phases of one game's ticks. The order and the number of phases are fixed when the game is created; the phases of each tick kind
- * (advancing, paused, setup) and their schedules are resolved into their own arrays then, so a tick runs a plain array and skips a phase whose period
- * is not due ({@link PhaseSchedule#isDue}).
+ * Holds the ordered phases of one game's ticks, fixed when the game is created. The phases of each tick kind (advancing, paused, setup) and their
+ * schedules are resolved into arrays then; a tick skips a phase whose period is not due ({@link PhaseSchedule#isDue}).
  */
 public final class TickPhaseList {
     /**

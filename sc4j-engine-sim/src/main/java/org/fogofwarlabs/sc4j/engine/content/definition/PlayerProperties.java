@@ -5,9 +5,8 @@ import org.fogofwarlabs.sc4j.engine.content.property.IntProperty;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Declares the engine per-player properties: what each player has of the unit types, the upgrade types and the tech types. Every content
- * registers them for their kinds; requirements and modifiers read them, and the mod's systems, map settings, triggers and saved games write
- * them. A new game starts every player at the default of each property, and the maximum upgrade level at the
+ * Declares the engine per-player properties of the unit types, the upgrade types and the tech types, which every content registers for
+ * their kinds. A game starts every player at the default of each property, and the maximum upgrade level at the
  * {@link UpgradeProperties#MAXIMUM_LEVEL} of the upgrade type.
  */
 public final class PlayerProperties {

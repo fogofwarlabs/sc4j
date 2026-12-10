@@ -60,19 +60,18 @@ import java.util.*;
  */
 public final class GameDefinition {
     /**
-     * Builds the {@link GameDefinition} of a mod during its registration. Without registrations, a definition has {@link TickRate#DEFAULT},
-     * the engine default generator ({@link PcgRandom}), the engine entity kinds {@link Unit#KIND} and {@link Projectile#KIND} with their own
-     * factories, {@link StandardSlotPolicy#REUSE_RECENT}, no column, shared pools without scratch slot, every pool capacity {@code 0}, no maps
-     * (a game has no map), the engine default map populator ({@link StandardMapPopulator}) and unit bounds ({@link TableUnitBounds}), unit counts
-     * kept by the unit lifecycle, no system, hook, phase or initializer and an empty content.
+     * Builds {@link GameDefinition} instances during the registration of a mod. Without registrations, a definition has
+     * {@link TickRate#DEFAULT}, the {@link PcgRandom} generator, the entity kinds {@link Unit#KIND} and {@link Projectile#KIND} with their own
+     * factories, {@link StandardSlotPolicy#REUSE_RECENT}, no column, shared pools without scratch slot, every pool capacity {@code 0}, no maps,
+     * the {@link StandardMapPopulator}, the {@link TableUnitBounds}, unit counts kept by the unit lifecycle, no system, hook, phase or initializer
+     * and an empty content.
      * <p>
-     * {@link #build()} closes the builder and builds the content ({@link ContentRegistry#build()}): later registrations fail, and later calls
-     * of {@link #build()} return the same definition. It also registers, after the mod's systems, the default of every engine system the mod
-     * left out, so that every other system finds it: in this order, the {@link DeclarativeRequirementSystem} without declared requirements
-     * (only the actions' own conditions), {@link UnlimitedEconomy}, {@link ScanningSpatialIndex}, {@link OmniscientVisibility},
-     * {@link StraightLinePathfinding}, {@link NoCollision}, {@link NoOrders}, {@link InstantHitProjectiles}, {@link NoProduction},
-     * {@link NoResearch}, {@link NoConstruction} and {@link NoRallyPoints}. A tick phase may name these keys whether the mod registers them or
-     * not.
+     * {@link #build()} closes the builder and builds the content ({@link ContentRegistry#build()}); later registrations fail and later builds
+     * return the same definition. It registers, after the mod's systems, the default of every engine system the mod left out, in this order:
+     * {@link DeclarativeRequirementSystem} without declared requirements, {@link UnlimitedEconomy}, {@link ScanningSpatialIndex},
+     * {@link OmniscientVisibility}, {@link StraightLinePathfinding}, {@link NoCollision}, {@link NoOrders}, {@link InstantHitProjectiles},
+     * {@link NoProduction}, {@link NoResearch}, {@link NoConstruction} and {@link NoRallyPoints}. A tick phase may name these keys whether the
+     * mod registers them or not.
      */
     public static final class Builder {
         private @NotNull TickRate tickRate;
@@ -174,9 +173,8 @@ public final class GameDefinition {
         }
 
         /**
-         * Sets the maps the games are played on: every game resolves the map of its setup once, before its systems ({@link MapSource#require}),
-         * and reads it through {@link Game#getMap()}. A game whose map is built from its own systems sets no maps and attaches its map while it is
-         * created ({@link Game#attachMap}).
+         * Sets the maps the games are played on. Every game resolves the map of its setup once, before its systems ({@link MapSource#require}).
+         * A game that builds its own map sets no maps and attaches it while it is created ({@link Game#attachMap}).
          *
          * @param maps the source of the maps, such as a {@link org.fogofwarlabs.sc4j.engine.map.MapCatalog}
          * @return this instance for chaining
@@ -220,9 +218,8 @@ public final class GameDefinition {
         /**
          * Sets whether the unit lifecycle of every game keeps the unit counts of the players in the player table of the unit types
          * ({@link org.fogofwarlabs.sc4j.engine.content.definition.PlayerProperties#UNIT_COUNT},
-         * {@link org.fogofwarlabs.sc4j.engine.content.definition.PlayerProperties#COMPLETED_UNIT_COUNT}). A game that keeps the counts under its
-         * own rules turns it off and writes the two columns itself; every reader of the counts (requirements, player actions, triggers) then reads
-         * the game's counts.
+         * {@link org.fogofwarlabs.sc4j.engine.content.definition.PlayerProperties#COMPLETED_UNIT_COUNT}). A game that turns it off writes the two
+         * columns itself.
          *
          * @param countingUnits {@code true} to let the unit lifecycle keep the counts, the default; {@code false} to keep them in the game
          * @return this instance for chaining
@@ -265,9 +262,8 @@ public final class GameDefinition {
         }
 
         /**
-         * Registers an entity kind: every game creates a pool of it, with the kind's own factory, {@link StandardSlotPolicy#REUSE_RECENT}, the
-         * kind's pool capacity and no column until they are set, shared with every machine unless another scope is set
-         * ({@link #setPoolScope}), and without scratch slot unless one is set.
+         * Registers an entity kind: every game creates a pool of it with the kind's own factory, {@link StandardSlotPolicy#REUSE_RECENT}, the
+         * kind's pool capacity, no column, the {@link PoolScope#SHARED} scope and no scratch slot until those are set.
          *
          * @param kind the entity kind
          * @return this instance for chaining
@@ -346,21 +342,16 @@ public final class GameDefinition {
         }
 
         /**
-         * Sets the scope of the pool of an entity kind ({@link PoolScope}), for tick code that reads or writes state of the machine it runs on:
-         * which machines the pool is the same on, and so which state hashes and which part of the state snapshot hold it
-         * ({@link GameDefinition#getPoolScope}). A game whose ticks never depend on the machine they run on needs no other scope than
-         * {@link PoolScope#SHARED}.
+         * Sets the scope of the pool of an entity kind ({@link PoolScope}): which state hashes and which part of the state snapshot hold it
+         * ({@link GameDefinition#getPoolScope}).
          * <p>
-         * A {@link PoolScope#MACHINE} pool stays out of the shared state hash ({@link Game#computeSharedStateHash()}), which network sessions
-         * exchange and replays record, and in the full state hash and the snapshot. A {@link PoolScope#LOCAL} pool stays out of both state hashes
-         * and the snapshot: a restore leaves it as it is, and machines whose local pools differ stay in sync. A shared column of a pool must
-         * not refer to the entities of a pool of a narrower scope: a shared column of a shared pool to those of a machine or a local pool, a
-         * shared column of a machine pool to those of a local pool; {@link Game#create} rejects a definition in which one does. A local column
-         * of a pool may ({@link ColumnKey#withScope}).
+         * A {@link PoolScope#MACHINE} pool is left out of the shared state hash ({@link Game#computeSharedStateHash()}) and kept in the full state
+         * hash and the snapshot. A {@link PoolScope#LOCAL} pool is left out of both state hashes and the snapshot; a restore leaves it as it is.
+         * A shared column must not refer to a pool of a narrower scope; {@link Game#create} rejects such a definition. A local column may
+         * ({@link ColumnKey#withScope}).
          * <p>
-         * A local entity may refer to a shared one, but a restore brings the shared pools back with their generations: once the ticks run
-         * again, such a reference may name another entity that the new run put in the same slot. The system that owns the local entities
-         * clears or rebuilds them after every restore of a snapshot ({@link org.fogofwarlabs.sc4j.engine.state.snapshot.LocalStateRebuilder}).
+         * After a restore, a local reference to a shared entity may name another entity in the same slot. The system that owns the local
+         * entities clears or rebuilds them ({@link org.fogofwarlabs.sc4j.engine.state.snapshot.LocalStateRebuilder}).
          *
          * @param kind  the registered entity kind
          * @param scope the scope of the pool
@@ -377,11 +368,10 @@ public final class GameDefinition {
 
         /**
          * Sets the scope of the state hash part of a registered system ({@link SystemScope},
-         * {@link org.fogofwarlabs.sc4j.engine.state.StateHashContributor}), for tick code that writes state of the machine it runs on: a
-         * {@link SystemScope#MACHINE} part stays out of the shared state hash ({@link Game#computeSharedStateHash()}), which network sessions
-         * exchange and replays record, so machines whose parts differ stay in sync, and in the full state hash ({@link Game#computeStateHash()})
-         * and the state snapshot. The scope stays when the system's factory is replaced. {@link Game#create} rejects a machine scope of a
-         * system that contributes no state hash part.
+         * {@link org.fogofwarlabs.sc4j.engine.state.StateHashContributor}). A {@link SystemScope#MACHINE} part is left out of the shared state
+         * hash ({@link Game#computeSharedStateHash()}) and kept in the full state hash ({@link Game#computeStateHash()}) and the state snapshot.
+         * The scope stays when the system's factory is replaced. {@link Game#create} rejects a machine scope of a system that contributes no
+         * state hash part.
          *
          * @param key   the key of the registered system
          * @param scope the scope of the system's state hash part
@@ -406,10 +396,10 @@ public final class GameDefinition {
         }
 
         /**
-         * Sets whether the pool of an entity kind has a scratch slot ({@link EntityPool#acquireScratch()}): a stand-in entity whose columns a
-         * game fills to ask a type or placement question about an entity that does not exist yet, which the pool never allocates, lists,
-         * references or counts and the state hash and the state snapshot leave out. A pool with a scratch slot is one-based; {@link Game#create}
-         * rejects a definition whose pool layout makes such a pool zero-based ({@link PoolLayout#getIndexBase()}).
+         * Sets whether the pool of an entity kind has a scratch slot ({@link EntityPool#acquireScratch()}): a stand-in entity for type or
+         * placement questions about an entity that does not exist yet, which the pool never allocates, lists, references or counts and which the
+         * state hash and the state snapshot leave out. A pool with a scratch slot is one-based; {@link Game#create} rejects a pool layout that
+         * makes it zero-based ({@link PoolLayout#getIndexBase()}).
          *
          * @param kind        the registered entity kind
          * @param scratchSlot {@code true} if the pool has a scratch slot, {@code false} otherwise
@@ -425,8 +415,8 @@ public final class GameDefinition {
         }
 
         /**
-         * Adds a column of the mod to the pool of an entity kind, for state no system declares (such as the points of a damage layer); the
-         * pool creates these columns in the order they are added, before the columns the systems declare.
+         * Adds a column of the mod to the pool of an entity kind, for state no system declares. The pool creates these columns in the order they
+         * are added, before the columns the systems declare.
          *
          * @param kind the registered entity kind
          * @param key  the column key
@@ -453,9 +443,8 @@ public final class GameDefinition {
         /**
          * Registers the factory of a system: appends the key, or replaces the factory of a registered key at its position.
          * <p>
-         * A system that holds resources outside the game, such as a script machine, implements {@link AutoCloseable}: when the creation of a game
-         * fails once its systems' attach began, {@link Game#create} closes every system whose attach was called, in reverse attach order. A created
-         * game closes none of its systems; its owner releases what they hold.
+         * A system that holds resources outside the game implements {@link AutoCloseable}; {@link Game#create} closes it only if the creation
+         * fails after the attach began. A created game closes none of its systems.
          *
          * @param <S>     the system type
          * @param key     the key
@@ -471,8 +460,8 @@ public final class GameDefinition {
         }
 
         /**
-         * Registers the factory of one hook: appends it after the hooks already registered. The game creates the hooks
-         * after its systems and attaches the hooks that are systems after the systems, in registration order.
+         * Registers the factory of one hook after the hooks already registered. The game creates the hooks after its systems and attaches the
+         * hooks that are systems after the systems, in registration order.
          *
          * @param <H>     the hook interface
          * @param point   the hook point
@@ -519,8 +508,7 @@ public final class GameDefinition {
         }
 
         /**
-         * Appends a registered system that is also a tick phase to the tick phases. The system interfaces do not force a phase, so the game checks
-         * when it is created that the system of the key is a {@link TickPhase}; a game that runs a system inside its own sequence does not list it.
+         * Appends a registered system that is also a {@link TickPhase} to the tick phases; the game checks the type when it is created.
          *
          * @param <S> the system type
          * @param key the key of the system
@@ -552,9 +540,9 @@ public final class GameDefinition {
         }
 
         /**
-         * Adds a terrain layer of the mod's own, such as creep or the amount left in a resource field: every game with a map has the layer in its
-         * terrain ({@link org.fogofwarlabs.sc4j.engine.terrain.GameTerrain}), with the map's values when the map's terrain has the layer and
-         * {@code 0} in every cell otherwise. Adding a layer again has no effect.
+         * Adds a terrain layer of the mod's own, such as creep: every game with a map has the layer in its terrain
+         * ({@link org.fogofwarlabs.sc4j.engine.terrain.GameTerrain}), with the map's values if the map's terrain has the layer and {@code 0}
+         * otherwise. Adding a layer again has no effect.
          *
          * @param key the layer key
          * @return this instance for chaining
@@ -571,11 +559,10 @@ public final class GameDefinition {
         }
 
         /**
-         * Puts a terrain layer of every game into storage the game supplies, such as game memory its own code writes as well
-         * ({@link TerrainStorage}): the game's layer reads and writes its cells through the storage the factory creates for the game, so it never
-         * goes stale. The layer is one of the map's terrain, such as the elevations ({@link TerrainLayerKey#ELEVATION}) or the passability of a
-         * movement layer ({@link TerrainLayerKey#ofPassability}), or one of the mod's own, which this adds ({@link #addTerrainLayer}). Setting
-         * the storage of a layer again replaces its factory.
+         * Puts a terrain layer of every game into storage the game supplies ({@link TerrainStorage}): the game's layer reads and writes its cells
+         * through the storage the factory creates for the game. The layer is one of the map's terrain, such as {@link TerrainLayerKey#ELEVATION}
+         * or a passability layer ({@link TerrainLayerKey#ofPassability}), or one of the mod's own, which this adds ({@link #addTerrainLayer}).
+         * Setting the storage of a layer again replaces its factory.
          *
          * @param key     the layer key
          * @param factory creates the storage of the layer for each game
@@ -848,8 +835,7 @@ public final class GameDefinition {
     }
 
     /**
-     * Returns the columns the mod added to the pool of an entity kind ({@link Builder#addColumn}); the systems declare theirs when a game is
-     * created.
+     * Returns the columns the mod added to the pool of an entity kind ({@link Builder#addColumn}), without the columns the systems declare.
      *
      * @param kind the registered entity kind
      * @return the column keys in the order they were added
@@ -860,8 +846,7 @@ public final class GameDefinition {
     }
 
     /**
-     * Returns the scope of the pool of an entity kind ({@link Builder#setPoolScope}): which machines it is the same on, and so which state hashes
-     * and which part of the state snapshot hold it.
+     * Returns the scope of the pool of an entity kind ({@link Builder#setPoolScope}).
      *
      * @param kind the registered entity kind
      * @return the scope of the pool, {@link PoolScope#SHARED} unless another is set
@@ -872,8 +857,7 @@ public final class GameDefinition {
     }
 
     /**
-     * Returns the scope of the state hash part of a registered system ({@link Builder#setSystemScope}): which machines it is the same on, and so
-     * which state hashes hold it.
+     * Returns the scope of the state hash part of a registered system ({@link Builder#setSystemScope}).
      *
      * @param key the key of the registered system
      * @return the scope of the system's state hash part, {@link SystemScope#SHARED} unless another is set

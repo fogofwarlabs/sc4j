@@ -17,20 +17,17 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Selects units with the pointer in the world view, the engine default of RTS selection, by a game's {@link SelectionRules} through a
- * {@link SelectionFilter} (by default {@link StandardSelectionRules}):
+ * Engine default {@link SelectionDrag}: selects units with the pointer in the world view by a game's {@link SelectionRules} through a
+ * {@link SelectionFilter}, by default with the {@link StandardSelectionRules}:
  * <ul>
- * <li>a left press and release without dragging selects the unit the player sees there alone if the rules list it; with Shift held it removes
- * a selected unit, or adds one when the filter merges it into the selection;</li>
- * <li>a double press selects the clicked unit first, then the shown units of its kind ({@link SelectionFilter#filterType});</li>
+ * <li>a left click selects the listed unit the player sees there alone; with Shift held it removes a selected unit or merges it into the
+ * selection;</li>
+ * <li>a double press selects the clicked unit, then the shown units of its kind ({@link SelectionFilter#filterType});</li>
  * <li>a left drag beyond {@link #DRAG_DISTANCE} pixels draws a box; on release the filter chooses from the units that overlap it
- * ({@link SelectionFilter#filterBox}: the units that join a multiple selection, else one other unit alone), Shift held merges them into the
- * selection; a box without such units keeps the selection.</li>
+ * ({@link SelectionFilter#filterBox}) and Shift held merges them into the selection; a box without such units keeps the selection.</li>
  * </ul>
- * Each unit stands for its main unit. A left press begins the box's drag in the client's {@link PointerCapture}, which hands it the pointer
- * moves and the release wherever the pointer is; cancelling the capture ({@link #cancel}) drops the box without selecting. The box is the engine
- * default {@link SelectionDrag}, in framebuffer pixels while it is drawn ({@link #isDragging}, {@link #getLeft} and the other edges). A unit
- * overlaps the box when the box of its footprint outline on the screen does, so the box selects what it shows in every projection.
+ * Each unit stands for its main unit. A left press begins the box's drag in the {@link PointerCapture}; cancelling the capture drops the box
+ * without selecting. The box edges are framebuffer pixels. A unit overlaps the box when the screen box of its footprint outline does.
  */
 public final class SelectionBox implements SelectionDrag {
     /**
@@ -193,8 +190,8 @@ public final class SelectionBox implements SelectionDrag {
 
 
     /**
-     * Handles an input event: a left press in the world view begins the box's drag in the pointer capture, which takes the pointer moves and
-     * the release from then on; a double press selects the clicked unit's kind at once.
+     * Handles an input event: a left press in the world view begins the box's drag in the pointer capture; a double press selects the clicked
+     * unit's kind at once.
      *
      * @param event the event
      * @return {@code true} if the event pressed the selection, {@code false} otherwise
@@ -297,7 +294,7 @@ public final class SelectionBox implements SelectionDrag {
     }
 
     /**
-     * Returns the filter of the selection's current capacity, created again when the game changed the capacity.
+     * Returns the filter of the selection's current capacity, created again after the capacity changed.
      */
     private @NotNull SelectionFilter<Unit> findFilter() {
         if (this.filter.getCapacity() != this.selection.getCapacity()) {
@@ -318,8 +315,8 @@ public final class SelectionBox implements SelectionDrag {
     }
 
     /**
-     * Collects into {@link #found} the units shown in a framebuffer rectangle, in the view's search order: the units of the world box around
-     * the rectangle's four corners are the candidates; a candidate stays if the screen box of its footprint outline overlaps the rectangle.
+     * Collects into {@code found} the units shown in a framebuffer rectangle, in the view's search order: the units of the world box around the
+     * rectangle's four corners whose screen box of the footprint outline overlaps the rectangle.
      */
     private void findShownUnits(float left, float top, float right, float bottom) {
         int topLeftX = this.picker.toWorldX(left, top);

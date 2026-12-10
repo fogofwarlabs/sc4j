@@ -42,10 +42,9 @@ import java.util.concurrent.atomic.AtomicInteger;
  * reads with {@link ScriptCall#getPlainValue} and the plain values of the debugger are such values; a script value that is none, such as a
  * function or an object with a getter, is refused with a {@code TypeError}.
  * <p>
- * Thread: every call runs on the machine's own thread, whose stack holds the native stack of the Wasm code, so that a deep recursion always
- * ends with the script's own {@code RangeError} and never on the native stack limit; on Windows the thread commits its stack at its start.
- * The caller waits for the call. A host function runs on the machine's thread and may call the machine again; nothing else may call the
- * machine while a call runs.
+ * Thread: every call runs on the machine's own thread, whose stack holds the native stack of the Wasm code; a deep recursion ends with the
+ * script's own {@code RangeError}, never on the native stack limit. The caller waits for the call. A host function runs on the machine's
+ * thread and may call the machine again; nothing else may call the machine while a call runs.
  * <p>
  * Cost: a machine holds a thread with a stack of 304 MiB, which Windows commits at the start of the thread, and two stores (the current one
  * and a spare one for restores), each with a linear memory of at least the size of a new machine and growing with the script heap. A machine
@@ -64,9 +63,9 @@ import java.util.concurrent.atomic.AtomicInteger;
  * <p>
  * State: the machine is a part of a game's state snapshot ({@link SnapshotContributor}) and state hash ({@link StateHashContributor}), which
  * is how a game rolls it back; a machine kept outside a game captures and restores its state in memory with a {@link ScriptSnapshot}. A
- * restore of a state with the same memory size copies the memory in place, one with a smaller size goes into the spare store, because a Wasm
- * memory never shrinks. Snapshots, the recovery point and the hash cover the memory above the stack of the Wasm code (the stack holds nothing
- * between calls), the state of the machine's own random generator and the slots of its handle pools.
+ * restore of a state whose memory is not smaller than the current one copies the memory in place, one with a smaller memory goes into the
+ * spare store. Snapshots, the recovery point and the hash cover the memory above the stack of the Wasm code (the stack holds nothing between
+ * calls), the state of the machine's own random generator and the slots of its handle pools.
  */
 public final class ScriptMachine implements SnapshotContributor, StateHashContributor, AutoCloseable {
     /**
@@ -263,10 +262,6 @@ public final class ScriptMachine implements SnapshotContributor, StateHashContri
     private final @NotNull List<@NotNull String> functionNames;
     private final @NotNull List<@NotNull ScriptHandles<?>> handlePools;
 
-    private @NotNull MachineInstance current;
-    private @Nullable MachineInstance spare;
-    private final long initialMemorySize;
-
     private final @NotNull DeterministicRandom random;
     private final boolean ownRandom;
 
@@ -278,13 +273,19 @@ public final class ScriptMachine implements SnapshotContributor, StateHashContri
 
     private int depth;
     private int hostCallDepth;
+
     private long uncatchableError;
     private long polledSteps;
     private @Nullable String budgetMessage;
     private boolean trapped;
     private @Nullable Throwable hostFailure;
+
     private boolean usable;
     private boolean closed;
+
+    private @NotNull MachineInstance current;
+    private @Nullable MachineInstance spare;
+    private final long initialMemorySize;
 
     ScriptMachine(@NotNull ScriptRuntime runtime, @NotNull ScriptMachineSettings settings) {
         this.runtime  = runtime;
@@ -314,15 +315,17 @@ public final class ScriptMachine implements SnapshotContributor, StateHashContri
         this.recoveryPoint       = new ScriptSnapshot();
         this.recoveryPointMarked = false;
 
-        this.depth            = 0;
-        this.hostCallDepth    = 0;
+        this.depth         = 0;
+        this.hostCallDepth = 0;
+
         this.uncatchableError = ScriptValueUtils.UNDEFINED;
         this.polledSteps      = 0;
         this.budgetMessage    = null;
         this.trapped          = false;
         this.hostFailure      = null;
-        this.usable           = true;
-        this.closed           = false;
+
+        this.usable = true;
+        this.closed = false;
 
         try {
             this.execute(() -> {
@@ -659,7 +662,7 @@ public final class ScriptMachine implements SnapshotContributor, StateHashContri
      * a failed read it waits for a restored snapshot.
      *
      * @param reader the reader of the snapshot
-     * @throws IOException           if the snapshot ends early, is of the other QuickJS build, its memory or random state is invalid, or its host functions or handle pools do not fit
+     * @throws IOException           if the snapshot ends early, is of the other build, holds an invalid memory or random state, or its host functions or handle pools do not fit
      * @throws IllegalStateException if the machine is closed or runs a call
      */
     @Override

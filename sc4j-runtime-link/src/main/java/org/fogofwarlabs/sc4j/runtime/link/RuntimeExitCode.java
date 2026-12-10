@@ -3,8 +3,8 @@ package org.fogofwarlabs.sc4j.runtime.link;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Lists the exit codes of the runtime process: the runtime ends with one of them, the launcher reads them to tell the user why a run ended. A
- * tool that runs to its end gives the process its own status instead.
+ * Lists the exit codes of the runtime process, which the launcher reads when a run ends. A tool that runs to its end gives the process its
+ * own status instead.
  */
 public enum RuntimeExitCode {
     /**
@@ -29,7 +29,7 @@ public enum RuntimeExitCode {
      * Finds the exit code of a process exit status.
      *
      * @param status the process exit status
-     * @return the exit code, or {@code null} for a status the runtime does not use (the process ended outside the runtime's control)
+     * @return the exit code, or {@code null} for a status the runtime does not use
      */
     public static @Nullable RuntimeExitCode fromStatus(int status) {
         for (RuntimeExitCode exitCode : values()) {

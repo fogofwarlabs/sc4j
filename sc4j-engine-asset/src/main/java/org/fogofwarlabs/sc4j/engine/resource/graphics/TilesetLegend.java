@@ -9,7 +9,7 @@ import java.util.TreeMap;
 
 /**
  * Gives the pictures of each tile code of the engine map format in a tileset's {@link TileGraphics}: one or more tile indices per code, the
- * variants of that terrain. {@link #selectTile} picks the variant of a map tile from its position only, so every view of a map shows the
+ * variants of that terrain. {@link #selectTile} picks the variant of a map tile from its position only; every view of a map shows the
  * same pictures.
  */
 public final class TilesetLegend {
@@ -44,8 +44,8 @@ public final class TilesetLegend {
             int[] indices = entry.getValue();
 
             if (indices.length == 0 || Arrays.stream(indices).anyMatch(index -> index < 0)) {
-                throw Exceptions.newIllegalArgumentException("The tile code {0} needs tile indices of at least 0: {1}", entry.getKey(),
-                                                             Arrays.toString(indices));
+                throw Exceptions.newIllegalArgumentException("The tile code {0} needs tile indices of at least 0: {1}",
+                                                             entry.getKey(), Arrays.toString(indices));
             }
 
             variants[codes.length()] = indices.clone();

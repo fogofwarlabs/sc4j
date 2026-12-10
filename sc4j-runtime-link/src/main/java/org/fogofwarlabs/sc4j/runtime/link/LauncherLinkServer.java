@@ -38,7 +38,8 @@ public final class LauncherLinkServer implements Closeable {
     private static final @NotNull String CLIENT_THREAD_NAME = "sc4j-runtime-link-client";
 
     /**
-     * Opens a server on the socket of an address: the socket's folder is created and a file left at its path is replaced.
+     * Creates a {@link LauncherLinkServer} instance on the socket of an address. Creates the socket's folder and replaces a file left at its
+     * path.
      *
      * @param address the socket and the token clients must send
      * @param version the SC4J version clients must send
@@ -119,7 +120,7 @@ public final class LauncherLinkServer implements Closeable {
     }
 
     /**
-     * @return the socket and the token of the server, which the launcher passes to the runtimes it starts
+     * @return the socket and the token of the server
      */
     public @NotNull LauncherLinkAddress getAddress() {
         return this.address;
@@ -195,7 +196,7 @@ public final class LauncherLinkServer implements Closeable {
                 return;
             }
 
-            // The client is listed before its hello is answered, so that every event published after its connect returns reaches it.
+            // Lists the client before answering its hello; every event published after the client's connect returns reaches it.
             synchronized (connection) {
                 this.clients.add(connection);
                 connection.write(LinkFrame.createHello(this.version));
@@ -291,7 +292,8 @@ public final class LauncherLinkServer implements Closeable {
     }
 
     /**
-     * Closes the server: no client is accepted any more, every client's connection is closed and the socket file is deleted.
+     * Closes the server: no client is accepted any more, every client's connection is closed and the socket file is deleted. Closing a closed
+     * server has no effect.
      */
     @Override
     public void close() {

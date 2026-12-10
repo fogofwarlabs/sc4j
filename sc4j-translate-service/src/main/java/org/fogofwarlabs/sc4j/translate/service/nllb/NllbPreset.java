@@ -27,22 +27,18 @@ public final class NllbPreset implements TranslationPreset {
      * The file name of the CTranslate2 model weights.
      */
     public static final @NotNull String MODEL_FILE = "model.bin";
-
     /**
      * The file name of the CTranslate2 model configuration.
      */
     public static final @NotNull String CONFIG_FILE = "config.json";
-
     /**
      * The file name of the CTranslate2 vocabulary.
      */
     public static final @NotNull String VOCABULARY_FILE = "shared_vocabulary.json";
-
     /**
      * The file name of the SentencePiece model.
      */
     public static final @NotNull String TOKENIZER_FILE = "sentencepiece.bpe.model";
-
     /**
      * The file name of the fastText language identifier.
      */
@@ -50,21 +46,19 @@ public final class NllbPreset implements TranslationPreset {
 
     private static final @NotNull String LICENSE_NAME = "CC-BY-NC 4.0";
     private static final @NotNull URI LICENSE_ADDRESS = URI.create("https://creativecommons.org/licenses/by-nc/4.0/");
+
     private static final @NotNull String TOKENIZER_REVISION = "https://huggingface.co/facebook/nllb-200-distilled-600M/resolve/f8d333a098d19b4fd9a8b18f94170487ad3f821d/";
-    private static final @NotNull String IDENTIFIER_REVISION =
-            "https://huggingface.co/facebook/fasttext-language-identification/resolve/3af127d4124fc58b75666f3594bb5143b9757e78/";
+    private static final @NotNull String IDENTIFIER_REVISION = "https://huggingface.co/facebook/fasttext-language-identification/resolve/3af127d4124fc58b75666f3594bb5143b9757e78/";
+    private static final @NotNull String DISTILLED_600M_REVISION = "https://huggingface.co/fogofwarlabs/nllb-200-distilled-600M-ct2-int8/resolve/6790bbb31d215f6cbdc3155b06d90c4b22d90716/";
+    private static final @NotNull String DISTILLED_1_3B_REVISION = "https://huggingface.co/fogofwarlabs/nllb-200-distilled-1.3B-ct2-int8/resolve/dd671f31f2893507bccd0b2a829fc8fa610f0cde/";
+
     private static final @NotNull PresetFile TOKENIZER = new PresetFile(TOKENIZER_FILE, URI.create(TOKENIZER_REVISION + TOKENIZER_FILE), 4_852_054L,
                                                                         "14bb8dfb35c0ffdea7bc01e56cea38b9e3d5efcdcb9c251d6b40538e1aab555a");
     /**
      * The lid218e fastText language identifier, whose labels are the FLORES-200 codes; {@link #openLanguageIdentifier} reads it.
      */
-    public static final @NotNull PresetFile IDENTIFIER = new PresetFile(IDENTIFIER_FILE, URI.create(IDENTIFIER_REVISION + "model.bin"),
-                                                                        1_176_355_829L,
+    public static final @NotNull PresetFile IDENTIFIER = new PresetFile(IDENTIFIER_FILE, URI.create(IDENTIFIER_REVISION + "model.bin"), 1_176_355_829L,
                                                                         "8ded5749a2ad79ae9ab7c9190c7c8b97ff20d54ad8b9527ffa50107238fc7f6a");
-    private static final @NotNull String DISTILLED_600M_REVISION =
-            "https://huggingface.co/fogofwarlabs/nllb-200-distilled-600M-ct2-int8/resolve/6790bbb31d215f6cbdc3155b06d90c4b22d90716/";
-    private static final @NotNull String DISTILLED_1_3B_REVISION =
-            "https://huggingface.co/fogofwarlabs/nllb-200-distilled-1.3B-ct2-int8/resolve/dd671f31f2893507bccd0b2a829fc8fa610f0cde/";
 
     /**
      * The NLLB-200 distilled 600M preset.
@@ -76,8 +70,8 @@ public final class NllbPreset implements TranslationPreset {
             new PresetFile(CONFIG_FILE, URI.create(DISTILLED_600M_REVISION + CONFIG_FILE), 233L,
                            "72901fbd8abd89fb5cf4a388f26fc681f5c4c58a1e1a88b30b879f107270e7ee"),
             new PresetFile(VOCABULARY_FILE, URI.create(DISTILLED_600M_REVISION + VOCABULARY_FILE), 6_177_383L,
-                           "768aa4170693765cb4c62fc485ea4fd954cd3e5a44bc645d11d83f41f2393776"));
-
+                           "768aa4170693765cb4c62fc485ea4fd954cd3e5a44bc645d11d83f41f2393776")
+    );
     /**
      * The NLLB-200 distilled 1.3B preset.
      */
@@ -88,7 +82,8 @@ public final class NllbPreset implements TranslationPreset {
             new PresetFile(CONFIG_FILE, URI.create(DISTILLED_1_3B_REVISION + CONFIG_FILE), 233L,
                            "72901fbd8abd89fb5cf4a388f26fc681f5c4c58a1e1a88b30b879f107270e7ee"),
             new PresetFile(VOCABULARY_FILE, URI.create(DISTILLED_1_3B_REVISION + VOCABULARY_FILE), 6_177_383L,
-                           "768aa4170693765cb4c62fc485ea4fd954cd3e5a44bc645d11d83f41f2393776"));
+                           "768aa4170693765cb4c62fc485ea4fd954cd3e5a44bc645d11d83f41f2393776")
+    );
 
     /**
      * Opens the lid218e fastText language identifier with the script rules of the NLLB languages: a text whose letters are mostly of a
@@ -116,8 +111,8 @@ public final class NllbPreset implements TranslationPreset {
      * @param config      the CTranslate2 model configuration
      * @param vocabulary  the CTranslate2 vocabulary
      */
-    private NllbPreset(@NotNull String id, @NotNull String displayName, @NotNull PresetFile model, @NotNull PresetFile config,
-                       @NotNull PresetFile vocabulary) {
+    private NllbPreset(@NotNull String id, @NotNull String displayName,
+                       @NotNull PresetFile model, @NotNull PresetFile config, @NotNull PresetFile vocabulary) {
         this.id          = id;
         this.displayName = displayName;
         this.files       = List.of(model, config, vocabulary, TOKENIZER, IDENTIFIER);
@@ -196,13 +191,13 @@ public final class NllbPreset implements TranslationPreset {
     }
 
     /**
-     * Loads the translation model from the installed files.
+     * Creates a {@link TranslationModel} instance from the installed files.
      * <p>
      * The model runs on the CPU, whatever the device of the options.
      *
      * @param folder  the folder holding the preset's files
      * @param options the options of the model, such as its device; the preset applies those its model supports
-     * @return the loaded translation model, which the caller closes
+     * @return the created {@link TranslationModel} instance, which the caller closes
      * @throws ModelException if a file is missing or cannot be loaded
      */
     @Override
@@ -219,10 +214,10 @@ public final class NllbPreset implements TranslationPreset {
     }
 
     /**
-     * Loads the language identifier from the installed files.
+     * Creates a {@link LanguageIdentifier} instance from the installed files.
      *
      * @param folder the folder holding the preset's files
-     * @return the loaded language identifier, which the caller closes, or {@code null} when the preset has none
+     * @return the created {@link LanguageIdentifier} instance, which the caller closes, or {@code null} when the preset has none
      * @throws ModelException if a file is missing or cannot be loaded
      */
     @Override
@@ -230,7 +225,8 @@ public final class NllbPreset implements TranslationPreset {
         try {
             return openLanguageIdentifier(folder.resolve(IDENTIFIER_FILE));
         } catch (IOException exception) {
-            throw new ModelException(Exceptions.format("Cannot read the language identifier of {0}: {1}", this.id, exception.getMessage()), exception);
+            throw new ModelException(Exceptions.format("Cannot read the language identifier of {0}: {1}", this.id, exception.getMessage()),
+                                     exception);
         }
     }
 }

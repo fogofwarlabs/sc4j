@@ -19,10 +19,10 @@ import java.util.concurrent.*;
  * the router gives it, asks for the configured lease, renews each mapping after half its granted lease and releases them when it is closed; a
  * mapping left by a process that ended expires with its lease.
  * <p>
- * Only the router on the route of the traffic, with no other NAT outside it, maps to the public address a node observes. So no mapping is
- * offered before the owner reports that address ({@link #checkObservedAddress}): then the mapper keeps the mapping whose external address
- * equals it, of the preferred protocol if several do, and releases the others; it keeps none if no mapped address equals it. A mapped external
- * address that is not public (a private network or carrier-grade NAT address) is skipped and released at once.
+ * No mapping is offered before the owner reports the public address a node observes ({@link #checkObservedAddress}): then the mapper keeps
+ * the mapping whose external address equals it, of the preferred protocol if several do, and releases the others; it keeps none if no mapped
+ * address equals it. A mapped external address that is not public (a private network or carrier-grade NAT address) is skipped and released
+ * at once.
  * <p>
  * Each step is logged with the protocol, the router and the mapping, or the problem of each protocol when none maps.
  */
@@ -107,6 +107,8 @@ public final class PortMapper implements Closeable {
     /**
      * Lists the first address of each IPv4 subnet of the local interfaces that are up, without the loopback ones, at the PCP and NAT-PMP port:
      * the usual router addresses, each asked from the local address of its subnet.
+     *
+     * @return the routes to the subnet gateways, empty if the interface addresses are not available
      */
     private static @NotNull List<@NotNull GatewayRoute> findSubnetGateways() {
         List<GatewayRoute> gateways = new ArrayList<>();
@@ -152,6 +154,9 @@ public final class PortMapper implements Closeable {
      * Groups the clients whose routers answered by router, each group in the preferred order of the protocols. PCP and NAT-PMP clients ask one
      * router when they share the local address, the router's address and port; a UPnP client asks the router of a PCP or NAT-PMP client with
      * the same local address and router address.
+     *
+     * @param found the clients whose routers answered
+     * @return the clients grouped by router
      */
     private static @NotNull List<@NotNull List<@NotNull MappingClient>> groupRouters(@NotNull List<@NotNull MappingClient> found) {
         List<List<MappingClient>> routers = new ArrayList<>();
@@ -322,6 +327,8 @@ public final class PortMapper implements Closeable {
     /**
      * Keeps the held mapping whose external address equals the observed address, the preferred protocol first, and moves the others to the
      * release. Called with the mapper's lock held.
+     *
+     * @param observed the observed public address
      */
     private void choose(@NotNull InetAddress observed) {
         HeldMapping matching = this.held.stream()
@@ -558,8 +565,8 @@ public final class PortMapper implements Closeable {
     }
 
     /**
-     * Renews each held mapping after half its granted lease and releases the mappings that are no longer used, until no mapping is held or
-     * the mapper is closed, which releases every held mapping.
+     * Renews each held mapping after half its granted lease and releases the unused mappings, until no mapping is held or the mapper is
+     * closed, which releases every held mapping.
      */
     private void keep() {
         while (true) {
@@ -619,7 +626,9 @@ public final class PortMapper implements Closeable {
     }
 
     /**
-     * Renews a held mapping; a mapping the router no longer renews is dropped, and the mapper has no mapping when it was the kept one.
+     * Renews a held mapping. A mapping the router does not renew is dropped; if it is the kept one, the mapper has no mapping.
+     *
+     * @param due the mapping to renew
      */
     private void renew(@NotNull HeldMapping due) {
         PortMapping renewed = due.client.renew(due.mapping);

@@ -18,10 +18,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Tests a layer of widgets built in code (presses and releases, the release and the cancel of a held press, solid widgets over pressable ones,
- * check boxes and option groups, focus, Enter, Escape and hotkeys, text input, lists, combo boxes and scroll bars), the handlers its controller
- * runs (by widget, id and name, activations, changes, hovers and cancels, typed access) and its extension points: a mod's widget class, a layer
- * subclass with its own hit test and focus rule, the id and name lookups, widget replacement and draw failures.
+ * Tests how a layer routes presses, releases, cancels, keys and characters to its widgets, finds and replaces widgets, and reports draw failures.
  */
 final class UiLayerTest {
     private static final int ROW_HEIGHT = 10;
@@ -64,7 +61,7 @@ final class UiLayerTest {
     private static final @NotNull Theme THEME = Theme.builder().set(Widget.FONT, new EmptyFont()).build();
 
     /**
-     * Measures nothing and draws nothing: the tests look at widget state only.
+     * Measures and draws nothing.
      */
     private static final class EmptyFont implements Font {
         @Override
@@ -114,7 +111,7 @@ final class UiLayerTest {
     }
 
     /**
-     * A mod's widget: takes presses and the focus, counts its presses and fails to draw while its image is missing.
+     * Takes presses and the focus, counts its presses and fails to draw while its image is missing.
      */
     private static final class MarkerControl extends TextWidget {
         private int presses;
@@ -162,7 +159,7 @@ final class UiLayerTest {
     }
 
     /**
-     * A layer with other rules: a press goes to the first widget at the pointer (the lowest), and presses never move the focus.
+     * Sends a press to the first widget at the pointer (the lowest) and never moves the focus on a press.
      */
     private static final class FirstMatchLayer extends UiLayer {
         private FirstMatchLayer() {
@@ -188,7 +185,7 @@ final class UiLayerTest {
 
     /**
      * Takes presses, notes the presses, releases and cancels it hears, and takes the pointer {@link #PRESSED_REACH} past its right edge while
-     * it holds the press, like art that moves while pressed.
+     * it holds the press.
      */
     private static final class PressRecorder extends Widget {
         private final @NotNull List<@NotNull String> events;
@@ -236,7 +233,7 @@ final class UiLayerTest {
     }
 
     /**
-     * Takes every press on it and acts on none, like a HUD panel without buttons.
+     * Takes every press on it and acts on none.
      */
     private static final class Cover extends Widget {
         @Override

@@ -37,10 +37,10 @@ import java.util.function.IntSupplier;
 
 /**
  * Tests a tick rate change in the middle of the demo's two-player network games over the engine's in-memory network, in a turn-based game and
- * in a tick-stamped game in delay mode and in rollback mode, with the second machine running slower: the person at the first machine changes
- * the tick duration with the demo's tick rate command ({@link SetTickRateCommandType}) while the person at the second one sends a worker to
- * scout at the same tick. Both machines change the tick rate at the same tick and keep it, run the same state hash after every tick, record the
- * same replay, which plays back to the same state hashes, and detect no desync; the delay policy of a tick-stamped game sees the new tick rate,
+ * in a tick-stamped game in delay mode and in rollback mode, with the second machine slower: the person at the first machine changes the tick
+ * duration with the demo's tick rate command ({@link SetTickRateCommandType}) while the person at the second one sends a worker to scout at
+ * the same tick. Both machines change the tick rate at the same tick and keep it, have the same state hash after every tick, record the same
+ * replay, which plays back to the same state hashes, and detect no desync; the delay policy of a tick-stamped game sees the changed tick rate,
  * and in rollback mode a rewind before the change brings back the earlier tick rate.
  */
 final class DemoTickRateTest {
@@ -75,11 +75,23 @@ final class DemoTickRateTest {
             this.lastRate = null;
         }
 
+        /**
+         * Chooses the delay and the mode for the local inputs from the first tick on, before anything is measured.
+         *
+         * @param rules the session's rules
+         * @return the choice
+         */
         @Override
         public @NotNull DelayChoice chooseInitial(@NotNull SessionRules rules) {
             return this.choice;
         }
 
+        /**
+         * Chooses the delay and the mode for the local inputs from the context's tick on.
+         *
+         * @param context what the session measured, with the current choice
+         * @return the choice, the current one to keep it
+         */
         @Override
         public @NotNull DelayChoice choose(@NotNull DelayContext context) {
             if (context.isTickRateChanged()) {
@@ -134,6 +146,12 @@ final class DemoTickRateTest {
             session.getSimulation().addTickListener(this);
         }
 
+        /**
+         * Called after a tick ran, for the first time or again after a restore.
+         *
+         * @param game the game in its state after the tick
+         * @param tick the tick, {@code 0} for the first
+         */
         @Override
         public void onTick(@NotNull Game game, int tick) {
             long hash = game.computeStateHash();
@@ -155,6 +173,9 @@ final class DemoTickRateTest {
         /**
          * Counts the restores that brought back another tick rate than the present one, and those whose tick rate is not the one the tick
          * before the restored one left.
+         *
+         * @param game the game in its restored state
+         * @param tick the tick that runs next
          */
         @Override
         public void onRestore(@NotNull Game game, int tick) {
@@ -192,6 +213,7 @@ final class DemoTickRateTest {
                     IssueOrderCommand command = games.createScoutOrder(this.game, person);
 
                     Assertions.assertNotNull(command, "the person has a worker and the map another start location");
+
                     sink.submit(person, orders.getOrderCommand(), command);
                 }
 
@@ -206,51 +228,12 @@ final class DemoTickRateTest {
         }
     }
 
-    @Test
-    void a_tick_rate_change_in_a_turn_based_game_runs_at_the_same_tick_on_both_machines() throws IOException, ManifestException {
-        try (DemoGameScenario scenario = new DemoGameScenario()) {
-            List<Machine> machines = play(scenario, SessionKind.TURN_BASED, InputMode.DELAY);
-
-            Assertions.assertEquals(0, machines.get(0).network.getStatistics().getRollbackCount());
-        }
-    }
-
-    @Test
-    void a_tick_rate_change_in_a_tick_stamped_game_in_delay_mode_runs_at_the_same_tick_on_both_machines() throws IOException, ManifestException {
-        try (DemoGameScenario scenario = new DemoGameScenario()) {
-            List<Machine> machines = play(scenario, SessionKind.TICK_STAMPED, InputMode.DELAY);
-
-            for (Machine machine : machines) {
-                Assertions.assertEquals(0, machine.network.getStatistics().getRollbackCount());
-                assertPolicySawTheChange(machine);
-            }
-        }
-    }
-
-    @Test
-    void a_tick_rate_change_in_a_tick_stamped_game_in_rollback_mode_comes_back_after_a_rewind() throws IOException, ManifestException {
-        try (DemoGameScenario scenario = new DemoGameScenario()) {
-            List<Machine> machines = play(scenario, SessionKind.TICK_STAMPED, InputMode.ROLLBACK);
-            Machine first = machines.get(0);
-            int changeTick = first.tickMilliseconds.indexOf(SLOW_MILLISECONDS);
-
-            Assertions.assertTrue(first.network.getStatistics().getRollbackCount() > 0, "the faster machine rolls back");
-            Assertions.assertTrue(first.rateRestores > 0, "a rewind before the change brings back the earlier tick rate");
-            Assertions.assertTrue(first.tickRuns.get(changeTick) > 1, "the tick of the change ran again after a rewind");
-
-            for (Machine machine : machines) {
-                assertPolicySawTheChange(machine);
-            }
-        }
-    }
-
-
     /**
      * Plays a game of two machines over the in-memory network up to the last tick, the second machine stepping once every
      * {@value #SLOW_PERIOD} rounds, and asserts that both played the same game with the tick rate change at the same tick.
      */
-    private static @NotNull List<@NotNull Machine> play(@NotNull DemoGameScenario scenario, @NotNull SessionKind kind,
-                                                        @NotNull InputMode mode) throws IOException, ManifestException {
+    private static @NotNull List<@NotNull Machine> play(@NotNull DemoGameScenario scenario, @NotNull SessionKind kind, @NotNull InputMode mode) throws IOException,
+                                                                                                                                                       ManifestException {
         DemoGames games = scenario.getGames();
         DemoOrders orders = scenario.getContent().getOrders();
         MapReference map = scenario.getMaps().requireReference(DemoMaps.ASHEN_FORD);
@@ -291,6 +274,7 @@ final class DemoTickRateTest {
             GameRecording recording = format.createRecording(RecordingStart.of(game), CHECKPOINT_INTERVAL);
 
             Assertions.assertEquals(DemoRules.TICK_RATE, game.getClock().getTickRate(), "the game starts at the demo's tick rate");
+
             session.getSimulation().setRecorder(recording);
             machines.add(new Machine(game, network, session, recording, stampTick, policy));
         }
@@ -346,5 +330,44 @@ final class DemoTickRateTest {
         Assertions.assertNotNull(policy);
         Assertions.assertTrue(policy.changedRates.contains(TickRate.ofMilliseconds(SLOW_MILLISECONDS)), "the delay policy sees the change");
         Assertions.assertEquals(TickRate.ofMilliseconds(SLOW_MILLISECONDS), policy.lastRate);
+    }
+
+
+    @Test
+    void a_tick_rate_change_in_a_turn_based_game_runs_at_the_same_tick_on_both_machines() throws IOException, ManifestException {
+        try (DemoGameScenario scenario = new DemoGameScenario()) {
+            List<Machine> machines = play(scenario, SessionKind.TURN_BASED, InputMode.DELAY);
+
+            Assertions.assertEquals(0, machines.get(0).network.getStatistics().getRollbackCount());
+        }
+    }
+
+    @Test
+    void a_tick_rate_change_in_a_tick_stamped_game_in_delay_mode_runs_at_the_same_tick_on_both_machines() throws IOException, ManifestException {
+        try (DemoGameScenario scenario = new DemoGameScenario()) {
+            List<Machine> machines = play(scenario, SessionKind.TICK_STAMPED, InputMode.DELAY);
+
+            for (Machine machine : machines) {
+                Assertions.assertEquals(0, machine.network.getStatistics().getRollbackCount());
+                assertPolicySawTheChange(machine);
+            }
+        }
+    }
+
+    @Test
+    void a_tick_rate_change_in_a_tick_stamped_game_in_rollback_mode_comes_back_after_a_rewind() throws IOException, ManifestException {
+        try (DemoGameScenario scenario = new DemoGameScenario()) {
+            List<Machine> machines = play(scenario, SessionKind.TICK_STAMPED, InputMode.ROLLBACK);
+            Machine first = machines.get(0);
+            int changeTick = first.tickMilliseconds.indexOf(SLOW_MILLISECONDS);
+
+            Assertions.assertTrue(first.network.getStatistics().getRollbackCount() > 0, "the faster machine rolls back");
+            Assertions.assertTrue(first.rateRestores > 0, "a rewind before the change brings back the earlier tick rate");
+            Assertions.assertTrue(first.tickRuns.get(changeTick) > 1, "the tick of the change ran again after a rewind");
+
+            for (Machine machine : machines) {
+                assertPolicySawTheChange(machine);
+            }
+        }
     }
 }

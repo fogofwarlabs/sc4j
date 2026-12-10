@@ -7,9 +7,6 @@ import org.jetbrains.annotations.NotNull;
  * Says in which ticks a phase runs. Every phase runs in the ticks that advance the game; the schedule adds paused ticks and setup ticks, and a
  * period with an offset thins every kind of tick out: the phase runs only in the ticks whose game time ({@link GameClock#getGameTime()}) divided
  * by the period leaves the offset. With period {@code 1} a phase runs in every tick of its kinds.
- * <p>
- * A system whose work comes at an interval (the decisions of computer players, the evaluation of triggers) declares the interval as the period
- * of its schedule instead of testing the game time itself.
  */
 public final class PhaseSchedule {
     /**

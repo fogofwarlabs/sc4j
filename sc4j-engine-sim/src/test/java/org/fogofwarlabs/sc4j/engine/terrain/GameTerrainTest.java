@@ -18,11 +18,7 @@ import java.util.List;
 import java.util.function.UnaryOperator;
 
 /**
- * Tests the terrain of a running game: the map's terrain is sealed, a game changes its own copy (engine and game layers, single cells and bulk),
- * which the state hash covers, a state snapshot restores and the listeners hear, another game of the same map keeps the map's terrain, and heavy
- * changes under rollback give the hashes of a straight run; a layer in the game's storage follows the game's own writes, which the game reports,
- * and keeps the hash, snapshot and listener contracts, or leaves its hash and snapshot to the game's own state; the passability keys are the
- * same on every map, and the passability and the elevations read through the game's storage.
+ * Tests the changes, state hash, snapshot, listeners and game storage of {@link GameTerrain}.
  */
 final class GameTerrainTest {
     private static final @NotNull MovementLayer NAVAL = new MovementLayer(ContentId.of("test", "naval"));
@@ -68,7 +64,7 @@ final class GameTerrainTest {
         }
 
         /**
-         * Writes a cell as the game's own code does, past the terrain.
+         * Writes a cell without the terrain, as the game's own code does.
          */
         private void writeDirectly(int column, int row, int value) {
             this.cells[row * this.grid.getColumnCount() + column] = value;

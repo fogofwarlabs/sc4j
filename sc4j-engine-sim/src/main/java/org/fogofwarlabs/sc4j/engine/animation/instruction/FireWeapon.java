@@ -9,7 +9,7 @@ import org.jetbrains.annotations.NotNull;
 
 /**
  * Fires the weapon of one mount of the animated unit ({@link WeaponEffects#fireWeapon}) and goes on. The mount is an index among the unit's
- * weapon mounts ({@code UnitProperties.WEAPONS}), so one program serves every unit type whose mounts list the weapon at that index.
+ * weapon mounts ({@code UnitProperties.WEAPONS}).
  */
 public final class FireWeapon extends AnimationInstruction {
     private final int mountIndex;

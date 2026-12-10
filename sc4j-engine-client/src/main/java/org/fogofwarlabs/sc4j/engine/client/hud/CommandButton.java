@@ -10,11 +10,9 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Holds one button of a {@link CommandCard}: its shown label, its {@link Hotkey} (a physical key or the character a key types, with the
- * modifiers it needs), the {@link CommandAction} it runs, for example an {@link org.fogofwarlabs.sc4j.engine.client.command.OrderAction} of one
- * order type, how it finds its icon in the theme's icon catalog ({@link HudStyles#ICONS}), for example the icon of the unit type it trains, the
- * cell of the card's grid it shows in, if it names one, and whether it is enabled. A disabled button shows unavailable and neither its press
- * nor its hotkey runs it, for example the button of a type whose requirements are not met.
+ * Holds one button of a {@link CommandCard}: its label, its {@link Hotkey}, the {@link CommandAction} it runs, how it finds its icon in the
+ * theme's icon catalog ({@link HudStyles#ICONS}), the grid cell it names, if any, and whether it is enabled. A disabled button shows unavailable
+ * and neither its press nor its hotkey runs it.
  */
 public final class CommandButton {
     /**
@@ -89,7 +87,7 @@ public final class CommandButton {
         }
 
         /**
-         * Sets the cell of the card's grid the button shows in; the cells no button names stay empty unless a button without a cell takes them.
+         * Sets the cell of the card's grid the button shows in.
          *
          * @param column the column from {@code 0}
          * @param row    the row from {@code 0}
@@ -226,14 +224,14 @@ public final class CommandButton {
     }
 
     /**
-     * @return {@code true} if the button names the cell it shows in, {@code false} if it takes the next free cell
+     * @return {@code true} if the button names the cell it shows in, {@code false} otherwise
      */
     public boolean hasCell() {
         return this.column != NO_CELL;
     }
 
     /**
-     * @return {@code true} if the button runs its action, {@code false} if it shows unavailable and does not run
+     * @return {@code true} if the button runs its action, {@code false} otherwise
      */
     public boolean isEnabled() {
         return this.enabled;

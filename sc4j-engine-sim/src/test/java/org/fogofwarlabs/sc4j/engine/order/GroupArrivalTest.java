@@ -29,23 +29,33 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Tests the group arrival of the move order: a group sent to one point stops around it instead of pushing for the point, and a unit far from
- * the point does not stop at a standing unit of its group.
+ * Tests that {@link GroupArrival} stops a group sent to one point around the point, but not a unit far from the point.
  */
 final class GroupArrivalTest {
     private static final int UNIT_LIMIT = 16;
     private static final int ORDER_LIMIT = 32;
+
     private static final int GROUP_SIZE = 9;
     private static final int UNIT_EXTENT = 6;
+
     private static final int ARRIVAL_DISTANCE = 4;
     private static final int GROUP_DISTANCE = 96;
     private static final int SEARCH_DISTANCE = 64;
+
     private static final int FRAME_LIMIT = 600;
+
     private static final int START_X = 100;
     private static final int START_Y = 100;
     private static final int SPACING = 16;
+
     private static final int TARGET_X = 400;
     private static final int TARGET_Y = 300;
+
+    private static void updateOrders(@NotNull Game game) {
+        for (Unit unit = game.getPool(Unit.KIND).getFirstUsed(); unit != null; unit = game.getPool(Unit.KIND).getNextUsed(unit)) {
+            game.getSystem(OrderSystem.KEY).update(unit);
+        }
+    }
 
     private final @NotNull MotionProfile walker;
     private final @NotNull OrderType idle;
@@ -150,11 +160,5 @@ final class GroupArrivalTest {
 
     private void registerBehaviors(@NotNull Game game, @NotNull OrderRegistry<OrderBehavior<OrderContext>> behaviors) {
         behaviors.register(this.move, new MoveBehavior(ARRIVAL_DISTANCE, new GroupArrival(GROUP_DISTANCE)));
-    }
-
-    private static void updateOrders(@NotNull Game game) {
-        for (Unit unit = game.getPool(Unit.KIND).getFirstUsed(); unit != null; unit = game.getPool(Unit.KIND).getNextUsed(unit)) {
-            game.getSystem(OrderSystem.KEY).update(unit);
-        }
     }
 }

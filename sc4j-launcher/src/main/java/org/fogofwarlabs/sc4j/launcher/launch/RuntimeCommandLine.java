@@ -74,7 +74,7 @@ public final class RuntimeCommandLine {
      * @param modJar            the mod jar
      * @param accountDirectory  the folder of the account the game runs with
      * @param portMapping       whether the game's Beacon.Link sessions map their socket on the router
-     * @param launcherLink      the address of the launcher's link, or {@code null} when the launcher has no link
+     * @param launcherLink      the address of the launcher's link, or {@code null} if the launcher has no link
      * @param translationPreset the id of the installed preset the launcher translates with, or {@code null} for none
      * @param translationDevice the device the launcher's translation model runs on
      * @param language          the language the launcher shows, the player's language of the game
@@ -120,10 +120,10 @@ public final class RuntimeCommandLine {
     /**
      * Adds the Java program and the arguments of the runtime's {@link #LAUNCH_FILE} that start the runtime.
      *
-     * @param arguments receives the arguments
+     * @param arguments the list that receives the arguments
      * @param install   the install
      * @param java      the Java program
-     * @return the program file the install lacks, or {@code null} when it has them all ({@link #findMissingProgram})
+     * @return the program file the install lacks, or {@code null} if it has them all ({@link #findMissingProgram})
      */
     static @Nullable Path addProgram(@NotNull List<@NotNull String> arguments, @NotNull InstallLayout install, @NotNull Path java) {
         List<String> launchArguments = readLaunchArguments(install);
@@ -168,7 +168,7 @@ public final class RuntimeCommandLine {
     }
 
     /**
-     * Gives the Java program of a Java runtime.
+     * Returns the Java program of a Java runtime.
      *
      * @param javaHome the Java runtime
      * @param windows  whether the program runs on Windows (Java program {@value #WINDOWS_JAVA})
@@ -183,7 +183,7 @@ public final class RuntimeCommandLine {
      * replaced by the runtime distribution's folder.
      *
      * @param install the install
-     * @return the arguments, or {@code null} when the file cannot be read
+     * @return the arguments, or {@code null} if the file cannot be read
      */
     static @Nullable List<@NotNull String> readLaunchArguments(@NotNull InstallLayout install) {
         List<String> arguments = new ArrayList<>();
@@ -207,7 +207,7 @@ public final class RuntimeCommandLine {
      * @param install        the install
      * @param java           the Java program
      * @param launchFileRead whether the runtime's {@link #LAUNCH_FILE} could be read
-     * @return the Java program, else the launch file, else the runtime library folder when it is missing; {@code null} when none is
+     * @return the first missing of the Java program, the launch file and the runtime library folder, or {@code null} if none is missing
      */
     static @Nullable Path findMissingProgram(@NotNull InstallLayout install, @NotNull Path java, boolean launchFileRead) {
         Path libraries = install.getRuntimeDirectory().resolve(LIBRARY_FOLDER);
@@ -227,7 +227,7 @@ public final class RuntimeCommandLine {
      * Finds the JVM's temporary folder that a command line names.
      *
      * @param arguments the Java program followed by its arguments
-     * @return the folder of the first {@code -Djava.io.tmpdir=} option, or {@code null} when there is none
+     * @return the folder of the first {@code -Djava.io.tmpdir=} option, or {@code null} if there is none
      */
     static @Nullable Path findTemporaryDirectory(@NotNull List<@NotNull String> arguments) {
         for (String argument : arguments) {
@@ -257,7 +257,7 @@ public final class RuntimeCommandLine {
      * @param workingDirectory the install folder, the runtime's working folder
      * @param settingsFile     the settings value file the runtime reads
      * @param logDirectory     the folder of the runtime's log files
-     * @param missingProgram   the program file the install lacks, or {@code null} when it has them all
+     * @param missingProgram   the program file the install lacks, or {@code null} if it has them all
      */
     private RuntimeCommandLine(@NotNull List<@NotNull String> arguments, @NotNull Map<@NotNull String, @NotNull String> environment,
                                @NotNull Path workingDirectory, @NotNull Path settingsFile, @NotNull Path logDirectory,
@@ -294,14 +294,14 @@ public final class RuntimeCommandLine {
     }
 
     /**
-     * @return the JVM's temporary folder the command line names, or {@code null} when it names none
+     * @return the JVM's temporary folder the command line names, or {@code null} if it names none
      */
     public @Nullable Path getTemporaryDirectory() {
         return findTemporaryDirectory(this.arguments);
     }
 
     /**
-     * @return the Java program, the launch file or the runtime library folder that the install lacks, or {@code null} when it has them all
+     * @return the Java program, the launch file or the runtime library folder that the install lacks, or {@code null} if it has them all
      */
     public @Nullable Path getMissingProgram() {
         return this.missingProgram;

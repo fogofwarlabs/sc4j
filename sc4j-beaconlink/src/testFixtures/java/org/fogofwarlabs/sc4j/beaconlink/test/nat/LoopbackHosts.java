@@ -47,7 +47,7 @@ public final class LoopbackHosts {
     }
 
     /**
-     * Forgets the host and the private network of a closed socket, so that a later socket on the same port is a public host of its own.
+     * Forgets the host and the private network of a closed socket; a later socket on the same port is a public host of its own.
      *
      * @param address the socket's address
      */

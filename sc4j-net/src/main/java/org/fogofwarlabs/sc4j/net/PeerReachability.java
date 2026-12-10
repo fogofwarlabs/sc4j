@@ -56,7 +56,7 @@ public interface PeerReachability<A> {
     void keep(@NotNull A peer);
 
     /**
-     * Releases a kept peer: the network no longer opens its connection again. Releasing a peer that is not kept does nothing.
+     * Releases a kept peer: the network stops opening its connection again. Releasing a peer that is not kept does nothing.
      *
      * @param peer the peer's address
      */

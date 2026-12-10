@@ -16,6 +16,7 @@ import java.util.List;
  */
 public class Container extends Widget {
     private final @NotNull List<@NotNull Widget> children;
+
     private @Nullable Layout layout;
 
     /**
@@ -23,7 +24,8 @@ public class Container extends Widget {
      */
     public Container() {
         this.children = new ArrayList<>();
-        this.layout   = null;
+
+        this.layout = null;
     }
 
     /**
@@ -93,8 +95,8 @@ public class Container extends Widget {
     }
 
     /**
-     * Removes a child; a child that held its layer's hover, press or focus gives it up. When this container is in a layer, the bindings of the tree
-     * the child heads end and the tree leaves the layer ({@link Widget#onDetached}).
+     * Removes a child; a child that held its layer's hover, press or focus gives it up. When this container is in a layer, the bindings of the
+     * tree the child heads end and the tree leaves the layer ({@link Widget#onDetached}).
      *
      * @param child the child
      * @return {@code true} if the widget was a child of this container, {@code false} otherwise
@@ -181,8 +183,8 @@ public class Container extends Widget {
     }
 
     /**
-     * Tells the container, then the children it had before, that the tree it heads joined a layer; a child the container's own
-     * {@link Widget#onAttached} adds hears it when it is added.
+     * Tells the container, then its children, that the tree it heads joined a layer. A child that the container's {@link Widget#onAttached}
+     * adds hears it when it is added.
      *
      * @param layer the layer the tree joined
      */

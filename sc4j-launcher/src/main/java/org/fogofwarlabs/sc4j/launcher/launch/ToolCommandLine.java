@@ -11,7 +11,7 @@ import java.util.List;
 
 /**
  * Builds the command line that runs a mod tool: the runtime started as for a game ({@link RuntimeCommandLine}), with the mod's files and the
- * tool's id and arguments, so that the tool runs inside the mod's run, loaded as the runtime loads the mod:
+ * tool's id and arguments. The tool runs inside the mod's run:
  * {@snippet lang = "text":
  * <java home>/bin/java <the lines of <install>/runtime/bin/sc4j-runtime.launch, ${APP_HOME} being <install>/runtime>
  *     --install <install> --mod <mod jar>
@@ -56,7 +56,7 @@ public final class ToolCommandLine {
      * Creates a {@link ToolCommandLine} instance.
      *
      * @param arguments      the Java program followed by its arguments
-     * @param missingProgram the program file the install lacks, or {@code null} when it has them all
+     * @param missingProgram the program file the install lacks, or {@code null} if it has them all
      */
     private ToolCommandLine(@NotNull List<@NotNull String> arguments, @Nullable Path missingProgram) {
         this.arguments      = List.copyOf(arguments);
@@ -71,14 +71,14 @@ public final class ToolCommandLine {
     }
 
     /**
-     * @return the JVM's temporary folder the command line names, or {@code null} when it names none
+     * @return the JVM's temporary folder the command line names, or {@code null} if it names none
      */
     public @Nullable Path getTemporaryDirectory() {
         return RuntimeCommandLine.findTemporaryDirectory(this.arguments);
     }
 
     /**
-     * @return the Java program, the launch file or the runtime library folder that the install lacks, or {@code null} when it has them all
+     * @return the Java program, the launch file or the runtime library folder that the install lacks, or {@code null} if it has them all
      */
     public @Nullable Path getMissingProgram() {
         return this.missingProgram;

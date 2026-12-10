@@ -10,8 +10,7 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 
 /**
- * Tests the engine camera slash commands: {@code /zoom} and {@code /camera} change the camera, {@code /edgescroll} and {@code /keyscroll} its
- * scroll and continuous rate (the speed of another rate stays the game's), and all are listed with their help.
+ * Tests that the camera slash commands change the camera, its scroll and the speeds of a continuous rate only.
  */
 final class CameraCommandsTest {
     private static final int MAP_SIZE = 2000;

@@ -27,9 +27,8 @@ import org.jetbrains.annotations.NotNull;
  *     <li>an order that would replace a current order whose type is not {@link OrderProperties#INTERRUPTIBLE} ({@link ActionVerdict#BUSY});</li>
  *     <li>an order whose {@link RequirementAction#ISSUE_ORDER} requirement for the unit's owner, with the unit as actor, is not met.</li>
  * </ul>
- * The target kinds are constant per content and read once; queueable and interruptible are read from the game's order type table, so a game may
- * change them. Every request gets the same checks, whatever command carries it and whether it is a preview; the operand of the target is not
- * checked.
+ * The target kinds are read once; queueable and interruptible are read from the game's order type table on each check. Every request gets the
+ * same checks, whatever command carries it and whether it is a preview. The operand of the target is not checked.
  */
 public final class StandardOrderValidator implements OrderValidator {
     private static boolean isTaken(@NotNull OrderTargetKind kind, @NotNull OrderTarget target) {
@@ -48,7 +47,7 @@ public final class StandardOrderValidator implements OrderValidator {
     private final @NotNull OrderTargetKind @NotNull [] targetKinds;
 
     /**
-     * Creates a {@link StandardOrderValidator} instance for a game whose systems exist, usually when its order system is attached.
+     * Creates a {@link StandardOrderValidator} instance for a game whose order and requirement systems exist.
      *
      * @param game the game
      */
@@ -70,11 +69,9 @@ public final class StandardOrderValidator implements OrderValidator {
     }
 
     /**
-     * Checks whether a unit may take an order now.
-     * <p>
-     * Checks as the class description says.
+     * Checks whether a unit may take an order.
      *
-     * @param request   the request of the order: the issuing player, the command that carries it and whether it is a preview
+     * @param request   the request of the order
      * @param unit      the unit
      * @param orderType the order type
      * @param target    what the order is aimed at, with its operand

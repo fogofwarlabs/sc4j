@@ -29,10 +29,10 @@ import java.util.List;
 import java.util.SplittableRandom;
 
 /**
- * Tests the channels between Beacon.Link clients behind emulated NATs on 127.0.0.1: the offer and answer through a real node, the timed hole punching
- * for every pair of NAT types (direct where the NATs allow it, the failure where they do not), two connections of one account with each other and
- * with a third player, the local network behind one NAT, a participant no node knows, signals that do not come through a node, datagrams in both
- * directions, the keepalive past the NAT idle time, the idle close and the close.
+ * Tests the channels between Beacon.Link clients behind emulated NATs on 127.0.0.1: the offer and answer through a real node, the timed
+ * hole punching for every pair of NAT types (direct where the NATs allow it, the failure where they do not), two connections of one account
+ * with each other and with a third player, the local network behind one NAT, a participant no node knows, signals that do not come through
+ * a node, datagrams in both directions, the keepalive past the NAT idle time, the idle close and the close.
  */
 final class PeerChannelTest {
     private static final @NotNull ParticipantIdentity IDENTITY = ClientScenario.createParticipant("1.0.0");
@@ -55,6 +55,7 @@ final class PeerChannelTest {
     private static boolean sendText(@NotNull ParticipantChannel channel, @NotNull String text) {
         return channel.send(ByteBuffer.wrap(text.getBytes(StandardCharsets.UTF_8)));
     }
+
 
     private final @NotNull ClientScenario scenario;
 
@@ -180,6 +181,7 @@ final class PeerChannelTest {
         Assertions.assertTrue(sendText(gameToLauncher, "to my launcher"));
         Assertions.assertTrue(sendText(friendToLauncher, "to the launcher"));
         Assertions.assertTrue(sendText(friendToGame, "to the game"));
+
         this.scenario.await(() -> receiveText(gameToLauncher).equals("to my game"), "the game gets its launcher's datagram");
         this.scenario.await(() -> receiveText(launcherToGame).equals("to my launcher"), "the launcher gets its game's datagram");
         this.scenario.await(() -> receiveText(launcherToFriend).equals("to the launcher"), "the launcher gets the friend's datagram");
@@ -242,6 +244,7 @@ final class PeerChannelTest {
 
         try (DatagramChannel channel = DatagramChannel.open(StandardProtocolFamily.INET)) {
             channel.bind(new InetSocketAddress(ClientScenario.LOOPBACK, 0));
+
             SignalMessage signal = new SignalMessage(client.getKey(), client.getParticipant().getConnection(), offer);
 
             channel.send(ByteBuffer.wrap(sender.encodeRequest(signal, 1L)), endpoint.getLocalAddress());

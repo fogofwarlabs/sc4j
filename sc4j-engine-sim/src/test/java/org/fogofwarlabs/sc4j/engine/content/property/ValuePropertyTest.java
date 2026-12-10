@@ -24,9 +24,8 @@ import java.io.IOException;
 import java.util.List;
 
 /**
- * Tests the per-game value properties: a game changes the weapon mounts and target filters of its own tables, the combat sees the change, the
- * state hash covers it and a state snapshot restores it, and another game of the definition keeps the definition's values; the any-tag terms of a
- * target filter select a unit with one of their tags and its relation terms select the attacker's own units.
+ * Tests that a game changes the per-game value properties of its own tables only, with the change hashed and snapshotted, and the value
+ * objects these properties hold.
  */
 final class ValuePropertyTest {
     private static final int MAP_SIZE = 16;

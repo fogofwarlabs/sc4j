@@ -46,10 +46,12 @@ final class ScriptFrameScenario {
     private static final int GAME_VALUE_MODULUS = 1009;
 
     private static final int CAPTURE_FRAME = 12;
+
     private static final long SOFT_FUEL_LIMIT = 100_000_000L;
     private static final long HARD_FUEL_LIMIT = 1_000_000_000L;
     private static final @NotNull String FLOOD_FUNCTION = "flood";
     private static final @NotNull String FLOOD_SCRIPT = "function flood() { var a = new Float64Array(1000000); var n = 0; while (true) a.fill(n++); }";
+
     private static final @NotNull String DEEP_RECURSION_SCRIPT = "function deep(n) { return n === 0 ? 0 : 1 + deep(n - 1); } " +
                                                                  "try { deep(10000000); } catch (e) { e.name }";
 

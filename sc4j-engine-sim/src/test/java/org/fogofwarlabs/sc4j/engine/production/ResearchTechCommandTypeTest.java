@@ -12,8 +12,7 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 
 /**
- * Tests the engine research command: its payload reads back into an equal command, and it starts the research at the issuing player's producer
- * only and ignores an unknown tech.
+ * Tests the engine research command: its payload round trip and the research at the issuing player's producer only.
  */
 final class ResearchTechCommandTypeTest {
     private static final int RESEARCH_ID = 6;

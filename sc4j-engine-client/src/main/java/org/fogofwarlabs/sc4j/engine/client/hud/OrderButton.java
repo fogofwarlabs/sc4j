@@ -7,10 +7,9 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Describes the command card button of one order type for a {@link StandardCommandCardSource}: the order, the order of a target point without
- * a unit if it differs (an attack button orders attack-move there), its label and {@link Hotkey}, whether it waits for a target, and which units show
- * it: every unit the game's rules let take the order now or later, narrowed by a tag the unit needs (for example gathering for workers) and a
- * tag the unit must not have (for example moving for structures).
+ * Describes the command button of one order type for a {@link StandardCommandCardSource}: the order, the order for a target point without a unit,
+ * the label and {@link Hotkey}, whether it waits for a target, and the tags that filter the units showing it. A unit shows the button if the
+ * game's rules let it take the order now or later, it has the required tag and it lacks the excluded tag.
  */
 public final class OrderButton {
     private final @NotNull OrderType orderType;
@@ -24,7 +23,7 @@ public final class OrderButton {
     private final @Nullable UnitTag excludedTag;
 
     /**
-     * Creates an {@link OrderButton} instance with the same order for every target, shown for every unit that may take the order.
+     * Creates an {@link OrderButton} instance with the same order for every target and no tag filter.
      *
      * @param orderType the order type
      * @param label     the shown label

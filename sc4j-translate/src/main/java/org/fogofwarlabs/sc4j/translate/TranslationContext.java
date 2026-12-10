@@ -20,7 +20,6 @@ import java.util.*;
  * occurs in the text.
  */
 public final class TranslationContext {
-
     /**
      * Builds {@link TranslationContext} instances.
      */

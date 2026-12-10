@@ -3,8 +3,7 @@ package org.fogofwarlabs.sc4j.engine.client.ui.theme;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Holds the boxes of a button in its states: normal, hovered by the pointer, pressed (also a command button whose targeted action waits),
- * disabled, and selected (a dialog button that stays chosen, such as the chosen tab of a row of tabs).
+ * Holds the boxes of a button in its states: normal, hovered, pressed, disabled and selected.
  */
 public final class ButtonStyle {
     private final @NotNull BoxStyle normal;
@@ -80,11 +79,11 @@ public final class ButtonStyle {
 
 
     /**
-     * Returns the box of a button state: pressed before disabled before hovered before normal.
+     * Returns the box of a button state, with pressed before disabled before hovered before normal.
      *
-     * @param enabled whether the button is enabled
-     * @param pressed whether the button is pressed
-     * @param hovered whether the pointer is over the button
+     * @param enabled {@code true} if the button is enabled
+     * @param pressed {@code true} if the button is pressed
+     * @param hovered {@code true} if the pointer is over the button
      * @return the box of the state
      */
     public @NotNull BoxStyle findStyle(boolean enabled, boolean pressed, boolean hovered) {

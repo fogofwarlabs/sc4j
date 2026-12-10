@@ -16,9 +16,8 @@ import org.fogofwarlabs.sc4j.engine.trigger.TriggerUnitFilter;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Takes units out of the game: the units a filter names, in pool order, at most a number of them ({@link #ALL_UNITS} for all), each removed
- * through the unit lifecycle with {@link RemovalCause#REMOVED} ({@link UnitLifecycle#remove}). It does nothing when the filter's player selector
- * names no player of the game, and always finishes.
+ * Removes the units a filter names, in pool order, up to a limit, with {@link RemovalCause#REMOVED} ({@link UnitLifecycle#remove}). It does
+ * nothing when the filter's player selector names no player of the game, and always finishes.
  */
 public final class RemoveUnitsAction implements TriggerAction {
     /**
@@ -58,7 +57,7 @@ public final class RemoveUnitsAction implements TriggerAction {
     /**
      * Runs the action for the player whose triggers run.
      * <p>
-     * Removes the units as the class description says.
+     * Removes the units the filter names, up to the limit.
      *
      * @param context the context of the evaluation
      * @param trigger the running trigger

@@ -9,8 +9,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Holds the effect services of one game's animation system, each under the service interface the instructions look it up by
- * ({@link AnimationContext#require}). It is immutable; a lookup compares the registered interfaces by identity and allocates nothing.
+ * Holds the effect services of one game's animation system, each under its service interface ({@link AnimationContext#require}). It is
+ * immutable; a lookup allocates nothing.
  * {@snippet :
  * AnimationServices services = new AnimationServices.Builder()
  *         .add(SoundEffects.class, new StandardSoundEffects())
@@ -38,8 +38,8 @@ public final class AnimationServices {
          * Adds a service under its interface.
          *
          * @param <S>     the service interface
-         * @param type    the service interface the instructions look the service up by
-         * @param service the service of the game
+         * @param type    the service interface
+         * @param service the service
          * @return this instance for chaining
          * @throws IllegalArgumentException if a service of the interface is already added
          */
@@ -110,8 +110,7 @@ public final class AnimationServices {
 
 
     /**
-     * Attaches every service to its game ({@link AnimationService#attach}), in the order they were added. The animation system calls this once,
-     * when it is attached.
+     * Attaches every service to the game ({@link AnimationService#attach}) in the order they were added.
      *
      * @param game the game
      */

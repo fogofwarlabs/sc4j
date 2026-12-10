@@ -17,8 +17,7 @@ import java.net.InetSocketAddress;
  * The helper answers the requester with a reply: with the requester's observed address when a probe is on its way, without an address when
  * it knows no third peer.
  * <p>
- * Every step carries the sender's {@link PeerCard}: a helper serves only a requester with a valid proof, so that the probes it causes cost
- * the requester a peer ID.
+ * Every step carries the sender's {@link PeerCard}: a helper serves only a requester with a valid proof.
  * <p>
  * Body: the sender's card, the nonce (8), the address flag (1: {@code 0} none, {@code 1} an address follows) and the address.
  */

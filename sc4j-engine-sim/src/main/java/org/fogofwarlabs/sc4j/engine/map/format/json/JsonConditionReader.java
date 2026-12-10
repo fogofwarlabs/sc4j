@@ -6,7 +6,7 @@ import org.jetbrains.annotations.NotNull;
 import java.io.IOException;
 
 /**
- * Builds the condition object of one condition type of the engine map format from its fields; registered by type name in {@link JsonTriggerTypes}.
+ * Builds the condition of one condition type of the engine map format from its fields; registered by type name in {@link JsonTriggerTypes}.
  */
 @FunctionalInterface
 public interface JsonConditionReader {

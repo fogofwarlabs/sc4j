@@ -16,23 +16,19 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Holds the visual component of the entities of one pool: the visual type each entity shows and its frame, and the running animation that
- * shows the frames (the animation set and kind that were started, the running program, the position of the next instruction, the wait timer,
- * the call stack and the running flag). The values are columns of the pool that the animation system declares for each animated kind
- * ({@link VisualColumns}); the pool hashes and snapshots them with the pool and resets them when a slot is allocated, unless the kind keeps
- * them ({@link VisualBinding#getColumnReset()}): then a reused slot holds what its previous use left until the game initializes it.
+ * Holds the visual component of the entities of one pool: the visual type each entity shows and its frame, and the running animation (the
+ * started animation set and kind, the program, the position of the next instruction, the wait timer, the call stack and the running flag).
+ * The values are pool columns ({@link VisualColumns}), hashed and snapshotted with the pool and reset on allocation unless the kind keeps them
+ * ({@link VisualBinding#getColumnReset()}).
  * <p>
- * The state is the contract between the animation system, its interpreter ({@link AnimationInterpreter}) and the client. The client draws an
- * entity from {@link #getVisualType} and {@link #getFrame}; the interpreter reads and writes every animation value. The engine
- * {@link AnimationRunner} keeps the set, kind and program as registry indices of the content's {@link AnimationLibrary} and the positions as
- * program positions. A game's own interpreter may keep values of its own in the same columns, such as its own program identity and byte
- * offsets, and reads and writes them raw ({@link #getRawProgram}, {@link #setRawProgram}, {@link #startRaw}); {@link #getAnimationSet},
- * {@link #getAnimationKind} and {@link #getProgram} resolve library indices only. Reads and writes are array accesses that allocate nothing.
+ * A client draws an entity from {@link #getVisualType} and {@link #getFrame}; an {@link AnimationInterpreter} reads and writes the animation
+ * values. The {@link AnimationRunner} stores set, kind and program as registry indices of the {@link AnimationLibrary}; another interpreter may
+ * store its own values raw ({@link #getRawProgram}, {@link #setRawProgram}, {@link #startRaw}), which {@link #getAnimationSet},
+ * {@link #getAnimationKind} and {@link #getProgram} do not resolve. Reads and writes allocate nothing.
  * <p>
- * A pool outside a game, such as a system's private pool, has a visual state too: the pool is created with the keys of the visual columns
- * ({@link VisualColumns#getKeys()}), and the state takes the visual types and the animation library of the content definition, which the
- * games of the content share ({@link #VisualState(EntityPool, ContentDefinition, VisualColumns)}), or a registry and a library of its own, such
- * as a frozen registry of a fixed list of visual types ({@link TypeRegistry#of}) and {@link AnimationLibrary#EMPTY}.
+ * A pool outside a game is created with {@link VisualColumns#getKeys()}; its state uses the registry and library of a content definition
+ * ({@link #VisualState(EntityPool, ContentDefinition, VisualColumns)}) or its own, such as {@link TypeRegistry#of} and
+ * {@link AnimationLibrary#EMPTY}.
  */
 public final class VisualState {
     private static final int NO_INDEX = TypeRegistry.NO_INDEX;
@@ -56,7 +52,7 @@ public final class VisualState {
 
     /**
      * Creates a {@link VisualState} instance over the visual columns of a pool with the visual types and the animation library of a content
-     * definition: the pool of a game, or a pool outside a game that shares them with the games of the content.
+     * definition.
      *
      * @param pool    the pool whose kind declares the visual columns, or that was created with their keys
      * @param content the content definition whose visual type registry and animation library the state uses
@@ -71,8 +67,8 @@ public final class VisualState {
      * Creates a {@link VisualState} instance over the visual columns of a pool ({@link VisualColumns#declare}, {@link VisualColumns#getKeys()}).
      *
      * @param pool        the pool whose kind declares the visual columns, or that was created with their keys
-     * @param visualTypes the visual type registry: the one of the game's content, or one of its own for a pool outside a game
-     * @param library     the animation library whose sets, kinds and programs the engine runner runs, {@link AnimationLibrary#EMPTY} for a pool whose programs only a game's own interpreter runs
+     * @param visualTypes the visual type registry
+     * @param library     the animation library whose sets, kinds and programs the engine runner runs, or {@link AnimationLibrary#EMPTY}
      * @param columns     the keys of the visual columns of the pool
      * @throws IllegalArgumentException if the pool has no visual columns of the keys
      */
@@ -112,7 +108,7 @@ public final class VisualState {
     }
 
     /**
-     * @return the keys of the visual columns, which say whether the values reset when a slot is allocated
+     * @return the keys of the visual columns
      */
     public @NotNull VisualColumns getColumns() {
         return this.columns;
@@ -169,8 +165,7 @@ public final class VisualState {
     }
 
     /**
-     * Sets the visual type an entity shows and keeps its frame and its animation, for a game whose rule changes the picture of a running
-     * animation.
+     * Sets the visual type an entity shows and keeps its frame and its animation.
      *
      * @param entity the entity of the pool
      * @param type   the visual type, registered in the game content, or {@code null} for none
@@ -278,7 +273,7 @@ public final class VisualState {
      * Returns the value of the program column of an entity.
      *
      * @param entity the entity of the pool
-     * @return the registry index of the program in the library, {@link TypeRegistry#NO_INDEX} for none, or a value of a game's own interpreter, such as its own program identity
+     * @return the registry index of the program in the library, {@link TypeRegistry#NO_INDEX} for none, or a value of a game's own interpreter
      */
     public int getRawProgram(@NotNull Entity entity) {
         return this.program.get(entity.getIndex());
@@ -288,7 +283,7 @@ public final class VisualState {
      * Sets the value of the program column of an entity, for a game's own interpreter.
      *
      * @param entity the entity of the pool
-     * @param value  the registry index of a program in the library, {@link TypeRegistry#NO_INDEX} for none, or a value of the game's own, such as its own program identity
+     * @param value  the registry index of a program in the library, {@link TypeRegistry#NO_INDEX} for none, or a value of the game's own
      */
     public void setRawProgram(@NotNull Entity entity, int value) {
         this.program.set(entity.getIndex(), value);
@@ -298,7 +293,7 @@ public final class VisualState {
      * Returns the position of the next instruction of an entity.
      *
      * @param entity the entity of the pool
-     * @return the position: a program position for the engine runner, which may be the program length after the last instruction paused or ended the program, or a value of a game's own interpreter, such as a byte offset
+     * @return the program position, up to the program length, or a value of a game's own interpreter
      */
     public int getPosition(@NotNull Entity entity) {
         return this.position.get(entity.getIndex());
@@ -308,7 +303,7 @@ public final class VisualState {
      * Sets the position of the next instruction of an entity.
      *
      * @param entity   the entity of the pool
-     * @param position the position: a program position for the engine runner, or a value of a game's own interpreter, such as a byte offset
+     * @param position the program position, or a value of a game's own interpreter
      */
     public void setPosition(@NotNull Entity entity, int position) {
         this.position.set(entity.getIndex(), position);
@@ -428,8 +423,7 @@ public final class VisualState {
     }
 
     /**
-     * Starts an animation on an entity as {@link #start} does but keeps its call stack, for a game whose rule keeps the return positions across
-     * the starts of its animations. No instruction runs.
+     * Starts an animation on an entity as {@link #start} does but keeps its call stack. No instruction runs.
      *
      * @param entity        the entity of the pool
      * @param set           the animation set, registered in the library
@@ -444,16 +438,15 @@ public final class VisualState {
     }
 
     /**
-     * Starts an animation on an entity with raw values, for a game's own interpreter that addresses its programs by values of its own: sets the
-     * set, kind and program columns and the position as they are, clears the wait timer, clears the call stack unless it is kept, and marks the
-     * entity running. No value is checked against the library and no instruction runs.
+     * Starts an animation on an entity with raw values: sets the set, kind and program columns and the position as given, clears the wait timer,
+     * clears the call stack unless it is kept, and marks the entity running. No value is checked against the library and no instruction runs.
      *
      * @param entity        the entity of the pool
      * @param set           the value of the animation set column: a registry index of the library, {@link TypeRegistry#NO_INDEX} or a value of the game's own
      * @param kind          the value of the animation kind column, as the set
-     * @param program       the value of the program column, as the set, such as the game's own program identity
-     * @param position      the position of the first instruction: a program position, or a value of the game's own, such as a byte offset
-     * @param keepCallStack {@code true} to keep the call depth and entries, for a game whose rule keeps the return positions across the starts of its animations; {@code false} to clear the call stack
+     * @param program       the value of the program column, as the set
+     * @param position      the position of the first instruction: a program position, or a value of the game's own
+     * @param keepCallStack {@code true} to keep the call depth and entries, {@code false} to clear the call stack
      */
     public void startRaw(@NotNull Entity entity, int set, int kind, int program, int position, boolean keepCallStack) {
         int index = entity.getIndex();
@@ -480,9 +473,8 @@ public final class VisualState {
     }
 
     /**
-     * Counts the wait timer of an entity down if it runs its program and the timer is above {@code 0}: the part of an update that runs no
-     * instruction. An interpreter calls it first in each update; a caller that prepares something for the instructions of an update (the state
-     * they act on) calls it first and skips the preparation for a waiting entity.
+     * Counts the wait timer of an entity down if it runs its program and the timer is above {@code 0}. An interpreter calls it first in each
+     * update.
      *
      * @param entity the entity of the pool
      * @return {@code true} if the entity waited and its timer was counted down, {@code false} if an update would run instructions or the entity does not run its program

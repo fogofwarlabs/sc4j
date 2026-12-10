@@ -6,8 +6,8 @@ import org.fogofwarlabs.sc4j.engine.lockstep.PeerDeparture;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Holds the decoded payload of one command of the {@link DepartureCommandType}: how a participant left a network session and the departure
- * reason it sent, as the session's transport reported the departure ({@link PeerDeparture}). The command's player names the participant.
+ * Holds the decoded payload of one command of the {@link DepartureCommandType}: how a participant left a network session ({@link PeerDeparture})
+ * and the reason it sent. The command's player names the participant.
  * <p>
  * A command is immutable.
  */

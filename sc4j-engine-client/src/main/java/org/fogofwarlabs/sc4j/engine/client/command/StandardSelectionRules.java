@@ -7,10 +7,9 @@ import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Selects by the rules of the engine default client: the default {@link SelectionRules}. Every unit stands for itself; a placed unit in the
- * game (not dying, {@link Unit#isInGame()}) with an owner that the local player sees may be selected; the local player's own units join a
- * multiple selection (any unit for an observer without local player); units are of one kind when they have the same owner and type. Every key
- * is {@code 0}, so a full selection keeps its units.
+ * The engine default {@link SelectionRules}. Every unit stands for itself; a placed unit in the game ({@link Unit#isInGame()}) with an owner that
+ * the local player sees may be selected; the local player's own units join a multiple selection, any unit if there is no local player; units are
+ * of one kind when they have the same owner and type. Every key is {@code 0}, so a full selection keeps its units.
  */
 public final class StandardSelectionRules implements SelectionRules<Unit> {
     private final @NotNull GameView view;

@@ -21,8 +21,8 @@ import java.util.List;
 /**
  * A test mod that registers a unit capacity of {@value #UNIT_LIMIT}, the {@link RecordingTask} as a headless task when its setting
  * {@value #HEADLESS_SETTING} is on, the engine replay and save formats (no command types, no factions or options) and the tool
- * {@value #ECHO_TOOL}, and writes {@value #CLOSED_FILE} into its storage when it is closed. Its package is outside the protected engine
- * packages, so the runtime loads it from the test jar.
+ * {@value #ECHO_TOOL}, and writes {@value #CLOSED_FILE} into its storage when it is closed. Its package lies outside the protected engine
+ * packages; the runtime loads it from the test jar.
  */
 public final class RecordingMod implements Mod {
     /**

@@ -3,9 +3,7 @@ package org.fogofwarlabs.sc4j.engine.client.render;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Reads and fills quadrilaterals given as the x and y of four corners in order around the outline: the axis-aligned rectangle check and the
- * box of the corners that {@link Canvas#fillQuadrilateral} and {@link Canvas#drawQuadrilateral} use, and the row filling of their default for
- * canvases that draw no triangles.
+ * Reads and fills quadrilaterals given as the x and y of four corners in order around the outline.
  */
 public final class QuadrilateralUtils {
     /**
@@ -14,8 +12,10 @@ public final class QuadrilateralUtils {
     public static final int CORNER_VALUES = 8;
 
     private static final float PIXEL_CENTER = 0.5f;
+
     private static final float CORNER_COUNT = 4;
     private static final int COORDINATES_PER_CORNER = 2;
+
     private static final int FIRST_X = 0;
     private static final int FIRST_Y = 1;
     private static final int SECOND_X = 2;
@@ -101,9 +101,8 @@ public final class QuadrilateralUtils {
     }
 
     /**
-     * Moves the corners of a quadrilateral away from their centre by an amount along each axis on which a corner lies off the centre, so the
-     * quadrilateral grows on every side: a rectangle by the amount, a diamond by at least the amount times its smaller half-diagonal over its
-     * side. A fill of the grown outline covers the pixels a picture drawn in the box of the outline shows at its edges.
+     * Moves each corner of a quadrilateral away from the centre by an amount along every axis on which it lies off the centre. A rectangle
+     * grows by the amount on every side, a diamond by at least the amount times its smaller half-diagonal over its side.
      *
      * @param corners the x and y of the four corners in order around the outline, changed in place
      * @param amount  the distance each corner moves along each axis

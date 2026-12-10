@@ -7,16 +7,16 @@ import org.fogofwarlabs.sc4j.engine.order.OrderContext;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Keeps a unit where it stands and fires at enemies within its weapon range with the standard combat system: the engine default behavior of a
- * hold position order. A mod registers it for its hold position order type.
+ * Keeps a unit where it stands and fires at enemies within its weapon range with the combat system: the engine default behavior of a hold
+ * position order.
  * {@snippet :
  * behaviors.register(holdPosition, new HoldPositionBehavior(game.getSystem(CombatSystem.KEY)));
  *}
  * <p>
- * When the order starts, the unit stops. Each update keeps the engaged enemy in the order's target unit while the unit can attack it and has it
- * in range ({@link CombatSystem#canAttack}, {@link CombatSystem#isInRange}); otherwise it takes the acquired enemy ({@link CombatSystem#findTarget})
- * if that one is in range, and fires at it when the weapon is ready ({@link CombatSystem#fireWeapon}). The unit never moves for an enemy, and the
- * order does not end by itself.
+ * When the order starts, the unit stops. Each update keeps the engaged enemy as the order's target unit while the unit can attack it and has it
+ * in range ({@link CombatSystem#canAttack}, {@link CombatSystem#isInRange}); otherwise it takes the acquired enemy
+ * ({@link CombatSystem#findTarget}) if that one is in range. It fires at the target when the weapon is ready ({@link CombatSystem#fireWeapon}).
+ * The unit never moves for an enemy, and the order does not end by itself.
  * <p>
  * Determinism contract: the behavior draws no random value and allocates nothing.
  */
@@ -33,10 +33,11 @@ public final class HoldPositionBehavior implements OrderBehavior<OrderContext> {
     }
 
     /**
-     * Starts the order of a unit when it becomes the unit's current order: the engine
-     * {@link org.fogofwarlabs.sc4j.engine.order.StandardOrderSystem} calls it right after an
+     * Starts the order of a unit when it becomes the unit's current order.
+     * <p>
+     * {@link org.fogofwarlabs.sc4j.engine.order.StandardOrderSystem} calls it right after
      * {@link org.fogofwarlabs.sc4j.engine.order.OrderSystem#issue} or {@link org.fogofwarlabs.sc4j.engine.order.OrderSystem#finishOrder} made the
-     * order current, with the order's target already on the unit. An order system of a mod may run its own start rules instead.
+     * order current, with the order's target on the unit.
      * <p>
      * The unit stops where it stands and engages no enemy yet.
      *

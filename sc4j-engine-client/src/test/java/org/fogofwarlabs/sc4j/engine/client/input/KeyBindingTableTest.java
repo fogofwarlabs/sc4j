@@ -7,8 +7,8 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 
 /**
- * Tests the key binding table: exact compared modifiers, ignored other modifiers, repeats, replaced bindings, and the bindings of the characters
- * keys type on the keyboard layout.
+ * Checks that {@link KeyBindingTable} matches the compared modifiers exactly, repeats only repeatable bindings, replaces bindings and matches
+ * character bindings by the character a key types.
  */
 final class KeyBindingTableTest {
     private static final int SHIFT = KeyModifier.SHIFT.getMask();

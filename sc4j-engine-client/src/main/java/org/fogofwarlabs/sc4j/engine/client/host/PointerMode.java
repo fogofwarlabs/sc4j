@@ -9,7 +9,7 @@ public enum PointerMode {
      */
     NORMAL,
     /**
-     * The pointer is invisible while it is over the window's content area and moves freely; a client draws its own cursor there.
+     * The pointer is invisible while it is over the window's content area and moves freely.
      */
     HIDDEN,
     /**

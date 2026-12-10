@@ -25,8 +25,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Tests the engine cancel action: it asks the game's rules with the preview of its command's request whether a unit's cancel is allowed, and
- * submits the cancel of the checked slot only when they allow it.
+ * Checks that {@link CancelAction} asks the game's rules with the preview of its command's request and submits a cancel only when they allow it.
  */
 final class CancelActionTest {
     private static final int COMMAND_ID = 3;
@@ -58,8 +57,8 @@ final class CancelActionTest {
     }
 
     /**
-     * Holds a queue of {@value #QUEUE_LENGTH} entries at every producer and answers the cancel of an action's request with the verdict the test
-     * sets, keeping each request and slot it is handed; nothing else is trained or cancelled.
+     * Reports a queue of {@value #QUEUE_LENGTH} entries at every producer, answers a cancel request with the verdict the test sets and records
+     * each request and slot.
      */
     private static final class RuledCancels implements ProductionSystem, TickPhase {
         private final @NotNull UnitType queuedType;
@@ -89,6 +88,7 @@ final class CancelActionTest {
         private void setVerdict(@NotNull ActionVerdict verdict) {
             this.verdict = verdict;
         }
+
 
         @Override
         public int getQueueCapacity(@NotNull Unit producer) {

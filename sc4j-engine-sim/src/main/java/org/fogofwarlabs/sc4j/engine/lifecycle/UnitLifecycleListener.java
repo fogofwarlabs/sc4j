@@ -7,12 +7,11 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Hears the places of a unit's life that the unit lifecycle of the game carries out ({@link UnitLifecycle}). A system that keeps per-unit state
- * implements it: the game subscribes every system that implements it, in system registration order, when the game is created. Each method has an
- * empty default, so a system implements only the places it keeps state for.
+ * Listens to the lifecycle changes of units ({@link UnitLifecycle}). The game subscribes every system that implements it, in system
+ * registration order. Each method has an empty default.
  * <p>
- * Determinism contract: the listeners of a place run in subscription order, inside the simulation tick at the caller's point; a listener draws
- * random values only from the game generator with the sources its system documents and allocates nothing.
+ * Determinism contract: listeners run in subscription order, inside the simulation tick at the caller's point; a listener draws random values
+ * only from the game generator with the sources its system documents and allocates nothing.
  */
 public interface UnitLifecycleListener {
     /**

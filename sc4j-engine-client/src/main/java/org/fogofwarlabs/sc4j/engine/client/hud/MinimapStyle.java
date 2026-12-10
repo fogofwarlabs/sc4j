@@ -6,9 +6,8 @@ import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Decides the look of a {@link Minimap}: the hooks of the engine minimap renderer. The minimap asks its style for the colour of each unit
- * dot, of the fog and of the camera outline, and for the size of a ping at each of its frames. The engine default is
- * {@link StandardMinimapStyle}. Colours are packed {@code 0xRRGGBBAA}.
+ * Decides the look of a {@link Minimap}: the colours of unit dots, fog and the camera outline and the size of pings. Colours are packed
+ * {@code 0xRRGGBBAA}. The engine default is {@link StandardMinimapStyle}.
  */
 public interface MinimapStyle {
     /**
@@ -24,7 +23,7 @@ public interface MinimapStyle {
     /**
      * Reads the colour of a tile the local player does not see.
      *
-     * @param explored whether the player has seen the tile before
+     * @param explored whether the player has explored the tile
      * @return the packed colour
      */
     int getFogColor(boolean explored);

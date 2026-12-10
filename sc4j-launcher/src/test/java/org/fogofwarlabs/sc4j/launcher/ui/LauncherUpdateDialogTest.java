@@ -41,9 +41,8 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
 /**
- * Tests the Update dialog offscreen, against a local stand-in for GitHub: the offer shows the versions, the release date, the download size
- * and the release notes, and Skip this version closes it; Update shows the download's progress and Cancel returns to the offer; a ready
- * package offers Restart, which waits while a game runs; a failed download shows its reason with Retry.
+ * Tests the Update dialog offscreen against a local release server: the offer, the download with Cancel, Restart, and a failed download
+ * with Retry.
  */
 final class LauncherUpdateDialogTest {
     private static final @NotNull String REPOSITORY = "owner/sc4j";
@@ -63,9 +62,11 @@ final class LauncherUpdateDialogTest {
                                                  
                                                  **Full Changelog**: https://github.com/owner/sc4j/compare/v1.1.0...v1.2.0
                                                  """;
+
     private static final int FILLER_SIZE = 3 * 1024 * 1024;
     private static final long FILLER_SEED = 42;
     private static final @NotNull String FILLER_FILE = "/filler.bin";
+
     private static final double SHOWN_SHARE = 0.45;
     private static final double SCENE_WIDTH = 1280;
     private static final double SCENE_HEIGHT = 800;
@@ -152,6 +153,7 @@ final class LauncherUpdateDialogTest {
                 LauncherFxScenario.run(() -> {
                     Assertions.assertTrue(hasButton(shell.getRoot(), texts.get("update.cancel")));
                     Assertions.assertFalse(hasButton(shell.getRoot(), texts.get("update.start")));
+
                     layOut(shell);
 
                     LauncherFxScenario.findButton(shell.getRoot(), texts.get("update.cancel")).fire();
@@ -189,7 +191,9 @@ final class LauncherUpdateDialogTest {
 
                 new LauncherUpdateDialog(created, texts, 1, updater, release, RUNNING_VERSION, new SimpleBooleanProperty(true), () -> {
                 }, closed::incrementAndGet).open();
+
                 Assertions.assertNull(created.getRoot().lookup(".text-area"), "a release without notes shows no notes");
+
                 LauncherFxScenario.findButton(created.getRoot(), texts.get("update.start")).fire();
 
                 return created;
@@ -197,8 +201,11 @@ final class LauncherUpdateDialogTest {
             LauncherFxScenario.await(() -> hasButton(shell.getRoot(), texts.get("update.restart")), "the package is ready");
             LauncherFxScenario.run(() -> {
                 Assertions.assertTrue(hasLabel(shell.getRoot(), texts.format("update.ready", release.getVersion())));
+
                 LauncherFxScenario.findButton(shell.getRoot(), texts.get("update.restart")).fire();
+
                 Assertions.assertTrue(hasLabel(shell.getRoot(), texts.get("update.running")), "Restart waits for the game");
+
                 layOut(shell);
 
                 return null;
@@ -238,6 +245,7 @@ final class LauncherUpdateDialogTest {
             LauncherFxScenario.run(() -> {
                 Assertions.assertTrue(hasLabel(shell.getRoot(), mismatch));
                 Assertions.assertTrue(hasButton(shell.getRoot(), texts.get("update.later")));
+
                 layOut(shell);
 
                 return null;

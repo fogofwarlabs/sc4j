@@ -26,7 +26,7 @@ import java.util.regex.Pattern;
  * {@code getIsolateId} and {@code getHeapUsage}, which it answers at once. Of the {@code Debugger} domain it answers {@code enable}, which
  * sends a {@code Debugger.scriptParsed} event for each script file of the target, {@code getScriptSource}, the breakpoints by URL with their
  * conditions, the pause on exceptions, the pause request, {@code resume} and the steps at once, and {@code evaluateOnCallFrame} within the
- * pause ({@link InspectorDebugger}). Any other method, of any domain, gets an empty result, so that DevTools works without a profiler or pages.
+ * pause ({@link InspectorDebugger}). Any other method, of any domain, gets an empty result.
  * <p>
  * An evaluation with {@code throwOnSideEffect}, which DevTools sends while the console's text is typed, runs only a name or a chain of property
  * reads, as an inspection; any other text is refused. A request that waits longer than the timeout, while the host runs no requests and the
@@ -429,9 +429,9 @@ final class InspectorSession {
     }
 
     /**
-     * Checks whether a text compiles as console code, as DevTools asks before it evaluates a line: an incomplete text gives the error that
-     * makes DevTools wait for more lines. The check compiles the text without running it, at once on the session's thread: within a pause as a
-     * task of the pause, else as one machine call between the calls of the host's thread.
+     * Checks whether a text compiles as console code; an incomplete text gives the error after which DevTools waits for more lines. The check
+     * compiles the text without running it, at once on the session's thread: within a pause as a task of the pause, else as one machine call
+     * between the calls of the host's thread.
      */
     private @NotNull Map<String, Object> compileScript(@NotNull Map<String, Object> parameters) {
         String expression = requireString(parameters, "expression");
@@ -907,8 +907,8 @@ final class InspectorSession {
     }
 
     /**
-     * Sends a message, already JSON, through the writer thread; a session whose writer falls too far behind is closed without a close frame,
-     * so that the caller never waits for the connection.
+     * Sends a message, already JSON, through the writer thread; a session whose writer falls too far behind is closed without a close frame;
+     * the caller never waits for the connection.
      *
      * @param message the message
      */

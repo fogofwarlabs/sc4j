@@ -3,7 +3,7 @@ package org.fogofwarlabs.sc4j.engine.client.command;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Finds what the player points at on the screen: the world view converts the framebuffer position to the map and finds the unit there.
+ * Finds the target the player points at on the screen.
  */
 public interface TargetPicker {
     /**

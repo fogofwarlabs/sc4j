@@ -15,9 +15,8 @@ import java.util.regex.Pattern;
 import java.util.regex.PatternSyntaxException;
 
 /**
- * Holds the definitions of a group of settings in the order a form shows them, and validates saved values against them: the pre-run settings
- * a mod declares in its manifest ({@code settings}), the engine's settings ({@link EngineSettings}) and the in-game options a mod registers.
- * Schemas merge ({@link #merge}) as long as no key and no shared name repeats.
+ * Holds the definitions of a group of settings in form order and validates saved values against them. Schemas merge ({@link #merge}) as long
+ * as no key and no shared name repeats.
  * <p>
  * Each entry has the common fields {@code key}, {@code type}, {@code label}, {@code description}, {@code required}, {@code default} and
  * {@code message}, and the fields of its type: {@code check.contains}, {@code check.containsAny}, {@code detect.uninstallEntries},
@@ -407,7 +406,7 @@ public final class SettingsSchema {
     }
 
     /**
-     * Returns the definition of a setting name, as a form or a settings value file names it.
+     * Finds the definition of a setting by name.
      *
      * @param name the setting's name
      * @return the definition, or {@code null} when the schema has no setting of the name
@@ -417,7 +416,7 @@ public final class SettingsSchema {
     }
 
     /**
-     * Returns the definition of a typed key.
+     * Finds the definition of a typed key.
      *
      * @param <T> the Java type of the setting's value
      * @param key the key
@@ -446,8 +445,8 @@ public final class SettingsSchema {
     }
 
     /**
-     * Reads the defaults a manifest gives the settings of this schema, for example the engine's settings ({@code engineDefaults}): an object
-     * of setting keys and default values in the settings value file's form. Each default is converted with its setting and must pass the
+     * Reads the defaults a manifest gives the settings of this schema, such as {@code engineDefaults}: an object of setting keys and default
+     * values in the settings value file's form. Each default is converted with its setting and must pass the
      * setting's checks. Every problem is reported; a setting keeps its own default where the object gives none or an invalid one.
      *
      * @param defaults the object of defaults by setting key, or {@code null} when the manifest gives none
@@ -481,7 +480,7 @@ public final class SettingsSchema {
     /**
      * Resolves the schema for a player's locale: each {@code choice} setting whose default follows the player's locale
      * ({@link ChoiceSetting#isLocaleDefault}) takes the locale's option as its default ({@link ChoiceSetting#withLocale}); the other settings
-     * stay. The mod host resolves the run's settings for the run's player locale and the launcher its form for its display language.
+     * stay.
      *
      * @param locale the player's locale
      * @return the schema resolved for the locale, in the same order

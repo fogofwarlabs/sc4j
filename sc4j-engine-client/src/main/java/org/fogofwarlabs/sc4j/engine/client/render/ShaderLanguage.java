@@ -4,9 +4,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Names the language of a {@link ShaderSource}: a language name and its version, for example GLSL {@code 330} (core profile). A
- * {@link GraphicsDevice} lists the languages it compiles ({@link GraphicsCapabilities#getShaderLanguages}); a renderer picks the sources of one
- * of them.
+ * Names the language of a {@link ShaderSource}: a language name and its version, for example GLSL {@code 330}.
  */
 public final class ShaderLanguage {
     /**
@@ -14,7 +12,7 @@ public final class ShaderLanguage {
      */
     public static final @NotNull String GLSL = "GLSL";
     /**
-     * The OpenGL shading language 3.30, core profile: the language that every OpenGL device of the engine compiles.
+     * The OpenGL shading language 3.30, core profile, which every OpenGL device of the engine compiles.
      */
     public static final @NotNull ShaderLanguage GLSL_330 = new ShaderLanguage(GLSL, 330);
 
@@ -24,7 +22,7 @@ public final class ShaderLanguage {
      * Creates a {@link ShaderLanguage} instance.
      *
      * @param name    the language name, for example {@link #GLSL}
-     * @param version the version as the language's sources declare it, for example {@code 450}
+     * @param version the version as the language's sources declare it
      * @return the created {@link ShaderLanguage} instance
      */
     public static @NotNull ShaderLanguage of(@NotNull String name, int version) {
@@ -41,14 +39,14 @@ public final class ShaderLanguage {
     }
 
     /**
-     * @return the language name, for example {@link #GLSL}
+     * @return the language name
      */
     public @NotNull String getName() {
         return this.name;
     }
 
     /**
-     * @return the version as the language's sources declare it, for example {@code 330}
+     * @return the version as the language's sources declare it
      */
     public int getVersion() {
         return this.version;

@@ -7,10 +7,9 @@ import org.jetbrains.annotations.NotNull;
  * <p>
  * The hash starts at {@link #OFFSET_BASIS}. Each mixed {@code int} is taken as an unsigned {@code 32}-bit value: the hash is XORed with it,
  * multiplied by {@link #PRIME} and then XORed with itself shifted right by {@link #FOLD_SHIFT} bits. A {@code long} is mixed as its low and
- * then its high {@code 32} bits, a {@code boolean} as {@code 1} or {@code 0}. The function is part of the engine contract: it does not change
- * between engine versions of one major version, so recorded hashes stay comparable.
+ * then its high {@code 32} bits, a {@code boolean} as {@code 1} or {@code 0}. The function does not change within one major engine version.
  * <p>
- * One instance is reused for every computation ({@link #reset()}), so computing a hash allocates nothing.
+ * An instance is reused across computations through {@link #reset()}.
  */
 public final class StateHash {
     /**

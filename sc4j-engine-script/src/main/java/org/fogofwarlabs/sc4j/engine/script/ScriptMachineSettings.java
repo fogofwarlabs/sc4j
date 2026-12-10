@@ -41,7 +41,7 @@ public final class ScriptMachineSettings {
         /**
          * Creates a {@link Builder} instance with the default settings.
          *
-         * @param seed the seed of the script context (its random state and hash seed) and of the machine's own random generator, the same on machines that must agree
+         * @param seed the seed of the script context and of the machine's own random generator, the same on machines that must agree
          */
         public Builder(long seed) {
             this.seed = seed;

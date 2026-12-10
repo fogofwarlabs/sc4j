@@ -8,10 +8,8 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Chooses the order each unit of a group takes for a requested order ({@link PlayerActions#issueGroupOrder}): for example the order a unit
- * takes for a click on a target (move to a point, attack an enemy, gather from a container), or the unit's own attack order for a general attack.
- * A unit without an order for the request is left out. The resolver gets the group order ({@link GroupOrder}): the request with its player and
- * command, the requested order type, the group's target and the state the game keeps for the group.
+ * Chooses the order each unit of a group takes for a requested order ({@link PlayerActions#issueGroupOrder}), for example a move, attack or
+ * gather order for a click on a target. A unit without an order for the request is left out.
  * <p>
  * Determinism contract: a resolution reads the game state and the group order only, changes nothing, draws no random value and allocates
  * nothing.
@@ -26,7 +24,7 @@ public interface OrderResolver {
     /**
      * Chooses the order a unit of a group order takes.
      *
-     * @param group the group order that runs: its request, its requested order type ({@link GroupOrder#getOrderType()}), its target and the state the game keeps for the group
+     * @param group the group order: its request, requested order type ({@link GroupOrder#getOrderType()}), target and group state
      * @param unit  the unit
      * @return the order type the unit takes, or {@code null} if the unit takes no order for the request
      */

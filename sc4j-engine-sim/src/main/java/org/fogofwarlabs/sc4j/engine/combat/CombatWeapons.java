@@ -24,10 +24,8 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Fires the weapon mounts of the units of the standard combat, the weapon role of {@link StandardCombatSystem}: the mounts of a unit's type,
- * the ready tick of each mount in one unit column of the combat system, the fire of a mount through the projectile system or at once, the miss
- * hooks and the splash around a hit. The rules are those of {@link StandardCombatSystem}. The list of the units a splash reaches holds every unit
- * of the unit pool and follows its growth.
+ * Fires the weapon mounts of units: the weapon role of {@link StandardCombatSystem}. It keeps the ready tick of each mount in a unit column,
+ * fires a mount through the projectile system or at once, and applies the miss hooks and the splash around a hit.
  */
 final class CombatWeapons implements WeaponFire {
     /**
@@ -160,7 +158,7 @@ final class CombatWeapons implements WeaponFire {
 
     /**
      * Fires one mount of a unit at a target if the mount is ready, its weapon selects the target, the target can be attacked and is within the
-     * range of that weapon; the mount then waits for its weapon's cooldown. An animation program that names its mount fires this way.
+     * range of that weapon; the mount then waits for its weapon's cooldown.
      * <p>
      * The standard fire launches the weapon's projectile or hits at once, as {@link #fireWeapon(Unit, Unit)} does; the mount is ready again after
      * the weapon's cooldown after the {@link Stat#WEAPON_COOLDOWN} modifiers, at least one tick.
@@ -322,7 +320,7 @@ final class CombatWeapons implements WeaponFire {
     }
 
     /**
-     * Raises the capacity of the splash list to the capacity of the unit pool after it changed.
+     * Raises the capacity of the splash list to the capacity of the unit pool.
      */
     private void followUnitCapacity(@NotNull EntityPool<?> pool, int previousCapacity) {
         this.splashUnits.ensureCapacity(pool.getCapacity());

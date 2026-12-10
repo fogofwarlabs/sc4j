@@ -14,9 +14,9 @@ import java.util.IdentityHashMap;
 import java.util.Map;
 
 /**
- * Holds a {@link Texture} of an {@link ImageGraphicsDevice} as a Java2D picture: {@link TextureFormat#RGBA8}, {@link TextureFormat#RG8} and
- * {@link TextureFormat#R8} texels are kept as opaque-or-translucent ARGB pixels ({@code R8} as gray, {@code RG8} with no blue), and each
- * colour's tinted copy, each team colour's masked copy and the distance field coverage are made once and kept until the texels change.
+ * Holds a {@link Texture} of an {@link ImageGraphicsDevice} as a Java2D picture. {@link TextureFormat#RGBA8}, {@link TextureFormat#RG8} and
+ * {@link TextureFormat#R8} texels are kept as ARGB pixels ({@code R8} as gray, {@code RG8} with no blue). Tinted copies, team colour masked
+ * copies and the distance field coverage are made once and kept until the texels change.
  */
 final class ImageTexture implements Texture {
     private static final int OPAQUE_WHITE = 0xFFFFFFFF;
@@ -26,9 +26,11 @@ final class ImageTexture implements Texture {
     private static final int RGBA_RED_SHIFT = 24;
     private static final int RGBA_GREEN_SHIFT = 16;
     private static final int RGBA_BLUE_SHIFT = 8;
+
     private static final int ARGB_ALPHA_SHIFT = 24;
     private static final int ARGB_RED_SHIFT = 16;
     private static final int ARGB_GREEN_SHIFT = 8;
+
     private static final int CHANNEL_MASK = 0xFF;
     private static final int HALF_DIVISOR = 2;
 
@@ -199,7 +201,9 @@ final class ImageTexture implements Texture {
     }
 
     /**
-     * Sets how the texture is sampled from now on; a picture is always drawn nearest-neighbour.
+     * Sets how the texture is sampled.
+     * <p>
+     * A picture is always drawn nearest-neighbour.
      *
      * @param sampling the sampling
      * @throws IllegalStateException if the texture is closed

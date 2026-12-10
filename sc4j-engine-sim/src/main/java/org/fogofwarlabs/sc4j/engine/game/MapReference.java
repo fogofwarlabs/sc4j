@@ -3,11 +3,13 @@ package org.fogofwarlabs.sc4j.engine.game;
 import org.fogofwarlabs.sc4j.base.io.DigestUtils;
 import org.jetbrains.annotations.NotNull;
 
+import java.io.IOException;
+import java.nio.file.Path;
 import java.util.Arrays;
 
 /**
- * Names the map of a game setup: a name for people and a digest of the map contents, so two machines can check that
- * they play the same map. The mod's map loader reads the map itself.
+ * Names the map of a game setup: a name for people and a digest of the map contents to compare maps across machines. The mod's map loader
+ * reads the map itself.
  */
 public final class MapReference {
     /**
@@ -24,6 +26,18 @@ public final class MapReference {
      */
     public static @NotNull MapReference create(@NotNull String name, byte @NotNull [] contents) {
         return new MapReference(name, DigestUtils.sha256(contents));
+    }
+
+    /**
+     * Creates the reference of a map file, read in blocks: its name and the {@value #DIGEST_ALGORITHM} digest of its contents.
+     *
+     * @param name the map name
+     * @param file the map file
+     * @return the created {@link MapReference} instance
+     * @throws IOException if the file cannot be read
+     */
+    public static @NotNull MapReference create(@NotNull String name, @NotNull Path file) throws IOException {
+        return new MapReference(name, DigestUtils.sha256(file));
     }
 
 

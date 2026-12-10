@@ -110,6 +110,7 @@ public final class RollingLogFile implements LogSink, Closeable {
 
         this.writer.write(text);
         this.writer.flush();
+
         this.size += byteLength;
     }
 

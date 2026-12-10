@@ -9,7 +9,7 @@ import java.util.Objects;
 /**
  * Holds the pixels of one layer of a picture in one primitive array: unsigned bytes for {@link PixelFormat#INDEXED_8} and
  * {@link PixelFormat#ALPHA_8}, packed {@code int} colours for {@link PixelFormat#RGBA_8888}. The owner of the layer decides
- * where each frame or tile starts; the layer itself is a flat pixel sequence. The values are copied in and out, so a
+ * where each frame or tile starts; the layer itself is a flat pixel sequence. The values are copied in and out; a
  * layer never changes.
  */
 public final class PixelLayer {

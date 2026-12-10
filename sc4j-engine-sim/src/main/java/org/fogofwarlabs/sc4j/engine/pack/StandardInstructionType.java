@@ -17,7 +17,7 @@ enum StandardInstructionType implements PackInstructionType {
         /**
          * Creates the instruction of one instruction object.
          *
-         * @param reader the instruction object, its keyword value, arguments and the names the pack resolves
+         * @param reader the reader of the instruction object
          * @return the created instruction
          * @throws IOException if the object is not a valid instruction of this type
          */
@@ -39,7 +39,7 @@ enum StandardInstructionType implements PackInstructionType {
         /**
          * Creates the instruction of one instruction object.
          *
-         * @param reader the instruction object, its keyword value, arguments and the names the pack resolves
+         * @param reader the reader of the instruction object
          * @return the created instruction
          * @throws IOException if the object is not a valid instruction of this type
          */
@@ -61,7 +61,7 @@ enum StandardInstructionType implements PackInstructionType {
         /**
          * Creates the instruction of one instruction object.
          *
-         * @param reader the instruction object, its keyword value, arguments and the names the pack resolves
+         * @param reader the reader of the instruction object
          * @return the created instruction
          * @throws IOException if the object is not a valid instruction of this type
          */
@@ -83,7 +83,7 @@ enum StandardInstructionType implements PackInstructionType {
         /**
          * Creates the instruction of one instruction object.
          *
-         * @param reader the instruction object, its keyword value, arguments and the names the pack resolves
+         * @param reader the reader of the instruction object
          * @return the created instruction
          * @throws IOException if the object is not a valid instruction of this type
          */
@@ -99,7 +99,7 @@ enum StandardInstructionType implements PackInstructionType {
         /**
          * Creates the instruction of one instruction object.
          *
-         * @param reader the instruction object, its keyword value, arguments and the names the pack resolves
+         * @param reader the reader of the instruction object
          * @return the created instruction
          * @throws IOException if the object is not a valid instruction of this type
          */
@@ -122,7 +122,7 @@ enum StandardInstructionType implements PackInstructionType {
         /**
          * Creates the instruction of one instruction object.
          *
-         * @param reader the instruction object, its keyword value, arguments and the names the pack resolves
+         * @param reader the reader of the instruction object
          * @return the created instruction
          * @throws IOException if the object is not a valid instruction of this type
          */
@@ -138,7 +138,7 @@ enum StandardInstructionType implements PackInstructionType {
         /**
          * Creates the instruction of one instruction object.
          *
-         * @param reader the instruction object, its keyword value, arguments and the names the pack resolves
+         * @param reader the reader of the instruction object
          * @return the created instruction
          * @throws IOException if the object is not a valid instruction of this type
          */
@@ -156,7 +156,7 @@ enum StandardInstructionType implements PackInstructionType {
         /**
          * Creates the instruction of one instruction object.
          *
-         * @param reader the instruction object, its keyword value, arguments and the names the pack resolves
+         * @param reader the reader of the instruction object
          * @return the created instruction
          * @throws IOException if the object is not a valid instruction of this type
          */
@@ -174,7 +174,7 @@ enum StandardInstructionType implements PackInstructionType {
         /**
          * Creates the instruction of one instruction object.
          *
-         * @param reader the instruction object, its keyword value, arguments and the names the pack resolves
+         * @param reader the reader of the instruction object
          * @return the created instruction
          * @throws IOException if the object is not a valid instruction of this type
          */
@@ -190,7 +190,7 @@ enum StandardInstructionType implements PackInstructionType {
         /**
          * Creates the instruction of one instruction object.
          *
-         * @param reader the instruction object, its keyword value, arguments and the names the pack resolves
+         * @param reader the reader of the instruction object
          * @return the created instruction
          * @throws IOException if the object is not a valid instruction of this type
          */
@@ -212,7 +212,7 @@ enum StandardInstructionType implements PackInstructionType {
         /**
          * Creates the instruction of one instruction object.
          *
-         * @param reader the instruction object, its keyword value, arguments and the names the pack resolves
+         * @param reader the reader of the instruction object
          * @return the created instruction
          * @throws IOException if the object is not a valid instruction of this type
          */

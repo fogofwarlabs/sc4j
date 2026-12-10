@@ -11,10 +11,9 @@ import org.fogofwarlabs.sc4j.engine.math.FixedPointUtils;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Reads the motion profile values of a unit or projectile from the game's motion profile table by the motion profile of its motion state
- * ({@link MotionState#getMotionProfileIndex}): the engine default {@link MotionProfileSource}. An object without a motion profile has top
- * speed, acceleration and stopping distance {@code 0} and no accelerating turn. The columns are resolved when it is created; a read is two array
- * reads.
+ * Reads the motion profile values of a unit or projectile from the game's motion profile table by its motion profile
+ * ({@link MotionState#getMotionProfileIndex}). An object without a motion profile has top speed, acceleration and stopping distance {@code 0}
+ * and no accelerating turn.
  */
 public final class TableMotionProfileSource implements MotionProfileSource {
     private final @NotNull IntColumn topSpeed;
@@ -61,7 +60,7 @@ public final class TableMotionProfileSource implements MotionProfileSource {
     /**
      * @param motion the motion state of the object
      * @param object the moving object
-     * @return the distance the object's motion profile needs to stop from its top speed, fixed-point with {@link FixedPointUtils#FRACTION_BITS} fraction bits
+     * @return the stopping distance from top speed, fixed-point with {@link FixedPointUtils#FRACTION_BITS} fraction bits
      */
     @Override
     public int getStoppingDistance(@NotNull MotionState motion, @NotNull Entity object) {

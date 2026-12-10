@@ -19,8 +19,7 @@ import java.io.IOException;
  * Seeding follows the PCG reference: the increment is {@code (stream << 1) | 1}, the state starts at {@code 0}, one step,
  * the seed is added and one more step follows.
  * <p>
- * A new generator is inactive, and a draw while inactive throws: a draw outside a tick is a bug of its caller. The saved
- * state holds the state and the increment.
+ * A new generator is inactive, and a draw while inactive throws. The saved state holds the state and the increment.
  */
 public final class PcgRandom implements DeterministicRandom {
     /**
@@ -199,7 +198,7 @@ public final class PcgRandom implements DeterministicRandom {
     }
 
     /**
-     * Writes this part of the simulation state: the words of {@link #saveState()}, straight to the writer without a saved state.
+     * Writes this part of the simulation state: the words of {@link #saveState()}.
      *
      * @param writer the writer of the snapshot
      */
@@ -213,8 +212,7 @@ public final class PcgRandom implements DeterministicRandom {
     }
 
     /**
-     * Reads this part of the simulation state back, replacing the current values: the saved words, straight from the reader; the active
-     * flag stays as it is.
+     * Reads this part of the simulation state back, replacing the current values: the saved words. The active flag stays as it is.
      *
      * @param reader the reader of the snapshot
      * @throws IOException if the snapshot ends early or the words are no state of a PCG generator

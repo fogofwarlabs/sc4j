@@ -6,9 +6,8 @@ import org.jetbrains.annotations.NotNull;
 import java.util.Collection;
 
 /**
- * Shows the units a local player has selected and takes the player's requests to change them, for example a press on a unit of the HUD's
- * selection display. The engine default {@link OrderedSelection} changes at once; a selection that is synchronized game state submits the
- * game's selection commands and shows the result when the game has run them.
+ * A {@link Selection} that takes the local player's requests to change it. The engine default {@link OrderedSelection} changes at once; a
+ * selection kept as synchronized game state submits selection commands and shows the result once the game has run them.
  */
 public interface EditableSelection extends Selection {
     /**

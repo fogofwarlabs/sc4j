@@ -27,10 +27,11 @@ public final class IndexTranslatePreset implements TranslationPreset {
 
     private static final @NotNull String ID = "index-translate-2b";
     private static final @NotNull String DISPLAY_NAME = "Index-Translate-2B";
+
     private static final @NotNull String LICENSE_NAME = "Apache-2.0";
     private static final @NotNull URI LICENSE_ADDRESS = URI.create("https://www.apache.org/licenses/LICENSE-2.0");
-    private static final @NotNull String MODEL_REVISION =
-            "https://huggingface.co/IndexTeam/Index-Translate-2B-GGUF/resolve/3a0eca6ce931d88d00614d427ab3ed8ff0743902/";
+
+    private static final @NotNull String MODEL_REVISION = "https://huggingface.co/IndexTeam/Index-Translate-2B-GGUF/resolve/3a0eca6ce931d88d00614d427ab3ed8ff0743902/";
     private static final @NotNull PresetFile MODEL = new PresetFile(MODEL_FILE, URI.create(MODEL_REVISION + MODEL_FILE), 1_312_164_352L,
                                                                     "044b313d29342bd3b2c77cbb64023ca0d209bd9b3247763f9d162767ef2d746a");
 
@@ -116,14 +117,14 @@ public final class IndexTranslatePreset implements TranslationPreset {
     }
 
     /**
-     * Loads the translation model from the installed files.
+     * Creates a {@link TranslationModel} instance from the installed files.
      * <p>
      * The model runs on the GPU when the device of the options is {@link TranslationDevice#AUTOMATIC} and the machine has one, else on the
      * CPU, also when the GPU fails.
      *
      * @param folder  the folder holding the preset's files
      * @param options the options of the model, such as its device; the preset applies those its model supports
-     * @return the loaded translation model, which the caller closes
+     * @return the created {@link TranslationModel} instance, which the caller closes
      * @throws ModelException if a file is missing or cannot be loaded
      */
     @Override
@@ -134,10 +135,10 @@ public final class IndexTranslatePreset implements TranslationPreset {
     }
 
     /**
-     * Loads the language identifier from the installed files.
+     * Creates a {@link LanguageIdentifier} instance from the installed files.
      *
      * @param folder the folder holding the preset's files
-     * @return the loaded language identifier, which the caller closes, or {@code null} when the preset has none
+     * @return the created {@link LanguageIdentifier} instance, which the caller closes, or {@code null} when the preset has none
      * @throws ModelException if a file is missing or cannot be loaded
      */
     @Override

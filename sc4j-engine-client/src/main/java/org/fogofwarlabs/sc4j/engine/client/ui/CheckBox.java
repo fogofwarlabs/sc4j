@@ -11,8 +11,8 @@ import org.jetbrains.annotations.Nullable;
 import java.util.Objects;
 
 /**
- * Holds a checked state on a {@link CheckModel}: a check box toggles it when activated; an option button ({@link #isOption}) checks itself
- * and clears the other option buttons of its layer in the same group ({@link #getGroup}). Both report the change ({@link #reportChanged}).
+ * Holds a checked state on a {@link CheckModel}. When activated, a check box toggles; an option button ({@link #isOption}) checks itself and
+ * clears the other option buttons of its layer in the same group ({@link #getGroup}). Both report the change ({@link #reportChanged}).
  * <p>
  * Its look is the theme's {@link #SKIN}; the plain skin draws the box at the left edge, a square of the widget's height, with the text right
  * of it.
@@ -45,6 +45,7 @@ public class CheckBox extends TextWidget {
 
 
     private final @NotNull CheckModel model;
+
     private @Nullable String group;
 
     /**
@@ -57,6 +58,7 @@ public class CheckBox extends TextWidget {
         super(text);
 
         this.model = new CheckModel(option);
+
         this.group = null;
     }
 

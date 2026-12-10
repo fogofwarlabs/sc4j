@@ -21,8 +21,8 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
- * Tests the engine default follow behavior over the standard order and movement systems: a follower moves after its target and stops within the
- * follow range, a follow target hook takes a target it uses, and a follow without target ends in the idle order.
+ * Tests that {@link FollowBehavior} moves after its target, stops within the follow range, lets a follow target hook use the target and ends
+ * without a target.
  */
 final class FollowBehaviorTest {
     private static final int UNIT_LIMIT = 4;
@@ -34,6 +34,14 @@ final class FollowBehaviorTest {
     private static final int ACCELERATION = 64;
     private static final int STOPPING_DISTANCE = 2048;
     private static final int TURN_RATE = 40;
+
+    private static void updateOrders(@NotNull Game game) {
+        EntityPool<Unit> units = game.getPool(Unit.KIND);
+
+        for (Unit unit = units.getFirstUsed(); unit != null; unit = units.getNextUsed(unit)) {
+            game.getSystem(OrderSystem.KEY).update(unit);
+        }
+    }
 
     private final @NotNull OrderType follow;
     private final @NotNull OrderType guard;
@@ -164,13 +172,5 @@ final class FollowBehaviorTest {
 
             return true;
         };
-    }
-
-    private static void updateOrders(@NotNull Game game) {
-        EntityPool<Unit> units = game.getPool(Unit.KIND);
-
-        for (Unit unit = units.getFirstUsed(); unit != null; unit = units.getNextUsed(unit)) {
-            game.getSystem(OrderSystem.KEY).update(unit);
-        }
     }
 }

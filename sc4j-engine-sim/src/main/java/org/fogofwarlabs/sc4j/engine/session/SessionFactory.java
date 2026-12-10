@@ -14,16 +14,14 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Creates the {@link GameSession}s of a created engine {@link Game}: a local game, a replay or a network game. The mod creates the game and
- * its inputs (its own input stream), its {@link ReplayPlayer} or its network session; the factory binds them to a simulation and its driver,
- * with the command types of the game ({@link GameSource#getCommands()}), which the session keeps for its client.
- * A local game runs each tick when asked and confirms it at once; a replay runs as its player says; a network game runs as its session lets
- * it. A game with its own driver (its own rules of when ticks run, over its own {@link Simulation}) gets a session of any kind around that
- * driver.
+ * Creates the {@link GameSession}s of a created {@link Game}: a local game, a replay or a network game. The factory binds the game, its
+ * inputs, its {@link ReplayPlayer} or its network session to a simulation driver, with the game's command types
+ * ({@link GameSource#getCommands()}). A local game runs each tick when asked and confirms it at once. A game with its own driver over its own
+ * {@link Simulation} gets a session of any kind around that driver.
  */
 public final class SessionFactory {
     /**
-     * Runs a tick whenever asked and confirms it at once: the driver of a game whose ticks never run again.
+     * Runs a tick whenever asked and confirms it at once.
      */
     private static final class ConfirmingDriver implements SimulationDriver {
         private final @NotNull Simulation simulation;
@@ -42,7 +40,9 @@ public final class SessionFactory {
 
 
         /**
-         * Runs the next tick of the simulation and confirms it.
+         * Runs the next tick of the simulation if it may run now.
+         * <p>
+         * Confirms the tick after it ran.
          *
          * @return {@code true}: the tick ran
          */
@@ -56,8 +56,7 @@ public final class SessionFactory {
     }
 
     /**
-     * Creates a {@link GameSession} instance of a local game: the local player's commands go to a {@link LocalInputs} queue, which hands them
-     * over at each tick.
+     * Creates a {@link GameSession} instance of a local game whose local player's commands go to a {@link LocalInputs} queue.
      *
      * @param game        the game
      * @param commands    the command types of the game by id
@@ -72,8 +71,8 @@ public final class SessionFactory {
     }
 
     /**
-     * Creates a {@link GameSession} instance of a local game with a mod's own command path: the local player's commands go to the mod's sink
-     * (for example its own turn buffer), and the mod's inputs hand over every command, the local player's included.
+     * Creates a {@link GameSession} instance of a local game with a mod's own command path: the local player's commands go to the mod's sink,
+     * and the mod's inputs hand over every command.
      *
      * @param game        the game
      * @param commands    the command types of the game by id
@@ -88,8 +87,8 @@ public final class SessionFactory {
     }
 
     /**
-     * Creates a {@link GameSession} instance of a local game whose ticks the game's own driver runs: the local player's commands go to the
-     * game's sink, and the driver's simulation hands over every command through its inputs, the local player's included.
+     * Creates a {@link GameSession} instance of a local game whose ticks the game's own driver runs. The local player's commands go to the
+     * game's sink.
      *
      * @param driver      the driver of the game's simulation
      * @param commands    the command types of the game by id
@@ -103,8 +102,7 @@ public final class SessionFactory {
     }
 
     /**
-     * Creates a {@link GameSession} instance of a replay without local player whose ticks a replay driver runs: the engine
-     * {@link ReplayPlayer} (forward, paused or after a seek) or the game's own replay driver.
+     * Creates a {@link GameSession} instance of a replay without local player, run by a {@link ReplayPlayer} or the game's own replay driver.
      *
      * @param driver   the driver of the replay
      * @param commands the command types of the game by id
@@ -115,9 +113,8 @@ public final class SessionFactory {
     }
 
     /**
-     * Creates a {@link GameSession} instance of a network game over this machine's network session, which is bound to the game: the local
-     * player's commands go to the session's outgoing sink, and every player's commands, the local player's included, come back through the
-     * session's inputs. The computer players every machine runs act in their system's phase.
+     * Creates a {@link GameSession} instance of a network game over this machine's network session. The local player's commands go to the
+     * session's outgoing sink.
      *
      * @param session     the network session of this machine
      * @param commands    the command types of the game by id
@@ -131,9 +128,8 @@ public final class SessionFactory {
 
     /**
      * Creates a {@link GameSession} instance of a network game whose ticks the game's own network driver runs, without an engine
-     * {@link NetworkSession}: the local player's commands go to the game's outgoing sink, and every player's commands come back through the
-     * driver's inputs. The driver's status tells a client how the game's network stands ({@link GameSession#getNetworkStatus()}), for example
-     * for the engine's waiting dialog.
+     * {@link NetworkSession}. The local player's commands go to the game's outgoing sink; the session reports the driver's status
+     * ({@link GameSession#getNetworkStatus()}).
      *
      * @param driver      the game's network driver
      * @param commands    the command types of the game by id

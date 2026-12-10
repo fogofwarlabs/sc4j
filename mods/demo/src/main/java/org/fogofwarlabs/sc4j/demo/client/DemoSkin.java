@@ -34,26 +34,24 @@ import java.util.List;
 
 /**
  * Holds the look of the demo's client made of the pictures of its pack: the screen pictures (the menu background, the loading picture of each
- * faction, the victory and defeat backdrops), the emblem of each faction, the theme of the menus (the first faction's panel and buttons), the HUD
- * theme of each faction (with its icon catalog), the game's backdrop beyond the map's edge ({@value #BACKDROP}, a dark seamless texture apart from
- * the black of unexplored ground) and the cursors. The pack names the pictures by these rules: {@code loading-<faction>} and
- * {@code emblem-<faction>}; per faction {@code <faction>-panel}, {@code <faction>-field} (the recessed frame of the menus' text fields, drop-down
- * lists, lists and tables), {@code <faction>-selection} (the lit band under the selected row of a list or table), {@code <faction>-button-<state>}
- * (normal, hover, pressed, disabled, and selected: the lit frame of a chosen tab), {@code <faction>-topbar}, the console pieces
- * {@code <faction>-console-plate} (the seamless texture of the console's frame, with its nails), {@code <faction>-console-well} (the same texture
- * without nails or rivets, a little darker: the quiet ground of everything that shows texts or icons), {@code <faction>-console-frame} (the console's
- * frame), {@code <faction>-console-minimap}, {@code <faction>-console-selection}, {@code <faction>-console-queue} and
+ * faction, the victory and defeat backdrops), the emblem of each faction, the theme of the menus (the first faction's panel and buttons), the
+ * HUD theme of each faction (with its icon catalog), the game's backdrop beyond the map's edge ({@value #BACKDROP}) and the cursors.
+ * <p>
+ * The pack names the pictures by these rules: {@code loading-<faction>} and {@code emblem-<faction>}; per faction {@code <faction>-panel},
+ * {@code <faction>-field} (the frame of the menus' text fields, drop-down lists, lists and tables), {@code <faction>-selection} (the band under
+ * the selected row of a list or table), {@code <faction>-button-<state>} (normal, hover, pressed, disabled, and selected: the frame of a chosen
+ * tab), {@code <faction>-topbar}, the console pieces {@code <faction>-console-plate} (the seamless texture of the console's frame),
+ * {@code <faction>-console-well} (the quiet texture under everything that shows texts or icons), {@code <faction>-console-frame},
+ * {@code <faction>-console-minimap}, {@code <faction>-console-selection}, {@code <faction>-console-queue} and
  * {@code <faction>-console-command} (the wells of the console's sections), {@code <faction>-slot}, {@code <faction>-supply},
- * {@code <faction>-order-<order type>}, {@code <faction>-cancel} (the cancel button) and {@code <faction>-rally} (the rally button); per unit type
- * {@code icon-<unit type>} (its train or build button) and {@code portrait-<unit type>}; per resource kind {@code resource-<resource kind>}; and
- * {@code cursor-<name>}. An order type, unit type or resource kind without a picture, and a cancel or rally button without one, keeps the engine's
- * text.
+ * {@code <faction>-order-<order type>}, {@code <faction>-cancel} and {@code <faction>-rally}; per unit type {@code icon-<unit type>} (its
+ * train or build button) and {@code portrait-<unit type>}; per resource kind {@code resource-<resource kind>}; and {@code cursor-<name>}. An
+ * order type, unit type or resource kind without a picture, and a cancel or rally button without one, keeps the engine's text.
  * <p>
  * The top bar, the console, the buttons and the menu panel are laid out from their pieces at the pieces' own resolution: the plate repeats
  * under the console's frame and the quiet texture under the top bar, the console's wells, the buttons and the menu panel, both from the canvas
- * origin, so neighbouring pieces show one continuous texture and each button its own part of it; the frames, wells and button frames repeat
- * their edges and centres ({@link SliceFill#TILE}), so no piece is scaled at any window size. A HUD tooltip is the faction's slot frame over its
- * quiet texture, a HUD dialog (the network waiting dialog) the faction's panel over its quiet texture, each padded by its frame's border.
+ * origin; the frames, wells and button frames repeat their edges and centres ({@link SliceFill#TILE}). A HUD tooltip is the faction's slot
+ * frame over its quiet texture, a HUD dialog the faction's panel over its quiet texture, each padded by its frame's border.
  */
 public final class DemoSkin implements AutoCloseable {
     /**
@@ -141,7 +139,7 @@ public final class DemoSkin implements AutoCloseable {
      * @param client  the scene client
      * @param content the demo content with its pack
      * @param font    the font of the texts
-     * @return the opened skin
+     * @return the created {@link DemoSkin} instance, closed by the caller
      * @throws IOException if a picture of the skin cannot be read
      */
     public static @NotNull DemoSkin open(@NotNull SceneClient client, @NotNull DemoContent content, @NotNull Font font) throws IOException {
@@ -294,6 +292,7 @@ public final class DemoSkin implements AutoCloseable {
         cursors.setCursor(CursorContext.TARGET, attack);
         cursors.setCursor(CursorContext.PLACE, pictures.getDetails(ResourceKey.of(CURSOR_PREFIX + BUILD_CURSOR)));
         cursors.setCursor(CursorContext.PLACE_INVALID, pictures.getDetails(ResourceKey.of(CURSOR_PREFIX + INVALID_CURSOR)));
+
         cursors.setOrderCursor(orders.getMove(), move);
         cursors.setOrderCursor(orders.getPatrol(), move);
         cursors.setOrderCursor(orders.getGather(), move);

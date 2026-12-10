@@ -102,8 +102,8 @@ public final class RoundTripEstimator {
 
 
     /**
-     * Takes a round trip sample into the smoothed round trip, its variation and the timeout; the timeout no longer backs off. A negative
-     * sample is ignored.
+     * Takes a round trip sample into the smoothed round trip, its variation and the timeout, and resets the back-off. A negative sample is
+     * ignored.
      *
      * @param sampleMillis the time from a send to its answer, in milliseconds
      */

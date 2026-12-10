@@ -7,6 +7,7 @@ import org.fogofwarlabs.sc4j.engine.net.transport.TransportTimeouts;
 import org.fogofwarlabs.sc4j.engine.timeline.Timeline;
 import org.fogofwarlabs.sc4j.net.DatagramLink;
 import org.fogofwarlabs.sc4j.net.DelayedDatagramLink;
+import org.fogofwarlabs.sc4j.net.LinkConditions;
 import org.fogofwarlabs.sc4j.net.NetworkClock;
 import org.fogofwarlabs.sc4j.net.udp.LanNetwork;
 import org.jetbrains.annotations.NotNull;
@@ -15,13 +16,12 @@ import java.net.InetSocketAddress;
 import java.util.List;
 
 /**
- * Holds where the demo's network games run: every socket on the loopback address {@value #LOOPBACK} (the demo plays network games on one
- * machine only, so nothing reaches the real network and no firewall asks), the UDP port of a hosted room's network (its lobby, game and room
- * discovery share one socket), and the turn timing of the games: a host chooses the turn rate of its room from {@link #TURN_RATES}, by default
- * {@value #DEFAULT_TURN_RATE} turns per second, and a turn spans the ticks of one second at speed 1 ({@value #TICKS_PER_SECOND}) shared by
- * the turns of a second. A joiner's network takes any free port. For trying a game under bad network conditions, the settings may add
- * latency, jitter and loss to the game's link ({@link #withLink}) and change the transport's timing ({@link #withTimeouts}), and a machine may
- * capture the snapshots of a tick-stamped game less often ({@link #withSnapshotInterval}).
+ * Holds where the demo's network games run: every socket on the loopback address {@value #LOOPBACK}, the UDP port of a hosted room's network
+ * (its lobby, game and room discovery share one socket), and the turn timing of the games: a host chooses the turn rate of its room from
+ * {@link #TURN_RATES}, by default {@value #DEFAULT_TURN_RATE} turns per second, and a turn spans the ticks of one second at speed 1
+ * ({@value #TICKS_PER_SECOND}) shared by the turns of a second. A joiner's network takes any free port. The settings may add latency, jitter
+ * and loss to the game's link ({@link #withLink}), change the transport's timing ({@link #withTimeouts}) and capture the snapshots of a
+ * tick-stamped game less often ({@link #withSnapshotInterval}).
  */
 public final class DemoNetworkSettings {
     /**
@@ -85,9 +85,7 @@ public final class DemoNetworkSettings {
 
     private final int hostPort;
 
-    private final long linkLatencyMillis;
-    private final long linkJitterMillis;
-    private final int linkLossPercent;
+    private final @NotNull LinkConditions linkConditions;
 
     private final @NotNull TransportTimeouts timeouts;
 
@@ -100,59 +98,17 @@ public final class DemoNetworkSettings {
      * @param hostPort the UDP port of a hosted room's network, where the room queries and the joiners go; {@link #ANY_PORT} for any free port
      */
     public DemoNetworkSettings(int hostPort) {
-        this(hostPort, 0L, 0L, 0, TransportTimeouts.DEFAULTS, Timeline.DEFAULT_SNAPSHOT_INTERVAL);
+        this(hostPort, LinkConditions.NONE, TransportTimeouts.DEFAULTS, Timeline.DEFAULT_SNAPSHOT_INTERVAL);
     }
 
-    private DemoNetworkSettings(int hostPort, long linkLatencyMillis, long linkJitterMillis, int linkLossPercent,
-                                @NotNull TransportTimeouts timeouts, int snapshotInterval) {
+    private DemoNetworkSettings(int hostPort, @NotNull LinkConditions linkConditions, @NotNull TransportTimeouts timeouts, int snapshotInterval) {
         this.hostPort = hostPort;
 
-        this.linkLatencyMillis = linkLatencyMillis;
-        this.linkJitterMillis  = linkJitterMillis;
-        this.linkLossPercent   = linkLossPercent;
+        this.linkConditions = linkConditions;
 
         this.timeouts = timeouts;
 
         this.snapshotInterval = snapshotInterval;
-    }
-
-    /**
-     * Creates the settings of this port whose game link adds latency, jitter and loss ({@link DelayedDatagramLink}).
-     *
-     * @param latencyMillis the time every game datagram is held, {@code 0} or more
-     * @param jitterMillis  the most time a game datagram is held on top of the latency, {@code 0} or more
-     * @param lossPercent   the share of game datagrams lost, {@code 0} to {@code 100}
-     * @return the created {@link DemoNetworkSettings} instance
-     */
-    public @NotNull DemoNetworkSettings withLink(long latencyMillis, long jitterMillis, int lossPercent) {
-        return new DemoNetworkSettings(this.hostPort, latencyMillis, jitterMillis, lossPercent, this.timeouts, this.snapshotInterval);
-    }
-
-    /**
-     * Creates these settings with another timing of the games' transport, for example a shorter drop time.
-     *
-     * @param timeouts the resend, overdue and drop times
-     * @return the created {@link DemoNetworkSettings} instance
-     */
-    public @NotNull DemoNetworkSettings withTimeouts(@NotNull TransportTimeouts timeouts) {
-        return new DemoNetworkSettings(this.hostPort, this.linkLatencyMillis, this.linkJitterMillis, this.linkLossPercent, timeouts,
-                                       this.snapshotInterval);
-    }
-
-    /**
-     * Creates these settings with another snapshot interval of this machine's tick-stamped games.
-     *
-     * @param snapshotInterval the ticks between two snapshots, at least {@code 1}
-     * @return the created {@link DemoNetworkSettings} instance
-     * @throws IllegalArgumentException if the interval is below {@code 1}
-     */
-    public @NotNull DemoNetworkSettings withSnapshotInterval(int snapshotInterval) {
-        if (snapshotInterval < 1) {
-            throw Exceptions.newIllegalArgumentException("Invalid snapshot interval: {0}", snapshotInterval);
-        }
-
-        return new DemoNetworkSettings(this.hostPort, this.linkLatencyMillis, this.linkJitterMillis, this.linkLossPercent, this.timeouts,
-                                       snapshotInterval);
     }
 
     /**
@@ -177,24 +133,7 @@ public final class DemoNetworkSettings {
     }
 
     /**
-     * Wraps a game link with the latency, jitter and loss of the settings, if they add any.
-     *
-     * @param <A>   the type of the network's addresses
-     * @param link  the game link
-     * @param clock the clock of the held datagrams
-     * @param seed  the seed of the jitter and loss choices
-     * @return the game link: the link itself for a plain link
-     */
-    public <A> @NotNull DatagramLink<A> createGameLink(@NotNull DatagramLink<A> link, @NotNull NetworkClock clock, long seed) {
-        if (this.linkLatencyMillis == 0L && this.linkJitterMillis == 0L && this.linkLossPercent == 0) {
-            return link;
-        }
-
-        return new DelayedDatagramLink<>(link, clock, seed, this.linkLatencyMillis, this.linkJitterMillis, this.linkLossPercent);
-    }
-
-    /**
-     * @return the resend, overdue and drop times of the games' transport, the engine defaults ({@link TransportTimeouts#DEFAULTS}) unless set
+     * @return the resend time and the waiting times of the games' transport, the engine defaults ({@link TransportTimeouts#DEFAULTS}) unless set
      */
     public @NotNull TransportTimeouts getTimeouts() {
         return this.timeouts;
@@ -205,5 +144,58 @@ public final class DemoNetworkSettings {
      */
     public int getSnapshotInterval() {
         return this.snapshotInterval;
+    }
+
+
+    /**
+     * Creates the settings of this port whose game link adds latency, jitter and loss ({@link DelayedDatagramLink}).
+     *
+     * @param linkConditions the latency, jitter and loss of every sent game datagram
+     * @return the created {@link DemoNetworkSettings} instance
+     */
+    public @NotNull DemoNetworkSettings withLink(@NotNull LinkConditions linkConditions) {
+        return new DemoNetworkSettings(this.hostPort, linkConditions, this.timeouts, this.snapshotInterval);
+    }
+
+    /**
+     * Creates these settings with another timing of the games' transport, for example other waiting times.
+     *
+     * @param timeouts the resend time and the waiting times
+     * @return the created {@link DemoNetworkSettings} instance
+     */
+    public @NotNull DemoNetworkSettings withTimeouts(@NotNull TransportTimeouts timeouts) {
+        return new DemoNetworkSettings(this.hostPort, this.linkConditions, timeouts, this.snapshotInterval);
+    }
+
+    /**
+     * Creates these settings with another snapshot interval of this machine's tick-stamped games.
+     *
+     * @param snapshotInterval the ticks between two snapshots, at least {@code 1}
+     * @return the created {@link DemoNetworkSettings} instance
+     * @throws IllegalArgumentException if the interval is below {@code 1}
+     */
+    public @NotNull DemoNetworkSettings withSnapshotInterval(int snapshotInterval) {
+        if (snapshotInterval < 1) {
+            throw Exceptions.newIllegalArgumentException("Invalid snapshot interval: {0}", snapshotInterval);
+        }
+
+        return new DemoNetworkSettings(this.hostPort, this.linkConditions, this.timeouts, snapshotInterval);
+    }
+
+    /**
+     * Wraps a game link with the latency, jitter and loss of the settings, if they add any.
+     *
+     * @param <A>   the type of the network's addresses
+     * @param link  the game link
+     * @param clock the clock of the held datagrams
+     * @param seed  the seed of the jitter and loss choices
+     * @return the game link: the link itself for a plain link
+     */
+    public <A> @NotNull DatagramLink<A> createGameLink(@NotNull DatagramLink<A> link, @NotNull NetworkClock clock, long seed) {
+        if (!this.linkConditions.isDelayed() && this.linkConditions.getLossPercent() == 0) {
+            return link;
+        }
+
+        return new DelayedDatagramLink<>(link, clock, seed, this.linkConditions);
     }
 }

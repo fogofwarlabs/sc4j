@@ -9,8 +9,8 @@ import static org.lwjgl.opengl.GL33C.*;
 
 /**
  * Draws a renderer's own geometry on the OpenGL device: the {@link RenderPass} of the OpenGL device, one object reused for every pass. State
- * calls go to OpenGL at once; the program with its changed uniforms and the textures are bound at each draw, so uploads between draws (which
- * bind on unit {@code 0}) do not disturb them. Rectangles are flipped from top-down rows to the framebuffer's bottom-up rows.
+ * calls go to OpenGL at once; the program with its changed uniforms and the textures are bound at each draw. Rectangles are flipped from
+ * top-down rows to the framebuffer's bottom-up rows.
  */
 final class GlRenderPass implements RenderPass {
     private static final int RGBA_COMPONENTS = 4;
@@ -250,8 +250,7 @@ final class GlRenderPass implements RenderPass {
     }
 
     /**
-     * Copies a rectangle of a color target into a texture, for example to sample what was drawn so far in a later draw of the same pass. The
-     * copy keeps the target's row order.
+     * Copies a rectangle of a color target into a texture, keeping the target's row order.
      *
      * @param colorTarget  the color target read, {@code 0} for the window
      * @param sourceX      the left pixel of the target

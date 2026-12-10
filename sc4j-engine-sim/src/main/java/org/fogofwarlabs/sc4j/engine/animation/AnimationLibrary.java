@@ -8,11 +8,10 @@ import org.jetbrains.annotations.NotNull;
 import java.util.List;
 
 /**
- * Holds every animation of a mod: the kinds, the programs and the animation sets, each in a registry that owns their indices. The kinds start
- * with the engine kinds ({@link AnimationKind#getEngineKinds()}), followed by the given kinds; element {@code n} of the given programs and
- * sets has index {@code n}. A visual type names its set by content id; the content definition that holds the library resolves it.
+ * Holds the animation kinds, programs and sets of a mod, each in a registry that owns their indices. The kinds start with the engine kinds
+ * ({@link AnimationKind#getEngineKinds()}), followed by the given kinds; element {@code n} of the given programs and sets has index {@code n}.
  * <p>
- * The library checks when it is created that every set refers only to its kinds and programs. It is immutable; the games of a session share it.
+ * Every set must refer only to kinds and programs of the library. The library is immutable.
  */
 public final class AnimationLibrary {
     /**

@@ -7,23 +7,14 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Holds the place of a HUD part that the game's own renderer draws, beside the parts the engine widgets draw: the widget of such a part
- * ({@link HudPart#getWidget}). The HUD layer places it through its {@link HudLayout}, finds it under the pointer and, while it is solid (the
- * default, {@link #isSolid}), keeps the presses on it from the world and from the widgets under it like the other parts, but it draws nothing on
- * the canvas. The game's renderer reads where to draw the part from its bounds in the logical units of the HUD ({@link #getLeft}, {@link #getTop},
- * {@link #getWidth}, {@link #getHeight}) and whether to draw it from {@link #isShown}, after the screen's layout step
- * ({@link org.fogofwarlabs.sc4j.engine.client.game.GameScreen#layOut}).
+ * Holds the place of a HUD part the game's own renderer draws. The HUD layer places it through its {@link HudLayout}, finds it under the pointer
+ * and, while it is solid, keeps the presses on it from the world and from the widgets under it, but draws nothing. The game's renderer reads the
+ * part's bounds in logical HUD units and {@link #isShown} after the screen's layout step.
  * <p>
- * The area takes the points its {@link HudHitShape} takes ({@link #contains}), by default its whole rectangle ({@link HudHitShape#RECTANGLE}):
- * the HUD finds it, keeps presses from the world and counts the pointer as over the HUD only there. A part whose art has transparent parts or
- * reaches past the area's bounds gives its area the shape of the art.
- * <p>
- * An area with a {@link HudPressHandler} takes left presses ({@link #isPressable}): the HUD step runs them through the handler like the presses
- * of the other widgets, so a part that acts on presses, for example a bar of icons, needs no widget of its own. An area without a handler takes
- * no press itself; a game takes the pointer events on it in its own input route, before the screen's HUD step. In an area that is not solid
- * the HUD step takes only the left presses its handler runs and leaves the other buttons to the rest of the input route. The screen's cursor
- * resolver and target picker still count every point where the area takes a left press as over the HUD, so the engine route issues no order at
- * the world there; a game whose other buttons reach the world under the area picks through a target picker of its own.
+ * The area takes the points its {@link HudHitShape} takes ({@link #contains}). An area with a {@link HudPressHandler} takes left presses
+ * ({@link #isPressable}) and runs them through the handler; an area without one takes no press itself. An area that is not solid takes only the
+ * left presses its handler runs. The pointer counts as over the HUD wherever the area takes a left press, so the engine issues no world order
+ * there.
  */
 public final class HudArea extends Widget {
     private final @NotNull HudHitShape hitShape;
@@ -31,16 +22,14 @@ public final class HudArea extends Widget {
     private final boolean solid;
 
     /**
-     * Creates a {@link HudArea} instance with an empty rectangle at the origin that takes the points of its rectangle
-     * ({@link HudHitShape#RECTANGLE}), solid and without presses, shown until the layout hides it.
+     * Creates a solid {@link HudArea} instance without press handler that takes the points of its rectangle ({@link HudHitShape#RECTANGLE}).
      */
     public HudArea() {
         this(HudHitShape.RECTANGLE);
     }
 
     /**
-     * Creates a {@link HudArea} instance with an empty rectangle at the origin that takes the points of a hit shape, solid and without presses,
-     * shown until the layout hides it.
+     * Creates a solid {@link HudArea} instance without press handler that takes the points of a hit shape.
      *
      * @param hitShape the hit test of the area
      */
@@ -49,8 +38,7 @@ public final class HudArea extends Widget {
     }
 
     /**
-     * Creates a solid {@link HudArea} instance with an empty rectangle at the origin that takes the points of a hit shape and runs the left
-     * presses on them, shown until the layout hides it.
+     * Creates a solid {@link HudArea} instance that takes the points of a hit shape and runs the left presses on them.
      *
      * @param hitShape     the hit test of the area
      * @param pressHandler the handler of the left presses on the area
@@ -60,8 +48,7 @@ public final class HudArea extends Widget {
     }
 
     /**
-     * Creates a {@link HudArea} instance with an empty rectangle at the origin that takes the points of a hit shape, shown until the layout hides
-     * it.
+     * Creates a {@link HudArea} instance that takes the points of a hit shape.
      *
      * @param hitShape     the hit test of the area
      * @param pressHandler the handler of the left presses on the area, or {@code null} for an area that takes no press itself

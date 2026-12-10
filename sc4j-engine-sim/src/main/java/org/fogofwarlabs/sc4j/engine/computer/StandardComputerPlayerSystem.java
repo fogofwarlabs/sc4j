@@ -20,19 +20,14 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Runs one controller per computer slot of the setup in slot order: the engine default {@link ComputerPlayerSystem}. When it is attached
- * it creates, with the mod's {@link ComputerControllerFactory}, the controller of every player slot whose controller kind is
- * {@link ControllerKind#COMPUTER}, in ascending slot index order; each tick of its schedule it runs every controller once, in that order. The
- * schedule runs in the ticks that advance the game, every decision interval of the settings ({@link #getSchedule()}), so the controllers decide
- * at that interval without counting ticks themselves.
+ * Runs one controller per computer slot of the setup. Implements {@link ComputerPlayerSystem}. On attach it creates, with a
+ * {@link ComputerControllerFactory}, the controller of every slot whose controller kind is {@link ControllerKind#COMPUTER}. In the ticks that
+ * advance the game, at the decision interval ({@link #getSchedule()}), it runs every controller once in ascending slot index order.
  * <p>
- * The state hash mixes every controller that is a {@link StateHashContributor}, and the state snapshot holds every controller that is a
- * {@link SnapshotContributor} (a controller with state between ticks is both), in the order the controllers run. A controller that cannot
- * write its state in the game ({@link SnapshotContributor#canSnapshot()}) or mixes state into the hash without writing it makes the system
- * unable to as well.
+ * The state hash and the snapshot hold the controllers that are {@link StateHashContributor}s and {@link SnapshotContributor}s, in the order
+ * they run. The system can snapshot only if every controller can ({@link SnapshotContributor#isSnapshotReady}).
  * <p>
- * Determinism contract: the controllers run in ascending slot index order; the system draws no random value itself and allocates nothing
- * per tick.
+ * The system draws no random value itself and allocates nothing per tick.
  */
 public final class StandardComputerPlayerSystem implements ComputerPlayerSystem, StateHashContributor, SnapshotContributor, TickPhase {
     private final @NotNull ComputerControllerFactory factory;
@@ -42,8 +37,7 @@ public final class StandardComputerPlayerSystem implements ComputerPlayerSystem,
     private @Nullable ComputerController @NotNull [] controllersByPlayer;
 
     /**
-     * Creates a {@link StandardComputerPlayerSystem} instance whose controllers decide in every tick that advances the game; it holds no
-     * controller until it is attached.
+     * Creates a {@link StandardComputerPlayerSystem} instance whose controllers decide in every tick that advances the game.
      *
      * @param factory creates the controller of each computer slot when the system is attached
      */
@@ -52,8 +46,8 @@ public final class StandardComputerPlayerSystem implements ComputerPlayerSystem,
     }
 
     /**
-     * Creates a {@link StandardComputerPlayerSystem} instance whose controllers decide at an interval: in the ticks that advance the game whose game
-     * time is a multiple of the interval. It holds no controller until it is attached.
+     * Creates a {@link StandardComputerPlayerSystem} instance whose controllers decide in the ticks that advance the game whose game time is a
+     * multiple of an interval.
      *
      * @param factory          creates the controller of each computer slot when the system is attached
      * @param decisionInterval the number of ticks from one decision to the next, at least {@code 1}
@@ -76,7 +70,7 @@ public final class StandardComputerPlayerSystem implements ComputerPlayerSystem,
     }
 
     /**
-     * @return the controllers of the computer slots, in the order they run (ascending slot index); a copy
+     * @return a copy of the controllers of the computer slots, in ascending slot index order
      */
     public @NotNull List<@NotNull ComputerController> getControllers() {
         return List.of(this.controllers);
@@ -130,7 +124,9 @@ public final class StandardComputerPlayerSystem implements ComputerPlayerSystem,
     }
 
     /**
-     * Runs the computer players of the current tick: every controller once, in ascending slot index order.
+     * Runs this phase of the current tick.
+     * <p>
+     * Runs every controller once, in ascending slot index order.
      *
      * @param game the game
      */
@@ -158,8 +154,9 @@ public final class StandardComputerPlayerSystem implements ComputerPlayerSystem,
     }
 
     /**
-     * Tests whether this part can write and read its state in its game: every controller that is a {@link SnapshotContributor} can, and every
-     * controller that is a {@link StateHashContributor} is a {@link SnapshotContributor} too.
+     * Tests whether this part can write and read its state in its game.
+     * <p>
+     * Every controller must be ready for a snapshot ({@link SnapshotContributor#isSnapshotReady}).
      *
      * @return {@code true} if this part can write and read its state, {@code false} otherwise
      */
@@ -175,8 +172,8 @@ public final class StandardComputerPlayerSystem implements ComputerPlayerSystem,
     }
 
     /**
-     * Writes this part of the simulation state: the number of controllers, then every controller that is a {@link SnapshotContributor}, in
-     * the order they run.
+     * Writes this part of the simulation state: the number of controllers, then every controller that is a {@link SnapshotContributor}, in the
+     * order they run.
      *
      * @param writer the writer of the snapshot
      */

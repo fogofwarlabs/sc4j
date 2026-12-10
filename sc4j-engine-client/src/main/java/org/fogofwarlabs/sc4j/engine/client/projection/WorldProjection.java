@@ -5,15 +5,11 @@ import org.fogofwarlabs.sc4j.engine.movement.DirectionResolution;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Shows the world plane of the simulation on the screen: the client side of the engine's grid and projection abstraction. The simulation keeps
- * its world positions (integer world units, x to the right, y downward, square logical cells); a projection maps them to the projected plane,
- * the screen at zoom {@code 1} before the camera moves it, and back. It also decides the draw order of things standing on the plane (their
- * depth), the outline of a footprint on the screen, the screen direction of a world facing and the bounds the camera keeps to.
+ * Maps world positions (world units, x to the right, y downward) to the projected plane, the screen at zoom {@code 1} before the camera, and
+ * back. It also gives the depth order of things on the plane, footprint outlines, screen directions of world facings and map bounds.
  * <p>
- * The engine defaults are the top-down {@link SquareProjection}, in which the projected plane is the world plane, and the
- * {@link IsometricProjection} (2:1 diamonds). Other layouts, staggered isometric rows for example, implement the same methods; the bound
- * methods default to the box of the four projected map corners, which fits every affine projection. A projection holds no frame state, so one
- * instance serves every frame and every layer of a client. Methods allocate nothing.
+ * The bound methods default to the box of the four projected map corners, which fits every affine projection. A projection holds no frame
+ * state and its methods allocate nothing. {@link SquareProjection} and {@link IsometricProjection} are the engine defaults.
  */
 public interface WorldProjection {
     /**
@@ -58,7 +54,7 @@ public interface WorldProjection {
     float toWorldY(float projectedX, float projectedY);
 
     /**
-     * Reads the depth of a world position: things standing on the plane draw in increasing depth, so a larger depth draws over a smaller one.
+     * Reads the depth of a world position; a larger depth draws over a smaller one.
      *
      * @param worldX the world x
      * @param worldY the world y
@@ -89,8 +85,7 @@ public interface WorldProjection {
     }
 
     /**
-     * Converts a world facing to the direction it shows on the screen, for example to pick the facing row of a sprite sheet: the nearest
-     * direction of the facing's own resolution, so the screen shows as many facings as the simulation's motion model has.
+     * Converts a world facing to the direction it shows on the screen, rounded to the nearest direction of the facing's own resolution.
      *
      * @param worldDirection the world direction, step {@code 0} facing up (world y decreasing), clockwise
      * @return the screen direction of the same {@link DirectionResolution}, step {@code 0} facing up the screen, clockwise

@@ -9,7 +9,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Tests the engine music player on the silent device: the bus gain from volume, ducking and fades, the volume it follows, and playback state.
+ * Checks the music player's bus gain from volume, ducking and fades, its followed volume and its playback state.
  */
 final class MusicPlayerTest {
     private static final float DELTA = 1e-4f;
@@ -34,6 +34,9 @@ final class MusicPlayerTest {
             this.gain = gain;
         }
 
+        /**
+         * @return the gain of the volume from {@code 0} (silent) to {@code 1} (full)
+         */
         @Override
         public float getGain() {
             return this.gain;
@@ -48,11 +51,21 @@ final class MusicPlayerTest {
         }
 
 
+        /**
+         * Adds a listener of the gain's changes, called after the listeners added before it.
+         *
+         * @param listener the listener
+         */
         @Override
         public void addListener(@NotNull Listener listener) {
             this.listeners.add(listener);
         }
 
+        /**
+         * Removes a listener of the gain's changes.
+         *
+         * @param listener the listener
+         */
         @Override
         public void removeListener(@NotNull Listener listener) {
             this.listeners.remove(listener);

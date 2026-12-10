@@ -56,11 +56,9 @@ import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.BooleanSupplier;
 
 /**
- * Tests the launcher's node as launchers of several installs run it, headless on 127.0.0.1 with the system clock: the automatic role becomes
- * a full peer when its self-test passes and stays a leaf when the probe never arrives; the off role never becomes a full peer and listens on
- * a free port; a second launcher of an install runs no node until the first closes, and the node keeps its key; a taken port gives way to a
- * free one; the node joins through its seed and keeps the learned peers; and, on a stepped clock, two players who met through a seed find each
- * other's room and presence through two launcher nodes after the seed stopped.
+ * Tests {@link LauncherNode} on 127.0.0.1 with several installs: the self-test of the automatic and off roles, one node per install, port
+ * fallback and port mapping, joining through seeds with the learned peers kept, and two players who find each other through launcher nodes
+ * after their seed stops.
  */
 final class LauncherNodeTest {
     private static final @NotNull InetAddress LOOPBACK = InetAddress.ofLiteral("127.0.0.1");
@@ -81,8 +79,8 @@ final class LauncherNodeTest {
     private static final @NotNull RoomDescription SETTINGS = new RoomDescription("Evening game", "Ashen Ford", 1, 4);
 
     /**
-     * Runs a peer on its own 127.0.0.1 socket behind a firewall that drops everything it sends to one address: as a third peer it accepts
-     * the dial-backs it is asked for, but their probes never reach that address.
+     * Runs a peer on its own 127.0.0.1 socket that drops every datagram it sends to one address. As a third peer it accepts dial-backs, but
+     * their probes never reach that address.
      */
     private static final class FirewalledPeer implements Closeable {
         private final @NotNull DatagramChannel channel;
@@ -168,16 +166,12 @@ final class LauncherNodeTest {
     }
 
     /**
-     * Supplies a protocol time that a test advances in steps, so that the time never runs ahead of the nodes or of the system's delivery and a
-     * loaded machine slows the test down instead of letting protocol timeouts fire before the datagrams were handled. A step moves the time
-     * and runs {@value #ROUNDS_PER_STEP} rounds: a round polls the test's sessions, waits until the datagrams sent so far have arrived, waits
-     * until every running node of the test ran a whole poll after that and waits for the arrivals once more. So a node's message to a session,
-     * the session's answer and the node's handling of it fall into one step, however late the system delivers the datagrams. Waits count
-     * protocol time, never real time.
+     * Supplies a protocol time that the test advances in steps. A step moves the time and runs {@value #ROUNDS_PER_STEP} rounds: a round
+     * polls the test's sessions, waits until the datagrams sent so far have arrived, waits until every tracked node ran a whole poll after
+     * that, and waits for the arrivals once more. Waits count protocol time, not real time.
      * <p>
-     * The arrivals are awaited with a mark that the clock sends itself through 127.0.0.1: the system delivers loopback datagrams in the order
-     * they were sent, so the mark arrives after every datagram sent before it. A mark that does not arrive within {@value #MARK_RESEND_MILLIS}
-     * ms is sent again.
+     * The arrivals are awaited with a mark that the clock sends itself through 127.0.0.1; loopback datagrams arrive in the order they were
+     * sent. A mark that does not arrive within {@value #MARK_RESEND_MILLIS} ms is sent again.
      */
     private static final class SteppedClock implements ProtocolClock, Closeable {
         private static final int ROUNDS_PER_STEP = 2;
@@ -235,7 +229,7 @@ final class LauncherNodeTest {
         }
 
         /**
-         * Closes a tracked node; it no longer gates the steps.
+         * Closes a tracked node and stops tracking it.
          */
         private void close(@NotNull LauncherNode node) {
             this.nodes.remove(node);
@@ -299,8 +293,7 @@ final class LauncherNodeTest {
         }
 
         /**
-         * Waits until every running node ran a whole poll that started after the call: the node's thread publishes a new status after every
-         * poll.
+         * Waits until every tracked node ran a whole poll that started after the call, counting the status a node publishes after each poll.
          */
         private void awaitWholePolls() throws InterruptedException {
             List<LauncherNodeStatus> seen = new ArrayList<>(this.nodes.size());
@@ -364,7 +357,7 @@ final class LauncherNodeTest {
     }
 
     /**
-     * Creates the limits and timings of a node of these tests: players' stamps of the client scenario's difficulty and quick self-tests.
+     * Creates a node configuration builder with the client scenario's stamp difficulty and short self-test timings.
      */
     private static @NotNull PeerConfiguration.Builder createConfiguration() {
         return ClientScenario.createNodeBuilder().setGossipIntervalMillis(GOSSIP_MILLIS)
@@ -373,8 +366,7 @@ final class LauncherNodeTest {
     }
 
     /**
-     * Creates the limits and timings of a node among several launchers on one machine: a short contact memory lets a node that probed
-     * another one take that one's probe as a proof a moment later.
+     * Creates a node configuration builder for several launchers on one machine: {@link #createConfiguration()} with a short contact memory.
      */
     private static @NotNull PeerConfiguration.Builder createSharedHostConfiguration() {
         return createConfiguration().setContactMemoryMillis(CONTACT_MEMORY_MILLIS);
@@ -401,8 +393,8 @@ final class LauncherNodeTest {
     }
 
     /**
-     * Starts a launcher node in the off role that joins a seed and waits until the seed knows it: a leaf that serves the self-tests of the
-     * nodes started after it as their third peer, unknown to them, so that its probes prove them.
+     * Starts a launcher node in the off role that joins the seed, and waits until the seed knows it. The node is a leaf that serves as the
+     * third peer of the self-tests of the nodes started after it.
      */
     private static @NotNull LauncherNode startHelper(@NotNull InstallLayout install, @NotNull LauncherNode seed) throws IOException,
                                                                                                                         InterruptedException {
@@ -438,8 +430,8 @@ final class LauncherNodeTest {
     }
 
     /**
-     * Creates the Beacon.Link of a game started with the account, the seeds and the peers file of the player's Beacon.Link folder, on a
-     * clock; its embedded peer is a leaf, as a game's is.
+     * Creates the Beacon.Link of a game with the account, the seeds and the peers file of the player's Beacon.Link folder, on the given clock
+     * and with a leaf embedded peer.
      */
     private static @NotNull ClientBeaconLink createLink(@NotNull Path folder, @NotNull Account account, @NotNull List<@NotNull ConfiguredNode> seeds,
                                                         @NotNull ProtocolClock clock) {
@@ -470,8 +462,7 @@ final class LauncherNodeTest {
     }
 
     /**
-     * Checks whether a session learned every node of the keys: from its nodes' node lists, or as full peers of its embedded peer, which the
-     * session records into its peers file at its end.
+     * Checks whether a session learned every node of the keys, from its nodes' node lists or as full peers of its embedded peer.
      */
     private static boolean hasLearnedNodes(@NotNull BeaconLinkClient session, @NotNull List<@NotNull IdentityKey> keys) {
         MeshPeer peer = session.getPeer();
@@ -616,23 +607,29 @@ final class LauncherNodeTest {
             try (LauncherNode node = LauncherNode.start(InstallLayout.of(directory.resolve("automatic")), automatic, LOOPBACK, createConfiguration(),
                                                         ProtocolClock.SYSTEM, gateway.createConfiguration().build())) {
                 Assertions.assertNotNull(node);
+
                 await(() -> !gateway.getRequestedLifetimes(MappingProtocol.PCP).isEmpty(), "the router maps the node's port");
+
                 Assertions.assertNull(node.getPortMapping(), "the loopback address the peers observe chooses no mapping");
             }
 
             await(() -> gateway.getRequestedLifetimes(MappingProtocol.PCP).size() > 1, "the router receives the release");
+
             Assertions.assertEquals(List.of(MAPPING_LEASE_SECONDS, 0), gateway.getRequestedLifetimes(MappingProtocol.PCP),
                                     "the node's close releases the mapping");
 
             int datagrams = gateway.getDatagramCount();
 
-            List<NodeSettings> unmapped = List.of(new NodeSettings(NodeRole.OFF, findFreePort()), new NodeSettings(NodeRole.AUTOMATIC, findFreePort(), false));
+            List<NodeSettings> unmapped = List.of(new NodeSettings(NodeRole.OFF, findFreePort()),
+                                                  new NodeSettings(NodeRole.AUTOMATIC, findFreePort(), false));
 
             for (NodeSettings settings : unmapped) {
                 try (LauncherNode node = LauncherNode.start(InstallLayout.of(directory.resolve(settings.getRole().getName())), settings, LOOPBACK,
                                                             createConfiguration(), ProtocolClock.SYSTEM, gateway.createConfiguration().build())) {
                     Assertions.assertNotNull(node);
+
                     Thread.sleep(QUIET_MILLIS);
+
                     Assertions.assertNull(node.getPortMapping());
                 }
             }
@@ -731,14 +728,14 @@ final class LauncherNodeTest {
                     Account bob = createAccount(bobFolder, "Bob");
 
                     clock.advanceUntil(List.of(), () -> isFullPeer(firstNode) && isFullPeer(secondNode), "the launcher nodes become full peers");
-                    // A session asks its seed for nodes once, so the seed has to route through both launcher nodes before the sessions start: its
-                    // live nodes list the full peers of its routing table first, and the helper is a leaf.
+                    // A session asks its seed for nodes once: the seed's first live nodes are the full peers of its routing table.
                     clock.advanceUntil(List.of(), () -> seed.getLiveNodes().stream().limit(launcherNodes.size()).map(NodeEndpoint::getKey).toList()
-                                                            .containsAll(launcherNodes), "the seed routes through both launcher nodes");
+                                                            .containsAll(launcherNodes),
+                                       "the seed routes through both launcher nodes");
 
                     Assertions.assertFalse(isFullPeer(helper), "the helper in the off role stays a leaf");
 
-                    // The first sessions meet through the seed; their peers learn the launcher nodes, which the sessions record at their end.
+                    // The first sessions meet through the seed and record the launcher nodes their peers learn.
                     try (ClientBeaconLink aliceRun = createLink(aliceFolder, alice, seeds, clock);
                          ClientBeaconLink bobRun = createLink(bobFolder, bob, seeds, clock)) {
                         BeaconLinkClient aliceSession = aliceRun.open();

@@ -8,18 +8,16 @@ import org.fogofwarlabs.sc4j.engine.client.view.ContentNames;
 import org.fogofwarlabs.sc4j.engine.client.view.GameView;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.player.Player;
-import org.fogofwarlabs.sc4j.engine.production.ProductionWaitListener;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 
 /**
- * Tells a game screen's {@link HudListener} what the player does and what holds the player back, the engine default {@link ScreenNotices}: a press
- * that runs a HUD button (unless its action was refused in the same input event), units the player's input selected, a refused action with its
- * message line, and a producer of the local player whose front entry started waiting, heard from the simulation's production wait effects
- * ({@link ProductionWaitListener}), at most one per update. Message lines are the engine texts of the run's locale ({@link HudTexts#describe},
- * {@link HudText#MESSAGE}).
+ * Tells a game screen's {@link HudListener} of HUD presses, refused actions, selections and production waits, the engine default
+ * {@link ScreenNotices}.
+ * <p>
+ * Each update tells at most one producer of the local player that started waiting. Message lines come from {@link HudTexts}.
  */
 public final class StandardScreenNotices implements ScreenNotices {
     private final @NotNull GameView view;
@@ -38,7 +36,7 @@ public final class StandardScreenNotices implements ScreenNotices {
      * Creates a {@link StandardScreenNotices} instance without listener.
      *
      * @param view  the game view
-     * @param texts the engine texts of the run's locale, the texts of the messages
+     * @param texts the engine texts of the messages
      * @param names the shown names of the content
      */
     public StandardScreenNotices(@NotNull GameView view, @NotNull HudTexts texts, @NotNull ContentNames names) {
@@ -64,7 +62,7 @@ public final class StandardScreenNotices implements ScreenNotices {
     }
 
     /**
-     * Sets the listener of the HUD's button presses and refused actions, for example the game's sounds and messages.
+     * Sets the listener of the HUD's button presses and refused actions.
      *
      * @param listener the listener, or {@code null} for none
      */
@@ -75,8 +73,7 @@ public final class StandardScreenNotices implements ScreenNotices {
 
 
     /**
-     * Begins an input event: the event's HUD button press ({@link #notePress}) is told at its end ({@link #endEvent}) unless a refusal is reported
-     * meanwhile.
+     * Begins an input event.
      */
     @Override
     public void beginEvent() {
@@ -85,7 +82,7 @@ public final class StandardScreenNotices implements ScreenNotices {
     }
 
     /**
-     * Notes that the current input event pressed a HUD button, told at the event's end.
+     * Notes that the current input event pressed a HUD button.
      */
     @Override
     public void notePress() {
@@ -93,7 +90,7 @@ public final class StandardScreenNotices implements ScreenNotices {
     }
 
     /**
-     * Ends an input event: tells the listener of the event's HUD button press, unless the button's action was refused.
+     * Ends an input event and tells the listener of its HUD button press unless an action was refused in the event.
      */
     @Override
     public void endEvent() {
@@ -105,8 +102,7 @@ public final class StandardScreenNotices implements ScreenNotices {
     }
 
     /**
-     * Tells the listener that a press on a HUD button ran it, unless an action was refused in the current event; a press outside the screen's
-     * input route (for example on the waiting dialog) is told at once.
+     * Tells the listener of a HUD button press at once unless an action was refused in the current event.
      */
     @Override
     public void reportPress() {
@@ -118,7 +114,7 @@ public final class StandardScreenNotices implements ScreenNotices {
     }
 
     /**
-     * Tells the listener of an action the game's rules refused, with the refusal as a message line.
+     * Tells the listener of a refused action with the refusal as a message line.
      *
      * @param refusal the refused verdict
      */
@@ -148,10 +144,10 @@ public final class StandardScreenNotices implements ScreenNotices {
     }
 
     /**
-     * Called once for each producer whose front entry started to wait, when the journal plays the effect at its play step, while the
-     * producer is still the unit that started to wait.
+     * Called once for each producer whose front entry started to wait, at the journal's play step, while the producer is still alive in
+     * its slot.
      * <p>
-     * Keeps the first producer of the local player that started waiting since the last update; the others count as told.
+     * Keeps the first producer of the local player that started waiting since the last update and ignores the others.
      *
      * @param producer the producer
      * @param verdict  the verdict the entry waits on, such as the capacity its owner lacks
@@ -169,7 +165,9 @@ public final class StandardScreenNotices implements ScreenNotices {
     }
 
     /**
-     * Tells the listener of the producer of the local player that started waiting first since the last update.
+     * Tells the listener of the production waits since the last update.
+     * <p>
+     * Tells the first producer of the local player that started waiting since the last update.
      */
     @Override
     public void update() {

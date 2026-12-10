@@ -6,7 +6,7 @@ import org.jetbrains.annotations.NotNull;
 /**
  * Creates a mod's client: the engine's {@link ClientShell} calls it once the window and the devices are open, and the {@link SceneClient}
  * opens the first scene it creates. The launch request ({@link SceneClient#getLaunchRequest()}) says whether the run plays a replay or joins a
- * game, so the mod may start with its replay viewer or its lobby instead of its menu. A mod registers it with
+ * game; the first scene may be a replay viewer or a lobby instead of a menu. A mod registers it with
  * {@link org.fogofwarlabs.sc4j.engine.mod.ModRegistration#registerClient}.
  */
 @FunctionalInterface

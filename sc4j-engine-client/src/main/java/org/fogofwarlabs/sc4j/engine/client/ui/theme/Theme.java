@@ -9,8 +9,7 @@ import java.util.Map;
 
 /**
  * Holds the look of the interface as style values by {@link StyleKey}: colours, sizes, the font, boxes and the {@link WidgetSkin} of each
- * widget class. A key the theme sets nothing for gives its default value, the engine's plain look; a game restyles every widget by setting
- * the keys it changes, without subclassing widgets. Themes are immutable; {@link #toBuilder} derives another one.
+ * widget class. A key the theme does not set gives its default value. Themes are immutable; {@link #toBuilder} derives another one.
  */
 public final class Theme {
     /**
@@ -43,7 +42,7 @@ public final class Theme {
         }
 
         /**
-         * Drops the value of a style, so the key's default value applies again.
+         * Removes the value of a style; the key's default value applies.
          *
          * @param key the style
          * @return this instance for chaining
@@ -95,7 +94,7 @@ public final class Theme {
     }
 
     /**
-     * Returns the value of a style that the theme or the key's default gives.
+     * Returns the value of a style.
      *
      * @param <T> the class of the style value
      * @param key the style
@@ -136,7 +135,7 @@ public final class Theme {
 
 
     /**
-     * Creates a {@link Builder} instance that starts with this theme's values, to derive another theme.
+     * Creates a {@link Builder} instance holding this theme's values.
      *
      * @return the created {@link Builder} instance
      */

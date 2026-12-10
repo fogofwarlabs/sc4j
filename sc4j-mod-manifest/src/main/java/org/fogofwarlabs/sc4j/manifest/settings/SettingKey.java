@@ -3,14 +3,13 @@ package org.fogofwarlabs.sc4j.manifest.settings;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Objects;
 
 /**
- * Names one setting together with the Java type of its value, so that a value is read and written typed
- * ({@link org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues#get}). Each {@link SettingDefinition} has one key; a mod that reads a
- * setting of its manifest makes the same key with {@link #of}, a list setting's key with {@link #ofList}. Two keys are equal when their name,
- * value type and element type are.
+ * Names one setting together with the Java type of its value. Each {@link SettingDefinition} has one key; {@link #of} creates the key of a
+ * setting and {@link #ofList} the key of a list setting. Two keys are equal when their name, value type and element type are.
  *
  * @param <T> the Java type of the setting's value
  */
@@ -18,7 +17,7 @@ public final class SettingKey<T> {
     /**
      * Creates a {@link SettingKey} instance.
      * <p>
-     * The value type of a setting type is {@link java.nio.file.Path} for {@code directory} and {@code file}, {@link String} for {@code choice}
+     * The value type of a setting type is {@link Path} for {@code directory} and {@code file}, {@link String} for {@code choice}
      * and {@code string}, {@link Boolean} for {@code boolean}, {@link Integer} for {@code integer}, {@link Double} for {@code decimal}, the
      * enumeration for {@code enum}, {@link KeyBindings} for {@code keyBindings}, {@link IntegerPair} for {@code pair} and {@link DecimalPair} for
      * {@code decimalPair}.

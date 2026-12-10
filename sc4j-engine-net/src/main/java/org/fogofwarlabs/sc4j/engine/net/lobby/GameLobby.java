@@ -8,11 +8,11 @@ import java.io.IOException;
 import java.util.List;
 
 /**
- * Holds this machine's part of a room before its game starts, on a {@link GameNetwork}: the host's ({@link LobbyHost}) or a guest's
- * ({@link LobbyGuest}), the same on every network, and the engine's source of a game's start ({@link GameStartSource}). It gives the room as the
- * host announced it ({@link RoomState}), this machine's member, the room's chat, why the lobby ended for a guest and the start; it asks for
- * changes of the room ({@link RoomChange}), which the host applies if its rules allow them, and sends chat lines. After the start the lobby keeps
- * answering while it is polled, so that the start reaches every member, and leaves the connections to the peers to the game.
+ * Holds this machine's part of a room on a {@link GameNetwork} before its game starts: the host's ({@link LobbyHost}) or a guest's
+ * ({@link LobbyGuest}). It is the engine's {@link GameStartSource}.
+ * <p>
+ * It gives the room as the host announced it ({@link RoomState}), this machine's member, the room's chat, why the lobby ended for a guest and
+ * the start. It asks for changes of the room ({@link RoomChange}), which the host applies if its rules allow them, and sends chat lines.
  * <p>
  * A lobby is not thread-safe and never blocks: its owner polls it ({@link #poll()}) on the thread that polls the network, and closes it.
  *
@@ -88,7 +88,7 @@ public interface GameLobby<A> extends GameStartSource<A> {
 
     /**
      * Handles the waiting messages, transfers and reachability of the room's members. After the start the lobby keeps answering while it is
-     * polled, so that the start reaches every member, and leaves the connections to the peers to the game.
+     * polled until the start reached every member, and leaves the connections to the peers to the game.
      *
      * @throws IOException if the network fails
      */
@@ -96,8 +96,8 @@ public interface GameLobby<A> extends GameStartSource<A> {
     void poll() throws IOException;
 
     /**
-     * Closes the lobby: its connections (the other ends are told), its transfers and its ports; before the start the peers it connected are
-     * disconnected, so a guest leaves the room. A port that cannot be closed is logged and ignored; calling it again does nothing.
+     * Closes the lobby: its connections (the other ends are told), its transfers and its ports. Before the start the peers it connected are
+     * disconnected and a guest leaves the room. A port that cannot be closed is logged and ignored; calling it again does nothing.
      */
     @Override
     void close();

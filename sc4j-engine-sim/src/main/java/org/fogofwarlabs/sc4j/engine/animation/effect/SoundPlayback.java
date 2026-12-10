@@ -1,9 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.animation.effect;
 
 /**
- * Represents one sound a client started for a tick ({@link SoundPlayer#play}): the time it still plays and its stop, by which a rollback that
- * removes the tick takes the sound back. The engine client's {@code PlayingSound}, which its sound channels return for every sound they play,
- * is one. Whoever takes the sound back decides how much of it must be left for a stop ({@link SoundEffectListener}).
+ * Represents one sound a client started for a tick ({@link SoundPlayer#play}): the time it still plays and its stop.
  */
 public interface SoundPlayback {
     /**
@@ -13,7 +11,7 @@ public interface SoundPlayback {
 
 
     /**
-     * Stops the sound if it still plays; otherwise nothing happens.
+     * Stops the sound if it still plays.
      */
     void stop();
 }

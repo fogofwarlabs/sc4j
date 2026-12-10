@@ -15,6 +15,7 @@ final class ImageRenderPass implements RenderPass {
     private static final int ARGB_ALPHA_SHIFT = 24;
     private static final int ARGB_RED_SHIFT = 16;
     private static final int ARGB_GREEN_SHIFT = 8;
+
     private static final float CHANNEL_MAXIMUM = 255.0f;
 
     private final @NotNull ImageGraphicsDevice device;
@@ -229,8 +230,7 @@ final class ImageRenderPass implements RenderPass {
     }
 
     /**
-     * Copies a rectangle of a color target into a texture, for example to sample what was drawn so far in a later draw of the same pass. The
-     * copy keeps the target's row order.
+     * Copies a rectangle of a color target into a texture, keeping the target's row order.
      *
      * @param colorTarget  the color target read, {@code 0} for the window
      * @param sourceX      the left pixel of the target

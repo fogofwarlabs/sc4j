@@ -16,10 +16,9 @@ import org.jetbrains.annotations.NotNull;
 import java.util.List;
 
 /**
- * Draws the rally points of the selection in the world view: the engine default rally {@link WorldLayer}. Each selected, placed unit of the local
- * player (any selected unit without a local player) that has a rally point ({@link UnitFacets#RALLY_POINT}) gets a line from its position to the
- * rally point and a marker there: a small square of the ground, through the projection, filled and outlined, in the theme's
- * {@link WorldStyles#RALLY_COLOR} and {@link WorldStyles#RALLY_MARKER_COLOR} ({@link #setTheme}).
+ * Engine default rally {@link WorldLayer}: for each selected, placed unit of the local player (any selected unit without a local player) that has a
+ * rally point ({@link UnitFacets#RALLY_POINT}), draws a line to the rally point and a ground square marker there, in the theme's
+ * {@link WorldStyles#RALLY_COLOR} and {@link WorldStyles#RALLY_MARKER_COLOR}.
  */
 public final class RallyLayer implements WorldLayer {
     private static final float LINE_THICKNESS = 1;

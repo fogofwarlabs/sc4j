@@ -6,8 +6,8 @@ import org.jetbrains.annotations.NotNull;
 import java.util.Arrays;
 
 /**
- * Holds the local participant's departure from a {@link DatagramLockstepTransport}: once it left, its departure notice goes to every remaining
- * participant again every resend interval until each acknowledged it.
+ * Holds the local participant's departure from a {@link DatagramLockstepTransport}: once it left, its departure notice goes to every
+ * participant that may still await it again every resend interval until each acknowledged it.
  */
 final class DepartureProtocol {
     private final boolean @NotNull [] acknowledged;

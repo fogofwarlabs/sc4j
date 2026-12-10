@@ -4,8 +4,7 @@ import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Selects the units a spatial query returns. A caller keeps one filter object per query kind; the query calls it for
- * every candidate in index order.
+ * Selects the units a spatial query returns. The query calls it for every candidate in index order.
  * <p>
  * Determinism contract: a filter reads the game state only, changes nothing and draws no random value.
  */

@@ -2,7 +2,6 @@ package org.fogofwarlabs.sc4j.engine.client.hud;
 
 import org.fogofwarlabs.sc4j.engine.client.camera.Camera;
 import org.fogofwarlabs.sc4j.engine.client.command.CommandTarget;
-import org.fogofwarlabs.sc4j.engine.client.command.TargetPicker;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.PointerButton;
 import org.fogofwarlabs.sc4j.engine.client.input.PointerCapture;
@@ -28,27 +27,16 @@ import org.jetbrains.annotations.Nullable;
 import java.util.List;
 
 /**
- * Shows the whole map in a HUD rectangle: the engine default minimap ({@link MinimapDisplay}). Its positions are positions of its layer, which for
- * the HUD is the screen. The rectangle shows the map's bounds on the projected plane of the camera's {@link WorldProjection} at their own aspect, as
- * large as the rectangle allows and centred in it (the map area, {@link #getMapAreaLeft}), so the map looks as in the world view (a square from
- * above, a diamond twice as wide as high in the usual isometric projection); the rest of the rectangle shows the theme's minimap background. It draws
- * the terrain image of {@link TerrainColors} through the projection at the map area's size in framebuffer pixels (uploaded at the first draw and
- * again when the size changes), over it the local player's fog by tile as an image of the same pixels (each pixel takes the fog of the tile under it,
- * so explored ground shows dimmed and seen ground clear up to the tile's edge; uploaded again when a tile's fog changes), the units the player sees
- * as dots in their team colours, and the camera's shown area as an outline: the part of the screen free of the camera's view insets
- * ({@link Camera#getShownX}), cut at the minimap's edges. A left press inside moves the camera's centre to the pointed place and begins a drag in the
- * client's {@link PointerCapture} that keeps moving it with the pointer until the left release; as a {@link TargetPicker} it gives the map position
- * under a layer position, so that a right press on the minimap issues commands there. The theme's minimap background
- * ({@link HudStyles#MINIMAP_BACKGROUND}) is drawn under the terrain and its border ({@link HudStyles#MINIMAP_BORDER}) over everything.
+ * Shows the whole map in a HUD rectangle: the engine default {@link MinimapDisplay}. Positions are positions of its layer. The map's bounds on the
+ * projected plane of the camera's {@link WorldProjection} fill the rectangle at their own aspect, centred: the map area ({@link #getMapAreaLeft}).
  * <p>
- * Pings ({@link #addPing}) mark world positions for a number of frames of a frame interval each ({@link #update}), at most a number of pings at
- * once, all three set at construction ({@link #DEFAULT_PING_SLOTS}, {@link #DEFAULT_PING_FRAMES} and {@link #DEFAULT_PING_FRAME_INTERVAL} by
- * default); they are drawn as squares over the units, in the colour of their {@link MinimapPingKind} or in a player's team colour. The colours of
- * the dots, the fog and the camera outline and the size of a ping come from the theme's {@link MinimapStyle} ({@link HudStyles#MINIMAP}), by
- * default {@link StandardMinimapStyle}.
+ * The plain {@link #SKIN} draws the theme's {@link HudStyles#MINIMAP_BACKGROUND}, the terrain of {@link TerrainColors}, the local player's fog by
+ * tile, the units the player sees as dots, the pings, the camera's shown area ({@link Camera#getShownX}) as an outline and the theme's
+ * {@link HudStyles#MINIMAP_BORDER}. The colours and the ping size come from the theme's {@link MinimapStyle} ({@link HudStyles#MINIMAP}).
  * <p>
- * Its look is the theme's {@link #SKIN}; the plain skin draws the terrain, fog, units, pings and camera outline this description names. A game's
- * skin draws its own terrain picture, for example from its tileset, into the same map area.
+ * A left press moves the camera's centre to the pointed place and begins a drag in the client's {@link PointerCapture} that follows the pointer
+ * until the left release. Pings ({@link #addPing}) last a number of frames of a frame interval each ({@link #update}), at most a number of pings
+ * at once.
  */
 public final class Minimap extends Widget implements MinimapDisplay, AutoCloseable {
     /**
@@ -114,6 +102,12 @@ public final class Minimap extends Widget implements MinimapDisplay, AutoCloseab
 
     /**
      * Draws a minimap in the engine's plain look.
+     *
+     * @param canvas  the canvas that draws
+     * @param theme   the theme
+     * @param minimap the minimap
+     * @param x       the minimap's left edge on the canvas
+     * @param y       the minimap's top edge on the canvas
      */
     private static void drawPlain(@NotNull Canvas canvas, @NotNull Theme theme, @NotNull Minimap minimap, float x, float y) {
         minimap.drawContent(canvas, theme, x, y);
@@ -215,7 +209,7 @@ public final class Minimap extends Widget implements MinimapDisplay, AutoCloseab
     }
 
     /**
-     * @return the width-to-height ratio of the map's bounds on the projected plane of the camera's projection, which the map area keeps
+     * @return the width-to-height ratio of the map's bounds on the projected plane of the camera's projection, positive
      */
     @Override
     public float getMapAspect() {
@@ -329,7 +323,7 @@ public final class Minimap extends Widget implements MinimapDisplay, AutoCloseab
     }
 
     /**
-     * Moves the pings on for the time since the last frame, one frame per ping frame interval.
+     * Lets time pass for what the minimap animates: moves the pings one frame on per ping frame interval.
      *
      * @param milliseconds the time since the last frame
      */
@@ -402,6 +396,11 @@ public final class Minimap extends Widget implements MinimapDisplay, AutoCloseab
 
     /**
      * Draws the plain look: terrain, fog, units, pings and the camera outline.
+     *
+     * @param canvas the canvas that draws
+     * @param theme  the theme
+     * @param x      the widget's left edge on the canvas
+     * @param y      the widget's top edge on the canvas
      */
     private void drawContent(@NotNull Canvas canvas, @NotNull Theme theme, float x, float y) {
         this.style = theme.get(HudStyles.MINIMAP);
@@ -470,8 +469,12 @@ public final class Minimap extends Widget implements MinimapDisplay, AutoCloseab
     }
 
     /**
-     * Writes the minimap outline of a world rectangle: its projected outline moved and scaled from the map's projected bounds into the
-     * minimap rectangle.
+     * Writes the minimap outline of a world rectangle into the corners: its projected outline scaled into the map area.
+     *
+     * @param left   the world left edge
+     * @param top    the world top edge
+     * @param right  the world right edge
+     * @param bottom the world bottom edge
      */
     private void outlineOnMinimap(float left, float top, float right, float bottom) {
         float scaleX = this.areaWidth / (this.camera.getBoundsRight() - this.camera.getBoundsLeft());
@@ -486,8 +489,9 @@ public final class Minimap extends Widget implements MinimapDisplay, AutoCloseab
     }
 
     /**
-     * Draws the local player's fog: finds the fog colour of every tile (none where the player sees the tile's centre), uploads the fog image
-     * again when a tile's colour changed since the last draw, and draws it over the terrain image.
+     * Draws the local player's fog by tile over the terrain image; the fog image is uploaded again when a tile's fog colour changes.
+     *
+     * @param canvas the canvas that draws
      */
     private void drawFog(@NotNull Canvas canvas) {
         Player player = this.view.getLocalPlayer();

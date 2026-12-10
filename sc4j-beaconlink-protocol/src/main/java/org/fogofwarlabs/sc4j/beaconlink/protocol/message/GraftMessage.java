@@ -9,8 +9,7 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Asks a member of a topic to take the sender into its mesh of the topic (answered by {@link ResultMessage}): mesh neighbours push new
- * records to each other. The token of the member's last {@link TopicPeersMessage} proves that the sender receives at its source address, so
- * that nobody can make a member push records to another host.
+ * records to each other. The token of the member's last {@link TopicPeersMessage} proves that the sender receives at its source address.
  * <p>
  * Body: the topic key, the sender's {@link PeerCard} and the token (length byte, at most {@value RegisterMessage#MAXIMUM_TOKEN_LENGTH} bytes).
  */

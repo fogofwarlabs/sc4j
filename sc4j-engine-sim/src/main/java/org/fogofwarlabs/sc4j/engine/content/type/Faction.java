@@ -3,8 +3,7 @@ package org.fogofwarlabs.sc4j.engine.content.type;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Identifies one faction, the side a player plays: its worker, town hall, supply provider, resource kinds and start units are properties of
- * the kind ({@code FactionProperties}). A player slot names its faction by the identity ({@code PlayerSlot.getFaction()}).
+ * Identifies one faction, the side a player plays. Its values are the faction properties ({@code FactionProperties}).
  */
 public final class Faction extends ContentType {
     /**

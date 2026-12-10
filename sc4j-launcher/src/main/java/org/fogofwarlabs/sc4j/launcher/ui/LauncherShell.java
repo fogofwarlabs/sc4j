@@ -19,10 +19,10 @@ import java.util.function.Consumer;
 
 /**
  * Builds the frame shared by every launcher view: the grid backdrop under the fog vignette, the app bar, the content area and the status bar.
- * On the login step the app bar holds the brand and About only; once logged in it also holds the navigation, where an entry shows a dot while
- * its screen has something new, and, at its right end, the account with its status, which opens the account menu. The menu opens below the app
- * bar over the whole window, a context menu at the pointer; either closes on a click outside it or Escape. Dialogs open over the whole content
- * area.
+ * <p>
+ * On the login step the app bar holds the brand and About only; once logged in it also holds the navigation, whose entries carry dot badges,
+ * and the account button with its status, which opens the account menu. Menus open over the whole window and close on a click outside them
+ * or Escape. Dialogs open over the whole content area.
  */
 public final class LauncherShell {
     /**
@@ -169,7 +169,7 @@ public final class LauncherShell {
 
     /**
      * Shows the login step: hides the navigation, the account and its menu, and replaces the content. The login step fills the whole
-     * content area, so that its own dialogs dim all of it; it keeps the content margin itself ({@link #CONTENT_MARGIN_STYLE_CLASS}).
+     * content area and keeps the content margin itself ({@link #CONTENT_MARGIN_STYLE_CLASS}).
      *
      * @param content the login step's content
      */
@@ -253,6 +253,8 @@ public final class LauncherShell {
 
     /**
      * Shows a menu's layer over the whole window; a click on the layer outside the menu or Escape closes it.
+     *
+     * @param layer the layer holding the menu
      */
     private void showMenuLayer(@NotNull Pane layer) {
         layer.getStyleClass().add("menu-layer");
@@ -325,7 +327,7 @@ public final class LauncherShell {
             button.getStyleClass().add("nav-button");
             DotBadge.attach(button);
             button.setToggleGroup(group);
-            // A toggle button would deselect itself on a second click; navigation keeps the current screen selected instead.
+            // The navigation selects the button again in show() after a second click deselects it.
             button.setOnAction(event -> navigate.accept(section));
 
             this.navigation.getChildren().add(button);

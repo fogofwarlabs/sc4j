@@ -18,24 +18,27 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Tests the per-tick machine inputs on the headless skirmish game: a first run records the values the client supplied, a run again after a restore
- * reads the values of the first run whatever the client supplies, the live values of the restore enter the next first run, a course drop makes
- * the dropped ticks first runs again, and a confirm drops the frames below it while the later ones still decode.
+ * Tests that repeated runs of a tick read the machine inputs of its first run and that the live values return at the next first run.
  */
 final class MachineInputRecordTest {
     private static final int TICK_COUNT = 6;
+    private static final int DIRTY_TICK = 1;
+    private static final int CONFIRMED_TICKS = 4;
+    private static final int DROP_TICK = 2;
+
     private static final int FIRST_POINTER = 100;
     private static final int LIVE_POINTER = 900;
     private static final int OTHER_POINTER = 500;
+    private static final int NEWER_POINTER = 950;
     private static final int KEY_STATE = 3;
-    private static final int CONFIRMED_TICKS = 4;
-    private static final int DROP_TICK = 2;
+
+    private static final int RESIMULATION_BUDGET = 2;
     private static final int CONFIRM_ROUNDS = 5;
 
     private static final @NotNull SystemKey<PointerSystem> KEY = SystemKey.of("pointer", PointerSystem.class);
 
     /**
-     * Holds a pointer position and a key state that the client supplies before every tick, the simulation reads and may write.
+     * Holds a pointer position and a key state that the client supplies before every tick.
      */
     private static final class PointerSystem implements GameSystem, MachineInputSource {
         int pointer;
@@ -59,7 +62,7 @@ final class MachineInputRecordTest {
     }
 
     /**
-     * Notes the pointer each run of a tick read and whether the run was a run again, then writes the pointer as the simulation may.
+     * Logs the pointer each run of a tick read and whether the run repeated the tick, then writes the pointer.
      */
     private static final class PointerLog implements TickListener {
         private final @NotNull PointerSystem system;
@@ -178,6 +181,41 @@ final class MachineInputRecordTest {
         Assertions.assertEquals(KEY_STATE, system.keyState);
         Assertions.assertFalse(record.isLiveKept(), "the first run took the kept values");
         Assertions.assertEquals(TICK_COUNT + 1, simulation.getFrontierTick());
+    }
+
+    @Test
+    void resimulation_over_several_calls_keeps_the_values_the_client_writes_between_them() throws IOException {
+        Game game = createGame();
+        PointerSystem system = game.getSystem(KEY);
+        Timeline timeline = new Timeline(game);
+        PointerLog log = new PointerLog(system, timeline.getSimulation());
+
+        timeline.getSimulation().addTickListener(log);
+
+        for (int tick = 0; tick < TICK_COUNT; tick++) {
+            system.pointer = FIRST_POINTER + tick;
+
+            timeline.advance(TickInputs.NONE);
+        }
+
+        system.pointer = LIVE_POINTER;
+        timeline.setInputs(DIRTY_TICK, TickInputs.NONE);
+        log.runs.clear();
+
+        Assertions.assertFalse(timeline.resimulate(RESIMULATION_BUDGET));
+        Assertions.assertEquals(LIVE_POINTER, system.pointer, "between the calls the client holds the live values");
+
+        system.pointer = NEWER_POINTER;
+        timeline.setInputs(DIRTY_TICK + 1, TickInputs.NONE);
+
+        Assertions.assertTrue(timeline.resimulate(TICK_COUNT));
+        Assertions.assertEquals(NEWER_POINTER, system.pointer, "the present holds the values the client wrote last");
+
+        timeline.advance(TickInputs.NONE);
+
+        Assertions.assertEquals(List.of("rerun 1 101", "rerun 2 102", "rerun 2 102", "rerun 3 103", "rerun 4 104", "rerun 5 105",
+                                        "first 6 " + NEWER_POINTER), log.runs,
+                                "the runs again read the first runs, the next first run the values written between the calls");
     }
 
     @Test

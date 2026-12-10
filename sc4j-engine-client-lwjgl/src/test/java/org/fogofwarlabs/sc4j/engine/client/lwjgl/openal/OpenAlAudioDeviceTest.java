@@ -11,8 +11,8 @@ import org.junit.jupiter.api.Test;
 import java.util.Arrays;
 
 /**
- * Tests the OpenAL device on a loopback device, which mixes into memory and plays nothing audible: voices sound at their gain and
- * stereo position, end with their samples and stop, and a stream voice drops its played clips.
+ * Checks that OpenAL voices on a loopback device sound at their gain and stereo position, end with their samples and stop, and that a stream
+ * voice drops its played clips.
  */
 final class OpenAlAudioDeviceTest {
     private static final int SAMPLE_RATE = 48000;

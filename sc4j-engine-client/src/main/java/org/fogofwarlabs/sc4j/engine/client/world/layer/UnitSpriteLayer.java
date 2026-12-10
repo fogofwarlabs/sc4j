@@ -21,26 +21,17 @@ import org.jetbrains.annotations.NotNull;
 import java.util.List;
 
 /**
- * Draws the units the local player sees as frames of their visuals' sprite sheets: the engine default unit {@link WorldLayer} for a mod with
- * sprite pictures, on the {@link Canvas} of the world view. The simulation gives every unit its visual and frame (the animation system); the
- * layer draws the {@link VisualSprite} of the unit's visual type at the frame's column and the row of the unit's heading turned to the screen
- * through the projection, with the sheet's anchor placed on the screen position of the unit's world position (the frame is screen art, scaled
- * with the zoom). A unit the simulation gave no visual yet shows the standing frame of its type's visual. A frame is composed once per team
- * colour by the engine's one team colour rule (the shadow layer as black under the picture, the team colour mixed into the colour layer by the
- * mask) and uploaded as a texture of the canvas ({@link TeamColorTextures}); the layer keeps the textures until it is closed. Units draw in the
- * depth order of the projection ({@link UnitDrawOrder}); a unit without sprite is drawn as its footprint like {@link UnitLayer}, and units whose
- * picture lies outside the shown area are skipped. An observer without local player sees every unit.
+ * Engine default unit {@link WorldLayer} with sprites: draws the units and dying units the local player sees as frames of their visuals'
+ * {@link VisualSprite}s, in depth order ({@link UnitDrawOrder}). The frame follows the unit's visual frame and its heading turned to the screen;
+ * the sheet's anchor is placed on the unit's projected position, scaled with the zoom. A unit without visual shows the standing frame of its
+ * type. Frames are composed per team colour and kept as textures until the layer is closed ({@link TeamColorTextures}). A unit without an RGBA
+ * sprite is drawn as its footprint ({@link UnitLayer}). Without a local player every unit is drawn.
  * <p>
- * Dying units ({@link GameView#getDyingUnits()}) draw the same way among the units, at the frame of the death animation the simulation plays
- * ({@link org.fogofwarlabs.sc4j.engine.content.type.AnimationKind#DEATH}).
+ * A sheet with detail sheets ({@link VisualSprite#getSheets}) is drawn from the detail of the canvas's pixel scale times the zoom; a sheet without
+ * details is scaled.
  * <p>
- * A sheet with detail sheets ({@link VisualSprite#getSheets}) is placed by its own frame and drawn from the same frame of the detail of the
- * canvas's pixel scale times the zoom; a sheet without details is scaled.
- * <p>
- * The layer draws RGBA sheets; an indexed sheet needs a palette and is drawn as its footprint.
- * <p>
- * As a {@link PlacementGhost} it draws the standing frame of a building type's visual ({@link VisualSprite#selectStandingFrame}) in the local
- * player's team colour (the first player's without one, no team colour in a game without players) where the building would stand.
+ * As a {@link PlacementGhost} it draws the standing frame of a building type's visual in the team colour of the local player, or of the first
+ * player without one.
  */
 public final class UnitSpriteLayer implements WorldLayer, PlacementGhost, AutoCloseable {
     private static final int OPAQUE_WHITE = 0xFFFFFFFF;

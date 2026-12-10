@@ -4,11 +4,11 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Describes the turn timing of a lockstep session: a turn step every {@link #getTicksPerTurn()} ticks, and the latency in turn steps,
- * the local turns kept in transit ({@link TurnExchange}). A command submitted between two turn steps runs on every machine
+ * Describes the turn timing of a lockstep session: a turn step every {@link #getTicksPerTurn()} ticks, and the latency in turn steps, the
+ * local turns kept in transit ({@link TurnExchange}). A command submitted between two turn steps runs on every machine
  * {@link #getLatencyTurns()} turn steps after the next one.
  * <p>
- * Turn steps count every tick, paused ticks included: a paused game keeps exchanging turns, so the command that resumes it arrives.
+ * Turn steps count every tick, paused ticks included.
  */
 public final class TurnSchedule {
     private final int ticksPerTurn;

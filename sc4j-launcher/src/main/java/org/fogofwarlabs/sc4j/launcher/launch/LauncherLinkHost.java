@@ -16,18 +16,20 @@ import java.nio.file.Path;
 import java.util.Optional;
 
 /**
- * Owns the launcher's link to the runtimes it starts: the {@link LauncherLinkServer} on {@code <install>/userdata/run/launcher-<pid>.sock}
- * while the launcher runs. Opening removes the socket files of launchers that no longer run. A socket path longer than the platform allows,
- * or a socket that cannot be opened, is logged and leaves the launcher without a link; the runtimes then run on their own. The launcher's
- * features register their services here; without a link nothing reaches them.
+ * Owns the launcher's link to the started runtimes: the {@link LauncherLinkServer} on {@code <install>/userdata/run/launcher-<pid>.sock}
+ * while the launcher runs. Opening removes the socket files of launchers that are not running.
+ * <p>
+ * A socket path longer than the platform allows, or a socket that cannot be opened, is logged and leaves the launcher without a link. The
+ * launcher's features register their services here; without a link no request reaches them.
  */
 public final class LauncherLinkHost implements Closeable {
     private static final @NotNull Logger LOGGER = Logger.of(LauncherLinkHost.class);
+
     private static final @NotNull String SOCKET_PREFIX = "launcher-";
     private static final @NotNull String SOCKET_EXTENSION = ".sock";
 
     /**
-     * Opens the link of the launcher process of an install; it is logged when the launcher runs without a link.
+     * Opens the link of the launcher process of an install. A launcher without a link is logged.
      *
      * @param install the install
      * @param version the SC4J version the runtimes must run
@@ -60,7 +62,7 @@ public final class LauncherLinkHost implements Closeable {
     }
 
     /**
-     * Gives the socket of a launcher process of an install.
+     * Returns the socket of a launcher process of an install.
      *
      * @param install the install
      * @param pid     the process id of the launcher
@@ -71,8 +73,8 @@ public final class LauncherLinkHost implements Closeable {
     }
 
     /**
-     * Deletes the socket files of launchers that no longer run: the files {@code launcher-<pid>.sock} of the folder whose process is not alive.
-     * Other files stay; a folder that cannot be read or a file that cannot be deleted is left as it is.
+     * Deletes the socket files of launchers that are not running: the files {@code launcher-<pid>.sock} of the folder whose process is not
+     * alive. Other files stay. A folder that cannot be read or a file that cannot be deleted is left as it is.
      *
      * @param runDirectory the folder of the launchers' sockets
      */
@@ -109,21 +111,21 @@ public final class LauncherLinkHost implements Closeable {
     /**
      * Creates a {@link LauncherLinkHost} instance.
      *
-     * @param server the open server, or {@code null} when the launcher has no link
+     * @param server the open server, or {@code null} if the launcher has no link
      */
     private LauncherLinkHost(@Nullable LauncherLinkServer server) {
         this.server = server;
     }
 
     /**
-     * @return the address the launcher passes to the runtimes it starts, or {@code null} when the launcher has no link
+     * @return the address passed to the started runtimes, or {@code null} if the launcher has no link
      */
     public @Nullable LauncherLinkAddress getAddress() {
         return this.server == null ? null : this.server.getAddress();
     }
 
     /**
-     * Registers the handler of a service of the launcher; without a link it is never called.
+     * Registers the handler of a service of the launcher. Without a link it is never called.
      *
      * @param service the service name
      * @param handler the handler of the service's requests
@@ -136,7 +138,7 @@ public final class LauncherLinkHost implements Closeable {
     }
 
     /**
-     * Sends an event of a service to every connected runtime; without a link it is dropped.
+     * Sends an event of a service to every connected runtime. Without a link it is dropped.
      *
      * @param service the service name
      * @param payload the event payload
@@ -149,7 +151,7 @@ public final class LauncherLinkHost implements Closeable {
     }
 
     /**
-     * Closes the link: the connected runtimes see it close and the socket file is deleted.
+     * Closes the link and its connections and deletes the socket file.
      */
     @Override
     public void close() {

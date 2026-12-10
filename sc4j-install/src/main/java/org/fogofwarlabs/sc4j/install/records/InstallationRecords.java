@@ -6,8 +6,8 @@ import java.nio.file.Path;
 import java.util.List;
 
 /**
- * Reads where the computer records installed programs, for the directory settings that mods detect: the install locations of uninstall
- * entries and the program folders. It only reads; it never searches a drive.
+ * Reads where the computer records installed programs: the install locations of uninstall entries and the program folders. It only reads
+ * records and never searches a drive.
  */
 public interface InstallationRecords {
     /**
@@ -35,9 +35,9 @@ public interface InstallationRecords {
     };
 
     /**
-     * Creates a {@link InstallationRecords} instance that reads the records of the running computer: the Windows uninstall entries and program
-     * folders on Windows; the application folders (macOS) and the program folders of the Wine, Proton and similar prefixes at their default places
-     * elsewhere.
+     * Creates a {@link InstallationRecords} instance that reads the records of the running computer: the Windows uninstall entries and
+     * program folders on Windows; the application folders (macOS) and the program folders of the Wine, Proton and similar prefixes at their
+     * default places elsewhere.
      *
      * @return the created {@link InstallationRecords} instance
      */

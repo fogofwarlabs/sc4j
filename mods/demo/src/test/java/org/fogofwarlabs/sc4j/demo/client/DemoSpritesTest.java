@@ -80,6 +80,7 @@ final class DemoSpritesTest {
         canvas.end();
     }
 
+
     @Test
     void construction_shows_foundation_and_half_walls_over_the_thirds_of_the_build_then_the_done_building() throws IOException {
         try (DemoGameScenario scenario = new DemoGameScenario()) {

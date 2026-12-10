@@ -9,8 +9,8 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Names a GitHub repository, {@code owner/name}, as typed: {@code owner/name} or the repository's web address {@code https://github.com/owner/name},
- * with or without {@code .git} and further path segments.
+ * Names a GitHub repository, {@code owner/name}. It is parsed from {@code owner/name} or the repository's web address
+ * {@code https://github.com/owner/name}, with or without {@code .git} and further path segments.
  */
 public final class ReleaseRepository {
     private static final @NotNull Pattern REPOSITORY_PATTERN = Pattern.compile("([A-Za-z0-9][A-Za-z0-9-]{0,38})/([A-Za-z0-9._-]{1,100})");

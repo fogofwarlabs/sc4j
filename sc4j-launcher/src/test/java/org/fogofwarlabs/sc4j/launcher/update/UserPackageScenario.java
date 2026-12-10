@@ -13,8 +13,8 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
 /**
- * Makes the files of small user packages for the update tests: the programs an update replaces and the mod jars a package ships, written as
- * a folder or zipped.
+ * Creates the files of small user packages for the update tests: the programs an update replaces and the mod jars a package ships, written
+ * as a folder or zipped.
  */
 final class UserPackageScenario {
     /**
@@ -23,7 +23,7 @@ final class UserPackageScenario {
     static final @NotNull PackagePlatform PLATFORM = PackagePlatform.LINUX_X64;
 
     /**
-     * Gives the platform file of a package ({@link PackageSwap#PACKAGE_PLATFORM_FILE}).
+     * Creates the platform file of a package ({@link PackageSwap#PACKAGE_PLATFORM_FILE}).
      *
      * @param platform the platform the package names
      * @return the file by its path in the package
@@ -33,7 +33,7 @@ final class UserPackageScenario {
     }
 
     /**
-     * Gives the files of a user package with each item a program of the update replaces.
+     * Creates the files of a user package with every program item an update replaces.
      *
      * @param text the contents of every file
      * @return the files by their path in the package
@@ -56,7 +56,7 @@ final class UserPackageScenario {
     }
 
     /**
-     * Gives the files of the mod jars a user package ships: the jars in {@code mods/} and their list {@link PackageSwap#PACKAGE_MODS_FILE}.
+     * Creates the files of the mod jars a user package ships: the jars in {@code mods/} and their list {@link PackageSwap#PACKAGE_MODS_FILE}.
      *
      * @param text the contents of every jar
      * @param jars the jar file names

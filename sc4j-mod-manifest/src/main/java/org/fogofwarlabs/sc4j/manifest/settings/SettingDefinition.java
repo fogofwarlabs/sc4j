@@ -11,12 +11,10 @@ import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 
 /**
- * Defines one setting of a settings schema ({@link SettingsSchema}): the attributes every type shares ({@code key}, {@code label},
- * {@code description}, {@code required}, {@code default} and the localized {@code message} of a failed check) and, in each subclass, how a
- * JSON value converts to the Java value of the type and back and the declarative checks of the type. The manifest's pre-run settings, the
- * engine's settings ({@link EngineSettings}) and a mod's in-game options are made of them; the types a manifest cannot declare
- * ({@link SettingType#isManifestType}: enumerations, decimal numbers, key bindings, lists and pairs) let a mod keep its whole client settings in
- * an options schema built in code.
+ * Defines one setting of a {@link SettingsSchema}: the attributes every type shares ({@code key}, {@code label}, {@code description},
+ * {@code required}, {@code default} and the localized {@code message} of a failed check) and, in each subclass, the conversion between a JSON
+ * value and the Java value of the type and the type's declarative checks. Types a manifest cannot declare ({@link SettingType#isManifestType})
+ * are built in code.
  * <p>
  * Checks are declarative only: they look at the value and, for paths, at the file system; they never run mod code.
  *
@@ -190,7 +188,7 @@ public abstract sealed class SettingDefinition<T> permits DirectorySetting, File
     }
 
     /**
-     * Returns the value a saved JSON value stands for, the default when nothing is saved.
+     * Returns the value of a saved JSON value, or the default if nothing is saved.
      *
      * @param saved the parsed JSON value from the settings value file, or {@code null} when none is saved
      * @return the value, or {@code null} when nothing is saved and there is no default, or the saved value has the wrong type

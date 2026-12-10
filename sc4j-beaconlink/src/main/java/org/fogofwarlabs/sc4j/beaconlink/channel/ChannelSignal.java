@@ -12,14 +12,13 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Holds the payload of a node {@link SignalMessage} between two participants that open a channel: an offer, an answer or a refusal. The
- * signal's envelope is signed by the sender's identity key and names the target's key and connection, and the node relays it unchanged, so
- * the receiver knows who sent the payload and that it was meant for it; the payload names the sender's connection, so that the receiver
- * knows which connection of the sender's key answers.
+ * Holds the payload of a node {@link SignalMessage} between two participants that open a channel: an offer, an answer or a refusal. The node
+ * relays the signal unchanged; its envelope is signed by the sender's identity key and names the target's key and connection. The payload
+ * names the sender's connection.
  * <p>
  * Payload: the kind (one byte, {@link ChannelSignalKind}), the sender's connection number (eight bytes) and the kind's fields, at most
- * {@value SignalMessage#MAXIMUM_PAYLOAD_LENGTH} bytes. An address candidate list is its count (one byte, at most {@value #MAXIMUM_CANDIDATES})
- * and the addresses.
+ * {@value SignalMessage#MAXIMUM_PAYLOAD_LENGTH} bytes. An address candidate list is its count (one byte, at most
+ * {@value #MAXIMUM_CANDIDATES}) and the addresses.
  */
 public abstract class ChannelSignal {
     /**

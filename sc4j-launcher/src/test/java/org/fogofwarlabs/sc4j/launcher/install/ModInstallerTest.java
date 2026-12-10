@@ -32,9 +32,8 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * Tests mod installs from releases: a checked jar joins {@code mods/} with its source recorded, an incompatible jar or a jar of an id two jars
- * declare is refused, any release replaces the installed jar of its id, a newer release is found and installed in place, the release state of
- * an installed jar is told, and removing a mod removes its record.
+ * Tests {@link ModInstaller}: installing, replacing, updating and removing mod jars from releases, the recorded sources and the release state
+ * of an installed jar.
  */
 final class ModInstallerTest {
     private static final @NotNull String MANIFEST = """
@@ -136,7 +135,8 @@ final class ModInstallerTest {
             releases = ModRelease.findAll(installer.getClient(), requireRepository(), null);
 
             Assertions.assertEquals(List.of(SECOND_TAG, FIRST_TAG), releases.stream().map(ModRelease::getTag).toList());
-            Assertions.assertEquals("copy.jar", installChosenRelease(installer, install, releases.getLast()).getJarName(), "an older release over a copy");
+            Assertions.assertEquals("copy.jar", installChosenRelease(installer, install, releases.getLast()).getJarName(),
+                                    "an older release over a copy");
             Assertions.assertEquals("1.0.0", readVersion(copy));
             Assertions.assertEquals(FIRST_TAG, requireSource(installer, "copy.jar").getRelease());
 
@@ -172,10 +172,14 @@ final class ModInstallerTest {
             Assertions.assertEquals(ModReleaseState.LATEST, installer.findReleaseState(requireEntry(install, "shipped.jar"), true), "a shipped jar");
 
             Files.write(jar, createJar(directory, MOD_ID, "1.1.0", engine));
-            Assertions.assertEquals(ModReleaseState.UNRELEASED, installer.findReleaseState(requireEntry(install, JAR), false), "a jar built from source");
+
+            Assertions.assertEquals(ModReleaseState.UNRELEASED, installer.findReleaseState(requireEntry(install, JAR), false),
+                                    "a jar built from source");
 
             installer.getSourcesFile().write(List.of());
-            Assertions.assertEquals(ModReleaseState.UNRELEASED, installer.findReleaseState(requireEntry(install, JAR), false), "a jar without a record");
+
+            Assertions.assertEquals(ModReleaseState.UNRELEASED, installer.findReleaseState(requireEntry(install, JAR), false),
+                                    "a jar without a record");
         }
     }
 
@@ -308,8 +312,7 @@ final class ModInstallerTest {
         return createJar(directory, id, "1.0.0", engine);
     }
 
-    private static byte @NotNull [] createJar(@NotNull Path directory, @NotNull String id, @NotNull String version,
-                                              @NotNull String engine) throws IOException {
+    private static byte @NotNull [] createJar(@NotNull Path directory, @NotNull String id, @NotNull String version, @NotNull String engine) throws IOException {
         Path jar = Files.createTempFile(directory, id, ".jar");
 
         TestJarUtils.write(jar, Map.of(TestJarUtils.MANIFEST_ENTRY, MANIFEST.formatted(id, version, engine).getBytes(StandardCharsets.UTF_8)));

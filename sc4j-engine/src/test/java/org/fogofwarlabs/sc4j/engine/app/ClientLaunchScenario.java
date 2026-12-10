@@ -57,7 +57,8 @@ public final class ClientLaunchScenario {
     private static final char LAST_GLYPH = '~';
 
     private static final @NotNull String MANIFEST_FIELDS = "\"format\": 1, \"id\": \"scenes\", \"name\": {\"en\": \"Scenes\"}," +
-                                                           " \"version\": \"1.0.0\", \"engine\": \"" + EngineVersion.CURRENT + "\", \"entry\": \"org.example.ScenesMod\"";
+                                                           " \"version\": \"1.0.0\", \"engine\": \"" + EngineVersion.CURRENT +
+                                                           "\", \"entry\": \"org.example.ScenesMod\"";
     private static final @NotNull String MANIFEST = "{" + MANIFEST_FIELDS + "}";
     private static final @NotNull String VOICE_VOLUME_MANIFEST = "{" + MANIFEST_FIELDS + ", \"settings\": [{\"key\": \"voiceVolume\"," +
                                                                  " \"type\": \"integer\", \"label\": {\"en\": \"Voice volume (%)\"}," +
@@ -87,7 +88,7 @@ public final class ClientLaunchScenario {
     }
 
     /**
-     * Boots a mod without simulation that registers the given replay formats, its install in a folder.
+     * Boots a mod without simulation that registers the given replay formats, installed in the given folder.
      *
      * @param folder        the folder of the test install
      * @param replayFormats the mod's replay formats
@@ -101,8 +102,8 @@ public final class ClientLaunchScenario {
     }
 
     /**
-     * Boots a mod without simulation and without replay formats that declares a voice volume setting of its own ({@link #VOICE_VOLUME}), its
-     * install in a folder.
+     * Boots a mod without simulation and without replay formats that declares a voice volume setting ({@link #VOICE_VOLUME}), installed in
+     * the given folder.
      *
      * @param folder the folder of the test install
      * @return the created {@link ModHost} instance, closed by the caller

@@ -10,8 +10,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Reports how a run of the runtime ended: the exit status, what it means and, for a failed run, the last lines of the output. The launcher shows the
- * report when the runtime ends with a status other than 0.
+ * Reports how a run of the runtime ended: the exit status, its meaning and, for a failed run, the last lines of the output. The launcher
+ * shows the report if the runtime ends with a status other than {@code 0}.
  */
 public final class RunReport {
     /**
@@ -34,7 +34,7 @@ public final class RunReport {
             RuntimeExitCode.MOD_FAILURE, "exit.mod.failure"
     );
     /**
-     * The key of the launcher text that explains a status the runtime does not use: the process ended outside the runtime's control.
+     * The key of the launcher text that explains a status the runtime does not use.
      */
     private static final @NotNull String UNKNOWN_EXPLANATION_KEY = "exit.unknown";
 
@@ -81,14 +81,14 @@ public final class RunReport {
     }
 
     /**
-     * @return {@code true} if the runtime did not end normally (status other than 0), {@code false} otherwise
+     * @return {@code true} if the runtime did not end normally (status other than {@code 0}), {@code false} otherwise
      */
     public boolean isFailure() {
         return this.exitCode != RuntimeExitCode.SUCCESS;
     }
 
     /**
-     * Returns the report's headline, such as "The runtime stopped with exit code 3".
+     * Returns the report's headline, such as {@code The runtime stopped with exit code 3}.
      *
      * @param texts the launcher texts of the display language
      * @return the localized headline
@@ -98,7 +98,7 @@ public final class RunReport {
     }
 
     /**
-     * Returns what the exit status means.
+     * Returns the meaning of the exit status.
      *
      * @param texts the launcher texts of the display language
      * @return the localized explanation

@@ -17,7 +17,7 @@ import java.nio.file.Path;
  *   updater.log                    the updater's output
  *   failure.txt                    why the last update failed, until the launcher shows it
  *}
- * Nothing in it is needed once an update or a mod install has ended; the launcher removes the folder at its start.
+ * Nothing in it is needed once an update or a mod install has ended; the launcher empties it at its start, except the updater's log.
  */
 public final class UpdateFolder {
     private static final @NotNull String PACKAGE_FOLDER = "package";

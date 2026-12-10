@@ -9,9 +9,7 @@ import java.io.IOException;
 import java.util.List;
 
 /**
- * Holds the engine's control kinds, each creating the engine widget of its name: {@code panel} ({@link Panel}, with its {@code image}),
- * {@code label}, {@code button} ({@code selected}), {@code check-box}, {@code option-button} ({@code group}), {@code list-box}, {@code combo-box},
- * {@code text-input} ({@code maximumLength}) and {@code scroll-bar}. {@link ControlKindRegistry#createStandard} registers them.
+ * Holds the engine's control kinds, each creating the engine widget of its name.
  */
 public final class ControlKinds {
     /**
@@ -19,7 +17,7 @@ public final class ControlKinds {
      */
     public static final @NotNull ControlKind PANEL = new ControlKind("panel", List.of(ControlProperties.IMAGE), ControlKinds::createPanel);
     /**
-     * A text that the user cannot edit.
+     * A text the user cannot edit.
      */
     public static final @NotNull ControlKind LABEL = new ControlKind("label", List.of(), (definition, builder) -> new Label(""));
     /**
@@ -31,7 +29,7 @@ public final class ControlKinds {
      */
     public static final @NotNull ControlKind CHECK_BOX = new ControlKind("check-box", List.of(), (definition, builder) -> new CheckBox("", false));
     /**
-     * A button of a group of which one is selected.
+     * A button of a group with one selected button.
      */
     public static final @NotNull ControlKind OPTION_BUTTON = new ControlKind("option-button", List.of(ControlProperties.GROUP),
                                                                              ControlKinds::createOptionButton);

@@ -64,13 +64,7 @@ import java.util.*;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * Tests the engine-only client on the skirmish map without installed game data, the base of an engine-only mod's client: the default game screen
- * on a hidden window selects with the pointer and issues commands from the command card, the hotkeys, the world view and the minimap through the
- * local command queue. Drawn on its own, the screen lays out in the logical units of the frame's surface, a press on a button and a refused action
- * reach the HUD listener, and its console lays its sections out a gap apart at any size, with a hosted queue panel between the selection panel and
- * the command card. A drag of the minimap or the selection box takes its release over any part of the HUD and ends when a modal scene opens. The
- * placement footprint checks its site with the builder and draws the footprint the rules attach to the site. A game builds the screen with parts
- * of its own beside the engine parts.
+ * Tests the selection, command issuing, layout, notices, placement and game-supplied parts of {@link GameScreen} on the skirmish map.
  */
 final class GameScreenTest {
     private static final int WIDTH = 800;
@@ -287,7 +281,7 @@ final class GameScreenTest {
     }
 
     /**
-     * Moves the camera by a game's own rules: keeps what the screen asks of it and scrolls toward the right edge.
+     * Records what the screen asks of a game's camera driver, which scrolls toward the right edge.
      */
     private static final class GameCameraDriver implements CameraDriver {
         private final @NotNull Camera camera;
@@ -350,8 +344,7 @@ final class GameScreenTest {
     }
 
     /**
-     * Shows a selection that is game state: the units the game selected, which the client does not change; the changes the player asks for are
-     * the game's selection commands, which the test does not run.
+     * Holds a selection that is game state, which the client does not change.
      */
     private static final class GameUnits implements EditableSelection {
         private final @NotNull List<@NotNull Unit> units;
@@ -410,8 +403,7 @@ final class GameScreenTest {
     }
 
     /**
-     * Keeps a game's selection part, its own selection drag over no area and its own picker, which picks one world position: counts the input
-     * events, updates and picks the screen hands it.
+     * Counts the input events, updates and picks of a game's selection part with its own drag and a picker of one world position.
      */
     private static final class GameSelection implements ScreenSelection, SelectionDrag, TargetPicker {
         private final @NotNull GameUnits units;
@@ -498,7 +490,7 @@ final class GameScreenTest {
     }
 
     /**
-     * Keeps a game's notices: counts the input events and updates.
+     * Counts the input events and updates of a game's notices.
      */
     private static final class GameNotices implements ScreenNotices {
         private @Nullable HudListener listener;
@@ -559,8 +551,7 @@ final class GameScreenTest {
     }
 
     /**
-     * Draws a layer of a game's world view: counts its updates, its drawings and the themes the screen gives it, and adds up the time and the
-     * interface ticks of its updates.
+     * Counts the updates, drawings and themes of a game's world layer and adds up the time and interface ticks of its updates.
      */
     private static final class CountingLayer implements WorldLayer {
         private int updateCount;
@@ -598,7 +589,7 @@ final class GameScreenTest {
     }
 
     /**
-     * Presents the cursor of a game's own: keeps the context and the order type the screen tells it and counts how often it is told.
+     * Keeps the last cursor context and order type of a game's cursor presenter and counts how often it is told.
      */
     private static final class GameCursor implements CursorPresenter {
         private @Nullable CursorContext context;
@@ -622,7 +613,7 @@ final class GameScreenTest {
     }
 
     /**
-     * Holds a pointer of a game's own at a position the test moves it to.
+     * Holds a game's pointer at a position the test sets.
      */
     private static final class GamePointer implements ScreenPointer {
         private float x;
@@ -650,8 +641,7 @@ final class GameScreenTest {
     }
 
     /**
-     * Holds a game's own HUD: a button of its own in the top left corner over the world, none of the engine parts and no view insets; counts its
-     * layouts.
+     * Holds a game's HUD with one button in the top left corner, no engine parts and no view insets, and counts its layouts.
      */
     private static final class GameHud extends HudLayer {
         private int layoutCount;
@@ -675,8 +665,7 @@ final class GameScreenTest {
     }
 
     /**
-     * Fills the minimap role with a part the game's own renderer draws: a {@link HudArea} that picks one world position; counts the time the
-     * screen moves on.
+     * Fills the minimap role with a {@link HudArea} that picks one world position and adds up the update time.
      */
     private static final class GameMinimap implements MinimapDisplay {
         private final @NotNull HudArea area;
@@ -768,8 +757,7 @@ final class GameScreenTest {
     }
 
     /**
-     * Creates the view of a game whose construction and unit state are its own: it reads the game as the standard view does but gives no
-     * placement rules and unit views without facets.
+     * Creates a view that forwards to the standard view but has no placement rules and unit views without facets.
      */
     private static @NotNull GameView createViewOfItsOwn(@NotNull GameView standard) {
         return forward(GameView.class, standard, (method, arguments) -> switch (method.getName()) {
@@ -800,7 +788,7 @@ final class GameScreenTest {
     }
 
     /**
-     * Creates a screen of the game's own camera driver, selection and notices beside the engine parts.
+     * Creates a screen with the game's camera driver, selection and notices and the other engine parts.
      */
     private static @NotNull GameScreen createScreenOfGameParts(@NotNull SkirmishSessionScenario skirmish, @NotNull Canvas canvas,
                                                                @NotNull BitmapFont font) {
@@ -813,8 +801,8 @@ final class GameScreenTest {
     }
 
     /**
-     * Creates a screen of the game's own issuer bindings, world view, HUD and input route beside the engine parts: the route hands each event to
-     * a counter, then to the HUD, the issuer and the selection.
+     * Creates a screen with the game's issuer bindings, world view, HUD and input route, which hands each event to a counter, the HUD, the
+     * issuer and the selection.
      */
     private static @NotNull GameScreen createScreenOfGameRoute(@NotNull SkirmishSessionScenario skirmish, @NotNull Canvas canvas,
                                                                @NotNull BitmapFont font, @NotNull KeyBindingTable<CommandAction> bindings,
@@ -845,7 +833,7 @@ final class GameScreenTest {
     }
 
     /**
-     * Creates a screen of the engine parts on a camera the game created with its session.
+     * Creates a screen of the engine parts on a camera of the game.
      */
     private static @NotNull GameScreen createScreenOnCamera(@NotNull SkirmishSessionScenario skirmish, @NotNull Canvas canvas,
                                                             @NotNull BitmapFont font, @NotNull Camera camera) {
@@ -856,7 +844,7 @@ final class GameScreenTest {
     }
 
     /**
-     * Creates a screen of the engine parts that follow a pointer of the game's own.
+     * Creates a screen of the engine parts that follow a pointer of the game.
      */
     private static @NotNull GameScreen createScreenOnPointer(@NotNull SkirmishSessionScenario skirmish, @NotNull Canvas canvas,
                                                              @NotNull BitmapFont font, @NotNull ScreenPointer pointer) {

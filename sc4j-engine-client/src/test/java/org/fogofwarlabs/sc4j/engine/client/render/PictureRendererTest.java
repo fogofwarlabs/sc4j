@@ -21,8 +21,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 /**
- * Tests the picture renderer: a picture with a team colour mask composed once per team colour, pictures loaded once from the resource provider,
- * and the detail picture picked for the display's pixels per picture pixel.
+ * Tests that the picture renderer composes masked pictures once per team colour, loads pictures once and picks the detail picture of the drawn
+ * pixels per picture pixel.
  */
 final class PictureRendererTest {
     private static final int RED = 0xFFFF0000;
@@ -31,8 +31,10 @@ final class PictureRendererTest {
     private static final int WHITE = 0xFFFFFFFF;
     private static final int BLACK = 0xFF000000;
     private static final int TEAM_COLOR = 0x2040E0;
+
     private static final int HALF_MASK = 128;
     private static final int FULL_MASK = 255;
+
     private static final int DETAIL_MULTIPLE = 2;
     private static final int WRONG_DETAIL_SIZE = 3;
     private static final float HALF_SIZE = 0.5f;

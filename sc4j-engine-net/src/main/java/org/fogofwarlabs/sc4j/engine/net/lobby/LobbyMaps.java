@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.engine.net.lobby;
 
 import org.fogofwarlabs.sc4j.engine.game.MapReference;
 import org.fogofwarlabs.sc4j.engine.map.MapCatalog;
+import org.fogofwarlabs.sc4j.net.transfer.TransferSource;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -9,8 +10,9 @@ import java.io.IOException;
 
 /**
  * Gives a lobby the maps of this machine by {@link MapReference} (name and digest): whether this machine has a map, the contents the host sends
- * to a member that misses it, and where a joiner keeps a received map. The engine's default is {@link FolderLobbyMaps} over the map folders of
- * the mod's storage; a mod with maps of its own, for example an engine {@link MapCatalog} of built-in maps, adds them around it.
+ * to a member that misses it, and the receiver a joiner receives a missing map into. The host's source and the joiner's receiver are read and
+ * written a chunk at a time. The engine's default is {@link FolderLobbyMaps}; a mod with maps of its own, for example a {@link MapCatalog} of
+ * built-in maps, adds them around it.
  * <p>
  * The lobby calls it on the thread that polls the lobby.
  */
@@ -24,20 +26,22 @@ public interface LobbyMaps {
     boolean hasMap(@NotNull MapReference map);
 
     /**
-     * Reads the file contents of a map for a member that misses it ({@link MapExchange}).
+     * Opens the file contents of a map for the members that miss it ({@link MapExchange}). The lobby reads them while it offers the map and
+     * closes the source when the offer ends. The contents must have the reference's digest; a member's download of other contents fails.
      *
      * @param map the map reference
-     * @return the contents of the map of the reference's name and digest, or {@code null} if this machine cannot send it
-     * @throws IOException if the map cannot be read
+     * @return the source of the contents of the map of the reference's name and digest, or {@code null} if this machine cannot send it
+     * @throws IOException if the map cannot be opened
      */
-    byte @Nullable [] readMap(@NotNull MapReference map) throws IOException;
+    @Nullable TransferSource openMap(@NotNull MapReference map) throws IOException;
 
     /**
-     * Keeps a map a joiner received; the lobby checked that the contents have the reference's digest.
+     * Creates the receiver a joiner receives a missing map into ({@link MapExchange}). The receiver sets how large a map it takes, holds the
+     * bytes received so far, and keeps the map once its download is complete and matches the reference's digest.
      *
-     * @param map      the map reference
-     * @param contents the map file contents
-     * @throws IOException if the contents are no map of the mod's format or cannot be kept
+     * @param map the map reference
+     * @return the created {@link MapReceiver} instance
+     * @throws IOException if the receiver cannot be created
      */
-    void addMap(@NotNull MapReference map, byte @NotNull [] contents) throws IOException;
+    @NotNull MapReceiver createReceiver(@NotNull MapReference map) throws IOException;
 }

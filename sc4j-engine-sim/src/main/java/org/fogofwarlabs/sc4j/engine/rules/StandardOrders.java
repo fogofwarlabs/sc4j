@@ -13,14 +13,14 @@ import org.jetbrains.annotations.NotNull;
 import java.util.List;
 
 /**
- * Names the content order types the standard ruleset gives its engine behaviors to: idle (no behavior; the idle order of workers), guard (the idle
- * order of fighting units, which attacks what comes near), move, stop, attack, attack-move, patrol, hold position, gather, return resources and
- * build. The order types are content of the mod's namespace with the standard names ({@code idle}, {@code guard}, {@code move}, {@code stop},
- * {@code attack}, {@code attack-move}, {@code patrol}, {@code hold-position}, {@code gather}, {@code return-resources}, {@code build}).
+ * Names the content order types the standard ruleset gives its engine behaviors to: idle, guard, move, stop, attack, attack-move, patrol, hold
+ * position, gather, return resources and build. The order types are content of the mod's namespace with the standard names ({@code idle},
+ * {@code guard}, {@code move}, {@code stop}, {@code attack}, {@code attack-move}, {@code patrol}, {@code hold-position}, {@code gather},
+ * {@code return-resources}, {@code build}).
  * <p>
- * A mod whose pack declares them finds them in its content ({@link #find}); a mod without them creates them ({@link #create}) and registers them
- * with their standard definitions ({@link #register}): the target kinds none for idle, guard, stop, hold position and return resources, point for
- * attack-move, patrol and build, unit for attack and gather, point or unit for move; every order interruptible and queueable.
+ * {@link #find} takes them from a content that declares them; {@link #create} makes new ones, which {@link #register} registers with the
+ * standard definitions: target kind none for idle, guard, stop, hold position and return resources, point for attack-move, patrol and build, unit
+ * for attack and gather, point or unit for move; every order interruptible and queueable.
  */
 public final class StandardOrders {
     /**
@@ -37,8 +37,7 @@ public final class StandardOrders {
     );
 
     /**
-     * Creates a {@link StandardOrders} instance with new order types of the standard names in a namespace, for a mod that does not declare them;
-     * the mod registers them in its content ({@link #register}).
+     * Creates a {@link StandardOrders} instance with new order types of the standard names in a namespace.
      *
      * @param namespace the namespace of the mod's content
      * @return the created {@link StandardOrders} instance
@@ -55,8 +54,7 @@ public final class StandardOrders {
     }
 
     /**
-     * Creates a {@link StandardOrders} instance of the order types of the standard names in a namespace that a content declares, such as the
-     * order types of a pack.
+     * Creates a {@link StandardOrders} instance of the order types of the standard names in a namespace that a content declares.
      *
      * @param schema    the content with the order types registered
      * @param namespace the namespace of the order types
@@ -94,21 +92,21 @@ public final class StandardOrders {
     }
 
     /**
-     * @return the idle order type, which has no behavior: the idle order of workers
+     * @return the idle order type, which has no behavior
      */
     public @NotNull OrderType getIdle() {
         return this.types[0];
     }
 
     /**
-     * @return the guard order type: the idle order of fighting units, which attack what comes near
+     * @return the guard order type, which attacks what comes near
      */
     public @NotNull OrderType getGuard() {
         return this.types[1];
     }
 
     /**
-     * @return the move order type, also the order of rally points
+     * @return the move order type, also used for rally points
      */
     public @NotNull OrderType getMove() {
         return this.types[2];
@@ -122,14 +120,14 @@ public final class StandardOrders {
     }
 
     /**
-     * @return the attack order type: the order of a unit that attacks one target
+     * @return the attack order type, which attacks one target
      */
     public @NotNull OrderType getAttack() {
         return this.types[4];
     }
 
     /**
-     * @return the attack-move order type: the order of a unit that moves and fights the enemies on the way, the order of computer players' waves
+     * @return the attack-move order type, which moves and fights the enemies on the way
      */
     public @NotNull OrderType getAttackMove() {
         return this.types[5];
@@ -157,7 +155,7 @@ public final class StandardOrders {
     }
 
     /**
-     * @return the return resources order type: the order of a worker that carries its load to a drop-off
+     * @return the return resources order type, which carries a worker's load to a drop-off
      */
     public @NotNull OrderType getReturnResources() {
         return this.types[9];
@@ -172,7 +170,7 @@ public final class StandardOrders {
 
 
     /**
-     * Registers the order types in a content with their standard definitions, as the class description says.
+     * Registers the order types in a content with their standard definitions.
      *
      * @param content the open content registry of the mod
      * @throws IllegalArgumentException if a type is already registered

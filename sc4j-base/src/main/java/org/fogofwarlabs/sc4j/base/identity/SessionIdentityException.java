@@ -9,12 +9,11 @@ import java.io.ObjectOutputStream;
 import java.io.Serial;
 
 /**
- * Signals that a file of the engine formats (a replay, a saved game) was written by another session identity than the one that loads it: it
- * would not run the same game, so it is refused. {@link #getMismatch()} names the first differing part (the reason),
- * {@link #getRecordedIdentity()} the identity of the writer. A file that is damaged or of another kind is reported by a plain
- * {@link IOException} instead.
+ * Signals that a file of the engine formats (a replay, a saved game) was written by another session identity than the one that loads it.
+ * {@link #getMismatch()} names the first differing part, {@link #getRecordedIdentity()} the identity of the writer. A file that is damaged
+ * or of another kind is reported by a plain {@link IOException} instead.
  * <p>
- * The exception survives serialization with both: the recorded identity travels in its wire form ({@link SessionIdentity#write}).
+ * Serialization keeps both; the recorded identity is serialized in its wire form ({@link SessionIdentity#write}).
  */
 public final class SessionIdentityException extends IOException {
     @Serial

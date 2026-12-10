@@ -202,8 +202,7 @@ final class GlRenderTarget implements RenderTarget {
 
 
     /**
-     * Reads a rectangle of a color target as {@link TextureFormat#RGBA8} pixels, for example for a screenshot. The read waits for the drawing
-     * before it.
+     * Reads a rectangle of a color target as {@link TextureFormat#RGBA8} pixels. The read waits for the drawing before it.
      *
      * @param index  the color target, {@code 0} for the window
      * @param x      the left pixel

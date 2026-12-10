@@ -13,8 +13,8 @@ import java.util.List;
 
 /**
  * Holds values that replace the initial values of the per-game tables of a game, such as the unit settings of a map: values of type properties
- * and values of per-player properties for one player. {@link #apply} writes them into a new game's content before the first tick, in the order
- * they were added; a later value of the same property, type and player replaces an earlier one.
+ * and values of per-player properties for one player. {@link #apply} writes them in the order they were added; a later value of the same
+ * property, type and player replaces an earlier one.
  */
 public final class ContentSettings {
     /**
@@ -152,7 +152,7 @@ public final class ContentSettings {
      * skipped.
      *
      * @param content the content of the game
-     * @throws IllegalArgumentException if a kind, type or property is not registered in the content, or a value names a type that is not
+     * @throws IllegalArgumentException if a kind, type or property is not registered in the content, or a value names an unregistered type
      */
     public void apply(@NotNull GameContent content) {
         for (Setting<?, ?> setting : this.settings) {

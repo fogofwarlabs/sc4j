@@ -17,68 +17,89 @@ public final class PeerConfiguration {
     private static final int DEFAULT_MAXIMUM_REGISTRATIONS = 4096;
     private static final int DEFAULT_MAXIMUM_REGISTRATION_SECONDS = 300;
     private static final int DEFAULT_MAXIMUM_CONNECTIONS_PER_KEY = 8;
+
     private static final int DEFAULT_MAXIMUM_ROOMS_PER_TOPIC = 512;
     private static final int DEFAULT_MAXIMUM_ROOMS_PER_HOST = 8;
     private static final int DEFAULT_MAXIMUM_ROOMS_PER_CONNECTION = 4;
     private static final long DEFAULT_MAXIMUM_ROOM_LIFETIME_MILLIS = 600_000L;
+
     private static final long DEFAULT_REPLAY_WINDOW_MILLIS = 30_000L;
     private static final int DEFAULT_REPLAY_CAPACITY = 65_536;
     private static final int DEFAULT_REPLAY_SOURCE_CAPACITY = 2048;
+
     private static final int DEFAULT_RATE_LIMITER_CAPACITY = 8192;
     private static final int DEFAULT_ADDRESS_BURST = 256;
     private static final int DEFAULT_ADDRESS_RATE = 128;
     private static final int DEFAULT_KEY_BURST = 32;
     private static final int DEFAULT_KEY_RATE = 16;
+
     private static final int DEFAULT_MAXIMUM_LEAF_CONTACTS = 256;
     private static final int DEFAULT_MAXIMUM_CANDIDATES = 32;
     private static final long DEFAULT_GOSSIP_INTERVAL_MILLIS = 5_000L;
     private static final long DEFAULT_DEAD_NODE_MILLIS = 60_000L;
     private static final int DEFAULT_HELLOS_PER_ROUND = 2;
+
     private static final int DEFAULT_PROOF_DIFFICULTY = PeerId.DEFAULT_PROOF_DIFFICULTY;
+
     private static final int DEFAULT_BUCKET_SIZE = PeersMessage.MAXIMUM_COUNT;
     private static final int DEFAULT_REPLACEMENT_CACHE_SIZE = 4;
+
     private static final int DEFAULT_MAXIMUM_PER_NETWORK_IN_BUCKET = 2;
     private static final int DEFAULT_MAXIMUM_PER_NETWORK_IN_TABLE = 8;
     private static final int DEFAULT_MAXIMUM_PER_WIDE_NETWORK_IN_TABLE = 16;
     private static final int DEFAULT_MAXIMUM_PER_WIDE_NETWORK_IN_LOOKUP = 2;
+
     private static final int DEFAULT_MAXIMUM_FAILURES = 2;
+
     private static final int DEFAULT_LOOKUP_PARALLELISM = 3;
     private static final int DEFAULT_LOOKUP_PATHS = 3;
     private static final long DEFAULT_LOOKUP_REQUEST_TIMEOUT_MILLIS = 2_000L;
     private static final long DEFAULT_MAXIMUM_LOOKUP_MILLIS = 30_000L;
     private static final int DEFAULT_MAXIMUM_LOOKUPS = 8;
     private static final long DEFAULT_REFRESH_INTERVAL_MILLIS = 600_000L;
+
     private static final int DEFAULT_MAXIMUM_TOPICS = 2048;
     private static final int DEFAULT_MAXIMUM_TOPIC_MEMBERS = 64;
     private static final long DEFAULT_TOPIC_LIFETIME_MILLIS = 600_000L;
     private static final long DEFAULT_ANNOUNCE_INTERVAL_MILLIS = 240_000L;
+
     private static final int DEFAULT_MAXIMUM_SWARMS = 256;
     private static final int DEFAULT_MESH_DEGREE = 6;
     private static final int DEFAULT_MINIMUM_MESH_DEGREE = 4;
     private static final int DEFAULT_MAXIMUM_MESH_DEGREE = 12;
     private static final int DEFAULT_LAZY_FANOUT = 6;
     private static final long DEFAULT_MESH_KEEPALIVE_MILLIS = 30_000L;
+
     private static final long DEFAULT_TOPIC_IDLE_MILLIS = 600_000L;
     private static final long DEFAULT_TOPIC_LIST_WAIT_MILLIS = 2_000L;
+
     private static final int DEFAULT_AUTHOR_BURST = 8;
     private static final int DEFAULT_AUTHOR_RATE = 1;
+
     private static final int DEFAULT_PENALTY_LIMIT = 40;
     private static final long DEFAULT_PENALTY_MEMORY_MILLIS = 60_000L;
     private static final long DEFAULT_GRAYLIST_MILLIS = 600_000L;
+
     private static final int DEFAULT_PLAYER_STAMP_DIFFICULTY = PlayerStamp.DEFAULT_DIFFICULTY;
+
     private static final int DEFAULT_MAXIMUM_PRESENCES_PER_TOPIC = 256;
     private static final int DEFAULT_CHAT_BACKLOG = 32;
     private static final long DEFAULT_MAXIMUM_PRESENCE_LIFETIME_MILLIS = 300_000L;
+
     private static final int DEFAULT_CHAT_BURST = 5;
     private static final int DEFAULT_CHAT_RATE = 1;
     private static final int DEFAULT_PRESENCE_BURST = 16;
     private static final long DEFAULT_PRESENCE_INTERVAL_MILLIS = 5_000L;
+
     private static final int DEFAULT_MAXIMUM_SUBSCRIBERS_PER_TOPIC = 256;
     private static final long DEFAULT_SUBSCRIPTION_LIFETIME_MILLIS = 90_000L;
+
     private static final long DEFAULT_MAINTENANCE_INTERVAL_MILLIS = 1_000L;
+
     private static final long DEFAULT_DIAL_BACK_INTERVAL_MILLIS = 300_000L;
     private static final long DEFAULT_DIAL_BACK_RETRY_MILLIS = 30_000L;
     private static final long DEFAULT_PROBE_TIMEOUT_MILLIS = 10_000L;
+
     private static final int DEFAULT_MAXIMUM_CONTACTED_ADDRESSES = 4096;
     private static final long DEFAULT_CONTACT_MEMORY_MILLIS = 600_000L;
 
@@ -382,7 +403,7 @@ public final class PeerConfiguration {
         }
 
         /**
-         * Sets the largest number of remembered message nonces of one source address, so that one address cannot fill the nonce cache.
+         * Sets the largest number of remembered message nonces of one source address.
          *
          * @param replaySourceCapacity the value
          * @return this instance for chaining
@@ -622,7 +643,7 @@ public final class PeerConfiguration {
         }
 
         /**
-         * Sets the number of disjoint paths of a lookup that must resist a bad region of the network.
+         * Sets the number of disjoint paths of a lookup.
          *
          * @param lookupPaths the value
          * @return this instance for chaining
@@ -790,8 +811,8 @@ public final class PeerConfiguration {
         }
 
         /**
-         * Sets the silence after which a member sends a mesh neighbour an empty record list, so that the link and its NAT mappings stay, in
-         * milliseconds.
+         * Sets the silence after which a member sends a mesh neighbour an empty record list, which keeps the link and its NAT mappings alive,
+         * in milliseconds.
          *
          * @param meshKeepaliveMillis the value
          * @return this instance for chaining
@@ -852,8 +873,8 @@ public final class PeerConfiguration {
         }
 
         /**
-         * Sets the penalty points after which a peer is graylisted: an invalid record counts 10, a record over its author's rate 2, an expired record
-         * and a topic message from a peer outside the topic's mesh 1.
+         * Sets the penalty points after which a peer is graylisted: an invalid record counts 10, a record over its author's rate 2, an expired
+         * record and a topic message from a peer outside the topic's mesh 1.
          *
          * @param penaltyLimit the value
          * @return this instance for chaining
@@ -1082,8 +1103,8 @@ public final class PeerConfiguration {
 
         /**
          * Sets whether the peer stays a leaf whatever its socket lets through: it runs no reachability self-test, takes neither a probe nor
-         * an unrequested hello as a proof, and its cards never say that strangers reach it, so that no peer takes it into a routing table, a
-         * lookup answer or a learned peer list. For a peer on a socket its owner did not open for strangers (the launcher's node in the off role).
+         * an unrequested hello as a proof, and its cards never say that strangers reach it: no peer takes it into a routing table, a lookup
+         * answer or a learned peer list.
          *
          * @param leafOnly the value; {@code false} by default
          * @return this instance for chaining
@@ -1577,7 +1598,7 @@ public final class PeerConfiguration {
     }
 
     /**
-     * @return the number of disjoint paths of a lookup that must resist a bad region of the network
+     * @return the number of disjoint paths of a lookup
      */
     public int getLookupPaths() {
         return this.lookupPaths;
@@ -1675,7 +1696,7 @@ public final class PeerConfiguration {
     }
 
     /**
-     * @return the silence after which a member sends a mesh neighbour an empty record list, so that the link and its NAT mappings stay, in milliseconds
+     * @return the silence after which a member sends a mesh neighbour an empty record list, in milliseconds
      */
     public long getMeshKeepaliveMillis() {
         return this.meshKeepaliveMillis;

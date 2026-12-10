@@ -17,9 +17,7 @@ import java.util.EnumSet;
 import java.util.List;
 
 /**
- * Tests the shared parts of the network sessions without a network: the roster finds participants by their peer instance, the rules of both
- * kinds, the hash exchange checks a received hash once, at once or when the local hash of its tick is recorded, and the departure log tells
- * its listener each departure at the tick it takes effect.
+ * Tests the shared parts of the network sessions without a network: roster, rules, hash exchange and departure log.
  */
 final class SessionPartsTest {
     private static final int HASH_INTERVAL = 4;

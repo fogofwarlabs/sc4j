@@ -15,7 +15,7 @@ import java.nio.file.Path;
 import java.util.List;
 
 /**
- * Tests the engine frame phase timing: the CSV rows, the GPU phase times read frames later and the flush at the last phase.
+ * Tests that frame timing writes CSV rows with GPU phase times read frames later and flushes at the last phase.
  */
 final class FrameTimingTest {
     private static final @NotNull List<String> PHASES = List.of("update", "draw", "swap");
@@ -26,9 +26,12 @@ final class FrameTimingTest {
     private static final int GPU_STEP_MICROSECONDS = 2;
     private static final int FRAMES = FrameTiming.GPU_FRAMES + 1;
     /**
-     * The header columns before the CPU phases and the columns between the CPU and the GPU phases.
+     * The CSV columns before the CPU phase columns.
      */
     private static final int LEADING_COLUMNS = 3;
+    /**
+     * The CSV columns between the CPU and the GPU phase columns.
+     */
     private static final int MIDDLE_COLUMNS = 4;
 
     /**
@@ -98,7 +101,7 @@ final class FrameTimingTest {
     }
 
     /**
-     * Creates counting timestamps and counts flushes; everything else is the software device's.
+     * Creates counting timestamps, counts flushes and passes everything else to a software device.
      */
     private static final class CountingDevice implements GraphicsDevice {
         private static final int SIZE = 1;

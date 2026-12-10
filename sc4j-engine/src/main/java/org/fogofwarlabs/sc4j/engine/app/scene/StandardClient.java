@@ -27,6 +27,7 @@ public final class StandardClient implements AutoCloseable {
     public static final int CHECKPOINT_INTERVAL = 100;
 
     private static final @NotNull Logger LOGGER = Logger.of(StandardClient.class);
+
     private static final @NotNull String REPLAY_PREFIX = "game-";
 
     private final @NotNull SceneClient client;

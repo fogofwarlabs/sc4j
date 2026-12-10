@@ -5,8 +5,8 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Holds a set of movement flags ({@link MovementFlag}) as an immutable value. Every set exists once, so the operations return shared instances
- * and allocate nothing; sets compare by identity as well as by value. The motion state stores the bits of a set ({@link #getBits()}).
+ * Holds a set of movement flags ({@link MovementFlag}) as an immutable value. Every set exists once: the operations return shared instances,
+ * allocate nothing, and sets compare by identity as well as by value. The motion state stores the bits of a set ({@link #getBits()}).
  */
 public final class MovementFlags {
     /**
@@ -14,7 +14,7 @@ public final class MovementFlags {
      */
     private static final int SET_COUNT = 1 << MovementFlag.values().length;
     /**
-     * Every set, by its bits; initialized before the sets below that read it.
+     * Every set, by its bits.
      */
     private static final @NotNull MovementFlags @NotNull [] SETS = createSets();
 

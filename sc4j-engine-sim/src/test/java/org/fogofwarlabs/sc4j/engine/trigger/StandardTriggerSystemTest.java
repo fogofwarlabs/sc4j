@@ -33,14 +33,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Tests the engine default trigger system in an engine-only game: annihilation defeats a player without units and makes the last player win,
- * elimination counts buildings only, timers, waits and messages run in order, repeating triggers run again, units are created, given away and removed
- * in an area, a region the game moves selects and creates units at its new place in that game only, is hashed and snapshotted and a restore tells its
- * listeners, the mod's own conditions and actions run with their own fields, a game supplies its own timers, also timers in game seconds that the
- * elapsed-time condition reads, timers that hash state they do not write keep the game from snapshots, records the game changes take effect on the
- * next run, the engine actions run on the execution state a game keeps in its own memory, waits count in the wait unit of the game, a wait of a
- * player blocks the wait actions of the player's other triggers while the standard running triggers wait each on their own, and a trigger whose
- * wait is blocked at its first action resumes there without testing its conditions again.
+ * Tests the {@link StandardTriggerSystem} with the engine conditions and actions in an engine-only game.
  */
 final class StandardTriggerSystemTest {
     private static final int UNIT_LIMIT = 16;
@@ -50,10 +43,12 @@ final class StandardTriggerSystemTest {
     private static final int FLAGS_FIELD = 0;
     private static final int CURSOR_FIELD = 1;
     private static final int FIELD_COUNT = 2;
+
     private static final int WAITING_FLAG = 1;
     private static final int REPEATING_FLAG = 2;
     private static final int DONE_FLAG = 4;
     private static final int RUNNING_FLAG = 8;
+
     private static final int MEMORY_PLAYERS = 2;
     private static final int MEMORY_TRIGGERS = 2;
     private static final int WAITS_OFFSET = MEMORY_TRIGGERS * MEMORY_PLAYERS * FIELD_COUNT;
@@ -241,8 +236,7 @@ final class StandardTriggerSystemTest {
     }
 
     /**
-     * The wait of one player in the game's own memory, which every running trigger of the player shares: the remaining time, {@code 0} while the
-     * player does not wait. It counts its countdowns.
+     * The wait of one player in the game's own memory, shared by every running trigger of the player. It counts its countdowns.
      */
     private static final class PlayerWait implements TriggerWait {
         private final int @NotNull [] memory;

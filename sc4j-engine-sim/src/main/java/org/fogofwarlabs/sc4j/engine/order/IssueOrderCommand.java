@@ -7,10 +7,8 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Holds the decoded payload of one order command of an {@link IssueOrderCommandType}: a reference to the ordered unit, the index of the order
- * type in the game content, the target (whether it has a point, the point, a reference to the target unit), the content operand of the target
- * (the index of its kind among the content's kinds and its index in the kind) and whether the order is queued. A command carries references and
- * indices, because it is read without a game; {@link IssueOrderCommandType#create} makes them from the objects and
+ * Holds the decoded payload of one order command of an {@link IssueOrderCommandType}: the ordered unit, the order type, the target point and
+ * unit, the content operand and whether the order is queued. Units are entity references and content values are indices;
  * {@link IssueOrderCommandType#execute} resolves them against the game.
  */
 public final class IssueOrderCommand {
@@ -73,7 +71,7 @@ public final class IssueOrderCommand {
     }
 
     /**
-     * @return {@code true} if the target has a point, {@code false} for a target of nothing or of a unit alone
+     * @return {@code true} if the target has a point, {@code false} otherwise
      */
     public boolean hasTargetPoint() {
         return this.targetPoint;

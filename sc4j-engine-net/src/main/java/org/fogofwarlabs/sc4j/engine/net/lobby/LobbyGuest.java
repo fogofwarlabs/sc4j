@@ -24,22 +24,35 @@ import java.io.IOException;
 import java.util.*;
 
 /**
- * Joins a room on a {@link GameNetwork}: the engine's lobby guest, the same on every network ({@link LobbyHost} has the wire format). The guest
- * greets the host at the join's address once the host is reachable; a host the network cannot reach ends the join, with the network's refusal
- * of a network that checks joins itself ({@link RoomJoin#getRefusal()}). Once welcomed, the guest takes the room the host announces, downloads
- * the room's map if it misses it ({@link MapExchange}) and tells the host whether it has it, connects every other member the host names and
- * reports the ones it reaches ({@link MeshCheck}), and asks the host for changes of the room ({@link #request}). A guest that cannot reach an
- * earlier member (of a lower participant number) leaves the room ({@link LobbyFailureKind#MEMBER_UNREACHABLE}). The host's start hands the
- * guest the session id, the participants' addresses and the setup ({@link NetworkGameStart}); the guest reaches the host at the address it
- * joined, whatever address the host names for itself.
+ * Joins a room on a {@link GameNetwork}: the engine's lobby guest ({@link LobbyHost} has the wire format).
+ * <p>
+ * The guest greets the host at the join's address once the host is reachable. A host the network cannot reach ends the join, with the
+ * network's refusal if the network checks joins itself ({@link RoomJoin#getRefusal()}). Once welcomed, the guest takes the room the host
+ * announces, downloads a missing map ({@link MapExchange}) and reports its map state, connects every other member the host names and reports
+ * the ones it reaches ({@link MeshCheck}), and asks the host for changes of the room ({@link #request}).
+ * <p>
+ * The guest connects the unreachable members again at most once per {@value #MEMBER_RETRY_MILLIS} ms. When a member of a lower participant
+ * number stays unreachable for {@value #MEMBER_TIMEOUT_MILLIS} ms, the guest leaves the room ({@link LobbyFailureKind#MEMBER_UNREACHABLE}). A
+ * room the host announces without this member ends the lobby ({@link LobbyFailureKind#CONNECTION_LOST}). The host's start gives the session
+ * id, the participants' addresses and the setup ({@link NetworkGameStart}); the host is reached at the address the guest joined.
  * <p>
  * The guest is not thread-safe and never blocks; its owner polls it ({@link #poll()}) and the network.
  *
  * @param <A> the type of the network's addresses
  */
 public final class LobbyGuest<A> implements GameLobby<A> {
+    /**
+     * The time a member of a lower participant number may stay unreachable before the guest leaves the room.
+     */
+    public static final long MEMBER_TIMEOUT_MILLIS = 10_000L;
+    /**
+     * The shortest time between two connects of the unreachable members.
+     */
+    public static final long MEMBER_RETRY_MILLIS = 2000L;
+
     private final @NotNull GameNetwork<A> network;
     private final @NotNull RoomJoin<A> join;
+    private final @NotNull NetworkClock clock;
     private final @NotNull LobbyCodec<A> codec;
 
     private final @NotNull SessionIdentity identity;
@@ -51,6 +64,8 @@ public final class LobbyGuest<A> implements GameLobby<A> {
 
     private final @NotNull Map<@NotNull Integer, @NotNull LockstepPeer> peers;
     private final @NotNull Map<@NotNull LockstepPeer, A> meshAddresses;
+    private final @NotNull Map<@NotNull LockstepPeer, @NotNull Long> unreachableMillis;
+    private long meshRetryMillis;
 
     private final @NotNull List<@NotNull LobbyChatLine> chat;
 
@@ -89,6 +104,7 @@ public final class LobbyGuest<A> implements GameLobby<A> {
 
         this.network = network;
         this.join    = join;
+        this.clock   = clock;
         this.codec   = new LobbyCodec<>(setupCodec, network.getAddressCodec());
 
         this.identity = identity;
@@ -98,8 +114,10 @@ public final class LobbyGuest<A> implements GameLobby<A> {
         this.mapExchange = this.openMapExchange(clock, maps);
         this.mesh        = new MeshCheck<>(network.getReachability());
 
-        this.peers         = new HashMap<>();
-        this.meshAddresses = new LinkedHashMap<>();
+        this.peers             = new HashMap<>();
+        this.meshAddresses     = new LinkedHashMap<>();
+        this.unreachableMillis = new HashMap<>();
+        this.meshRetryMillis   = clock.getMillis() - MEMBER_RETRY_MILLIS;
 
         this.chat = new ArrayList<>();
 
@@ -118,18 +136,6 @@ public final class LobbyGuest<A> implements GameLobby<A> {
         this.reportedReach       = null;
 
         this.closed = false;
-    }
-
-    private @NotNull MapExchange<A> openMapExchange(@NotNull NetworkClock clock, @NotNull LobbyMaps maps) {
-        try {
-            return MapExchange.open(this.network, clock, maps);
-        } catch (RuntimeException exception) {
-            IgnoreException.execute(
-                    this.port::close
-            );
-
-            throw exception;
-        }
     }
 
     /**
@@ -247,7 +253,7 @@ public final class LobbyGuest<A> implements GameLobby<A> {
 
     /**
      * Greets the host once it is reachable and handles its messages: the welcome, the refusal, the room, the participants, the chat lines,
-     * the kick and the start; downloads a missing map and reports it, and checks and reports the reach of the other members.
+     * the kick and the start. Downloads a missing map and reports it, and checks and reports the reach of the other members.
      *
      * @throws IOException if the lobby or transfer port fails
      */
@@ -287,7 +293,7 @@ public final class LobbyGuest<A> implements GameLobby<A> {
     }
 
     /**
-     * Opens the connection to the host and greets it once the host is reachable; a host that cannot be reached ends the join, with the
+     * Opens the connection to the host and greets it once the host is reachable. A host that cannot be reached ends the join, with the
      * network's refusal if it refused the join.
      *
      * @return the connection, or {@code null} while the host is not reachable yet or after the join ended
@@ -342,9 +348,15 @@ public final class LobbyGuest<A> implements GameLobby<A> {
             this.fail(new LobbyFailure(LobbyFailureKind.REFUSED, refused, hostIdentity, null));
         } else if (type == LobbyCodec.MessageType.ROOM && this.state == LobbyState.OPEN) {
             RoomState announced = this.codec.readRoom(input, this::getPeer);
+            LockstepPeer local = this.localPeer;
 
             this.room = announced;
-            this.mapExchange.request(current.getRemote(), announced.getMap());
+
+            if (local == null || announced.findMember(local) == null) {
+                this.fail(new LobbyFailure(LobbyFailureKind.CONNECTION_LOST, null, null, null));
+            } else {
+                this.mapExchange.request(current.getRemote(), announced.getMap());
+            }
         } else if (type == LobbyCodec.MessageType.PARTICIPANTS && this.state == LobbyState.OPEN) {
             this.takeParticipants(this.codec.readRoutes(input, this::getPeer));
         } else if (type == LobbyCodec.MessageType.CHAT_LINE) {
@@ -376,6 +388,7 @@ public final class LobbyGuest<A> implements GameLobby<A> {
             }
         }
 
+        this.unreachableMillis.keySet().retainAll(this.meshAddresses.keySet());
         this.mesh.setPeers(this.meshAddresses.values());
     }
 
@@ -408,8 +421,9 @@ public final class LobbyGuest<A> implements GameLobby<A> {
     }
 
     /**
-     * Checks the reach of the other members: reports the ones it reaches when they change, and leaves the room when an earlier member cannot be
-     * reached (the later member of a pair that cannot connect leaves).
+     * Checks the reach of the other members: connects the unreachable ones again at most once per {@value #MEMBER_RETRY_MILLIS} ms, leaves the
+     * room when a member of a lower participant number stayed unreachable for {@value #MEMBER_TIMEOUT_MILLIS} ms, and reports the reached ones
+     * when they change.
      */
     private void checkMesh(@NotNull LobbyConnection<A> current) throws IOException {
         LockstepPeer local = this.localPeer;
@@ -419,18 +433,40 @@ public final class LobbyGuest<A> implements GameLobby<A> {
             return;
         }
 
-        for (Map.Entry<LockstepPeer, A> entry : this.meshAddresses.entrySet()) {
-            if (entry.getKey().getNumber() < local.getNumber() && this.mesh.isUnreachable(entry.getValue())) {
-                RoomMember member = announced == null ? null : announced.findMember(entry.getKey());
+        Set<A> reached = this.mesh.findReachedPeers();
+        long now = this.clock.getMillis();
+        boolean unreachable = false;
 
-                this.fail(new LobbyFailure(LobbyFailureKind.MEMBER_UNREACHABLE, null, null,
-                                           member == null ? entry.getKey().toString() : member.getName()));
+        for (Map.Entry<LockstepPeer, A> entry : this.meshAddresses.entrySet()) {
+            LockstepPeer peer = entry.getKey();
+
+            if (reached.contains(entry.getValue())) {
+                this.unreachableMillis.remove(peer);
+
+                continue;
+            }
+
+            if (!this.mesh.isUnreachable(entry.getValue())) {
+                continue;
+            }
+
+            long sinceMillis = this.unreachableMillis.computeIfAbsent(peer, ignored -> now);
+
+            unreachable = true;
+
+            if (peer.getNumber() < local.getNumber() && now - sinceMillis >= MEMBER_TIMEOUT_MILLIS) {
+                RoomMember member = announced == null ? null : announced.findMember(peer);
+
+                this.fail(new LobbyFailure(LobbyFailureKind.MEMBER_UNREACHABLE, null, null, member == null ? peer.toString() : member.getName()));
 
                 return;
             }
         }
 
-        Set<A> reached = this.mesh.findReachedPeers();
+        if (unreachable && now - this.meshRetryMillis >= MEMBER_RETRY_MILLIS) {
+            this.meshRetryMillis = now;
+            this.mesh.setPeers(this.meshAddresses.values());
+        }
 
         if (!reached.equals(this.reportedReach)) {
             List<A> addresses = List.copyOf(reached);
@@ -471,6 +507,21 @@ public final class LobbyGuest<A> implements GameLobby<A> {
         return new NetworkGameStart<>(sessionId, roomKey, started.getRules(), setup, started, routes, local);
     }
 
+    /**
+     * Opens the map exchange, closing the lobby port when it cannot be opened.
+     */
+    private @NotNull MapExchange<A> openMapExchange(@NotNull NetworkClock clock, @NotNull LobbyMaps maps) {
+        try {
+            return MapExchange.open(this.network, clock, maps);
+        } catch (RuntimeException exception) {
+            IgnoreException.execute(
+                    this.port::close
+            );
+
+            throw exception;
+        }
+    }
+
     private @NotNull LockstepPeer getPeer(int number) {
         return this.peers.computeIfAbsent(number, LockstepPeer::new);
     }
@@ -500,8 +551,8 @@ public final class LobbyGuest<A> implements GameLobby<A> {
     }
 
     /**
-     * Closes the lobby: the connection to the host (the host is told), the map exchange and the lobby port; before the start, the host and the
-     * other members are disconnected, so the guest leaves the room. A port that cannot be closed is logged and ignored; calling it again does
+     * Closes the lobby: the connection to the host (the host is told), the map exchange and the lobby port. Before the start the host and the
+     * other members are disconnected and the guest leaves the room. A port that cannot be closed is logged and ignored; calling it again does
      * nothing.
      */
     @Override

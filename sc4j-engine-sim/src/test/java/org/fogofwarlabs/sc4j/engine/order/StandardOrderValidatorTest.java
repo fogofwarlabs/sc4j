@@ -14,8 +14,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
- * Tests the engine default order validator through the order system of a skirmish game: the target kind of an order type decides which targets
- * it takes and what the order system keeps of them, a non-queueable order is not queued and a non-interruptible current order is not replaced.
+ * Tests that {@link StandardOrderValidator} checks the target kind, queueability and interruptibility of orders.
  */
 final class StandardOrderValidatorTest {
     private static final int MAP_TILES = 20;

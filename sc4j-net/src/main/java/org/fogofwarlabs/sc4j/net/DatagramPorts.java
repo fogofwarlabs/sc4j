@@ -141,6 +141,7 @@ public final class DatagramPorts<A> implements Closeable {
             }
         }
 
+
         /**
          * Closes the port: it receives and sends nothing afterwards, and the port number may be opened again.
          */
@@ -295,6 +296,7 @@ public final class DatagramPorts<A> implements Closeable {
         arrival.sender = null;
         this.spareArrivals.addLast(arrival);
     }
+
 
     /**
      * Closes every open port and the shared link. Calling it again does nothing.

@@ -12,10 +12,11 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Edits a one-line text through a {@link TextEditModel}: typed characters insert at the cursor, Backspace and Delete remove around it, Left,
- * Right, Home and End move it, each over a whole code point. A press focuses the input. Its maximum length limits the text in code points. While
- * it has the focus the input method composes text into it ({@link #isTextInput}): the composition shows underlined at the cursor until it is
- * committed, and losing the focus forgets it. An edit of the user is reported ({@link #reportChanged}). Its look is the theme's {@link #SKIN}.
+ * Edits a one-line text of at most a maximum length in code points through a {@link TextEditModel}: typed characters insert at the cursor,
+ * Backspace and Delete remove around it, Left, Right, Home and End move it, each over a whole code point. An input method composition shows
+ * underlined at the cursor until it is committed; losing the focus cancels it. User edits are reported ({@link #reportChanged}).
+ * <p>
+ * Its look is the theme's {@link #SKIN}.
  */
 public class TextInput extends TextWidget {
     /**
@@ -130,7 +131,7 @@ public class TextInput extends TextWidget {
 
 
     /**
-     * Activates the widget: a text input reports no activation, so Enter reaches the layer's default widget.
+     * Activates the widget: a text input reports no activation.
      *
      * @return {@code false} always
      */
@@ -203,12 +204,12 @@ public class TextInput extends TextWidget {
     }
 
     /**
-     * Takes a changed composition of the input method while the widget has the focus: the widget shows it in place of the previous one.
+     * Takes a changed input method composition while the widget has the focus. The client cancels a composition no widget takes.
      * <p>
      * The composition shows at the cursor under the rules of typing ({@link TextEditModel#compose}); a refused one is not shown.
      *
      * @param composition the composition; an empty text ends it
-     * @return {@code true} if the widget shows or ended the composition, {@code false} to let the layer handle it (the client cancels a composition nothing shows)
+     * @return {@code true} if the widget shows or ended the composition, {@code false} to let the layer handle it
      */
     @Override
     public boolean handleCompositionChanged(@NotNull TextComposition composition) {
@@ -220,7 +221,7 @@ public class TextInput extends TextWidget {
     }
 
     /**
-     * Takes composed text that is final while the widget has the focus: the widget takes it as typed text in place of its composition.
+     * Takes final composed text while the widget has the focus, as typed text in place of its composition.
      *
      * @param text the final text, possibly empty
      * @return {@code true} always: the widget took the text, as far as the rules of typing let it
@@ -234,7 +235,7 @@ public class TextInput extends TextWidget {
     }
 
     /**
-     * Takes the end of a composition without text while the widget has the focus: the widget forgets the composition it shows.
+     * Takes the end of a composition without text while the widget has the focus: the widget drops the composition it shows.
      *
      * @return {@code true} always: the widget used the cancel
      */
@@ -246,7 +247,7 @@ public class TextInput extends TextWidget {
     }
 
     /**
-     * Called when the widget loses the focus: the composition it shows is forgotten.
+     * Called when the widget loses the focus: cancels the composition it shows.
      */
     @Override
     protected void onFocusLost() {

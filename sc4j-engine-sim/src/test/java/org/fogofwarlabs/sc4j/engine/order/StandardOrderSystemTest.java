@@ -19,10 +19,7 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 
 /**
- * Tests the engine default order system in an engine-only game: issued orders become current with their target, queued orders follow in
- * order from a bounded pool, a preview of a queued order answers as the pool does, assigned queued orders follow without the validator and their
- * check answers as the pool does, orders keep their content operand through the queue, the state hash and the snapshot, a finished order with an
- * empty queue becomes the idle order of the unit type for every owner, and the update runs the behavior of the current order type.
+ * Tests the issue, queue, assignment, finish, operand, snapshot and update rules of {@link StandardOrderSystem}.
  */
 final class StandardOrderSystemTest {
     private static final int UNIT_LIMIT = 4;

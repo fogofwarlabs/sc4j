@@ -11,10 +11,9 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Finds what the player points at in the world view: the engine default {@link TargetPicker}. The world view shows the camera's screen area
- * from the framebuffer's top-left corner (the HUD draws over it); a framebuffer position inside it converts to the world through the
- * {@link Camera} and its projection, and the target is the unit its {@link UnitPickOrder} picks there (by default
- * {@link GameView#findUnitAt}) if the local player sees it, else the world position. An observer without local player sees every unit.
+ * Engine default {@link TargetPicker} of the world view, which shows the camera's screen area from the framebuffer's top-left corner. A framebuffer
+ * position converts to the world through the {@link Camera}; the target is the unit the {@link UnitPickOrder} picks there if the local player sees
+ * it, else the world position. Without a local player every unit is seen.
  */
 public final class WorldPicker implements TargetPicker {
     private static final int POINT_VALUES = 2;
@@ -47,14 +46,14 @@ public final class WorldPicker implements TargetPicker {
     }
 
     /**
-     * @return the width of the world view in framebuffer pixels, the camera's screen area
+     * @return the width of the world view in framebuffer pixels
      */
     public int getScreenWidth() {
         return this.camera.getScreenWidth();
     }
 
     /**
-     * @return the height of the world view in framebuffer pixels, the camera's screen area
+     * @return the height of the world view in framebuffer pixels
      */
     public int getScreenHeight() {
         return this.camera.getScreenHeight();

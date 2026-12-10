@@ -10,13 +10,12 @@ import org.jetbrains.annotations.Nullable;
  * Represents an engine API version {@code major.minor}: the version a mod is built against (the manifest field {@code engine}) or the version a
  * runtime provides ({@link #CURRENT}). Its numbers follow the {@link SemanticVersion} grammar.
  * <p>
- * A runtime supports a mod ({@link #supports(EngineVersion)}) when both have the same major version and, at major version {@code 0}, where every
- * minor version may break the API, the same minor version, or from {@code 1.0} on no higher minor version than the runtime provides.
+ * A runtime supports a mod ({@link #supports(EngineVersion)}) when both have the same major version and, at major version {@code 0}, the same
+ * minor version, or from {@code 1.0} on a minor version not higher than the runtime's.
  */
 public final class EngineVersion {
     /**
-     * The engine API version of this SC4J build: {@code major.minor} of {@link Sc4jVersion#CURRENT}. The launcher and the runtime check mods
-     * against it.
+     * The engine API version of this SC4J build: {@code major.minor} of {@link Sc4jVersion#CURRENT}.
      */
     public static final @NotNull EngineVersion CURRENT = of(Sc4jVersion.CURRENT);
 
@@ -60,8 +59,8 @@ public final class EngineVersion {
     /**
      * Creates an {@link EngineVersion} instance.
      *
-     * @param major the major version; a change breaks mods built for another major version
-     * @param minor the minor version; from major version {@code 1} on a change only adds to the API
+     * @param major the major version
+     * @param minor the minor version
      */
     private EngineVersion(int major, int minor) {
         this.major = major;
@@ -96,6 +95,7 @@ public final class EngineVersion {
 
         return this.major == UNSTABLE_MAJOR ? required.minor == this.minor : required.minor <= this.minor;
     }
+
 
     /**
      * Indicates whether some other object is "equal to" this one.

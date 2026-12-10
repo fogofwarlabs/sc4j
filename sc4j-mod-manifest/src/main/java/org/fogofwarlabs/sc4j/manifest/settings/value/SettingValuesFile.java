@@ -18,15 +18,14 @@ import java.util.Map;
 
 /**
  * Represents a settings value file, a mod's {@code userdata/mods/<modId>/settings.json} or the shared
- * {@code userdata/shared-settings.json}: the launcher writes the values of the form, the runtime reads them before it validates
- * them against the mod's schema.
+ * {@code userdata/shared-settings.json}.
  * <p>
- * The file is a JSON object {@code {"format": 1, "values": {"<key>": <value>, ...}}}; directories and files are path
- * strings, choices and strings are strings, booleans are {@code true} or {@code false}, integers are numbers.
+ * The file is a JSON object {@code {"format": 1, "values": {"<key>": <value>, ...}}}; each value has its setting's JSON form, such as a path
+ * string for a directory, {@code true} or {@code false} for a boolean and a number for an integer.
  */
 public final class SettingValuesFile {
     /**
-     * The settings value file format this release reads and writes.
+     * The settings value file format that is read and written.
      */
     public static final int FORMAT = 1;
 

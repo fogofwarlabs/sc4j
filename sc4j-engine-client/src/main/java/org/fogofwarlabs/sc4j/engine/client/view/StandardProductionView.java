@@ -9,13 +9,11 @@ import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Reads the production queue of one engine unit through the game's {@link ProductionSystem}: the engine default {@link ProductionView}. The
- * progress comes from the front entry's remaining and total time, the waiting verdict from {@link ProductionSystem#checkWaiting} while the system
- * holds the front entry back ({@link ProductionSystem#isWaitingForCapacity}).
+ * Engine default {@link ProductionView}, read through the game's {@link ProductionSystem}.
  */
 final class StandardProductionView implements ProductionView {
     /**
-     * Creates the production facet of a unit: a {@link StandardProductionView} instance over the game's production system.
+     * Creates a {@link StandardProductionView} instance for a unit.
      *
      * @param game the game of the unit
      * @param unit the unit
@@ -51,7 +49,7 @@ final class StandardProductionView implements ProductionView {
     }
 
     /**
-     * @return how many entries the queue holds now
+     * @return how many entries the queue holds
      */
     @Override
     public int getQueueLength() {
@@ -59,7 +57,7 @@ final class StandardProductionView implements ProductionView {
     }
 
     /**
-     * Returns the unit type of one entry of the queue, the entry in progress in slot {@code 0}.
+     * Returns the unit type of a queue entry; slot {@code 0} is the entry in progress.
      *
      * @param slot the queue slot, below the queue length
      * @return the unit type
@@ -95,8 +93,7 @@ final class StandardProductionView implements ProductionView {
     }
 
     /**
-     * Returns why the front entry waits, as the game's rules say: the verdict of the capacity the entry waits for, {@link ActionVerdict#ALLOWED}
-     * while it does not wait.
+     * Returns why the front entry waits: the verdict of the capacity it waits for, or {@link ActionVerdict#ALLOWED} if it does not wait.
      *
      * @return the verdict
      */

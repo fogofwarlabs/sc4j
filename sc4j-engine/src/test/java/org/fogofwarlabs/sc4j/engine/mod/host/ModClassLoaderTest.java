@@ -65,6 +65,7 @@ final class ModClassLoaderTest {
         return new ModClassLoader("example", jar.toUri().toURL(), ModClassLoaderTest.class.getClassLoader());
     }
 
+
     @Test
     void protected_packages_should_be_the_platform_and_the_mod_api_packages() {
         Assertions.assertEquals(MOD_API_PACKAGES, ModClassLoader.readModApiPackages());

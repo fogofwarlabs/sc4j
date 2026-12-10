@@ -9,8 +9,8 @@ import org.junit.jupiter.api.Test;
 import java.nio.charset.StandardCharsets;
 
 /**
- * Tests the engine text edit model: typing, editing keys, selection, clipboard operations, undo/redo, limits, code point steps and the
- * composition of the input method.
+ * Checks that {@link TextEditModel} handles typing, editing keys, selection, clipboard operations, undo and redo, limits, code points and
+ * input method compositions.
  */
 final class TextEditModelTest {
     private static final int TYPED_MAXIMUM_LENGTH = 78;
@@ -49,7 +49,7 @@ final class TextEditModelTest {
         /**
          * Reads the clipboard text.
          *
-         * @return the clipboard text, or {@code null} when it holds none
+         * @return the clipboard text, or {@code null} if it holds none
          */
         @Override
         public @Nullable String read() {
@@ -165,7 +165,7 @@ final class TextEditModelTest {
 
     @Test
     void acceptance_test_limits_typing_and_pasting() {
-        // An owner's byte limit, for example of a chat line: a Hangul syllable takes three bytes.
+        // A byte limit; a Hangul syllable takes three bytes.
         TextEditModel edit = new TextEditModel("", ACCEPTANCE_MAXIMUM_LENGTH, "");
 
         edit.setAcceptance(next -> next.getBytes(StandardCharsets.UTF_8).length <= ACCEPTED_BYTES);

@@ -4,11 +4,13 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Decodes an in-memory video clip to RGBA frames: {@code width * height * 4} bytes per frame, rows top to bottom, with the clip's alpha plane
- * where it has one. {@link #readNextLoopedFrame()} loops; {@link #readNextFrame()} stops at the end. Timed playback uses {@link #readFrameAt(long)}
- * and the optional signed {@code 16}-bit audio from {@link #readAudio(long)}.
+ * Decodes an in-memory video clip to RGBA frames of {@code width * height * 4} bytes, rows top to bottom, with the clip's alpha plane where it
+ * has one.
  * <p>
- * A {@link VideoDecoder} of the client platform opens it ({@link VideoDecoder#open}).
+ * {@link #readNextLoopedFrame()} loops and {@link #readNextFrame()} stops at the end. Timed playback uses {@link #readFrameAt(long)} and the
+ * optional signed 16-bit audio of {@link #readAudio(long)}.
+ * <p>
+ * Opened by {@link VideoDecoder#open}.
  */
 public interface VideoStream extends AutoCloseable {
     /**
@@ -27,7 +29,7 @@ public interface VideoStream extends AutoCloseable {
     long getFrameMilliseconds();
 
     /**
-     * @return the presentation time of the frame last returned by {@link #readNextFrame} or {@link #readNextLoopedFrame} in milliseconds, or {@code -1} if the frame has none
+     * @return the presentation time in milliseconds of the frame last read by {@link #readNextFrame} or {@link #readNextLoopedFrame}, {@code -1} if none
      */
     long getLastFrameMilliseconds();
 

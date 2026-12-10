@@ -72,7 +72,7 @@ public final class Account {
     private final long lastUsedMillis;
 
     /**
-     * Creates a {@link Account} instance; nothing is read or written.
+     * Creates an {@link Account} instance; nothing is read or written.
      *
      * @param directory       the account folder
      * @param stamp           the player stamp: the player key and the name it binds to the key

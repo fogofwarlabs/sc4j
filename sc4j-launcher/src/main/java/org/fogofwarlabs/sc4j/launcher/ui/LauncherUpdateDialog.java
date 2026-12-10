@@ -28,15 +28,14 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Shows the Update dialog of a newer launcher version. The offer shows the SC4J logo, the running and the new version, the release date, the
- * download size, the release notes as plain text in a scrolling area (left out when the release has none) and that the launcher closes and
- * starts again; its buttons are Skip this version, Later and Update.
+ * download size, the release notes as plain text (left out if the release has none) and a note that the launcher restarts; its buttons are
+ * Skip this version, Later and Update.
  * <p>
- * Update downloads the user package with its size and progress, checks it and unpacks it; Cancel stops the download and returns to the
- * offer. Then Restart starts the updater and closes the launcher, which the updater starts again once the programs are replaced. Restart
- * waits while a game runs, as the update replaces the runtime the game uses. A failed download shows its reason with Retry.
+ * Update downloads the user package with its size and progress, checks it and unpacks it; Cancel stops the work and returns to the offer.
+ * Restart starts the updater and closes the launcher; the updater starts the launcher again once the programs are replaced. Restart waits
+ * while a game runs. A failed download shows its reason with Retry.
  */
 public final class LauncherUpdateDialog {
-
     private final @NotNull LauncherShell shell;
     private final @NotNull LauncherTexts texts;
 
@@ -57,7 +56,7 @@ public final class LauncherUpdateDialog {
     /**
      * Creates a {@link LauncherUpdateDialog} instance.
      *
-     * @param shell          shows the dialog
+     * @param shell          the shell that shows the dialog
      * @param texts          the launcher texts of the display language
      * @param imageScale     the screen pixels per logical unit the logo is decoded for
      * @param updater        downloads, unpacks and applies the update

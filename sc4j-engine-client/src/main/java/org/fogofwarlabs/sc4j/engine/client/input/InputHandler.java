@@ -3,8 +3,7 @@ package org.fogofwarlabs.sc4j.engine.client.input;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Takes an input event or leaves it to the next part of a screen: one step of an input route, for example the game screen's
- * ({@link org.fogofwarlabs.sc4j.engine.client.game.ScreenInput}).
+ * Takes an input event or hands it to the next handler of an input route.
  */
 @FunctionalInterface
 public interface InputHandler {

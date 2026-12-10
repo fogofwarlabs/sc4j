@@ -31,7 +31,7 @@ final class ProcessCommandRunner implements CommandRunner {
             try (InputStream input = process.getInputStream()) {
                 input.transferTo(output);
             } catch (IOException exception) {
-                // The output ends where the stream failed; the exit code still tells the outcome.
+                // Keeps the output read before the failure.
             }
         });
 

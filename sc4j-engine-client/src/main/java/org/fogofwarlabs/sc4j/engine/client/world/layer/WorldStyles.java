@@ -4,9 +4,8 @@ import org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Declares the style keys of the engine world layers with the engine's plain default look: a green selection, a yellow rally line and marker,
- * and green and red placement cells and outlines. A game screen gives its layers the screen's theme, so a game's theme sets these keys (per
- * faction through a {@link org.fogofwarlabs.sc4j.engine.client.ui.theme.ThemeTable}).
+ * Style keys of the engine world layers with the engine's default look: a green selection, a yellow rally line and marker, and green and red
+ * placement cells and outlines.
  */
 public final class WorldStyles {
     /**

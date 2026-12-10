@@ -1,12 +1,11 @@
 package org.fogofwarlabs.sc4j.engine.lockstep;
 
 /**
- * Names the state of the connection to a participant whose turns a lockstep session awaits ({@link WaitingState#getConnectionState}), which a
- * waiting dialog may show and a {@link WaitPolicy} may decide on.
+ * Names the state of the connection to a participant whose turns a lockstep session awaits ({@link WaitingState#getConnectionState}).
  */
 public enum ConnectionState {
     /**
-     * A connection to the participant is open; its turns are late. Also the state of a transport that cannot tell.
+     * A connection to the participant is open, or the transport cannot tell.
      */
     CONNECTED,
     /**
@@ -14,7 +13,7 @@ public enum ConnectionState {
      */
     CONNECTING,
     /**
-     * The network has no connection to the participant: it was not opened, failed or was closed.
+     * The network has no connection to the participant.
      */
     DISCONNECTED
 }

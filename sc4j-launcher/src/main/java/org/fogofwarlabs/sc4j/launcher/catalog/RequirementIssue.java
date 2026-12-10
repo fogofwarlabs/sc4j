@@ -8,9 +8,9 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Reports that a mod requires another mod ({@link ModRequirement}) that {@code mods/} does not hold once in a version that satisfies it:
- * the required mod is not installed, is installed in more than one jar, or is installed in a version that does not satisfy the requirement.
- * The mod cannot be started until the required mod is installed once in a fitting version.
+ * Reports that a mod requires another mod ({@link ModRequirement}) that {@code mods/} does not hold exactly once in a satisfying version: the
+ * required mod is not installed, is installed in more than one jar, or is installed in a version that does not satisfy the requirement. The
+ * mod cannot be started.
  */
 public final class RequirementIssue implements ModIssue {
     private static final @NotNull String MISSING_KEY = "issue.requires.missing";
@@ -22,7 +22,7 @@ public final class RequirementIssue implements ModIssue {
     private static final @NotNull String VERSION_DETAIL_FORMAT = "requires.version: {0} {1} is required, {2} is installed";
 
     /**
-     * Lists why the installed mods do not satisfy a requirement.
+     * Lists the reasons the installed mods do not satisfy a requirement.
      */
     public enum Reason {
         /**
@@ -48,7 +48,7 @@ public final class RequirementIssue implements ModIssue {
      * Creates a {@link RequirementIssue} instance.
      *
      * @param requirement      the requirement that is not satisfied
-     * @param reason           why it is not satisfied
+     * @param reason           the reason it is not satisfied
      * @param installedVersion the installed version of the required mod for {@link Reason#VERSION}, or {@code null} for the other reasons
      */
     public RequirementIssue(@NotNull ModRequirement requirement, @NotNull Reason reason, @Nullable SemanticVersion installedVersion) {
@@ -73,7 +73,7 @@ public final class RequirementIssue implements ModIssue {
     }
 
     /**
-     * @return why the requirement is not satisfied
+     * @return the reason the requirement is not satisfied
      */
     public @NotNull Reason getReason() {
         return this.reason;

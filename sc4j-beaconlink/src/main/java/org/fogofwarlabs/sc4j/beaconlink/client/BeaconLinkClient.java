@@ -48,28 +48,26 @@ import java.util.random.RandomGenerator;
  * ({@link NodeSessions}), rooms it publishes in its mod's topic ({@link TopicKey} of the run's mod id) and room searches in that topic (the
  * rooms of the run's {@link SessionIdentity}, by the fingerprint that is its wire form, and of the mod's other versions; {@link ClientRooms}),
  * and {@link PeerChannel}s to other participants ({@link ClientChannels}). The session is one connection of the player's account: its
- * participant is the player and the connection number of the session, which every registration, room, signal and channel names, so that
- * several sessions of one account (the launcher, a game, another computer) are registered, host rooms and hold channels side by side, even to
- * each other. The nodes carry only the signals that open a channel; the channel datagrams share the endpoint with the node messages and are
- * told apart by their magic ({@link ChannelDatagramUtils}).
+ * participant is the player and the connection number of the session, which every registration, room, signal and channel names. Several
+ * sessions of one account (the launcher, a game, another computer) are registered, host rooms and hold channels side by side, even to each
+ * other. The nodes carry only the signals that open a channel; the channel datagrams share the endpoint with the node messages and are told
+ * apart by their magic ({@link ChannelDatagramUtils}).
  * <p>
  * The session hands its requests to {@link NodeRequests}. A node datagram is accepted only as the reply to a waiting request or as a signal
  * another participant sent through one of the session's nodes ({@link ClientChannels}), a topic push or a whisper of a registered node. A
  * channel datagram is handed to the channel of its receive number. Anything else is counted and dropped. The nonces of node replies and of
- * signals are remembered apart, so other participants' signals can neither fill what the session remembers of its nodes' replies nor of each
- * other's.
+ * signals are remembered apart.
  * <p>
  * The session's home nodes are its first registered nodes, at most {@value HomePeerListUtils#MAXIMUM_COUNT}: its room advertisements and its
- * presence name them, so that a joiner registered at other nodes registers at the host's home nodes too and reaches the host with its
- * signals, and a whisper reaches the player through them. The community part ({@link #getCommunity()}, {@link ClientCommunity}) subscribes
- * to its topics at the home nodes, which push it the topics' records ({@code GOSSIP}, {@code IHAVE}) and relay whispers to it
- * ({@code SEALED}).
+ * presence name them. A joiner registered at other nodes registers at the host's home nodes too, and a whisper reaches the player through
+ * them. The community part ({@link #getCommunity()}, {@link ClientCommunity}) subscribes to its topics at the home nodes, which push it the
+ * topics' records ({@code GOSSIP}, {@code IHAVE}) and relay whispers to it ({@code SEALED}).
  * <p>
- * A session may run an embedded peer on its socket ({@link #attachPeer}): one socket per process, so that the address the peer's partners
- * observe is the address the session's channels use. The session keeps the channel datagrams, the replies to its own waiting requests from
- * the requests' nodes (and to its whispers from the targets' home peers), the signals and whispers for its key from its registered nodes and
- * the topic pushes of its registered nodes for every topic the peer does not take part in; every other datagram goes to the peer, which
- * checks and counts it. The peer greets the session's nodes as seeds, and the session does not learn the peer's own key as a node.
+ * A session may run an embedded peer on its socket ({@link #attachPeer}); the peer's partners observe the address the session's channels
+ * use. The session keeps the channel datagrams, the replies to its own waiting requests from the requests' nodes (and to its whispers from
+ * the targets' home peers), the signals and whispers for its key from its registered nodes and the topic pushes of its registered nodes for
+ * every topic the peer does not take part in; every other datagram goes to the peer, which checks and counts it. The peer greets the
+ * session's nodes as seeds, and the session does not learn the peer's own key as a node.
  * <p>
  * The session ends when the account signs out everywhere else from another connection after this one started: when the sign-out comes in
  * the account's own topic, or when a node refuses its registration for it ({@code SIGNED_OUT}). It then closes its channels, withdraws its
@@ -178,7 +176,8 @@ public final class BeaconLinkClient implements BeaconLinkSession {
      * @throws IllegalArgumentException if the display name is too long or the participant identity does not fit a fingerprint
      */
     public BeaconLinkClient(@NotNull ClientConfiguration configuration, @NotNull ProtocolClock clock, @NotNull RandomGenerator random,
-                            @NotNull IdentityKeyPair keyPair, @NotNull PlayerStamp stamp, long connection, @NotNull ParticipantIdentity identity,
+                            @NotNull IdentityKeyPair keyPair, @NotNull PlayerStamp stamp, long connection,
+                            @NotNull ParticipantIdentity identity,
                             @NotNull KnownNodes knownNodes, @Nullable ClientSetup setup,
                             @NotNull DatagramEndpoint endpoint) {
         if (!stamp.getKey().equals(keyPair.getPublicKey())) {
@@ -517,7 +516,7 @@ public final class BeaconLinkClient implements BeaconLinkSession {
             try {
                 this.handleDatagram(this.receiveBuffer.position(), source, nowMillis);
             } catch (RuntimeException exception) {
-                // A defect on one received datagram must not end the owner's loop: the datagram is lost and the defect logged.
+                // Drops and logs the datagram; nothing reaches the owner's loop.
                 this.countDropped(source);
                 LOGGER.exception(LogLevel.ERROR, exception, "Failed to handle a datagram from {0}.", source);
             }
@@ -608,7 +607,7 @@ public final class BeaconLinkClient implements BeaconLinkSession {
      * {@link ParticipantChannel#getJoinRefusal()}), a joiner of a private room that does not prove its password
      * ({@link JoinRefusal#WRONG_PASSWORD}), or a room it no longer holds ({@link ChannelFailure#ROOM_NOT_FOUND}). The join goes to the host's
      * connection that holds the room, whatever other connections the host's account has. When the session shares no node with the host, it
-     * registers at the host's home nodes named by the room's advertisement, so that its signals reach the host.
+     * registers at the host's home nodes named by the room's advertisement.
      *
      * @param room     the room, found by a search
      * @param password the password of a private room, ignored for a public room
@@ -639,8 +638,8 @@ public final class BeaconLinkClient implements BeaconLinkSession {
         if (created == null) {
             ClientSetup state = this.setup;
 
-            created        = new ClientCommunity(this, this.stamp, this.keyRandom, state != null ? state.readFriends() : List.of(),
-                                                 state != null ? state.readIgnored() : List.of());
+            created        = new ClientCommunity(this, this.stamp, this.keyRandom,
+                                                 state != null ? state.readFriends() : List.of(), state != null ? state.readIgnored() : List.of());
             this.community = created;
         }
 
@@ -716,8 +715,7 @@ public final class BeaconLinkClient implements BeaconLinkSession {
 
     /**
      * Sends a datagram from the session's endpoint: a node request, a sealed channel datagram or a datagram of the embedded peer. A send that
-     * fails is a lost datagram; the resends, the channels' probes and the gossip handle it. The embedded peer records every target, so that
-     * its reachability self-test never takes an answer to the session for a stranger's datagram.
+     * fails is a lost datagram; the resends, the channels' probes and the gossip handle it. The embedded peer records every target.
      *
      * @param datagram the datagram
      * @param target   the receiver's address
@@ -786,6 +784,10 @@ public final class BeaconLinkClient implements BeaconLinkSession {
      * Tells an envelope of the session from one of its embedded peer: a reply to a waiting request of the session from that request's node or
      * to one of its whispers, a signal for the session's key and connection or a whisper for its key from one of its nodes, or a topic push of
      * one of its nodes for a topic the peer does not take part in.
+     *
+     * @param envelope the envelope
+     * @param source   the observed source address
+     * @return {@code true} if the envelope is the session's, {@code false} otherwise (it goes to the peer)
      */
     private boolean isSessionEnvelope(@NotNull Envelope envelope, @NotNull InetSocketAddress source) {
         if (envelope.isReply()) {
@@ -813,6 +815,10 @@ public final class BeaconLinkClient implements BeaconLinkSession {
      * Takes a push of a registered node: a topic's records or record IDs for the community part, or a whisper for the session's key. The push
      * must come from the node's address with the node's key (a whisper with its sender's key) inside the replay window and a valid signature;
      * a whisper's nonce is remembered under its sender. Pushes of topics the community part left are dropped quietly.
+     *
+     * @param envelope  the push's envelope
+     * @param source    the observed source address
+     * @param nowMillis the protocol clock time
      */
     private void handleCommunityPush(@NotNull Envelope envelope, @NotNull InetSocketAddress source, long nowMillis) {
         NodeSession node = this.nodes.find(source);

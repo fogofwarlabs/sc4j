@@ -13,15 +13,18 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
- * Tests the engine default economy: per-player amounts, costs paid all or nothing, refunds, capacity per faction or per player, and bounds.
+ * Tests the amounts, costs, refunds and capacities of the {@link StandardEconomySystem}.
  */
 final class StandardEconomySystemTest {
     private static final @NotNull ResourceKind ORE = new ResourceKind(ContentId.of("test", "ore"));
     private static final @NotNull ResourceKind WOOD = new ResourceKind(ContentId.of("test", "wood"));
+
     private static final @NotNull CapacityKind SUPPLY = new CapacityKind(ContentId.of("test", "supply"));
     private static final @NotNull CapacityKind HOUSING = new CapacityKind(ContentId.of("test", "housing"));
+
     private static final @NotNull Faction HUMANS = new Faction(ContentId.of("test", "humans"));
     private static final @NotNull Faction ORCS = new Faction(ContentId.of("test", "orcs"));
+
     private static final @NotNull UnitType FARM = new UnitType(ContentId.of("test", "farm"));
     private static final @NotNull UnitType FOOTMAN = new UnitType(ContentId.of("test", "footman"));
     private static final @NotNull UnitType GRUNT = new UnitType(ContentId.of("test", "grunt"));
@@ -114,6 +117,7 @@ final class StandardEconomySystemTest {
         GameDefinition.Builder builder = new GameDefinition.Builder().useSystem(EconomySystem.KEY, context -> new StandardEconomySystem());
         TypeAmounts<CapacityKind> farmCapacity = new TypeAmounts.Builder<CapacityKind>().add(SUPPLY, FARM_SUPPLY).add(HOUSING, FARM_HOUSING).build();
         TypeAmounts<CapacityKind> footmanCapacity = new TypeAmounts.Builder<CapacityKind>().add(SUPPLY, SOLDIER_SUPPLY).add(HOUSING, 1).build();
+        TypeAmounts<CapacityKind> gruntCapacity = TypeAmounts.of(SUPPLY, SOLDIER_SUPPLY);
 
         builder.getContent().register(ORE);
         builder.getContent().register(WOOD);
@@ -128,7 +132,7 @@ final class StandardEconomySystemTest {
                                                                                           .set(UnitProperties.CAPACITY_USED, footmanCapacity)
                                                                                           .build());
         builder.getContent().register(GRUNT, new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.FACTION, ORCS)
-                                                                                        .set(UnitProperties.CAPACITY_USED, TypeAmounts.of(SUPPLY, SOLDIER_SUPPLY))
+                                                                                        .set(UnitProperties.CAPACITY_USED, gruntCapacity)
                                                                                         .build());
 
         GameSetup setup = new GameSetup.Builder(new MapReference("empty", new byte[0]))

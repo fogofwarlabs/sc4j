@@ -5,9 +5,8 @@ import org.jetbrains.annotations.NotNull;
 import java.util.Locale;
 
 /**
- * Writes and reads game time: the time a number of ticks takes at normal speed, by the game's {@link TickRate}, as minutes and seconds
- * ({@code 3:58}), with hours in front from one hour on ({@code 1:02:05}). The game clocks, replay lists and replay viewers of the engine and the
- * mods show game time instead of ticks.
+ * Writes and reads game time: the time a number of ticks takes at normal speed by the game's {@link TickRate}, as minutes and seconds
+ * ({@code 3:58}), with hours in front from one hour on ({@code 1:02:05}).
  */
 public final class GameTimeUtils {
     private static final long MICROSECONDS_PER_SECOND = 1_000_000;

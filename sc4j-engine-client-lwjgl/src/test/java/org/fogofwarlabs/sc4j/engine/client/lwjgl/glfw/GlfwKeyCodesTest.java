@@ -15,7 +15,7 @@ import java.util.EnumSet;
 import java.util.Set;
 
 /**
- * Tests the mapping between the GLFW key, button and modifier codes and the engine input types (the default host key codes).
+ * Tests the mapping between the GLFW key, button and modifier codes and the engine input types.
  */
 final class GlfwKeyCodesTest {
     private static final @NotNull String KEY_PREFIX = "GLFW_KEY_";

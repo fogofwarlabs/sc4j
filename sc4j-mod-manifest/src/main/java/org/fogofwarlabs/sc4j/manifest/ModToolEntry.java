@@ -5,8 +5,8 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Describes a command line tool of a mod, an entry of the manifest's {@code tools}: the tool id and the description the launcher lists. The mod
- * registers the tool's code under the same id when it loads; the runtime runs it ({@code --tool <id>}).
+ * Describes a command line tool of a mod, an entry of the manifest's {@code tools}: the tool id and its description. The runtime runs the tool
+ * the mod registers under the same id ({@code --tool <id>}).
  */
 public final class ModToolEntry {
     private final @NotNull String id;

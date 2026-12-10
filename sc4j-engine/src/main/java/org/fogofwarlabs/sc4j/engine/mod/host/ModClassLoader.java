@@ -47,8 +47,10 @@ final class ModClassLoader extends URLClassLoader {
     );
     private static final @NotNull String MOD_API_PACKAGES_RESOURCE = "mod-api-packages.txt";
     private static final @NotNull String LINE_BREAK = "\\R";
+
     private static final char PACKAGE_SEPARATOR = '.';
     private static final char RESOURCE_SEPARATOR = '/';
+
     private static final @NotNull String CLASS_LOADER_NAME_PREFIX = "mod:";
 
     static {
@@ -218,6 +220,7 @@ final class ModClassLoader extends URLClassLoader {
     /**
      * Finds a class in the required mods, then in the mod jar, without the parent.
      *
+     * @param name the binary name of the class
      * @return the class, or {@code null} if no layer has it
      */
     private @Nullable Class<?> findLayerClass(@NotNull String name) {
@@ -246,6 +249,9 @@ final class ModClassLoader extends URLClassLoader {
 
     /**
      * Finds a resource in the mod jar, then in the required mods, without the parent.
+     *
+     * @param name the resource name
+     * @return the resource, or {@code null} if no layer has it
      */
     private @Nullable URL findLayerResource(@NotNull String name) {
         URL found = this.findResource(name);

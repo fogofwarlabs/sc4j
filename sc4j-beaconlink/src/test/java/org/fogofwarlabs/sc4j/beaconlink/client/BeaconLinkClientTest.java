@@ -53,6 +53,7 @@ final class BeaconLinkClientTest {
     private static final @NotNull ParticipantIdentity IDENTITY = ClientScenario.createParticipant("1.0.0");
     private static final @NotNull ParticipantIdentity OTHER_IDENTITY = ClientScenario.createParticipant("1.0.1");
     private static final @NotNull RoomDescription SETTINGS = new RoomDescription("Evening game", "Ashen Ford", 1, 4);
+
     private static final long REGISTRATION_REFRESH_MILLIS = 61_000L;
     private static final long NODE_DEATH_MILLIS = 70_000L;
     private static final long TIMEOUT_MILLIS = 10_000L;
@@ -62,6 +63,7 @@ final class BeaconLinkClientTest {
      * Longer than the time after which a client tries a node that refused it again.
      */
     private static final long REFUSED_RETRY_MILLIS = 40_000L;
+
     /**
      * The signals of the flood: more than the client remembers nonces of in a replay window.
      */
@@ -70,6 +72,7 @@ final class BeaconLinkClientTest {
     private static final int FLOOD_BATCH = 25;
     private static final int FLOOD_LIMIT = 65_536;
     private static final byte @NotNull [] FLOOD_PAYLOAD = {1, 2, 3};
+
     private static final @NotNull InetAddress MAPPED_ADDRESS = InetAddress.ofLiteral("203.0.113.7");
     private static final int MAPPING_LEASE_SECONDS = 3_600;
     /**
@@ -140,6 +143,7 @@ final class BeaconLinkClientTest {
     private static @NotNull LinkNodeState getState(@NotNull BeaconLinkClient client, int index) {
         return client.getNodes().get(index).getState();
     }
+
 
     private final @NotNull ClientScenario scenario;
 
@@ -268,6 +272,7 @@ final class BeaconLinkClientTest {
         BeaconLinkClient client = this.openConfiguredClient(new ClientConfiguration.Builder().setFirewall(firewall), List.of(), endpoint);
 
         Assertions.assertNotNull(program);
+
         this.scenario.await(() -> client.getFirewallState() == FirewallState.BLOCKED, "the firewall check ends");
         client.requestFirewallAllow();
         this.scenario.await(() -> client.getFirewallState() == FirewallState.ALLOWED, "the allow request ends");
@@ -404,6 +409,7 @@ final class BeaconLinkClientTest {
 
         this.scenario.await(() -> getState(host, 0) == LinkNodeState.REGISTERED && getState(host, 1) == LinkNodeState.REGISTERED &&
                                   isRegistered(player) && this.countRooms(player) == 1, "the room is published at both nodes");
+
         this.scenario.closeNode(dying);
         this.scenario.advanceUntil(() -> getState(host, 0) == LinkNodeState.NOT_ANSWERING, NODE_DEATH_MILLIS, "the dead node is noticed");
 
@@ -442,6 +448,7 @@ final class BeaconLinkClientTest {
 
         try (DatagramChannel channel = DatagramChannel.open(StandardProtocolFamily.INET)) {
             channel.bind(new InetSocketAddress(ClientScenario.LOOPBACK, 0));
+
             closedPort = ((InetSocketAddress) channel.getLocalAddress()).getPort();
         }
 
@@ -543,7 +550,7 @@ final class BeaconLinkClientTest {
     }
 
     /**
-     * Runs a search inside a condition: the condition is checked between polls, so the search is polled by its own loop.
+     * Runs a search inside a wait condition, polled by its own loop; an {@link IOException} is rethrown unchecked.
      */
     private @NotNull List<@NotNull FoundRoom<LinkParticipant>> searchQuietly(@NotNull BeaconLinkClient client) {
         try {

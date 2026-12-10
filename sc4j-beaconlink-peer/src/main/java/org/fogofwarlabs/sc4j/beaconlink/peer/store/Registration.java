@@ -33,7 +33,8 @@ public final class Registration {
      * @param fingerprint           the fingerprint of the mod the client runs
      * @param expiryMillis          the epoch millisecond at which the registration expires
      */
-    public Registration(@NotNull IdentityKey key, @NotNull InetSocketAddress address, long connection, long connectionStartMillis,
+    public Registration(@NotNull IdentityKey key, @NotNull InetSocketAddress address,
+                        long connection, long connectionStartMillis,
                         @NotNull String displayName, @NotNull ModFingerprint fingerprint,
                         long expiryMillis) {
         this.key     = key;

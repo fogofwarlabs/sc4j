@@ -10,11 +10,9 @@ import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Draws the fog of war of the local player: the engine default fog {@link WorldLayer}. Each shown tile the player has never seen is covered
- * with the unexplored colour, each explored tile the player does not see now with the fog colour; a tile takes the visibility of its centre.
- * An opaque cover grows by {@value #COVER_PIXELS} framebuffer pixels on every side ({@link QuadrilateralUtils#expand}), so the edge pixels of a
- * terrain picture drawn in the box of its tile never show beside it, also at the map's edge. An observer without local player sees the whole
- * map.
+ * Engine default fog {@link WorldLayer}: covers each shown tile the local player has never seen with the unexplored colour and each explored tile
+ * out of sight with the fog colour, by the visibility of the tile centre. An opaque cover grows by {@value #COVER_PIXELS} framebuffer pixels on
+ * every side ({@link QuadrilateralUtils#expand}). Without a local player the layer draws nothing.
  */
 public final class FogLayer implements WorldLayer {
     /**

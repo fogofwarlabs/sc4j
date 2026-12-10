@@ -11,11 +11,9 @@ import java.util.BitSet;
 import java.util.List;
 
 /**
- * Holds one value per tile of a game's terrain that a terrain layer draws, such as a colour or a tile picture: the value of a tile is computed
- * from the terrain ({@link Source}) when the tile is first read and again after a change of a layer it is computed from. The cache hears the
- * terrain ({@link GameTerrain#addListener}) from the first value it computes until it is closed, so a cache that is never read adds no listener,
- * and marks the tiles of every rectangle of those layers it hears: a rectangle of tiles as it is, a rectangle of walk cells as the tiles that
- * hold its cells. Tiles of a terrain that does not change are computed once.
+ * Holds one value per terrain tile, such as a colour or a tile picture, computed by a {@link Source} when the tile is first read and again after a
+ * change of a terrain layer it is computed from. The cache listens to the terrain ({@link GameTerrain#addListener}) from its first computed value
+ * until it is closed.
  * <p>
  * The cache runs on the client's thread and allocates nothing after its first read.
  */
@@ -52,11 +50,11 @@ public final class TerrainTileCache implements TerrainChangeListener, AutoClosea
     private boolean closed;
 
     /**
-     * Creates a {@link TerrainTileCache} instance that holds no value yet; it hears the terrain from its first read.
+     * Creates a {@link TerrainTileCache} instance that holds no value yet.
      *
      * @param terrain the game's terrain
      * @param keys    the layers the values are computed from; a change of another layer marks no tile
-     * @param source  computes the value of a tile
+     * @param source  the source of the tile values
      */
     public TerrainTileCache(@NotNull GameTerrain terrain, @NotNull List<@NotNull TerrainLayerKey> keys, @NotNull Source source) {
         GridTopology tiles = terrain.getTileGrid();
@@ -80,8 +78,8 @@ public final class TerrainTileCache implements TerrainChangeListener, AutoClosea
     }
 
     /**
-     * Returns the value of a tile: the value computed last, or a new one if the tile was not read yet or a change marked it. The first value the
-     * cache computes makes it hear the terrain, unless it is closed.
+     * Returns the value of a tile, computed again if the tile was not read yet or a change marked it. The first computed value starts listening to
+     * the terrain unless the cache is closed.
      *
      * @param column the column of the tile
      * @param row    the row of the tile
@@ -111,7 +109,7 @@ public final class TerrainTileCache implements TerrainChangeListener, AutoClosea
     }
 
     /**
-     * Marks every tile, so that each is computed again when it is read next.
+     * Marks every tile to be computed again at its next read.
      */
     public void clear() {
         this.current.clear();
@@ -121,7 +119,7 @@ public final class TerrainTileCache implements TerrainChangeListener, AutoClosea
     /**
      * Called when cells of a layer of the terrain changed.
      * <p>
-     * Marks the tiles of the rectangle if the values are computed from the layer: a rectangle of walk cells marks the tiles that hold its cells.
+     * Marks the tiles of the rectangle if the values are computed from the layer; a rectangle of walk cells marks the tiles that hold its cells.
      *
      * @param key         the key of the changed layer
      * @param firstColumn the first column of the rectangle that holds the changed cells
@@ -143,10 +141,9 @@ public final class TerrainTileCache implements TerrainChangeListener, AutoClosea
     }
 
     /**
-     * Marks the tiles that hold a rectangle of walk cells: the tiles from the smallest to the largest column and row of the tiles that hold the
-     * corners of the rectangle's corner cells, each moved one world unit into its cell, so that a corner on a tile's edge counts for the tile of
-     * its cell. In the square and the isometric grids the column and the row of a position each grow along one direction of the world plane, so
-     * the tiles of the corners of the corner cells bound the tiles of every cell of the rectangle.
+     * Marks the tiles that hold a rectangle of walk cells: the tile bounds of the corners of the rectangle's corner cells, each corner moved one
+     * world unit into its cell. This bounds every cell of the rectangle in grids whose columns and rows each grow along one world direction, such
+     * as the square and isometric grids.
      */
     private void markWalkCells(int firstColumn, int firstRow, int lastColumn, int lastRow) {
         GridTopology walkCells = this.terrain.getWalkGrid();
@@ -199,9 +196,9 @@ public final class TerrainTileCache implements TerrainChangeListener, AutoClosea
     }
 
     /**
-     * Disposes resources: stops hearing the terrain.
+     * Disposes resources: stops listening to the terrain.
      * <p>
-     * A closed cache still computes the tiles it reads but hears no change.
+     * A closed cache still computes the tiles it reads but gets no changes.
      */
     @Override
     public void close() {

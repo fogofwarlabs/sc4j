@@ -107,6 +107,7 @@ final class ModHostTest {
         return ModManifestReader.parse(manifest.getBytes(StandardCharsets.UTF_8));
     }
 
+
     @Test
     void open_should_load_the_mod_and_close_it_after_its_launch(@TempDir @NotNull Path directory) throws ManifestException,
                                                                                                          ModException,
@@ -299,7 +300,9 @@ final class ModHostTest {
         TestJarUtils.write(install.getModsDirectory().resolve("base.jar"),
                            TestJarUtils.createEntries(BASE_MANIFEST.formatted("1.2.3", EngineVersion.CURRENT, ExampleMod.class.getName()),
                                                       ExampleMod.class, BaseLibrary.class));
-        TestJarUtils.write(layeredJar, TestJarUtils.createEntries(LAYERED_MANIFEST.formatted(EngineVersion.CURRENT, LayeredMod.class.getName()), LayeredMod.class));
+        TestJarUtils.write(layeredJar,
+                           TestJarUtils.createEntries(LAYERED_MANIFEST.formatted(EngineVersion.CURRENT, LayeredMod.class.getName()),
+                                                      LayeredMod.class));
 
         try (ModHost host = ModHost.open(JarModSource.read(layeredJar), TestModHost.createOptions(directory).build())) {
             Path layers = host.getRun().getContext().getFiles().resolve(LayeredMod.LAYERS_FILE);

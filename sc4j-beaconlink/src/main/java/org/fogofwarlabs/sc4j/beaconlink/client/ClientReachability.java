@@ -37,6 +37,9 @@ final class ClientReachability {
     /**
      * Adds the IPv4 addresses of the machine's interfaces that are up, without the loopback ones, at a port; a failed interface listing adds
      * none.
+     *
+     * @param candidates the candidates to add to, at most {@value ChannelSignal#MAXIMUM_CANDIDATES}
+     * @param port       the port of the added addresses
      */
     private static void addInterfaceCandidates(@NotNull Set<@NotNull InetSocketAddress> candidates, int port) {
         try {
@@ -128,7 +131,7 @@ final class ClientReachability {
     /**
      * Lists the session's address candidates for a channel: the external address of the session's port mapping, the addresses its registered
      * nodes observed, then its local address, or for an endpoint bound to every interface the IPv4 addresses of the machine's interfaces that
-     * are up (not the loopback ones) at its port, so that two participants of one local network find each other directly.
+     * are up (not the loopback ones) at its port.
      *
      * @return the candidates, at most {@value ChannelSignal#MAXIMUM_CANDIDATES}
      */
@@ -155,8 +158,8 @@ final class ClientReachability {
 
 
     /**
-     * Hands the port mapper the first public address a registered node observed, so that it keeps the mapping of the router on the route and
-     * skips a mapping behind another NAT, and hands the connectivity check the state of the port mapper and the observed addresses.
+     * Hands the port mapper the first public address a registered node observed, and hands the connectivity check the state of the port
+     * mapper and the observed addresses.
      */
     void update() {
         List<InetSocketAddress> observedAddresses = this.client.getNodeSessions().getObservedAddresses();
@@ -198,6 +201,9 @@ final class ClientReachability {
 
     /**
      * Checks what the firewall does with connections that other computers start to the executable, and logs it.
+     *
+     * @param checkedFirewall the firewall
+     * @param program         the executable
      */
     private void checkFirewall(@NotNull InboundFirewall checkedFirewall, @NotNull Path program) {
         FirewallState state = checkedFirewall.check(program);

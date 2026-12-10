@@ -5,9 +5,8 @@ import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Says where the playback of a {@link ReplayPlayer} ends: at a tick known up front ({@link #atTick}), as an engine replay records it, or when
- * the replayed game reaches a state its inputs decide, for a replay that ends after a number of ticks nobody knows before (its inputs reach
- * the end of their stream, the game ended). The player asks before every tick, between ticks.
+ * Says where the playback of a {@link ReplayPlayer} ends: at a tick known up front ({@link #atTick}) or at a game state the inputs decide.
+ * The player asks between ticks, before every tick.
  * <p>
  * Determinism contract: the answer depends only on the game in its state between ticks and on the inputs' command stream.
  */
@@ -52,11 +51,10 @@ public interface ReplayEnd {
     }
 
     /**
-     * Tests whether the replay ended before its next tick: then the player runs no further tick of that kind.
+     * Tests whether the replay ended before its next tick. An end may let paused ticks run on after the last recorded tick.
      *
      * @param game       the replayed game, between ticks
-     * @param pausedTick whether the next tick runs held paused ({@link ReplayPlayer.PauseMode#PAUSED_TICKS}); an end may let paused ticks
-     *                   run on, so that inputs that act while paused (a viewer's controls) still run after the last recorded tick
+     * @param pausedTick whether the next tick runs paused ({@link ReplayPlayer.PauseMode#PAUSED_TICKS})
      * @return {@code true} if the next tick does not run, {@code false} otherwise
      */
     boolean isReached(@NotNull Game game, boolean pausedTick);

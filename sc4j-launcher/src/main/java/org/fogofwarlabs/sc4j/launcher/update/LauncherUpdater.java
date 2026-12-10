@@ -30,8 +30,8 @@ import java.util.function.DoubleConsumer;
  * {@link #readLatestRelease} reads the latest release and {@link #findUpdate} tells whether it is newer than the running launcher and gives its
  * package of this platform. {@link #download} keeps the package in the update folder ({@link UpdateFolder}) only when its checksum matches,
  * and {@link #unpack} unpacks it there and checks that it holds every item an update replaces ({@link PackageSwap#ITEMS}).
- * {@link #startUpdater} starts the updater ({@link UpdaterMain}) from the unpacked package with the package's own Java runtime, so that it
- * uses no file it replaces; the launcher exits then, as the updater waits for the launcher's process to end.
+ * {@link #startUpdater} starts the updater ({@link UpdaterMain}) from the unpacked package with the package's own Java runtime; the launcher
+ * then exits, and the updater waits for the launcher's process to end.
  */
 public final class LauncherUpdater {
     private static final @NotNull String PACKAGE_PREFIX = "SC4J-";
@@ -53,8 +53,8 @@ public final class LauncherUpdater {
     private static final @NotNull Set<@NotNull PosixFilePermission> EXECUTABLE = PosixFilePermissions.fromString("rwxr-xr-x");
 
     /**
-     * Tells whether the launcher checks for updates by itself at its start: only a release build does, never a development build
-     * ({@code -SNAPSHOT}) or a run from the source tree. Any build can check when the player asks.
+     * Checks whether the launcher checks for updates by itself at its start: only a release build does, not a {@code -SNAPSHOT} build or a
+     * run without a version. Any build checks when the player asks.
      *
      * @param running the running launcher's version, or {@code null} when it is not a semantic version
      * @return {@code true} if the version is a release version, {@code false} otherwise
@@ -247,6 +247,7 @@ public final class LauncherUpdater {
         try {
             FileTreeUtils.unzip(packageFile, packageDirectory, MAXIMUM_UNPACKED_SIZE);
             PackageSwap.checkPackage(packageRoot);
+
             packagePlatform = readPackagePlatform(packageRoot);
         } catch (IOException exception) {
             throw new InvalidPackageException(Exceptions.format("{0} is not an SC4J package: {1}", packageFile.getFileName(), exception.getMessage()),
@@ -269,8 +270,8 @@ public final class LauncherUpdater {
     /**
      * Starts the updater of an unpacked package: the package's Java runtime runs {@link UpdaterMain} from the package's launcher, which waits
      * for the launcher's process to end, replaces the programs of the install and starts the launcher again. On Windows the runtime's
-     * {@code javaw.exe} runs it, so that it holds no console window. It runs in the update folder, so that its working folder is no folder it
-     * replaces, and its output goes to the update folder's log. The launcher must exit after this call.
+     * {@code javaw.exe} runs it, without a console window. Its working folder is the update folder and its output goes to the update folder's
+     * log. The launcher must exit after this call.
      *
      * @param packageRoot       the unpacked package ({@link #unpack})
      * @param launcherProcessId the process id of the running launcher
@@ -301,7 +302,7 @@ public final class LauncherUpdater {
     }
 
     /**
-     * Reads why the last update failed and removes the note, so that it is shown once.
+     * Reads why the last update failed and deletes the failure note.
      *
      * @return the reason the updater wrote, or {@code null} when the last update did not fail
      */
@@ -339,7 +340,7 @@ public final class LauncherUpdater {
                 try {
                     FileTreeUtils.delete(entry);
                 } catch (IOException exception) {
-                    // A file still in use, such as the updater's Java runtime while it ends, is removed at a later start.
+                    // A file still in use is removed at a later start.
                 }
             }
         } catch (IOException exception) {

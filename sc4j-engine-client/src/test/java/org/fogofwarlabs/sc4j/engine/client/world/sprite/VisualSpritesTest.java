@@ -31,8 +31,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Tests loading the sprites of the visual types of a content from sheets held in memory: the sheet a visual names or its own name, the facing rows,
- * the standing frame of the idle animation, a visual without a sheet and the sprite of a unit type's visual.
+ * Tests that {@link VisualSprites} loads the sprite of each visual type with a sheet: sheet names, facings, idle standing frames and unit visuals.
  */
 final class VisualSpritesTest {
     private static final int KNIGHT_FRAMES = 8;

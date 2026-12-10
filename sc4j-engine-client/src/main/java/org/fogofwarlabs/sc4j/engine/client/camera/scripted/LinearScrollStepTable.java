@@ -3,9 +3,8 @@ package org.fogofwarlabs.sc4j.engine.client.camera.scripted;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 
 /**
- * Gives steps that grow linearly with the speed row and the step index: the engine default {@link ScrollStepTable}, of the speed and step
- * counts it is created with. The step of speed {@code s} and index {@code i} is {@code i * (s + 1) * unit}, so a scroll starts at one unit per
- * speed level and reaches its full step after {@link #getStepCount()} {@code - 1} moving ticks.
+ * Gives steps that grow linearly with the speed row and the step index: the step of speed {@code s} and index {@code i} is
+ * {@code i * (s + 1) * unit}.
  */
 public final class LinearScrollStepTable implements ScrollStepTable {
     /**
@@ -59,7 +58,7 @@ public final class LinearScrollStepTable implements ScrollStepTable {
     }
 
     /**
-     * @return the number of steps of every speed row, at least {@code 1}: a scroll raises its step index by one per moving update up to the last step
+     * @return the number of steps of every speed row, at least {@code 1}
      */
     @Override
     public int getStepCount() {

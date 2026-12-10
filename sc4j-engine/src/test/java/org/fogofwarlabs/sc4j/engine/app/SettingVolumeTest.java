@@ -57,6 +57,7 @@ final class SettingVolumeTest {
         return volume -> heard.add(name + " " + Math.round(volume.getGain() * PERCENT));
     }
 
+
     @Test
     void the_gain_is_the_volume_settings_percent_of_full_and_full_without_a_value() throws SettingValuesException {
         SettingValues values = createValues();

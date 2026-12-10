@@ -11,11 +11,9 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * Sorts the units and the dying units of a game view ({@link GameView#getUnits()}, {@link GameView#getDyingUnits()}) into the draw order of a
- * projection: increasing depth of their positions ({@link WorldProjection#getDepth}), units of equal depth in the order of the view, the units
- * before the dying units (a stable insertion sort). The world layers that draw units keep one and sort every frame, so a dying unit plays its
- * death in the same depth order as the units around it; the arrays and the lists are reused, so a frame allocates nothing once they have grown
- * to the unit count.
+ * Sorts the units and dying units of a game view ({@link GameView#getUnits()}, {@link GameView#getDyingUnits()}) into the draw order of a
+ * projection: increasing depth ({@link WorldProjection#getDepth}), equal depths in view order with the units before the dying units. The lists
+ * and arrays are reused, so a sort allocates nothing once they have grown to the unit count.
  */
 public final class UnitDrawOrder {
     private final @NotNull List<@NotNull Unit> drawn;

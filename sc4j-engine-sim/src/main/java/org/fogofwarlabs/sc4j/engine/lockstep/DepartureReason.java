@@ -5,9 +5,8 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Holds why a participant departed from a lockstep session, as a code that travels with its departure ({@link PeerDeparture},
- * {@link LockstepTransport#leave}). The engine names two codes: {@link #NONE} for a departure without a reason of the participant's own,
- * such as a drop, and {@link #LEAVE} for a person who left the game. A game names its own reasons with any other code ({@link #of}); two
- * reasons with the same code are equal.
+ * {@link LockstepTransport#leave}). The engine defines {@link #NONE} and {@link #LEAVE}; a game defines its own reasons with any other code
+ * ({@link #of}). Two reasons with the same code are equal.
  */
 public final class DepartureReason {
     /**

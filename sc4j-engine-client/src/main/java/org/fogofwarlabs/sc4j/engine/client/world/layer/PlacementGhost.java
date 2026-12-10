@@ -5,8 +5,7 @@ import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Draws the picture of a building that is not placed yet where the {@link PlacementLayer} snapped its site, for example the
- * {@link UnitSpriteLayer}'s standing frame of the type.
+ * Draws the picture of a building that is not placed yet at the site the {@link PlacementLayer} snapped to.
  */
 @FunctionalInterface
 public interface PlacementGhost {

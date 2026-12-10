@@ -4,16 +4,15 @@ import org.fogofwarlabs.sc4j.engine.client.ui.Widget;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Places the HUD in the engine's arrangement: the engine default {@link HudLayout}, which places whatever parts fill the HUD's roles. The resource
- * display runs along the top at {@link #RESOURCE_BAR_HEIGHT}; the console runs along the bottom: its plate over the whole width at
- * {@link #PANEL_HEIGHT}, or at {@link #CONSOLE_HEIGHT_SHARE} of a lower screen ({@link #getConsoleHeight}), and on it, in sections apart by
- * {@link #SECTION_GAP}, the minimap at the left (as high as the console's inside and as wide as the map's aspect asks
- * ({@link MinimapDisplay#getMapAspect}), at most {@link #MINIMAP_WIDTH_SHARE} of the width, so the map shows undistorted), the command display at
- * the right in a grid of {@link #COMMAND_COLUMNS} by {@link #COMMAND_ROWS} (at most {@link #COMMAND_CARD_WIDTH} wide and a third of the room
- * right of the minimap; no room while the HUD does not command, a replay), and between them the selection display and the queue region, which
- * takes up to the theme's {@link HudStyles#QUEUE_PANEL_WIDTH} (at most half the room) while its part's widget is visible, else the selection
- * display takes the whole room. The world shows free between the resource display and the console; the message display covers that free part,
- * {@link #MESSAGE_MARGIN} in from its edges. An empty role takes its room all the same.
+ * Places the HUD in the engine's arrangement: the engine default {@link HudLayout}. The resource display runs along the top at
+ * {@link #RESOURCE_BAR_HEIGHT}. The console runs along the bottom at {@link #getConsoleHeight}: its plate over the whole width and on it, apart by
+ * {@link #SECTION_GAP}, the minimap at the left at the map's aspect ({@link MinimapDisplay#getMapAspect}) and at most
+ * {@link #MINIMAP_WIDTH_SHARE} of the width, the command display at the right in a grid of {@link #COMMAND_COLUMNS} by {@link #COMMAND_ROWS},
+ * and between them the selection display and the queue region.
+ * <p>
+ * The queue region takes up to the theme's {@link HudStyles#QUEUE_PANEL_WIDTH}, at most half the room, while its part's widget is visible. The
+ * command display gets no room while the HUD does not command. The message display covers the free part of the world, {@link #MESSAGE_MARGIN} in
+ * from its edges. An empty role takes its room all the same.
  */
 public final class StandardHudLayout implements HudLayout {
     /**
@@ -25,7 +24,7 @@ public final class StandardHudLayout implements HudLayout {
      */
     public static final int PANEL_HEIGHT = 160;
     /**
-     * The largest part of the screen's logical height the console takes, so that the world view keeps the rest on a low screen.
+     * The largest part of the screen's logical height the console takes.
      */
     public static final float CONSOLE_HEIGHT_SHARE = 0.3f;
     /**

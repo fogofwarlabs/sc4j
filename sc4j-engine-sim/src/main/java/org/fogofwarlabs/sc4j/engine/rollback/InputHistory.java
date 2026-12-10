@@ -22,10 +22,9 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * Keeps the inputs of the ticks a rollback session can still run again, in a ring of reused {@link TickInputSlot}s: every participant's input
- * of each tick, decoded once into the slot's reusable input. It fills a tick's missing inputs before the tick runs (the local participant's sent
- * input, a departed participant's empty one, a prediction of every other), replaces predictions with the inputs that arrived and with the
- * confirmed ones, and reports the first tick that ran with a wrong prediction; it never touches the timeline itself.
+ * Keeps the decoded inputs of the ticks a rollback session can still run again, in a ring of reused {@link TickInputSlot}s. It fills a tick's
+ * missing inputs before the tick runs, replaces predictions with arrived and confirmed inputs, and reports the first tick that ran with a wrong
+ * prediction.
  */
 final class InputHistory {
     /**
@@ -56,7 +55,7 @@ final class InputHistory {
      * @param roster     the participants of the session
      * @param commands   the command types of the game by id, which decode the inputs
      * @param prediction the prediction of the missing remote inputs
-     * @param capacity   the ticks the ring holds, at least the ticks a rollback runs again and the ticks about to run and to be recorded
+     * @param capacity   the ticks the ring holds
      */
     InputHistory(@NotNull SessionRoster roster, @NotNull CommandRegistry<? extends CommandType<?>> commands, @NotNull InputPrediction prediction,
                  int capacity) {
@@ -107,9 +106,9 @@ final class InputHistory {
 
 
     /**
-     * Grows the ring so that it holds at least a number of ticks; the slots keep their ticks and inputs. A smaller capacity changes nothing.
+     * Grows the ring to hold at least a number of ticks; the slots keep their ticks and inputs. A smaller capacity changes nothing.
      *
-     * @param capacity the ticks the ring holds, at least the ticks a rollback runs again and the ticks about to run and to be recorded
+     * @param capacity the ticks the ring holds
      */
     void ensureCapacity(int capacity) {
         TickInputSlot[] current = this.slots;
@@ -156,7 +155,7 @@ final class InputHistory {
     }
 
     /**
-     * Returns the slot of a tick that ran or is about to run; the slot of a new tick is cleared, once the tick it held before is recorded.
+     * Returns the slot of a tick that ran or is about to run; the slot of a new tick is cleared if its previous tick is recorded.
      *
      * @param tick        the tick
      * @param runningTick the tick the timeline runs next
@@ -223,14 +222,14 @@ final class InputHistory {
     }
 
     /**
-     * Takes the next confirmed tick from the participants' turns the transport received for it: replaces the inputs the tick ran with by the
-     * confirmed ones (a participant without turn gives an empty input) and decodes each received turn into the tick's slot.
+     * Confirms the next tick with the received turns: replaces the tick's inputs with the confirmed ones, an empty input for a participant
+     * without turn.
      *
      * @param turns       the received turns of the tick in execution order
      * @param stamper     the sender of the local inputs
      * @param runningTick the tick the timeline runs next
      * @param finalized   the ticks recorded so far
-     * @return {@code true} if the tick ran with another input than a confirmed one, {@code false} otherwise
+     * @return {@code true} if the tick ran with an input other than the confirmed one, {@code false} otherwise
      * @throws UncheckedIOException if a received turn is not an input of the engine format with commands of the game
      */
     boolean confirm(@NotNull List<@NotNull PeerTurn> turns, @NotNull LocalInputStamper stamper, int runningTick, int finalized) {
@@ -281,7 +280,7 @@ final class InputHistory {
     }
 
     /**
-     * Replaces the predicted inputs of the ticks that ran with the remote inputs that arrived since, before their ticks are confirmed.
+     * Replaces the predicted inputs of unconfirmed ticks with the remote inputs that arrived since.
      *
      * @param transport   the transport, which holds the inputs that arrived
      * @param departures  the departures of the session
@@ -340,7 +339,7 @@ final class InputHistory {
     }
 
     /**
-     * Decodes an arrived input of a participant into a slot's input and keeps it as the participant's latest one if its tick is the latest.
+     * Decodes an arrived input into a slot's input and keeps it as the participant's latest input if its tick is the latest.
      */
     private void decode(@NotNull CommandTurn input, byte @NotNull [] bytes, int index, int tick) {
         try {
@@ -357,7 +356,7 @@ final class InputHistory {
     }
 
     /**
-     * Makes an input hold the commands a prediction submitted to its writer: an empty input without decoding when it submitted none.
+     * Reads the commands a prediction submitted to its writer into an input.
      */
     private void readPrediction(@NotNull CommandTurn input, @NotNull CommandTurnWriter writer) {
         if (writer.getQueuedCount() == 0) {

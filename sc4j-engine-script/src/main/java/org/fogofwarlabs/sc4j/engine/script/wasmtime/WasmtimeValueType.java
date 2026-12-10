@@ -9,12 +9,33 @@ import org.jetbrains.annotations.NotNull;
  */
 @ApiStatus.Internal
 public enum WasmtimeValueType {
+    /**
+     * The 32-bit integer type.
+     */
     I32(0),
+    /**
+     * The 64-bit integer type.
+     */
     I64(1),
+    /**
+     * The 32-bit floating-point type.
+     */
     F32(2),
+    /**
+     * The 64-bit floating-point type.
+     */
     F64(3),
+    /**
+     * The 128-bit vector type.
+     */
     V128(4),
+    /**
+     * The external reference type.
+     */
     EXTERNREF(128),
+    /**
+     * The function reference type.
+     */
     FUNCREF(129);
 
     /**

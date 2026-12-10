@@ -15,6 +15,7 @@ import org.fogofwarlabs.sc4j.manifest.settings.form.SettingsForm;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValueStore;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesFile;
+import org.fogofwarlabs.sc4j.runtime.link.RuntimeExitCode;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -31,16 +32,17 @@ import java.util.concurrent.Executor;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * Starts and stops the runs of a running launcher: one game at a time, with the logged-in account. Starting a mod that is not known to be its
- * latest release asks first ({@link #findUnconfirmedState}); the confirmation holds for the jar and version until the launcher ends. The run's
- * output comes from its output thread to the user interface executor; every method is called on the user interface thread.
+ * Starts and stops the runs of the launcher: one game at a time, with the logged-in account.
+ * <p>
+ * Starting a mod that is not known to be its latest release asks for confirmation first ({@link #findUnconfirmedState}); the confirmation
+ * holds for the jar and version until the launcher ends. Run output is passed from the output thread to the user interface executor. Every
+ * method is called on the user interface thread.
  */
 public final class RunControl {
     private static final @NotNull String CONFIRMED_VERSION_SEPARATOR = "@";
 
     /**
-     * Passes the events of a runtime process from its output thread to the user interface thread, in order and in batches, so a fast output
-     * does not flood the event queue.
+     * Passes the events of a runtime process from its output thread to the user interface thread, in order and in batches.
      */
     private final class RunEvents implements RuntimeListener {
         private final @NotNull RuntimeRun run;
@@ -80,7 +82,7 @@ public final class RunControl {
         /**
          * Called once when the runtime process has ended, after its last output line.
          *
-         * @param status the process exit status ({@link org.fogofwarlabs.sc4j.runtime.link.RuntimeExitCode#fromStatus(int)})
+         * @param status the process exit status ({@link RuntimeExitCode#fromStatus(int)})
          */
         @Override
         public void onExit(int status) {
@@ -121,10 +123,10 @@ public final class RunControl {
     }
 
     /**
-     * Names a mod's jar and version for the confirmations of the runs ({@link #confirmVersion}).
+     * Creates the confirmation key of a mod's jar and version ({@link #confirmVersion}).
      *
      * @param entry the mod
-     * @return the jar name and the manifest version
+     * @return the jar name and the manifest version, joined by {@code @}
      */
     private static @NotNull String getConfirmedVersion(@NotNull ModEntry entry) {
         ModManifest manifest = entry.getManifest();
@@ -143,11 +145,11 @@ public final class RunControl {
     private boolean running;
 
     /**
-     * Creates a {@link RunControl} instance before the first run.
+     * Creates a {@link RunControl} instance with no run.
      *
      * @param controller the launcher's state, which holds the account, the settings and the mods
      * @param services   the launcher's services
-     * @param uiExecutor runs the run's output on the user interface thread
+     * @param uiExecutor the executor that runs run output on the user interface thread
      */
     RunControl(@NotNull LauncherController controller, @NotNull LauncherServices services, @NotNull Executor uiExecutor) {
         this.controller = controller;
@@ -176,7 +178,7 @@ public final class RunControl {
 
 
     /**
-     * Tells whether a mod can start: it has a manifest, an account is logged in and no game runs.
+     * Tests whether a mod can start: it has a manifest, an account is logged in and no game runs.
      *
      * @param entry the mod
      * @return {@code true} if the mod can start, {@code false} otherwise
@@ -186,11 +188,11 @@ public final class RunControl {
     }
 
     /**
-     * Finds whether a run of a mod asks first: when the mod is not known to be its latest release ({@link ModInstaller#findReleaseState}),
-     * players whose versions differ may not play together, unless the user already started this jar and version in this run of the launcher.
+     * Finds the release state that a run of a mod asks to confirm: a mod not known to be its latest release
+     * ({@link ModInstaller#findReleaseState}) asks, unless the user already confirmed this jar and version in this launcher run.
      *
      * @param entry the mod, with a manifest
-     * @return the release state the run asks about, or {@code null} when the run starts without asking
+     * @return the release state to confirm, or {@code null} if the run starts without asking
      */
     public @Nullable ModReleaseState findUnconfirmedState(@NotNull ModEntry entry) {
         ModReleaseState state;
@@ -205,8 +207,8 @@ public final class RunControl {
     }
 
     /**
-     * Records that the user starts a mod's jar and version although it is not known to be the latest release; it does not ask again in this run
-     * of the launcher.
+     * Records the user's confirmation to start a mod's jar and version that is not known to be the latest release. Runs of that jar and
+     * version do not ask again in this launcher run.
      *
      * @param entry the mod, with a manifest
      */
@@ -220,7 +222,7 @@ public final class RunControl {
      *
      * @param entry the mod
      * @param form  the mod's settings form
-     * @return the started run, or {@code null} when the mod cannot start ({@link #canStart})
+     * @return the started run, or {@code null} if the mod cannot start ({@link #canStart})
      */
     public @Nullable RuntimeRun start(@NotNull ModEntry entry, @NotNull SettingsForm form) {
         ModManifest manifest = entry.getManifest();

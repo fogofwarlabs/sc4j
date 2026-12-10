@@ -9,6 +9,31 @@ import org.junit.jupiter.api.Test;
  * Tests the engine default generator: the PCG32 reference sequence, the active gate, ranges and saved states.
  */
 final class PcgRandomTest {
+    private static @NotNull PcgRandom createActive(long seed, long stream) {
+        PcgRandom random = new PcgRandom(seed, stream);
+
+        random.setActive(true);
+
+        return random;
+    }
+
+    private static long computeHash(@NotNull RandomState state) {
+        PcgRandom random = new PcgRandom(0L, 0L);
+
+        random.restoreState(state);
+
+        return computeHash(random);
+    }
+
+    private static long computeHash(@NotNull PcgRandom random) {
+        StateHash hash = new StateHash();
+
+        random.contributeStateHash(hash);
+
+        return hash.getValue();
+    }
+
+
     @Test
     void next_should_return_the_high_bits_of_the_pcg32_reference_sequence() {
         // The 32-bit outputs of the PCG32 reference generator for seed 42 and stream 54.
@@ -111,29 +136,5 @@ final class PcgRandomTest {
 
         Assertions.assertEquals(factory.create(123L).saveState(), factory.create(123L).saveState());
         Assertions.assertNotEquals(factory.create(123L).saveState(), factory.create(124L).saveState());
-    }
-
-    private static @NotNull PcgRandom createActive(long seed, long stream) {
-        PcgRandom random = new PcgRandom(seed, stream);
-
-        random.setActive(true);
-
-        return random;
-    }
-
-    private static long computeHash(@NotNull RandomState state) {
-        PcgRandom random = new PcgRandom(0L, 0L);
-
-        random.restoreState(state);
-
-        return computeHash(random);
-    }
-
-    private static long computeHash(@NotNull PcgRandom random) {
-        StateHash hash = new StateHash();
-
-        random.contributeStateHash(hash);
-
-        return hash.getValue();
     }
 }

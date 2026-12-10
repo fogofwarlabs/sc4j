@@ -54,6 +54,7 @@ final class ResourcePackSource implements PackSource {
         }
     }
 
+
     /**
      * Closes the source; the class loader stays open.
      */

@@ -62,7 +62,7 @@ public final class IdentityKeyFileUtils {
     }
 
     /**
-     * Checks whether bytes start like a key file: the magic and the version, as a reader of several file kinds tells them apart.
+     * Checks whether bytes start like a key file: the magic and the version.
      *
      * @param contents the bytes
      * @return {@code true} if the bytes start with the key file magic and version, {@code false} otherwise
@@ -131,6 +131,7 @@ public final class IdentityKeyFileUtils {
         contents[MAGIC.length] = VERSION;
         System.arraycopy(privateBytes, 0, contents, privateOffset, IdentityKeyPair.PRIVATE_LENGTH);
         System.arraycopy(pair.getPublicKey().getBytes(), 0, contents, privateOffset + IdentityKeyPair.PRIVATE_LENGTH, IdentityKey.LENGTH);
+
         Arrays.fill(privateBytes, (byte) 0);
 
         return contents;

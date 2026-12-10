@@ -6,15 +6,13 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
- * Tests a sound playing on sound channels of a silent device: the time it still plays counts down on the device clock to {@code 0} at its end and
- * is {@code 0} once it is stopped or replaced.
+ * Checks that the remaining time of a playing sound counts down on the device clock and is {@code 0} once it ends, is stopped or is replaced.
  */
 final class PlayingSoundTest {
     private static final int SAMPLE_RATE = 1000;
     private static final int FRAMES = 1000;
     private static final long SECOND = 1_000_000_000L;
     private static final long HEARD_NANOS = 300_000_000L;
-    private static final int CHANNELS = 2;
 
     private static @NotNull PlayingSound play(@NotNull SoundChannels channels, @NotNull AudioBuffer buffer) {
         PlayingSound sound = channels.play(SoundCue.of(0), buffer, false, 1.0f, 0.0f);

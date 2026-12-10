@@ -7,10 +7,9 @@ import org.jetbrains.annotations.Nullable;
 import java.util.Objects;
 
 /**
- * Holds the key of a binding with the modifiers it needs: either a physical {@link Key} ({@link #of}), which a key event of that key matches
- * on every layout, or a character ({@link #ofCharacter}), which a key event matches whose key types that character on the keyboard layout
- * ({@link InputEvent#getKeyCharacter}), for a game whose bindings name the typed character. Letters of a character hotkey match in either case.
- * The modifier mask's bits are those of {@link KeyModifier}; a mod's key stroke setting maps onto a hotkey bit for bit.
+ * Holds the key of a binding with the modifiers it needs: a physical {@link Key} ({@link #of}), matched on every layout, or a character
+ * ({@link #ofCharacter}), matched by a key that types it on the keyboard layout ({@link InputEvent#getKeyCharacter}). Letters of a character
+ * hotkey match in either case. The modifier mask's bits are those of {@link KeyModifier}.
  */
 public final class Hotkey {
     /**
@@ -111,9 +110,9 @@ public final class Hotkey {
     }
 
     /**
-     * Finds the physical key of the hotkey on a US layout, for example to press it in a script or to name it.
+     * Finds the physical key of the hotkey on a US layout.
      *
-     * @return the physical key, or the key that types the character on a US layout ({@link Key#findOfCharacter}); {@code null} if no key types it
+     * @return the physical key, or the key that types the character on a US layout ({@link Key#findOfCharacter}), or {@code null} if no key types it
      */
     public @Nullable Key findDefaultKey() {
         return this.isCharacter() ? Key.findOfCharacter(this.character) : this.key;
@@ -131,7 +130,7 @@ public final class Hotkey {
     }
 
     /**
-     * Returns whether a key press or repeat is the key of the hotkey, its modifiers aside: the same physical key, or a key that types the
+     * Checks whether a key press or repeat is the key of the hotkey, its modifiers aside: the same physical key, or a key that types the
      * character on the keyboard layout (a letter in either case).
      *
      * @param event the event

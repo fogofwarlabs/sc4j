@@ -7,16 +7,10 @@ import org.fogofwarlabs.sc4j.engine.math.MutablePoint;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Finds paths for units over the terrain and holds each unit's current path. The movement system brings a unit's path up to date and walks its
- * waypoints; orders and computer players ask whether a point is reachable. The search data (regions, contours, the path pool) stays inside the
- * implementation.
+ * Finds paths for units over the terrain and holds each unit's current path. Positions are world units.
  * <p>
- * Positions are world units.
- * <p>
- * Determinism contract: a path update depends only on the game state and the unit; it draws no random value and takes path storage from the
- * implementation's pool without allocating. The queries change nothing and allocate nothing.
- * <p>
- * A game without path finding system gets {@link StraightLinePathfinding}, under which every unit goes straight to its destination.
+ * A path update depends only on the game state and the unit, draws no random value and allocates nothing. The queries change nothing and
+ * allocate nothing. The default is {@link StraightLinePathfinding}.
  */
 public interface PathfindingSystem extends GameSystem {
     /**
@@ -25,9 +19,8 @@ public interface PathfindingSystem extends GameSystem {
     @NotNull SystemKey<PathfindingSystem> KEY = SystemKey.of("pathfinding", PathfindingSystem.class);
 
     /**
-     * Brings the path of a unit to a destination up to date: a unit that has not reached its current waypoint keeps it,
-     * a unit at its waypoint advances to the next one, and a unit without a usable path gets a new one. The current
-     * waypoint afterwards is read with {@link #getWaypoint}.
+     * Updates the path of a unit to a destination: the unit keeps its current waypoint until it reaches it, then advances to the next one; a
+     * unit without a usable path gets a new one. {@link #getWaypoint} reads the current waypoint.
      *
      * @param unit    the unit
      * @param targetX the x coordinate of the destination
@@ -56,7 +49,7 @@ public interface PathfindingSystem extends GameSystem {
     boolean getWaypoint(@NotNull Unit unit, @NotNull MutablePoint waypoint);
 
     /**
-     * Releases the path of a unit, for example when it stops or dies.
+     * Releases the path of a unit.
      *
      * @param unit the unit
      */

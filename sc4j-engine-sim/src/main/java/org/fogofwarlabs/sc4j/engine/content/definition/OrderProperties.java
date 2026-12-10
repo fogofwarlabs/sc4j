@@ -11,8 +11,7 @@ import java.util.List;
 
 /**
  * Declares the engine properties of the order types ({@link OrderType#KIND}), which every content registers in the order of
- * {@link #getProperties()}. A data file names each property by its name; a mod adds its own properties to the kind through the content registry.
- * The order validator of the order system reads them when a player or a computer player gives an order.
+ * {@link #getProperties()}.
  */
 public final class OrderProperties {
     /**

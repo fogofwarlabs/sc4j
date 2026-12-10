@@ -9,7 +9,7 @@ import java.util.List;
 
 /**
  * Declares the engine properties of the movement layers ({@link MovementLayer#KIND}), which every content registers in the order of
- * {@link #getProperties()}. The movement, pathfinding and collision systems read them for the layer of each unit type.
+ * {@link #getProperties()}.
  */
 public final class MovementLayerProperties {
     /**
@@ -18,8 +18,8 @@ public final class MovementLayerProperties {
      */
     public static final @NotNull BooleanProperty PATHING = new BooleanProperty("pathing", true);
     /**
-     * Whether units on the layer collide: they push and block the other units of the layer, and the structures of the layer block them;
-     * {@code true} by default. Units on different layers never collide.
+     * Whether units on the layer collide with the units and structures of the layer; {@code true} by default. Units on different layers
+     * never collide.
      */
     public static final @NotNull BooleanProperty COLLISION = new BooleanProperty("collision", true);
 

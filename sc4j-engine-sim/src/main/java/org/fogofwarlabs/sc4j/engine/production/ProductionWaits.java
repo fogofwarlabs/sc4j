@@ -9,9 +9,9 @@ import org.jetbrains.annotations.Nullable;
 import java.util.Arrays;
 
 /**
- * Holds the producers whose front entry started to wait in the latest tick that had one, each with the verdict it waits on, such as the
- * capacity its owner lacks: output of the tick for the presentation, neither hashed nor snapshotted. A {@link ProductionWaitListener} takes them
- * after every tick through the tick effect journal; the first wait of a later tick drops the waits no listener took.
+ * Holds the producers whose front entry started to wait in the latest tick that had one, each with the verdict it waits on. The waits are tick
+ * output for the presentation, neither hashed nor snapshotted. A {@link ProductionWaitListener} takes them after every tick; the first wait of
+ * a later tick drops the waits not taken.
  * <p>
  * Recording allocates nothing once the arrays hold the largest number of waits of a tick so far.
  */

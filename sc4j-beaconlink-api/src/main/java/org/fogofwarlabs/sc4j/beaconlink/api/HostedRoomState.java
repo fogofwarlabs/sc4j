@@ -19,7 +19,7 @@ public enum HostedRoomState {
      */
     FAILED,
     /**
-     * The room was withdrawn; the nodes keep the withdrawal until it expires.
+     * The room is withdrawn; the nodes keep the withdrawal until it expires.
      */
     WITHDRAWN
 }

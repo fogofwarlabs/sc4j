@@ -17,8 +17,8 @@ import java.util.List;
  * has no value, and an optional on/off switch setting that silences the volume while it is off. A mixer bus ({@link SceneClient#bindVolume}) or a
  * {@link MusicPlayer} ({@link MusicPlayer#setVolumeSource}) follows it.
  * <p>
- * The volume hears its value set only while it has listeners: the first listener starts the hearing, the last one that leaves ends it, so a volume
- * nothing follows holds no listener of the values. A change of either setting that changes the gain reaches the listeners.
+ * The volume hears its value set only while it has listeners: the first listener starts the hearing, the last one that leaves ends it. A change
+ * of either setting that changes the gain reaches the listeners.
  */
 public final class SettingVolume implements VolumeSource {
     private static final float PERCENT = 100f;
@@ -140,8 +140,7 @@ public final class SettingVolume implements VolumeSource {
     }
 
     /**
-     * @return the key of the volume setting and, for a volume with switch, the key of its switch setting, for example
-     *         {@code "musicVolume (switch music)"}, for diagnostics
+     * @return the volume key and, for a volume with switch, its switch key, for example {@code "musicVolume (switch music)"}, for diagnostics
      */
     @Override
     public @NotNull String toString() {
@@ -150,6 +149,8 @@ public final class SettingVolume implements VolumeSource {
 
     /**
      * Tells the listeners of a change of the volume or the switch setting that changed the gain.
+     *
+     * @param key the key of the changed setting
      */
     private void hearSetting(@NotNull SettingKey<?> key) {
         if (!key.equals(this.volumeKey) && !key.equals(this.enabledKey)) {

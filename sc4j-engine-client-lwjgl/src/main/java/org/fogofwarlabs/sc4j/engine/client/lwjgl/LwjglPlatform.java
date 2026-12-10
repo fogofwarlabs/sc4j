@@ -21,20 +21,17 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Runs a client on the desktop through LWJGL: the {@link ClientPlatform} of a window. Its host is GLFW with OpenGL core profile windows and
- * graphics devices of the platform's context version (3.3 unless the platform is created with a later one), its audio is OpenAL on the default
- * output, and its sounds decode as RIFF WAVE and Ogg Vorbis ({@code stb_vorbis}). The extras are the Windows pointer speed and tick count and
- * the GLFW gamma ramp of a fullscreen window's monitor, where the platform allows them. The video decoder is given, since it is not part of
- * LWJGL.
+ * Runs a client on the desktop through LWJGL: GLFW windows with OpenGL core profile contexts of the platform's version, OpenAL audio on the
+ * default output, and RIFF WAVE and Ogg Vorbis sounds. The extras are the Windows pointer speed and tick count and the GLFW gamma ramp, where
+ * the platform allows them; the video decoder is given.
  */
 public final class LwjglPlatform implements ClientPlatform {
     /**
-     * The OpenGL major version of the windows' contexts unless the platform is created with another: the lowest version the platform's canvas
-     * runs on.
+     * The default and lowest OpenGL major version of the windows' contexts.
      */
     public static final int DEFAULT_CONTEXT_MAJOR_VERSION = 3;
     /**
-     * The OpenGL minor version of the windows' contexts unless the platform is created with another.
+     * The default and lowest OpenGL minor version of the windows' contexts at the lowest major version.
      */
     public static final int DEFAULT_CONTEXT_MINOR_VERSION = 3;
 
@@ -63,7 +60,7 @@ public final class LwjglPlatform implements ClientPlatform {
         }
 
         /**
-         * Finds the operating system's millisecond tick counter, for a client whose timing follows the host's own tick count.
+         * Finds the operating system's millisecond tick counter.
          *
          * @return the Windows tick count, or {@code null} on another operating system or when its system function cannot be bound
          */
@@ -73,7 +70,7 @@ public final class LwjglPlatform implements ClientPlatform {
         }
 
         /**
-         * Finds the gamma control of a window: the window closes it.
+         * Finds the gamma control of a window; the window closes it.
          *
          * @param window the window of this platform
          * @return the GLFW gamma control of the window, one per window, or {@code null} if GLFW sets no gamma ramps for it
@@ -93,8 +90,9 @@ public final class LwjglPlatform implements ClientPlatform {
     private final @NotNull PlatformExtras extras;
 
     /**
-     * Creates a {@link LwjglPlatform} instance whose windows have OpenGL 3.3 core profile contexts; nothing native is loaded until a host or a
-     * device is opened, except the Windows system functions of the extras on Windows.
+     * Creates a {@link LwjglPlatform} instance whose windows have OpenGL 3.3 core profile contexts.
+     * <p>
+     * Only the Windows system functions of the extras load at once; other native code loads when a host or a device is opened.
      *
      * @param videoDecoder the video decoder of the platform, {@link VideoDecoder#NONE} without video
      */
@@ -103,9 +101,9 @@ public final class LwjglPlatform implements ClientPlatform {
     }
 
     /**
-     * Creates a {@link LwjglPlatform} instance whose windows have OpenGL core profile contexts of a version, for a renderer whose shaders need
-     * a later version than 3.3 ({@link org.fogofwarlabs.sc4j.engine.client.render.GraphicsCapabilities#getShaderLanguages}); nothing native is
-     * loaded until a host or a device is opened, except the Windows system functions of the extras on Windows.
+     * Creates a {@link LwjglPlatform} instance whose windows have OpenGL core profile contexts of a version.
+     * <p>
+     * Only the Windows system functions of the extras load at once; other native code loads when a host or a device is opened.
      *
      * @param videoDecoder        the video decoder of the platform, {@link VideoDecoder#NONE} without video
      * @param contextMajorVersion the OpenGL major version of the windows' contexts
@@ -176,8 +174,9 @@ public final class LwjglPlatform implements ClientPlatform {
 
 
     /**
-     * Creates a GLFW host whose windows have OpenGL core profile contexts of the platform's version: installs an error callback that prints the
-     * library's errors to the standard error stream and initializes GLFW.
+     * Creates a {@link ClientHost} instance that initializes the window system for the calling thread.
+     * <p>
+     * The host is GLFW with OpenGL core profile windows of the platform's version; GLFW errors are printed to the standard error stream.
      *
      * @return the created {@link ClientHost} instance, closed by the caller
      * @throws IllegalStateException if GLFW cannot be initialized
@@ -188,7 +187,9 @@ public final class LwjglPlatform implements ClientPlatform {
     }
 
     /**
-     * Opens OpenAL on the system's default output. HRTF is off: voices are mixed in plain stereo.
+     * Opens the audio device of the system's default output.
+     * <p>
+     * The device is OpenAL with HRTF off.
      *
      * @return the opened device, closed by the caller
      * @throws IllegalStateException if the device or its context cannot be opened

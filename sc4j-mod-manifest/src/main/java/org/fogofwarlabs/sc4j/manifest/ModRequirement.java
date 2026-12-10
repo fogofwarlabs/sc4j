@@ -5,10 +5,10 @@ import org.jetbrains.annotations.NotNull;
 
 /**
  * Describes a mod another mod builds on, an entry of the manifest's {@code requires}: the required mod's id and the lowest version of it the
- * mod is built against. The runtime loads the required mod's jar beside the mod and lets the mod use its classes.
+ * mod is built against.
  * <p>
- * An installed version satisfies the requirement when it has the same major version, at major version {@code 0} also the same minor version
- * (every minor version may break its API there), and is not lower than the required version.
+ * An installed version satisfies the requirement when it has the same major version, at major version {@code 0} also the same minor version,
+ * and is not lower than the required version.
  */
 public final class ModRequirement {
     private static final int UNSTABLE_MAJOR = 0;

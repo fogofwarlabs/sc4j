@@ -10,8 +10,8 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Frames or groups other widgets. Its look is the theme's {@link #SKIN}; the plain skin draws the panel's picture when it has one, else the box its
- * style key gives ({@link #getStyleKey}, by default {@link #STYLE}), else the background and frame colours.
+ * Frames or groups other widgets. Its look is the theme's {@link #SKIN}; the plain skin draws the panel's picture if set, else the box of its
+ * style key ({@link #getStyleKey}, by default {@link #STYLE}), else the background and frame colours.
  */
 public class Panel extends Container {
     /**
@@ -67,7 +67,7 @@ public class Panel extends Container {
     }
 
     /**
-     * Sets the style of the box the plain skin draws, for example a HUD panel's own box apart from dialog panels.
+     * Sets the style of the box the plain skin draws.
      *
      * @param styleKey the style
      */

@@ -4,25 +4,18 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Plays the sound of an animation on the client: a {@link SoundEffectListener} plays each sound the tick effect journal plays through it once
- * ({@link #play}), and stops the playback it returned when a rollback removes the sound's tick and enough of the sound is left
- * ({@link SoundEffectListener#getMinimumStoppedRemainderNanos()}).
+ * Plays the sounds of animations on the client. A {@link SoundEffectListener} calls {@link #play} once per sound and stops the returned
+ * playback when a rollback removes the sound's tick ({@link SoundEffectListener#getMinimumStoppedRemainderNanos()}).
  * <p>
- * The player gets each sound as a {@link SoundEffect}: the entity whose animation made it, its sound type, its position and the values the game
- * took when it raised it. A sound without a source has no entity ({@link SoundEffect#getSource} is {@code null}), only the position the game
- * played it at. A client can choose by them: play only the sounds of entities the local player sees, or the sounds without a source at
- * positions it sees, limit the sounds of one entity, or take the voice or the volume the game chose. The journal plays the sound after its tick,
- * possibly after later ticks, when the entity may be freed and its slot taken by another entity: a player that reads the entity's state (its
- * owner, whether the local player sees it) reads the state at the play step, while the position and the values are those of the sound's tick.
- * <p>
- * A player whose sounds cannot be stopped returns no playback, so its sounds play to their end.
+ * A sound may play after later ticks ran: its position and values are those of its tick, while its source entity may have been freed and its
+ * slot reused.
  */
 @FunctionalInterface
 public interface SoundPlayer {
     /**
-     * Plays a sound a tick raised and returns its playback, by which a rollback that removes the sound's tick stops it.
+     * Plays a sound a tick raised.
      *
-     * @param effect the sound with its source entity or none, its sound type, its world position and the values the game took when it raised it
+     * @param effect the sound
      * @return the playback of the sound, or {@code null} if the sound did not start or cannot be stopped
      */
     @Nullable SoundPlayback play(@NotNull SoundEffect effect);

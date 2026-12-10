@@ -16,9 +16,11 @@ import java.util.List;
  */
 final class CommandRegistryTest {
     private static final int ID_COUNT = 4;
+
     private static final int RALLY_ID = 2;
     private static final int RALLY_X = 0x1234;
     private static final int RALLY_Y = 70000;
+
     private static final int LEVEL_ID = 3;
     private static final int MAXIMUM_LEVEL = 9;
 
@@ -70,7 +72,7 @@ final class CommandRegistryTest {
     }
 
     /**
-     * A test command type whose command refuses a value above its limit when it is built, as a codec that relies on its command's own checks.
+     * A test command type whose read throws an unchecked exception for a level above the maximum.
      */
     private static final class LevelType implements CommandType<Integer> {
         @Override

@@ -14,25 +14,11 @@ import java.nio.file.Path;
 import java.util.List;
 
 /**
- * Holds one element of the interface: its bounds relative to its parent {@link Container}, whether it is shown, enabled, hovered, pressed and
- * focused, and draws it in a {@link Theme}. The single base of every widget: dialog controls, HUD panels and a game's own widgets; a widget that
- * shows a text and takes a hotkey, Enter or Escape extends {@link TextWidget}. A widget is built and set up in code; it knows no file model. A
- * dialog file ({@code ui.definition}) is one way to set widgets up, through the same setters.
+ * Holds one element of the interface: its id and name, its bounds relative to its parent {@link Container}, and whether it is shown, enabled,
+ * hovered, pressed and focused.
  * <p>
- * The {@link UiLayer} at the root of the tree routes input to its widgets: a widget says through {@link #isPressable}, {@link #isFocusable},
- * {@link #isSolid} and {@link #contains} what it takes, and acts through {@link #onPressed}, {@link #onDragged}, {@link #onReleased},
- * {@link #onPressCanceled}, {@link #onPointerMoved}, {@link #onFocusLost}, {@link #activate} (a released press, Enter or its hotkey),
- * {@link #handleKey}, {@link #handleCharacter}, {@link #handleWheel}, the composition of the input method ({@link #isTextInput},
- * {@link #handleCompositionChanged}, {@link #handleCompositionCommitted}, {@link #handleCompositionCanceled}) and dropped files
- * ({@link #handleFilesDropped}). Positions a widget receives are relative to its own left and top edges. A widget whose value the user changes
- * reports it ({@link #reportChanged}); the layer's {@link LayerController} hands activations, changes and hovers to the handlers bound to the widget,
- * by the widget itself, its id ({@link #getId}) or its name ({@link #getName}). A widget hears when it joins and leaves a layer ({@link #onAttached},
- * {@link #onDetached}), so a widget that binds handlers of its own binds them again each time it is hosted.
- * <p>
- * A widget draws through {@link #drawWidget}; the engine's widgets draw through the {@link org.fogofwarlabs.sc4j.engine.client.ui.theme.WidgetSkin}
- * their theme gives under their skin key, so a game restyles them without subclassing. The style keys of this class are shared by every
- * widget: the font, the text colours, the fill, frame, focus and selection colours, and the field and selection boxes, which fields draw
- * through {@link FieldSkinUtils}. A widget whose look reads resources that can fail reports the failure as a {@link WidgetDrawException}.
+ * The {@link UiLayer} at the root of the tree routes pointer, key, text and file input to the widget's handlers; positions a widget receives
+ * are relative to its own left and top edges. The style keys of this class are shared by every widget.
  */
 public abstract class Widget {
     /**
@@ -148,7 +134,7 @@ public abstract class Widget {
     }
 
     /**
-     * Sets the widget's id, for content that finds widgets by id ({@link UiLayer#findWidget(int)}, {@link LayerController#bind(int)}).
+     * Sets the widget's id, the key of {@link UiLayer#findWidget(int)} and {@link LayerController#bind(int)}.
      *
      * @param id the id, or {@link #NO_ID}
      */
@@ -164,7 +150,7 @@ public abstract class Widget {
     }
 
     /**
-     * Sets the widget's name, for content that finds widgets by name ({@link UiLayer#findWidget(String)}, {@link LayerController#bind(String)}).
+     * Sets the widget's name, the key of {@link UiLayer#findWidget(String)} and {@link LayerController#bind(String)}.
      *
      * @param name the name, or {@code null} for none
      */
@@ -273,8 +259,7 @@ public abstract class Widget {
     }
 
     /**
-     * Returns whether the widget itself is visible. A widget that shows something only at times, for example the queue of a selected producer,
-     * overrides it to say so; its layout then gives its room to the others.
+     * Returns whether the widget itself is visible, regardless of its parents.
      *
      * @return {@code true} if the widget itself is visible, {@code false} otherwise
      */
@@ -283,8 +268,7 @@ public abstract class Widget {
     }
 
     /**
-     * Sets whether the widget is shown. Hiding the widget that holds its layer's press cancels the press ({@link #onPressCanceled}), so its
-     * release activates nothing.
+     * Sets whether the widget is shown. Hiding the widget that holds its layer's press cancels the press ({@link #onPressCanceled}).
      *
      * @param visible {@code true} to show the widget and its children
      */
@@ -331,8 +315,7 @@ public abstract class Widget {
     }
 
     /**
-     * Returns the key that activates the widget when its letter or digit is typed. A widget without text has none; a {@link TextWidget} keeps
-     * its own.
+     * Returns the key that activates the widget when its letter or digit is typed. The default is {@code null}.
      *
      * @return the hotkey, or {@code null} for none
      */
@@ -341,8 +324,7 @@ public abstract class Widget {
     }
 
     /**
-     * Returns whether Enter activates the widget when no focused widget takes it. A widget without text is never the default widget; a
-     * {@link TextWidget} keeps its own flag.
+     * Returns whether Enter activates the widget when no focused widget takes it. The default is {@code false}.
      *
      * @return {@code true} if Enter activates the widget when no focused widget takes it, {@code false} otherwise
      */
@@ -351,7 +333,7 @@ public abstract class Widget {
     }
 
     /**
-     * Returns whether Escape activates the widget. A widget without text is never the cancel widget; a {@link TextWidget} keeps its own flag.
+     * Returns whether Escape activates the widget. The default is {@code false}.
      *
      * @return {@code true} if Escape activates the widget, {@code false} otherwise
      */
@@ -395,8 +377,8 @@ public abstract class Widget {
     }
 
     /**
-     * Returns whether the widget edits text, so the client lets the input method compose text while the widget has the focus
-     * ({@link #handleCompositionChanged}). The default is {@code false}.
+     * Returns whether the widget edits text. The client enables input method composition while such a widget has the focus. The default is
+     * {@code false}.
      *
      * @return {@code true} if the widget edits text, {@code false} otherwise
      */
@@ -405,8 +387,8 @@ public abstract class Widget {
     }
 
     /**
-     * Returns whether pointer presses of any button on the widget belong to it, so they do not reach what lies under its layer, for example a
-     * HUD panel over the world view. The default is {@code false}: a dialog widget takes only the presses it acts on.
+     * Returns whether the widget takes presses of every pointer button on it; such presses do not reach what lies under its layer. The default
+     * is {@code false}.
      *
      * @return {@code true} if the widget takes every press on it, {@code false} otherwise
      */
@@ -491,8 +473,7 @@ public abstract class Widget {
     }
 
     /**
-     * Called when the press of the widget is released, on the widget or elsewhere; the widget no longer holds the press ({@link #isPressed}).
-     * Only a release on the widget activates it: the layer reports no activation for a release elsewhere.
+     * Called when the press of the widget is released, on the widget or elsewhere. The widget no longer holds the press ({@link #isPressed}).
      *
      * @param x      the x relative to the widget
      * @param y      the y relative to the widget
@@ -504,9 +485,8 @@ public abstract class Widget {
     }
 
     /**
-     * Called when the layer drops the press of the widget without a release ({@link UiLayer#cancelPress}): a new press of the layer, a left
-     * press elsewhere on its stack, the widget hidden or leaving the layer, the layer leaving its stack or closing. The widget no longer holds the
-     * press, and nothing activates. The default does nothing.
+     * Called when the layer drops the press of the widget without a release ({@link UiLayer#cancelPress}). The widget no longer holds the press
+     * and nothing activates. The default does nothing.
      */
     protected void onPressCanceled() {
     }
@@ -528,7 +508,7 @@ public abstract class Widget {
 
     /**
      * Called when this widget has taken the place of another widget of its layer ({@link UiLayer#replaceWidget}), after the shared state moved
-     * over; a subclass takes over its own state from the replaced widget here.
+     * over. The default does nothing.
      *
      * @param replaced the replaced widget, no longer in the layer
      */
@@ -536,10 +516,8 @@ public abstract class Widget {
     }
 
     /**
-     * Called after the widget joined a layer: it was added to a container of the layer with the tree it heads, or it heads or was moved into a
-     * widget that took the place of another ({@link UiLayer#replaceWidget}). Every widget of a tree that joins hears it, a parent before its
-     * children. A widget that binds handlers of its own in the layer's controller ({@link LayerController#bind(Widget)}) binds them here, so
-     * they hold again each time the widget is hosted again. The default does nothing.
+     * Called after the widget joined a layer, by being added with its tree or through {@link UiLayer#replaceWidget}. A parent hears it before
+     * its children. The default does nothing.
      *
      * @param layer the layer the widget joined
      */
@@ -547,9 +525,8 @@ public abstract class Widget {
     }
 
     /**
-     * Called after the widget left a layer: it was removed from a container of the layer with the tree it heads, or another widget took the place
-     * of the widget or of the widget it was a child of ({@link UiLayer#replaceWidget}). Every widget of a tree that leaves hears it, the children
-     * before their parent; the bindings of the widget in the layer's controller have ended before. The default does nothing.
+     * Called after the widget left a layer, by being removed with its tree or through {@link UiLayer#replaceWidget}. Children hear it before
+     * their parent; the widget's bindings in the layer's controller have already ended. The default does nothing.
      *
      * @param layer the layer the widget left
      */
@@ -575,8 +552,8 @@ public abstract class Widget {
     }
 
     /**
-     * Reports that the user changed the widget's value, for example a toggled check box or another selected entry: the layer's
-     * {@link LayerController} hands it to the change handlers bound to the widget. A widget outside a layer reports nothing.
+     * Reports a user change of the widget's value to the change handlers bound to it in the layer's {@link LayerController}. A widget outside a
+     * layer reports nothing.
      */
     protected final void reportChanged() {
         UiLayer layer = this.getLayer();
@@ -626,17 +603,17 @@ public abstract class Widget {
     }
 
     /**
-     * Takes a changed composition of the input method while the widget has the focus: the widget shows it in place of the previous one.
+     * Takes a changed input method composition while the widget has the focus. The client cancels a composition no widget takes.
      *
      * @param composition the composition; an empty text ends it
-     * @return {@code true} if the widget shows or ended the composition, {@code false} to let the layer handle it (the client cancels a composition nothing shows)
+     * @return {@code true} if the widget shows or ended the composition, {@code false} to let the layer handle it
      */
     public boolean handleCompositionChanged(@NotNull TextComposition composition) {
         return false;
     }
 
     /**
-     * Takes composed text that is final while the widget has the focus: the widget takes it as typed text in place of its composition.
+     * Takes final composed text while the widget has the focus, as typed text in place of its composition.
      *
      * @param text the final text, possibly empty
      * @return {@code true} if the widget took the text, {@code false} to let the layer handle it
@@ -646,7 +623,7 @@ public abstract class Widget {
     }
 
     /**
-     * Takes the end of a composition without text while the widget has the focus: the widget forgets the composition it shows.
+     * Takes the end of a composition without text while the widget has the focus.
      *
      * @return {@code true} if the widget used the cancel, {@code false} to let the layer handle it
      */

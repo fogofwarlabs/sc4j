@@ -9,9 +9,9 @@ import java.io.IOException;
 /**
  * Renders a scene's frame with the scene's own render passes ({@link GraphicsDevice#beginPass}) into the window's target
  * ({@link GraphicsDevice#getWindowTarget}), before the canvas drawing of the frame, for example a world renderer or a lit scene renderer
- * ({@link ClientScene#findFrameRenderer}). The passes write the framebuffer the window presents, so nothing is copied; the client draws no
- * background under a scene with a renderer, so the renderer fills or clears the whole frame itself. The scene's {@link ClientScene#draw} and
- * the layers then draw over it on the canvas.
+ * ({@link ClientScene#findFrameRenderer}). The passes write the framebuffer the window presents. The client draws no background under a scene
+ * with a renderer; the renderer fills or clears the whole frame itself. The scene's {@link ClientScene#draw} and the layers then draw over it
+ * on the canvas.
  */
 @FunctionalInterface
 public interface FrameRenderer {

@@ -6,10 +6,10 @@ import org.jetbrains.annotations.NotNull;
 import java.util.Arrays;
 
 /**
- * Holds colour codes as a table: the engine's default {@link TextColorHook}. A code either sets a fixed colour, switches back
- * to the colour before the last code (a restore code) or goes back to the line's colour (a line colour code).
+ * Holds colour codes as a table indexed by code point, the engine's default {@link TextColorHook}.
  * <p>
- * The table is indexed by code point, so lookups do not allocate; codes are meant to be small (control characters).
+ * A code sets a fixed colour, switches back to the colour before the last code (a restore code) or to the line's colour (a line colour code).
+ * Codes are meant to be small code points such as control characters.
  */
 public final class TextColorTable implements TextColorHook {
     /**
@@ -124,13 +124,14 @@ public final class TextColorTable implements TextColorHook {
     }
 
     /**
-     * Finds the pen colour after a colour code: the code's fixed colour, the previous colour for a restore code or the line's
-     * colour for a line colour code.
+     * Finds the pen colour after a colour code.
+     * <p>
+     * Returns the code's fixed colour, the previous colour for a restore code or the line's colour for a line colour code.
      *
      * @param codePoint     the colour code, one {@link #isColorCode} accepts
-     * @param lineColor     the packed {@code 0xRRGGBBAA} colour the line started in, for codes that restore it
+     * @param lineColor     the packed {@code 0xRRGGBBAA} colour the line started in
      * @param currentColor  the packed colour of the pen before the code
-     * @param previousColor the packed colour of the pen before the code that set the current colour (the line's colour before the first code), for codes that switch back
+     * @param previousColor the packed colour of the pen before the last code, the line's colour before the first code
      * @return the packed colour of the following characters
      */
     @Override

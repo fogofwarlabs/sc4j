@@ -7,13 +7,13 @@ import org.jetbrains.annotations.NotNull;
  * Holds the budget of every call from outside of a script machine ({@link ScriptMachine#setBudget}): a step limit and a soft fuel limit, which
  * end the call cleanly ({@link ScriptBudgetException}), and a hard fuel limit, which traps it ({@link ScriptTrapException}).
  * <p>
- * A step is one interrupt poll of QuickJS: a function call or a jump of the code (a loop test, the end of a loop body, a branch), so that a
- * short loop iteration takes two steps, or an element that some built-in functions visit. The steps of a call depend only on the code that it
- * runs, so machines whose heaps took different paths agree on them, unlike on fuel. QuickJS checks the step limit and the soft fuel limit
- * every 10,000 polls, so a call ends at the first check at or after a limit; code without polls, such as one long call of a built-in function,
- * takes no steps and runs on, so a call overshoots its soft fuel limit by up to some tens of millions and the hard fuel limit sits that far
- * above it. Without a soft limit ({@link #UNLIMITED_FUEL}) a finite hard limit is the only fuel bound, as for a call whose clean end the step
- * limit gives.
+ * A step is one interrupt poll of QuickJS: a function call, a jump of the code (a loop test, the end of a loop body, a branch) or an element
+ * that some built-in functions visit; a short loop iteration takes two steps. The steps of a call depend only on the code that it runs, so
+ * machines with different heaps agree on them, unlike on fuel.
+ * <p>
+ * The step limit and the soft fuel limit are checked every 10,000 polls, so a call ends at the first check at or after a limit. Code without
+ * polls, such as one long call of a built-in function, takes no steps; a call can overshoot its soft fuel limit by some tens of millions, and
+ * the hard fuel limit sits that far above it. Without a soft limit ({@link #UNLIMITED_FUEL}) a finite hard limit is the only fuel bound.
  */
 public final class ScriptBudget {
     /**

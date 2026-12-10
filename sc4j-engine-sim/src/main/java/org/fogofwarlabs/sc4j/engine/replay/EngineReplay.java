@@ -13,16 +13,11 @@ import java.io.IOException;
 import java.util.List;
 
 /**
- * Holds one recorded game of the engine replay format ({@link EngineReplayFormat}): the identity of the mod that recorded it, the setup the game
- * was created from, the state snapshot the recording started from when it did not start at the first tick (a game resumed from a saved
- * game), the tick it ended at, every command it ran with its tick and player, and the state hash checkpoints taken on the way. A
- * {@link ReplayRecorder} creates it from a running game, {@link EngineReplayFormat#read} from a file. A player creates a game from
- * {@link #getSetup()}, brings it to the start ({@link #restoreStart}) and runs it with the replay's inputs ({@link #createInputs}), for
- * example in the {@link org.fogofwarlabs.sc4j.engine.session.ReplayPlayer} the replay creates ({@link #createPlayer}), which plays any number
- * of games of the one setup.
+ * Holds one recorded game of the engine replay format ({@link EngineReplayFormat}): the recording mod's identity, the setup, the optional
+ * start snapshot, the end tick, every command with its tick and player, and the state hash checkpoints. A {@link ReplayRecorder} creates it
+ * from a running game, {@link EngineReplayFormat#read} from a file.
  * <p>
- * A replay is immutable. It names players by their slot index, which {@link Game#getPlayer} decodes, so it is not bound to the game that
- * recorded it.
+ * A replay is immutable. It names players by their slot index ({@link Game#getPlayer}).
  */
 public final class EngineReplay implements GamePlayback {
     private final @NotNull SessionIdentity identity;
@@ -64,7 +59,7 @@ public final class EngineReplay implements GamePlayback {
     }
 
     /**
-     * @return the setup of the recorded game, which a file list or a viewer shows: its map and players
+     * @return the setup of the recorded game
      */
     @Override
     public @NotNull GameSetup getSetup() {
@@ -88,7 +83,7 @@ public final class EngineReplay implements GamePlayback {
     }
 
     /**
-     * @return the tick the recording ended at, the first tick it did not record, paused ticks included
+     * @return the first tick the recording did not record, paused ticks included
      */
     @Override
     public int getEndTick() {
@@ -125,11 +120,9 @@ public final class EngineReplay implements GamePlayback {
 
 
     /**
-     * Brings a game created from {@link #createSetup()}, before its first tick, to the replay's start, such as the state a recording of a resumed
-     * game started from.
+     * Brings a game created from {@link #createSetup()}, before its first tick, to the replay's start, such as the state of a resumed game.
      * <p>
-     * Restores the shared state of the start snapshot into the game if the replay has one ({@link StateSnapshot#restoreShared}), the game
-     * keeping its own local state; a replay from the first tick leaves the game as it is.
+     * Restores the shared state of the start snapshot, if any ({@link StateSnapshot#restoreShared}); the game keeps its own local state.
      *
      * @param game the game
      * @throws IllegalStateException if the game ran a tick already
@@ -151,8 +144,7 @@ public final class EngineReplay implements GamePlayback {
     }
 
     /**
-     * Creates the tick inputs that play the replay back in the simulation of a game brought to the replay's start, counting the state hash
-     * checkpoints the replayed game does not reach.
+     * Creates the tick inputs that play the replay back on a game at the replay's start, counting mismatched state hash checkpoints.
      *
      * @return the created inputs
      */
@@ -162,9 +154,9 @@ public final class EngineReplay implements GamePlayback {
     }
 
     /**
-     * Creates the tick inputs that play the replay back in the simulation of a game brought to the replay's start ({@link #restoreStart}).
+     * Creates the tick inputs that play the replay back on a game at the replay's start ({@link #restoreStart}).
      *
-     * @param listener the receiver of the checkpoints the replayed game does not reach, or {@code null} to only count them
+     * @param listener the receiver of the checkpoint mismatches, or {@code null} to only count them
      * @return the created {@link ReplayInputs} instance
      */
     public @NotNull ReplayInputs createInputs(@Nullable CheckpointMismatchListener listener) {

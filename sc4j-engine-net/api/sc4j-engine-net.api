@@ -24,11 +24,13 @@ public final class org.fogofwarlabs.sc4j.engine.net.game.NetworkGame<A> implemen
   public void close();
   public void finish();
   public void leave();
+  public void leave(org.fogofwarlabs.sc4j.engine.lockstep.DepartureReason);
   public void poll() throws java.io.IOException;
 }
 
 public interface org.fogofwarlabs.sc4j.engine.net.game.NetworkGameFactory<A> {
   public default int getSnapshotInterval();
+  public default org.fogofwarlabs.sc4j.engine.game.Game createGame(org.fogofwarlabs.sc4j.engine.net.lobby.NetworkGameStart<A>, org.fogofwarlabs.sc4j.engine.game.GameSource);
   public default org.fogofwarlabs.sc4j.engine.lockstep.DesyncListener getDesyncListener();
   public default org.fogofwarlabs.sc4j.engine.lockstep.PeerDepartureListener getDepartureListener();
   public default org.fogofwarlabs.sc4j.engine.lockstep.WaitPolicy getWaitPolicy();
@@ -86,11 +88,34 @@ public final class org.fogofwarlabs.sc4j.engine.net.game.StartBarrier {
   public void report(java.lang.String);
 }
 
+public final class org.fogofwarlabs.sc4j.engine.net.lobby.FileMapReceiver implements org.fogofwarlabs.sc4j.engine.net.lobby.MapReceiver {
+  public java.nio.file.Path getFile();
+  public long getLength() throws java.io.IOException;
+  public long getMaximumLength();
+  public static org.fogofwarlabs.sc4j.engine.net.lobby.FileMapReceiver open(java.nio.file.Path, long, org.fogofwarlabs.sc4j.engine.net.lobby.FileMapReceiver$Keeper) throws java.io.IOException;
+  public void close() throws java.io.IOException;
+  public void keep() throws java.io.IOException;
+  public void read(long, java.nio.ByteBuffer) throws java.io.IOException;
+  public void truncate() throws java.io.IOException;
+  public void write(java.nio.ByteBuffer) throws java.io.IOException;
+}
+
+public interface org.fogofwarlabs.sc4j.engine.net.lobby.FileMapReceiver$Keeper {
+  public abstract void keep(java.nio.file.Path) throws java.io.IOException;
+}
+
 public final class org.fogofwarlabs.sc4j.engine.net.lobby.FolderLobbyMaps implements org.fogofwarlabs.sc4j.engine.net.lobby.LobbyMaps {
   public boolean hasMap(org.fogofwarlabs.sc4j.engine.game.MapReference);
   public byte[] readMap(org.fogofwarlabs.sc4j.engine.game.MapReference) throws java.io.IOException;
+  public java.nio.file.Path findFile(org.fogofwarlabs.sc4j.engine.game.MapReference);
+  public long getMaximumMapLength();
+  public org.fogofwarlabs.sc4j.engine.net.lobby.FileMapReceiver createReceiver(org.fogofwarlabs.sc4j.engine.game.MapReference) throws java.io.IOException;
   public org.fogofwarlabs.sc4j.engine.net.lobby.FolderLobbyMaps(org.fogofwarlabs.sc4j.engine.map.storage.MapFolders, java.lang.String);
-  public void addMap(org.fogofwarlabs.sc4j.engine.game.MapReference, byte[]) throws java.io.IOException;
+  public org.fogofwarlabs.sc4j.engine.net.lobby.FolderLobbyMaps(org.fogofwarlabs.sc4j.engine.map.storage.MapFolders, java.lang.String, long, org.fogofwarlabs.sc4j.engine.net.lobby.MapFileCheck);
+  public org.fogofwarlabs.sc4j.engine.net.lobby.MapReceiver createReceiver(org.fogofwarlabs.sc4j.engine.game.MapReference) throws java.io.IOException;
+  public org.fogofwarlabs.sc4j.net.transfer.FileTransferSource openMap(org.fogofwarlabs.sc4j.engine.game.MapReference) throws java.io.IOException;
+  public org.fogofwarlabs.sc4j.net.transfer.TransferSource openMap(org.fogofwarlabs.sc4j.engine.game.MapReference) throws java.io.IOException;
+  public static final long DEFAULT_MAXIMUM_MAP_LENGTH = 268435456l;
 }
 
 public interface org.fogofwarlabs.sc4j.engine.net.lobby.GameLobby<A> extends org.fogofwarlabs.sc4j.engine.net.lobby.GameStartSource<A> {
@@ -168,6 +193,8 @@ public final class org.fogofwarlabs.sc4j.engine.net.lobby.LobbyGuest<A> implemen
   public org.fogofwarlabs.sc4j.engine.net.lobby.RoomState getRoom();
   public org.fogofwarlabs.sc4j.net.GameNetwork<A> getNetwork();
   public org.fogofwarlabs.sc4j.net.discovery.JoinRefusal getRefusal();
+  public static final long MEMBER_RETRY_MILLIS = 2000l;
+  public static final long MEMBER_TIMEOUT_MILLIS = 10000l;
   public void close();
   public void poll() throws java.io.IOException;
   public void sendChat(java.lang.String) throws java.io.IOException;
@@ -210,8 +237,8 @@ public final class org.fogofwarlabs.sc4j.engine.net.lobby.LobbyMapState extends 
 
 public interface org.fogofwarlabs.sc4j.engine.net.lobby.LobbyMaps {
   public abstract boolean hasMap(org.fogofwarlabs.sc4j.engine.game.MapReference);
-  public abstract byte[] readMap(org.fogofwarlabs.sc4j.engine.game.MapReference) throws java.io.IOException;
-  public abstract void addMap(org.fogofwarlabs.sc4j.engine.game.MapReference, byte[]) throws java.io.IOException;
+  public abstract org.fogofwarlabs.sc4j.engine.net.lobby.MapReceiver createReceiver(org.fogofwarlabs.sc4j.engine.game.MapReference) throws java.io.IOException;
+  public abstract org.fogofwarlabs.sc4j.net.transfer.TransferSource openMap(org.fogofwarlabs.sc4j.engine.game.MapReference) throws java.io.IOException;
 }
 
 public final class org.fogofwarlabs.sc4j.engine.net.lobby.LobbyState extends java.lang.Enum<org.fogofwarlabs.sc4j.engine.net.lobby.LobbyState> {
@@ -233,11 +260,33 @@ public final class org.fogofwarlabs.sc4j.engine.net.lobby.MapExchange<A> impleme
   public org.fogofwarlabs.sc4j.net.transfer.TransferDownload<A> getDownload();
   public org.fogofwarlabs.sc4j.net.transfer.TransferService<A> getTransfers();
   public static <A> org.fogofwarlabs.sc4j.engine.net.lobby.MapExchange<A> open(org.fogofwarlabs.sc4j.net.GameNetwork<A>, org.fogofwarlabs.sc4j.net.NetworkClock, org.fogofwarlabs.sc4j.engine.net.lobby.LobbyMaps);
-  public static final int MAXIMUM_MAP_LENGTH = 268435456;
   public static org.fogofwarlabs.sc4j.net.transfer.TransferKey createKey(org.fogofwarlabs.sc4j.engine.game.MapReference);
   public void close();
   public void offer(org.fogofwarlabs.sc4j.engine.game.MapReference) throws java.io.IOException;
   public void poll() throws java.io.IOException;
+}
+
+public interface org.fogofwarlabs.sc4j.engine.net.lobby.MapFileCheck {
+  public abstract void check(org.fogofwarlabs.sc4j.engine.game.MapReference, java.nio.file.Path) throws java.io.IOException;
+  public static final org.fogofwarlabs.sc4j.engine.net.lobby.MapFileCheck NONE;
+}
+
+public interface org.fogofwarlabs.sc4j.engine.net.lobby.MapReceiver extends org.fogofwarlabs.sc4j.net.transfer.TransferSink {
+  public abstract void keep() throws java.io.IOException;
+}
+
+public final class org.fogofwarlabs.sc4j.engine.net.lobby.MemoryMapReceiver implements org.fogofwarlabs.sc4j.engine.net.lobby.MapReceiver {
+  public long getLength();
+  public long getMaximumLength();
+  public org.fogofwarlabs.sc4j.engine.net.lobby.MemoryMapReceiver(int, org.fogofwarlabs.sc4j.engine.net.lobby.MemoryMapReceiver$Keeper);
+  public void keep() throws java.io.IOException;
+  public void read(long, java.nio.ByteBuffer) throws java.io.IOException;
+  public void truncate();
+  public void write(java.nio.ByteBuffer) throws java.io.IOException;
+}
+
+public interface org.fogofwarlabs.sc4j.engine.net.lobby.MemoryMapReceiver$Keeper {
+  public abstract void keep(byte[]) throws java.io.IOException;
 }
 
 public final class org.fogofwarlabs.sc4j.engine.net.lobby.MeshCheck<A> {
@@ -389,6 +438,7 @@ public interface org.fogofwarlabs.sc4j.engine.net.lobby.RoomRules {
   public abstract boolean isReadyToStart(org.fogofwarlabs.sc4j.engine.net.lobby.RoomState);
   public abstract byte[] describe(org.fogofwarlabs.sc4j.engine.net.lobby.RoomState);
   public abstract org.fogofwarlabs.sc4j.engine.game.GameSetup createSetup(org.fogofwarlabs.sc4j.engine.net.lobby.RoomState, long);
+  public default java.lang.String describeMap(org.fogofwarlabs.sc4j.engine.net.lobby.RoomState);
   public default org.fogofwarlabs.sc4j.engine.net.lobby.RoomChange resolve(org.fogofwarlabs.sc4j.engine.net.lobby.RoomState, org.fogofwarlabs.sc4j.engine.net.lobby.RoomMember, org.fogofwarlabs.sc4j.engine.net.lobby.RoomChange);
 }
 
@@ -512,14 +562,26 @@ public final class org.fogofwarlabs.sc4j.engine.net.transport.ResendDelivery ext
   public org.fogofwarlabs.sc4j.engine.net.transport.ResendDelivery();
 }
 
+public final class org.fogofwarlabs.sc4j.engine.net.transport.SimulatedLockstepNetwork implements java.io.Closeable {
+  public int getLostCount();
+  public java.util.List<org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer> getPeers();
+  public long getMillis();
+  public org.fogofwarlabs.sc4j.engine.net.transport.DatagramLockstepTransport<java.net.InetSocketAddress> getTransport(org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer);
+  public org.fogofwarlabs.sc4j.engine.net.transport.SimulatedLockstepNetwork(java.util.List<org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer>, org.fogofwarlabs.sc4j.engine.session.SessionKind, org.fogofwarlabs.sc4j.engine.net.transport.TransportTimeouts, long);
+  public org.fogofwarlabs.sc4j.net.LinkConditions getConditions(org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer, org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer);
+  public org.fogofwarlabs.sc4j.net.NetworkClock getClock();
+  public void advance(long);
+  public void close();
+  public void disconnect(org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer);
+  public void setConditions(org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer, org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer, org.fogofwarlabs.sc4j.net.LinkConditions);
+  public void setConditions(org.fogofwarlabs.sc4j.net.LinkConditions);
+}
+
 public final class org.fogofwarlabs.sc4j.engine.net.transport.TransportTimeouts {
   public java.lang.String toString();
-  public long getDropMillis();
-  public long getOverdueMillis();
   public long getResendMillis();
-  public org.fogofwarlabs.sc4j.engine.net.transport.TransportTimeouts(long, long, long);
-  public static final long DEFAULT_DROP_MILLIS = 60000l;
-  public static final long DEFAULT_OVERDUE_MILLIS = 2000l;
+  public org.fogofwarlabs.sc4j.engine.lockstep.WaitingTimes getWaitingTimes();
+  public org.fogofwarlabs.sc4j.engine.net.transport.TransportTimeouts(long, org.fogofwarlabs.sc4j.engine.lockstep.WaitingTimes);
   public static final long DEFAULT_RESEND_MILLIS = 100l;
   public static final org.fogofwarlabs.sc4j.engine.net.transport.TransportTimeouts DEFAULTS;
 }

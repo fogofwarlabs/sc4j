@@ -11,10 +11,9 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Lets every player pay everything: the {@link EconomySystem} of a game without economy, which the game definition registers when the mod
- * registers none. Every player holds the most of every resource kind ({@link Integer#MAX_VALUE}) and is provided the most of every capacity kind,
- * uses none of it, can afford every cost and has the capacity for every unit; spending takes nothing, and the changes of amounts and capacities
- * are ignored. It keeps no state.
+ * Lets every player pay everything: the {@link EconomySystem} of a game without economy. Every player holds {@link Integer#MAX_VALUE} of every
+ * resource kind, is provided {@link Integer#MAX_VALUE} of every capacity kind and uses none. Changes of amounts and capacities are ignored.
+ * It keeps no state.
  */
 public final class UnlimitedEconomy implements EconomySystem {
     /**
@@ -26,7 +25,7 @@ public final class UnlimitedEconomy implements EconomySystem {
     /**
      * Resolves what this system uses from the game. Called once, after every system exists.
      * <p>
-     * The unlimited economy uses nothing.
+     * Does nothing.
      *
      * @param game the game
      */
@@ -39,7 +38,7 @@ public final class UnlimitedEconomy implements EconomySystem {
      *
      * @param player       the player
      * @param resourceKind the resource kind
-     * @return {@link Integer#MAX_VALUE}: every player holds the most of every resource kind
+     * @return {@link Integer#MAX_VALUE}
      */
     @Override
     public int getAmount(@NotNull Player player, @NotNull ResourceKind resourceKind) {
@@ -49,7 +48,7 @@ public final class UnlimitedEconomy implements EconomySystem {
     /**
      * Sets the amount of a resource kind a player holds.
      * <p>
-     * The unlimited economy ignores it.
+     * Does nothing.
      *
      * @param player       the player
      * @param resourceKind the resource kind
@@ -64,7 +63,7 @@ public final class UnlimitedEconomy implements EconomySystem {
      *
      * @param player the player
      * @param cost   the cost
-     * @return {@code true}: every player can pay every cost
+     * @return {@code true} always
      */
     @Override
     public boolean canAfford(@NotNull Player player, @NotNull ResourceCost cost) {
@@ -74,11 +73,11 @@ public final class UnlimitedEconomy implements EconomySystem {
     /**
      * Takes a cost from a player if the player can pay all of it.
      * <p>
-     * The unlimited economy takes nothing.
+     * Takes nothing.
      *
      * @param player the player
      * @param cost   the cost
-     * @return {@code true}: the cost counts as taken
+     * @return {@code true} always
      */
     @Override
     public boolean spend(@NotNull Player player, @NotNull ResourceCost cost) {
@@ -88,7 +87,7 @@ public final class UnlimitedEconomy implements EconomySystem {
     /**
      * Gives a cost back to a player, for example when production is cancelled.
      * <p>
-     * The unlimited economy ignores it.
+     * Does nothing.
      *
      * @param player the player
      * @param cost   the cost
@@ -103,7 +102,7 @@ public final class UnlimitedEconomy implements EconomySystem {
      * @param player  the player
      * @param kind    the capacity kind
      * @param faction the faction of a kind that counts per faction; ignored for any other kind
-     * @return {@link Integer#MAX_VALUE}: every player has the most of every capacity kind
+     * @return {@link Integer#MAX_VALUE}
      */
     @Override
     public int getCapacityProvided(@NotNull Player player, @NotNull CapacityKind kind, @Nullable Faction faction) {
@@ -116,7 +115,7 @@ public final class UnlimitedEconomy implements EconomySystem {
      * @param player  the player
      * @param kind    the capacity kind
      * @param faction the faction of a kind that counts per faction; ignored for any other kind
-     * @return {@code 0}: no player uses any capacity
+     * @return {@code 0}
      */
     @Override
     public int getCapacityUsed(@NotNull Player player, @NotNull CapacityKind kind, @Nullable Faction faction) {
@@ -127,7 +126,7 @@ public final class UnlimitedEconomy implements EconomySystem {
      * Changes the capacity of every kind a number of units of a type provide to a player ({@code UnitProperties.CAPACITY_PROVIDED}), in the
      * capacity of the type's faction for a kind that counts per faction.
      * <p>
-     * The unlimited economy ignores it.
+     * Does nothing.
      *
      * @param player the player
      * @param type   the unit type
@@ -140,7 +139,7 @@ public final class UnlimitedEconomy implements EconomySystem {
     /**
      * Changes the capacity of a kind the units of a player provide.
      * <p>
-     * The unlimited economy ignores it.
+     * Does nothing.
      *
      * @param player  the player
      * @param kind    the capacity kind
@@ -155,7 +154,7 @@ public final class UnlimitedEconomy implements EconomySystem {
      * Changes the capacity of every kind a number of units of a type use for a player ({@code UnitProperties.CAPACITY_USED}), in the capacity
      * of the type's faction for a kind that counts per faction.
      * <p>
-     * The unlimited economy ignores it.
+     * Does nothing.
      *
      * @param player the player
      * @param type   the unit type
@@ -168,7 +167,7 @@ public final class UnlimitedEconomy implements EconomySystem {
     /**
      * Changes the capacity of a kind the units of a player use.
      * <p>
-     * The unlimited economy ignores it.
+     * Does nothing.
      *
      * @param player  the player
      * @param kind    the capacity kind
@@ -184,7 +183,7 @@ public final class UnlimitedEconomy implements EconomySystem {
      *
      * @param player the player
      * @param type   the unit type
-     * @return {@code true}: every player has the capacity for every unit
+     * @return {@code true} always
      */
     @Override
     public boolean hasCapacityFor(@NotNull Player player, @NotNull UnitType type) {

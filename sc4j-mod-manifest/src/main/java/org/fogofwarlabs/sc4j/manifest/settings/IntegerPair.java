@@ -6,7 +6,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.Objects;
 
 /**
- * Holds two integers, the value of a {@link PairSetting}: for example the width and the height of a size or the x and the y of a position.
+ * Holds two integers, the value of a {@link PairSetting}.
  */
 public final class IntegerPair {
     private final int first;

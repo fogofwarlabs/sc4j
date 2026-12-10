@@ -12,15 +12,11 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Holds one game that this machine runs, as the {@link SessionFactory} creates it, without any presentation: the game's {@link Simulation},
- * the {@link SimulationDriver} that decides when its ticks run (local play, a network session, a replay player), the game's command types (the
- * registry its {@link GameSource} names, so a client reaches the command types of the game it shows), the local player and the
- * {@link CommandSink} the local player's commands go to (a local queue, the mod's own sink or the network session's outgoing turns), or no
- * sink for a replay. A client shows the session on top (view, effects playback, screen); a headless run uses it alone.
+ * Holds one game that this machine runs, without presentation: the game's {@link Simulation}, the {@link SimulationDriver} that decides when
+ * its ticks run, the game's command types ({@link GameSource#getCommands()}), the local player and the {@link CommandSink} of the local
+ * player's commands. The {@link SessionFactory} creates sessions.
  * <p>
- * The caller runs the game with {@link #runTick} at the pace it chooses (a {@link SimulationPacer}, or as fast as it can); a network game runs
- * a tick only once its session lets it. The simulation's {@link org.fogofwarlabs.sc4j.engine.simulation.TickListener}s hear every tick it runs,
- * its effect journal plays each effect once, and its recorder hears each tick once its commands are final.
+ * The caller runs the game with {@link #runTick} at the pace it chooses, for example through a {@link SimulationPacer}.
  */
 public final class GameSession {
     /**
@@ -52,7 +48,7 @@ public final class GameSession {
     private final @Nullable SessionStatus networkStatus;
 
     /**
-     * Creates a {@link GameSession} instance. The {@link SessionFactory} creates sessions.
+     * Creates a {@link GameSession} instance.
      *
      * @param kind          where the session's commands come from
      * @param driver        the driver of the game's simulation
@@ -86,14 +82,14 @@ public final class GameSession {
     }
 
     /**
-     * @return the game; a client reads it through its view and changes it only through commands
+     * @return the game
      */
     public @NotNull Game getGame() {
         return this.driver.getSimulation().getGame();
     }
 
     /**
-     * @return the simulation of the game: its listeners, effect journal and recorder
+     * @return the simulation of the game
      */
     public @NotNull Simulation getSimulation() {
         return this.driver.getSimulation();
@@ -107,7 +103,7 @@ public final class GameSession {
     }
 
     /**
-     * @return the command types of the game by id, the registry its {@link GameSource} names ({@link GameSource#getCommands()})
+     * @return the command types of the game by id
      */
     public @NotNull CommandRegistry<? extends CommandType<?>> getCommands() {
         return this.commands;
@@ -128,7 +124,7 @@ public final class GameSession {
     }
 
     /**
-     * @return the status of the network session of a network game (its participants, waiting state and departures), or {@code null} for a session without one
+     * @return the status of the network session, or {@code null} for a session without one
      */
     public @Nullable SessionStatus getNetworkStatus() {
         return this.networkStatus;
@@ -136,9 +132,9 @@ public final class GameSession {
 
 
     /**
-     * Runs the next tick of the game if its driver lets it run now.
+     * Runs the next tick of the game if its driver lets it run.
      *
-     * @return {@code true} if a new tick ran, {@code false} otherwise (for example while the network session waits)
+     * @return {@code true} if a new tick ran, {@code false} otherwise
      */
     public boolean runTick() {
         return this.driver.runTick();

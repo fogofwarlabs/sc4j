@@ -13,18 +13,15 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Holds the start of a game a replay format records ({@link GameFileFormat#createRecording}): the game, between ticks before its first recorded
- * tick, with its setup (the map, the player slots, the seed and the options, {@link Game#getSetup()}) and its players; the members of its
- * session in their order, each with the name it plays under and the player it plays, none for an observer; the rules of a network session; and
- * the game's own start data by key ({@link StartDataKey}), such as the records of a lobby. A format whose file header needs this data writes it
- * from the start. A game without a session has no members and no rules ({@link #of}).
+ * Holds the start of a recorded game ({@link GameFileFormat#createRecording}): the game before its first recorded tick, the members of its
+ * session in session order, the rules of a network session and the game's own start data by key ({@link StartDataKey}). A game without a
+ * session has no members and no rules ({@link #of}).
  * <p>
- * A start is immutable; {@link #with} returns a copy with one more value, so that a mod adds its own data to a start the engine creates, such as
- * the start of a network game.
+ * A start is immutable; {@link #with} returns a copy with one more value.
  */
 public final class RecordingStart {
     /**
-     * Holds one member of a recorded game's session: the name it plays under and the player it plays, none for an observer.
+     * Holds one member of a recorded game's session: its name and its player, none for an observer.
      */
     public static final class Member {
         private final @NotNull String name;

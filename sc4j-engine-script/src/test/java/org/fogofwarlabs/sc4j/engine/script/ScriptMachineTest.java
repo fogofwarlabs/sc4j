@@ -14,10 +14,8 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Tests the calls of a script machine: values between host and script, errors with their stacks, also of a thrown value that is no object,
- * host functions with their arguments, errors and traps, a host function that calls the machine again, the pending jobs of a nested call,
- * handles of host objects, 10,000 nested calls on every path, a deep recursion, the clock and the random generator of the settings,
- * canonical NaN bits between host and script, and the most host functions.
+ * Tests the calls of a script machine: values between host and script, errors and their stacks, host functions, nested calls and deep
+ * recursions, handles of host objects, the clock and the random generator of the settings, and canonical NaN bits.
  */
 @RequiresWasmtime
 final class ScriptMachineTest {
@@ -29,8 +27,7 @@ final class ScriptMachineTest {
     private static final long NEGATIVE_PAYLOAD_NAN_BITS = 0xFFF8_0000_0000_0001L;
 
     // Recursions through script frames, built-in functions, accessors, proxies, generators, constructors, the C recursion of the parsers and
-    // the C recursion over nested arrays. JSON.stringify is left out: its cycle check takes quadratic time up to the depth of its stack check.
-    // The nested structures need the largest memory limit.
+    // the C recursion over nested arrays. The nested structures need the largest memory limit.
     private static final @NotNull List<@NotNull String> DEEP_RECURSIONS = List.of(
             "function deep(n) { return n === 0 ? 0 : 1 + deep(n - 1); } deep(1e7)",
             "function viaMap(n) { return n === 0 ? 0 : [n].map(function (v) { return 1 + viaMap(v - 1); })[0]; } viaMap(1e7)",
@@ -86,11 +83,24 @@ final class ScriptMachineTest {
      * Writes a marker as its id.
      */
     private static final class MarkerCodec implements ScriptHandleCodec<Marker> {
+        /**
+         * Writes a reference to a host object.
+         *
+         * @param writer the writer of the snapshot
+         * @param object the host object
+         */
         @Override
         public void writeObject(@NotNull StateSnapshotWriter writer, @NotNull Marker object) {
             writer.writeInt(object.id);
         }
 
+        /**
+         * Reads a reference that {@link #writeObject} wrote.
+         *
+         * @param reader the reader of the snapshot
+         * @return the host object of the reading game
+         * @throws IOException if the snapshot ends early or the reference names no object of the reading game
+         */
         @Override
         public @NotNull Marker readObject(@NotNull StateSnapshotReader reader) throws IOException {
             return new Marker(reader.readInt());
@@ -102,6 +112,7 @@ final class ScriptMachineTest {
 
         return runtime.createMachine(new ScriptMachineSettings.Builder(SEED).build());
     }
+
 
     @Test
     void evaluate_returns_host_values() throws IOException, ScriptException {
@@ -336,9 +347,7 @@ final class ScriptMachineTest {
         ScriptRuntime runtime = ScriptTestResources.requireScriptRuntime();
         DeterministicRandom random = PcgRandom.factory().create(RANDOM_SEED);
         DeterministicRandom reference = PcgRandom.factory().create(RANDOM_SEED);
-        ScriptMachineSettings settings = new ScriptMachineSettings.Builder(SEED).setClock(() -> DATE_NOW)
-                                                                                .setRandom(random)
-                                                                                .build();
+        ScriptMachineSettings settings = new ScriptMachineSettings.Builder(SEED).setClock(() -> DATE_NOW).setRandom(random).build();
 
         random.setActive(true);
         reference.setActive(true);

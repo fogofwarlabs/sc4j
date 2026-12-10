@@ -3,10 +3,9 @@ package org.fogofwarlabs.sc4j.engine.lockstep;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Carries the messages of the drop agreement of a {@link TurnBarrier} to the other participants: the drop reports and the relays of a
- * dropped participant's turns. The carrier (a datagram transport, the in-memory network) delivers them to the receiver's barrier
- * ({@link TurnBarrier#takeDropReport}, {@link TurnBarrier#addTurn}); a message may be lost, the barrier sends it again. Participants are named
- * by their index in execution order.
+ * Carries the messages of the drop agreement of a {@link TurnBarrier} to the other participants: drop reports and relayed turns of a dropped
+ * participant. The receiver's barrier takes them ({@link TurnBarrier#takeDropReport}, {@link TurnBarrier#addTurn}). A message may be lost; the
+ * barrier sends it again. Participants are named by their index in execution order.
  */
 public interface DropMessenger {
     /**

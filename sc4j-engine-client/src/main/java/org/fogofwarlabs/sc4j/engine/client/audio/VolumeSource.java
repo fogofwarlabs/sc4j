@@ -3,9 +3,8 @@ package org.fogofwarlabs.sc4j.engine.client.audio;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Gives a volume the user sets, for example a volume setting with an on/off switch, that changes while the client runs, as a gain from
- * {@code 0} to {@code 1}: a mixer bus or a {@link MusicPlayer} ({@link MusicPlayer#setVolumeSource}) follows it. The listeners hear every change
- * of the gain, in the order they were added.
+ * Gives a user-set volume as a gain from {@code 0} to {@code 1} that can change while the client runs. Listeners receive every change in the
+ * order they were added.
  */
 public interface VolumeSource {
     /**
@@ -28,7 +27,7 @@ public interface VolumeSource {
 
 
     /**
-     * Adds a listener of the gain's changes; it hears them after the listeners added before it.
+     * Adds a listener of the gain's changes, called after the listeners added before it.
      *
      * @param listener the listener
      */

@@ -23,15 +23,14 @@ import java.util.function.Function;
 /**
  * Shows the Chat screen of the logged-in account in three columns: on the left the channels the chat is in, at most
  * {@value CommunitySession#MAXIMUM_CHANNELS}, with Join, and the whisper conversations ({@link Conversations}), each with its unread count; in
- * the middle the shown conversation's log and the input; on the right the shown channel's members. The screen only shows the chat, which the
- * session runs while the account is logged in; a channel the chat joins is shown unless a whisper conversation is shown.
+ * the middle the shown conversation's log ({@link ChatLog}) and the input; on the right the shown channel's members. A channel the chat joins
+ * is shown unless a whisper conversation is shown.
  * <p>
  * A channel's input says lines and runs slash commands ({@code /help} lists them); a whisper conversation's input whispers to its player. A
  * right click on a member, or on a name in the log, opens the player's menu with Whisper, Add or Remove friend, Ignore or Unignore, Copy name
- * and Show status, the commands of the account menu. The log ({@link ChatLog}) selects and copies its text across lines and opens its links
- * after asking. The lines and emotes of other players in the channels and the whispers they send are translated into the display language
- * while the launcher translates ({@link ChatTranslations}): a line shows its original text until its translation comes, then the translation
- * with a small mark, and a click switches it between both. Without a connection the screen says why.
+ * and Show status. The lines, emotes and whispers of other players are translated into the display language while the launcher translates
+ * ({@link ChatTranslations}): a translated line shows a small mark, and a click switches it between its translation and its original text.
+ * Without a connection the screen shows the session's state.
  */
 public final class ChatScreen {
     /**
@@ -107,9 +106,8 @@ public final class ChatScreen {
      * @param actions       receives what the screen hands to the window
      */
     public ChatScreen(@NotNull LauncherShell shell, @NotNull LauncherTexts texts, @NotNull Function<@NotNull String, @NotNull String> modNames,
-                      @NotNull String taggedName, @NotNull LauncherSessionView session,
-                      @NotNull Conversations conversations, @NotNull ChatTranslations translations,
-                      @NotNull Actions actions) {
+                      @NotNull String taggedName, @NotNull LauncherSessionView session, @NotNull Conversations conversations,
+                      @NotNull ChatTranslations translations, @NotNull Actions actions) {
         Button join = ButtonUtils.createSmallButton(texts.get("chat.join"), ButtonRole.SECONDARY);
 
         this.shell       = shell;
@@ -440,6 +438,9 @@ public final class ChatScreen {
     /**
      * Creates the log line of a channel entry; the session gives no whisper entries, its whispers show in their conversations. The lines and
      * emotes of other players are translated, an emote without the name it starts with.
+     *
+     * @param entry the channel entry
+     * @return the created line
      */
     private @NotNull ChatLog.Line createLine(@NotNull ChatEntryView entry) {
         FriendCode code = entry.getPlayer();
@@ -478,8 +479,18 @@ public final class ChatScreen {
     }
 
     /**
-     * Creates the log line of another player's text: its translation with the mark once it came and the user did not switch the line back,
-     * else its original text, with the mark of the original text when a translation exists.
+     * Creates the log line of another player's text: its translation with the mark once it arrived and the user did not switch the line back,
+     * else its original text, with the mark of the original text if a translation exists.
+     *
+     * @param view            the entry or whisper the line shows
+     * @param prefix          the sender's name with its separator, empty for a line without a sender
+     * @param code            the player the line names, or {@code null} for none
+     * @param playerName      the name and tag of the player the line names, empty for none
+     * @param text            the original text
+     * @param protectedLength the length of the text's start that is not translated
+     * @param textStyle       the style class of the text
+     * @param caption         the state line under the text, or {@code null} for none
+     * @return the created line
      */
     private @NotNull ChatLog.Line createTranslatedLine(@NotNull Object view, @NotNull String prefix, @Nullable FriendCode code,
                                                        @NotNull String playerName, @NotNull String text, int protectedLength,
@@ -582,6 +593,10 @@ public final class ChatScreen {
     /**
      * Opens a player's menu at the pointer: the player with its state over Whisper, Add or Remove friend, Ignore or Unignore, Copy name and
      * Show status. The account's own entry only copies its name and shows its status.
+     *
+     * @param code       the player's friend code
+     * @param playerName the player's name and tag
+     * @param event      the menu request
      */
     private void openPlayerMenu(@NotNull FriendCode code, @NotNull String playerName, @NotNull ContextMenuEvent event) {
         FriendView shown = this.findPlayer(code);
@@ -633,6 +648,10 @@ public final class ChatScreen {
 
     /**
      * Creates the list item of a channel: its name, its member count and, for a channel the chat is in, its unread lines.
+     *
+     * @param channel the channel
+     * @param joined  whether the chat is in the channel
+     * @return the created item
      */
     private @NotNull ListItem createChannelItem(@NotNull ChannelView channel, boolean joined) {
         int unread = joined ? this.conversations.countUnreadLines(channel.getName()) : 0;
@@ -647,6 +666,9 @@ public final class ChatScreen {
 
     /**
      * Creates the list item of a whisper conversation: the player's item ({@link #createPlayerItem}) with the number of unread whispers.
+     *
+     * @param conversation the conversation
+     * @return the created item
      */
     private @NotNull ListItem createConversationItem(@NotNull Conversation conversation) {
         int unread = this.conversations.countUnread(conversation.getCode());
@@ -660,7 +682,11 @@ public final class ChatScreen {
     }
 
     /**
-     * Creates the list item of a player by the player's latest view ({@link #findPlayer}), offline when the chat sees the player nowhere.
+     * Creates the list item of a player by the player's latest view ({@link #findPlayer}), offline if the chat sees the player nowhere.
+     *
+     * @param code       the player's friend code
+     * @param playerName the player's name and tag
+     * @return the created item
      */
     private @NotNull ListItem createPlayerItem(@NotNull FriendCode code, @NotNull String playerName) {
         FriendView shown = this.findPlayer(code);
@@ -674,6 +700,9 @@ public final class ChatScreen {
 
     /**
      * Finds the latest view of a player: a member of a channel the chat is in, else a friend.
+     *
+     * @param code the player's friend code
+     * @return the player's view, or {@code null} if the chat sees the player nowhere
      */
     private @Nullable FriendView findPlayer(@NotNull FriendCode code) {
         for (ChannelView channel : this.session.getChannels()) {

@@ -2,6 +2,8 @@ package org.fogofwarlabs.sc4j.net.reliable;
 
 import org.fogofwarlabs.sc4j.net.DelayedDatagramLink;
 import org.fogofwarlabs.sc4j.net.InMemoryDatagramNetwork;
+import org.fogofwarlabs.sc4j.net.LinkConditions;
+import org.fogofwarlabs.sc4j.net.test.LossyDatagramEndpoint;
 import org.fogofwarlabs.sc4j.net.test.ManualNetworkClock;
 import org.fogofwarlabs.sc4j.net.udp.DatagramEndpoint;
 import org.jetbrains.annotations.NotNull;
@@ -19,7 +21,8 @@ import java.util.Random;
  * Tests the reliable stream on its port over an in-memory network: framed messages, one of them longer than many datagrams, arrive whole and in
  * order through loss, jitter and reordering; a remote end opens a stream only with its first data segment; closing a stream tells the other
  * end, also when the close is lost; a stream to a silent remote end fails after its timeout, a stream without timeout keeps sending until the
- * remote end answers.
+ * remote end answers; a remote end that opens a stream again after its close was lost replaces its old stream, and the datagrams of an old
+ * stream never reach a new stream to the same remote end.
  */
 final class ReliableStreamTest {
     private static final long LINK_SEED = 0x5eedL;
@@ -35,6 +38,7 @@ final class ReliableStreamTest {
     private static final int MAXIMUM_MESSAGE_LENGTH = 1 << 16;
 
     private static final int UNKNOWN_SEGMENT_TYPE = 9;
+    private static final int FOREIGN_STREAM_ID = 77;
 
     /**
      * Tests a condition of the polled ports.
@@ -68,6 +72,15 @@ final class ReliableStreamTest {
         }
 
         return messages;
+    }
+
+    private static int takeAccepted(@NotNull ReliablePort<InetSocketAddress> port,
+                                    @NotNull List<@NotNull ReliableStream<InetSocketAddress>> accepted) {
+        for (ReliableStream<InetSocketAddress> stream = port.accept(); stream != null; stream = port.accept()) {
+            accepted.add(stream);
+        }
+
+        return accepted.size();
     }
 
 
@@ -131,7 +144,8 @@ final class ReliableStreamTest {
         DatagramEndpoint serverEndpoint = this.network.open();
         ReliablePort<InetSocketAddress> client = new ReliablePort<>(clientEndpoint, this.clock, false);
         ReliablePort<InetSocketAddress> server = new ReliablePort<>(serverEndpoint, this.clock, true);
-        ByteBuffer foreign = ByteBuffer.allocate(ReliableStream.HEADER_LENGTH).put((byte) UNKNOWN_SEGMENT_TYPE).putInt(0).flip();
+        ByteBuffer foreign = ByteBuffer.allocate(ReliableStream.HEADER_LENGTH).put((byte) UNKNOWN_SEGMENT_TYPE).putInt(FOREIGN_STREAM_ID)
+                                       .putInt(ReliableStream.NO_STREAM_ID).putInt(0).flip();
 
         clientEndpoint.send(foreign, serverEndpoint.getLocalAddress());
         server.poll();
@@ -240,9 +254,77 @@ final class ReliableStreamTest {
         pollUntil(this.clock, remote::isClosedByPeer, closingPort, remotePort);
     }
 
+    @Test
+    void poll_should_replace_the_old_stream_of_a_remote_end_that_opens_again_after_its_close_was_lost() throws IOException {
+        DatagramEndpoint serverEndpoint = this.network.open();
+        LossyDatagramEndpoint clientEndpoint = new LossyDatagramEndpoint(this.network.open(), LINK_SEED, 0, 0, 0);
+        ReliablePort<InetSocketAddress> client = new ReliablePort<>(clientEndpoint, this.clock, false);
+        ReliablePort<InetSocketAddress> server = new ReliablePort<>(serverEndpoint, this.clock, true);
+        ReliableStream<InetSocketAddress> old = client.connect(serverEndpoint.getLocalAddress());
+        MessageFraming framing = new MessageFraming(MAXIMUM_MESSAGE_LENGTH);
+        List<ReliableStream<InetSocketAddress>> accepted = new ArrayList<>();
+
+        framing.write(old, new byte[]{1});
+        pollUntil(this.clock, () -> takeAccepted(server, accepted) == 1 && old.isFlushed(), client, server);
+
+        clientEndpoint.setLossRule((bytes, target) -> Byte.toUnsignedInt(bytes[0]) == ReliableStream.CLOSE);
+        old.close();
+        clientEndpoint.setLossRule(null);
+
+        ReliableStream<InetSocketAddress> again = client.connect(serverEndpoint.getLocalAddress());
+
+        framing.write(again, new byte[]{2});
+        pollUntil(this.clock, () -> takeAccepted(server, accepted) == 2 && again.isFlushed(), client, server);
+
+        Assertions.assertTrue(accepted.getFirst().isClosedByPeer(), "the old stream ends");
+        Assertions.assertArrayEquals(new byte[]{2}, new MessageFraming(MAXIMUM_MESSAGE_LENGTH).read(accepted.getLast()));
+    }
+
+    @Test
+    void datagrams_of_an_old_stream_never_reach_a_new_stream_to_the_same_remote_end() throws IOException {
+        DatagramEndpoint clientEndpoint = this.network.open();
+        LossyDatagramEndpoint serverEndpoint = new LossyDatagramEndpoint(this.network.open(), LINK_SEED, 0, 0, 0);
+        ReliablePort<InetSocketAddress> client = new ReliablePort<>(clientEndpoint, this.clock, false);
+        ReliablePort<InetSocketAddress> server = new ReliablePort<>(serverEndpoint, this.clock, true);
+        ReliableStream<InetSocketAddress> old = client.connect(serverEndpoint.getLocalAddress());
+        MessageFraming framing = new MessageFraming(MAXIMUM_MESSAGE_LENGTH);
+        List<ReliableStream<InetSocketAddress>> accepted = new ArrayList<>();
+        List<byte[]> captured = new ArrayList<>();
+
+        framing.write(old, new byte[]{1});
+        pollUntil(this.clock, () -> takeAccepted(server, accepted) == 1 && old.isFlushed(), client, server);
+
+        // The old stream's answer is held back on its way and arrives after the new stream opened.
+        serverEndpoint.setLossRule((bytes, target) -> Byte.toUnsignedInt(bytes[0]) == ReliableStream.DATA && captured.add(bytes));
+        framing.write(accepted.getFirst(), new byte[]{9});
+        server.poll();
+        serverEndpoint.setLossRule(null);
+        old.close();
+        pollUntil(this.clock, () -> accepted.getFirst().isClosedByPeer(), client, server);
+
+        ReliableStream<InetSocketAddress> again = client.connect(serverEndpoint.getLocalAddress());
+
+        framing.write(again, new byte[]{2});
+        pollUntil(this.clock, () -> takeAccepted(server, accepted) == 2 && again.isFlushed(), client, server);
+
+        Assertions.assertEquals(1, captured.size(), "the old stream's answer was held back");
+
+        serverEndpoint.send(ByteBuffer.wrap(captured.getFirst()), clientEndpoint.getLocalAddress());
+
+        for (int round = 0; round < MESSAGE_COUNT; round++) {
+            this.clock.advance(ROUND_MILLIS);
+            client.poll();
+            server.poll();
+        }
+
+        Assertions.assertEquals(0, again.getAvailable(), "the old stream's data does not reach the new stream");
+        Assertions.assertFalse(again.isClosed());
+        Assertions.assertFalse(accepted.getLast().isClosed());
+    }
+
     private @NotNull ReliablePort<InetSocketAddress> openLossyPort(@NotNull DatagramEndpoint endpoint, int seedOffset, boolean accepting) {
         return new ReliablePort<>(new DelayedDatagramLink<>(endpoint, this.clock, LINK_SEED + seedOffset,
-                                                            LATENCY_MILLIS, JITTER_MILLIS, LOSS_PERCENT),
+                                                            new LinkConditions(LATENCY_MILLIS, JITTER_MILLIS, LOSS_PERCENT)),
                                   this.clock, accepting);
     }
 }

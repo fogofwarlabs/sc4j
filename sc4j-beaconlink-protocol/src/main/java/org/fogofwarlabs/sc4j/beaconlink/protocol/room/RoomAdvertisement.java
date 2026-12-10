@@ -21,15 +21,16 @@ import java.util.List;
 /**
  * Advertises a room, signed by its host: a record of the room's mod topic, which peers store and gossip unchanged, checking only its topic,
  * signature and expiry. A newer sequence of the same {@link RoomKey} replaces an older one; a withdrawal is an advertisement with the
- * withdrawn flag, kept until its expiry so that an older advertisement cannot return through gossip. Members of the topic name the
- * advertisement by its {@link RecordId}. The advertisement names the host's home peers, the peers the host is registered at, so that a joiner
- * registered elsewhere registers there too and reaches the host with its signals. A publication carries the host's settled network
- * coordinate when it has one, from which a searcher estimates its round trip time to the host.
+ * withdrawn flag, kept until its expiry; an older advertisement does not replace it. Members of the topic name the advertisement by its
+ * {@link RecordId}. The advertisement names the host's home peers, the peers the host is registered at; a joiner registered elsewhere
+ * registers there too to signal the host. A publication carries the host's settled network coordinate, if any, from which a searcher
+ * estimates its round trip time to the host.
  * <p>
- * On the wire: the flags (one byte, bit 0 withdrawn, the other bits zero), the {@link TopicKey} of the mod topic, the host key, the host's connection
- * number (eight bytes), the room number and the sequence (unsigned 32-bit), the expiry (epoch milliseconds, 64-bit), the {@link AdvertisedRoomBody},
- * the host's home peers ({@link HomePeerListUtils}), the host's optional {@link NetworkCoordinate} (flag and coordinate) and the Ed25519 signature of
- * the host over a domain prefix and every byte before the signature. At most {@value #MAXIMUM_ENCODED_LENGTH} bytes.
+ * On the wire: the flags (one byte, bit 0 withdrawn, the other bits zero), the {@link TopicKey} of the mod topic, the host key, the host's
+ * connection number (eight bytes), the room number and the sequence (unsigned 32-bit), the expiry (epoch milliseconds, 64-bit), the
+ * {@link AdvertisedRoomBody}, the host's home peers ({@link HomePeerListUtils}), the host's optional {@link NetworkCoordinate} (flag and
+ * coordinate) and the Ed25519 signature of the host over a domain prefix and every byte before the signature. At most
+ * {@value #MAXIMUM_ENCODED_LENGTH} bytes.
  */
 public final class RoomAdvertisement extends TopicRecord {
     /**

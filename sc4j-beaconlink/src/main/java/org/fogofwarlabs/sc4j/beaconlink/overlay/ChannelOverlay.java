@@ -21,7 +21,8 @@ import java.util.Map;
  * by participant, shared by port ({@link DatagramPorts}): every channel datagram of the overlay is its port number (one byte) and the port's
  * datagram, and a port's receive takes the channels' datagrams in turn and queues those of other ports at their ports. The session's poll
  * maintains the overlay ({@link #maintain()}): a kept participant whose channel closed gets a new one, at most once per
- * {@value #REOPEN_INTERVAL_MILLIS} ms.
+ * {@value #REOPEN_INTERVAL_MILLIS} ms, and a kept participant whose channel closed before it opened is lost ({@link #isLost}) until a channel
+ * to it opens.
  */
 public final class ChannelOverlay implements LinkOverlay {
     /**
@@ -32,8 +33,26 @@ public final class ChannelOverlay implements LinkOverlay {
     private static final @NotNull Logger LOGGER = Logger.of(ChannelOverlay.class);
 
     /**
-     * The participants' channels as one link by participant: a send goes on the target's open channel, a receive takes the next datagram of
-     * the channels in turn.
+     * Holds the state of a kept participant: when its channel was opened last, whether that channel opened, and whether the participant is
+     * lost.
+     */
+    private static final class KeptParticipant {
+        private long openMillis;
+        private boolean opened;
+
+        private boolean lost;
+
+        private KeptParticipant(long openMillis, boolean opened) {
+            this.openMillis = openMillis;
+            this.opened     = opened;
+
+            this.lost = false;
+        }
+    }
+
+    /**
+     * Joins the participants' channels into one link by participant: a send goes on the target's open channel, a receive takes the next
+     * datagram of the channels in turn.
      */
     private final class ChannelLink implements DatagramLink<LinkParticipant> {
         private int nextChannel;
@@ -105,7 +124,7 @@ public final class ChannelOverlay implements LinkOverlay {
     private final @NotNull Map<@NotNull LinkParticipant, @NotNull ParticipantChannel> channels;
     private @NotNull ParticipantChannel @NotNull [] channelSnapshot;
 
-    private final @NotNull Map<@NotNull LinkParticipant, @NotNull Long> keptOpenMillis;
+    private final @NotNull Map<@NotNull LinkParticipant, @NotNull KeptParticipant> keptParticipants;
 
     private final @NotNull DatagramPorts<LinkParticipant> ports;
 
@@ -124,7 +143,7 @@ public final class ChannelOverlay implements LinkOverlay {
         this.channels        = new LinkedHashMap<>();
         this.channelSnapshot = new ParticipantChannel[0];
 
-        this.keptOpenMillis = new LinkedHashMap<>();
+        this.keptParticipants = new LinkedHashMap<>();
 
         this.ports = new DatagramPorts<>(new ChannelLink());
 
@@ -148,12 +167,29 @@ public final class ChannelOverlay implements LinkOverlay {
     }
 
     /**
+     * Finds the overlay's channel to a participant.
+     *
      * @param participant the participant
      * @return the overlay's channel to the participant, or {@code null} if the participant was not added
      */
     @Override
     public @Nullable ParticipantChannel getChannel(@NotNull LinkParticipant participant) {
         return this.channels.get(participant);
+    }
+
+    /**
+     * Tells whether a kept participant is lost: a channel to it closed before it opened, and no channel to it opened since. A participant
+     * that is not kept is never lost.
+     *
+     * @param participant the participant
+     * @return {@code true} if the participant is kept and lost, {@code false} otherwise
+     */
+    @Override
+    public boolean isLost(@NotNull LinkParticipant participant) {
+        KeptParticipant kept = this.keptParticipants.get(participant);
+        ParticipantChannel channel = this.channels.get(participant);
+
+        return kept != null && kept.lost && (channel == null || channel.getState() != ChannelState.OPEN);
     }
 
 
@@ -189,7 +225,8 @@ public final class ChannelOverlay implements LinkOverlay {
     /**
      * Keeps a participant: adds it ({@link #addParticipant}), and from then on the overlay opens a new channel to it whenever its channel
      * closes, at each {@link BeaconLinkSession#poll()} and at most once per {@value #REOPEN_INTERVAL_MILLIS} ms, until the participant is
-     * released ({@link #releaseParticipant}) or removed. Keeping a participant again does nothing more.
+     * released ({@link #releaseParticipant}) or removed. A kept participant whose channel closed before it opened is lost ({@link #isLost})
+     * until a channel to it opens. Keeping a participant again does nothing more.
      *
      * @param participant the participant
      * @return the channel to the participant
@@ -200,9 +237,15 @@ public final class ChannelOverlay implements LinkOverlay {
     public @NotNull ParticipantChannel keepParticipant(@NotNull LinkParticipant participant) {
         ParticipantChannel existing = this.channels.get(participant);
         ParticipantChannel channel = this.addParticipant(participant);
+        KeptParticipant kept = this.keptParticipants.get(participant);
+        long nowMillis = this.clock.getEpochMillis();
+        boolean opened = channel.getState() == ChannelState.OPEN;
 
-        if (channel != existing || !this.keptOpenMillis.containsKey(participant)) {
-            this.keptOpenMillis.put(participant, this.clock.getEpochMillis());
+        if (kept == null) {
+            this.keptParticipants.put(participant, new KeptParticipant(nowMillis, opened));
+        } else if (channel != existing) {
+            kept.openMillis = nowMillis;
+            kept.opened     = opened;
         }
 
         return channel;
@@ -216,7 +259,7 @@ public final class ChannelOverlay implements LinkOverlay {
      */
     @Override
     public void releaseParticipant(@NotNull LinkParticipant participant) {
-        this.keptOpenMillis.remove(participant);
+        this.keptParticipants.remove(participant);
     }
 
     /**
@@ -226,7 +269,7 @@ public final class ChannelOverlay implements LinkOverlay {
      */
     @Override
     public void removeParticipant(@NotNull LinkParticipant participant) {
-        this.keptOpenMillis.remove(participant);
+        this.keptParticipants.remove(participant);
 
         ParticipantChannel channel = this.channels.remove(participant);
 
@@ -256,28 +299,45 @@ public final class ChannelOverlay implements LinkOverlay {
     }
 
     /**
-     * Maintains the overlay at the session's poll, after the channels' own work: opens a new channel to every kept participant whose channel
-     * closed, once {@value #REOPEN_INTERVAL_MILLIS} ms passed since its channel was opened last. A reopen the session cannot take now (it
-     * holds the most channels it allows) is tried again after the interval.
+     * Maintains the overlay at the session's poll, after the channels' own work: a kept participant whose channel opened is no longer lost,
+     * one whose channel closed before it opened is lost, and every kept participant whose channel closed gets a new channel once
+     * {@value #REOPEN_INTERVAL_MILLIS} ms passed since its channel was opened last. A reopen the session cannot take now (it holds the most
+     * channels it allows) is tried again after the interval.
      */
     public void maintain() {
-        if (this.closed || this.keptOpenMillis.isEmpty()) {
+        if (this.closed || this.keptParticipants.isEmpty()) {
             return;
         }
 
         long nowMillis = this.clock.getEpochMillis();
 
-        for (Map.Entry<LinkParticipant, Long> kept : this.keptOpenMillis.entrySet()) {
-            LinkParticipant participant = kept.getKey();
+        for (Map.Entry<LinkParticipant, KeptParticipant> entry : this.keptParticipants.entrySet()) {
+            LinkParticipant participant = entry.getKey();
+            KeptParticipant kept = entry.getValue();
             ParticipantChannel channel = this.channels.get(participant);
+            ChannelState state = channel == null ? ChannelState.CLOSED : channel.getState();
 
-            if (channel != null && channel.getState() != ChannelState.CLOSED || nowMillis - kept.getValue() < REOPEN_INTERVAL_MILLIS) {
+            if (state == ChannelState.OPEN) {
+                kept.opened = true;
+                kept.lost   = false;
+            }
+
+            if (state != ChannelState.CLOSED) {
+                continue;
+            }
+
+            if (!kept.opened) {
+                kept.lost = true;
+            }
+
+            if (nowMillis - kept.openMillis < REOPEN_INTERVAL_MILLIS) {
                 continue;
             }
 
             ChannelFailure failure = channel == null ? null : channel.getFailure();
 
-            kept.setValue(nowMillis);
+            kept.openMillis = nowMillis;
+            kept.opened     = false;
 
             try {
                 this.channels.put(participant, this.session.openChannel(participant));
@@ -313,7 +373,7 @@ public final class ChannelOverlay implements LinkOverlay {
         }
 
         this.channels.clear();
-        this.keptOpenMillis.clear();
+        this.keptParticipants.clear();
         this.updateSnapshot();
     }
 }

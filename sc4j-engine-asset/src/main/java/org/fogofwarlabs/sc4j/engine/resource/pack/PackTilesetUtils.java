@@ -71,8 +71,8 @@ final class PackTilesetUtils {
         }
 
         if (image.getWidth() % tileWidth != 0 || image.getHeight() % tileHeight != 0) {
-            throw Exceptions.newIOException("{0}: the picture {1} is {2}x{3}, no whole number of {4}x{5} tiles.", definitionPath, path,
-                                            image.getWidth(), image.getHeight(), tileWidth, tileHeight);
+            throw Exceptions.newIOException("{0}: the picture {1} is {2}x{3}, no whole number of {4}x{5} tiles.",
+                                            definitionPath, path, image.getWidth(), image.getHeight(), tileWidth, tileHeight);
         }
 
         int columns = image.getWidth() / tileWidth;
@@ -143,6 +143,7 @@ final class PackTilesetUtils {
 
         throw Exceptions.newIOException("{0}: unknown tile shape {1}; expected square or diamond.", definition.getLocation(SHAPE_FIELD), shape);
     }
+
 
     private PackTilesetUtils() {
     }

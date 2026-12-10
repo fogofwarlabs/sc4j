@@ -6,8 +6,8 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
  * Computes with fixed-point numbers stored in an {@code int}: the low {@code fractionBits} bits hold the fraction.
  * <p>
  * The engine has one fixed-point format, {@link #FRACTION_BITS} fraction bits: exact positions, speeds, accelerations, hit points and damage
- * use it. The operations take the format as an argument, so that a computation with more precision (such as a sine table) uses them too; they
- * do not check the format, because they run on the hot path. Conversions to integers round toward negative infinity (arithmetic shift);
+ * use it. The operations take the format as an argument, so a computation with more precision (such as a sine table) uses them too, and do
+ * not check it. Conversions to integers round toward negative infinity (arithmetic shift);
  * products are computed in {@code long} and then truncated to {@code int} with {@code 32}-bit overflow; quotients round toward zero.
  */
 public final class FixedPointUtils {
@@ -81,6 +81,7 @@ public final class FixedPointUtils {
 
         return (int) (((long) dividend << fractionBits) / divisor);
     }
+
 
     private FixedPointUtils() {
     }

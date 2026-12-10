@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.beaconlink.chat.CommunityText;
 import org.fogofwarlabs.sc4j.demo.net.DemoLobby;
 import org.fogofwarlabs.sc4j.demo.net.DemoNetworkSettings;
+import org.fogofwarlabs.sc4j.engine.client.scene.SceneSwitcher;
 import org.fogofwarlabs.sc4j.engine.client.ui.*;
 import org.fogofwarlabs.sc4j.engine.game.MapReference;
 import org.fogofwarlabs.sc4j.engine.mod.JoinTarget;
@@ -32,6 +33,7 @@ public final class NetworkScene extends DemoMenuScene {
      * The pack id of the network screen's dialog.
      */
     public static final @NotNull String DIALOG = "network";
+
     /**
      * The id of the label that names the player: the account's name with its tag.
      */
@@ -48,6 +50,7 @@ public final class NetworkScene extends DemoMenuScene {
      * The id of the status line.
      */
     public static final int STATUS_ID = 13;
+
     /**
      * The id of the host button.
      */
@@ -64,6 +67,7 @@ public final class NetworkScene extends DemoMenuScene {
      * The id of the back button.
      */
     public static final int BACK_ID = 23;
+
     /**
      * The id of the tab of the games on this computer, on this screen and on the Beacon.Link screen.
      */
@@ -144,6 +148,7 @@ public final class NetworkScene extends DemoMenuScene {
             this.discoveryNetwork = network;
             this.directory        = new LanRoomDirectory(network, NetworkClock.SYSTEM, this.getDemo().getClient().getRun().getIdentity(),
                                                          List.of(this.settings.getHostAddress()));
+
             this.refresh();
         } catch (IOException exception) {
             this.showStatus("The room list is not available: " + exception.getMessage());
@@ -181,6 +186,7 @@ public final class NetworkScene extends DemoMenuScene {
         List<FoundRoom<InetSocketAddress>> rooms = new ArrayList<>(running.getRooms());
 
         rooms.addAll(running.getOtherRooms());
+
         this.search = current.search();
 
         if (!rooms.equals(this.shownRooms)) {
@@ -259,9 +265,8 @@ public final class NetworkScene extends DemoMenuScene {
 
     /**
      * Closes the scene: releases what it holds. A switcher closes a scene it opened when the scene is left or the switcher closes, and the
-     * retained scene ({@link org.fogofwarlabs.sc4j.engine.client.scene.SceneSwitcher#setRetainedScene}) only when the switcher closes,
-     * also if it never opened it. It closes no other scene it never opened, such as a requested scene it never switched to or a scene that
-     * failed to open.
+     * retained scene ({@link SceneSwitcher#setRetainedScene}) only when the switcher closes, also if it never opened it. It closes no other
+     * scene it never opened, such as a requested scene it never switched to or a scene that failed to open.
      * <p>
      * Releases the room directory and its socket.
      */

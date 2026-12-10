@@ -183,7 +183,7 @@ public final class Conversations {
         WhisperView read = this.lastReadWhispers.get(player);
         int unread = 0;
 
-        // A read whisper the session no longer keeps is older than every whisper it keeps.
+        // If the session dropped the read whisper, every kept whisper counts as unread.
         for (int index = read == null ? 0 : whispers.lastIndexOf(read) + 1; index < whispers.size(); index++) {
             WhisperView whisper = whispers.get(index);
 

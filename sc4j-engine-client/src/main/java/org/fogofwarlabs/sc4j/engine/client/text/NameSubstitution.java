@@ -6,14 +6,11 @@ import org.jetbrains.annotations.NotNull;
 import java.util.Locale;
 
 /**
- * Replaces one name in interface text by another, for example a product or service name, keeping the way it is written.
- * <ul>
- * <li>A name written in mixed case (for example {@code Example.net} or {@code Example.Net}) becomes the replacement as given, one written all in
- * upper case becomes the replacement in upper case; the rest of the string, such as a following symbol or particle, is kept.</li>
- * <li>A name written all in lower case is kept (a domain name or identifier), as is a name that is part of a longer word or host name: a
- * letter, digit, dot or slash right before it, or a letter or digit right after it.</li>
- * </ul>
- * The name is matched case-insensitively.
+ * Replaces one name in interface text by another and keeps the way it is written.
+ * <p>
+ * The name is matched case-insensitively. A match in mixed case becomes the replacement as given, one in upper case becomes the replacement
+ * in upper case. A match in lower case is kept, as is a match inside a longer word or host name: with a letter, digit, dot or slash right
+ * before it, or a letter or digit right after it.
  */
 public final class NameSubstitution implements TextSubstitutionHook {
     private static final int BUILDER_CAPACITY_MARGIN = 4;

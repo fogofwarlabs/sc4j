@@ -8,14 +8,12 @@ import org.jetbrains.annotations.Nullable;
 import java.io.IOException;
 
 /**
- * Holds where the playback of a replay starts: the simulation of a game brought to the replay's start, after the game's setup ticks and without
- * inputs, the replay's inputs and the replay's end. A replay's playback creates one for its player
- * ({@link org.fogofwarlabs.sc4j.engine.file.GamePlayback#createStart}), and the player creates another one through its {@link Factory} for every
- * seek back of a game that cannot snapshot ({@link ReplayPlayer#ReplayPlayer(Factory, ReplayPlayer.PauseMode, int)}).
+ * Holds where the playback of a replay starts: the simulation of a game brought to the replay's start without inputs, the replay's inputs and
+ * the replay's end ({@link org.fogofwarlabs.sc4j.engine.file.GamePlayback#createStart}). A {@link ReplayPlayer} of a game that cannot snapshot
+ * creates a new start through its {@link Factory} for every seek back.
  * <p>
- * A start may hold resources of its game outside the simulation, such as an open stream of the replay's inputs or native state the game's
- * systems keep; its close action releases them. The player closes the start it replaces by a restart, and its last start when the player is
- * closed ({@link ReplayPlayer#close()}); the start closes them once.
+ * The close action releases resources the start's game holds outside the simulation, such as an open input stream. The player closes a start
+ * it replaces and its last start ({@link ReplayPlayer#close()}).
  */
 public final class ReplayStart implements AutoCloseable {
     /**
@@ -87,8 +85,7 @@ public final class ReplayStart implements AutoCloseable {
     }
 
     /**
-     * Releases the resources the start's game holds outside the simulation: runs the close action once. The game is not run afterwards; a
-     * second close does nothing.
+     * Runs the close action once. The game is not run afterwards; a second close does nothing.
      */
     @Override
     public void close() {

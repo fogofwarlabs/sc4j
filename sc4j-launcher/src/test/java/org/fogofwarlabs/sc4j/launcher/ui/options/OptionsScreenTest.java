@@ -37,39 +37,38 @@ import java.util.Locale;
 import java.util.function.Consumer;
 
 /**
- * Tests the Settings screen offscreen: two columns of equal width, the launcher panel's fields stacked one per row on the left (the version
- * first, the update source last) and the Beacon.Link panel with the peer list under it on the right, with one header height, the same room
- * right of the header controls as above and below them and on every side of the peer footer; Peers shows and hides the list and keeps the
- * header heights, and Ping asks for the listed peers and marks every row as being pinged until the results come. Under the launcher panel the
- * chat translation panel lists the offered presets with their state, Download shows the licence before anything is downloaded, and the
- * model choice reports the chosen preset. The high-performance GPU switch shows only where the operating system has the graphics preference,
- * under the sound switch, and reports its changes.
+ * Tests the Settings screen offscreen: the two columns and their panels, the peer list and Ping, the translation panel and the
+ * high-performance GPU switch.
  */
 final class OptionsScreenTest {
     private static final @NotNull String VERSION = "1.1.0";
+    private static final @NotNull String NEWER_VERSION = "1.2.0";
     private static final @NotNull String SOURCE = "owner/sc4j";
+
     private static final double SCENE_WIDTH = 1280;
     private static final double SCENE_HEIGHT = 800;
     private static final double MINIMUM_WINDOW_WIDTH = 1100;
     private static final double MINIMUM_WINDOW_HEIGHT = 720;
-    private static final @NotNull String SMALL_PRESET_ID = "small";
-    private static final @NotNull String SMALL_PRESET_FILE = "model.bin";
-    private static final int SMALL_PRESET_SIZE = 16;
-    private static final int PEER_TOGGLES = 4;
-    private static final @NotNull String NEWER_VERSION = "1.2.0";
     private static final double TOLERANCE = 1;
+
     private static final @NotNull String PANEL_TITLE_SELECTOR = ".panel-title";
     private static final @NotNull String FORM_SELECTOR = ".form";
     private static final @NotNull String HEADER_SELECTOR = ".panel-header";
     private static final @NotNull String CHECK_BOX_SELECTOR = ".check-box";
+
+    private static final @NotNull String SMALL_PRESET_ID = "small";
+    private static final @NotNull String SMALL_PRESET_FILE = "model.bin";
+    private static final int SMALL_PRESET_SIZE = 16;
+
+    private static final int PEER_TOGGLES = 4;
     private static final int NODE_PORT = 7455;
     private static final @NotNull List<@NotNull ConfiguredNode> NODES = List.of(ConfiguredNode.of("node.example.org", NODE_PORT, null),
                                                                                 ConfiguredNode.of("192.0.2.10", NODE_PORT, null),
                                                                                 ConfiguredNode.of("seed.example.net", NODE_PORT + 1, null));
 
     /**
-     * Records the pinged peers, holding their results back, the chosen translation presets and devices, the high-performance GPU switch
-     * changes and the opened addresses.
+     * Records the pinged peers without answering them, the chosen translation presets and devices, the high-performance GPU switch changes
+     * and the opened addresses.
      */
     private static final class PingActions implements OptionsScreen.Actions {
         private final @NotNull List<@NotNull ConfiguredNode> pinged;
@@ -89,91 +88,181 @@ final class OptionsScreenTest {
             this.opened                    = new ArrayList<>();
         }
 
+        /**
+         * Called when the user chooses another UI language.
+         *
+         * @param language the chosen language, or {@code null} to follow the operating system
+         */
         @Override
         public void onLanguageChanged(@Nullable UiLanguage language) {
         }
 
+        /**
+         * Called when the user mutes the chat notification sound or turns it on again.
+         *
+         * @param muted whether the chat notification sound is muted
+         */
         @Override
         public void onChatSoundMutedChanged(boolean muted) {
         }
 
+        /**
+         * Called when the user turns the high-performance GPU of games on or off.
+         *
+         * @param highPerformanceGpu whether games run on the high-performance GPU
+         */
         @Override
         public void onHighPerformanceGpuChanged(boolean highPerformanceGpu) {
             this.highPerformanceGpuChanges.add(highPerformanceGpu);
         }
 
+        /**
+         * Called when the user changes the node list; the launcher saves it.
+         *
+         * @param nodes the new node list
+         * @return the reason the list could not be saved, or {@code null} when it was saved
+         */
         @Override
         public @Nullable String onNodesChanged(@NotNull List<@NotNull ConfiguredNode> nodes) {
             return null;
         }
 
+        /**
+         * Called when the user pings the listed nodes; the launcher pings them away from the user interface thread and delivers the results
+         * on it.
+         *
+         * @param nodes   the nodes to ping
+         * @param results receives one result per node, in the order of the nodes, on the user interface thread
+         */
         @Override
         public void onPingNodes(@NotNull List<@NotNull ConfiguredNode> nodes, @NotNull Consumer<@NotNull List<@NotNull NodePingResult>> results) {
             this.pinged.addAll(nodes);
         }
 
+        /**
+         * Called when the user chooses the model the chat is translated with, and when the chosen model is deleted.
+         *
+         * @param presetId the id of the chosen preset, or {@code null} for Off
+         */
         @Override
         public void onTranslationPresetChanged(@Nullable String presetId) {
             this.chosenPresets.add(presetId);
         }
 
+        /**
+         * Called when the user chooses the device the translation model runs on.
+         *
+         * @param device the chosen device
+         */
         @Override
         public void onTranslationDeviceChanged(@NotNull TranslationDevice device) {
             this.chosenDevices.add(device);
         }
 
+        /**
+         * Called when the user opens a web address, such as the licence of a translation preset.
+         *
+         * @param address the {@code http} or {@code https} address
+         */
         @Override
         public void onOpenWebsite(@NotNull String address) {
             this.opened.add(address);
         }
     }
 
+    /**
+     * Describes a preset with one small file and no model.
+     */
     private static final class SmallPreset implements TranslationPreset {
+        /**
+         * @return the id of the preset, also the name of its folder, such as {@code nllb-200-distilled-600m}
+         */
         @Override
         public @NotNull String getId() {
             return SMALL_PRESET_ID;
         }
 
+        /**
+         * @return the name shown to the user
+         */
         @Override
         public @NotNull String getDisplayName() {
             return "Small";
         }
 
+        /**
+         * @return the name of the license of the model files, shown before the download
+         */
         @Override
         public @NotNull String getLicenseName() {
             return "Test";
         }
 
+        /**
+         * @return the address of the license text
+         */
         @Override
         public @NotNull URI getLicenseAddress() {
             return URI.create("https://example.org/license");
         }
 
+        /**
+         * @return the files of the preset; unmodifiable
+         */
         @Override
         public @NotNull List<@NotNull PresetFile> getFiles() {
             return List.of(new PresetFile(SMALL_PRESET_FILE, URI.create("https://example.org/model.bin"), SMALL_PRESET_SIZE, ""));
         }
 
+        /**
+         * @return the languages the preset translates between, one locale per preset language; unmodifiable
+         */
         @Override
         public @NotNull List<@NotNull Locale> getSupportedLanguages() {
             return List.of(Locale.ENGLISH);
         }
 
+        /**
+         * Finds the preset's code of a language.
+         *
+         * @param language the language; its script and country choose between the preset's variants of the language
+         * @return the preset's code, such as {@code kor_Hang}, or {@code null} when the preset does not support the language
+         */
         @Override
         public @Nullable String findCode(@NotNull Locale language) {
             return null;
         }
 
+        /**
+         * Finds the language of one of the preset's codes, such as a code its {@link LanguageIdentifier} gives.
+         *
+         * @param code the preset's code
+         * @return the language, one of {@link #getSupportedLanguages()}, or {@code null} when the code is not one of the preset's
+         */
         @Override
         public @Nullable Locale findLanguage(@NotNull String code) {
             return null;
         }
 
+        /**
+         * Loads the translation model from the installed files.
+         *
+         * @param folder  the folder holding the preset's files
+         * @param options the options of the model, such as its device; the preset applies those its model supports
+         * @return the loaded translation model, which the caller closes
+         * @throws ModelException if a file is missing or cannot be loaded
+         */
         @Override
         public @NotNull TranslationModel createTranslationModel(@NotNull Path folder, @NotNull TranslationModelOptions options) throws ModelException {
             throw new ModelException("The small preset has no model.");
         }
 
+        /**
+         * Loads the language identifier from the installed files.
+         *
+         * @param folder the folder holding the preset's files
+         * @return the loaded language identifier, which the caller closes, or {@code null} when the preset has none
+         */
         @Override
         public @Nullable LanguageIdentifier createLanguageIdentifier(@NotNull Path folder) {
             return null;
@@ -193,10 +282,18 @@ final class OptionsScreenTest {
 
     private static @NotNull UpdateView createUpdateView(@NotNull LauncherTexts texts) {
         return new UpdateView(texts, VERSION, SOURCE, new UpdateView.Actions() {
+            /**
+             * Called when the user checks for a newer version.
+             *
+             * @param source the update source as typed
+             */
             @Override
             public void onCheck(@NotNull String source) {
             }
 
+            /**
+             * Called when the user updates to the newer version.
+             */
             @Override
             public void onUpdate() {
             }
@@ -306,6 +403,7 @@ final class OptionsScreenTest {
             // The Beacon.Link panel on the right, and the peer list under it once shown.
             Assertions.assertEquals(List.of(texts.get("beaconlink.title")), listPanelTitles(right));
             Assertions.assertEquals(2, LauncherFxScenario.assertHeaderInsets(root), "Check now and Peers are checked");
+
             view.showStatus(texts.format("update.available", NEWER_VERSION), Tone.ACCENT, true);
             root.applyCss();
             root.layout();
@@ -402,8 +500,11 @@ final class OptionsScreenTest {
             Assertions.assertNotNull(dialog, "Download asks first");
             Assertions.assertTrue(dialog.lookupAll(".hyperlink").stream()
                                         .anyMatch(link -> link instanceof Hyperlink hyperlink && preset.getLicenseName().equals(hyperlink.getText())));
+
             ((Hyperlink) dialog.lookup(".hyperlink")).fire();
+
             Assertions.assertEquals(List.of(preset.getLicenseAddress().toString()), actions.opened);
+
             LauncherFxScenario.findButton(dialog, texts.get("translation.cancel")).fire();
             root.applyCss();
             root.layout();
@@ -423,7 +524,9 @@ final class OptionsScreenTest {
 
             Assertions.assertEquals(List.of(texts.get("translation.device.automatic"), texts.get("translation.device.cpu")),
                                     device.getItems().stream().map(Object::toString).toList());
+
             device.getSelectionModel().select(1);
+
             Assertions.assertEquals(List.of(TranslationDevice.CPU), actions.chosenDevices);
 
             return null;
@@ -469,6 +572,7 @@ final class OptionsScreenTest {
             ComboBox<?> choice = findModelChoice(screen.getRoot(), texts);
 
             Assertions.assertEquals(2, choice.getItems().size(), "Off and the installed preset are offered");
+
             choice.getSelectionModel().select(1);
             choice.getSelectionModel().select(0);
 

@@ -13,11 +13,12 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Plays a client's music: a list of tracks of a {@link ResourceProvider} in turn on a {@link MusicPlayer} of its own bus under the master bus,
- * the list repeating from its first track after its last; a list of one track loops it. A new list fades in from its first track; asking for
- * the list that plays keeps it playing, so scenes that share a list (the menus) do not restart it. Each track is read and decoded when it
- * starts and released when the next one starts or the music stops. A track that cannot be read or played is logged and skipped; when no track
- * of the list plays, the music stops.
+ * Plays a list of tracks of a {@link ResourceProvider} in turn on a {@link MusicPlayer} with its own bus under the master bus. The list repeats
+ * from its first track after its last; a list of one track loops.
+ * <p>
+ * A new list fades in from its first track; asking for the playing list keeps it playing. Each track is decoded when it starts and released
+ * when the next one starts or the music stops. A track that cannot be read or played is logged and skipped; the music stops when no track of
+ * the list plays.
  * <p>
  * {@link #update} on the interface clock advances the fade-in and starts the next track when one ends.
  */
@@ -75,7 +76,7 @@ public final class MusicPlaylist implements AutoCloseable {
     /**
      * Sets the music volume; {@code 0} silences the music, which keeps its place in the list.
      *
-     * @param volume the music volume, clamped to {@code 0} to {@code 1}
+     * @param volume the music volume, clamped to {@code 0} through {@code 1}
      */
     public void setVolume(float volume) {
         this.player.setVolume(Math.clamp(volume, 0.0f, FULL_VOLUME), volume > 0);
@@ -145,7 +146,9 @@ public final class MusicPlaylist implements AutoCloseable {
     }
 
     /**
-     * Starts a track of the list, or the first one after it that plays; the music stops if none of the list plays.
+     * Starts a track of the list, or the first one after it that plays. Stops the music if no track of the list plays.
+     *
+     * @param firstIndex the index of the first track to try
      */
     private void startTrack(int firstIndex) {
         ResourceProvider provider = this.resources;
@@ -170,7 +173,7 @@ public final class MusicPlaylist implements AutoCloseable {
 
 
     /**
-     * Disposes resources: stops the music and closes its player and channel; the bus and the mixer stay open.
+     * Stops the music and closes its player and channel. The bus and the mixer stay open.
      */
     @Override
     public void close() {

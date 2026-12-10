@@ -25,15 +25,12 @@ import java.util.List;
 
 /**
  * Holds a network game as its lobby started it, the same on every machine: the session id, the room key of a network that does not
- * authenticate its datagrams itself, the session rules, the game setup (with its seed), the room with its members and slots, and every
- * participant's address on the network in execution order (peer number order). It creates this machine's transport (the engine's lockstep
- * transport on the network's game port, with a {@link RedundantDelivery} for a tick-stamped game and a {@link ResendDelivery} otherwise, its
- * datagrams tagged with the room key if there is one) and the network session the rules name ({@link #createNetworkSession}); the mod creates
- * the game from the setup.
+ * authenticate its datagrams itself, the session rules, the game setup with its seed, the room with its members and slots, and every
+ * participant's address on the network in peer number order. It creates this machine's transport ({@link #createTransport}) and the network
+ * session the rules name ({@link #createNetworkSession}); the mod creates the game from the setup.
  * <p>
  * The engine's lobbies ({@link LobbyHost}, {@link LobbyGuest}) create the start; a game's own lobby ({@link GameStartSource}) creates it with
- * the public constructor, with its room described in the engine's room model ({@link RoomState} with its {@link RoomMember}s and
- * {@link RoomSlot}s), from which the start names the participants' players and names.
+ * the public constructor. The room ({@link RoomState}) gives the participants' players and names.
  *
  * @param <A> the type of the network's addresses
  */
@@ -52,7 +49,7 @@ public final class NetworkGameStart<A> {
      * Creates a {@link NetworkGameStart} instance.
      *
      * @param sessionId the session id of the game's transport
-     * @param roomKey   the key that authenticates the game's datagrams ({@link AuthenticatedDatagramLink}), or {@code null} on a network that authenticates them itself
+     * @param roomKey   the key that authenticates the game's datagrams, or {@code null} on a network that authenticates them itself
      * @param rules     the rules of the game's session
      * @param setup     the game setup
      * @param room      the room as it started
@@ -86,7 +83,7 @@ public final class NetworkGameStart<A> {
     }
 
     /**
-     * @return {@code true} if the game's datagrams carry a tag of the room key ({@link AuthenticatedDatagramLink}), {@code false} on a network that authenticates them itself
+     * @return {@code true} if the game's datagrams carry a tag of the room key, {@code false} otherwise
      */
     public boolean isAuthenticatedByRoomKey() {
         return this.roomKey != null;
@@ -251,7 +248,7 @@ public final class NetworkGameStart<A> {
      * Creates this machine's turn-based session of the game over this machine's simulation, bound to the game ({@link #createRoster}).
      *
      * @param simulation        the simulation of this machine's game, created from the setup without inputs ({@link Simulation#Simulation(Game)})
-     * @param wrapper           the wrapper of the session's inputs into the inputs the simulation runs, {@link SessionInputsWrapper#NONE} to run them as they are
+     * @param wrapper           the wrapper of the session's inputs for the simulation, {@link SessionInputsWrapper#NONE} to run them as they are
      * @param transport         this machine's transport ({@link #createTransport})
      * @param commands          the command types of the game by id
      * @param desyncListener    the receiver of detected desyncs, or {@code null} to only count them
@@ -278,7 +275,7 @@ public final class NetworkGameStart<A> {
      * ({@link #createRoster}).
      *
      * @param simulation        the simulation of this machine's game, created from the setup without inputs ({@link Simulation#Simulation(Game)})
-     * @param wrapper           the wrapper of the session's inputs into the inputs the simulation runs, {@link SessionInputsWrapper#NONE} to run them as they are
+     * @param wrapper           the wrapper of the session's inputs for the simulation, {@link SessionInputsWrapper#NONE} to run them as they are
      * @param transport         this machine's transport ({@link #createTransport}), with a {@link RedundantDelivery}
      * @param commands          the command types of the game by id
      * @param policy            the choice of the local delay and mode
@@ -312,7 +309,7 @@ public final class NetworkGameStart<A> {
      * with the given policy, prediction and snapshot interval, or a turn-based {@link LockstepSession}, which takes none of them.
      *
      * @param simulation        the simulation of this machine's game, created from the setup without inputs ({@link Simulation#Simulation(Game)})
-     * @param wrapper           the wrapper of the session's inputs into the inputs the simulation runs, {@link SessionInputsWrapper#NONE} to run them as they are
+     * @param wrapper           the wrapper of the session's inputs for the simulation, {@link SessionInputsWrapper#NONE} to run them as they are
      * @param transport         this machine's transport ({@link #createTransport})
      * @param commands          the command types of the game by id
      * @param policy            the choice of the local delay and mode of a tick-stamped session, such as an {@link AdaptiveDelayPolicy}

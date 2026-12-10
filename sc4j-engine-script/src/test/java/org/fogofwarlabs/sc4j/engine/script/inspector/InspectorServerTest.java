@@ -27,6 +27,12 @@ final class InspectorServerTest {
 
     /**
      * Sends a raw HTTP request and reads the response up to the end of its header, or to the end of the connection.
+     *
+     * @param port       the port of the inspector
+     * @param request    the raw request
+     * @param headerOnly whether to stop reading at the end of the header
+     * @return the response
+     * @throws IOException if the connection fails
      */
     private static @NotNull String request(int port, @NotNull String request, boolean headerOnly) throws IOException {
         try (Socket socket = new Socket(ScriptInspector.HOST, port)) {
@@ -50,13 +56,15 @@ final class InspectorServerTest {
     }
 
     private static @NotNull String get(int port, @NotNull String path, @NotNull String host, @Nullable String origin) throws IOException {
-        return request(port, "GET " + path + " HTTP/1.1\r\nHost: " + host + "\r\n" + (origin == null ? "" : "Origin: " + origin + "\r\n") + "\r\n",
-                       false);
+        String requestText = "GET " + path + " HTTP/1.1\r\nHost: " + host + "\r\n" + (origin == null ? "" : "Origin: " + origin + "\r\n") + "\r\n";
+
+        return request(port, requestText, false);
     }
 
     private static @NotNull String readBody(@NotNull String response) {
         return response.substring(response.indexOf("\r\n\r\n") + 4);
     }
+
 
     @Test
     void is_loopback_host_should_accept_only_loopback_names_with_or_without_a_port() {
@@ -181,8 +189,9 @@ final class InspectorServerTest {
                     }
 
                     try (Socket socket = new Socket()) {
-                        Assertions.assertThrows(IOException.class, () -> socket.connect(new InetSocketAddress(address, port),
-                                                                                        CONNECT_TIMEOUT_MILLISECONDS), address::toString);
+                        Assertions.assertThrows(IOException.class,
+                                                () -> socket.connect(new InetSocketAddress(address, port), CONNECT_TIMEOUT_MILLISECONDS),
+                                                address::toString);
                     }
                 }
             }

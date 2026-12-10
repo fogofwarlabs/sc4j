@@ -11,10 +11,11 @@ import java.util.concurrent.CancellationException;
 
 /**
  * Downloads the missing files of one translation preset on a thread of its own ({@link PresetInstallation#install}) and holds its progress
- * and outcome for the Settings screen, which reads them from the user interface thread.
+ * and outcome, readable from any thread.
  */
 public final class PresetDownload {
     private static final @NotNull Logger LOGGER = Logger.of(PresetDownload.class);
+
     private static final @NotNull String THREAD_NAME = "launcher-translation-download";
 
     private final @NotNull PresetInstallation installation;
@@ -31,7 +32,7 @@ public final class PresetDownload {
      * Creates a {@link PresetDownload} instance that has not started.
      *
      * @param installation the installation of the preset
-     * @param finished     called on the download thread when the download ends, completed, cancelled or failed
+     * @param finished     the callback run on the download thread when the download completes, is cancelled or fails
      */
     PresetDownload(@NotNull PresetInstallation installation, @NotNull Runnable finished) {
         this.installation = installation;
@@ -53,7 +54,7 @@ public final class PresetDownload {
     }
 
     /**
-     * @return the bytes of the preset's files installed so far, the files that were already there included
+     * @return the bytes of the preset's files installed so far, including files that were already present
      */
     public long getInstalledBytes() {
         return this.installedBytes;
@@ -67,7 +68,7 @@ public final class PresetDownload {
     }
 
     /**
-     * @return {@code true} if the download runs, {@code false} once it ended
+     * @return {@code true} if the download runs, {@code false} otherwise
      */
     public boolean isRunning() {
         return this.running;
@@ -81,7 +82,7 @@ public final class PresetDownload {
     }
 
     /**
-     * @return why the download failed, or {@code null} while it runs and when it completed or was cancelled
+     * @return the reason the download failed, or {@code null} while it runs or if it completed or was cancelled
      */
     public @Nullable String getFailure() {
         return this.failure;
@@ -99,7 +100,7 @@ public final class PresetDownload {
     }
 
     /**
-     * Stops the download after the current part; the partial file is deleted, the complete files stay.
+     * Stops the download after the current part. The partial file is deleted; the complete files stay.
      */
     public void cancel() {
         this.cancelled = true;
@@ -112,16 +113,18 @@ public final class PresetDownload {
                 this.installedBytes = installed;
                 this.totalBytes     = total;
 
-                // A cancel that came before the installation started is passed on here.
+                // Passes on a cancel requested before the installation started.
                 if (this.cancelled) {
                     this.installation.cancel();
                 }
             });
+
             LOGGER.info("TRANSLATION: the preset {0} is installed", this.getPreset().getId());
         } catch (CancellationException exception) {
             this.cancelled = true;
         } catch (IOException exception) {
             this.failure = String.valueOf(exception.getMessage());
+
             LOGGER.warning("TRANSLATION: the download of {0} failed: {1}", this.getPreset().getId(), exception.getMessage());
         } finally {
             this.running = false;

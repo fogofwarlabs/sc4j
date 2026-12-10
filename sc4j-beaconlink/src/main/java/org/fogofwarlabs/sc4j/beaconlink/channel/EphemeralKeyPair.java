@@ -12,8 +12,8 @@ import java.util.Arrays;
 import java.util.HexFormat;
 
 /**
- * Holds the X25519 key pair of one side of one channel: made for the channel and dropped with it, so that a later disclosure of the
- * install's identity key does not open recorded channels. Its public key ({@value #KEY_LENGTH} bytes) travels in the signed offer or answer.
+ * Holds the X25519 key pair of one side of one channel. The pair lives only as long as the channel, independent of the install's identity
+ * key. Its public key ({@value #KEY_LENGTH} bytes) travels in the signed offer or answer.
  */
 public final class EphemeralKeyPair {
     /**

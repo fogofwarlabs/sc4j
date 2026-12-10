@@ -33,45 +33,33 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * Finds paths for the units of the game's unit pool over the walk cells of the terrain of the game's map: the engine default
- * {@link PathfindingSystem}. A mod registers it under {@link PathfindingSystem#KEY}; it reads the map ({@link Game#getMap()}) and the unit bounds
- * ({@link Game#getUnitBounds()}) of the game.
+ * Finds paths for units over the walk cells of the map's terrain. Implements {@link PathfindingSystem}.
  * {@snippet :
  * builder.useSystem(PathfindingSystem.KEY, context -> new StandardPathfindingSystem());
  *}
  * <p>
- * The search works on the walk grid of the terrain through its {@link GridTopology} (cells, centres, neighbours), so it serves any grid layout,
- * square or isometric, and any client projection. Every movement layer with pathing
- * ({@link UnitLayerRules#hasPathing}) has its own clearance over the walk cells, and a unit paths over the clearance of its type's layer: how many
- * neighbour steps each cell lies from the nearest blocked cell. A cell is blocked by terrain the layer does not pass ({@link GameTerrain#isPassable};
- * ground units over land, naval units over water) and, while they stand, by the bounds of the obstacles: placed units whose type is a structure on a
- * movement layer with collision ({@link UnitLayerRules#isObstacle}). A change of the terrain is read in the rectangle the system hears
- * ({@link TerrainChangeListener}), the obstacles are read again once per tick, at the first path query of the tick, and a change recomputes the
- * clearances around the cells whose blocked state changed. The structures are kept per slot of the unit pool and follow its capacity
- * ({@link org.fogofwarlabs.sc4j.engine.entity.pool.PoolCapacityListener}). A unit on a layer without pathing finds no path and reaches every point.
+ * Works on any walk {@link GridTopology}. Every movement layer with pathing ({@link UnitLayerRules#hasPathing}) has its own clearance, and a unit
+ * paths over the clearance of its type's layer. A cell is blocked by terrain the layer does not pass ({@link GameTerrain#isPassable}) and by the
+ * bounds of placed obstacles ({@link UnitLayerRules#isObstacle}). Terrain changes are read as they are heard ({@link TerrainChangeListener});
+ * obstacles are read at the first path query of each tick. A unit on a layer without pathing has no path and reaches every point.
  * <p>
- * A path is an A* search over the cells from the unit's cell to the destination's cell, where a cell narrower than the unit (a clearance below
- * the unit's requirement, from the unit's bounds and the cell size) costs more, then string pulled into at most {@value #WAYPOINT_CAPACITY}
- * waypoints: straight legs that a unit of its size can walk. A unit on a blocked cell starts from the nearest free cell. A destination on a
- * structure keeps the destination as the last waypoint, after the free cell nearest to it, so that the unit walks up to the structure; a
- * destination on unwalkable terrain ends the path at the nearest free cell, and a unit that arrives there has no path any more. A destination
- * whose nearest free cell lies in another component of the free cells is not reachable: the unit has no path.
+ * A path is an A* search from the unit's cell to the destination's cell, where a cell narrower than the unit costs more, string pulled into
+ * at most {@value #WAYPOINT_CAPACITY} waypoints. A unit on a blocked cell starts from the nearest free cell. A destination on a structure stays
+ * the last waypoint, after the free cell nearest to it. A destination on unwalkable terrain ends the path at the nearest free cell, and the path
+ * ends when the unit arrives there. A destination whose nearest free cell lies in another component is not reachable.
  * <p>
- * A group sent to one destination searches once: a unit whose search would run in the tick of an earlier search to the same destination, on
- * the same layer, from the same component and for the same size, takes that search's path instead: straight to the path's first waypoint when
- * it can walk there, otherwise after a search to that waypoint, so a group order costs one long search instead of one per unit.
+ * Within one tick, a unit whose search matches an earlier search (same destination, layer, component and size) reuses that path: straight to
+ * its first waypoint if the unit can walk there, else after a search to that waypoint.
  * <p>
- * A unit keeps its path while the destination stays and it can still walk straight to its current waypoint; it moves on to the next waypoint
- * within half a cell of the current one, or within {@value #LOOKAHEAD_CELLS} cells of it when it can walk straight to the next one. A
- * destination that moved by at most {@value #LOOKAHEAD_CELLS} cells (a followed unit) to a free cell becomes the last waypoint when the last leg
- * still reaches it straight. A unit at the last stored waypoint of a longer path searches again. A unit whose way to its current waypoint is
- * cut (a new structure, or pushed behind a corner) searches its way back to that waypoint and keeps the rest of its path; it searches its whole
- * path again only when the waypoint lies on a blocked cell or in another component.
+ * A unit keeps its path while the destination stays and it can walk straight to its current waypoint. It moves on to the next waypoint within
+ * half a cell of the current one, or within {@value #LOOKAHEAD_CELLS} cells of it if it can walk straight to the next one. A destination that
+ * moved by at most {@value #LOOKAHEAD_CELLS} cells to a free cell becomes the last waypoint if the last leg reaches it straight. A unit at the
+ * last stored waypoint of a longer path searches again. A unit whose way to its current waypoint is cut searches its way back to that waypoint
+ * and keeps the rest of its path; if the waypoint is blocked or in another component, it searches the whole path again.
  * <p>
- * Determinism contract: a path update depends only on the terrain, the structures, the unit's position and size, the destination and the
- * searches run before it in the same tick, which run in unit slot order; nothing draws a random value or allocates after the system is
- * attached. The paths are unit columns this system declares, part of the unit pool's hash and snapshot; the clearance is derived from the units
- * and read again after a snapshot is read.
+ * A path update depends only on the terrain, the structures, the unit's position and size, the destination and the searches before it in the
+ * same tick; nothing draws a random value or allocates after attach. The paths are unit columns, part of the unit pool's hash and snapshot; the
+ * clearance is derived and read again after a snapshot is read.
  */
 public final class StandardPathfindingSystem implements PathfindingSystem, SnapshotContributor, TerrainChangeListener {
     /**
@@ -234,11 +222,10 @@ public final class StandardPathfindingSystem implements PathfindingSystem, Snaps
     }
 
     /**
-     * Declares the columns this system keeps per entity, such as its per-unit state; the game creates them in its pools after the columns of
-     * the game definition, in system registration order. Called once per game, after every system is created and before the pools exist; the
-     * default declares nothing.
+     * Declares the columns this system keeps per entity; the game creates them in its pools after the columns of the game definition, in system
+     * registration order. Called once per game, after every system is created and before the pools exist.
      * <p>
-     * Declares the unit columns of the path of each unit: whether it has one, its flags, destination, waypoint count, current waypoint and waypoints.
+     * Declares the unit columns of each unit's path.
      *
      * @param registrar receives the columns
      */
@@ -253,8 +240,7 @@ public final class StandardPathfindingSystem implements PathfindingSystem, Snaps
     /**
      * Resolves what this system uses from the game. Called once, after every system exists.
      * <p>
-     * Computes the clearance of the map's terrain for every movement layer with pathing, creates their searches and one structure slot per pool
-     * slot, and follows the capacity of the unit pool.
+     * Computes the clearance of the terrain for every movement layer with pathing and creates its search.
      *
      * @param game the game
      * @throws IllegalStateException if the game has no map
@@ -312,8 +298,8 @@ public final class StandardPathfindingSystem implements PathfindingSystem, Snaps
     /**
      * Called when cells of a layer of the terrain changed.
      * <p>
-     * Reads the blocked cells of the rectangle again for every movement layer with pathing whose passability changed; the next path query
-     * recomputes the clearances around them. A change before the system is attached reads nothing, since attaching reads the whole terrain.
+     * Reads the blocked cells of the rectangle again for every movement layer with pathing; the next path query recomputes the clearances. Does
+     * nothing before the system is attached.
      *
      * @param key         the key of the changed layer
      * @param firstColumn the first column of the rectangle that holds the changed cells
@@ -337,17 +323,14 @@ public final class StandardPathfindingSystem implements PathfindingSystem, Snaps
     }
 
     /**
-     * Returns how many path searches the system ran since it was attached, for measuring the cost of the paths; it is no simulation state.
-     *
-     * @return the number of path searches
+     * @return the number of path searches since the system was attached; not part of the simulation state
      */
     public int getSearchCount() {
         return this.searchCount;
     }
 
     /**
-     * Returns how many cells the path searches visited since the system was attached, for measuring the cost of the paths; it is no simulation
-     * state.
+     * Returns how many cells the path searches visited since the system was attached; not part of the simulation state.
      *
      * @return the number of visited cells, over the searches of every movement layer
      * @throws IllegalStateException if the system is not attached
@@ -367,9 +350,8 @@ public final class StandardPathfindingSystem implements PathfindingSystem, Snaps
     }
 
     /**
-     * Brings the path of a unit to a destination up to date: a unit that has not reached its current waypoint keeps it,
-     * a unit at its waypoint advances to the next one, and a unit without a usable path gets a new one. The current
-     * waypoint afterwards is read with {@link #getWaypoint}.
+     * Updates the path of a unit to a destination: the unit keeps its current waypoint until it reaches it, then advances to the next one; a
+     * unit without a usable path gets a new one. {@link #getWaypoint} reads the current waypoint.
      *
      * @param unit    the unit
      * @param targetX the x coordinate of the destination
@@ -439,8 +421,8 @@ public final class StandardPathfindingSystem implements PathfindingSystem, Snaps
     /**
      * Checks whether a unit can reach a point over the terrain.
      * <p>
-     * The standard system tests whether the free cells nearest to the unit and to the point share a component of the clearance of the unit's
-     * layer; a unit on a layer without pathing reaches every point.
+     * Tests whether the free cells nearest to the unit and to the point share a component of the unit's layer. A unit on a layer without
+     * pathing reaches every point.
      *
      * @param unit    the unit
      * @param targetX the x coordinate of the point
@@ -490,7 +472,7 @@ public final class StandardPathfindingSystem implements PathfindingSystem, Snaps
     }
 
     /**
-     * Releases the path of a unit, for example when it stops or dies.
+     * Releases the path of a unit.
      *
      * @param unit the unit
      * @throws IllegalStateException if the system is not attached
@@ -503,7 +485,9 @@ public final class StandardPathfindingSystem implements PathfindingSystem, Snaps
     }
 
     /**
-     * Writes this part of the simulation state: nothing, the paths are unit columns of the unit pool.
+     * Writes this part of the simulation state.
+     * <p>
+     * Writes nothing; the paths are unit columns.
      *
      * @param writer the writer of the snapshot
      */
@@ -512,11 +496,12 @@ public final class StandardPathfindingSystem implements PathfindingSystem, Snaps
     }
 
     /**
-     * Reads this part of the simulation state back, replacing the current values: the paths come with the unit pool, so this forgets the shared
-     * path and the structures, which are read again at the next path query.
+     * Reads this part of the simulation state back, replacing the current values.
+     * <p>
+     * Reads nothing; forgets the shared path and the structures, which the next path query reads again.
      *
      * @param reader the reader of the snapshot
-     * @throws IOException never; the system reads no values
+     * @throws IOException if the snapshot ends early or its values do not fit this part
      */
     @Override
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
@@ -525,7 +510,7 @@ public final class StandardPathfindingSystem implements PathfindingSystem, Snaps
     }
 
     /**
-     * Searches a new path for a unit, as the class description says.
+     * Searches a new path for a unit or reuses the shared path of the tick.
      *
      * @return {@code true} if the unit has a path afterwards, {@code false} if the destination cannot be reached
      */
@@ -608,8 +593,8 @@ public final class StandardPathfindingSystem implements PathfindingSystem, Snaps
     }
 
     /**
-     * Gives a unit a path that first searches the way to a waypoint of a stored path and then follows that path from the waypoint on, as the
-     * class description says; a path longer than the waypoint capacity is cut and searched again at its last stored waypoint.
+     * Gives a unit a path that searches the way to a waypoint of a stored path, then follows that path from the waypoint on. A path longer than
+     * the waypoint capacity is cut.
      *
      * @return {@code true} if the unit has the joined path, {@code false} if the waypoint is blocked, in another component or not found
      */
@@ -668,8 +653,8 @@ public final class StandardPathfindingSystem implements PathfindingSystem, Snaps
     }
 
     /**
-     * Moves the end of a path that ends at its destination to a new destination near it, if the new destination lies on a free cell and the
-     * last leg reaches it straight; otherwise the path stays for the old destination.
+     * Moves the end of a path to a new destination near the old one, if the new destination lies on a free cell and the last leg reaches it
+     * straight.
      */
     private void retarget(@NotNull WalkClearance attachedClearance, @NotNull Unit unit, int slot, int targetX, int targetY) {
         if (this.pathFlags.get(slot) != 0 ||
@@ -693,8 +678,8 @@ public final class StandardPathfindingSystem implements PathfindingSystem, Snaps
     }
 
     /**
-     * Moves a unit's path on past the waypoints it reached: within the arrival distance of the current waypoint, or within the lookahead
-     * distance of it when the unit can walk straight to the next one.
+     * Advances a unit's path past the waypoints it reached: within the arrival distance of the current waypoint, or within the lookahead
+     * distance if the unit can walk straight to the next one.
      *
      * @return the current waypoint afterwards
      */
@@ -739,8 +724,7 @@ public final class StandardPathfindingSystem implements PathfindingSystem, Snaps
     }
 
     /**
-     * Reads the structures of the unit pool once per tick: adds the bounds of new and moved structures to the clearance of every layer, removes
-     * those of structures that are gone, and recomputes the clearances after a change of the terrain or the structures.
+     * Reads the structures of the unit pool once per tick into the clearance of every layer and recomputes the clearances.
      */
     private void updateStructures() {
         GameClock attachedClock = requireAttached(this.clock);
@@ -795,8 +779,7 @@ public final class StandardPathfindingSystem implements PathfindingSystem, Snaps
     }
 
     /**
-     * Follows a change of the unit pool's capacity: the structures of slots above a smaller capacity leave the clearances, and the structure
-     * slots follow the capacity; the clearances are recomputed at the next path query.
+     * Resizes the structure slots to the unit pool's capacity and removes the structures of dropped slots from the clearances.
      */
     private void resizeStructures(@NotNull EntityPool<?> pool, int previousCapacity) {
         int slotCount = pool.getCapacity() + 1;

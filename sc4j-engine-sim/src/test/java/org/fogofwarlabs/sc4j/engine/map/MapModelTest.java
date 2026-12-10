@@ -10,7 +10,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
- * Tests the engine map model: copied start locations and preplaced units, the typed map data, and the resources of a preplaced unit.
+ * Tests the engine map model and its preplaced units.
  */
 final class MapModelTest {
     private static final @NotNull MapDataKey<String> TRIGGERS = MapDataKey.of("test:triggers", String.class);

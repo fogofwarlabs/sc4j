@@ -3,13 +3,11 @@ package org.fogofwarlabs.sc4j.engine.client.ui.model;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Holds the value of a scroll bar or a slider between a minimum and a maximum and the press that holds one of its parts ({@link ScrollPart}): the
- * step parts move the value by one, the track before and after the thumb by a page, and a drag of the thumb maps the pointer onto the value. A
- * control draws the bar in its own look and gives the model its lengths in whole pixels; the model holds no look.
+ * Holds the value of a scroll bar or a slider between a minimum and a maximum and the press that holds one of its parts ({@link ScrollPart}).
+ * Step parts move the value by one, the track by a page, and a thumb drag maps the pointer onto the value. Lengths are in whole pixels.
  * <p>
- * A press steps at once. While the part stays held, {@link #repeat} (one tick of the owner's timer) steps again: a step part after
- * {@value #STEP_REPEAT_TICKS} tick, the track after {@value #PAGE_REPEAT_TICKS} ticks, and only while the pointer is over the held part
- * ({@link #movePointer}). An owner without a timer gets one step per press.
+ * A press steps at once. While the part stays held and the pointer is over it ({@link #movePointer}), {@link #repeat} steps again: a step part
+ * every {@value #STEP_REPEAT_TICKS} tick, the track every {@value #PAGE_REPEAT_TICKS} ticks.
  */
 public final class ScrollModel {
     /**
@@ -74,7 +72,7 @@ public final class ScrollModel {
      * Sets the range and clamps the value into it.
      *
      * @param minimum the smallest value
-     * @param maximum the largest value; a value below the minimum is the minimum
+     * @param maximum the largest value, raised to the minimum if below it
      */
     public void setRange(int minimum, int maximum) {
         this.minimum = minimum;
@@ -137,10 +135,10 @@ public final class ScrollModel {
     }
 
     /**
-     * Returns the thumb's offset from the start of its travel: while it is dragged, where the pointer put it; else the value's place,
-     * rounded to the nearest pixel, at the start for the minimum and at the end for the maximum.
+     * Returns the thumb's offset from the start of its travel: the dragged offset during a drag, else the value's position rounded to the
+     * nearest pixel, with the minimum at the start and the maximum at the end.
      *
-     * @param travel the thumb's travel: the track length less the thumb length
+     * @param travel the track length less the thumb length
      * @return the offset in pixels
      */
     public int getThumbOffset(int travel) {
@@ -170,7 +168,7 @@ public final class ScrollModel {
      * @param stepForwardStart the first offset of the step part after the track
      * @param thumbStart       the offset of the thumb's start, usually the track start plus {@link #getThumbOffset}
      * @param thumbLength      the thumb's length
-     * @return the part, never {@link ScrollPart#NONE}: a caller tests first whether the pointer is on the bar
+     * @return the part, never {@link ScrollPart#NONE}
      */
     public @NotNull ScrollPart findPart(float offset, float stepBackEnd, float stepForwardStart, float thumbStart, float thumbLength) {
         if (offset <= stepBackEnd) {
@@ -189,7 +187,7 @@ public final class ScrollModel {
     }
 
     /**
-     * Presses a part, with the pointer over it: a step or track part moves the value at once; the thumb starts a drag ({@link #dragTo}).
+     * Presses a part with the pointer over it. A step or track part moves the value at once; the thumb starts a drag ({@link #dragTo}).
      *
      * @param part the pressed part
      * @return {@code true} if the value changed, {@code false} otherwise
@@ -210,7 +208,7 @@ public final class ScrollModel {
     }
 
     /**
-     * Repeats the held step or track part for one timer tick; nothing while nothing or the thumb is held.
+     * Repeats the held step or track part for one timer tick. Does nothing while no part or the thumb is held.
      *
      * @return {@code true} if the value changed, {@code false} otherwise
      */
@@ -251,7 +249,7 @@ public final class ScrollModel {
     }
 
     /**
-     * Moves the pointer while a step or track part is held: the part repeats only while the pointer is over it.
+     * Updates the part under the pointer while a step or track part is held; the part repeats only while the pointer is over it.
      *
      * @param part the part under the pointer, or {@link ScrollPart#NONE} off the bar
      */
@@ -262,9 +260,8 @@ public final class ScrollModel {
     }
 
     /**
-     * Drags the thumb: its start follows the pointer less half the thumb, from the track start, with the pointer clamped to a limit; the
-     * value is the thumb's share of the travel over one more than the range, so the maximum takes the last share. Nothing while the thumb
-     * is not held.
+     * Drags the thumb. Its offset is the pointer, clamped to a limit, less half the thumb length and the track start. The value is the
+     * thumb's share of the travel over the range plus one, and the maximum takes the last share. Does nothing while the thumb is not held.
      *
      * @param pointer      the pointer's offset from the bar's start
      * @param trackStart   the offset of the track's start

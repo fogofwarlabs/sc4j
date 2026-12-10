@@ -43,9 +43,7 @@ import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
- * Tests the dialogs that change {@code mods/} offscreen, against a local stand-in for GitHub: Install mod with the catalog choice under the
- * mod's name in the display language and the confirmation, a refused jar, Change version with the releases newest first and an older one
- * chosen, and Remove.
+ * Tests the Install mod, Change version and Remove dialogs offscreen against a local release server.
  */
 final class ModReleaseDialogsTest {
     private static final @NotNull String MANIFEST = """
@@ -69,12 +67,13 @@ final class ModReleaseDialogsTest {
     private static final @NotNull String TAG = "v1.0.0";
     private static final @NotNull String NEWER_TAG = "v1.1.0";
     private static final @NotNull String UNSUPPORTED_ENGINE = "99.0";
+
     private static final @NotNull String MESSAGE_SELECTOR = ".field-message";
+    private static final @NotNull String POPUP_STYLE_CLASS = "combo-box-popup";
     private static final double SCENE_WIDTH = 1280;
     private static final double SCENE_HEIGHT = 800;
     private static final double LIST_WIDTH = 380;
     private static final double LIST_HEIGHT = 120;
-    private static final @NotNull String POPUP_STYLE_CLASS = "combo-box-popup";
 
     /**
      * Holds the shell and the dialogs of one test.
@@ -102,7 +101,7 @@ final class ModReleaseDialogsTest {
 
     @Test
     void install_should_list_the_catalog_confirm_the_release_and_add_the_jar(@TempDir @NotNull Path directory) throws Exception {
-        // Korean, so that the catalog lists the mod under its name in the display language.
+        // The catalog lists the mod under its name in the display language.
         UiLanguage language = UiLanguage.KOREAN;
         LauncherTexts texts = LauncherTexts.of(language);
         InstallLayout install = InstallLayout.of(directory.resolve("install"));
@@ -123,6 +122,7 @@ final class ModReleaseDialogsTest {
                 StackPane list = createChoiceList(findChoice(shown.shell), language);
 
                 Assertions.assertTrue(hasLabel(list, "내 모드"));
+
                 findChoice(shown.shell).getEditor().setText(REPOSITORY);
                 LauncherFxScenario.findButton(shown.shell.getRoot(), texts.get("mods.install.next")).fire();
 
@@ -215,8 +215,11 @@ final class ModReleaseDialogsTest {
                 Assertions.assertEquals(NEWER_TAG, version.getValue());
                 Assertions.assertTrue(hasLabel(list, texts.get("mods.version.latest")));
                 Assertions.assertTrue(hasLabel(list, texts.get("mods.version.installed")));
+
                 version.setValue(TAG);
+
                 Assertions.assertTrue(hasLabel(shown.shell.getRoot(), texts.format("mods.version.confirm", "My Mod", REPOSITORY, TAG)));
+
                 shown.shell.getRoot().applyCss();
                 shown.shell.getRoot().layout();
                 LauncherFxScenario.findButton(shown.shell.getRoot(), texts.get("mods.install.start")).fire();

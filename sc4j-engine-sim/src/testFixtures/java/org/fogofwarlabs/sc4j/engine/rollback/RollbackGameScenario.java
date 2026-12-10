@@ -25,11 +25,9 @@ import java.util.function.BiFunction;
 import java.util.function.LongSupplier;
 
 /**
- * Runs machines of a tick-stamped engine network game on the skirmish map of {@link LockstepGameScenario}: every machine has its own game and
- * {@link RollbackSession} over a {@link TickInputTransport}, every participant plays the scout's player, and the person at each machine orders
- * the scout at the machine's order ticks. A machine may leave at a tick, change its scout outside the commands at a tick, and record its replay; it
- * keeps the confirmed state hash after every tick (the rules' hash interval is {@code 1}) and the departures its session reported. A machine's
- * session runs on a simulation the scenario creates, or on one the test created, with the test's loop around the session's inputs.
+ * Runs machines of a tick-stamped engine network game on the skirmish map of {@link LockstepGameScenario}. Every machine has its own game and
+ * {@link RollbackSession} over a {@link TickInputTransport}, every participant plays the scout's player, and each machine orders the scout at
+ * its order ticks and keeps the confirmed state hash after every tick and the reported departures.
  */
 public final class RollbackGameScenario {
     /**
@@ -231,7 +229,7 @@ public final class RollbackGameScenario {
         }
 
         /**
-         * Sets the tick before whose stamp the machine falls silent: it neither runs nor answers any more, as if its connection broke.
+         * Sets the tick before whose stamp the machine falls silent: it neither runs nor answers any more.
          *
          * @param tick the tick it does not stamp any more
          */
@@ -250,8 +248,7 @@ public final class RollbackGameScenario {
 
 
         /**
-         * Runs the session once: the person orders the scout first when the session stamps one of the machine's order ticks next, so that the
-         * order runs at that tick plus the machine's delay.
+         * Runs the session once, ordering the scout first when the session stamps one of the machine's order ticks next.
          *
          * @return {@code true} if a new tick ran, {@code false} otherwise
          */
@@ -362,8 +359,8 @@ public final class RollbackGameScenario {
 
 
     /**
-     * Creates a {@link ReplayRecorder} instance of a machine's game, which records the first ticks with a state hash checkpoint every
-     * {@value #CHECKPOINT_INTERVAL} ticks, so that the replays of machines that ran different numbers of ticks compare.
+     * Creates a {@link ReplayRecorder} instance of a machine's game that records the first ticks with a state hash checkpoint every
+     * {@value #CHECKPOINT_INTERVAL} ticks.
      *
      * @param machine   the machine
      * @param tickLimit the ticks recorded

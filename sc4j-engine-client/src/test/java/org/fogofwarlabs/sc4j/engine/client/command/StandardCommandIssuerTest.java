@@ -30,12 +30,8 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 
 /**
- * Tests the engine command issuer, the input to command step: bound keys run actions, targeted actions wait for a left press on the map, right
- * presses cancel or issue the default action, Shift queues, nothing runs without a selection, a shared targeting mode keeps an action that
- * refuses its target, and an issuer of a player supplier issues for the player it gives at each use. On the skirmish map the translated commands
- * reach the session's game: a local session's at the next tick through the local inputs, a network session's over the engine lockstep session
- * after the latency, and a session of the mod's own command path's only through its inputs; a replay session gives the issuer no local player and
- * no command sink.
+ * Checks that {@link StandardCommandIssuer} turns key and pointer input into actions and that local, network and mod-owned sessions apply the
+ * translated commands.
  */
 final class StandardCommandIssuerTest {
     private static final int CAPACITY = 4;
@@ -84,7 +80,7 @@ final class StandardCommandIssuerTest {
     }
 
     /**
-     * Fails if the issuer submits a command itself: the recording actions submit nothing.
+     * Fails on every submitted command.
      */
     private static final class FailingSink implements CommandSink {
         @Override

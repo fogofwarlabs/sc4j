@@ -4,13 +4,12 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Computes the neighbours and rings of a lattice of cells addressed by column and row in which every cell has eight neighbours, the shared
- * index arithmetic of {@link SquareGridTopology} and {@link IsometricGridTopology}: the neighbours differ from the cell by at most one column
- * and one row, and ring {@code d} holds the cells whose column and row differ by at most {@code d}, one of them by exactly {@code d}.
+ * Computes the neighbour and ring offsets of a column and row lattice with eight neighbours per cell, for {@link SquareGridTopology} and
+ * {@link IsometricGridTopology}. Ring {@code d} holds the cells whose column and row differ by at most {@code d}, one of them by exactly
+ * {@code d}.
  * <p>
- * The neighbours go clockwise in the index plane from the one with the same column and the row before. A ring lists its first row from the
- * lowest column to the highest, then its last row the same way, then for every row between them the cell of the lowest and the cell of the
- * highest column.
+ * Neighbours go clockwise in the index plane from the one in the same column and the row before. A ring lists its first row from the lowest
+ * column to the highest, then its last row the same way, then for every row between them the lowest and the highest column.
  */
 final class LatticeUtils {
     /**

@@ -9,22 +9,18 @@ import java.util.BitSet;
 import java.util.List;
 
 /**
- * Runs the all-turns barrier of one machine of a lockstep session, independent of how the turns travel: it holds every participant's turns
- * ({@link TurnLog}), takes the next turn of every participant once all of them arrived, tracks the participants it awaits
- * ({@link WaitingPeers}), takes departure notices and agrees the drop of a participant with the others. A carrier (a datagram transport, the
- * in-memory network) hands it what arrives ({@link #addTurn}, {@link #takeDepartureNotice}, {@link #takeDropReport}) and carries its drop
- * reports and relays ({@link DropMessenger}); so every transport has the same departures, drops and waiting.
+ * Runs the all-turns barrier of one machine of a lockstep session, independent of how the turns travel: holds every participant's turns
+ * ({@link TurnLog}), takes the next turn of every participant once all of them arrived, tracks the awaited participants ({@link WaitingPeers}),
+ * takes departure notices and agrees the drop of a participant with the others. A carrier hands it what arrives ({@link #addTurn},
+ * {@link #takeDepartureNotice}, {@link #takeDropReport}) and carries its drop reports and relays ({@link DropMessenger}).
  * <p>
- * The receive ({@link #receive}) takes the participants' turns in their list order (the execution order), the local participant's own turns
- * ({@link #addLocalTurn}) included. Lost, duplicated and reordered messages change only when a turn arrives, never which turns a receive
- * returns.
+ * {@link #receive} takes the participants' turns in execution order, the local participant's own turns ({@link #addLocalTurn}) included. Lost,
+ * duplicated and reordered messages change only when a turn arrives, never which turns a receive returns.
  * <p>
- * A participant that announced its departure with the number of turns it sent ({@link #takeDepartureNotice}) is no longer awaited after its
- * last turn; its departure is reported at that receive ({@link #takeDepartures()}), on every machine the same receive. A participant the
- * barrier awaits is overdue after the waiting state's overdue time and dropped after its drop time or when a person requests it; the drop is
- * agreed by all remaining participants (the drop agreement: every machine runs the dropped participant's turns up to the same turn and reports
- * its departure at the same receive). The dropped participant learns it from the reports and receives no more turns
- * ({@link #isLocalDropped()}).
+ * A participant that announced its departure ({@link #takeDepartureNotice}) is no longer awaited after its last turn; its departure is
+ * reported at that receive ({@link #takeDepartures()}). An awaited participant is dropped by the waiting state's {@link WaitingTimes} or on a
+ * person's request. The remaining participants agree the drop: every machine runs the dropped participant's turns up to the same turn and
+ * reports its departure at the same receive. The dropped participant learns it from the reports ({@link #isLocalDropped()}).
  * <p>
  * Determinism contract: the turns of one receive are the same on every machine, in the same order. The clock times passed in only decide
  * when a participant is dropped and when a message goes out again. The barrier is not thread-safe.
@@ -122,7 +118,7 @@ public final class TurnBarrier {
     }
 
     /**
-     * @return the waiting state of the barrier (the awaited and overdue participants and since when)
+     * @return the waiting state of the barrier
      */
     public @NotNull WaitingPeers getWaitingState() {
         return this.waiting;
@@ -136,7 +132,7 @@ public final class TurnBarrier {
     }
 
     /**
-     * @return the local participant's departure once the session ended for it ({@link DepartureKind#LEFT} after its own leave, {@link DepartureKind#DROPPED} once the others dropped it), or {@code null} while it takes part
+     * @return the local participant's departure once the session ended for it, or {@code null} while it takes part
      */
     public @Nullable PeerDeparture getLocalDeparture() {
         return this.localDeparture;
@@ -179,11 +175,11 @@ public final class TurnBarrier {
     }
 
     /**
-     * Returns a readable turn of a participant without taking it: the receive still takes it at its step.
+     * Returns a readable turn of a participant without taking it.
      *
      * @param index    the participant's index
      * @param sequence the sequence number of the turn
-     * @return the turn bytes, without copying, or {@code null} if the barrier does not hold it (not arrived yet, past the agreed last turn, or forgotten after its receive)
+     * @return the turn bytes, without copying, or {@code null} if the turn is not arrived, past the agreed last turn or forgotten
      */
     public byte @Nullable [] peekTurn(int index, int sequence) {
         BarrierPeer member = this.members[index];
@@ -217,8 +213,8 @@ public final class TurnBarrier {
 
 
     /**
-     * Tests whether the barrier takes a turn of an owner from a sender: a participant's own turns until this machine dropped it, and a dropped
-     * participant's turns as relays of the remaining participants. The local participant's turns never come from elsewhere.
+     * Tests whether the barrier takes a turn of an owner from a sender: a participant's own turns until this machine dropped it, and relays of
+     * a dropped participant's turns from remaining participants. The local participant's turns are never taken from elsewhere.
      *
      * @param sender the index of the sending participant
      * @param owner  the index of the participant whose turn it is
@@ -290,8 +286,8 @@ public final class TurnBarrier {
     }
 
     /**
-     * Takes a participant's departure notice: it sent the given number of turns before it left. A notice of a participant that departed already,
-     * or one whose last turn this machine received past, is ignored.
+     * Takes a participant's departure notice. A notice of a participant that departed already, or whose last turn lies before the next receive,
+     * is ignored.
      *
      * @param sender         the index of the leaving participant
      * @param reason         the departure reason
@@ -308,8 +304,8 @@ public final class TurnBarrier {
     }
 
     /**
-     * Takes another participant's drop report: a report of the local participant tells this machine it was dropped; a report of another
-     * participant drops it here too and joins the agreement. A report of a sender this machine dropped, or with invalid counts, is ignored.
+     * Takes another participant's drop report: a report of the local participant marks it dropped; a report of another participant drops it
+     * here too and joins the agreement. A report of a sender this machine dropped, or with invalid counts, is ignored.
      *
      * @param sender  the index of the reporting participant
      * @param dropped the index of the dropped participant
@@ -369,11 +365,11 @@ public final class TurnBarrier {
     }
 
     /**
-     * Takes the next turn of every participant once all of them arrived. A receive that misses a turn updates the waiting state with the
-     * awaited participants and drops the ones that are due; once the local participant was dropped, every receive misses.
+     * Takes the next turn of every participant once all of them arrived. A receive that misses a turn updates the waiting state and drops the
+     * due participants; once the local participant is dropped, every receive misses.
      *
      * @param now the time of the carrier's clock
-     * @return the participants' turns in execution order, a list and turns the barrier reuses at its next receive, or {@code null} while a participant's turn is missing
+     * @return the participants' turns in execution order, valid until the next receive, or {@code null} while a participant's turn is missing
      */
     public @Nullable List<@NotNull PeerTurn> receive(long now) {
         if (this.localDropped) {
@@ -448,9 +444,8 @@ public final class TurnBarrier {
     }
 
     /**
-     * Takes the departures of the participants that the receives since the previous call no longer waited for: a departure is reported at
-     * the first receive without a turn of the participant, on every machine the same receive. The local participant's own departure is
-     * reported once the others dropped it.
+     * Takes the departures reported by the receives since the previous call. A departure is reported at the first receive without a turn of
+     * the participant, the same receive on every machine. The local participant's departure is reported once the others dropped it.
      *
      * @return the departures in the order of the receives, the participants' execution order within one receive; empty if there is none
      */

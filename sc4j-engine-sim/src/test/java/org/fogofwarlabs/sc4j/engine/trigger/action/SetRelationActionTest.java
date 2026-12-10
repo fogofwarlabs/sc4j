@@ -12,7 +12,7 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 
 /**
- * Tests that a trigger changes how one player treats another through the player relations of the game, in one direction.
+ * Tests that {@link SetRelationAction} sets the relation of one player towards another in one direction.
  */
 final class SetRelationActionTest {
     private static final int MAP_TILES = 20;

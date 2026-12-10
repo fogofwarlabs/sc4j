@@ -10,9 +10,8 @@ import java.nio.ByteOrder;
 import java.util.Arrays;
 
 /**
- * Holds mono or stereo PCM samples decoded from a sound file and decodes RIFF WAVE PCM ({@link #decode}); a {@link SoundDecoder} of the client
- * platform decodes further formats into it. A client turns the result into a {@link SoundClip} ({@link #toSoundClip()}) and plays it through
- * an {@link AudioMixer}.
+ * Holds mono or stereo PCM samples decoded from a sound file. {@link #decode} reads RIFF WAVE PCM; a {@link SoundDecoder} decodes other formats
+ * into it. {@link #toSoundClip()} converts the samples for playback.
  */
 public final class WaveData {
     private static final int RIFF_ID = 0x46464952;
@@ -50,9 +49,8 @@ public final class WaveData {
     private static final int EIGHT_BIT_SILENCE = 0x80;
 
     /**
-     * Creates a {@link WaveData} instance by reading mono or stereo 8-bit, 16-bit or 24-bit PCM from a RIFF WAVE container; 24-bit samples are
-     * reduced to {@code 16} bits. Chunks are read in order up to the first {@code data} chunk after the {@code fmt } chunk; the bytes after it are
-     * not read.
+     * Creates a {@link WaveData} instance from mono or stereo 8-bit, 16-bit or 24-bit PCM in a RIFF WAVE container. 24-bit samples are reduced to
+     * {@code 16} bits. Chunks are read in order up to the first {@code data} chunk after the {@code fmt } chunk.
      *
      * @param contents the complete file
      * @return the created {@link WaveData} instance
@@ -108,7 +106,7 @@ public final class WaveData {
                 sampleOffset = payload;
                 sampleLength = (int) length;
 
-                // The samples after the format end the reading: later bytes are not read as chunks.
+                // Stop at the first data chunk after the format chunk.
                 if (channels != 0) {
                     break;
                 }
@@ -122,7 +120,7 @@ public final class WaveData {
         }
 
         if (sampleBits == PCM24_SAMPLE_BITS) {
-            // 24-bit PCM samples are reduced to 16 bits by retaining the upper two little-endian bytes.
+            // Keep the upper two little-endian bytes of each 24-bit sample.
             byte[] samples = new byte[sampleLength / PCM24_SAMPLE_BYTES * Short.BYTES];
 
             for (int sourceIndex = sampleOffset, destinationIndex = 0; destinationIndex < samples.length;
@@ -145,7 +143,7 @@ public final class WaveData {
     private final byte @NotNull [] samples;
 
     /**
-     * Creates a {@link WaveData} instance. The sample array is retained directly.
+     * Creates a {@link WaveData} instance. The sample array is not copied.
      *
      * @param channels   the channel count
      * @param sampleRate the samples per second
@@ -190,8 +188,8 @@ public final class WaveData {
 
 
     /**
-     * Creates a {@link SoundClip} instance of the samples: 8-bit unsigned samples become signed {@code 16}-bit samples ({@code (sample - 128) << 8},
-     * the same level), 16-bit little-endian samples are kept.
+     * Creates a {@link SoundClip} instance of the samples. 8-bit unsigned samples become signed 16-bit samples ({@code (sample - 128) << 8});
+     * 16-bit samples are kept.
      *
      * @return the created {@link SoundClip} instance
      * @throws IllegalArgumentException if the rate or the channel count is below {@code 1}, or the samples hold no whole number of sample frames

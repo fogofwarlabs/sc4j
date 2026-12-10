@@ -5,8 +5,8 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Resolves the identities of a content by kind: the registry of each {@link ContentKind}, which owns the indices that state snapshots,
- * commands and per-game tables store. A frozen content definition is one; a state snapshot reads and writes its type references through it.
+ * Resolves the registry of each {@link ContentKind} of a content, which owns the indices that state snapshots, commands and per-game tables
+ * store.
  */
 public interface TypeResolver {
     /**

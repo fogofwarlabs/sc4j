@@ -14,19 +14,12 @@ import org.jetbrains.annotations.Nullable;
 import java.util.Objects;
 
 /**
- * Plays the sounds an animation asks for ({@code PlaySound}) and holds the sounds of the latest tick that asked for one, each with its source
- * entity, the world position the source had and the values the game took when it raised the sound, for the client to play through the tick
- * effect journal ({@link SoundEffectListener}). A game's own sound effects may also hold sounds without a source entity, each at the world
- * position the game played it at. The sounds are output of the tick, not game state: they are neither hashed nor snapshotted. The engine
- * default is {@link StandardSoundEffects}.
+ * Plays the sounds an animation asks for ({@code PlaySound}) and holds the sounds of the latest tick that raised one, each with its source
+ * entity or none, its world position and its values, for a {@link SoundEffectListener}. The sounds are tick output, not game state: they are
+ * neither hashed nor snapshotted. The engine default is {@link StandardSoundEffects}.
  * <p>
- * The listener finds the sound effects of a game where the game registers them: as the game's system under {@link #KEY}, or else as the effect
- * service of the game's animation system ({@link AnimationSystem#findService}). A game whose own animation interpreter raises its sounds
- * registers its sound effects as its system, created per game by the system factory
- * ({@code builder.useSystem(SoundEffects.KEY, context -> new StandardSoundEffects(valueTaker))}), and needs no listener of its own; its
- * interpreter takes them from the game when it is attached ({@code game.getSystem(SoundEffects.KEY)}). A game that registers them both ways
- * registers one object: the factory of its animation system passes the system on to its services ({@code context.require(SoundEffects.KEY)}),
- * and the listener refuses a game whose two differ.
+ * A game registers its sound effects as its system under {@link #KEY}, as an effect service of its animation system
+ * ({@link AnimationSystem#findService}), or both with the same instance.
  */
 public interface SoundEffects extends AnimationService, GameSystem {
     /**
@@ -58,8 +51,7 @@ public interface SoundEffects extends AnimationService, GameSystem {
     @NotNull SoundType getSound(int index);
 
     /**
-     * Returns the world x of a held sound in world units: the position its source had, or the position the game played a sound without a
-     * source at, {@code 0} for a source without position.
+     * Returns the world x of a held sound in world units, {@code 0} for a source without position.
      *
      * @param index the index of the sound, {@code 0} up to {@link #getCount()} minus one
      * @return the world x
@@ -68,8 +60,7 @@ public interface SoundEffects extends AnimationService, GameSystem {
     int getX(int index);
 
     /**
-     * Returns the world y of a held sound in world units: the position its source had, or the position the game played a sound without a
-     * source at, {@code 0} for a source without position.
+     * Returns the world y of a held sound in world units, {@code 0} for a source without position.
      *
      * @param index the index of the sound, {@code 0} up to {@link #getCount()} minus one
      * @return the world y
@@ -78,13 +69,12 @@ public interface SoundEffects extends AnimationService, GameSystem {
     int getY(int index);
 
     /**
-     * Returns the values the game took when it raised a held sound, such as a voice or a volume choice that depends on the state of that tick.
-     * The sound player gets them with the sound ({@link SoundEffect#findValues}).
+     * Returns the values the game took in the tick that raised a held sound ({@link SoundEffect#findValues}).
      *
      * @param index the index of the sound, {@code 0} up to {@link #getCount()} minus one
      * @return the values, or {@code null} for a sound without values
      * @throws IndexOutOfBoundsException if no sound has the index
-     * @implSpec Checks the index and returns {@code null}: the sounds carry no values.
+     * @implSpec Checks the index and returns {@code null}.
      */
     default @Nullable Object getValues(int index) {
         Objects.checkIndex(index, this.getCount());
@@ -94,8 +84,8 @@ public interface SoundEffects extends AnimationService, GameSystem {
 
 
     /**
-     * Resolves what the service uses from the game. The animation system calls it once, when it is attached, and the game calls it once, after
-     * every system exists, for the sound effects it holds as its system ({@link #KEY}).
+     * Resolves what the service uses from the game. Called once when the animation system is attached, or by the game for sound effects
+     * registered as its system ({@link #KEY}).
      *
      * @param game the game
      * @implSpec Does nothing.

@@ -11,6 +11,7 @@ import org.fogofwarlabs.sc4j.engine.client.game.SessionCommands;
 import org.fogofwarlabs.sc4j.engine.client.hud.ReplayPanel;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
+import org.fogofwarlabs.sc4j.engine.client.scene.SceneSwitcher;
 import org.fogofwarlabs.sc4j.engine.content.type.Faction;
 import org.fogofwarlabs.sc4j.engine.file.GameFileFormat;
 import org.fogofwarlabs.sc4j.engine.file.GameFileSummary;
@@ -36,11 +37,12 @@ import java.util.List;
 /**
  * Plays a replay back on the {@link DemoGameScreen} through the replay format of the run that recognizes it ({@link GameFileFormat#find},
  * {@link GameFileFormat#readPlayback}): the replay's game in a replay session without local player (every unit shown), driven by the engine
- * {@link ReplayPlayer} of the playback ({@link GamePlayback#createPlayer}) at the speed steps of its pacer, which follows the game's current tick
- * rate, pausable and seekable; the player keeps a state snapshot every {@value #SNAPSHOT_INTERVAL} ticks for the seeks back. The console's
- * queue region holds the engine {@link ReplayPanel}: the game time reached and the replay's end time, the speed, a bar to seek and buttons to
- * pause, change the speed and follow the next player; the top bar shows the followed player's resources and supply, named by its faction. The
- * status line names the checkpoints the playback missed.
+ * {@link ReplayPlayer} of the playback ({@link GamePlayback#createPlayer}). The player is paced at the game's current tick rate, pausable and
+ * seekable, and keeps a state snapshot every {@value #SNAPSHOT_INTERVAL} ticks for seeks back.
+ * <p>
+ * The console's queue region holds the engine {@link ReplayPanel}: the game time reached and the replay's end time, the speed, a bar to seek
+ * and buttons to pause, change the speed and follow the next player. The top bar shows the followed player's resources and supply, named by
+ * its faction. The status line names the checkpoints the playback missed.
  * <p>
  * Slash commands, besides the camera commands: the engine session commands ({@link SessionCommands}: {@code /speed}, {@code /pause},
  * {@code /resume}, {@code /leave}) and {@code /seek} (a game time); {@code /help} lists them all.
@@ -50,6 +52,7 @@ public final class ReplayViewerScene implements ClientScene, ReplayPanel.Viewer 
      * The ticks between two state snapshots of the playback.
      */
     public static final int SNAPSHOT_INTERVAL = 1000;
+
     /**
      * The width of the replay panel's region in the console in logical units.
      */
@@ -146,7 +149,7 @@ public final class ReplayViewerScene implements ClientScene, ReplayPanel.Viewer 
      * earlier open is closed.
      *
      * @param context the client's shared services
-     * @throws IOException if the replay or the map's tileset cannot be read, the run has no replay format that plays it, the demo has no map of the replay or its start does not restore
+     * @throws IOException if the replay or its tileset cannot be read, no replay format plays it, the demo lacks its map or its start does not restore
      */
     @Override
     public void open(@NotNull SceneClient context) throws IOException {
@@ -183,6 +186,7 @@ public final class ReplayViewerScene implements ClientScene, ReplayPanel.Viewer 
         }
 
         this.viewedPlayer = 0;
+
         this.showViewedPlayer();
 
         shown.getScreen().setThemes(this.demo.getSkin().createHudThemes(REPLAY_PANEL_WIDTH));
@@ -235,7 +239,9 @@ public final class ReplayViewerScene implements ClientScene, ReplayPanel.Viewer 
     }
 
     /**
-     * Follows the next player who played: the top bar shows its resources and supply.
+     * Follows the next player.
+     * <p>
+     * Follows the next player who played; the top bar shows its resources and supply.
      */
     @Override
     public void viewNextPlayer() {
@@ -244,6 +250,7 @@ public final class ReplayViewerScene implements ClientScene, ReplayPanel.Viewer 
         }
 
         this.viewedPlayer = (this.viewedPlayer + 1) % this.players.size();
+
         this.showViewedPlayer();
     }
 
@@ -274,6 +281,7 @@ public final class ReplayViewerScene implements ClientScene, ReplayPanel.Viewer 
 
     private void registerCommands(@NotNull DemoGameScreen target) {
         new SessionCommands(this.getPlayer().getPacer(), this.getPlayer()::setPaused, this::leave).register(target.getCommands());
+
         target.getCommands().register(ConsoleCommand.of("/seek", "<time>", "jump to a game time of the replay")
                                                     .describe("Plays forward to the game time over the next frames, or goes back to it from " +
                                                               "the nearest earlier snapshot of the playback. The time is minutes and seconds, " +
@@ -340,9 +348,8 @@ public final class ReplayViewerScene implements ClientScene, ReplayPanel.Viewer 
 
     /**
      * Closes the scene: releases what it holds. A switcher closes a scene it opened when the scene is left or the switcher closes, and the
-     * retained scene ({@link org.fogofwarlabs.sc4j.engine.client.scene.SceneSwitcher#setRetainedScene}) only when the switcher closes,
-     * also if it never opened it. It closes no other scene it never opened, such as a requested scene it never switched to or a scene that
-     * failed to open.
+     * retained scene ({@link SceneSwitcher#setRetainedScene}) only when the switcher closes, also if it never opened it. It closes no other
+     * scene it never opened, such as a requested scene it never switched to or a scene that failed to open.
      * <p>
      * Releases the screen's pictures and closes the replay's player ({@link ReplayPlayer#close()}).
      */

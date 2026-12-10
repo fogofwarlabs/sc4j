@@ -9,12 +9,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Tests the effect journal: an effect plays at the play step, not at its submission, and once even when its tick runs again; an effect a tick
- * that ran again no longer has is cancelled in submit order if it played and never plays otherwise; a confirmed tick's effects are forgotten;
- * a failing effect leaves the queue so that the next play step goes on; an effect of a tick that is not presented never plays, also when
- * the tick runs again presented, and is forgotten without a cancel; a dropped effect never plays, while the cancels of played ones stay; a
- * confirmed-only effect plays once its tick is confirmed and never if a run again drops it; and a long effect that a run again moves to a later tick within its match window keeps playing, also when the tick is past the frontier,
- * while an unmatched one is cancelled once the re-simulation passed the frontier and the window.
+ * Tests that a {@link TickEffects} journal plays, skips, cancels, drops and takes over the effects of ticks that run again.
  */
 final class TickEffectsTest {
     private static final int FIRST_TICK = 10;
@@ -57,7 +52,7 @@ final class TickEffectsTest {
     private int frontierTick;
 
     /**
-     * Ends a run of a tick as the simulation does: the first run of a tick moves the frontier past it.
+     * Ends a run of a tick and moves the frontier past it as the simulation does.
      */
     private void endTick(@NotNull TickEffects effects, int tick) {
         this.frontierTick = Math.max(this.frontierTick, tick + 1);

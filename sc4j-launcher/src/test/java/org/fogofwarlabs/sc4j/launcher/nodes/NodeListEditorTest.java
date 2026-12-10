@@ -16,8 +16,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Tests the node list editor: the field checks with their reasons, the proposed lists of add, replace, remove and move, and an edited list
- * saved and read back through the shared node list file with the pinned key of a hand-written entry kept silently.
+ * Tests {@link NodeListEditor}: the field checks, the proposed lists of add, replace, remove and move, and an edited list saved and read back
+ * through the node list file with the pinned key of a hand-written entry kept.
  */
 final class NodeListEditorTest {
     private static final @NotNull ConfiguredNode FIRST = ConfiguredNode.parse("first.example.org:7455", null);

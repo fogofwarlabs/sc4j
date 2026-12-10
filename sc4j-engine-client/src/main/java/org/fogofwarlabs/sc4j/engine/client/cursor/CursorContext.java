@@ -4,10 +4,9 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Names what the pointer is over or about to do, which chooses the cursor picture ({@link CursorSet}): an open key, compared by identity. The
- * engine contexts are the constants of this class; a game adds its own ({@link #of}), for example gather, repair or an ability's target, each
- * with the context it falls back to. A context without its own picture shows the picture of its fallback: a diagonal scroll falls back to its
- * vertical scroll, an invalid site to a site, every other engine context to {@link #NORMAL}.
+ * Names what the pointer is over or about to do, which chooses the cursor picture ({@link CursorSet}): an open key, compared by identity. A
+ * game adds its own contexts ({@link #of}), each with the context it falls back to. A context without its own picture shows the picture of its
+ * fallback: a diagonal scroll falls back to its vertical scroll, an invalid site to a site, every other engine context to {@link #NORMAL}.
  */
 public final class CursorContext {
     /**

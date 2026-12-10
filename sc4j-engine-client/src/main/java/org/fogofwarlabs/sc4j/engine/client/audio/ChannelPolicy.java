@@ -3,8 +3,9 @@ package org.fogofwarlabs.sc4j.engine.client.audio;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Chooses the channel of {@link SoundChannels} a new sound plays on: a free one, one whose sound it replaces, or none. The engine defaults are
- * {@link PriorityChannelPolicy} (sound effects) and {@link OldestChannelPolicy} (one-off sounds).
+ * Chooses the channel of {@link SoundChannels} that a new sound plays on: a free one, one whose sound it replaces, or none.
+ * <p>
+ * Engine implementations: {@link PriorityChannelPolicy} for sound effects and {@link OldestChannelPolicy} for one-off sounds.
  */
 public interface ChannelPolicy {
     /**
@@ -15,7 +16,7 @@ public interface ChannelPolicy {
     /**
      * Chooses the channel of a new sound.
      *
-     * @param channels the channels, whose state ({@link SoundChannels#isPlaying}, {@link SoundChannels#getCue}, {@link SoundChannels#getStartSequence}) the policy reads
+     * @param channels the channels to choose from
      * @param cue      the new sound
      * @return the channel index, or {@link #NO_CHANNEL} if the sound does not play
      */

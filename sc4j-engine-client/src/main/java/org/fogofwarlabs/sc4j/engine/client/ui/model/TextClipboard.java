@@ -4,14 +4,13 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Exchanges the text of {@link TextEditOperation#CUT}, {@link TextEditOperation#COPY} and {@link TextEditOperation#PASTE}; a client uses
- * the system clipboard of its window ({@link WindowClipboard}).
+ * Holds the clipboard text of {@link TextEditOperation#CUT}, {@link TextEditOperation#COPY} and {@link TextEditOperation#PASTE}.
  */
 public interface TextClipboard {
     /**
      * Reads the clipboard text.
      *
-     * @return the clipboard text, or {@code null} when it holds none
+     * @return the clipboard text, or {@code null} if it holds none
      */
     @Nullable String read();
 

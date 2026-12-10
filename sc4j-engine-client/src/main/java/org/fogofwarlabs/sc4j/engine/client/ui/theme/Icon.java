@@ -7,8 +7,8 @@ import org.fogofwarlabs.sc4j.engine.resource.graphics.Picture;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Draws one picture of an {@link IconCatalog} fitted into a rectangle ({@link PictureScaling#FIT}), with an optional team colour and a
- * colour multiplied with it.
+ * Draws a picture of an {@link IconCatalog} fitted into a rectangle ({@link PictureScaling#FIT}) with an optional team colour and a
+ * multiplied colour.
  */
 public final class Icon {
     private final @NotNull PictureRenderer renderer;
@@ -17,7 +17,7 @@ public final class Icon {
     /**
      * Creates an {@link Icon} instance.
      *
-     * @param renderer the renderer that draws the picture, on the canvas of the interface
+     * @param renderer the renderer that draws the picture on the interface canvas
      * @param picture  the picture
      */
     public Icon(@NotNull PictureRenderer renderer, @NotNull Picture picture) {

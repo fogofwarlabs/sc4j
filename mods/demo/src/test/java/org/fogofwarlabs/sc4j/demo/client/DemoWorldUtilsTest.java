@@ -47,6 +47,7 @@ final class DemoWorldUtilsTest {
         return Assertions.fail("The first player has no town hall.");
     }
 
+
     @Test
     void ashen_ford_uses_the_isometric_projection_with_its_diamond_tiles() throws IOException {
         try (DemoGameScenario scenario = new DemoGameScenario()) {

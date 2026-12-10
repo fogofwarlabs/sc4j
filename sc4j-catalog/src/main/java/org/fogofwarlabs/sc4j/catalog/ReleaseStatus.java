@@ -14,12 +14,12 @@ import java.net.URI;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * Tells a running version and how it stands against the latest release. A checked status reads the version of the latest release once through
- * its {@link ReleaseReader} (the releases of a repository, {@link #ofRepository}, or a source that already read it, {@link #ofReader}, for
- * example the launcher that started the run), on a daemon thread of its own that starts when its state or latest version is first asked for, so
- * a run whose screens never show it reads nothing; a newer latest version is {@link ReleaseState#UPDATE_AVAILABLE}, another one
- * {@link ReleaseState#UP_TO_DATE}, and a failed read leaves the state {@link ReleaseState#UNKNOWN}. The getters may be called from any thread,
- * for example on every frame of a menu that shows the state.
+ * Holds a running version and how it stands against the latest release.
+ * <p>
+ * A checking status reads the latest release version once through its {@link ReleaseReader} ({@link #ofRepository}, {@link #ofReader}) on
+ * a daemon thread that starts when its state or latest version is first asked for. A newer latest version gives
+ * {@link ReleaseState#UPDATE_AVAILABLE}, another one {@link ReleaseState#UP_TO_DATE}, and a failed read {@link ReleaseState#UNKNOWN}. The
+ * getters may be called from any thread.
  */
 public final class ReleaseStatus {
     private static final @NotNull Logger LOGGER = Logger.of(ReleaseStatus.class);
@@ -62,8 +62,8 @@ public final class ReleaseStatus {
     }
 
     /**
-     * Creates a {@link ReleaseStatus} instance whose state never changes, for a run that reads no release. The latest version is given exactly
-     * when the state knows it ({@link ReleaseState#isLatestKnown()}).
+     * Creates a {@link ReleaseStatus} instance whose state never changes. The latest version is given exactly when the state knows it
+     * ({@link ReleaseState#isLatestKnown()}).
      *
      * @param runningVersion the running version, such as {@code 0.1.3}
      * @param state          the state

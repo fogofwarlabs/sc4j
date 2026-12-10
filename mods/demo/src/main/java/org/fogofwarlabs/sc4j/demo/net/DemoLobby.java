@@ -13,6 +13,7 @@ import org.fogofwarlabs.sc4j.engine.file.RecordingStart;
 import org.fogofwarlabs.sc4j.engine.game.ControllerKind;
 import org.fogofwarlabs.sc4j.engine.game.GameOptions;
 import org.fogofwarlabs.sc4j.engine.game.MapReference;
+import org.fogofwarlabs.sc4j.engine.lockstep.ConnectionState;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer;
 import org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity;
 import org.fogofwarlabs.sc4j.engine.net.game.NetworkGame;
@@ -45,14 +46,13 @@ import java.util.List;
  * on the loopback address, whose host publishes the room in its {@link LanRoomDirectory}; over Beacon.Link it is the {@link LinkNetwork} of
  * the machine's Beacon.Link session, whose host publishes the room in its {@link LinkRoomDirectory}. A room has the two player slots and the
  * turn-based rules of its turn rate ({@link #createRoom}); the host chooses its name, its turn rate and over Beacon.Link a password, and the
- * room's published description carries the turn rate, so a room list shows it. The host starts the game, and every machine's network game
+ * room's published description carries the turn rate, which a room list shows. The host starts the game, and every machine's network game
  * creates its game, transport and session from the start, with the recording of the confirmed ticks in the room's replay format on the game's
  * simulation ({@link #getRecording()}, {@link GameFileFormat#createRecording} through the network game's recorder). Every machine records the
- * same commands at the same ticks, so the replays of one game are equal on every machine. The first tick waits until every machine reported
- * it is ready ({@link #reportReady()}, the stage {@value #READY_STAGE} of the game's {@link StartBarrier}); a machine that leaves no longer
- * holds it, and a machine that has not reported within the transport's drop time after this machine did is removed from the game's messages
- * ({@link PeerMessages#removePeer}), so the first tick runs and the transport's wait and drop take over. The game's chat runs over the game's
- * messages ({@link #createChat()}).
+ * same commands at the same ticks; the replays of one game are equal on every machine. The first tick waits until every machine reported it
+ * is ready ({@link #reportReady()}, the stage {@value #READY_STAGE} of the game's {@link StartBarrier}); a machine that leaves does not hold
+ * it, and a machine that has not reported within the transport's drop time of a disconnected participant after this machine did is removed
+ * from the game's messages ({@link PeerMessages#removePeer}). The game's chat runs over the game's messages ({@link #createChat()}).
  * <p>
  * The room is polled on the thread that drives it and never blocks.
  *
@@ -118,7 +118,7 @@ public final class DemoLobby<A> implements Closeable {
         }
 
         /**
-         * @return the resend, overdue and drop times of the game's transport: the settings' transport timing
+         * @return the resend time and the waiting times of the game's transport: the settings' transport timing
          */
         @Override
         public @NotNull TransportTimeouts getTimeouts() {
@@ -440,7 +440,7 @@ public final class DemoLobby<A> implements Closeable {
     /**
      * Runs the game's next tick once every machine is ready ({@link #isEveryoneReady()}) and the other machines' turns for it arrived; before
      * every machine is ready it only carries out the network's work, and removes from the game's messages the machines that have not reported
-     * they are ready the transport's drop time after this machine did.
+     * they are ready the transport's drop time of a disconnected participant after this machine did.
      *
      * @return {@code true} if the tick ran, {@code false} otherwise
      * @throws UncheckedIOException if the network fails
@@ -466,7 +466,7 @@ public final class DemoLobby<A> implements Closeable {
         PeerMessages<A> messages = this.game.getMessages();
 
         if (barrier == null || messages == null || messages.isLeft() ||
-            barrier.getWaitingMillis(READY_STAGE) < this.factory.getTimeouts().getDropMillis()) {
+            barrier.getWaitingMillis(READY_STAGE) < this.factory.getTimeouts().getWaitingTimes().getDropMillis(ConnectionState.DISCONNECTED)) {
             return;
         }
 

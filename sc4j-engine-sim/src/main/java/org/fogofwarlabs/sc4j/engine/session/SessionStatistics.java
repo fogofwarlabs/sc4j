@@ -3,9 +3,9 @@ package org.fogofwarlabs.sc4j.engine.session;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Holds what a {@link NetworkSession} counted and measured up to one moment: its ticks, its current input delay and mode, its rollbacks and
- * held ticks, and the measured costs of its timeline in nanoseconds ({@link #UNKNOWN} when not measured, always for a session without
- * timeline). A turn-based session reports its turn latency as its delay, {@link InputMode#DELAY} and no rollback.
+ * Holds what a {@link NetworkSession} counted and measured up to one moment: ticks, input delay and mode, rollbacks, held ticks and the
+ * timeline costs in nanoseconds ({@link #UNKNOWN} when not measured). A turn-based session reports its turn latency as its delay,
+ * {@link InputMode#DELAY} and no rollback.
  * <p>
  * Statistics are immutable.
  */

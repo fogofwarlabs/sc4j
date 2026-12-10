@@ -12,44 +12,38 @@ import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 /**
- * Translates the local player's input into commands for the selected units, the engine default {@link CommandIssuer}:
+ * The engine default {@link CommandIssuer}.
  * <ul>
- * <li>a key press (or a repeat of a repeatable binding) of a bound key runs its {@link CommandAction} ({@link #run}); a targeted action waits
- * for a target as the pending action of the {@link TargetingMode};</li>
- * <li>with a pending action, a left press on the map ({@link TargetPicker}) issues it at the target (an action that refuses the target keeps
- * waiting), a right press or Escape cancels it;</li>
- * <li>without a pending action, a right press on the map issues the default action (for example move or attack) at the target.</li>
+ * <li>A key press, or a repeat of a repeatable binding, of a bound key runs its {@link CommandAction} ({@link #run}); a targeted action becomes
+ * the pending action of the {@link TargetingMode}.</li>
+ * <li>With a pending action, a left press on the map ({@link TargetPicker}) issues it at the target, and a right press or Escape cancels it.</li>
+ * <li>Without a pending action, a right press on the map issues the default action at the target.</li>
  * </ul>
- * Shift held queues the commands after the units' current orders, so a binding table that leaves Shift out of its compared modifiers
- * ({@link #COMPARED_MODIFIERS}) runs a bound action queued with Shift. The commands go to the {@link CommandSink} in the order they are issued;
- * no action runs and no default action is issued while the selection is empty. An action the player cannot run now
- * ({@link CommandAction#findRefusal}) neither runs nor waits, and a pending action that became refused is dropped when it would be issued;
- * each refused verdict of the game's rules goes to the refusal listener ({@link #setRefusalListener}). A pending action started with a selection
- * is issued even if the selection emptied meanwhile: the action decides what it submits.
+ * Shift queues the commands after the units' current orders; a binding table that compares {@link #COMPARED_MODIFIERS} runs a bound action with
+ * Shift as well. The commands go to the {@link CommandSink} in issue order. No action runs and no default action is issued while the selection is
+ * empty, but a pending action is issued even if the selection emptied meanwhile. A refused action ({@link CommandAction#findRefusal}) neither runs
+ * nor waits, a pending action that became refused is dropped when it would be issued, and each refused verdict goes to the refusal listener.
  * <p>
- * An issuer without player (an observer or a replay viewer) issues nothing: it runs no action and takes no input. The issuer reads its player at
- * each use, a fixed player or the one a supplier gives ({@link #ofPlayerSupplier}), so a client whose issuing player changes while the screen
- * runs (a replay viewer who switches the shown player) keeps one issuer; a pending action stays pending across the change and is issued for the
- * player of that time.
+ * An issuer without a player (an observer or a replay viewer) issues nothing and takes no input. The issuer reads its player at each use, fixed or
+ * from a supplier ({@link #ofPlayerSupplier}); a pending action stays pending when the player changes and is issued for the player of that time.
  * <p>
- * The picker reads the event's position: a client that hands the issuer events in its own coordinates (for example map pixels,
- * {@link InputEvent#createAt}) gives it a picker of those coordinates.
+ * The picker reads the event's position, so it takes the coordinates of the events the issuer receives ({@link InputEvent#createAt}).
  */
 public final class StandardCommandIssuer implements CommandIssuer {
     /**
-     * The modifiers the key bindings of an issuer compare: Control, Alt and Super, not Shift, which queues the action of a binding.
+     * The modifiers the key bindings of an issuer compare: Control, Alt and Super, not Shift.
      */
     public static final int COMPARED_MODIFIERS = KeyModifier.CONTROL.getMask() | KeyModifier.ALT.getMask() | KeyModifier.SUPER.getMask();
 
     /**
      * Creates a {@link StandardCommandIssuer} instance whose player a supplier gives at each use, without a default action.
      *
-     * @param playerSupplier the supplier of the local player who issues the commands, which gives {@code null} while an observer issues none
+     * @param playerSupplier the supplier of the local player who issues the commands, giving {@code null} for an observer
      * @param sink           the receiver of the commands, or {@code null} for an observer
      * @param selection      the player's selection
      * @param bindings       the key bindings of the actions
      * @param picker         the finder of the target the player points at
-     * @param targeting      the targeting mode, shared with the interface that shows it
+     * @param targeting      the targeting mode that holds the pending action
      * @return the created {@link StandardCommandIssuer} instance
      */
     public static @NotNull StandardCommandIssuer ofPlayerSupplier(@NotNull Supplier<@Nullable Player> playerSupplier,
@@ -77,7 +71,7 @@ public final class StandardCommandIssuer implements CommandIssuer {
     /**
      * Creates a {@link StandardCommandIssuer} instance without a default action and with its own targeting mode.
      *
-     * @param player    the local player who issues the commands, or {@code null} for an observer who issues none
+     * @param player    the local player who issues the commands, or {@code null} for an observer
      * @param sink      the receiver of the commands, or {@code null} for an observer
      * @param selection the player's selection
      * @param bindings  the key bindings of the actions
@@ -94,12 +88,12 @@ public final class StandardCommandIssuer implements CommandIssuer {
     /**
      * Creates a {@link StandardCommandIssuer} instance without a default action.
      *
-     * @param player    the local player who issues the commands, or {@code null} for an observer who issues none
+     * @param player    the local player who issues the commands, or {@code null} for an observer
      * @param sink      the receiver of the commands, or {@code null} for an observer
      * @param selection the player's selection
      * @param bindings  the key bindings of the actions
      * @param picker    the finder of the target the player points at
-     * @param targeting the targeting mode, shared with the interface that shows it
+     * @param targeting the targeting mode that holds the pending action
      */
     public StandardCommandIssuer(@Nullable Player player,
                                  @Nullable CommandSink sink,
@@ -113,12 +107,12 @@ public final class StandardCommandIssuer implements CommandIssuer {
     /**
      * Creates a {@link StandardCommandIssuer} instance whose player a supplier gives at each use, without a default action.
      *
-     * @param playerSupplier the supplier of the local player who issues the commands, which gives {@code null} while an observer issues none
+     * @param playerSupplier the supplier of the local player who issues the commands, giving {@code null} for an observer
      * @param sink           the receiver of the commands, or {@code null} for an observer
      * @param selection      the player's selection
      * @param bindings       the key bindings of the actions
      * @param picker         the finder of the target the player points at
-     * @param targeting      the targeting mode, shared with the interface that shows it
+     * @param targeting      the targeting mode that holds the pending action
      */
     private StandardCommandIssuer(@NotNull Supplier<@Nullable Player> playerSupplier,
                                   @Nullable CommandSink sink,
@@ -197,7 +191,7 @@ public final class StandardCommandIssuer implements CommandIssuer {
     }
 
     /**
-     * Sets the receiver of the refusals of the actions the player tries to run, for example to show a message.
+     * Sets the receiver of the refusals of the actions the player tries to run.
      *
      * @param refusalListener the receiver, or {@code null} for none
      */
@@ -207,7 +201,7 @@ public final class StandardCommandIssuer implements CommandIssuer {
     }
 
     /**
-     * @return the targeted action waiting for its target, or {@code null}
+     * @return the targeted action waiting for its target, or {@code null} if none
      */
     @Override
     public @Nullable CommandAction getPendingAction() {
@@ -216,7 +210,7 @@ public final class StandardCommandIssuer implements CommandIssuer {
 
 
     /**
-     * Submits one command of the local player to the receiver of the commands; an observer's issuer submits nothing.
+     * Submits one command of the local player to the command receiver. An issuer without a player submits nothing.
      *
      * @param <C>     the command class
      * @param type    the command type
@@ -233,9 +227,8 @@ public final class StandardCommandIssuer implements CommandIssuer {
     }
 
     /**
-     * Runs an action for the selected units: an action without a target issues its commands now, a targeted one becomes the pending action;
-     * an action the player cannot run now does neither, and its refused verdict goes to the refusal listener. A key binding or a command card
-     * button calls it.
+     * Runs an action for the selected units. An action without a target issues its commands at once and a targeted one becomes the pending
+     * action; a refused action does neither and its verdict goes to the refusal listener.
      *
      * @param action the action
      * @param queued whether the commands queue after the units' current orders
@@ -272,7 +265,7 @@ public final class StandardCommandIssuer implements CommandIssuer {
 
     /**
      * Handles an input event: a bound key runs its action, Escape or a right press cancels the pending action, a left press on the map issues
-     * the pending action and a right press on the map the default action.
+     * the pending action and a right press on the map issues the default action.
      *
      * @param event the event
      * @return {@code true} if the event ran, issued or cancelled an action or a pending action refused the target, {@code false} otherwise
@@ -324,7 +317,7 @@ public final class StandardCommandIssuer implements CommandIssuer {
             return true;
         }
 
-        // The pending action stays pending while it is issued (it may read it) and keeps waiting if it refuses the target.
+        // The pending action stays pending while it is issued and keeps waiting if it refuses the target.
         if (action.issue(this, target, queued) && this.targeting.getAction() == action) {
             this.targeting.cancel();
         }
@@ -333,7 +326,7 @@ public final class StandardCommandIssuer implements CommandIssuer {
     }
 
     /**
-     * Checks whether an action is refused now and hands its refused verdict to the refusal listener.
+     * Checks whether an action is refused and hands its verdict to the refusal listener.
      *
      * @param action the action
      * @return {@code true} if the action is refused, {@code false} otherwise

@@ -43,6 +43,7 @@ final class ChannelRelayTest {
         Assertions.assertTrue(channel.send(ByteBuffer.wrap(text.getBytes(StandardCharsets.UTF_8))));
     }
 
+
     private final @NotNull ClientScenario scenario;
 
     private @Nullable PeerSocket node;
@@ -92,7 +93,7 @@ final class ChannelRelayTest {
     }
 
     /**
-     * Sends a datagram each way; the clock moves meanwhile, so that datagrams through a delaying NAT arrive.
+     * Sends a datagram each way and moves the clock until each one arrives.
      */
     private void assertCarries(@NotNull ParticipantChannel @NotNull [] channels, @NotNull String text) throws IOException {
         sendText(channels[0], text);

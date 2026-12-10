@@ -97,8 +97,9 @@ final class NodeRequests {
         long number = this.takeRequestNumber();
         long nowMillis = this.client.getEpochMillis();
         ClientConfiguration configuration = this.client.getConfiguration();
-        PendingRequest request = new PendingRequest(number, node, message, padded, owner, nowMillis, configuration.getRequestAttempts() - 1,
-                                                    nowMillis + configuration.getResendMillis());
+        PendingRequest request = new PendingRequest(number, node, message, padded,
+                                                    owner,
+                                                    nowMillis, configuration.getRequestAttempts() - 1, nowMillis + configuration.getResendMillis());
 
         this.pending.put(number, request);
         this.transmit(node, message, padded, number);
@@ -185,6 +186,11 @@ final class NodeRequests {
     /**
      * Takes the round trip time of an answered request as a sample of the session's coordinate, against the node's coordinate from this answer
      * or its last answer that carried one; the answer to a resent request gives none.
+     *
+     * @param node      the node that answered
+     * @param request   the answered request
+     * @param reply     the reply
+     * @param nowMillis the protocol clock time
      */
     private void sampleCoordinate(@NotNull NodeSession node, @NotNull PendingRequest request, @NotNull Envelope reply, long nowMillis) {
         CoordinateReport carried = switch (reply.getBody()) {

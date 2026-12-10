@@ -19,16 +19,8 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * Tests the engine's datagram lockstep transport on 127.0.0.1: engine peers playing the skirmish game over it reach the same state hash every tick as
- * over the in-memory network, also through a link that loses, duplicates and reorders datagrams; a peer that leaves is reported at the same game tick
- * by every other participant and reports its leave as its local departure; a silent peer is overdue, then dropped by every other participant at the
- * same tick; a peer dropped by one participant is dropped by all, learns it (its local departure), and its turns that one participant missed are
- * relayed; a second drop during the agreement of a first one leaves the remaining participants with the same turns and departures; a peer whose
- * departure notice reaches only one participant is reported as left by every participant; a drop whose missing turns only a participant that left
- * held is lowered, so the session plays on; a long turn is reassembled from its datagrams; foreign datagrams are ignored.
- * <p>
- * Every round of the test clock first takes in the datagrams sent in the round before, so that the timeouts see the same delivery however fast
- * the system delivers.
+ * Tests the engine's datagram lockstep transport on 127.0.0.1: the same state hash every tick as over the in-memory network, also over a lossy
+ * link, leaves, drops and their agreement, long turns and foreign datagrams.
  */
 final class DatagramLockstepTransportTest {
     private static final int SESSION_ID = 0x2026_1106;
@@ -147,6 +139,7 @@ final class DatagramLockstepTransportTest {
         );
 
         machines.get(1).setLeave(LEAVE_TICK, LEAVE_REASON);
+
         this.run(machines, transports);
 
         Assertions.assertEquals(this.runInMemory(3, LEAVE_TICK), machines.get(0).getTickHashes());
@@ -167,7 +160,7 @@ final class DatagramLockstepTransportTest {
 
         LockstepGameScenario.run(machines, STOP_TICK, () -> this.advance(transports));
 
-        // The third machine falls silent: it no longer runs, sends or answers.
+        // The third machine falls silent: it stops running, sending and answering.
         LockstepGameScenario.run(machines.subList(0, 2), FRAME_COUNT, () -> {
             this.advance(transports.subList(0, 2));
 
@@ -197,8 +190,9 @@ final class DatagramLockstepTransportTest {
 
         LockstepGameScenario.run(machines, STOP_TICK, () -> this.advance(transports));
 
-        // The third machine's datagrams no longer reach the second one; a person at the second one drops it once it is overdue.
+        // The third machine's datagrams stop reaching the second one, which requests the drop once the third one is overdue.
         ((LossyDatagramEndpoint) this.endpoints.get(2)).setBlocked(this.endpoints.get(1).getLocalAddress(), true);
+
         LockstepGameScenario.run(machines, FRAME_COUNT, () -> {
             this.advance(transports);
 
@@ -231,8 +225,8 @@ final class DatagramLockstepTransportTest {
             this.exchangeTurns(transports, records);
         }
 
-        // The fourth peer's next turn reaches only the third, then it falls silent; the third peer's datagrams no longer reach the first, which
-        // drops both. Its report of the third peer's drop reaches the second peer only later, so the second peer still counts the third one,
+        // The fourth peer's next turn reaches only the third, then it falls silent; the third peer's datagrams stop reaching the first, which
+        // drops both. The first peer's report of the third peer's drop reaches the second peer late: the second peer still counts the third one,
         // which holds one more turn of the fourth peer, while the first peer agrees without it.
         InetSocketAddress first = this.endpoints.get(0).getLocalAddress();
         InetSocketAddress second = this.endpoints.get(1).getLocalAddress();
@@ -246,6 +240,7 @@ final class DatagramLockstepTransportTest {
                                                                                        bytes[MESSAGE_TYPE_OFFSET] == DROP_REPORT_TYPE &&
                                                                                        bytes[DROPPED_PEER_OFFSET] == 2 &&
                                                                                        this.clock.getMillis() < lossEnd);
+
         transports.get(3).sendTurn(new byte[]{3, 0});
 
         for (int round = 0; round < AGREEMENT_ROUNDS; round++) {
@@ -269,12 +264,13 @@ final class DatagramLockstepTransportTest {
             this.exchangeTurns(transports, records);
         }
 
-        // The third peer leaves; its notice reaches the first peer only, so a person at the second one drops it once it is overdue.
+        // The third peer leaves; its notice reaches only the first peer, and the second one requests the drop once the third one is overdue.
         InetSocketAddress second = this.endpoints.get(1).getLocalAddress();
         LockstepPeer leaver = transports.get(2).getLocalPeer();
 
         ((LossyDatagramEndpoint) this.endpoints.get(2)).setLossRule((bytes, target) -> target.equals(second) &&
                                                                                        bytes[MESSAGE_TYPE_OFFSET] == DEPARTURE_TYPE);
+
         transports.get(2).leave(LEAVE_REASON);
 
         for (int round = 0; round < AGREEMENT_ROUNDS; round++) {
@@ -308,8 +304,7 @@ final class DatagramLockstepTransportTest {
         }
 
         // The fourth peer's next turn reaches only the third, then it falls silent; the third peer's relays of it are lost, and the third peer
-        // leaves a little after it ran the fourth peer's last turn, when the others agreed that turn. Only the first and second peer remain,
-        // and neither holds it.
+        // leaves a few rounds after it ran the fourth peer's last turn. The first and second peer remain and neither holds that turn.
         InetSocketAddress first = this.endpoints.get(0).getLocalAddress();
         InetSocketAddress second = this.endpoints.get(1).getLocalAddress();
         LossyDatagramEndpoint last = (LossyDatagramEndpoint) this.endpoints.get(3);
@@ -318,6 +313,7 @@ final class DatagramLockstepTransportTest {
         last.setBlocked(second, true);
         ((LossyDatagramEndpoint) this.endpoints.get(2)).setLossRule((bytes, target) -> bytes[MESSAGE_TYPE_OFFSET] == TURN_TYPE &&
                                                                                        bytes[TURN_OWNER_OFFSET] == 3);
+
         transports.get(3).sendTurn(new byte[]{3, 0});
 
         boolean left = false;
@@ -494,7 +490,7 @@ final class DatagramLockstepTransportTest {
             addresses.add(new PeerRoute<>(new LockstepPeer(number), endpoint.getLocalAddress()));
         }
 
-        TransportTimeouts timeouts = new TransportTimeouts(RESEND_MILLIS, OVERDUE_MILLIS, DROP_MILLIS);
+        TransportTimeouts timeouts = new TransportTimeouts(RESEND_MILLIS, new WaitingTimes(OVERDUE_MILLIS, 0L, DROP_MILLIS));
         List<DatagramLockstepTransport<InetSocketAddress>> transports = new ArrayList<>();
 
         for (int number = 0; number < peerCount; number++) {

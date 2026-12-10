@@ -12,19 +12,19 @@ import java.util.*;
 import java.util.function.Consumer;
 
 /**
- * Runs the Beacon.Link channel chat over the engine's community session: it keeps the player in one channel, or in up to
- * {@value CommunitySession#MAXIMUM_CHANNELS} channels at once when it keeps channels, turns the channels' lines, members, whispers and the typed
- * slash commands into log entries ({@link ChatEntry}), orders a channel's members for the user list, lists the known channels and manages the
- * friends and the blocked players: the community session's ignore list, which the account's sessions share (their lines and whispers are hidden,
- * their rooms not listed; {@code /ignore} and blocking are one list). The input either says lines in the current channel or whispers to a player
- * ({@link #getWhisperTarget}). The slash commands are the {@link ChatCommand}s.
+ * Runs the Beacon.Link channel chat over a {@link CommunitySession}. The chat is in one channel, or in up to
+ * {@value CommunitySession#MAXIMUM_CHANNELS} channels when it keeps channels. It turns channel lines, members, whispers and the typed slash
+ * commands ({@link ChatCommand}) into log entries ({@link ChatEntry}), orders a channel's members for the user list, lists the known channels
+ * and manages friends and blocked players. The blocked players are the community session's ignore list, shared by the account's sessions:
+ * their lines and whispers are hidden and their rooms are not listed. The input says lines in the current channel or whispers to a player
+ * ({@link #getWhisperTarget}).
  * <p>
- * An entry names the channel it belongs to ({@link ChatEntry#getChannel()}): a line, a member notice and the notices of entering and leaving
- * name their channel, a whisper names none, and the other entries, the notices after a sent whisper included, name the current channel.
+ * An entry names its channel ({@link ChatEntry#getChannel()}): lines, member notices and the enter and leave notices name their channel,
+ * whispers name none, and the other entries, the notices after a sent whisper included, name the current channel.
  * <p>
- * A client keeps one chat per session: it keeps listening and logging while the player is in a room or a game, and keeps the last
- * {@value #HISTORY} entries, which a log can take first when it is added ({@link #addLog}). Several logs take the entries at once. The
- * screens draw it; it holds no drawing state.
+ * A client keeps one chat per session. The chat keeps listening while the player is in a room or a game and keeps the last {@value #HISTORY}
+ * entries, which a log can take first when it is added ({@link #addLog}). Several logs can take the entries at once. The chat holds no
+ * drawing state.
  */
 public final class ChannelChat implements CommunityListener {
     /**
@@ -289,6 +289,36 @@ public final class ChannelChat implements CommunityListener {
     }
 
     /**
+     * Returns a player's mod as the user list shows it: the mod id and version, with the mark of another version.
+     *
+     * @param player the player
+     * @return the mod text
+     */
+    public @NotNull String describeMod(@NotNull PlayerPresence player) {
+        return this.players.describeMod(player);
+    }
+
+    /**
+     * Returns a player's status text, with the channel of a player in a channel.
+     *
+     * @param player the player
+     * @return the status text
+     */
+    public @NotNull String describeStatus(@NotNull PlayerPresence player) {
+        return this.players.describeStatus(player);
+    }
+
+    /**
+     * Returns a player's status word.
+     *
+     * @param player the player's presence, or {@code null} for a player who is offline
+     * @return the status word
+     */
+    public @NotNull String getStatusText(@Nullable PlayerPresence player) {
+        return this.players.getStatusText(player);
+    }
+
+    /**
      * Lists the channels for the channel list: the channels the session knows of ({@link CommunitySession#listChannels()}), then the current
      * channel and the shared channel when the session knows of neither.
      *
@@ -324,6 +354,17 @@ public final class ChannelChat implements CommunityListener {
      */
     public @Nullable PlayerPresence findPresence(@NotNull LinkPlayer player) {
         return this.community.getPresence(player);
+    }
+
+    /**
+     * Finds a player the session sees: a member of a joined channel or a friend, by tagged name ({@code Name#tag}, case ignored), or by name
+     * alone when one player has it.
+     *
+     * @param name the tagged name or the name
+     * @return the player's presence, or {@code null} if none or several match
+     */
+    public @Nullable PlayerPresence findPlayer(@NotNull String name) {
+        return this.players.findPlayer(name);
     }
 
 
@@ -468,6 +509,26 @@ public final class ChannelChat implements CommunityListener {
      */
     public void unblock(@NotNull LinkPlayer player) {
         this.blocks.unblock(player);
+    }
+
+    /**
+     * Adds a friend by tagged name ({@code Name#tag}) or by a name one player the session sees has; an unknown name or the friend limit is
+     * logged as an error.
+     *
+     * @param name the tagged name or the name
+     * @return {@code true} if the player is a friend now, {@code false} otherwise
+     */
+    public boolean addFriend(@NotNull String name) {
+        return this.friends.add(name);
+    }
+
+    /**
+     * Removes a friend.
+     *
+     * @param player the friend
+     */
+    public void removeFriend(@NotNull LinkPlayer player) {
+        this.friends.remove(player);
     }
 
     /**
@@ -731,73 +792,12 @@ public final class ChannelChat implements CommunityListener {
                                                             this.players.describeStatus(player)));
     }
 
-    /**
-     * Returns a player's mod as the user list shows it: the mod id and version, with the mark of another version.
-     *
-     * @param player the player
-     * @return the mod text
-     */
-    public @NotNull String describeMod(@NotNull PlayerPresence player) {
-        return this.players.describeMod(player);
-    }
-
-    /**
-     * Returns a player's status text, with the channel of a player in a channel.
-     *
-     * @param player the player
-     * @return the status text
-     */
-    public @NotNull String describeStatus(@NotNull PlayerPresence player) {
-        return this.players.describeStatus(player);
-    }
-
-    /**
-     * Returns a player's status word.
-     *
-     * @param player the player's presence, or {@code null} for a player who is offline
-     * @return the status word
-     */
-    public @NotNull String getStatusText(@Nullable PlayerPresence player) {
-        return this.players.getStatusText(player);
-    }
-
-    /**
-     * Adds a friend by tagged name ({@code Name#tag}) or by a name one player the session sees has; an unknown name or the friend limit is
-     * logged as an error.
-     *
-     * @param name the tagged name or the name
-     * @return {@code true} if the player is a friend now, {@code false} otherwise
-     */
-    public boolean addFriend(@NotNull String name) {
-        return this.friends.add(name);
-    }
-
-    /**
-     * Removes a friend.
-     *
-     * @param player the friend
-     */
-    public void removeFriend(@NotNull LinkPlayer player) {
-        this.friends.remove(player);
-    }
-
     private void showHelp() {
         this.history.addInfo(CommunityText.HELP_TITLE.get(this.locale));
 
         for (ChatCommand command : ChatCommand.values()) {
             this.history.addInfo(command.getHelp().get(this.locale));
         }
-    }
-
-    /**
-     * Finds a player the session sees: a member of a joined channel or a friend, by tagged name ({@code Name#tag}, case ignored), or by name
-     * alone when one player has it.
-     *
-     * @param name the tagged name or the name
-     * @return the player's presence, or {@code null} if none or several match
-     */
-    public @Nullable PlayerPresence findPlayer(@NotNull String name) {
-        return this.players.findPlayer(name);
     }
 
     private void addLine(@NotNull ChatChannel chatChannel, @NotNull ChatLine line) {
@@ -870,8 +870,8 @@ public final class ChannelChat implements CommunityListener {
     /**
      * Called when the outcome of a sent whisper is known.
      * <p>
-     * Logs a delivered whisper, followed by the target's away notice while the target shows away, or that its target is offline. The away
-     * notice names no player, as the answer of a command does; it and the offline error belong to the current channel.
+     * Logs a delivered whisper, followed by the target's away notice while the target shows away, or an error if the target is offline. The
+     * away notice names no player; it and the offline error belong to the current channel.
      *
      * @param whisper the sent whisper
      * @param result  the outcome

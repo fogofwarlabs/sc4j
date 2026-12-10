@@ -5,8 +5,8 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Fills the resource display role of a HUD: shows a player's resources and capacities, the local player's, or while the session has none (a
- * replay or an observer) the player the screen views. The engine default is the {@link ResourceBar}.
+ * Fills the resource display role of a HUD: shows the resources and capacities of the local player or, in a session without one, of the viewed
+ * player. The engine default is the {@link ResourceBar}.
  */
 public interface ResourceDisplay extends HudPart {
     /**

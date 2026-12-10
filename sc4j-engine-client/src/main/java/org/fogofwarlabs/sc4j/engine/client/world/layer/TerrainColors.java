@@ -12,11 +12,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Colours the terrain of a game for the engine default world view and minimap, one colour per tile: walkable ground has the colour of its
- * elevation level (levels above the last colour use the last), ground units cannot stand on an unwalkable tile, which has the obstacle colour.
- * A tile takes the walk cell at its centre, so its colour follows the elevation and ground passability layers of the game's terrain
- * ({@link #getColorLayers}). Colours are packed {@code 0xAARRGGBB}, as the resource model stores pixels, except the draw colours of
- * {@link #getDrawColor}. The terrain image of the minimap shows the map through the client's projection.
+ * Colours the terrain of a game, one colour per tile, for the engine default world view and minimap. Walkable ground has the colour of its
+ * elevation level (levels above the last colour use the last); an unwalkable tile has the obstacle colour. A tile takes the walk cell at its
+ * centre ({@link #getColorLayers}). Colours are packed {@code 0xAARRGGBB}, except the draw colours of {@link #getDrawColor}.
  */
 public final class TerrainColors {
     private static final int @NotNull [] DEFAULT_GROUND_COLORS = {0xFF4A6B2F, 0xFF6B7D3A, 0xFF8C8A4F};
@@ -148,7 +146,7 @@ public final class TerrainColors {
     }
 
     /**
-     * Reads the width of the terrain image of a map in a projection: the width of the map's projected bounds in tile widths, rounded up.
+     * Returns the width of the terrain image of a map in a projection: the width of the map's projected bounds in tile widths, rounded up.
      *
      * @param terrain    the terrain
      * @param projection the projection the image shows the map in
@@ -163,7 +161,7 @@ public final class TerrainColors {
     }
 
     /**
-     * Reads the height of the terrain image of a map in a projection: the height of the map's projected bounds in tile heights, rounded up.
+     * Returns the height of the terrain image of a map in a projection: the height of the map's projected bounds in tile heights, rounded up.
      *
      * @param terrain    the terrain
      * @param projection the projection the image shows the map in
@@ -191,8 +189,8 @@ public final class TerrainColors {
     }
 
     /**
-     * Creates the image of a map's terrain as a projection shows it at a given size, for example the size of the minimap in framebuffer
-     * pixels: the pixels of {@link #findPixelTiles}, each in the colour of its tile, transparent where it shows no part of the map.
+     * Creates the image of a map's terrain as a projection shows it at a given size: the pixels of {@link #findPixelTiles}, each in the colour of
+     * its tile, transparent where it shows no part of the map.
      *
      * @param terrain    the terrain
      * @param projection the projection the image shows the map in

@@ -54,36 +54,20 @@ import java.util.*;
 import java.util.function.Supplier;
 
 /**
- * Runs one mod from its jar: turns the command line into the options of the engine's {@link ModHost}, wires the run's Beacon.Link,
- * launcher link and translator, and boots, launches and shuts down the mod through the host:
- * <ol>
- * <li>open the log, check the command line and paths, read the account folder the command line names ({@code --account}) and start using
- * it, which keeps it from being deleted while the run lasts but never from other runs, and read the seeds it names ({@code --seeds},
- * {@code --seed}); set up where the native backends load their libraries from, before any of them loads
- * ({@code lib/natives} of the runtime's folder, a property already set wins);</li>
- * <li>read and validate the manifest ({@link JarModSource}); resolve the mod's files (the install's, with the settings file, storage and log
- * folders the command line names); once the log is open, connect to the launcher that started the run when the command line names its link
- * ({@code --launcher-link}, with the token of the environment variable {@value LauncherLinkAddress#TOKEN_ENVIRONMENT_VARIABLE}); a link that
- * cannot be connected is logged and the run goes on without it;</li>
- * <li>open the mod's translator: over the launcher link when the run has one, which translates with a local service of the preset the
- * command line names ({@code --translation-preset}, on {@code --translation-device}) once the link closes; without a link a local service
- * of that preset; else a translator that answers every request as unavailable. A preset id that SC4J does not offer is logged and gives no
- * local service;</li>
- * <li>boot the mod in a {@link ModHost} with the player's language ({@code --language}), the mod's arguments and a Beacon.Link factory for the
- * account, the seeds and the peers file ({@code --peers}) when the command line names a seed source (the Beacon.Link opens nothing until the
- * mod opens a session; without an account it plays as a guest) and the run's release status, which reads the latest SC4J release once when
- * the mod first asks for it: from the launcher's own look over the launcher link when the run has one ({@link LauncherReleaseReader}), else
- * from the SC4J releases;</li>
- * <li>run the tool the command line names ({@code --tool}), or launch the mod with the launch request of the command line: the headless task
- * ({@code --task}) or the client, the {@code --replay} with the mod's format it is in, the {@code --join} target and the client's
- * {@code --input-script}, whose steps are checked before the launch;</li>
- * <li>shut down in the reverse order of what was opened.</li>
- * </ol>
- * A failure ends the sequence with its {@link RuntimeExitCode}: command line and settings errors with
- * {@link RuntimeExitCode#CONFIGURATION_ERROR}, a mod that cannot be loaded, validated or that refuses the run with
- * {@link RuntimeExitCode#MOD_FAILURE}, and a failure while the mod runs with {@link RuntimeExitCode#RUN_FAILURE}. A mod's refusal is logged with
- * its message; the stack trace is logged for unexpected exceptions and for the cause a refusal carries. A tool that runs to its end gives the
- * process its own exit status ({@link #getToolStatus()}).
+ * Runs one mod from its jar ({@link JarModSource}): turns the command line into the options of the engine's {@link ModHost}, wires the run's
+ * Beacon.Link, launcher link and translator, boots the mod, runs one of its tools ({@code --tool}) or launches it, and shuts down in the
+ * reverse order of what was opened.
+ * <p>
+ * The launcher link ({@code --launcher-link}, with the token of {@value LauncherLinkAddress#TOKEN_ENVIRONMENT_VARIABLE}) is optional; a link
+ * that cannot be connected is logged and the run goes on without it. The translator works over the launcher link when the run has one, else
+ * with a local service of the preset the command line names ({@code --translation-preset}), else answers every request as unavailable. The
+ * Beacon.Link is offered when the command line names a seed source; it opens nothing until the mod opens a session, and without an account
+ * ({@code --account}) it plays as a guest. The release status reads the latest SC4J release through the launcher link when the run has one
+ * ({@link LauncherReleaseReader}), else from the SC4J releases.
+ * <p>
+ * A failure ends the run with its {@link RuntimeExitCode}: command line and settings errors with {@link RuntimeExitCode#CONFIGURATION_ERROR},
+ * a mod that cannot be loaded or validated, or that refuses the run, with {@link RuntimeExitCode#MOD_FAILURE}, and a failure while the mod
+ * runs with {@link RuntimeExitCode#RUN_FAILURE}. A tool that runs to its end gives the process its own exit status ({@link #getToolStatus()}).
  */
 public final class RuntimeSession {
     private static final @NotNull Logger LOGGER = Logger.of(RuntimeSession.class);
@@ -105,11 +89,10 @@ public final class RuntimeSession {
     }
 
     /**
-     * Parses the command line, runs the session it describes and gives the process's exit status: the status of the run's {@link RuntimeExitCode},
-     * or the tool's own status when a tool ran to its end.
+     * Parses the command line and runs the session it describes.
      *
      * @param arguments the process arguments
-     * @return the exit status of the process
+     * @return the exit status of the process: the tool's own status when a tool ran to its end, else the status of the run's exit code
      */
     public static int runProcess(@NotNull String @NotNull [] arguments) {
         RuntimeArguments commandLine = parseCommandLine(arguments);
@@ -268,7 +251,7 @@ public final class RuntimeSession {
     }
 
     /**
-     * @return the link to the launcher that started the run, or {@code null} before it connects, when the command line names none or when it cannot be connected
+     * @return the link to the launcher that started the run, or {@code null} while no link is connected
      */
     public @Nullable LauncherLinkClient getLauncherLink() {
         return this.launcherLink;
@@ -387,8 +370,8 @@ public final class RuntimeSession {
     }
 
     /**
-     * Creates the launch request of the command line: the headless task or the client, the replay with the mod's format it is in, the game to
-     * join, and for a client run the values of the client's launch options from the mod arguments and the input script, checked here.
+     * Creates the launch request of the command line: the headless task or the client, the replay in the mod's format it is in, the game to
+     * join, and for a client run the launch option values from the mod arguments and the checked input script.
      */
     private @NotNull LaunchRequest createLaunchRequest(@NotNull ModHost host) throws SessionFailure {
         Path replay = this.commandLine.getReplay();
@@ -482,8 +465,8 @@ public final class RuntimeSession {
     }
 
     /**
-     * Connects to the launcher's link that the command line names, with the token of the environment; a link that cannot be connected is logged
-     * and the session goes on without it.
+     * Connects to the launcher's link that the command line names, with the token of the environment; a link that cannot be connected is
+     * logged and the session goes on without it.
      */
     private void connectLauncherLink() {
         Path socket = this.commandLine.getLauncherLink();
@@ -517,8 +500,8 @@ public final class RuntimeSession {
     }
 
     /**
-     * Creates the run's release status: it reads the latest SC4J release from the launcher's look over the launcher link when the session has
-     * one, with the SC4J releases as the fallback, else from the SC4J releases.
+     * Creates the run's release status. It reads the latest SC4J release through the launcher link when the session has one, with the SC4J
+     * releases as the fallback, else from the SC4J releases.
      *
      * @return the release status of the run
      */
@@ -533,9 +516,9 @@ public final class RuntimeSession {
     }
 
     /**
-     * Opens the mod's translator: a {@link LinkTranslator} over the launcher link when the session has one, with a local service of the preset
-     * the command line names for the time after the link closes; without a link a local {@link TranslationService} of that preset; else the
-     * unavailable translator. The translator is closed by a shutdown step.
+     * Opens the mod's translator: a {@link LinkTranslator} over the launcher link when the session has one, with a local service of the
+     * preset the command line names after the link closes; without a link a local {@link TranslationService} of that preset; else the
+     * unavailable translator. A shutdown step closes the translator.
      *
      * @param install the install, whose translation files hold the presets
      * @return the translator of the run
@@ -599,8 +582,8 @@ public final class RuntimeSession {
     }
 
     /**
-     * Reads the account folder the command line names ({@code --account}) and starts using the account for the run, so that it cannot be
-     * deleted meanwhile; other runs of the account are welcome.
+     * Reads the account folder the command line names ({@code --account}) and holds a use of the account for the run. An account in use
+     * cannot be deleted; other runs may use it at the same time.
      *
      * @return the account in use, or {@code null} for a run without an account (a guest)
      * @throws SessionFailure if the account folder cannot be read or the account cannot be used
@@ -633,7 +616,7 @@ public final class RuntimeSession {
      * Reads the seeds the command line names, the node list ({@code --seeds}) first, then the nodes named one by one ({@code --seed}).
      *
      * @param account the account in use, or {@code null} for a guest
-     * @return the setup of the run's Beacon.Link, or {@code null} if the command line names no seed source, so that the run offers no Beacon.Link
+     * @return the setup of the run's Beacon.Link, or {@code null} if the command line names no seed source
      * @throws SessionFailure if the seed list does not exist or cannot be read, or a seed is invalid
      */
     private @Nullable ClientSetup readBeaconLinkSetup(@Nullable Account account) throws SessionFailure {

@@ -28,8 +28,8 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 
 /**
- * Tests the content model headless, without a mod: types of every kind registered through the game definition, per-game
- * tables changed by map settings and during the game, an upgrade modifier, a declarative requirement and the state hash.
+ * Tests the content model of a game: types of every kind, per-game tables changed before and during the game, an upgrade modifier, a
+ * declarative requirement and the state hash.
  */
 final class ContentModelTest {
     private static final int FRAME_COUNT = 120;

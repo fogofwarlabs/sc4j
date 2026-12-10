@@ -7,7 +7,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
- * Tests the settings of the engine default computer player: the builder keeps every number a mod sets and rejects a number outside its range.
+ * Tests that the {@link ComputerSettings} builder keeps every number it is given and rejects a number outside its range.
  */
 final class ComputerSettingsTest {
     private static final int FIRST_WAVE_SIZE = 7;

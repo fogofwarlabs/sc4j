@@ -8,11 +8,9 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Finds units by scanning the unit pool: the {@link SpatialIndex} of a game without an index of its own, which the game definition registers when
- * the mod registers none. A unit's bounds are those of the game's unit bounds ({@link Game#getUnitBounds()}), as in {@link StandardSpatialIndex}:
- * a rectangle search finds the units whose bounds intersect the rectangle and a nearest-unit search measures the Euclidean distance from the point
- * to the nearest point of a unit's bounds. The index order is the unit slot order; the index keeps no state, so inserting, removing and relocating
- * change nothing.
+ * Finds units by scanning the unit pool: the {@link SpatialIndex} the game definition registers when the mod registers none. Bounds come from
+ * the game's unit bounds ({@link Game#getUnitBounds()}); a nearest-unit search measures the Euclidean distance from the point to the nearest
+ * point of a unit's bounds. The index order is the unit slot order. The index keeps no state; insert, remove and relocate do nothing.
  * <p>
  * Determinism contract: the queries visit the units in slot order, change nothing, draw no random value and allocate nothing.
  */
@@ -29,7 +27,7 @@ public final class ScanningSpatialIndex implements SpatialIndex {
     private @Nullable UnitBounds bounds;
 
     /**
-     * Creates a {@link ScanningSpatialIndex} instance; it is attached to its game afterwards.
+     * Creates a {@link ScanningSpatialIndex} instance.
      */
     public ScanningSpatialIndex() {
         this.units  = null;

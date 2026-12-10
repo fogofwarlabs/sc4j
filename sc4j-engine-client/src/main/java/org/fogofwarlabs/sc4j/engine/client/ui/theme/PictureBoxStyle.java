@@ -8,11 +8,11 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Draws a box as a picture sliced by its borders (nine-slice, {@link PictureRenderer#drawSliced}): the corners keep their size and the edges
- * and the centre stretch to the rectangle, or repeat at the picture's own size ({@link SliceFill#TILE}). A box may lay a fill picture under
- * the sliced one, repeated at its own size over the whole rectangle in a grid of tiles from the canvas origin ({@link PictureRenderer#drawTiled}),
- * for example a seamless texture under a frame with an open centre: boxes side by side with the same fill show one continuous texture, and each box
- * shows its own part of it; with {@link SliceFill#TILE} neither picture is scaled at any rectangle size.
+ * Draws a box as a picture sliced by its borders ({@link PictureRenderer#drawSliced}): the corners keep their size and the edges and the centre
+ * stretch to the rectangle or repeat at the picture's size ({@link SliceFill#TILE}).
+ * <p>
+ * An optional fill picture lies under the sliced one, repeated at its own size over the rectangle from the canvas origin
+ * ({@link PictureRenderer#drawTiled}). Adjacent boxes with the same fill show one continuous texture.
  */
 public final class PictureBoxStyle implements BoxStyle {
     private final @NotNull PictureRenderer renderer;
@@ -23,9 +23,9 @@ public final class PictureBoxStyle implements BoxStyle {
     private final int color;
 
     /**
-     * Creates a {@link PictureBoxStyle} instance that draws the picture as it is, its edges and centre stretched.
+     * Creates a {@link PictureBoxStyle} instance without fill and colour, with stretched edges and centre.
      *
-     * @param renderer the renderer that draws the picture, on the canvas the box is drawn on
+     * @param renderer the renderer that draws the picture on the canvas of the box
      * @param picture  the picture with its borders
      */
     public PictureBoxStyle(@NotNull PictureRenderer renderer, @NotNull Picture picture) {
@@ -33,9 +33,9 @@ public final class PictureBoxStyle implements BoxStyle {
     }
 
     /**
-     * Creates a {@link PictureBoxStyle} instance whose edges and centre stretch.
+     * Creates a {@link PictureBoxStyle} instance without fill, with stretched edges and centre.
      *
-     * @param renderer the renderer that draws the picture, on the canvas the box is drawn on
+     * @param renderer the renderer that draws the picture on the canvas of the box
      * @param picture  the picture with its borders
      * @param color    the packed {@code 0xRRGGBBAA} colour multiplied with the picture, {@link PictureRenderer#OPAQUE_WHITE} for none
      */
@@ -46,8 +46,8 @@ public final class PictureBoxStyle implements BoxStyle {
     /**
      * Creates a {@link PictureBoxStyle} instance.
      *
-     * @param renderer  the renderer that draws the pictures, on the canvas the box is drawn on
-     * @param fill      the seamless picture repeated from the canvas origin over the whole rectangle under the sliced picture, or {@code null} for none
+     * @param renderer  the renderer that draws the pictures on the canvas of the box
+     * @param fill      the picture repeated from the canvas origin under the sliced picture, or {@code null} for none
      * @param picture   the picture with its borders
      * @param sliceFill how the edges and the centre of the sliced picture fill their parts
      * @param color     the packed {@code 0xRRGGBBAA} colour multiplied with the pictures, {@link PictureRenderer#OPAQUE_WHITE} for none

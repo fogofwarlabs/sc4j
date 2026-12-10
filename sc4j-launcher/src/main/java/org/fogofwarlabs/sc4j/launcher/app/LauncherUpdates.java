@@ -15,22 +15,24 @@ import org.jetbrains.annotations.Nullable;
 import java.util.concurrent.Executor;
 
 /**
- * Holds the looks of a running launcher for a newer launcher version, from GitHub releases: the newer version the last look found, the
- * result of the last look the user asked for and why the last update failed. The Update dialog of a newer version opens by itself once per
- * version and run ({@link #isOffered}), unless the player skipped the version. The looks run on the background executor of the
- * {@link LauncherServices}, and their results come back on the user interface executor; every method is called on the user interface thread.
- * Each look also tells the services' release service ({@link LauncherReleaseService}) the latest version it read, which the runtimes ask for.
+ * Holds the launcher update checks against GitHub releases: the newer version found by the last check, the result of the last check the user
+ * asked for and the last update failure.
+ * <p>
+ * The Update dialog of a newer version opens automatically once per version and run ({@link #isOffered}), unless the player skipped the
+ * version. Checks run on the background executor of the {@link LauncherServices} and deliver their results on the user interface executor.
+ * Every method is called on the user interface thread. Each check also passes the latest version it read to the release service
+ * ({@link LauncherReleaseService}), which the runtimes query.
  */
 public final class LauncherUpdates {
     /**
-     * Tells whether the launcher opens the Update dialog of a newer version by itself: once per version and run, while an account is logged in
-     * and no game runs, and not for the version the player chose to skip.
+     * Tests whether the Update dialog of a newer version opens automatically: once per version and run, while an account is logged in and no
+     * game runs, and not for the skipped version.
      *
-     * @param update   the newer version the check found, or {@code null} when the launcher is up to date
+     * @param update   the newer version found by the check, or {@code null} if the launcher is up to date
      * @param settings the launcher settings, which name the skipped version
      * @param loggedIn whether an account is logged in
      * @param running  whether a game runs
-     * @param offered  the version whose dialog was opened in this run already, or {@code null} when none was
+     * @param offered  the version whose dialog was already opened in this run, or {@code null} if none
      * @return {@code true} if the dialog opens, {@code false} otherwise
      */
     static boolean isOffered(@Nullable LauncherRelease update, @NotNull LauncherSettings settings, boolean loggedIn, boolean running,
@@ -40,15 +42,15 @@ public final class LauncherUpdates {
     }
 
     /**
-     * Looks for a newer launcher version and ends the release service's look with the version of the latest release it read
-     * ({@link LauncherReleaseService#finishLook}): also when the release lacks the package of this platform, and without a version when the
-     * release cannot be read.
+     * Checks for a newer launcher version and finishes the release service's look with the version of the latest release read
+     * ({@link LauncherReleaseService#finishLook}), also if the release lacks the package of this platform, and with {@code null} if the release
+     * cannot be read.
      *
      * @param updater        the launcher updater
      * @param releaseService the release service whose look started ({@link LauncherReleaseService#startLook})
      * @param repository     the update repository
-     * @param runningVersion the running launcher's version, or {@code null} when it is not a semantic version
-     * @return the newer release, or {@code null} when the running launcher is up to date
+     * @param runningVersion the running launcher's version, or {@code null} if it is not a semantic version
+     * @return the newer release, or {@code null} if the running launcher is up to date
      * @throws ReleaseException if the release cannot be read, its tag is not a version, or it lacks the package of this platform or the package's checksum file
      */
     static @Nullable LauncherRelease look(@NotNull LauncherUpdater updater, @NotNull LauncherReleaseService releaseService,
@@ -81,11 +83,11 @@ public final class LauncherUpdates {
     private @Nullable String failure;
 
     /**
-     * Creates a {@link LauncherUpdates} instance before any look.
+     * Creates a {@link LauncherUpdates} instance with no check run.
      *
-     * @param controller the launcher's state, which holds the settings, the account and the run
+     * @param controller the launcher's state, which holds the settings, the account and the runs
      * @param services   the launcher's services
-     * @param uiExecutor runs the results of the looks on the user interface thread
+     * @param uiExecutor the executor that runs check results on the user interface thread
      */
     LauncherUpdates(@NotNull LauncherController controller, @NotNull LauncherServices services, @NotNull Executor uiExecutor) {
         this.controller = controller;
@@ -103,42 +105,42 @@ public final class LauncherUpdates {
     }
 
     /**
-     * @return the newer launcher version the last look found, or {@code null} when the launcher is up to date or no look ended yet
+     * @return the newer launcher version found by the last check, or {@code null} if the launcher is up to date or no check ended yet
      */
     public @Nullable LauncherRelease getAvailable() {
         return this.available;
     }
 
     /**
-     * @return {@code true} if a look for a newer launcher version runs, {@code false} otherwise
+     * @return {@code true} if a launcher update check runs, {@code false} otherwise
      */
     public boolean isChecking() {
         return this.checking;
     }
 
     /**
-     * @return why the last look the user asked for failed, or {@code null} when it did not
+     * @return the problem of the last check the user asked for, or {@code null} if it succeeded
      */
     public @Nullable ReleaseProblem getProblem() {
         return this.problem;
     }
 
     /**
-     * @return {@code true} if the last look the user asked for found the launcher up to date, {@code false} otherwise
+     * @return {@code true} if the last check the user asked for found the launcher up to date, {@code false} otherwise
      */
     public boolean isCurrent() {
         return this.current;
     }
 
     /**
-     * @return why the last update failed, or {@code null} when it did not fail
+     * @return the error message of the last launcher update, or {@code null} if it did not fail
      */
     public @Nullable String getFailure() {
         return this.failure;
     }
 
     /**
-     * @return the newer launcher version that the update notice shows: once logged in and unless the player skipped it, or {@code null}
+     * @return the newer launcher version for the update notice, or {@code null} if there is none, no account is logged in or it is skipped
      */
     public @Nullable LauncherRelease getNotified() {
         LauncherRelease found = this.available;
@@ -149,7 +151,7 @@ public final class LauncherUpdates {
 
 
     /**
-     * Takes why the last update failed and removes what downloads and updates left; called once per run of the launcher.
+     * Reads the last update failure and removes leftover downloads and update files. Called once per launcher run.
      */
     void cleanUp() {
         LauncherUpdater updater = this.services.getLauncherUpdater();
@@ -160,8 +162,8 @@ public final class LauncherUpdates {
     }
 
     /**
-     * Looks for a newer launcher version in the background, as the user asked: saves the update source, shows the result and opens the Update
-     * dialog of a newer version.
+     * Checks for a newer launcher version in the background as asked by the user: saves the update source, shows the result and opens the
+     * Update dialog of a newer version.
      *
      * @param source the update source as typed
      */
@@ -170,8 +172,8 @@ public final class LauncherUpdates {
     }
 
     /**
-     * Looks for a newer launcher version in the background. A check the user asked for saves the update source, shows its result and opens
-     * the Update dialog of a newer version; the automatic check fails quietly and offers a newer version ({@link #isOffered}).
+     * Checks for a newer launcher version in the background. A check asked by the user saves the update source, shows its result and opens
+     * the Update dialog of a newer version. An automatic check fails quietly and offers a newer version ({@link #isOffered}).
      *
      * @param source the update source as typed
      * @param asked  whether the user asked for the check
@@ -237,7 +239,7 @@ public final class LauncherUpdates {
     }
 
     /**
-     * Opens the Update dialog of the newer launcher version by itself when it is offered ({@link #isOffered}).
+     * Opens the Update dialog of the newer launcher version if it is offered ({@link #isOffered}).
      */
     public void offer() {
         boolean loggedIn = this.controller.getAccount() != null;
@@ -249,7 +251,7 @@ public final class LauncherUpdates {
     }
 
     /**
-     * Opens the Update dialog of the newer launcher version, when there is one.
+     * Opens the Update dialog of the newer launcher version, if there is one.
      */
     public void open() {
         LauncherRelease found = this.available;
@@ -264,7 +266,7 @@ public final class LauncherUpdates {
     }
 
     /**
-     * Skips a launcher version: its dialog no longer opens by itself and its notice hides.
+     * Skips a launcher version: its dialog does not open automatically and its notice is hidden.
      *
      * @param skipped the skipped version
      */

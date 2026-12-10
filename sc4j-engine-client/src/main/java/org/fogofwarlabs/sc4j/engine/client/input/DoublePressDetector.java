@@ -7,9 +7,8 @@ import java.util.Arrays;
 
 /**
  * Pairs presses of the left, right and middle buttons at the same pixel within an interval into double presses. The position is shared by the
- * three buttons, the press times are tracked per button; a double press moves that button's time back by one interval, so the next presses form
- * new pairs. The other buttons never double-press and do not change the state. The interval may change while the detector runs, for example
- * when the user changes it in the settings ({@link #setTimeLimit}).
+ * three buttons and the press times are tracked per button; a double press moves that button's time back by one interval, so the next press
+ * starts a new pair. Other buttons never double-press and do not change the state.
  */
 public final class DoublePressDetector {
     /**
@@ -84,7 +83,7 @@ public final class DoublePressDetector {
 
 
     /**
-     * Registers a button press and tells whether it is a double press: a press of the left, right or middle button at the pixel of the last
+     * Registers a button press and checks whether it is a double press: a press of the left, right or middle button at the pixel of the last
      * press, sooner than the interval after this button's last press.
      *
      * @param button the button

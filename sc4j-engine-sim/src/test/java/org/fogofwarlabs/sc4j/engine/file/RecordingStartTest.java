@@ -10,17 +10,17 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 
 /**
- * Tests that a {@link RecordingStart} keeps the members of a session in order with their names and players, the rules and the game's own start
- * data by key, and that it refuses a player of another game and a value of another type.
+ * Tests that a {@link RecordingStart} keeps the session members, the rules and the start data, and rejects foreign players and mistyped values.
  */
 final class RecordingStartTest {
     private static final @NotNull StartDataKey<String> LOBBY_TITLE = StartDataKey.of("test:lobby-title", String.class);
     private static final @NotNull StartDataKey<Integer> LOBBY_SPEED = StartDataKey.of("test:lobby-speed", Integer.class);
 
     private static @NotNull Game createGame() {
-        GameSetup setup = new GameSetup.Builder(new MapReference("empty", new byte[0])).addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
-                                                                                       .addPlayer(new PlayerSlot(1, ControllerKind.HUMAN, 1, 1, null))
-                                                                                       .build();
+        MapReference map = new MapReference("empty", new byte[0]);
+        GameSetup setup = new GameSetup.Builder(map).addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
+                                                    .addPlayer(new PlayerSlot(1, ControllerKind.HUMAN, 1, 1, null))
+                                                    .build();
 
         return Game.create(new GameDefinition.Builder().build(), setup);
     }

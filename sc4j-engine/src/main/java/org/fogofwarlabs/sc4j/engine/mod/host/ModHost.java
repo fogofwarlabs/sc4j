@@ -66,7 +66,7 @@ public final class ModHost implements AutoCloseable {
      * @param source  the mod
      * @param options what the mod runs with
      * @return the created {@link ModHost} instance with the mod's run
-     * @throws ModException           if the mod needs another engine, a required mod is missing, the mod cannot be created or loaded, refuses the run or registers an invalid simulation
+     * @throws ModException           if the mod needs another engine, a required mod is missing, or the mod cannot be loaded, refuses the run or is invalid
      * @throws IOException            if the settings files cannot be read or written, or the storage folder cannot be created
      * @throws SettingValuesException if the saved settings are missing or invalid; every problem is logged
      */
@@ -248,6 +248,13 @@ public final class ModHost implements AutoCloseable {
     /**
      * Reads the mod's in-game options from its options file; a missing file, and a file whose values do not pass the options' checks, give the
      * defaults (the problems are logged).
+     *
+     * @param schema   the schema of the options, resolved for the run's locale
+     * @param manifest the manifest of the mod
+     * @param file     the options file
+     * @return the values of the options
+     * @throws ModException if an option has the key of a setting, or an option has no default
+     * @throws IOException  if the file cannot be read
      */
     private static @NotNull SettingValues readOptions(@NotNull SettingsSchema schema, @NotNull ModManifest manifest,
                                                       @NotNull SettingValuesFile file) throws ModException, IOException {
@@ -274,6 +281,10 @@ public final class ModHost implements AutoCloseable {
 
     /**
      * Finds the client of a run: the mod's own, else the engine's default client for a mod with games.
+     *
+     * @param registration the closed registration of the mod
+     * @param run          the mod's run
+     * @return the client, or {@code null} if the mod registered neither a client nor its games
      */
     private static @Nullable ClientFactory resolveClient(@NotNull HostModRegistration registration, @NotNull ModRun run) {
         ClientFactory registered = registration.getClient();
@@ -288,6 +299,10 @@ public final class ModHost implements AutoCloseable {
     /**
      * Collects the headless tasks of a run: the mod's own in registration order, then the engine's defaults whose names the mod does not use:
      * every default for a mod with games, the replay playback for a mod with playback games only.
+     *
+     * @param registration the closed registration of the mod
+     * @param run          the mod's run
+     * @return the tasks by name
      */
     private static @NotNull Map<@NotNull String, @NotNull HeadlessTask> collectTasks(@NotNull HostModRegistration registration, @NotNull ModRun run) {
         Map<String, HeadlessTask> tasks = new LinkedHashMap<>(registration.getTasks());
@@ -430,7 +445,7 @@ public final class ModHost implements AutoCloseable {
      * window of the engine's {@link ClientShell} on the options' client platform.
      *
      * @param request what to start
-     * @throws ModException if the run has no task of the requested name, the run has no client or no client platform for a request without a task, or the task or the client refuses the request or fails
+     * @throws ModException if the run has no task of the name, or no client or client platform for a request without a task, or the task or client fails
      * @throws IOException  if the client cannot read a resource it opens or draws
      */
     public void launch(@NotNull LaunchRequest request) throws ModException, IOException {

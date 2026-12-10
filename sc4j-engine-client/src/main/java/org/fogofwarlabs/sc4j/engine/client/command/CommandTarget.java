@@ -20,8 +20,8 @@ public final class CommandTarget {
     }
 
     /**
-     * Creates a {@link CommandTarget} instance of a pointed map position and the unit shown there: a client that orders a unit at the point
-     * clicked on it, not at the unit's position.
+     * Creates a {@link CommandTarget} instance of a pointed map position and the unit shown there. The position stays the pointed one, not the
+     * unit's position.
      *
      * @param x    the map x in pixels
      * @param y    the map y in pixels
@@ -44,11 +44,13 @@ public final class CommandTarget {
 
     private final int x;
     private final int y;
+
     private final @Nullable Unit unit;
 
     private CommandTarget(int x, int y, @Nullable Unit unit) {
-        this.x    = x;
-        this.y    = y;
+        this.x = x;
+        this.y = y;
+
         this.unit = unit;
     }
 

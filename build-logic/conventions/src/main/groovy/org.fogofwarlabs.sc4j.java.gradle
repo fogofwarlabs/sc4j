@@ -31,7 +31,7 @@ def checkDistributionLicenses = { File directory ->
 }
 ext.checkDistributionLicenses = checkDistributionLicenses
 
-// These options must precede JVM startup: the JDK caches its default temporary directory during initialization.
+// Each test and JavaExec JVM gets its own temporary directory in the build folder, set on its command line.
 [Test, JavaExec].each { taskType ->
     tasks.withType(taskType).configureEach { processTask ->
         def temporaryDirectory = layout.buildDirectory.dir("tmp/${processTask.name}-io")
@@ -45,8 +45,8 @@ ext.checkDistributionLicenses = checkDistributionLicenses
     }
 }
 
-// Every jar carries LICENSE and NOTICE in META-INF/. The base jar type org.gradle.jvm.tasks.Jar covers the jars of plugins too (the
-// javadoc jar of the publishing plugin), which do not extend the Jar type of the build script. A mod jar gets them from the mod plugin.
+// Every jar carries LICENSE and NOTICE in META-INF/, the jars of plugins included (org.gradle.jvm.tasks.Jar). A mod jar gets them from the
+// mod plugin.
 tasks.withType(org.gradle.jvm.tasks.Jar).configureEach { task ->
     if (!(task.name == 'jar' && pluginManager.hasPlugin('org.fogofwarlabs.sc4j.mod'))) {
         metaInf {
@@ -63,8 +63,8 @@ plugins.withId('java') {
     }
 }
 
-// An application with native libraries loads them from lib/natives; the JavaCPP options serve FFmpeg, the engine's video default, and
-// CTranslate2, the llama.cpp option the translation service, the wasmtime option the script host.
+// An application with native libraries loads them from lib/natives: the LWJGL, JavaCPP (FFmpeg, CTranslate2), llama.cpp and wasmtime
+// options point there.
 plugins.withId('application') {
     tasks.named('startScripts') {
         defaultJvmOpts = providers.provider {
@@ -99,16 +99,15 @@ plugins.withId('application') {
                                   '[ -d "$APP_HOME/.cache/tmp" ] || die "The JVM temporary path is not a directory"\n\n'
             unixText = unixText.replace('# Add default JVM options here.', unixPreparation + '# Add default JVM options here.')
             def unixJava = 'if [ -x "$APP_HOME/../java/bin/java" ] ; then\n    JAVA_HOME=$APP_HOME/../java\nfi\n\n'
-            // The JVM names files in the charset of the locale (sun.jnu.encoding): a C or POSIX locale on Linux gets its UTF-8 variant, which
-            // the processes the program starts inherit. macOS always names files in UTF-8.
+            // Sets LC_ALL=C.UTF-8 for a C or POSIX locale on Linux; the JVM names files in the charset of the locale (sun.jnu.encoding). macOS
+            // is skipped.
             def unixLocale = 'case ${LC_ALL:-${LC_CTYPE:-${LANG:-C}}} in\n' +
                              '    C|POSIX) [ "$( uname )" = Darwin ] || export LC_ALL=C.UTF-8 ;;\nesac\n\n'
             unixScript.text = unixText.replace('# Determine the Java command to use to start the JVM.',
                                                unixJava + unixLocale + '# Determine the Java command to use to start the JVM.')
         }
     }
-    // Every application distribution carries LICENSE, NOTICE and licenses/ at its root; the install task fails when its folder misses one of
-    // them.
+    // Every application distribution carries LICENSE, NOTICE and licenses/ at its root; installDist fails when its folder misses one of them.
     distributions.main.contents {
         from(licenseFiles)
         from(licenseTextFolder) { into 'licenses' }
@@ -128,8 +127,8 @@ plugins.withType(JavaLibraryPlugin).configureEach {
     }
 
     // javac reports every lint category; javac and javadoc print every warning, without their default limit of 100 per task.
-    // Javadoc leaves out the doclint group "missing", which reports getters documented with @return only as "no main description";
-    // the style checker checks missing comments and tags. -Psc4j.javadoc.doclint=all restores the full javadoc default.
+    // Javadoc leaves out the doclint group "missing" (getters documented with @return only); -Psc4j.javadoc.doclint=all restores the full
+    // javadoc default.
     tasks.withType(JavaCompile).configureEach {
         options.compilerArgs += ['-Xlint:all', '-Xmaxwarns', '100000']
     }

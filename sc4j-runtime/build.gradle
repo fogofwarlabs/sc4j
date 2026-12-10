@@ -5,32 +5,29 @@ plugins {
     id 'org.fogofwarlabs.sc4j.natives'
 }
 
-// The engine executable: it reads a mod jar's manifest and settings, loads the mod in its own class loader and runs it.
-// It never depends on a mod module; a mod reaches it only as a jar named on the command line.
+// The engine executable: reads a mod jar's manifest and settings, loads the mod in its own class loader and runs it.
+// It depends on no mod module; a mod is a jar named on the command line.
 dependencies {
     implementation project(':sc4j-engine')
-    // The desktop platform the runtime gives a windowed launch (ModHostOptions.setClientPlatform): GLFW, OpenGL, OpenAL and stb_vorbis on
-    // LWJGL, and the FFmpeg video decoder. Mods compile against the platform contracts of sc4j-engine-client only.
+    // Desktop platform of a windowed launch (ModHostOptions.setClientPlatform): GLFW, OpenGL, OpenAL and stb_vorbis on LWJGL, and the
+    // FFmpeg video decoder.
     implementation project(':sc4j-engine-client-lwjgl')
     implementation project(':sc4j-engine-client-ffmpeg')
-    // The Beacon.Link client behind the engine's Beacon.Link interface of the launch request; it opens nothing until a mod asks.
+    // Beacon.Link client behind the engine's Beacon.Link interface; it opens nothing until a mod asks.
     implementation project(':sc4j-beaconlink')
-    // The link to the launcher that started the run; a run without it goes on alone.
+    // Link to the launcher that started the run, if any.
     implementation project(':sc4j-runtime-link')
-    // The mod's translator: the launcher's translation service over the link, else a local one of the preset the command line names.
+    // Translator: the launcher's translation service over the link, else a local one of the preset the command line names.
     implementation project(':sc4j-translate-service')
     implementation project(':sc4j-translate-link')
-    // The catalog reader (releases and the mod catalog): the run's release status (ModHostOptions.setReleaseStatus), and what a mod may use;
-    // the runtime ships it once on the class path the mod class loaders see, so mod jars do not hold it.
+    // Catalog reader for the run's release status (ModHostOptions.setReleaseStatus); mods use it from the runtime class path.
     implementation project(':sc4j-catalog')
 
-    // The native libraries of the engine client platform (LWJGL), its video decoder (FFmpeg through JavaCPP) and of the translation service
-    // (CTranslate2) for lib/natives of the distribution.
+    // Native libraries for lib/natives: LWJGL, FFmpeg through JavaCPP, and CTranslate2.
     nativeLibraries project(path: ':sc4j-engine-client-lwjgl', configuration: 'nativeLibraries')
     nativeLibraries project(path: ':sc4j-engine-client-ffmpeg', configuration: 'nativeLibraries')
     nativeLibraries project(path: ':sc4j-translate-service', configuration: 'nativeLibraries')
-    // The wasmtime library and the precompiled QuickJS build of the script host, staged when the build has the wasmtime folder
-    // (sc4j.wasmtime.dir).
+    // Wasmtime library and precompiled QuickJS build of the script host, staged when sc4j.wasmtime.dir is set.
     nativeFiles project(path: ':sc4j-engine-script', configuration: 'scriptNatives')
 
     // Test mod jars (org.fogofwarlabs.sc4j.manifest.test.TestJarUtils).
@@ -42,7 +39,7 @@ dependencies {
 application {
     applicationName = 'sc4j-runtime'
     mainClass = 'org.fogofwarlabs.sc4j.runtime.RuntimeMain'
-    // GLFW runs on the process's first thread on macOS, where AWT (image decoding) stays headless so that it does not claim that thread.
+    // macOS: GLFW runs on the process's first thread, and AWT (image decoding) stays headless.
     if (OS == 'macos') {
         applicationDefaultJvmArgs = ['-XstartOnFirstThread', '-Djava.awt.headless=true']
     }
@@ -60,8 +57,8 @@ tasks.named('startScripts') {
     }
 }
 
-// The test of the user package (@RequiresDistribution, tag distribution) unpacks build/distributions/SC4J-<version>-<platform>.zip, which the
-// root project's distribution task builds, and starts its runtime: it runs only in its own task, never in test or check.
+// The user package test (@RequiresDistribution, tag distribution) unpacks build/distributions/SC4J-<version>-<platform>.zip and starts its
+// runtime. It runs only in distributionTest.
 tasks.named('test') {
     options {
         excludeTags 'distribution'

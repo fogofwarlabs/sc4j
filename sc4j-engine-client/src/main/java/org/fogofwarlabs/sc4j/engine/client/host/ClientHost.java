@@ -5,14 +5,10 @@ import org.jetbrains.annotations.NotNull;
 import java.io.IOException;
 
 /**
- * Runs a client on a window system: it creates the windows with their graphics devices, runs the frame loop of a {@link HostApplication} with
- * frame pacing ({@link FramePacer}) and releases everything in reverse order. One host exists per process; it is used from the thread that
- * created it. A {@link org.fogofwarlabs.sc4j.engine.client.platform.ClientPlatform} creates it
- * ({@link org.fogofwarlabs.sc4j.engine.client.platform.ClientPlatform#createHost}).
+ * Runs a client on a window system: creates windows with their graphics devices, runs the frame loop of a {@link HostApplication} and
+ * releases everything in reverse order. {@link org.fogofwarlabs.sc4j.engine.client.platform.ClientPlatform#createHost} creates it.
  * <p>
- * The frame loop runs until the main window is asked to close or a frame returns {@link FrameResult#LAST}. Each frame:
- * {@link HostApplication#beginFrame}, event polling, {@link HostApplication#runFrame}, then for a presented frame the wait under
- * {@link HostApplication#getFrameRateLimit}.
+ * One host exists per process and is used from the thread that created it.
  */
 public interface ClientHost extends AutoCloseable {
     /**
@@ -22,7 +18,7 @@ public interface ClientHost extends AutoCloseable {
 
 
     /**
-     * Creates a hidden window of the settings with its graphics device.
+     * Creates a hidden window with its graphics device.
      *
      * @param settings the window settings
      * @return the created {@link HostWindow} instance, closed by the host
@@ -31,19 +27,22 @@ public interface ClientHost extends AutoCloseable {
     @NotNull HostWindow createWindow(@NotNull WindowSettings settings);
 
     /**
-     * Polls the pending window events; their callbacks run on this thread.
+     * Polls the pending window events and runs their callbacks on the calling thread.
      */
     void pollEvents();
 
     /**
-     * Waits for a window event or the timeout, then handles the pending events, for example while a window is minimized.
+     * Waits for a window event or the timeout, then polls the pending events.
      *
      * @param timeoutSeconds the longest wait in seconds
      */
     void waitEvents(double timeoutSeconds);
 
     /**
-     * Runs the frame loop of an application on a window until the window is asked to close or a frame is the last.
+     * Runs the frame loop of an application until the window is asked to close or a frame returns {@link FrameResult#LAST}.
+     * <p>
+     * Each frame calls {@link HostApplication#beginFrame}, polls the events and calls {@link HostApplication#runFrame}; a presented frame then
+     * waits under {@link HostApplication#getFrameRateLimit} ({@link FramePacer}).
      *
      * @param window      the main window
      * @param application the application
@@ -76,8 +75,10 @@ public interface ClientHost extends AutoCloseable {
 
 
     /**
-     * Disposes resources: destroys the windows in reverse creation order and releases the window system. A failing step is logged and the
-     * later steps still run. Closing again does nothing.
+     * Disposes resources.
+     * <p>
+     * Destroys the windows in reverse creation order, then releases the window system. A failing step is logged and the later steps still run;
+     * closing again does nothing.
      */
     @Override
     void close();

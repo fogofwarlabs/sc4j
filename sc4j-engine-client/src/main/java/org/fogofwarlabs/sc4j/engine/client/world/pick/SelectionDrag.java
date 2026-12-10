@@ -1,9 +1,8 @@
 package org.fogofwarlabs.sc4j.engine.client.world.pick;
 
 /**
- * Shows the box a local player drags over the world view to select units: whether a drag runs and its edges on the screen. The selection layer
- * outlines it and the edge scroll pauses while it runs. The engine default is the {@link SelectionBox}; a game whose selection drag is its own
- * shows that drag.
+ * The box the local player drags over the world view to select units: whether a drag runs and its edges on the screen. The engine default is
+ * {@link SelectionBox}.
  */
 public interface SelectionDrag {
     /**

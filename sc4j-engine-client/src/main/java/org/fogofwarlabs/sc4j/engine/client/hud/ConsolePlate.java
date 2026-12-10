@@ -6,9 +6,8 @@ import org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Shows the plate of the bottom console: the box behind the console's panels (minimap, selection panel, command card and a queue panel), seen in
- * the gaps between them, in the theme's {@link HudStyles#CONSOLE} box: the engine default part of the HUD's console plate role
- * ({@link HudLayer#setConsolePlate}). A pointer press on the plate belongs to the HUD, not to the world view behind it.
+ * Shows the console plate behind the console panels in the theme's {@link HudStyles#CONSOLE} box. It is the engine default console plate
+ * ({@link HudLayer#setConsolePlate}) and is solid, so pointer presses on it belong to the HUD.
  */
 public final class ConsolePlate extends Widget implements HudPart {
     /**

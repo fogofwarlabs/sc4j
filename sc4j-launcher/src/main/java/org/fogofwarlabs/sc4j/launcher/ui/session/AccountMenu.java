@@ -20,14 +20,12 @@ import java.util.function.Function;
  * Shows the logged-in account at the right end of the app bar and its menu: the account with its state over Friends, My status, Sign out
  * everywhere else and Log out; each reads and commands the account's {@link LauncherSessionView}.
  * <p>
- * Friends opens the friends with their merged state, as many as the launcher window leaves room for, the own friend code with Copy, adding a
- * friend by code, and Whisper, Ignore and Remove for the selected friend; Whisper closes the panel and hands the friend to the window, which
- * shows the friend's whisper conversation on the Chat screen. My status chooses between Online and Away with an away text, and Sign out
- * everywhere else asks once. Without a connection the panels and the menu say why, and Sign out everywhere else is disabled. Log out closes
- * the menu and hands the log out to the window.
+ * Friends shows the friends with their merged state, the own friend code with Copy, adding a friend by code, and Whisper, Ignore and Remove
+ * for the selected friend; Whisper closes the panel and hands the friend to the window ({@link Actions#onWhisper}). My status chooses between
+ * Online and Away with an away text, and Sign out everywhere else asks once. Without a connection the panels show a notice and Sign out
+ * everywhere else is disabled. Log out closes the menu and hands the log out to the window.
  */
 public final class AccountMenu {
-
     /**
      * Receives what the menu hands to the window.
      */
@@ -163,7 +161,7 @@ public final class AccountMenu {
         }
 
         /**
-         * Adds the friend of the entered code, or says in one line why not: the text is no code, it is the account's own code, the player is
+         * Adds the friend of the entered code, or shows why not: the text is no code, it is the account's own code, the player is
          * a friend already, or the list is full.
          */
         private void add() {
@@ -228,8 +226,7 @@ public final class AccountMenu {
      * @param actions    receives what the menu hands to the window
      */
     public AccountMenu(@NotNull LauncherShell shell, @NotNull LauncherTexts texts, @NotNull Function<@NotNull String, @NotNull String> modNames,
-                       @NotNull String taggedName, @NotNull LauncherSessionView session,
-                       @NotNull Actions actions) {
+                       @NotNull String taggedName, @NotNull LauncherSessionView session, @NotNull Actions actions) {
         this.shell       = shell;
         this.texts       = texts;
         this.playerTexts = new PlayerTexts(texts, modNames);
@@ -257,7 +254,7 @@ public final class AccountMenu {
             friends.update();
         }
 
-        // A click outside the menu closes it in the shell; a closed menu has left the scene.
+        // A menu the shell closed has left the scene.
         if (opened != null && opened.getScene() != null) {
             this.open();
         }
@@ -307,7 +304,7 @@ public final class AccountMenu {
         online.setToggleGroup(group);
         away.setToggleGroup(group);
         group.selectToggle(self.getStatus() == SelfStatus.AWAY ? away : online);
-        // A toggle group lets the selected button be clicked off; one of the two statuses always stays chosen.
+        // Keeps one of the two statuses selected.
         group.selectedToggleProperty().addListener((observable, previous, current) -> {
             if (current == null) {
                 group.selectToggle(previous);
@@ -373,6 +370,8 @@ public final class AccountMenu {
 
     /**
      * Shows a dialog in place of the menu and of the dialog shown before.
+     *
+     * @param shown the dialog
      */
     private void showDialog(@NotNull ModalDialog shown) {
         this.closeMenu();

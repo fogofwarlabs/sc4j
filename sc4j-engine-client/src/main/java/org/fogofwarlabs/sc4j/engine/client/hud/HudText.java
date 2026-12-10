@@ -6,15 +6,12 @@ import org.jetbrains.annotations.NotNull;
 import java.util.Locale;
 
 /**
- * Names the texts of the engine HUD by their translation key: refusals, command card labels and costs, the selection panel's stats, the replay
- * panel and the waiting dialog. The texts are in the HUD catalog of this package ({@code hud.properties} in English, one file per other
- * language); a text with {@code {0}}, {@code {1}}, ... takes its values ({@link HudTexts#format}). The HUD widgets read the texts of the run's
- * locale from the {@link HudTexts} their screen hands them; content names come from the game's
- * {@link org.fogofwarlabs.sc4j.engine.client.view.ContentNames}.
+ * Names the texts of the engine HUD by their translation key. The texts are in the HUD catalog of this package ({@code hud.properties} in
+ * English, one file per other language); a text with {@code {0}}, {@code {1}}, ... placeholders takes values through {@link HudTexts#format}.
  */
 public enum HudText implements TranslatedText {
     /**
-     * The end of a message line, around the line: {@code {0}.}.
+     * The format of a message line: {@code {0}.}.
      */
     MESSAGE,
     /**

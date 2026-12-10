@@ -7,8 +7,8 @@ import org.jetbrains.annotations.NotNull;
 import static org.lwjgl.opengl.GL33C.*;
 
 /**
- * Compiles and links the OpenGL shader programs of the renderers. A failing step deletes the shader objects and the program it already created, so
- * that a failed compilation or link leaves no OpenGL object behind.
+ * Compiles and links the OpenGL shader programs of the renderers. A failed compilation or link deletes the shader objects and the program it
+ * already created.
  */
 public final class GlShaderProgramUtils {
     /**

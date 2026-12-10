@@ -4,8 +4,8 @@ import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Receives the messages of standard trigger actions ({@link StandardTriggerSystem#MESSAGE}): the event a client shows as text. A message is an
- * event of the simulation, not state; a hook must not change the game.
+ * Receives the messages of standard trigger actions ({@link StandardTriggerSystem#MESSAGE}). A message is an event, not state; a hook must not
+ * change the game.
  */
 @FunctionalInterface
 public interface TriggerMessageHook {

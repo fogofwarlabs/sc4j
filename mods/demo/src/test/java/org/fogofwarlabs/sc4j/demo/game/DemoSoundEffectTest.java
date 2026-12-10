@@ -25,8 +25,8 @@ import java.util.List;
 
 /**
  * Tests the death sound of a demo game's worker under a rollback, played through the engine's sound effect listener on the engine's sound
- * channels: a death that the run again of its tick no longer has stops its sound while at least the minimum of it is left, and lets a shorter
- * rest finish; the run again plays no death and keeps the worker.
+ * channels: when the resimulation drops the death, its sound stops while at least the minimum of it is left and a shorter rest finishes; the
+ * resimulation plays no death and keeps the worker.
  */
 final class DemoSoundEffectTest {
     private static final long SEED = 20261206L;
@@ -63,6 +63,12 @@ final class DemoSoundEffectTest {
             return this.deaths.getFirst();
         }
 
+        /**
+         * Plays a sound a tick raised.
+         *
+         * @param effect the sound
+         * @return the playback of the sound, or {@code null} if the sound did not start or cannot be stopped
+         */
         @Override
         public @Nullable SoundPlayback play(@NotNull SoundEffect effect) {
             if (!effect.getSound().getId().getName().equals(DEATH)) {
@@ -72,6 +78,7 @@ final class DemoSoundEffectTest {
             PlayingSound sound = this.channels.play(this.cue, this.buffer, false, 1.0f, 0.0f);
 
             Assertions.assertNotNull(sound, "a channel takes the death sound");
+
             this.deaths.add(sound);
 
             return sound;
@@ -79,8 +86,9 @@ final class DemoSoundEffectTest {
     }
 
     /**
-     * Runs the start of the game, then a tick that kills the worker and the ticks up to its death sound, each tick after one tick's time on the
-     * audio clock and followed by the journal's play step, and returns the tick of the kill.
+     * Runs the start of the game, the tick that kills the worker and the ticks up to its death sound, and returns the tick of the kill.
+     * <p>
+     * Each tick advances the audio clock by one tick's time and is followed by the effects' play step.
      */
     private static int killWorker(@NotNull Timeline timeline, @NotNull DeathPlayer player, @NotNull Unit worker, long @NotNull [] time) {
         TickInputs kill = (game, tick, sink) -> {
@@ -117,7 +125,7 @@ final class DemoSoundEffectTest {
     }
 
     /**
-     * Runs the tick of the kill again without it and the ticks after it up to the present, followed by the journal's play step.
+     * Runs the tick of the kill again without the kill and the ticks after it up to the present, followed by the effects' play step.
      */
     private static void rollBack(@NotNull Timeline timeline, @NotNull DeathPlayer player, @NotNull Unit worker, int killTick) {
         timeline.setInputs(killTick, TickInputs.NONE);
@@ -136,6 +144,7 @@ final class DemoSoundEffectTest {
 
         return worker;
     }
+
 
     @Test
     void a_death_the_run_again_no_longer_has_stops_its_sound_while_enough_of_it_is_left() throws IOException {
@@ -172,6 +181,7 @@ final class DemoSoundEffectTest {
             PlayingSound death = player.requireDeath();
 
             time[0] += death.getRemainingNanos() - SoundEffectListener.DEFAULT_MINIMUM_STOPPED_REMAINDER_NANOS + 1;
+
             rollBack(timeline, player, worker, killTick);
 
             Assertions.assertTrue(death.isPlaying(), "the shorter rest of the death sound finishes");

@@ -28,9 +28,7 @@ import java.util.SplittableRandom;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * Tests the launcher's node ping against a node started in the test JVM on 127.0.0.1: a reachable node with its version and observed
- * address, the pinned key of a hand-written node list entry ignored, a dead node timed out after every attempt, a lost first ping answered
- * after the resend, and forged or unrelated answers dropped.
+ * Tests {@link NodePinger} against nodes on 127.0.0.1: reachable and dead nodes, pinned keys, resends, and forged or unrelated answers.
  */
 final class NodePingerTest {
     private static final @NotNull InetAddress LOOPBACK = InetAddress.ofLiteral("127.0.0.1");
@@ -114,7 +112,8 @@ final class NodePingerTest {
 
         this.startResponder(responder, responderKey, received);
 
-        NodePingResult result = this.pinger.ping(List.of(ConfiguredNode.of(LOOPBACK.getHostAddress(), responder.getLocalPort(), null))).getFirst();
+        ConfiguredNode responderNode = ConfiguredNode.of(LOOPBACK.getHostAddress(), responder.getLocalPort(), null);
+        NodePingResult result = this.pinger.ping(List.of(responderNode)).getFirst();
 
         Assertions.assertEquals(NodePingStatus.REACHABLE, result.getStatus());
         Assertions.assertEquals("responder", result.getSoftware());

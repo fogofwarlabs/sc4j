@@ -9,8 +9,8 @@ import java.nio.file.Path;
 import java.util.List;
 
 /**
- * Describes one jar of {@code mods/} as the launcher lists it: the jar, what reading it gave (the manifest and images, when
- * the manifest is valid), the issues found and the resulting status.
+ * Describes one jar of {@code mods/}: the jar, the manifest and images read from it (if the manifest is valid), the issues found and the
+ * resulting status.
  */
 public final class ModEntry {
     private final @NotNull Path jar;
@@ -20,11 +20,10 @@ public final class ModEntry {
     private final @NotNull ModStatus status;
 
     /**
-     * Creates a {@link ModEntry} instance; the status is the most severe status of the issues, {@link ModStatus#READY}
-     * without issues.
+     * Creates a {@link ModEntry} instance. The status is the most severe status of the issues, {@link ModStatus#READY} without issues.
      *
      * @param jar     the mod jar
-     * @param archive the manifest and images read from the jar, or {@code null} when the jar or its manifest is broken
+     * @param archive the manifest and images read from the jar, or {@code null} if the jar or its manifest is broken
      * @param issues  the issues found, in the order they were found
      */
     public ModEntry(@NotNull Path jar, @Nullable ModArchive archive, @NotNull List<@NotNull ModIssue> issues) {
@@ -58,14 +57,14 @@ public final class ModEntry {
     }
 
     /**
-     * @return the manifest and images read from the jar, or {@code null} when the jar or its manifest is broken
+     * @return the manifest and images read from the jar, or {@code null} if the jar or its manifest is broken
      */
     public @Nullable ModArchive getArchive() {
         return this.archive;
     }
 
     /**
-     * @return the validated manifest, or {@code null} when the jar or its manifest is broken
+     * @return the validated manifest, or {@code null} if the jar or its manifest is broken
      */
     public @Nullable ModManifest getManifest() {
         return this.archive == null ? null : this.archive.getManifest();

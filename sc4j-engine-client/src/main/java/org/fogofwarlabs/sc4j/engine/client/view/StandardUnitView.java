@@ -18,14 +18,12 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Reads the state of one engine unit for the client: the engine default {@link UnitView}. Position, owner and type come from the engine
- * {@link Unit}, the bounds from the game's {@link UnitBounds}, the order from the game's {@link OrderSystem}, heading and motion from the motion
- * state of its movement system (a game without one faces up and stands), the visual from the animation system's visual state. Each facet is
- * created once by its factory on first use and given while it is present.
+ * Engine default {@link UnitView}, read through the game's {@link UnitBounds}, {@link OrderSystem}, movement and animation systems. Without a
+ * movement system the unit faces up and stands.
  */
 final class StandardUnitView implements UnitView {
     /**
-     * The directions of a unit of a game without movement system, which faces up.
+     * The directions of a unit in a game without movement system.
      */
     private static final @NotNull DirectionResolution UNMOVED_DIRECTIONS = new DirectionResolution(4);
 
@@ -44,7 +42,7 @@ final class StandardUnitView implements UnitView {
     private final boolean @NotNull [] resolved;
 
     /**
-     * Creates a {@link StandardUnitView} instance with the facets of a game view ({@link StandardGameView#getUnitView}).
+     * Creates a {@link StandardUnitView} instance with the facets of a game view.
      *
      * @param game      the game of the unit
      * @param unit      the unit
@@ -72,7 +70,7 @@ final class StandardUnitView implements UnitView {
     }
 
     /**
-     * @return the unit, the identity commands name
+     * @return the unit
      */
     @Override
     public @NotNull Unit getUnit() {
@@ -168,7 +166,7 @@ final class StandardUnitView implements UnitView {
     }
 
     /**
-     * @return the direction the unit faces, in the resolution of the simulation's motion model; up for a game without movement system
+     * @return the direction the unit faces, in the resolution of the simulation's motion model, up if the game has no movement system
      */
     @Override
     public @NotNull Direction getHeading() {
@@ -188,7 +186,7 @@ final class StandardUnitView implements UnitView {
     }
 
     /**
-     * @return the visual type the unit shows, from the visual state of the animation system, or {@code null} for none (a unit drawn as its footprint)
+     * @return the visual type the unit shows, or {@code null} for none (a unit drawn as its footprint)
      */
     @Override
     public @Nullable VisualType getVisualType() {
@@ -198,7 +196,7 @@ final class StandardUnitView implements UnitView {
     }
 
     /**
-     * @return the frame the unit's visual shows, from the visual state of the animation system; the picture's facing row comes from the heading
+     * @return the frame the unit's visual shows; the facing row comes from the heading
      */
     @Override
     public int getVisualFrame() {
@@ -208,13 +206,12 @@ final class StandardUnitView implements UnitView {
     }
 
     /**
-     * Finds a facet of the unit: the reader of an aspect a system of the game keeps, given while the unit has the aspect.
-     * <p>
-     * The facet's factory creates the facet on the first call; the facet is given while it is present ({@link UnitFacet#isPresent}).
+     * Finds a facet of the unit. The facet's factory creates the facet on the first call; the facet is given while it is present
+     * ({@link UnitFacet#isPresent}).
      *
      * @param <T>   the facet interface
      * @param facet the facet
-     * @return the facet, or {@code null} if the game gives no such facet or the unit does not have the aspect now
+     * @return the facet, or {@code null} if the game gives no such facet or the unit does not have the aspect
      */
     @Override
     public <T extends UnitFacet> @Nullable T find(@NotNull ViewFacet<T> facet) {

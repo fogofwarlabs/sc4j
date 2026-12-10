@@ -6,8 +6,8 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Names the player a standard trigger condition or action refers to: the player whose triggers run, or the player of one map slot. The slot is
- * the map's data; it becomes the game's {@link Player} when the trigger runs ({@link #resolve}).
+ * Names the player a standard trigger condition or action refers to: the player whose triggers run, or the player of one map slot
+ * ({@link #resolve}).
  */
 public final class PlayerSelector {
     /**
@@ -51,7 +51,7 @@ public final class PlayerSelector {
      * Returns the player the selector names in a running trigger.
      *
      * @param context the context of the evaluation
-     * @return the player, or {@code null} if the selector names the current player outside the triggers of a player, or a slot the game does not have
+     * @return the player, or {@code null} if there is no current player or the game does not have the slot
      */
     public @Nullable Player resolve(@NotNull TriggerContext context) {
         if (this.isCurrent()) {

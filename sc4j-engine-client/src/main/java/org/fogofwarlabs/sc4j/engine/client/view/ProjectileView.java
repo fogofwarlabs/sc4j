@@ -8,9 +8,8 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Reads one projectile in flight for the client: the projectile, its flight, its motion profile, its ground position and its heading. The view
- * stays current while the game runs. A projectile's pool slot is used again for later projectiles; the flight tells them apart, so a client
- * sees where a flight ended (its impact).
+ * Reads one projectile in flight: the projectile, its flight, motion profile, visual, ground position and heading. A pool slot is reused for later
+ * projectiles; the flight tells them apart.
  */
 public interface ProjectileView {
     /**
@@ -19,22 +18,22 @@ public interface ProjectileView {
     @NotNull Projectile getProjectile();
 
     /**
-     * @return the flight of the projectile's pool slot, which changes when the slot carries a new projectile
+     * @return the flight of the projectile's pool slot, which changes when the slot is reused
      */
     int getFlight();
 
     /**
-     * @return the motion profile of the projectile, which names its visual, or {@code null} if it has none
+     * @return the motion profile of the projectile, or {@code null} if it has none
      */
     @Nullable MotionProfile getMotionProfile();
 
     /**
-     * @return the visual type the projectile shows, from the visual state of the animation system, or {@code null} for none
+     * @return the visual type the projectile shows, or {@code null} for none
      */
     @Nullable VisualType getVisualType();
 
     /**
-     * @return the frame the projectile's visual shows, from the visual state of the animation system; the facing row comes from the heading
+     * @return the frame the projectile's visual shows; the facing row comes from the heading
      */
     int getVisualFrame();
 
@@ -49,7 +48,7 @@ public interface ProjectileView {
     int getY();
 
     /**
-     * @return the direction the projectile flies, in the resolution of the projectile system's motion model
+     * @return the direction the projectile flies
      */
     @NotNull Direction getHeading();
 }

@@ -12,24 +12,16 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Gives the entities of a game their visuals and runs the animation programs that show their frames; the system is its own tick phase, which
- * updates every animated entity once. The engine default is {@link StandardAnimationSystem}; a game replaces the whole system by registering
- * another implementation under {@link #KEY}.
+ * Gives the entities of a game their visuals and runs the animation programs that show their frames. The engine default is
+ * {@link StandardAnimationSystem}, which is also a {@link TickPhase}.
  * <p>
- * Every animated kind has the visual component ({@link VisualState}): the visual type an entity shows, its frame and its running animation.
- * The animation set of an entity is the set its visual type names in the per-game visual type table, a set of the content's animation library
- * ({@link AnimationLibrary}). The instructions reach the rest of the game through the effect services of the system ({@link #findService}).
+ * Every animated kind has a visual component ({@link VisualState}): the visual type an entity shows, its frame and its running animation. The
+ * animation set of an entity is the one its visual type names, from the content's {@link AnimationLibrary}. Instructions reach the rest of the
+ * game through the system's effect services ({@link #findService}) and run within the system's instruction limit
+ * ({@link #getInstructionLimit()}).
  * <p>
- * The system owns the run budget of its programs ({@link #getInstructionLimit()}): no gameplay operation and no effect passes an instruction
- * limit; an effect that an instruction starts runs inside the budget of the update that runs the instruction.
- * <p>
- * Determinism contract: entities are updated once per running tick, kind by kind in the order the system animates them and each kind in pool
- * order of the used slots, after the phases registered before the animation phase; random values come only from the game generator; starting
- * and stopping an animation draws nothing and runs no instruction.
- * <p>
- * The interface does not force a tick phase: the standard implementation is also a {@link TickPhase} that the mod lists by the system's key
- * (the default), and a game that runs this step inside its own sequence of another system implements the interface alone and calls its own
- * implementation where its sequence needs it.
+ * Entities are updated once per tick, kind by kind in the order the system animates them and in pool order within a kind. Random values come
+ * only from the game generator; starting and stopping an animation draws nothing and runs no instruction.
  */
 public interface AnimationSystem extends GameSystem {
     /**
@@ -57,7 +49,7 @@ public interface AnimationSystem extends GameSystem {
     <S extends AnimationService> @Nullable S findService(@NotNull Class<S> type);
 
     /**
-     * Finds the visual component of an entity kind, which the client draws from.
+     * Finds the visual component of an entity kind.
      *
      * @param kind the entity kind
      * @return the visual state of the kind's pool, or {@code null} if the system does not animate the kind
@@ -93,8 +85,8 @@ public interface AnimationSystem extends GameSystem {
     boolean isPlaying(@NotNull Entity entity);
 
     /**
-     * Updates the animation of one entity outside the tick phase, for example right after it is started; an update that an instruction starts
-     * runs inside the budget of the instruction's update.
+     * Updates the animation of one entity outside the tick phase. An update started by an instruction runs within the budget of the
+     * instruction's update.
      *
      * @param entity the entity of an animated kind
      * @throws IllegalArgumentException if the system does not animate the entity's kind

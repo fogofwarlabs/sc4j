@@ -1,8 +1,7 @@
 package org.fogofwarlabs.sc4j.launcher.settings;
 
 /**
- * Holds the launcher window's position and size as {@code userdata/launcher.json} stores them, in JavaFX screen coordinates (logical units,
- * which cover several screen pixels on a scaled display).
+ * Holds the launcher window's position and size as {@code userdata/launcher.json} stores them, in JavaFX screen coordinates (logical units).
  */
 public final class WindowState {
     private final int x;
@@ -19,7 +18,7 @@ public final class WindowState {
      * @param y         the top edge of the window
      * @param width     the window width
      * @param height    the window height
-     * @param maximized whether the window is maximized; the bounds are then those it returns to
+     * @param maximized whether the window is maximized, in which case the bounds are those it is restored to
      */
     public WindowState(int x, int y, int width, int height, boolean maximized) {
         this.x      = x;

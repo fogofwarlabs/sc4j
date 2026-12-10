@@ -43,6 +43,10 @@ final class ContentRegistryTest {
             super(id);
         }
 
+
+        /**
+         * @return the kind of the identity, which names the registry it belongs to in a content
+         */
         @Override
         public @NotNull ContentKind<Portrait> getKind() {
             return KIND;

@@ -6,8 +6,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Fires the weapons of units: the weapon role of a combat system ({@link CombatSystem}). Attack behaviors and animation effects fire; the client
- * and the computer players read the mounts and their cooldowns.
+ * Fires the weapons of units and reads their mounts and cooldowns: the weapon role of a {@link CombatSystem}.
  * <p>
  * Determinism contract: the queries change nothing and allocate nothing; {@link #fireWeapon} runs at the point of the tick its caller runs, draws
  * random values only from the game generator with the sources the implementation documents and allocates nothing.
@@ -52,7 +51,7 @@ public interface WeaponFire {
 
     /**
      * Fires one mount of a unit at a target if the mount is ready, its weapon selects the target, the target can be attacked and is within the
-     * range of that weapon; the mount then waits for its weapon's cooldown. An animation program that names its mount fires this way.
+     * range of that weapon; the mount then waits for its weapon's cooldown.
      *
      * @param unit       the attacking unit
      * @param mountIndex the mount index

@@ -8,7 +8,7 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Holds one hit while the damage layers of the hit unit take their parts ({@link DamageLayer#absorbDamage}): the hit unit, the attacking unit,
- * the damage kind and the damage that is left. A combat system keeps one instance and sets it for every hit ({@link #set}).
+ * the damage kind and the damage that is left. A combat system reuses one instance for every hit ({@link #set}).
  */
 public final class DamageHit {
     private @Nullable Unit targetUnit;
@@ -18,7 +18,7 @@ public final class DamageHit {
     private int damage;
 
     /**
-     * Creates a {@link DamageHit} instance without a hit unit; it is set before use ({@link #set}).
+     * Creates a {@link DamageHit} instance without a hit unit.
      */
     public DamageHit() {
         this.targetUnit   = null;

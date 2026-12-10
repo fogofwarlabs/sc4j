@@ -77,6 +77,7 @@ final class PackPaletteUtils {
         return digits == OPAQUE_COLOR_DIGITS ? value | OPAQUE_ALPHA : value;
     }
 
+
     private PackPaletteUtils() {
     }
 }

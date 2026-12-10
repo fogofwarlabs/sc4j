@@ -38,11 +38,8 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * Tests an engine-only game without a mod: an empty map, three players, the engine default random generator and one
- * trivial system that spawns, moves and removes units with a column of the definition, run headless for 1000 ticks. A second game with a
- * counting system tests that a system without a snapshot form in its game keeps the game from writing and reading snapshots, and that the
- * shared state hash leaves out a pool and a system of the machine scope, which the full state hash and the snapshot keep. A creation that fails
- * after the systems' attach began closes the attached systems that are closeable in reverse attach order.
+ * Tests an engine-only game without a mod: hash stability over many ticks, random state restore, snapshot refusal, the shared and full state
+ * hashes with machine-scope parts, slot reuse, and the close of attached systems when the creation fails.
  */
 final class GameTest {
     private static final int FRAME_COUNT = 1000;

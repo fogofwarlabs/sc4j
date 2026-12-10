@@ -96,13 +96,13 @@ public final class ClientSetup {
         return this.seeds;
     }
 
-
     /**
      * @return the absolute shared peers file, or {@code null} if the run neither reads nor keeps learned peers
      */
     public @Nullable Path getPeersFile() {
         return this.peersFile;
     }
+
 
     /**
      * Opens the nodes the sessions know: the seeds and the learned peers of the shared peers file.
@@ -206,8 +206,8 @@ public final class ClientSetup {
     }
 
     /**
-     * Reads the account's shared friend list again when it is due ({@link PlayerListStore#reloadWhenDue}), so that the run follows the
-     * changes the account's other processes make.
+     * Reads the account's shared friend list again when it is due ({@link PlayerListStore#reloadWhenDue}), with the changes of the account's
+     * other processes.
      *
      * @param nowMillis the current time
      * @return {@code true} if the friends changed, {@code false} otherwise or for a guest
@@ -274,8 +274,8 @@ public final class ClientSetup {
     }
 
     /**
-     * Reads the account's shared ignore list again when it is due ({@link PlayerListStore#reloadWhenDue}), so that the run follows the
-     * changes the account's other processes make.
+     * Reads the account's shared ignore list again when it is due ({@link PlayerListStore#reloadWhenDue}), with the changes of the account's
+     * other processes.
      *
      * @param nowMillis the current time
      * @return {@code true} if the ignored players changed, {@code false} otherwise or for a guest

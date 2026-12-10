@@ -42,6 +42,7 @@ final class FolderPackSource implements PackSource {
         return Files.readAllBytes(this.root.resolve(PackSource.checkPath(path)));
     }
 
+
     /**
      * Closes the source; a folder holds nothing open.
      */

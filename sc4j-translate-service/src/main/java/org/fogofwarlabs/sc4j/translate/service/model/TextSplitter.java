@@ -117,8 +117,9 @@ public final class TextSplitter {
      * Splits a sentence that does not fit at word boundaries, joining words while they fit, and a word that does not fit at character
      * boundaries.
      */
-    private static void splitLongSentence(@NotNull String sentence, @NotNull Locale language, @NotNull ToIntFunction<@NotNull String> tokenCounter,
-                                          int maximumTokens, @NotNull List<@NotNull String> pieces) {
+    private static void splitLongSentence(@NotNull String sentence, @NotNull Locale language,
+                                          @NotNull ToIntFunction<@NotNull String> tokenCounter, int maximumTokens,
+                                          @NotNull List<@NotNull String> pieces) {
         StringBuilder current = new StringBuilder();
 
         for (String word : splitAt(sentence, BreakIterator.getWordInstance(language))) {
@@ -151,6 +152,7 @@ public final class TextSplitter {
 
         return parts;
     }
+
 
     private TextSplitter() {
     }

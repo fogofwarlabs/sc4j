@@ -9,9 +9,7 @@ import java.io.IOException;
 import java.util.List;
 
 /**
- * Tests that the reader of a state snapshot reads back the {@code short} arrays, the byte arrays whose length the snapshot decides, the counts
- * of items and the presence of optional parts that the writer wrote, and refuses lengths, counts and presences that do not fit with an
- * {@link IOException}.
+ * Tests that the state snapshot reader reads back what the writer wrote and refuses lengths, counts and presences that do not fit.
  */
 final class StateSnapshotReaderTest {
     private static final short @NotNull [] SHORTS = {0, -1, Short.MIN_VALUE, Short.MAX_VALUE, 0x1234};

@@ -18,25 +18,21 @@ import java.io.IOException;
 import java.util.Arrays;
 
 /**
- * Indexes the units of the game's unit pool in a uniform grid of square buckets over the world plane: the engine default {@link SpatialIndex}.
- * A unit lies in the bucket of its position; the buckets cover the world bounds of the game's map ({@link MapModel#getTopology()}), or
- * {@value #DEFAULT_COVERAGE} world units square for a game without a map, and a position outside them lies in the nearest edge bucket. A query
- * scans the buckets its area reaches, widened by the largest extents of the units the index holds, and tests the bounds of every unit there
- * ({@link Game#getUnitBounds()}). Coordinates are 32-bit world units; the index keeps nothing on the units.
+ * Indexes the units of the game's unit pool in a uniform grid of square buckets: the engine default {@link SpatialIndex}. A unit lies in the
+ * bucket of its position; the buckets cover the world bounds of the game's map ({@link MapModel#getTopology()}), or {@value #DEFAULT_COVERAGE}
+ * world units square without a map, and a position outside them lies in the nearest edge bucket. A query scans the buckets its area reaches,
+ * widened by the largest extents of the indexed units, and tests the unit bounds there ({@link Game#getUnitBounds()}).
  * {@snippet :
  * builder.useSystem(SpatialIndex.KEY, context -> new StandardSpatialIndex());
  *}
  * <p>
- * The index hears the unit lifecycle ({@link UnitLifecycleListener}): a spawned unit is inserted with its bounds, a removed unit is removed, and
- * a unit that changes type is inserted again with the bounds of its new type. It keeps the bucket of every slot of the unit pool and follows the
- * pool's capacity ({@link org.fogofwarlabs.sc4j.engine.entity.pool.PoolCapacityListener}); a slot is the position of its unit in the pool,
- * {@code 1} up to the capacity, so one-based and zero-based pools are indexed alike.
+ * The index inserts spawned units, removes removed units and reinserts units that change type ({@link UnitLifecycleListener}). It follows the
+ * unit pool's capacity ({@link org.fogofwarlabs.sc4j.engine.entity.pool.PoolCapacityListener}).
  * <p>
  * Determinism contract: a query visits the buckets row by row from the top, each row from the left, and the units of a bucket in ascending slot
- * order; a rectangle query returns the accepted units in that order, a nearest query the first nearest one, by the Euclidean distance between
- * the point and the unit's bounds. The order depends only on the units' positions and slots. Queries change no simulation state, draw no random
- * value and allocate nothing. The index is derived from the unit positions and contributes nothing to the state hash; the state snapshot holds
- * the bucket of every unit, so a unit whose position changed without {@link #relocate} keeps its bucket across a snapshot.
+ * order; a rectangle query returns the accepted units in that order, a nearest query the first nearest one by the Euclidean distance between
+ * the point and the unit's bounds. Queries change no simulation state, draw no random value and allocate nothing. The index contributes nothing
+ * to the state hash; the snapshot holds the bucket of every unit.
  */
 public final class StandardSpatialIndex implements SpatialIndex, UnitLifecycleListener, SnapshotContributor {
     /**
@@ -84,15 +80,14 @@ public final class StandardSpatialIndex implements SpatialIndex, UnitLifecycleLi
     private int bottomExtent;
 
     /**
-     * Creates a {@link StandardSpatialIndex} instance with buckets of {@value #DEFAULT_BUCKET_SIZE} world units; it indexes nothing until it is
-     * attached.
+     * Creates a {@link StandardSpatialIndex} instance with buckets of {@value #DEFAULT_BUCKET_SIZE} world units.
      */
     public StandardSpatialIndex() {
         this(DEFAULT_BUCKET_SIZE);
     }
 
     /**
-     * Creates a {@link StandardSpatialIndex} instance; it indexes nothing until it is attached.
+     * Creates a {@link StandardSpatialIndex} instance.
      *
      * @param bucketSize the side of a bucket in world units, at least {@code 1}
      * @throws IllegalArgumentException if the bucket size is below {@code 1}
@@ -132,8 +127,7 @@ public final class StandardSpatialIndex implements SpatialIndex, UnitLifecycleLi
     /**
      * Resolves what this system uses from the game. Called once, after every system exists.
      * <p>
-     * Binds the unit pool and the unit bounds of the game, creates the buckets over the world bounds of its map and follows the capacity of the
-     * unit pool.
+     * Binds the unit pool and the unit bounds, creates the buckets over the map's world bounds and registers a capacity listener on the unit pool.
      *
      * @param game the game
      */
@@ -231,9 +225,9 @@ public final class StandardSpatialIndex implements SpatialIndex, UnitLifecycleLi
      * Called when a unit in the game has a new type, for example one that morphs into another, or moves to or from no type
      * ({@link org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycle#setType}): the new type ({@link Unit#getType()}) is {@code null} for no type.
      * <p>
-     * Removes the unit and inserts it with the bounds of its new type, the bounds of a unit without type for no type.
+     * Removes the unit and inserts it with the bounds of its new type.
      *
-     * @param unit         the unit with its new type, or with no type
+     * @param unit         the unit with its new type
      * @param previousType the type the unit had before, or {@code null} if it had none
      * @throws IllegalStateException if the system is not attached or the index does not hold the unit
      */
@@ -311,7 +305,7 @@ public final class StandardSpatialIndex implements SpatialIndex, UnitLifecycleLi
     /**
      * Finds the unit nearest to a point, measured between the point and the unit bounds.
      * <p>
-     * The standard index measures the Euclidean distance from the point to the nearest point of the unit's bounds, {@code 0} inside them.
+     * The distance is the Euclidean distance from the point to the nearest point of the unit's bounds, {@code 0} inside them.
      *
      * @param x               the x coordinate of the point
      * @param y               the y coordinate of the point
@@ -371,7 +365,7 @@ public final class StandardSpatialIndex implements SpatialIndex, UnitLifecycleLi
     }
 
     /**
-     * Reads this part of the simulation state back, replacing the current values: the extents and the buckets, whose unit lists are built again
+     * Reads this part of the simulation state back, replacing the current values: the extents and the buckets. The bucket unit lists are rebuilt
      * in ascending slot order.
      *
      * @param reader the reader of the snapshot
@@ -426,8 +420,7 @@ public final class StandardSpatialIndex implements SpatialIndex, UnitLifecycleLi
     }
 
     /**
-     * Follows a change of the unit pool's capacity: the slots above a smaller capacity are dropped, the added slots hold no unit. A restore that
-     * changed the capacity reads every bucket next.
+     * Resizes the slot arrays to the unit pool's capacity; added slots hold no unit.
      */
     private void resizeSlots(@NotNull EntityPool<?> pool, int previousCapacity) {
         int slotCount = pool.getCapacity() + 1;

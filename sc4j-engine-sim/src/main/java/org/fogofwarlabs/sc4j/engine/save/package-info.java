@@ -1,9 +1,8 @@
 /**
- * Defines the engine save format, the saved-game {@link org.fogofwarlabs.sc4j.engine.file.GameFileFormat} of a mod without its own
- * ({@link org.fogofwarlabs.sc4j.engine.save.EngineSaveFormat}): a saved game ({@link org.fogofwarlabs.sc4j.engine.save.EngineSave}) with the
- * identity of the saving mod, its setup and the state snapshot of the game
- * ({@link org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshot}), refused when another session identity loads it
- * ({@link org.fogofwarlabs.sc4j.base.identity.SessionIdentityException}). A game resumed from a saved game records a replay that starts
- * from the saved state ({@link org.fogofwarlabs.sc4j.engine.replay.EngineReplayFormat#createRecorder}).
+ * Defines the engine save format ({@link org.fogofwarlabs.sc4j.engine.save.EngineSaveFormat}), the saved-game
+ * {@link org.fogofwarlabs.sc4j.engine.file.GameFileFormat} of a mod without its own. A saved game
+ * ({@link org.fogofwarlabs.sc4j.engine.save.EngineSave}) holds the session identity of the saving mod, the setup and the state snapshot
+ * ({@link org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshot}); another session identity cannot load it
+ * ({@link org.fogofwarlabs.sc4j.base.identity.SessionIdentityException}).
  */
 package org.fogofwarlabs.sc4j.engine.save;

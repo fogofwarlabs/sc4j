@@ -19,8 +19,8 @@ import static org.lwjgl.openal.SOFTHRTF.ALC_HRTF_SOFT;
 import static org.lwjgl.openal.SOFTLoopback.*;
 
 /**
- * Plays sound through OpenAL: the {@link AudioDevice} of the LWJGL platform. It opens the system's default output, or a loopback device that renders
- * into memory on {@link #render} and plays nothing audible. HRTF is off: voices are mixed in plain stereo.
+ * Plays sound through OpenAL on the system's default output, or on a loopback device that renders into memory on {@link #render} and plays
+ * nothing audible. HRTF is off; voices are mixed in plain stereo.
  * <p>
  * Every operation makes the device's context current if another context is, and reports an OpenAL error as an {@link IllegalStateException}.
  */
@@ -58,8 +58,8 @@ public final class OpenAlAudioDevice implements AudioDevice {
     }
 
     /**
-     * Creates an {@link OpenAlAudioDevice} instance on a loopback device: it plays nothing audible and mixes its voices into memory when
-     * {@link #render} is called; its time advances with the rendered samples.
+     * Creates an {@link OpenAlAudioDevice} instance on a loopback device that mixes its voices into memory on {@link #render}. Its time
+     * advances with the rendered samples.
      *
      * @param sampleRate the rate of the rendered stereo samples, in sample frames per second
      * @return the created {@link OpenAlAudioDevice} instance
@@ -84,7 +84,7 @@ public final class OpenAlAudioDevice implements AudioDevice {
     }
 
     /**
-     * Creates the context of an opened device and makes it current; the device is closed if that fails.
+     * Creates the context of an opened device and makes it current. Closes the device if that fails.
      *
      * @param device       the opened device
      * @param attributes   the context attributes
@@ -146,16 +146,16 @@ public final class OpenAlAudioDevice implements AudioDevice {
     }
 
     /**
-     * @return {@code true} if this is a loopback device, {@code false} otherwise (it plays on the system output)
+     * @return {@code true} if this is a loopback device, {@code false} if it plays on the system output
      */
     public boolean isLoopback() {
         return this.loopbackRate != NO_LOOPBACK;
     }
 
     /**
-     * Returns the time base of playback: {@link System#nanoTime()} for the system output, the rendered sample frames for a loopback device.
+     * Returns the playback time: {@link System#nanoTime()} on the system output, the rendered sample frames on a loopback device.
      *
-     * @return the time base of playback in nanoseconds, monotonic: voices finish their buffers on it
+     * @return the monotonic playback time in nanoseconds, on which voices finish their buffers
      */
     @Override
     public long getTime() {
@@ -224,7 +224,7 @@ public final class OpenAlAudioDevice implements AudioDevice {
     }
 
     /**
-     * Makes the device's context current and discards errors left by earlier calls; another device's context may be current.
+     * Makes the device's context current, replacing another device's context, and discards earlier OpenAL errors.
      *
      * @throws IllegalStateException if the device is closed or its context cannot be made current
      */
@@ -241,9 +241,9 @@ public final class OpenAlAudioDevice implements AudioDevice {
     }
 
     /**
-     * Makes the device's context current for a release and discards errors left by earlier calls; never throws.
+     * Makes the device's context current for a release and discards earlier OpenAL errors. Never throws.
      *
-     * @return {@code true} if the context is current, {@code false} otherwise (the device is closed or the context cannot be made current)
+     * @return {@code true} if the context is current, {@code false} if the device is closed or the context cannot be made current
      */
     boolean makeCurrentForRelease() {
         if (this.closed || alcGetCurrentContext() != this.context && !alcMakeContextCurrent(this.context)) {
@@ -270,7 +270,7 @@ public final class OpenAlAudioDevice implements AudioDevice {
 
 
     /**
-     * Closes the device. Buffers and voices that were not released are released with it and must not be used again.
+     * Closes the device and releases the buffers and voices that were not released. They must not be used again.
      * <p>
      * No OpenAL context is current afterwards.
      */

@@ -4,16 +4,15 @@ import org.fogofwarlabs.sc4j.engine.entity.PositionedEntity;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Holds the prospective values of one motion step of a motion model and commits them: the step of the engine movement and projectile
- * defaults, and of a mod that moves its objects by the plain motion profile rules. One instance is reused for every step.
+ * Holds the prospective values of one motion step of a {@link MotionModel} and commits them. One instance is reused for every step.
  * {@snippet :
  * motionModel.update(step, motion, object, properties);
  * step.commit(motion, object);
  * motionModel.updateFacing(motion, object, properties);
  *}
  * <p>
- * The step keeps the prospective position, exact position and movement flags after the step; the distance and the animation requests are not
- * needed by a plain moving object and are dropped.
+ * The step keeps the prospective position, exact position and movement flags after the step; it drops the distance and the animation
+ * requests.
  */
 public final class StandardMotionStep implements MotionStep {
     private int positionX;
@@ -163,8 +162,7 @@ public final class StandardMotionStep implements MotionStep {
 
     /**
      * Commits the step calculated for an object ({@link MotionModel#update}): the target heading becomes the movement direction, the
-     * movement flags those after the step, the next speed the current speed, the position and the exact position those of the step. The
-     * object turns afterwards ({@link MotionModel#updateFacing}).
+     * movement flags those after the step, the next speed the current speed, the position and the exact position those of the step.
      *
      * @param motion the motion state of the object
      * @param object the moving object

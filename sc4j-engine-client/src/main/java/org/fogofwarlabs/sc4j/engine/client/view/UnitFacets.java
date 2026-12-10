@@ -3,12 +3,8 @@ package org.fogofwarlabs.sc4j.engine.client.view;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Names the engine facets of the unit views. A {@link StandardGameView} gives each of them by default through the interfaces of the game's
- * systems: combat ({@link org.fogofwarlabs.sc4j.engine.combat.CombatSystem}), production
- * ({@link org.fogofwarlabs.sc4j.engine.production.ProductionSystem}), research ({@link org.fogofwarlabs.sc4j.engine.production.ResearchSystem}),
- * construction ({@link org.fogofwarlabs.sc4j.engine.production.ConstructionSystem}), rally points
- * ({@link org.fogofwarlabs.sc4j.engine.production.RallyPoints}) and resources ({@link org.fogofwarlabs.sc4j.engine.economy.HarvestSystem}); a game
- * replaces the factory of a facet or adds its own facets ({@link StandardGameView.Builder#setFacet}).
+ * Engine facets of the unit views. A {@link StandardGameView} gives each of them by default through the game's systems; a game replaces a factory
+ * or adds its own facets with {@link StandardGameView.Builder#setFacet}.
  */
 public final class UnitFacets {
     /**
@@ -28,7 +24,7 @@ public final class UnitFacets {
      */
     public static final @NotNull ViewFacet<ConstructionView> CONSTRUCTION = ViewFacet.of("construction", ConstructionView.class);
     /**
-     * The rally point facet: where a producer sends the units it makes.
+     * The rally point facet: the rally point of a producer.
      */
     public static final @NotNull ViewFacet<RallyPointView> RALLY_POINT = ViewFacet.of("rally-point", RallyPointView.class);
     /**
@@ -37,7 +33,7 @@ public final class UnitFacets {
     public static final @NotNull ViewFacet<ResourceView> RESOURCES = ViewFacet.of("resources", ResourceView.class);
 
     /**
-     * Adds the engine default factory of every engine facet to a game view builder.
+     * Adds the engine default factory of every engine facet to a builder.
      *
      * @param builder the builder
      */

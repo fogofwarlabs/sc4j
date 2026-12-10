@@ -22,10 +22,8 @@ import org.jetbrains.annotations.NotNull;
 import java.util.List;
 
 /**
- * Builds an engine-only game whose units play one animation program: the program is the {@link AnimationKind#IDLE} animation of one set, two
- * visuals name the set, a unit type shows the first visual, and the standard animation system binds the units with the given services and call
- * stack capacity, or as a given builder configures it, and runs as the only tick phase, in the running ticks or in the ticks of a given
- * schedule.
+ * Builds an engine-only game whose units play one program as the {@link AnimationKind#IDLE} animation of one set, with two visuals naming the
+ * set and the standard animation system as the only tick phase.
  */
 public final class AnimationScenario {
     /**
@@ -108,7 +106,8 @@ public final class AnimationScenario {
      * @param animations the builder of the animation system, with its bindings, services, interpreter and call stack capacity
      * @param schedule   the ticks the animation system runs in
      */
-    public AnimationScenario(@NotNull AnimationProgram program, @NotNull StandardAnimationSystem.Builder animations, @NotNull PhaseSchedule schedule) {
+    public AnimationScenario(@NotNull AnimationProgram program, @NotNull StandardAnimationSystem.Builder animations,
+                             @NotNull PhaseSchedule schedule) {
         this.program         = program;
         this.set             = new AnimationSet.Builder(ContentId.of("test", "figure")).setAnimation(AnimationKind.IDLE, program, 0).build();
         this.visualType      = new VisualType(ContentId.of("test", "figure"));

@@ -5,11 +5,9 @@ import org.jetbrains.annotations.NotNull;
 import java.util.BitSet;
 
 /**
- * Holds what one machine reports about a dropped participant in the drop agreement of a {@link TurnBarrier}: how many of the participant's
- * turns it holds without gap, its drop count (the turns it held when it dropped the participant, fixed from then on), the agreed last turn
- * once it knows it, the departure it knows (a departure notice that reached it makes it {@link DepartureKind#LEFT}) and its departed set: the
- * participants it knows to have left or been dropped, by their index in execution order. A carrier reuses one report for every message it
- * reads or writes.
+ * Holds what one machine reports about a dropped participant in the drop agreement of a {@link TurnBarrier}: the participant's turns it holds
+ * without gap, its drop count (the turns it held when it dropped the participant), the agreed last turn count, the departure kind it knows and
+ * its departed set (the participants it knows to have departed, by index in execution order). A carrier may reuse one report for every message.
  */
 public final class DropReport {
     /**

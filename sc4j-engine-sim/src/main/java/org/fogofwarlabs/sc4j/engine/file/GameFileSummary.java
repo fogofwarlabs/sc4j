@@ -8,13 +8,12 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Holds what a file list shows of one game file ({@link GameFileFormat#readSummary}): the map name, the tick of the game at the end of the
- * file (the tick a saved game was saved at, the end tick of a replay), the number of players and, when the format reads them, the slots of
- * the players who played (people and computers, not the neutral slot or observers).
+ * Holds the summary of one game file ({@link GameFileFormat#readSummary}): the map name, the tick at the end of the file, the number of
+ * players and, if the format reads them, the slots of the human and computer players.
  */
 public class GameFileSummary {
     /**
-     * Returns the slots of a setup that play: the people and computer players, in slot order.
+     * Returns the human and computer slots of a setup, in slot order.
      *
      * @param slots the slots of a game's setup
      * @return the playing slots
@@ -54,7 +53,7 @@ public class GameFileSummary {
     }
 
     /**
-     * Creates a {@link GameFileSummary} instance with the slots of the players who played; the number of players is their number.
+     * Creates a {@link GameFileSummary} instance with the slots of the players; the number of players is the slot count.
      *
      * @param mapName the name of the game's map
      * @param tick    the tick of the game at the end of the file
@@ -76,7 +75,7 @@ public class GameFileSummary {
     }
 
     /**
-     * @return the tick of the game at the end of the file: the tick a saved game was saved at, the end tick of a replay
+     * @return the tick of the game at the end of the file
      */
     public int getTick() {
         return this.tick;

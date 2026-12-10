@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 
@@ -22,8 +23,8 @@ final class SentencePieceTokenizerTest {
 
     @Test
     void encode_ids_should_match_the_reference_ids_and_decode_should_match_the_reference_texts() throws IOException {
-        SentencePieceTokenizer tokenizer = SentencePieceTokenizer.read(TranslationTestResources.requirePresetFolder(NllbPreset.DISTILLED_600M.getId())
-                                                                                               .resolve(NllbPreset.TOKENIZER_FILE));
+        Path file = TranslationTestResources.requirePresetFolder(NllbPreset.DISTILLED_600M.getId()).resolve(NllbPreset.TOKENIZER_FILE);
+        SentencePieceTokenizer tokenizer = SentencePieceTokenizer.read(file);
         List<Map<?, ?>> cases = TranslationTestResources.readFixture(TranslationTestResources.SENTENCEPIECE_FIXTURE);
 
         for (Map<?, ?> fixture : cases) {

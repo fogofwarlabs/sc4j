@@ -3,10 +3,8 @@ package org.fogofwarlabs.sc4j.engine.content.type;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Identifies one kind of capacity a player's units provide and use, such as supply, power or population: a unit type provides and uses an
- * amount of each kind ({@code UnitProperties.CAPACITY_PROVIDED}, {@code UnitProperties.CAPACITY_USED}), and the economy system holds what each
- * player has, per faction for a kind that counts per faction ({@code CapacityKindProperties.PER_FACTION}). The engine registers no capacity
- * kind; a mod registers its own.
+ * Identifies one kind of capacity a player's units provide and use, such as supply or population ({@code UnitProperties.CAPACITY_PROVIDED},
+ * {@code UnitProperties.CAPACITY_USED}). The engine registers no capacity kind.
  */
 public final class CapacityKind extends ContentType {
     /**

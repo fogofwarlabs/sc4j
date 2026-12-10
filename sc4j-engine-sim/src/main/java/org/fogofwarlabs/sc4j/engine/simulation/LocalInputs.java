@@ -10,12 +10,12 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Carries the commands of the person at this machine into a local game: the client submits them as a {@link CommandSink} between ticks, and
- * as {@link TickInputs} the queue hands them to the game at the next tick's command point, in submission order.
+ * Queues the commands of the local person: commands submitted between ticks ({@link CommandSink}) are handed to the next tick in submission
+ * order ({@link TickInputs}).
  */
 public final class LocalInputs implements CommandSink, TickInputs {
     /**
-     * Holds one queued command with its type, so that it is handed on with its own type parameter.
+     * Holds one queued command with its type.
      *
      * @param <C> the command class
      */
@@ -53,7 +53,9 @@ public final class LocalInputs implements CommandSink, TickInputs {
 
 
     /**
-     * Submits one command of a player: queues it for the next tick.
+     * Submits one command of a player.
+     * <p>
+     * Queues the command for the next tick.
      *
      * @param <C>     the command class
      * @param player  the issuing player
@@ -66,8 +68,9 @@ public final class LocalInputs implements CommandSink, TickInputs {
     }
 
     /**
-     * Hands over the commands of a tick at its command point, in their order: every queued command in submission order; the queue is empty
-     * afterwards.
+     * Hands over the commands of a tick at its command point, in their order.
+     * <p>
+     * Hands over every queued command in submission order and empties the queue.
      *
      * @param game the game in its state before the tick's commands
      * @param tick the tick

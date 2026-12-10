@@ -15,11 +15,8 @@ import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
- * Tests the Chrome DevTools Protocol of {@link ScriptInspector} with a scripted DevTools client against a debuggable machine: evaluation,
- * remote objects with previews, properties, completion, exceptions, console and exception events of the host, the last result, the refusal of
- * side effects and of incomplete text, the step limit, breakpoints that sit on the next line with code, steps and pauses; the execution
- * contexts of the target and the inspections they run, the host's files that stay out of stacks and describe host objects, and the attaching
- * and detaching of a target.
+ * Tests the Chrome DevTools Protocol of {@link ScriptInspector} with a scripted DevTools client against a debuggable machine: the runtime and
+ * debugger domains, the execution contexts and host files of a target, and the attaching and detaching of a target.
  */
 final class ScriptInspectorTest {
     private static final @NotNull String MAIN_SCRIPT = """
@@ -193,7 +190,8 @@ final class ScriptInspectorTest {
          * @param call       the code, which operates the debugger
          * @param <T>        the type of the result
          * @return the result of the code
-         * @throws ScriptException if the code runs out of memory or budget
+         * @throws ScriptException       if the code runs out of memory or budget
+         * @throws IllegalStateException if the machine is closed
          */
         @Override
         public <T> @Nullable T run(@NotNull ScriptDebugger debugger, boolean inspection, @NotNull ConsoleCall<T> call) throws ScriptException {
@@ -233,6 +231,7 @@ final class ScriptInspectorTest {
         return DevToolsClientScenario.asObject(callFrames.getFirst());
     }
 
+
     @Test
     void runtime_enable_announces_the_default_context_named_after_the_target() throws Exception {
         try (InspectedMachineScenario scenario = start();
@@ -243,8 +242,8 @@ final class ScriptInspectorTest {
 
             Assertions.assertEquals(InspectedMachineScenario.TARGET_NAME, context.get("name"));
             Assertions.assertEquals(Boolean.TRUE, DevToolsClientScenario.asObject(context.get("auxData")).get("isDefault"));
-            Assertions.assertEquals(InspectedMachineScenario.TARGET_NAME, DevToolsClientScenario.readTargets(scenario.getPort()).getFirst()
-                                                                                                .get("title"));
+            Assertions.assertEquals(InspectedMachineScenario.TARGET_NAME,
+                                    DevToolsClientScenario.readTargets(scenario.getPort()).getFirst().get("title"));
         }
     }
 
@@ -296,8 +295,8 @@ final class ScriptInspectorTest {
             Assertions.assertEquals("Object", state.get("className"));
             Assertions.assertNotNull(state.get("objectId"));
             Assertions.assertEquals(List.of("name", "items"), readPropertyNames(preview, "properties"));
-            Assertions.assertEquals("Array(3)", DevToolsClientScenario.asObject(DevToolsClientScenario.asList(preview.get("properties")).get(1))
-                                                                      .get("value"));
+            Assertions.assertEquals("Array(3)",
+                                    DevToolsClientScenario.asObject(DevToolsClientScenario.asList(preview.get("properties")).get(1)).get("value"));
 
             Map<String, Object> items = client.evaluateValue("state.items");
 
@@ -323,8 +322,8 @@ final class ScriptInspectorTest {
             Assertions.assertEquals(List.of("name", "items"), readPropertyNames(properties, "result"));
             Assertions.assertEquals(List.of("[[Prototype]]"), readPropertyNames(properties, "internalProperties"));
 
-            Map<String, Object> items = DevToolsClientScenario.asObject(DevToolsClientScenario.asObject(
-                    DevToolsClientScenario.asList(properties.get("result")).get(1)).get("value"));
+            Object itemsProperty = DevToolsClientScenario.asList(properties.get("result")).get(1);
+            Map<String, Object> items = DevToolsClientScenario.asObject(DevToolsClientScenario.asObject(itemsProperty).get("value"));
             Map<String, Object> elements = client.call("Runtime.getProperties", Map.of("objectId", items.get("objectId"), "ownProperties", true));
 
             Assertions.assertEquals(List.of("0", "1", "2", "length"), readPropertyNames(elements, "result"));
@@ -532,11 +531,10 @@ final class ScriptInspectorTest {
             Assertions.assertEquals(InspectedMachineScenario.MAIN_NAME, main.get("url"));
             Assertions.assertEquals(UTIL_NAME, util.get("url"));
             Assertions.assertEquals(6, ((Number) util.get("endLine")).intValue());
-            Assertions.assertEquals(UTIL_SCRIPT, client.call("Debugger.getScriptSource", Map.of("scriptId", util.get("scriptId"))).get(
-                    "scriptSource"));
+            Assertions.assertEquals(UTIL_SCRIPT,
+                                    client.call("Debugger.getScriptSource", Map.of("scriptId", util.get("scriptId"))).get("scriptSource"));
             Assertions.assertNotNull(client.send("Debugger.getScriptSource", Map.of("scriptId", "missing")).get("error"));
-            Assertions.assertNotNull(client.send("Debugger.setBreakpoint", Map.of("location", Map.of("scriptId", "1", "lineNumber", 1))).get(
-                    "error"));
+            Assertions.assertNotNull(client.send("Debugger.setBreakpoint", Map.of("location", Map.of("scriptId", "1", "lineNumber", 1))).get("error"));
             Assertions.assertEquals(Map.of("locations", List.of()), client.call("Debugger.getPossibleBreakpoints", Map.of()));
         }
     }
@@ -559,8 +557,11 @@ final class ScriptInspectorTest {
             Assertions.assertEquals("add", top.get("functionName"));
             Assertions.assertEquals(3, readLineNumber(top.get("location")));
             Assertions.assertEquals("local", scope.get("type"));
-            Assertions.assertEquals(2, ((Number) DevToolsClientScenario.asObject(client.call("Debugger.evaluateOnCallFrame", Map.of(
-                    "callFrameId", top.get("callFrameId"), "expression", "doubled")).get("result")).get("value")).intValue());
+
+            Map<String, Object> doubled = client.call("Debugger.evaluateOnCallFrame", Map.of("callFrameId", top.get("callFrameId"),
+                                                                                             "expression", "doubled"));
+
+            Assertions.assertEquals(2, ((Number) DevToolsClientScenario.asObject(doubled.get("result")).get("value")).intValue());
 
             client.call("Debugger.stepOver", Map.of());
             client.awaitEvent("Debugger.resumed");
@@ -718,10 +719,10 @@ final class ScriptInspectorTest {
             client.awaitEvent("Runtime.executionContextsCleared");
 
             Assertions.assertNull(scenario.getInspector().findTarget());
-            Assertions.assertEquals("Error: No script machine is attached.", readExceptionDescription(client.call("Runtime.evaluate", Map.of(
-                    "expression", "1"))));
-            Assertions.assertEquals(InspectedMachineScenario.INSPECTOR_NAME, DevToolsClientScenario.readTargets(scenario.getPort()).getFirst()
-                                                                                                   .get("title"));
+            Assertions.assertEquals("Error: No script machine is attached.",
+                                    readExceptionDescription(client.call("Runtime.evaluate", Map.of("expression", "1"))));
+            Assertions.assertEquals(InspectedMachineScenario.INSPECTOR_NAME,
+                                    DevToolsClientScenario.readTargets(scenario.getPort()).getFirst().get("title"));
 
             Assertions.assertTrue(scenario.getInspector().attach(scenario.getTarget()));
 
@@ -739,8 +740,8 @@ final class ScriptInspectorTest {
 
         try (DevToolsClientScenario client = DevToolsClientScenario.connect(port, () -> {
         })) {
-            Assertions.assertEquals("Error: No script machine is attached.", readExceptionDescription(client.call("Runtime.evaluate", Map.of(
-                    "expression", "1"))));
+            Assertions.assertEquals("Error: No script machine is attached.",
+                                    readExceptionDescription(client.call("Runtime.evaluate", Map.of("expression", "1"))));
         } finally {
             inspector.stop();
         }

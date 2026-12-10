@@ -34,9 +34,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Tests the engine default combat system in an engine-only game: weapon hits through a damage layer and armor with the declared minimum damage,
- * the damage scale hooks, death, enemies by team, weapon mounts by the target's movement layer with a cooldown per mount, and the attack order
- * that pursues, fires on cooldown and ends after the kill.
+ * Tests the damage, death, target and weapon mount rules of the {@link StandardCombatSystem} and the attack order.
  */
 final class StandardCombatSystemTest {
     private static final int UNIT_LIMIT = 8;
@@ -63,11 +61,11 @@ final class StandardCombatSystemTest {
      * The unit column holding the barrier points of a unit.
      */
     private static final @NotNull ColumnKey<IntColumn> BARRIER_POINTS = ColumnKey.ofInt("test.barrier-points", 0, ColumnReset.ON_ALLOCATE);
+
     private static final @NotNull TargetFilter AIR_TARGETS = new TargetFilter.Builder().addLayer(MovementLayer.AIR).build();
 
     /**
-     * Takes a hit before the hit points while it holds a whole point, down to at least half a point after its armor of {@code 0}: the layer the
-     * test registers for its soldiers.
+     * Absorbs damage while it holds at least one whole point; a hit without damage counts as half a point.
      */
     private static final class BarrierLayer implements DamageLayer {
         private final @NotNull UnitType type;
@@ -360,7 +358,8 @@ final class StandardCombatSystemTest {
         builder.addColumn(Unit.KIND, BARRIER_POINTS);
 
         builder.getContent().register(this.humans);
-        builder.getContent().register(this.supply, new TypeDefinition.Builder<>(CapacityKind.KIND).set(CapacityKindProperties.PER_FACTION, true).build());
+        builder.getContent().register(this.supply, new TypeDefinition.Builder<>(CapacityKind.KIND).set(CapacityKindProperties.PER_FACTION, true)
+                                                                                                  .build());
         builder.getContent().register(this.explosive);
         builder.getContent().register(this.attack);
         builder.getContent().register(this.guard);

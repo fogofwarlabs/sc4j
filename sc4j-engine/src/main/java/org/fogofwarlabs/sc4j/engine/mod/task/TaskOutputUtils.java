@@ -16,7 +16,7 @@ import java.util.List;
 
 /**
  * Writes what the engine's default tasks and a mod's own headless tasks report: the per-tick state hashes, one hexadecimal number per line,
- * and the outcome of a game, {@code ticks <n>} and a line of {@code <player index>=<outcome>}, so that two runs can be compared file by file.
+ * and the outcome of a game, {@code ticks <n>} and a line of {@code <player index>=<outcome>}.
  */
 public final class TaskOutputUtils {
     private static final @NotNull String TICKS_PREFIX = "ticks ";

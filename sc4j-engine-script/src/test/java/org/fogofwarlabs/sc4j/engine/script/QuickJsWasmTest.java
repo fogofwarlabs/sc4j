@@ -21,6 +21,7 @@ final class QuickJsWasmTest {
     private static final long SEED = 0x5C4A_2026_1206_0001L;
     private static final long OTHER_SEED = 0x5C4A_2026_1206_0002L;
     private static final long NO_MEMORY_LIMIT = 0;
+
     private static final long FIRST_RANDOM_BITS = 0x0123_4567_89AB_CDEFL;
     private static final long RANDOM_BITS_STEP = 0x9E37_79B9_7F4A_7C15L;
 
@@ -75,6 +76,7 @@ final class QuickJsWasmTest {
         };
     }
 
+
     @Test
     void imports_are_the_host_functions_and_the_wasi_stubs() {
         Map<String, String> imports = new TreeMap<>();
@@ -101,7 +103,7 @@ final class QuickJsWasmTest {
     }
 
     @Test
-    void exports_the_entry_points_and_the_stack_bounds() {
+    void module_exports_the_entry_points_and_the_stack_bounds() {
         try (QuickJsWasmScenario machine = newMachine(SEED)) {
             WasmtimeInstance instance = machine.getInstance();
 

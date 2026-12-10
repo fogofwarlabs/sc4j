@@ -5,10 +5,9 @@ import org.jetbrains.annotations.NotNull;
 import java.util.List;
 
 /**
- * Identifies one movement layer: where the units of a unit type move, such as the ground or the air. Every unit type moves on one layer
- * ({@code UnitProperties.MOVEMENT_LAYER}); the properties of the layer ({@code MovementLayerProperties}) decide whether its units path around
- * terrain and structures and whether they collide, and a weapon's target filter names the layers it reaches. Every content registers the engine
- * layers first, in the order of {@link #getEngineLayers()}; a mod registers its own layers after them, such as a naval layer.
+ * Identifies one movement layer, such as the ground or the air. Every unit type moves on one layer ({@code UnitProperties.MOVEMENT_LAYER});
+ * the layer properties ({@code MovementLayerProperties}) set whether its units path around obstacles and collide. Every content registers the
+ * engine layers first, in the order of {@link #getEngineLayers()}, and the layers of a mod after them.
  */
 public final class MovementLayer extends ContentType {
     /**

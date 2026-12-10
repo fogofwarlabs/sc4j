@@ -114,7 +114,7 @@ final class GlTextureArray implements TextureArray {
     }
 
     /**
-     * Sets how the layers are sampled from now on.
+     * Sets how the layers are sampled.
      *
      * @param sampling the sampling
      * @throws IllegalStateException if the array is closed

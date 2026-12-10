@@ -22,15 +22,16 @@ import java.nio.file.Path;
 import java.util.*;
 
 /**
- * Lists the mod jars of an install ({@code <install>/mods/*.jar}) with their status, the way the launcher shows them.
+ * Lists the mod jars of an install ({@code <install>/mods/*.jar}) with their status.
  * <p>
- * Each jar is read with {@link ModManifestReader} only: its manifest and the images the manifest names. No class of a mod is loaded and no mod code
- * runs, so a broken jar cannot harm the launcher. A jar whose manifest is broken or invalid, whose images are missing, whose engine version this
- * release does not support, whose id another jar also declares, or that requires a mod ({@link ModManifest#getRequirements()}) that is not installed,
- * installed in more than one jar or installed in a version that does not satisfy the requirement ({@link RequirementIssue}) is an
- * {@link ModStatus#ERROR}. A readable mod whose saved settings ({@code userdata/mods/<modId>/settings.json} and the shared
- * {@code userdata/shared-settings.json}) are unreadable, or whose settings the launcher's form shows ({@link ModManifest#getLauncherSettings()}) are
- * missing or fail their checks, is a {@link ModStatus#WARNING}; the settings are checked for the launcher's display language, as the form shows them
+ * Each jar is read with {@link ModManifestReader} only: its manifest and the images the manifest names. No class of a mod is loaded and no
+ * mod code runs.
+ * <p>
+ * A jar is an {@link ModStatus#ERROR} if its manifest is broken or invalid, its images are missing, its engine version is not supported,
+ * another jar declares its id, or a mod it requires ({@link ModManifest#getRequirements()}) is not installed, installed in more than one jar
+ * or installed in a version that does not satisfy the requirement ({@link RequirementIssue}). A readable mod is a {@link ModStatus#WARNING}
+ * if its saved settings ({@code userdata/mods/<modId>/settings.json} and the shared {@code userdata/shared-settings.json}) are unreadable, or
+ * if its launcher settings ({@link ModManifest#getLauncherSettings()}) are missing or fail their checks for the display language
  * ({@link SettingsSchema#withLocale}). Every other mod is {@link ModStatus#READY}.
  * <p>
  * An empty directory setting that declares {@code detect} is filled from the computer's records, and the directory found is saved
@@ -41,7 +42,7 @@ public final class ModCatalog {
     private static final int MINIMUM_CONFLICTING_JARS = 2;
 
     /**
-     * Collects what scanning one jar finds before the entries are created.
+     * Holds the result of scanning one jar before the entries are created.
      */
     private static final class JarScan {
         private final @NotNull Path jar;
@@ -52,7 +53,7 @@ public final class ModCatalog {
          * Creates a {@link JarScan} instance.
          *
          * @param jar     the mod jar
-         * @param archive the archive read from the jar, or {@code null} when it is broken
+         * @param archive the archive read from the jar, or {@code null} if it is broken
          * @param issues  the issues found so far
          */
         private JarScan(@NotNull Path jar, @Nullable ModArchive archive, @NotNull List<@NotNull ModIssue> issues) {
@@ -73,8 +74,8 @@ public final class ModCatalog {
      *
      * @param install the install
      * @param records the computer's installation records, which fill an empty directory setting that declares {@code detect}
-     * @param locale  the launcher's display language, for which a locale choice setting takes its default ({@link SettingsSchema#withLocale})
-     * @return the created {@link ModCatalog} instance, empty when {@code mods/} does not exist
+     * @param locale  the launcher's display language, from which a locale choice setting takes its default ({@link SettingsSchema#withLocale})
+     * @return the created {@link ModCatalog} instance, empty if {@code mods/} does not exist
      * @throws IOException if the folder {@code mods/} exists but cannot be listed
      */
     public static @NotNull ModCatalog scan(@NotNull InstallLayout install, @NotNull InstallationRecords records, @NotNull Locale locale) throws IOException {
@@ -290,7 +291,7 @@ public final class ModCatalog {
      * Finds the entry of a jar.
      *
      * @param jarName the jar file name, such as {@code my-mod.jar}
-     * @return the entry, or {@code null} when the catalog has no such jar
+     * @return the entry, or {@code null} if the catalog has no such jar
      */
     public @Nullable ModEntry findByJarName(@NotNull String jarName) {
         for (ModEntry entry : this.entries) {
@@ -303,13 +304,15 @@ public final class ModCatalog {
     }
 
     /**
-     * Checks a jar that is to join {@code mods/} the way {@link #scan} checks the listed jars: a jar that cannot be read, a broken or invalid
-     * manifest, a missing image and an engine version this release does not support are errors, and so is an id that a listed jar other than
-     * the replaced one declares. Saved settings are not checked.
+     * Checks a jar that is to join {@code mods/} like {@link #scan} checks the listed jars: an unreadable jar, a broken or invalid manifest, a
+     * missing image, an unsupported engine version and an id declared by a listed jar other than the replaced one are errors. Saved settings are
+     * not checked.
+     * <p>
+     * An {@link ModStatus#ERROR} entry must not join {@code mods/}.
      *
      * @param jar             the jar to check
-     * @param replacedJarName the file name of the listed jar the checked jar replaces, or {@code null} when it is added
-     * @return the entry of the checked jar with the issues found; an {@link ModStatus#ERROR} entry must not join {@code mods/}
+     * @param replacedJarName the file name of the listed jar the checked jar replaces, or {@code null} if it is added
+     * @return the entry of the checked jar with the issues found
      */
     public @NotNull ModEntry checkNewJar(@NotNull Path jar, @Nullable String replacedJarName) {
         JarScan scan = readJar(jar);

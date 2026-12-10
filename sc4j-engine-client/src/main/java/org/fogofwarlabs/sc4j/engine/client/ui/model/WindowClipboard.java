@@ -7,8 +7,8 @@ import org.jetbrains.annotations.Nullable;
 import java.util.function.Supplier;
 
 /**
- * Reads and writes the system clipboard of a client window ({@link HostWindow#getClipboardText}) on the window's thread; without a window
- * it holds nothing and keeps nothing.
+ * Reads and writes the system clipboard of a client window ({@link HostWindow#getClipboardText}) on the window's thread. Without a window it
+ * reads {@code null} and ignores writes.
  */
 public final class WindowClipboard implements TextClipboard {
     private final @NotNull Supplier<@Nullable HostWindow> window;
@@ -16,7 +16,7 @@ public final class WindowClipboard implements TextClipboard {
     /**
      * Creates a {@link WindowClipboard} instance.
      *
-     * @param window the supplier of the client window, which supplies {@code null} while the window does not exist
+     * @param window the supplier of the client window, or of {@code null} while no window exists
      */
     public WindowClipboard(@NotNull Supplier<@Nullable HostWindow> window) {
         this.window = window;
@@ -25,7 +25,7 @@ public final class WindowClipboard implements TextClipboard {
     /**
      * Reads the clipboard text.
      *
-     * @return the clipboard text, or {@code null} when it holds none
+     * @return the clipboard text, or {@code null} if it holds none
      */
     @Override
     public @Nullable String read() {

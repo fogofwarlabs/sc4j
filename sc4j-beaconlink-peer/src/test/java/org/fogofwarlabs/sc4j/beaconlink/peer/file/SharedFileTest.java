@@ -28,22 +28,24 @@ import java.util.SplittableRandom;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Tests a file shared by several writers: two processes merging at once lose no entry while a reader never sees a partial file, a writer
- * killed at any moment leaves a file that reads whole or as empty with one warning and is written again by the next merge, and two users in
- * one process merge at once without a lock conflict.
+ * Tests that a {@link SharedFile} written by several processes and threads loses no entry and never reads as a partial file.
  */
 final class SharedFileTest {
     private static final @NotNull Logger LOGGER = Logger.of(SharedFileTest.class);
+
     private static final int MAXIMUM_LENGTH = 1024 * 1024;
+
     private static final int KILLS = 10;
     private static final int MAXIMUM_KILL_DELAY_MILLIS = 40;
     private static final long WAIT_MILLIS = 5L;
     private static final long STOP_SECONDS = 30L;
     private static final long TEST_SECONDS = 300L;
     private static final long RANDOM_SEED = 20261113L;
+
     private static final int PORT = 7455;
     private static final int FIRST_NETWORK = 1;
     private static final int SECOND_NETWORK = 2;
+
     private static final @NotNull String DAMAGED_WARNING = "are damaged and read as empty";
 
     private static @NotNull Process startWriter(@NotNull Path directory, @NotNull String mode, @NotNull Path file, int network) throws IOException {
@@ -56,6 +58,7 @@ final class SharedFileTest {
 
     private static void stop(@NotNull Process process) throws InterruptedException {
         process.destroyForcibly();
+
         Assertions.assertTrue(process.waitFor(STOP_SECONDS, TimeUnit.SECONDS));
     }
 
@@ -71,6 +74,7 @@ final class SharedFileTest {
         return new NodeEndpoint(IdentityKeyPair.generate(random).getPublicKey(),
                                 new InetSocketAddress(InetAddress.ofLiteral("10.9." + network + "." + host), PORT));
     }
+
 
     @Test
     @Timeout(TEST_SECONDS)

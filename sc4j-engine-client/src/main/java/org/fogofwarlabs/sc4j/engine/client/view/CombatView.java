@@ -3,9 +3,8 @@ package org.fogofwarlabs.sc4j.engine.client.view;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Reads the combat state of one unit for the client ({@link UnitFacets#COMBAT}): hit points and damage layers in whole points, a started point
- * counted as whole, armour, weapon damage, kills and whether the unit attacks a target in its range. The facet is present for a unit with a
- * type.
+ * Reads the combat state of one unit ({@link UnitFacets#COMBAT}): hit points, damage layers, armour, weapon damage, kills and attacking. Points are
+ * whole points; a started point counts as whole. The facet is present for a unit with a type.
  */
 public interface CombatView extends UnitFacet {
     /**
@@ -19,7 +18,7 @@ public interface CombatView extends UnitFacet {
     int getMaximumHitPoints();
 
     /**
-     * Returns the number of damage layers of the unit, for a bar each: the layers of its type in chain order
+     * Returns the number of damage layers of the unit, indexed in the chain order of its type
      * ({@link org.fogofwarlabs.sc4j.engine.rules.combat.DamageLayer}).
      *
      * @return the number of damage layers
@@ -27,18 +26,18 @@ public interface CombatView extends UnitFacet {
     int getDamageLayerCount();
 
     /**
-     * Returns the name of a damage layer, which its bar shows.
+     * Returns the name of a damage layer.
      *
-     * @param layer the index of the layer, {@code 0} up to the layer count excluded
+     * @param layer the layer index, from {@code 0} to the layer count exclusive
      * @return the name of the layer
      * @throws IndexOutOfBoundsException if the unit has no such layer
      */
     @NotNull String getDamageLayerName(int layer);
 
     /**
-     * Returns the points a damage layer holds now.
+     * Returns the points a damage layer holds.
      *
-     * @param layer the index of the layer, {@code 0} up to the layer count excluded
+     * @param layer the layer index, from {@code 0} to the layer count exclusive
      * @return the points in whole points
      * @throws IndexOutOfBoundsException if the unit has no such layer
      */
@@ -47,7 +46,7 @@ public interface CombatView extends UnitFacet {
     /**
      * Returns the points a damage layer holds when it is full.
      *
-     * @param layer the index of the layer, {@code 0} up to the layer count excluded
+     * @param layer the layer index, from {@code 0} to the layer count exclusive
      * @return the points in whole points, {@code 0} if the unit's type has none of the layer
      * @throws IndexOutOfBoundsException if the unit has no such layer
      */

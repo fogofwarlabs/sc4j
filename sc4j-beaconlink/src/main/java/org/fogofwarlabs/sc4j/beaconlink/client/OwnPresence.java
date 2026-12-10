@@ -25,8 +25,7 @@ import java.util.List;
 /**
  * Holds the presence a client's community part publishes for its connection: the status, the away text, whether it appears offline, the
  * signed content and its sequence. The presence is signed again before it expires and at once when its content changes (status, channel,
- * home nodes), in every topic that shows it; a left topic and a closing session get a presence that expires at once, so that the others see
- * the connection leave.
+ * home nodes), in every topic that shows it; a left topic and a closing session get a presence that expires at once.
  */
 final class OwnPresence {
     private static final long LEAVING_PRESENCE_MILLIS = 5_000L;
@@ -91,7 +90,7 @@ final class OwnPresence {
     }
 
     /**
-     * @return the digest of the run's fingerprint that the presence carries: the players whose presence carries the same digest can play together
+     * @return the digest of the run's fingerprint that the presence carries; players with the same digest can play together
      */
     byte @NotNull [] getIdentityDigest() {
         return this.identityDigest;
@@ -172,8 +171,8 @@ final class OwnPresence {
      * @param whisperKey the public whisper key of this connection
      * @param nowMillis  the protocol clock time
      */
-    void update(@NotNull List<@NotNull NodeSession> homeNodes, @NotNull Collection<@NotNull CommunityTopic> topics, @NotNull String channel,
-                byte @NotNull [] whisperKey, long nowMillis) {
+    void update(@NotNull List<@NotNull NodeSession> homeNodes, @NotNull Collection<@NotNull CommunityTopic> topics,
+                @NotNull String channel, byte @NotNull [] whisperKey, long nowMillis) {
         if (this.appearOffline || homeNodes.isEmpty()) {
             return;
         }
@@ -190,7 +189,7 @@ final class OwnPresence {
 
         ParticipantIdentity identity = this.client.getIdentity();
         PresenceContent previous = this.content;
-        // The coordinate moves with every sample; it is renewed with the presence's refresh only, so that it causes no extra records.
+        // Renews the coordinate only with the presence's refresh.
         NetworkCoordinate coordinate = previous == null || nowMillis >= this.refreshMillis
                                        ? this.client.getCoordinates().getSettledCoordinate()
                                        : previous.getCoordinate();
@@ -218,8 +217,7 @@ final class OwnPresence {
     }
 
     /**
-     * Sends the home nodes a presence in a topic that expires at once, so that the others see the connection leave the topic. Does nothing
-     * while the connection shows no presence there.
+     * Sends the home nodes a presence in a topic that expires at once. Does nothing while the connection shows no presence there.
      *
      * @param topic the topic
      */

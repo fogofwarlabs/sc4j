@@ -51,17 +51,17 @@ import java.util.random.RandomGenerator;
  * <p>
  * The peer owns no socket. Its owner receives the datagrams, hands the peer the ones that are meant for it ({@link #receive}) and calls
  * {@link #maintain()} from its loop; the peer sends through the owner's {@link DatagramSink}. A peer of its own runs on a
- * {@link PeerSocket}; an embedded peer shares the socket of a Beacon.Link client, so that the address the peer's partners observe is the
- * address the client's channels use. An owner that sends datagrams of its own on the peer's socket records their targets
- * ({@link #recordContact}), so that the self-test never takes an answer to them for a stranger's datagram.
+ * {@link PeerSocket}; an embedded peer shares the socket of a Beacon.Link client, and its partners observe the address the client's
+ * channels use. An owner that sends datagrams of its own on the peer's socket records their targets ({@link #recordContact}); the self-test
+ * never takes an answer to them for a stranger's datagram.
  * <p>
  * Every datagram passes the cheap checks first: length, the rate of its source address, the graylist of addresses, the envelope structure,
  * the replay window; then the signature, the graylist of keys and of keys at addresses, the nonce and the rate of its sender key. The sender
- * key is charged only for a fresh message that it signed, so that nobody can spend another key's rate with forged or resent copies, and the
- * nonce cache holds at most a share per source address, so that one address cannot fill it for the others. Whatever fails is counted
- * ({@link PeerStatistics}) and never answered; a forged proof, an unpadded request, a reply to no request and a coordinate outlier add
- * penalty points to their sender ({@link Graylist}). An answer to a sender that has not proved its address (a ping, a registration, a hello,
- * a lookup request, a dial-back, a topic request, the refusal of a request that needs a registration) is never longer than its request.
+ * key is charged only for a fresh message that it signed, and the nonce cache holds at most a share per source address. Whatever fails is
+ * counted ({@link PeerStatistics}) and never answered; a forged proof, an unpadded request, a reply to no request and a coordinate outlier
+ * add penalty points to their sender ({@link Graylist}). An answer to a sender that has not proved its address (a ping, a registration, a
+ * hello, a lookup request, a dial-back, a topic request, the refusal of a request that needs a registration) is never longer than its
+ * request.
  * <p>
  * The peer is single-threaded: its owner calls {@link #receive} and {@link #maintain()} on one thread.
  */
@@ -72,9 +72,11 @@ public final class MeshPeer {
     public static final @NotNull String SOFTWARE = "sc4j-beaconlink-peer 0.11";
 
     private static final @NotNull Logger LOGGER = Logger.of(MeshPeer.class);
+
     private static final long MILLIS_PER_SECOND = 1000L;
     private static final byte @NotNull [] NO_TOKEN = new byte[0];
     private static final int MAXIMUM_WAITING_LISTINGS = 256;
+
     private static final int INVALID_PROOF_POINTS = 10;
     private static final int MINOR_POINTS = 1;
 
@@ -138,8 +140,8 @@ public final class MeshPeer {
      */
     public MeshPeer(@NotNull PeerConfiguration configuration, @NotNull IdentityKeyPair keyPair, @NotNull ProtocolClock clock,
                     @NotNull RandomGenerator random, @NotNull DatagramSink sink) {
-        this(configuration, keyPair, PeerId.solveProof(keyPair.getPublicKey(), configuration.getProofDifficulty()), new CoordinateEstimator(random),
-             clock, random, sink);
+        this(configuration, keyPair, PeerId.solveProof(keyPair.getPublicKey(), configuration.getProofDifficulty()),
+             new CoordinateEstimator(random), clock, random, sink);
     }
 
     /**
@@ -359,8 +361,8 @@ public final class MeshPeer {
     }
 
     /**
-     * Records that the owner sent a datagram of its own on the peer's socket, so that the reachability self-test does not take an answer to
-     * it for a stranger's datagram. The peer records its own datagrams itself.
+     * Records that the owner sent a datagram of its own on the peer's socket; the reachability self-test does not take an answer to it for a
+     * stranger's datagram. The peer records its own datagrams itself.
      *
      * @param target the receiver's address
      */
@@ -552,6 +554,11 @@ public final class MeshPeer {
      * Counts a dropped message and adds its penalty points to its sender: a card with a forged proof counts {@value #INVALID_PROOF_POINTS}, a
      * reply to no request, an unpadded request and a coordinate outlier {@value #MINOR_POINTS}. The topic layer counts its own penalties. The
      * sender's key and address are graylisted alone only when the address is proved for the key (see {@link Graylist}).
+     *
+     * @param reason    why the message was dropped, or {@code null} if it was handled
+     * @param envelope  the message
+     * @param source    the observed source address
+     * @param nowMillis the current time
      */
     private void countDropped(@Nullable DropReason reason, @NotNull Envelope envelope, @NotNull InetSocketAddress source, long nowMillis) {
         if (reason == null) {
@@ -577,6 +584,12 @@ public final class MeshPeer {
      * Registers a client connection: one registration per connection of a key, up to the most connections per key; the same connection from
      * a new address (a NAT remap) proves the new address with a token and moves there. A connection that a sign-out of its player the peer
      * holds ends is refused, and its registration removed.
+     *
+     * @param envelope  the request
+     * @param register  the request's body
+     * @param source    the observed source address
+     * @param length    the request's datagram length
+     * @param nowMillis the current time
      */
     private void handleRegister(@NotNull Envelope envelope, @NotNull RegisterMessage register, @NotNull InetSocketAddress source, int length,
                                 long nowMillis) {
@@ -640,6 +653,12 @@ public final class MeshPeer {
 
     /**
      * Publishes or withdraws a room of a registered client: the room must be the sender's, held by the connection registered at the source.
+     *
+     * @param envelope      the request
+     * @param advertisement the published or withdrawn room
+     * @param source        the observed source address
+     * @param length        the request's datagram length
+     * @param nowMillis     the current time
      */
     private void handleRoom(@NotNull Envelope envelope, @NotNull RoomAdvertisement advertisement, @NotNull InetSocketAddress source, int length,
                             long nowMillis) {
@@ -693,6 +712,12 @@ public final class MeshPeer {
     /**
      * Relays a sealed whisper unchanged to the connection of its target it names, when that connection is registered here; anyone may send one
      * (the key and address rates bound it), and the answer is never longer than the request.
+     *
+     * @param envelope  the request
+     * @param sealed    the request's body
+     * @param source    the observed source address
+     * @param length    the request's datagram length
+     * @param nowMillis the current time
      */
     private void handleSealed(@NotNull Envelope envelope, @NotNull SealedMessage sealed, @NotNull InetSocketAddress source, int length,
                               long nowMillis) {
@@ -710,6 +735,8 @@ public final class MeshPeer {
     /**
      * Drops the registrations a sign-out that a topic of the peer took in ends; their sessions learn it from the sign-out pushed in their
      * player's topic, or from the refusal of their next registration.
+     *
+     * @param signOut the stored sign-out
      */
     private void handleSignOut(@NotNull SignOutRecord signOut) {
         List<Registration> removed = this.registrations.removeSignedOut(signOut);
@@ -745,6 +772,11 @@ public final class MeshPeer {
     /**
      * Keeps a first listing until the first joining of its topic is done or the listing wait passed; a resend of a waiting listing replaces
      * it, and the oldest waiting listing is answered at once when the most wait.
+     *
+     * @param requestNumber the listing's request number
+     * @param list          the listing
+     * @param source        the observed source address
+     * @param nowMillis     the current time
      */
     private void waitForTopic(long requestNumber, @NotNull ListRoomsMessage list, @NotNull InetSocketAddress source, long nowMillis) {
         this.waitingListings.removeIf(waiting -> waiting.requestNumber == requestNumber && waiting.source.equals(source));

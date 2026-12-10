@@ -14,6 +14,7 @@ public final class ReleaseNotesUtils {
     private static final @NotNull String LIST_MARK = "- ";
     private static final char ESCAPED_BASE = '\uE000';
     private static final int ASCII_SIZE = 128;
+
     private static final @NotNull Pattern LINE_BREAK_PATTERN = Pattern.compile("\\r\\n?");
     private static final @NotNull Pattern COMMENT_PATTERN = Pattern.compile("<!--.*?-->", Pattern.DOTALL);
     private static final @NotNull Pattern FENCE_PATTERN = Pattern.compile("\\s*(```|~~~).*");
@@ -39,7 +40,7 @@ public final class ReleaseNotesUtils {
      * Creates the plain text of release notes. Text inside code fences keeps its lines without the fences.
      *
      * @param markdown the release notes in GitHub's Markdown
-     * @return the plain text without leading or trailing blank lines, empty when the notes hold no text
+     * @return the plain text without leading or trailing blank lines, empty if the notes hold no text
      */
     public static @NotNull String toPlainText(@NotNull String markdown) {
         String text = COMMENT_PATTERN.matcher(LINE_BREAK_PATTERN.matcher(markdown).replaceAll("\n")).replaceAll("");
@@ -82,7 +83,7 @@ public final class ReleaseNotesUtils {
     }
 
     private static @NotNull String toPlainLine(@NotNull String line) {
-        // Escaped characters become private-use characters until the markup is gone, so that no pattern takes them as markup.
+        // Maps escaped characters to private-use characters while the markup is removed.
         String text = ESCAPE_PATTERN.matcher(line).replaceAll(match -> String.valueOf((char) (ESCAPED_BASE + match.group(1).charAt(0))));
         StringBuilder plain;
 

@@ -65,6 +65,7 @@ final class RoomFilterTest {
         return filter.select(ROOMS).stream().map(room -> room.getDescription().getRoomName()).toList();
     }
 
+
     @Test
     void select_should_list_full_and_started_rooms_as_closed_rooms_after_the_joinable_ones() {
         LinkParticipant host = LinkParticipant.of(LinkPlayer.of(new byte[LinkPlayer.KEY_LENGTH]), 1L);

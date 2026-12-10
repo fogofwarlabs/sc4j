@@ -13,10 +13,8 @@ import java.util.Arrays;
 
 /**
  * Keeps the sounds the animations of one tick ask for, the engine default {@link SoundEffects}: each with its source entity, the world position
- * the source had and the values its value taker takes when the sound is raised ({@link SoundValueTaker}). A {@link SoundEffectListener} takes
- * them after every tick and plays them through the tick effect journal; the first sound of a later tick drops the sounds no listener took, so a
- * game without a listener keeps at most the sounds of one tick. A game registers them as the sound service of its animation system, as its
- * system ({@link SoundEffects#KEY}) or as both, one instance per game; the second attach while the game is created finds no sound to drop.
+ * the source had and the values of its {@link SoundValueTaker}. The first sound of a later tick drops the sounds held, so at most the sounds of
+ * one tick are kept.
  * <p>
  * Recording allocates nothing once the arrays hold the largest number of sounds of a tick so far; the value taker allocates what it takes.
  */
@@ -46,17 +44,17 @@ public final class StandardSoundEffects implements SoundEffects {
     private int count;
 
     /**
-     * Creates a {@link StandardSoundEffects} instance without sounds that takes no values ({@link SoundValueTaker#NONE}); it records nothing until
-     * it is attached.
+     * Creates a {@link StandardSoundEffects} instance without sounds that takes no values ({@link SoundValueTaker#NONE}). It records nothing
+     * until it is attached.
      */
     public StandardSoundEffects() {
         this(SoundValueTaker.NONE);
     }
 
     /**
-     * Creates a {@link StandardSoundEffects} instance without sounds; it records nothing until it is attached.
+     * Creates a {@link StandardSoundEffects} instance without sounds. It records nothing until it is attached.
      *
-     * @param valueTaker takes the values of each sound when an animation raises it
+     * @param valueTaker the taker of the values of each sound
      */
     public StandardSoundEffects(@NotNull SoundValueTaker valueTaker) {
         this.valueTaker = valueTaker;
@@ -90,7 +88,7 @@ public final class StandardSoundEffects implements SoundEffects {
     /**
      * Returns the entity a held sound plays at.
      * <p>
-     * Returns the animated entity that raised the sound: the effects hold no sound without a source.
+     * Returns the animated entity that raised the sound; every held sound has a source.
      *
      * @param index the index of the sound, {@code 0} up to {@link #getCount()} minus one
      * @return the entity
@@ -114,7 +112,7 @@ public final class StandardSoundEffects implements SoundEffects {
     }
 
     /**
-     * Returns the world x of a held sound in world units: the position its source had, {@code 0} for a source without position.
+     * Returns the world x of a held sound in world units, {@code 0} for a source without position.
      *
      * @param index the index of the sound, {@code 0} up to {@link #getCount()} minus one
      * @return the world x
@@ -126,7 +124,7 @@ public final class StandardSoundEffects implements SoundEffects {
     }
 
     /**
-     * Returns the world y of a held sound in world units: the position its source had, {@code 0} for a source without position.
+     * Returns the world y of a held sound in world units, {@code 0} for a source without position.
      *
      * @param index the index of the sound, {@code 0} up to {@link #getCount()} minus one
      * @return the world y
@@ -138,8 +136,7 @@ public final class StandardSoundEffects implements SoundEffects {
     }
 
     /**
-     * Returns the values the game took when it raised a held sound, such as a voice or a volume choice that depends on the state of that tick.
-     * The sound player gets them with the sound ({@link SoundEffect#findValues}).
+     * Returns the values the game took in the tick that raised a held sound ({@link SoundEffect#findValues}).
      * <p>
      * Returns what the value taker took when the sound was raised.
      *
@@ -154,10 +151,10 @@ public final class StandardSoundEffects implements SoundEffects {
 
 
     /**
-     * Resolves what the service uses from the game. The animation system calls it once, when it is attached, and the game calls it once, after
-     * every system exists, for the sound effects it holds as its system ({@link SoundEffects#KEY}).
+     * Resolves what the service uses from the game. Called once when the animation system is attached, or by the game for sound effects
+     * registered as its system ({@link SoundEffects#KEY}).
      * <p>
-     * Takes the game whose ticks the recorded sounds belong to and drops every held sound.
+     * Takes the game and drops every held sound.
      *
      * @param game the game
      */
@@ -171,7 +168,7 @@ public final class StandardSoundEffects implements SoundEffects {
     /**
      * Plays a sound at an animated entity.
      * <p>
-     * Records the sound with the entity, its position and the values the value taker takes now, after dropping the sounds of an earlier tick.
+     * Records the sound with the entity, its position and the taken values, after dropping the sounds of an earlier tick.
      *
      * @param animated the animated entity
      * @param sound    the sound type

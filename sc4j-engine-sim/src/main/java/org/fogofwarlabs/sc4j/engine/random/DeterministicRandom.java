@@ -14,16 +14,13 @@ import java.io.IOException;
  * <p>
  * Determinism contract:
  * <ul>
- *     <li>The sequence depends only on the seed the generator was created with and on the draws made since; never on a
- *     clock, the platform or an identity hash code. Implementations use integer arithmetic only.</li>
- *     <li>The generator draws only while it is active. The tick runner activates it for each tick and deactivates it
- *     afterwards; code that draws outside a tick opens its own active range with {@link #setActive} and restores the
- *     previous value. What a draw outside an active range does is the implementation's rule; the engine default
- *     {@link PcgRandom} refuses it.</li>
- *     <li>The active flag belongs to the runner, not to the game state: {@link #saveState}, the state hash and the state
- *     snapshot leave it out, and {@link #restoreState} keeps it.</li>
- *     <li>{@link #restoreState} of a {@link #saveState} result makes every later draw equal to what it was when the state
- *     was saved.</li>
+ *     <li>The sequence depends only on the seed and the draws made since; never on a clock, the platform or an identity hash code.
+ *     Implementations use integer arithmetic only.</li>
+ *     <li>The generator draws only while it is active. The tick runner activates it for each tick; code that draws outside a tick sets it
+ *     active with {@link #setActive} and restores the previous value. A draw while inactive is implementation-defined; {@link PcgRandom}
+ *     throws.</li>
+ *     <li>{@link #saveState}, the state hash and the state snapshot leave the active flag out, and {@link #restoreState} keeps it.</li>
+ *     <li>{@link #restoreState} of a {@link #saveState} result repeats every later draw of the saved state.</li>
  * </ul>
  */
 public interface DeterministicRandom extends StateHashContributor, SnapshotContributor {

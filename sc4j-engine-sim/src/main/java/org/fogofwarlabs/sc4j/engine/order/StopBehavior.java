@@ -5,13 +5,12 @@ import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Stops a unit: the engine default behavior of a stop order. A mod registers it for its stop order type.
+ * Stops a unit: the engine default behavior of a stop order.
  * {@snippet :
  * new StandardOrderSystem((game, behaviors) -> behaviors.register(stop, new StopBehavior()));
  *}
  * <p>
- * The first update stops the unit where it is ({@link MovementSystem#stop}) and ends the order; the order system's next order or idle order
- * follows.
+ * The first update stops the unit ({@link MovementSystem#stop}) and finishes the order.
  * <p>
  * Determinism contract: the behavior draws no random value and allocates nothing.
  */

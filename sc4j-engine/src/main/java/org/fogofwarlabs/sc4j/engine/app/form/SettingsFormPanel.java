@@ -21,7 +21,7 @@ import java.util.List;
  * form. Every edit goes through the view to its field and is reported to the owner; the owner applies the form to the typed values
  * ({@link SettingsForm#applyTo}) and saves them, for example on OK.
  * <p>
- * The views bind their widgets when the panel joins a layer ({@link #onAttached}), so a panel hosted again works as before.
+ * The views bind their widgets each time the panel joins a layer ({@link #onAttached}).
  */
 public final class SettingsFormPanel extends Panel {
     private static final @NotNull String REQUIRED_MARK = " *";
@@ -173,7 +173,9 @@ public final class SettingsFormPanel extends Panel {
     /**
      * Called after the widget joined a layer: it was added to a container of the layer with the tree it heads, or it heads or was moved into a
      * widget that took the place of another ({@link UiLayer#replaceWidget}). Every widget of a tree that joins hears it, a parent before its
-     * children. The panel binds the views' widgets in the layer's controller here, so they hold again each time the panel is hosted again.
+     * children.
+     * <p>
+     * Binds the views' widgets in the layer's controller.
      *
      * @param layer the layer the widget joined
      */

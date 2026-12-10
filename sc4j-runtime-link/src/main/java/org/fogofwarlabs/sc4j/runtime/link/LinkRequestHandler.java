@@ -6,7 +6,7 @@ import java.util.concurrent.CompletableFuture;
 
 /**
  * Answers the requests of one service of a {@link LauncherLinkServer}. It is called on the reader thread of the client that sent the
- * request, so it returns at once and completes the future later, on any thread.
+ * request; it returns at once and completes the future later, on any thread.
  */
 @FunctionalInterface
 public interface LinkRequestHandler {

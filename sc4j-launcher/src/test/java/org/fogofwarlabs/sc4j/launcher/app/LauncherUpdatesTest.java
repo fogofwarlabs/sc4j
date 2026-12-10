@@ -22,8 +22,8 @@ import java.nio.file.Path;
 import java.util.Map;
 
 /**
- * Tests the launcher's looks for a newer launcher version: the Update dialog of a newer version opens by itself once per version and run,
- * once logged in, while no game runs and not for a skipped version, and a look hands the runtimes the latest version it read.
+ * Tests {@link LauncherUpdates}: when the Update dialog of a newer launcher version opens by itself, and the latest version a look hands
+ * to the runtimes.
  */
 final class LauncherUpdatesTest {
     private static final @NotNull String UPDATE_REPOSITORY = "owner/sc4j";

@@ -11,10 +11,11 @@ import org.jetbrains.annotations.NotNull;
 import java.util.List;
 
 /**
- * Shows the selected entry and opens a list below itself to select another, on a {@link ComboBoxModel}: a press on the closed box opens the
- * list. While the list is open it takes the next press first, wherever it lands: a press on a row selects it, and the press's release closes
- * the list. Up and Down move the selection; Enter opens or closes the list, and losing the focus closes it. A selection the user moves is
- * reported ({@link #reportChanged}). Its look is the theme's {@link #SKIN}, the open list its overlay.
+ * Shows the selected entry of a {@link ComboBoxModel} and opens a list below itself to select another. While the list is open it takes the next
+ * press wherever it lands: a press on a row selects it, and the release closes the list. Up and Down move the selection, Enter opens or closes
+ * the list, and losing the focus closes it. User changes of the selection are reported ({@link #reportChanged}).
+ * <p>
+ * Its look is the theme's {@link #SKIN}, the open list its overlay.
  */
 public class ComboBox extends TextWidget {
     /**
@@ -125,7 +126,7 @@ public class ComboBox extends TextWidget {
     private boolean selectionChanged;
 
     /**
-     * Creates an empty, closed {@link ComboBox} instance, the row height of its open list from its theme ({@link Widget#ROW_HEIGHT}).
+     * Creates an empty, closed {@link ComboBox} instance.
      */
     public ComboBox() {
         super("");
@@ -201,7 +202,7 @@ public class ComboBox extends TextWidget {
 
 
     /**
-     * Checks whether a point is on the widget: on the box, or anywhere while the list is open, which takes the next press first.
+     * Checks whether a point is on the widget: on the box, or anywhere while the list is open.
      *
      * @param x the x relative to the widget
      * @param y the y relative to the widget
@@ -258,7 +259,7 @@ public class ComboBox extends TextWidget {
     }
 
     /**
-     * Called when the layer drops the press of the widget without a release: the press of an open list closes it, as its release would.
+     * Called when the layer drops the press of the widget without a release: the press of an open list closes it.
      */
     @Override
     protected void onPressCanceled() {

@@ -42,8 +42,8 @@ final class PanelHeader extends HBox {
     }
 
     /**
-     * Lays out the children, then sets the right margin of the last shown trailing control so that its room on the right equals its room
-     * above and below, and lays them out again if the margin changed.
+     * Lays out the children, then sets the room right of the last shown trailing control to its room above and below, and lays the children
+     * out again if the margin changed.
      */
     @Override
     protected void layoutChildren() {

@@ -10,11 +10,9 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 
 /**
- * Saves the replays of the live games this machine runs without the user asking: the automatic file once at the end of each game
- * ({@link #saveAtEnd}), the same file earlier from the thread of a {@link org.fogofwarlabs.sc4j.engine.session.SimulationWatchdog} while a tick
- * stalls ({@link #saveStalled}), so a game whose process then ends keeps its replay, and a copy under a name the user chose ({@link #saveCopy}). The
- * mod names the file and writes the replay in its own format ({@link ReplayWriter}); this class owns whether the running game's replay was written
- * and which file the last game wrote.
+ * Saves the replays of live games: the automatic file once at the end of each game ({@link #saveAtEnd}), the same file from the thread of a
+ * {@link org.fogofwarlabs.sc4j.engine.session.SimulationWatchdog} while a tick stalls ({@link #saveStalled}), and a copy under a chosen name
+ * ({@link #saveCopy}). The mod names the file and writes the replay in its own format ({@link ReplayWriter}).
  */
 public final class ReplayAutosave {
     private static final @NotNull Logger LOGGER = Logger.of(ReplayAutosave.class);
@@ -34,7 +32,7 @@ public final class ReplayAutosave {
     }
 
     /**
-     * Copies a written replay under another name, replacing a file there (the user confirmed the name); the folders are created.
+     * Copies a written replay under another name, replacing an existing file and creating the folders.
      *
      * @param written the written replay, or {@code null} when none was written
      * @param target  the chosen file
@@ -65,7 +63,7 @@ public final class ReplayAutosave {
     }
 
     /**
-     * Whether the running game's replay was written at its end; the watchdog's thread reads it.
+     * Whether the running game's replay was written at its end.
      */
     private volatile boolean saved;
     /**
@@ -96,8 +94,8 @@ public final class ReplayAutosave {
     }
 
     /**
-     * Writes the automatic replay at the end of the running game, once per game: later calls for the same game do nothing. The file's folders are
-     * created; a failure is logged.
+     * Writes the automatic replay at the end of the running game, once per game; later calls do nothing. Creates the file's folders and logs a
+     * failure.
      *
      * @param file   the automatic file, or {@code null} if this game writes none
      * @param writer the writer of the running game's replay
@@ -127,9 +125,8 @@ public final class ReplayAutosave {
     }
 
     /**
-     * Writes the running game's automatic replay from the watchdog's thread while a tick stalls: the tick may never return, and a window closed
-     * then would lose the game. The replay holds the commands run so far; the end of the game writes the file again if the tick returns. Nothing is
-     * written after the end of the game; a failure is logged.
+     * Writes the running game's automatic replay with the commands run so far, from the watchdog's thread while a tick stalls. Does nothing
+     * after the end of the game; logs a failure.
      *
      * @param file   the automatic file, or {@code null} if this game writes none
      * @param writer the writer of the running game's replay

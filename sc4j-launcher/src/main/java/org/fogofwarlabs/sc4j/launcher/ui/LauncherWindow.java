@@ -46,37 +46,30 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Shows the launcher window for a {@link LauncherController}: the login step and, once logged in, the screens in the shell, the launcher's
- * notices above every screen ({@link LauncherNotices}) and the dialogs of the window; the controller holds the state and runs the actions.
- * The Mods screen ({@link ModsPresenter}), the Settings screen ({@link SettingsPresenter}) and the views of the logged-in session
- * ({@link SessionPresenter}) are shown by parts of the window.
+ * Shows the launcher window for a {@link LauncherController}: the login step and, once logged in, the screens in the shell with the
+ * launcher's notices above them ({@link LauncherNotices}) and the dialogs of the window. The controller holds the state and runs the actions;
+ * the Mods screen ({@link ModsPresenter}), the Settings screen ({@link SettingsPresenter}) and the views of the logged-in session
+ * ({@link SessionPresenter}) are shown by their presenters.
  * <p>
- * The launcher starts on the login step, with the most recently used account selected; without any account it opens the New account dialog
- * there. Logging in opens the account's session ({@link LauncherSessionView}), whose chat runs from then on whichever screen is shown, and
- * the Chat screen; the account and its menu are at the right end of the app bar, and the Chat screen shows the session's channels and
- * whispers; Whisper in the menu's Friends opens the friend's conversation there. The Chat entry of the navigation shows a dot while a line or
- * a whisper is unread ({@link Conversations#hasUnread()}), and a line or whisper that arrives in a conversation the user is not looking at
- * plays the chat sound unless the launcher settings mute it ({@link ChatAlerts}). While the preset chosen in the launcher settings is
- * installed, the chat lines of other players are translated ({@link LauncherTranslation}, {@link ChatTranslations}). The network warning
- * ({@link LinkConnectivity#RESTRICTED}) shows with its Close button, and the firewall warning ({@link FirewallState#NO_RULE},
- * {@link FirewallState#BLOCKED}) with Allow, which asks the user's approval to allow the launcher, and Close. Log out, from the account menu,
- * closes the session and returns to the login step. Closing the window asks first: Minimize, the default, minimizes the window and keeps the
- * session and its chat running; Quit closes the session and the launcher; Cancel keeps the window. A running game keeps running after a log
- * out or a quit.
+ * The launcher starts on the login step with the most recently used account selected, or opens the New account dialog if there is no
+ * account. Logging in opens the account's session ({@link LauncherSessionView}) and the Chat screen; Log out closes the session and returns
+ * to the login step. The Chat entry shows a dot while a line or a whisper is unread ({@link Conversations#hasUnread()}); a line or whisper
+ * outside the shown conversation plays the chat sound unless muted ({@link ChatAlerts}). The chat lines of other players are translated while
+ * the chosen preset is installed ({@link LauncherTranslation}, {@link ChatTranslations}). The notices include the network warning
+ * ({@link LinkConnectivity#RESTRICTED}) and the firewall warning ({@link FirewallState#NO_RULE}, {@link FirewallState#BLOCKED}).
  * <p>
- * While the runtime runs, the window is minimized; it comes back when the runtime ends and shows the run's report. Closing the launcher does
- * not stop a running runtime.
+ * Closing the window asks first: Minimize, the default, minimizes the window and keeps the session running; Quit closes the session and the
+ * launcher; Cancel keeps the window. A running game keeps running after a log out or a quit. While the runtime runs, the window is
+ * minimized; it comes back when the runtime ends and shows the run's report.
  * <p>
- * The Update dialog ({@link LauncherUpdateDialog}) of a newer launcher version opens when the controller offers it, and the version is shown
- * in a notice above every screen, unless the player skipped it, and on the Settings screen, which also checks on demand. Mods are installed,
- * updated, reinstalled and switched to another release from the Mods screen ({@link ModReleaseDialogs}); starting a mod that is not known to
- * be its latest release asks first ({@link ModReleaseState}).
+ * The Update dialog ({@link LauncherUpdateDialog}) opens when the controller offers a newer launcher version. Mods are installed, updated
+ * and switched to another release from the Mods screen ({@link ModReleaseDialogs}); starting a mod that is not known to be its latest
+ * release asks first ({@link ModReleaseState}).
  * <p>
- * Sizes are JavaFX logical units, which grow with the display scale. The window opens at its saved bounds when they are on a screen, else
- * centred on the primary screen; its size and smallest size are cut to the free area of that screen, so that it fits at any display scale.
- * Images are decoded for the largest display scale of the screens ({@link ThemeUtils#getImageScale}). When the display changes while the
- * window is open (a monitor is plugged in or out, a screen's scale changes, or the window moves to a screen of another scale), the images are
- * decoded again for the new scale and the window is fitted to the screen it is on, without a restart ({@link #fitDisplay}).
+ * Sizes are JavaFX logical units. The window opens at its saved bounds if they are on a screen, else centred on the primary screen; its size
+ * and smallest size are cut to the free area of that screen. Images are decoded for the largest display scale of the screens
+ * ({@link ThemeUtils#getImageScale}); when the display changes, they are decoded again and the window is fitted to its screen
+ * ({@link #fitDisplay}).
  */
 public final class LauncherWindow {
     private static final @NotNull LauncherShell.Section FIRST_SECTION = LauncherShell.Section.CHAT;
@@ -197,7 +190,7 @@ public final class LauncherWindow {
      *
      * @param saved   the saved window state
      * @param screens the visual bounds of the screens, in JavaFX screen coordinates
-     * @return the visual bounds of the first such screen, or {@code null} when the saved window is on no screen
+     * @return the visual bounds of the first such screen, or {@code null} if the saved window is on no screen
      */
     static @Nullable Rectangle2D findScreen(@NotNull WindowState saved, @NotNull List<@NotNull Rectangle2D> screens) {
         for (Rectangle2D screen : screens) {
@@ -297,7 +290,7 @@ public final class LauncherWindow {
     }
 
     /**
-     * @return whether a game runs, which the views that start or update follow
+     * @return the property that holds whether a game runs
      */
     @NotNull SimpleBooleanProperty getRunning() {
         return this.running;
@@ -368,8 +361,8 @@ public final class LauncherWindow {
     }
 
     /**
-     * Fits the window to a changed display: images are decoded again when the image scale changed, and the window's smallest size and,
-     * when the window does not fit, its bounds are cut to the free area of the screen it is on.
+     * Fits the window to a changed display: decodes the images again if the image scale changed, and cuts the window's smallest size and,
+     * if the window does not fit, its bounds to the free area of the screen it is on.
      *
      * @param imageScale the screen pixels per logical unit the images are decoded for ({@link ThemeUtils#getImageScale})
      * @param screen     the free area (visual bounds) of the screen the window is on, in JavaFX screen coordinates
@@ -479,6 +472,8 @@ public final class LauncherWindow {
     /**
      * Logs in: opens the account's session with the views of its chat, shows the account and its menu in the app bar and opens the Chat
      * screen with the mod selected last on the Mods screen.
+     *
+     * @param loggedIn the account to log in to
      */
     private void logIn(@NotNull Account loggedIn) {
         this.controller.logIn(loggedIn, opened -> {
@@ -528,7 +523,7 @@ public final class LauncherWindow {
     }
 
     /**
-     * Shows the mods scanned again: the Mods screen is built again, with the mod selected last, and the status bar counts them.
+     * Shows the rescanned mods: rebuilds the Mods screen, updates the status bar and selects the mod selected last.
      */
     private void showCatalog() {
         this.mods.rebuild();
@@ -551,7 +546,7 @@ public final class LauncherWindow {
     }
 
     /**
-     * Quits the launcher: stops the automatic update looks, saves the window state, closes the session and closes the window.
+     * Quits the launcher: stops the automatic update checks, saves the window state, closes the session and closes the window.
      */
     private void quit() {
         this.controller.stopChecks();
@@ -563,9 +558,8 @@ public final class LauncherWindow {
     }
 
     /**
-     * Opens the dialog of a close request over the window, brought back from the task bar: Minimize, the default action, minimizes the
-     * window and keeps the session and its chat running; Quit quits ({@link #quit}); Cancel or Escape keeps the window. A request while the
-     * dialog is shown does nothing.
+     * Opens the close dialog and restores the window if it is minimized: Minimize, the default action, minimizes the window and keeps the
+     * session running; Quit quits ({@link #quit}); Cancel or Escape keeps the window. Does nothing while the dialog is shown.
      */
     private void openCloseDialog() {
         ModalDialog shown = this.closeDialog;
@@ -771,6 +765,8 @@ public final class LauncherWindow {
 
     /**
      * Brings the window back when the runtime of a run ended and shows the run's report, unless the user logged out.
+     *
+     * @param target the run that ended
      */
     private void showRunEnd(@NotNull RuntimeRun target) {
         this.stage.setIconified(false);

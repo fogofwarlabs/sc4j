@@ -11,9 +11,8 @@ import org.jetbrains.annotations.Nullable;
 import java.util.List;
 
 /**
- * Holds the value of one form field and its validation result. The value is kept in the form the settings value file stores (a path or other
- * text, {@code true}/{@code false}, a whole number, a decimal number, a list or a map), so the declarative checks of the setting
- * ({@link SettingDefinition#validate}) validate exactly what will be saved.
+ * Holds the value of one settings form field and its validation result. The value has the settings value file's form: text,
+ * {@code true}/{@code false}, a whole number, a decimal number, a list or a map. {@link SettingDefinition#validate} checks it.
  * <p>
  * A field without a value uses the setting's default, as the runtime does.
  */
@@ -84,7 +83,7 @@ public final class FormField {
     }
 
     /**
-     * Converts a value of the setting's Java type to the form the field holds, for example a choice a view offers.
+     * Converts a value of the setting's Java type to the settings value file's form.
      *
      * @param value the value of the setting's Java type
      * @return the value in the settings value file's form
@@ -109,7 +108,7 @@ public final class FormField {
     }
 
     /**
-     * Returns the first problem of the last validation, which a view describes to the user.
+     * Returns the first problem of the last validation.
      *
      * @return the problem, or {@code null} when the value is valid
      */
@@ -120,9 +119,9 @@ public final class FormField {
     }
 
     /**
-     * Sets the value a control entered and validates it. Blank text means no value; the text of an {@code integer} setting becomes a whole
-     * number and the text of a {@code decimal} setting a decimal number when it is one (otherwise the text fails the type check). An input that
-     * is no text, a {@link Boolean}, a {@link Long}, a {@link Double}, a list or a map, is kept as it is.
+     * Sets the entered value and validates it. Blank text means no value. Text of an {@code integer} setting becomes a {@link Long} and text of
+     * a {@code decimal} setting a {@link Double} if it parses; otherwise the text is kept and fails the type check. An input that is not text is
+     * kept as it is.
      *
      * @param input the entered text or a value in the settings value file's form, or {@code null} for no value
      * @return {@code true} if the new value is valid, {@code false} otherwise
@@ -135,7 +134,7 @@ public final class FormField {
     }
 
     /**
-     * Validates the current value again, for example after files changed on disk.
+     * Validates the current value again.
      */
     public void validate() {
         this.result = this.check();

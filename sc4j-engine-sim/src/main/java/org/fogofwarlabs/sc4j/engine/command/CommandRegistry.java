@@ -10,12 +10,10 @@ import org.jetbrains.annotations.Nullable;
 import java.io.IOException;
 
 /**
- * Holds the {@link CommandType} of every command id of one command stream: one slot per id, {@code 0} up to the id count
- * minus one. The dispatcher of the stream finds the type of an id here, reads the command and executes it
- * ({@link #readAndExecute}); an id without a type is not a command of the stream.
+ * Holds the {@link CommandType} of every command id of one command stream, one slot per id from {@code 0} to the id count minus one. An id
+ * without a type is not a command of the stream.
  * <p>
- * The mod fills a registry before the first tick and then {@link #freeze freezes} it. A lookup is an array read and
- * allocates nothing.
+ * The mod fills a registry before the first tick and then {@link #freeze freezes} it. A lookup is an array read and allocates nothing.
  *
  * @param <T> the command type class of the stream
  */
@@ -35,9 +33,8 @@ public final class CommandRegistry<T extends CommandType<?>> {
     }
 
     /**
-     * Reads one command of a type from a payload that comes from outside this machine (a received turn, a file), at decode time, before any
-     * tick runs it: the payload must be exactly one command its type reads. A codec that fails with an unchecked exception refuses the payload
-     * as well, so that a malformed command is refused here with a clear reason and never reaches {@link CommandType#execute}.
+     * Reads one command of a type from a payload that comes from outside this machine, before any tick runs it. The payload must be exactly
+     * one command of the type; an unchecked exception of the codec refuses the payload as well.
      *
      * @param <C>     the command class
      * @param type    the command type

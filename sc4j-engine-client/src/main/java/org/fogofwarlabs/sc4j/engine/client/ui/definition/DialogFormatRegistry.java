@@ -10,9 +10,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Holds the dialog formats a game reads: the engine's JSON format ({@link #createStandard}) and the formats a game registers. A file goes to
- * the format whose file name suffix it ends with, the longest such suffix first (a game's {@code .ui.json} format before the engine's
- * {@code .json}), or to a format chosen by name ({@link #find}).
+ * Holds dialog formats. A file goes to the format with the longest file name suffix the file name ends with ({@link #findForFile}), or to a
+ * format chosen by name ({@link #find}).
  */
 public final class DialogFormatRegistry {
     /**
@@ -100,7 +99,7 @@ public final class DialogFormatRegistry {
      * Reads a dialog file in the format its location's name suffix chooses ({@link #findForFile}).
      *
      * @param file  the dialog file
-     * @param name  the dialog's id, its name for diagnostics
+     * @param name  the dialog id, used as its name in diagnostics
      * @param kinds the control kinds the file may name
      * @return the dialog definition
      * @throws IOException if no format reads the file, or the format fails to read it

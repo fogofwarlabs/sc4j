@@ -14,22 +14,18 @@ import java.util.Collection;
 import java.util.List;
 
 /**
- * Shows the client what it may see of a running game: the game time, the players with their presentation ({@link PlayerView}) and relations, the
- * map, the units, the dying units and what a player sees of them, the players' resources and capacities, and the placement rules the placement
- * footprint shows.
- * The view is read only; the client changes the game only through commands ({@link org.fogofwarlabs.sc4j.engine.command.CommandSink}) and asks
- * the game's rules whether an action may run ({@link org.fogofwarlabs.sc4j.engine.action.PlayerActions}).
+ * Read-only view of a running game for the client: game time, players and relations, map, units, dying units, projectiles, visibility, resources,
+ * capacities and placement rules. The client changes the game only through commands ({@link org.fogofwarlabs.sc4j.engine.command.CommandSink}).
  * <p>
- * Identities cross the view as objects: units and players are the game's own {@link Unit} and {@link Player} objects, which name them in
- * commands; their state is read through {@link #getUnitView} and {@link #getPlayerView}, never changed. Positions and sizes are world units.
+ * Units and players are the game's own {@link Unit} and {@link Player} objects; their state is read through {@link #getUnitView} and
+ * {@link #getPlayerView}. Positions and sizes are in world units.
  * <p>
- * The placement rules and the unit facets ({@link UnitView#find}) are optional: a game whose construction and unit state are its own implements
- * the view with its own placement rules or none ({@link #findPlacementRules}) and with unit views that give its own facets or none. The client
- * then shows no placement footprint and no facet panels, and the game alone decides what a command does.
+ * Placement rules ({@link #findPlacementRules}) and unit facets ({@link UnitView#find}) are optional; without them the client shows no placement
+ * footprint and no facet panels.
  */
 public interface GameView {
     /**
-     * @return the game time: the number of ticks that advanced the game
+     * @return the game time in ticks
      */
     int getGameTime();
 
@@ -52,13 +48,13 @@ public interface GameView {
     @NotNull PlayerView getPlayerView(@NotNull Player player);
 
     /**
-     * @return the relations of the players (allies, enemies, shared vision), which the client reads and never changes
+     * @return the relations of the players: allies, enemies and shared vision
      */
     @NotNull PlayerRelations getRelations();
 
     /**
-     * Returns the terrain of the game, which changes while the game runs: the layers that draw it hear its changes ({@link GameTerrain#addListener}).
-     * Its map terrain is the map's, as loaded ({@link GameTerrain#getMapTerrain()}).
+     * Returns the terrain of the game. It changes while the game runs ({@link GameTerrain#addListener}); its map terrain is the map as loaded
+     * ({@link GameTerrain#getMapTerrain()}).
      *
      * @return the terrain of the game
      */
@@ -79,27 +75,25 @@ public interface GameView {
     }
 
     /**
-     * Finds the rules of where buildings may stand, which the placement footprint shows. The default is none.
+     * Finds the rules of where buildings may stand. The default returns {@code null}.
      *
-     * @return the placement rules, or {@code null} if the client shows no placement footprint and the game alone decides the site of a build command
+     * @return the placement rules, or {@code null} if the client shows no placement footprint
      */
     default @Nullable PlacementRules findPlacementRules() {
         return null;
     }
 
     /**
-     * Returns the units of the game in pool order, for the layers that draw them all. A view may refill one list at each call, so the list is
-     * read before the next call.
+     * Returns the units of the game in pool order. A view may refill the same list at the next call.
      *
      * @return the units at the time of the call, a read-only list
      */
     @NotNull List<@NotNull Unit> getUnits();
 
     /**
-     * Returns the dying units in the order they died, for the layers that draw their death: units that left the game
-     * ({@link org.fogofwarlabs.sc4j.engine.entity.UnitLifecycleState#DYING}) and keep their owner, type, position and visual until their slot is
-     * freed. They are not among {@link #getUnits()}, and the spatial index no longer holds them, so {@link #findUnits} and {@link #findUnitAt}
-     * never find them: they are never selected or targeted. A view may refill one list at each call, so the list is read before the next call.
+     * Returns the dying units ({@link org.fogofwarlabs.sc4j.engine.entity.UnitLifecycleState#DYING}) in the order they died. They keep their owner,
+     * type, position and visual until their slot is freed, are not among {@link #getUnits()} and are never found by {@link #findUnits} or
+     * {@link #findUnitAt}. A view may refill the same list at the next call.
      *
      * @return the dying units at the time of the call, a read-only list
      */
@@ -114,8 +108,7 @@ public interface GameView {
     @NotNull UnitView getUnitView(@NotNull Unit unit);
 
     /**
-     * Returns the projectiles in flight in pool order, for their pictures. A view may refill one list at each call, so the list is read before the
-     * next call.
+     * Returns the projectiles in flight in pool order. A view may refill the same list at the next call.
      *
      * @return the projectiles at the time of the call, a read-only list
      */
@@ -133,8 +126,7 @@ public interface GameView {
     void findUnits(int left, int top, int right, int bottom, @NotNull Collection<@NotNull Unit> result);
 
     /**
-     * Finds the unit shown at a world position: of the placed units whose bounds hold the position, the one with the lowest bottom edge
-     * (drawn last), the first in pool order among equals.
+     * Finds the placed unit whose bounds hold a world position and whose bottom edge is lowest, the first in pool order among equals.
      *
      * @param x the world x
      * @param y the world y
@@ -186,12 +178,12 @@ public interface GameView {
     int getResourceAmount(@NotNull Player player, @NotNull ResourceKind resourceKind);
 
     /**
-     * @return the capacity kinds of the content in content order, the capacities the resource bar shows
+     * @return the capacity kinds the resource bar shows, in content order
      */
     @NotNull List<@NotNull CapacityKind> getCapacityKinds();
 
     /**
-     * Returns the capacity of a kind a player's units use, as the game's economy counts it for the player.
+     * Returns the capacity of a kind a player's units use.
      *
      * @param player the player
      * @param kind   the capacity kind
@@ -200,7 +192,7 @@ public interface GameView {
     int getCapacityUsed(@NotNull Player player, @NotNull CapacityKind kind);
 
     /**
-     * Returns the capacity of a kind a player's units provide, as the game's economy counts it for the player.
+     * Returns the capacity of a kind a player's units provide.
      *
      * @param player the player
      * @param kind   the capacity kind

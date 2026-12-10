@@ -44,10 +44,9 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 
 /**
- * Tests the runtime sequence against test mod jars: a normal run with its reverse shutdown, the exit code of each kind of failure, a run that
- * goes on without the launcher link it cannot connect, and the Beacon.Link of a run, which only its command line describes: offered only with a
- * seed source, a game started without the launcher reaches a node on 127.0.0.1 with its account and keeps the node in its peers file, and two
- * games of one account run at once as two connections while the account cannot be deleted.
+ * Tests the runtime sequence against test mod jars: a normal run with its reverse shutdown, the exit code of each kind of failure, a run
+ * without a launcher link that can be connected, and the Beacon.Link of a run: offered only with a seed source, reaching a node on 127.0.0.1
+ * with an account and keeping it in the peers file, and two games of one account at once while the account cannot be deleted.
  */
 final class RuntimeSessionTest {
     private static final @NotNull String MOD_ID = "recording";
@@ -194,8 +193,10 @@ final class RuntimeSessionTest {
 
     @Test
     void run_should_hand_a_headless_run_to_the_named_task(@TempDir @NotNull Path directory) throws IOException {
-        InstallLayout runner = createInstall(directory.resolve("runner"), MANIFEST.formatted(EngineVersion.CURRENT, HeadlessMod.class.getName()), true, true);
-        InstallLayout nothing = createInstall(directory.resolve("nothing"), MANIFEST.formatted(EngineVersion.CURRENT, HeadlessMod.class.getName()), true, false);
+        InstallLayout runner = createInstall(directory.resolve("runner"), MANIFEST.formatted(EngineVersion.CURRENT, HeadlessMod.class.getName()),
+                                             true, true);
+        InstallLayout nothing = createInstall(directory.resolve("nothing"), MANIFEST.formatted(EngineVersion.CURRENT, HeadlessMod.class.getName()),
+                                              true, false);
 
         Assertions.assertEquals(RuntimeExitCode.SUCCESS, run(runner, "--task", TestTask.NAME));
         Assertions.assertEquals("headless=true identity=recording beaconLink=false game=null",
@@ -213,7 +214,8 @@ final class RuntimeSessionTest {
 
     @Test
     void run_should_go_on_without_a_launcher_link_that_cannot_be_connected(@TempDir @NotNull Path directory) throws IOException {
-        InstallLayout install = createInstall(directory.resolve("install"), MANIFEST.formatted(EngineVersion.CURRENT, HeadlessMod.class.getName()), true, true);
+        InstallLayout install = createInstall(directory.resolve("install"), MANIFEST.formatted(EngineVersion.CURRENT, HeadlessMod.class.getName()),
+                                              true, true);
         Path socket = directory.resolve("launcher-1.sock");
 
         Assertions.assertEquals(RuntimeExitCode.SUCCESS, run(install, "--task", TestTask.NAME, "--launcher-link", socket.toString()));
@@ -223,7 +225,8 @@ final class RuntimeSessionTest {
 
     @Test
     void run_should_give_the_mod_an_unavailable_translator_without_an_installed_preset(@TempDir @NotNull Path directory) throws IOException {
-        InstallLayout install = createInstall(directory.resolve("install"), MANIFEST.formatted(EngineVersion.CURRENT, HeadlessMod.class.getName()), true, true);
+        InstallLayout install = createInstall(directory.resolve("install"), MANIFEST.formatted(EngineVersion.CURRENT, HeadlessMod.class.getName()),
+                                              true, true);
         Path translationFile = install.getModFiles(MOD_ID).getStorageDirectory().resolve(HeadlessMod.TRANSLATION_FILE);
         Path logFile = install.getModFiles(MOD_ID).getLogDirectory().resolve(RollingLogFile.FILE_NAME);
 
@@ -283,7 +286,8 @@ final class RuntimeSessionTest {
 
     @Test
     void run_should_offer_beacon_link_only_with_a_seed_source(@TempDir @NotNull Path directory) throws IOException {
-        InstallLayout install = createInstall(directory.resolve("install"), MANIFEST.formatted(EngineVersion.CURRENT, HeadlessMod.class.getName()), true, true);
+        InstallLayout install = createInstall(directory.resolve("install"), MANIFEST.formatted(EngineVersion.CURRENT, HeadlessMod.class.getName()),
+                                              true, true);
         Path runFile = install.getModFiles(MOD_ID).getStorageDirectory().resolve(HeadlessMod.RUN_FILE);
         Path seedsFile = Files.writeString(directory.resolve("seeds.json"), "{\"format\": 1, \"nodes\": [\"127.0.0.1:7455\"]}");
         Path peersFile = directory.resolve("peers.json");

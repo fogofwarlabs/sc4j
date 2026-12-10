@@ -14,23 +14,23 @@ import org.jetbrains.annotations.Nullable;
 import java.io.Closeable;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 
 /**
- * Exchanges the map of a room between its host and the members that miss it, over the engine's {@link TransferService} on the network's
- * transfer port: the host offers the room's map ({@link #offer}), and a member that does not have it downloads it from the host
- * ({@link #request}), with the transfer's flow control, resume and digest check; a received map whose contents have the reference's digest is
- * kept ({@link LobbyMaps#addMap}). A map is offered under a key made of its name and digest, so a member finds it without asking.
+ * Exchanges the map of a room between its host and the members that miss it, over a {@link TransferService} on the network's transfer port.
+ * <p>
+ * The host offers the room's map from the source its maps open ({@link #offer}, {@link LobbyMaps#openMap}) under a key made of the map's name
+ * and digest ({@link #createKey}). A member that misses the map downloads it from the host into the receiver its maps create
+ * ({@link #request}, {@link LobbyMaps#createReceiver}), resuming after the bytes the receiver holds. A received map whose contents have the
+ * reference's digest is kept ({@link MapReceiver#keep()}). The receiver of a failed or canceled download is closed without keeping; it is
+ * emptied first ({@link MapReceiver#truncate()}) when the contents fail the digest, the map is larger than the receiver takes or the
+ * receiver could not be read or written.
  * <p>
  * The exchange is not thread-safe; its owner polls it ({@link #poll()}) and closes it.
  *
  * @param <A> the type of the network's addresses
  */
 public final class MapExchange<A> implements Closeable {
-    /**
-     * The longest map a member receives, in bytes.
-     */
-    public static final int MAXIMUM_MAP_LENGTH = 1 << 28;
-
     private static final @NotNull Logger LOGGER = Logger.of(MapExchange.class);
 
     /**
@@ -64,17 +64,25 @@ public final class MapExchange<A> implements Closeable {
         return TransferKey.of(DigestUtils.sha256(named));
     }
 
+    /**
+     * Checks whether a failure of a download leaves bytes that no later download can resume after.
+     */
+    private static boolean isBadBytesFailure(@Nullable TransferFailure failure) {
+        return failure == TransferFailure.VERIFICATION_FAILED || failure == TransferFailure.TOO_LARGE || failure == TransferFailure.STORAGE_FAILED;
+    }
+
 
     private final @NotNull TransferService<A> transfers;
     private final @NotNull LobbyMaps maps;
 
     private @Nullable TransferOffer offer;
+    private @Nullable TransferSource offered;
 
     private @Nullable MapReference requested;
     private @NotNull LobbyMapState state;
 
     private @Nullable TransferDownload<A> download;
-    private @Nullable ByteArrayTransferSink sink;
+    private @Nullable MapReceiver receiver;
 
     /**
      * Creates a {@link MapExchange} instance over a transfer service.
@@ -86,13 +94,14 @@ public final class MapExchange<A> implements Closeable {
         this.transfers = transfers;
         this.maps      = maps;
 
-        this.offer = null;
+        this.offer   = null;
+        this.offered = null;
 
         this.requested = null;
         this.state     = LobbyMapState.UNKNOWN;
 
         this.download = null;
-        this.sink     = null;
+        this.receiver = null;
     }
 
     /**
@@ -148,26 +157,43 @@ public final class MapExchange<A> implements Closeable {
 
 
     /**
-     * Offers a map at the host instead of the map offered before; a map this machine cannot send ({@link LobbyMaps#readMap} gives none) is not
-     * offered, and a member's download of it fails.
+     * Offers a map at the host in place of the map offered before, whose source is closed. A map this machine cannot send
+     * ({@link LobbyMaps#openMap} gives none) is not offered, and a member's download of it fails.
      *
      * @param map the map
-     * @throws IOException if the map cannot be read
+     * @throws IOException if the map cannot be opened
      */
     public void offer(@NotNull MapReference map) throws IOException {
-        TransferOffer previous = this.offer;
-        byte[] contents = this.maps.readMap(map);
+        this.withdrawOffer();
 
-        if (previous != null) {
-            previous.withdraw();
+        TransferSource source = this.maps.openMap(map);
+
+        if (source == null) {
+            return;
         }
 
-        this.offer = contents == null ? null : this.transfers.offer(createKey(map), new ByteArrayTransferSource(contents));
+        byte[] digest = map.getDigest();
+
+        try {
+            TransferPayload payload = digest.length == TransferPayload.DIGEST_LENGTH
+                                      ? TransferPayload.of(source.getSize(), digest)
+                                      : TransferPayload.of(source);
+
+            this.offer   = this.transfers.offer(createKey(map), payload, source);
+            this.offered = source;
+        } catch (IOException | RuntimeException exception) {
+            IgnoreException.execute(
+                    source::close
+            );
+
+            throw exception;
+        }
     }
 
     /**
-     * Makes sure this member has a map: a map it has is present at once, otherwise it downloads the map from the host. A request of the map
-     * asked for last does nothing; another map cancels the running download.
+     * Requests a map for this member: a map it has is present at once, otherwise it downloads the map from the host into a receiver of its
+     * maps; a map it cannot create a receiver for is missing. A request of the map asked for last does nothing; another map cancels the
+     * running download.
      *
      * @param host the host's address
      * @param map  the map
@@ -185,20 +211,29 @@ public final class MapExchange<A> implements Closeable {
 
         if (this.maps.hasMap(map)) {
             this.state = LobbyMapState.PRESENT;
-        } else {
-            ByteArrayTransferSink created = new ByteArrayTransferSink(MAXIMUM_MAP_LENGTH);
 
-            this.sink     = created;
+            return this.state;
+        }
+
+        try {
+            MapReceiver created = this.maps.createReceiver(map);
+
+            this.receiver = created;
             this.download = this.transfers.request(host, createKey(map), created);
             this.state    = LobbyMapState.TRANSFERRING;
+        } catch (IOException exception) {
+            LOGGER.exception(LogLevel.WARNING, exception, "LOBBY: the map {0} cannot be received.", map.getName());
+            this.state = LobbyMapState.MISSING;
         }
 
         return this.state;
     }
 
     /**
-     * Carries out the transfers and keeps a completed map: a map whose contents have the reference's digest and that the maps take is present,
-     * any other end of the download leaves it missing.
+     * Carries out the transfers and keeps a completed map. A map whose contents have the reference's digest and that the receiver keeps is
+     * present; any other end of the download leaves it missing. A download whose announced contents do not have the reference's digest is
+     * canceled at once and its received bytes are dropped. The bytes of a download that failed with {@link TransferFailure#VERIFICATION_FAILED},
+     * {@link TransferFailure#TOO_LARGE} or {@link TransferFailure#STORAGE_FAILED} are dropped too; any other failed download keeps them.
      *
      * @throws IOException if the transfer port fails
      */
@@ -206,48 +241,99 @@ public final class MapExchange<A> implements Closeable {
         this.transfers.update();
 
         TransferDownload<A> running = this.download;
-        ByteArrayTransferSink received = this.sink;
+        MapReceiver received = this.receiver;
         MapReference map = this.requested;
 
-        if (running == null || received == null || map == null || !running.isDone()) {
+        if (running == null || received == null || map == null) {
+            return;
+        }
+
+        TransferPayload payload = running.getPayload();
+        boolean matching = payload != null && MessageDigest.isEqual(payload.getDigest(), map.getDigest());
+
+        if (!running.isDone() && payload != null && !matching) {
+            running.cancel();
+            IgnoreException.execute(
+                    received::truncate
+            );
+        }
+
+        if (!running.isDone()) {
             return;
         }
 
         this.download = null;
-        this.sink     = null;
+        this.receiver = null;
         this.state    = LobbyMapState.MISSING;
 
-        byte[] contents = received.toByteArray();
-
-        if (running.getState() == TransferState.COMPLETE && MapReference.create(map.getName(), contents).isSameMap(map)) {
-            // A map that cannot be stored stays missing: the member says so and the host cannot start.
-            try {
-                this.maps.addMap(map, contents);
-                this.state = LobbyMapState.PRESENT;
-            } catch (IOException exception) {
-                LOGGER.exception(LogLevel.WARNING, exception, "LOBBY: the map {0} cannot be stored.", map.getName());
-            }
+        if (running.getState() == TransferState.FAILED && isBadBytesFailure(running.getFailure())) {
+            IgnoreException.execute(
+                    received::truncate
+            );
         }
+
+        // A map that cannot be kept stays missing.
+        try {
+            if (running.getState() == TransferState.COMPLETE && matching) {
+                received.keep();
+                this.state = LobbyMapState.PRESENT;
+            }
+        } catch (IOException exception) {
+            LOGGER.exception(LogLevel.WARNING, exception, "LOBBY: the map {0} cannot be stored.", map.getName());
+        } finally {
+            IgnoreException.execute(
+                    received::close
+            );
+        }
+    }
+
+    private void withdrawOffer() {
+        TransferOffer previous = this.offer;
+        TransferSource source = this.offered;
+
+        if (previous != null) {
+            previous.withdraw();
+        }
+
+        if (source != null) {
+            IgnoreException.execute(
+                    source::close
+            );
+        }
+
+        this.offer   = null;
+        this.offered = null;
     }
 
     private void cancelDownload() {
         TransferDownload<A> running = this.download;
+        MapReceiver created = this.receiver;
 
         if (running != null) {
             running.cancel();
         }
 
+        if (created != null) {
+            IgnoreException.execute(
+                    created::close
+            );
+        }
+
         this.download = null;
-        this.sink     = null;
+        this.receiver = null;
     }
 
     /**
-     * Ends every transfer and closes the transfer port. A port that cannot be closed is logged and ignored.
+     * Ends every transfer, closes the transfer port and releases the offered source and the running download's receiver. A port, source or
+     * receiver that cannot be closed is logged and ignored.
      */
     @Override
     public void close() {
         IgnoreException.execute(
                 this.transfers::close
         );
+
+        this.withdrawOffer();
+        this.cancelDownload();
     }
 }

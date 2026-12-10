@@ -22,6 +22,7 @@ public final class GameSetupScene extends DemoMenuScene {
      * The pack id of the setup's dialog.
      */
     public static final @NotNull String DIALOG = "game-setup";
+
     /**
      * The id of the map list.
      */
@@ -38,6 +39,7 @@ public final class GameSetupScene extends DemoMenuScene {
      * The id of the second slot's faction list.
      */
     public static final int OPPONENT_FACTION_ID = 13;
+
     /**
      * The id of the start button.
      */

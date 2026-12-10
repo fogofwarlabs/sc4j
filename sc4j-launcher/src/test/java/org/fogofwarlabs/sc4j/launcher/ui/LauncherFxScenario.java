@@ -8,6 +8,7 @@ import javafx.scene.Parent;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListView;
+import javafx.scene.shape.Path;
 import javafx.scene.text.Text;
 import javafx.scene.text.TextAlignment;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
@@ -23,10 +24,8 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 
 /**
- * Runs launcher views in the JavaFX toolkit of a test JVM without showing a window: starts the toolkit once, finds the UI language of a
- * test parameter, runs code on its thread, waits for a state that work on other threads brings, finds buttons by their text, tells whether
- * a node is shown, and checks the height of panel headers, the room around the controls of panel headers and footers and the text of an
- * empty list.
+ * Runs launcher views in the JavaFX toolkit of a test JVM without showing a window: starts the toolkit, runs and awaits code on its thread,
+ * finds nodes, and checks the layout of panel headers, panel footers and empty lists.
  */
 public final class LauncherFxScenario {
     private static final long FX_TIMEOUT_SECONDS = 60;
@@ -272,8 +271,8 @@ public final class LauncherFxScenario {
                 continue;
             }
 
-            Bounds leading = new javafx.scene.shape.Path(text.caretShape(index, true)).getLayoutBounds();
-            Bounds trailing = new javafx.scene.shape.Path(text.caretShape(index, false)).getLayoutBounds();
+            Bounds leading = new Path(text.caretShape(index, true)).getLayoutBounds();
+            Bounds trailing = new Path(text.caretShape(index, false)).getLayoutBounds();
             Bounds glyph = createUnion(leading, trailing);
 
             if (line != null && glyph.getCenterY() > line.getMaxY()) {

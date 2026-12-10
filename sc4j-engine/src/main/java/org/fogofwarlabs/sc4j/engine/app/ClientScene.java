@@ -13,7 +13,7 @@ import org.jetbrains.annotations.Nullable;
  * A scene of a fixed size, for example a dialog, states the logical area it needs ({@link #getMinimumWidth}, {@link #getMinimumHeight}); the
  * client draws every frame in a logical area of at least the largest need of its scenes and the engine minimum
  * ({@link UiSurface#MINIMUM_WIDTH} by {@link UiSurface#MINIMUM_HEIGHT}), at a lower display scale where the window is smaller
- * ({@link UiSurface#fitTo}), so that no scene is cut at the window's edge.
+ * ({@link UiSurface#fitTo}).
  * <p>
  * A scene that renders with render passes of its own, for example a world renderer, gives a {@link FrameRenderer}
  * ({@link #findFrameRenderer}): it renders into the window's frame before the canvas drawing, and the client draws no background under it. A

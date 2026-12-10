@@ -22,7 +22,7 @@ import java.util.Map;
  * ({@link #registerClient}), its own headless tasks ({@link #registerHeadlessTask}), its in-game options ({@link #registerOptions}), the launch
  * options of its client ({@link #registerLaunchOptions}), the code of the tools its manifest declares, and may add data to its identity.
  * <p>
- * How it runs: the engine owns the process. A run with a window opens the client's first scene on the engine's
+ * The engine owns the process. A run with a window opens the client's first scene on the engine's
  * {@link org.fogofwarlabs.sc4j.engine.app.ClientShell}; a headless run ({@code --task}) runs a named task: one of the mod's own, or one of the
  * engine's defaults ({@link org.fogofwarlabs.sc4j.engine.mod.task}) for a mod that registered its games.
  */
@@ -99,7 +99,7 @@ public interface ModRegistration {
      *
      * @param options the schema of the launch options
      * @param aliases the setting keys of the options by alias, such as {@code help} by {@code -h}
-     * @throws IllegalArgumentException if an alias does not start with {@code -}, is an option itself or stands for no option with a command line form ({@link org.fogofwarlabs.sc4j.manifest.settings.value.SettingArgumentsUtils#checkAliases})
+     * @throws IllegalArgumentException if an alias does not start with {@code -}, is an option itself or stands for no option with a command line form
      * @throws IllegalStateException    if the registration is closed or launch options are already registered
      */
     void registerLaunchOptions(@NotNull SettingsSchema options, @NotNull Map<@NotNull String, @NotNull String> aliases);

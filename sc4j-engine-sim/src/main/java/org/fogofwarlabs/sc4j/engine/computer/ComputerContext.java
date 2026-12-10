@@ -26,19 +26,17 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * Carries what the strategies of one computer player read and act through: the game, the player, the settings, the player actions (the one
- * validated way to act, as for a player's commands) with the player's request, the systems the strategies read, the unit types of the player's
- * faction, and what the player knows. The request names no command ({@link ActionRequest#of}), so a game's rules tell a computer player's action
- * from a command; an order the strategy chooses for its own unit outside the rules of the commands takes the trusted path
- * ({@link PlayerActions#assignOrder}). The controller creates one per computer player and refreshes it before every decision ({@link #refresh}):
- * the count of the player's units per type and the base.
+ * Carries what the strategies of one computer player read and act through: the game, the player, the settings, the player actions with the
+ * player's request, the systems the strategies read, the unit types of the player's faction, and what the player knows. The request names no
+ * command ({@link ActionRequest#of}). An order outside the rules of the commands goes through {@link PlayerActions#assignOrder}. The controller
+ * creates one context per computer player and refreshes it before every decision ({@link #refresh}).
  * <p>
- * The faction of the player's setup slot names the worker, the town hall and the capacity provider ({@link FactionProperties}); every other
+ * The faction of the player's setup slot names the worker, the town hall and the capacity provider ({@link FactionProperties}). Every other
  * structure type ({@link UnitTag#STRUCTURE}) of the faction is a production building, and every other unit type of the faction with a weapon
- * mount a fighting unit. The base is the first completed town hall of the player in pool order. The player knows the units it sees
- * ({@link VisibilitySystem#isUnitVisible}), or every unit with {@link ComputerSettings#isOmniscient()}.
+ * mount is a fighting unit. The base is the first completed town hall of the player in pool order. The player knows the units it sees
+ * ({@link VisibilitySystem#isUnitVisible}), or every unit if {@link ComputerSettings#isOmniscient()}.
  * <p>
- * Determinism contract: the context visits units in pool order, draws no random value and allocates nothing after it is created.
+ * The context visits units in pool order, draws no random value and allocates nothing after it is created.
  */
 public final class ComputerContext {
     private final @NotNull Game game;
@@ -71,8 +69,7 @@ public final class ComputerContext {
     private final @NotNull MutableOrderTarget scratchTarget;
 
     /**
-     * Creates a {@link ComputerContext} instance for a player of a game whose systems exist; it reads the faction of the player's setup slot and
-     * sorts the unit types of that faction.
+     * Creates a {@link ComputerContext} instance for a player of a game whose systems exist.
      *
      * @param game     the game
      * @param player   the player
@@ -150,56 +147,56 @@ public final class ComputerContext {
     }
 
     /**
-     * @return the request the strategies act with: the player's, without command; its preview ({@link ActionRequest#getPreview()}) only checks
+     * @return the player's request without command, which the strategies act with
      */
     public @NotNull ActionRequest getRequest() {
         return this.request;
     }
 
     /**
-     * @return the player actions of the game, through which the strategies act
+     * @return the player actions of the game
      */
     public @NotNull PlayerActions getActions() {
         return this.actions;
     }
 
     /**
-     * @return the order system of the game, which tells what a unit does
+     * @return the order system of the game
      */
     public @NotNull OrderSystem getOrders() {
         return this.orders;
     }
 
     /**
-     * @return the production system of the game, which tells what a producer trains
+     * @return the production system of the game
      */
     public @NotNull ProductionSystem getProduction() {
         return this.production;
     }
 
     /**
-     * @return the construction system of the game, which tells what a worker builds and where a building may stand
+     * @return the construction system of the game
      */
     public @NotNull ConstructionSystem getConstruction() {
         return this.construction;
     }
 
     /**
-     * @return the economy system of the game, which tells the player's resources and capacity
+     * @return the economy system of the game
      */
     public @NotNull EconomySystem getEconomy() {
         return this.economy;
     }
 
     /**
-     * @return the harvest system of the game, which finds resource containers
+     * @return the harvest system of the game
      */
     public @NotNull HarvestSystem getHarvest() {
         return this.harvest;
     }
 
     /**
-     * @return the visibility system of the game, which tells what the player sees and has explored
+     * @return the visibility system of the game
      */
     public @NotNull VisibilitySystem getVisibility() {
         return this.visibility;
@@ -280,7 +277,7 @@ public final class ComputerContext {
     }
 
     /**
-     * @return a target the strategies fill for an order they give; the order system copies it, so it serves every order without allocating
+     * @return a reusable target the strategies fill for an order; the order system copies it
      */
     public @NotNull MutableOrderTarget getScratchTarget() {
         return this.scratchTarget;
@@ -288,8 +285,8 @@ public final class ComputerContext {
 
 
     /**
-     * Counts the player's units by type and finds the base, for a new decision; the controller calls it before its strategies. Buildings under
-     * construction and buildings a worker is ordered to build count as well.
+     * Counts the player's units by type and finds the base for a new decision. Buildings under construction and buildings a worker is ordered
+     * to build count as well.
      */
     public void refresh() {
         EntityPool<Unit> units = this.game.getPool(Unit.KIND);

@@ -19,8 +19,8 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
- * Tests the engine construction action: it submits the construction command of the selected worker at the pointed site, and refuses a site the
- * build order would be refused at when the construction system checks the site as the order is given.
+ * Checks that {@link ConstructAction} submits the construction command at the pointed site and refuses a blocked site only when the construction
+ * system checks the site on order.
  */
 final class ConstructActionTest {
     private static final int COMMAND_ID = 5;
@@ -105,7 +105,10 @@ final class ConstructActionTest {
     }
 
     /**
-     * Spawns the worker of the local player with the gold to build, and a building of the player that blocks the blocked site.
+     * Spawns the worker of the local player with gold to build, and a building of the player on the blocked site.
+     *
+     * @param game the game
+     * @return the worker
      */
     private @NotNull Unit createWorker(@NotNull Game game) {
         Player player = game.getPlayer(0);

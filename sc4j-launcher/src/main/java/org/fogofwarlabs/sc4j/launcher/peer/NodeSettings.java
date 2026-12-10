@@ -14,7 +14,7 @@ public final class NodeSettings {
      */
     public static final int DEFAULT_PORT = 7455;
     /**
-     * The settings before anything is saved: the automatic role on the default port, with port mapping.
+     * The settings used if none are saved: the automatic role on the default port, with port mapping.
      */
     public static final @NotNull NodeSettings DEFAULT = new NodeSettings(NodeRole.AUTOMATIC, DEFAULT_PORT, true);
 

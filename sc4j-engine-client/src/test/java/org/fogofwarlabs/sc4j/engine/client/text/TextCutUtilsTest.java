@@ -6,7 +6,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
- * Tests the shared cut of a line: a line that fits stays, a wider one ends in the cut mark within its width.
+ * Tests that {@link TextCutUtils#cut} keeps a fitting line and ends a wider one in the cut mark.
  */
 final class TextCutUtilsTest {
     private static final int CHARACTER_WIDTH = 5;

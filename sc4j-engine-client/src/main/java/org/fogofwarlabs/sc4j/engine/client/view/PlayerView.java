@@ -7,9 +7,8 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Shows one player for presentation: the faction it plays, its team, its colour and who controls it, the one player object of the HUD and the
- * world layers ({@link GameView#getPlayerView}). Friend and enemy come from the game's relations ({@link GameView#getRelations}), not from the
- * team.
+ * Presentation of one player: faction, team, colour and controller ({@link GameView#getPlayerView}). Friend and enemy come from
+ * {@link GameView#getRelations}, not from the team.
  */
 public final class PlayerView {
     private final @NotNull Player player;
@@ -25,7 +24,7 @@ public final class PlayerView {
      * Creates a {@link PlayerView} instance.
      *
      * @param player         the player
-     * @param faction        the faction the player plays, or {@code null} for none (for example neutral)
+     * @param faction        the faction the player plays, or {@code null} for none
      * @param team           the team
      * @param controllerKind who controls the player
      * @param colorIndex     the index of the player colour
@@ -51,7 +50,7 @@ public final class PlayerView {
     }
 
     /**
-     * @return the faction the player plays, or {@code null} for none (for example neutral)
+     * @return the faction the player plays, or {@code null} for none
      */
     public @Nullable Faction getFaction() {
         return this.faction;

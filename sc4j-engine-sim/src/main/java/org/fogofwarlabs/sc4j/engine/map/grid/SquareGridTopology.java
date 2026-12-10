@@ -4,11 +4,10 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Lays square cells of one size in rows over the world plane. Cell {@code (column, row)} covers the world positions from {@code column * cellSize}
- * and {@code row * cellSize} up to the next cell; its centre lies {@code cellSize / 2} further. Every cell has eight neighbours, clockwise from the
- * one above: up, up-right, right, down-right, down, down-left, left, up-left. Ring {@code d} around a cell is the square of the cells {@code d}
- * columns or rows away: its top row left to right, its bottom row left to right, then for every row between them the left and the right cell.
- * The corners of a cell go clockwise from the top left.
+ * Lays square cells of one size in rows over the world plane. Cell {@code (column, row)} covers the world positions from
+ * {@code column * cellSize} and {@code row * cellSize} up to the next cell; its centre lies {@code cellSize / 2} further. Neighbours go
+ * clockwise from the one above. Ring {@code d} lists its top row left to right, its bottom row left to right, then for every row between them
+ * the left and the right cell. Corners go clockwise from the top left.
  */
 public final class SquareGridTopology implements GridTopology {
     private static final int CENTER_DIVISOR = 2;
@@ -23,6 +22,7 @@ public final class SquareGridTopology implements GridTopology {
             throw Exceptions.newIndexOutOfBoundsException("A square cell has no corner {0}", corner);
         }
     }
+
 
     private final int cellSize;
     private final int columnCount;
@@ -104,8 +104,8 @@ public final class SquareGridTopology implements GridTopology {
 
 
     /**
-     * Creates the grid of the cells that divide every cell of this grid into equal squares, over the same world plane: cell {@code (column, row)}
-     * of the created grid lies in cell {@code (column / divisions, row / divisions)} of this one.
+     * Creates the grid that divides every cell of this grid into equal squares over the same world plane: cell {@code (column, row)} of the
+     * created grid lies in cell {@code (column / divisions, row / divisions)} of this one.
      *
      * @param divisions the number of cells of the created grid along each side of a cell of this one
      * @return the created {@link SquareGridTopology} instance
@@ -258,10 +258,9 @@ public final class SquareGridTopology implements GridTopology {
     }
 
     /**
-     * Counts the rings around a cell that hold every cell whose centre lies within a world distance of the cell's centre: a search that walks
-     * that many rings outward meets every cell within the distance.
+     * Counts the rings around a cell that hold every cell whose centre lies within a world distance of the cell's centre.
      * <p>
-     * Ring {@code d} lies at least {@code d} cell sizes from the centre, so the count is the distance divided by the cell size, rounded up.
+     * The count is the distance divided by the cell size, rounded up.
      *
      * @param worldDistance the distance in world units, at least {@code 0}
      * @return the number of rings beyond the cell itself
@@ -312,7 +311,7 @@ public final class SquareGridTopology implements GridTopology {
     }
 
     /**
-     * Checks whether a cell overlaps a world rectangle: whether a world position of the rectangle lies in the cell or on its edge.
+     * Checks whether a cell overlaps a world rectangle, edges included.
      *
      * @param column the column
      * @param row    the row

@@ -12,9 +12,8 @@ import java.util.function.DoublePredicate;
 /**
  * Holds the stamp of a player: a nonce whose SHA-256 hash with a domain text, the player key and the player's name starts with a number of
  * zero bits (the difficulty, {@value #DEFAULT_DIFFICULTY} on the network). Finding it costs about two to the power of the difficulty hashes,
- * once per account, when the account is made; every registration, presence and chat line carries the name and the nonce, and every peer
- * checks them, so that throwaway player identities for spam cost work and a key shows only the name its stamp was found for: another name
- * fails the check.
+ * once per account, when the account is made. Every registration, presence and chat line carries the name and the nonce, and every peer
+ * checks them; a key shows only the name its stamp was found for.
  * <p>
  * The hashed subject is the 32 key bytes, the UTF-8 length of the name (one byte) and the name's UTF-8 bytes; the name must be a valid player
  * name ({@link PlayerNameUtils}).
@@ -43,7 +42,7 @@ public final class PlayerStamp {
 
     /**
      * Creates a {@link PlayerStamp} instance with the smallest valid nonce of a key and a name, as {@link #solve(IdentityKey, String, int)},
-     * reporting the progress on the calling thread so that a user interface can show it and stop the search.
+     * reporting the progress on the calling thread.
      *
      * @param key        the player key
      * @param name       the player's name, valid and normalized ({@link PlayerNameUtils#isValid})

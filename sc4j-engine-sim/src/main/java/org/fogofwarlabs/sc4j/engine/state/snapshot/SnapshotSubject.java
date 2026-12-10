@@ -8,13 +8,11 @@ import org.jetbrains.annotations.NotNull;
 import java.io.IOException;
 
 /**
- * Represents what a state snapshot captures and restores: a whole simulation state with its tick, its state hash, the content its type
- * references name and the players its player references name, and the local state of this machine that a restore on it brings back. The game is
- * one ({@link org.fogofwarlabs.sc4j.engine.game.Game}).
+ * Represents what a state snapshot captures and restores: a whole simulation state with its tick, state hash, content and players, and the
+ * local state of this machine ({@link org.fogofwarlabs.sc4j.engine.game.Game}).
  * <p>
- * A snapshot holds the shared state ({@link #writeSnapshot}), which the state hash covers, and after it the local section
- * ({@link #writeLocalSnapshot}), which no state hash covers and which a snapshot sent to another machine leaves out
- * ({@link StateSnapshot#withoutLocalSection()}).
+ * A snapshot holds the shared state ({@link #writeSnapshot}), which the state hash covers, followed by the local section
+ * ({@link #writeLocalSnapshot}), which no state hash covers.
  */
 public interface SnapshotSubject extends SnapshotContributor, LocalSnapshotContributor {
     /**
@@ -69,8 +67,8 @@ public interface SnapshotSubject extends SnapshotContributor, LocalSnapshotContr
     }
 
     /**
-     * Brings the local state, which the state hash and the state snapshot leave out and a read of a snapshot leaves as it is, in line with the
-     * shared state that a restore just read from a snapshot without checking it ({@link StateSnapshotBuffer#restore(SnapshotSubject, boolean)}).
+     * Rebuilds the local state outside the snapshot from the shared state just read by an unchecked restore
+     * ({@link StateSnapshotBuffer#restore(SnapshotSubject, boolean)}).
      *
      * @implSpec Does nothing.
      */
@@ -78,12 +76,11 @@ public interface SnapshotSubject extends SnapshotContributor, LocalSnapshotContr
     }
 
     /**
-     * Brings the local state in line with the shared state as {@link #rebuildLocalState()} does, for a restore that checked the read state against
-     * the captured state hash ({@link StateSnapshot#restore}, {@link StateSnapshotBuffer#restore(SnapshotSubject, boolean)}), and checks that the
-     * state hash is still the captured one afterwards.
+     * Rebuilds the local state as {@link #rebuildLocalState()} does after a checked restore, then checks that the state hash is still the
+     * captured one.
      *
-     * @param capturedHash the state hash of the captured game, which the read state has
-     * @throws IllegalStateException if bringing the local state in line changed the state hash
+     * @param capturedHash the state hash of the captured game
+     * @throws IllegalStateException if the rebuild changed the state hash
      * @implSpec Calls {@link #rebuildLocalState()}, then compares the state hash ({@link #computeStateHash()}) with the captured one.
      */
     default void rebuildLocalState(long capturedHash) {

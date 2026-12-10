@@ -7,8 +7,8 @@ import org.jetbrains.annotations.NotNull;
 import java.util.List;
 
 /**
- * Reports that other jars in {@code mods/} declare the same mod id. Every jar of such a group is listed with this issue,
- * and none can be started until only one is left: the id names the mod's settings, storage and log folders.
+ * Reports that other jars in {@code mods/} declare the same mod id. Every jar of such a group carries this issue, and none can be started until
+ * only one is left.
  */
 public final class IdConflictIssue implements ModIssue {
     private static final @NotNull String CONFLICT_KEY = "issue.id.conflict";

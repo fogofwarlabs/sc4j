@@ -62,6 +62,7 @@ public interface LauncherSessionView {
      */
     void setOnChanged(@Nullable Runnable listener);
 
+
     /**
      * Sets the status other players see of the account in this launcher; games of the account keep their own.
      *
@@ -142,6 +143,7 @@ public interface LauncherSessionView {
      * unless the firewall has no rule for the launcher or blocks it ({@link SelfView#getFirewall()}).
      */
     void requestFirewallAllow();
+
 
     /**
      * Ends the session: other players stop seeing the account in this launcher. The views do not change after it and the listener is no longer

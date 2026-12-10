@@ -74,6 +74,7 @@ public final class NllbTranslationModel implements TranslationModel {
         return Integer.MAX_VALUE;
     }
 
+
     /**
      * Counts the tokens of a text as {@link #translate} feeds it to the model, language and end tokens included, as if it were one sentence.
      *
@@ -186,6 +187,7 @@ public final class NllbTranslationModel implements TranslationModel {
 
         return translations;
     }
+
 
     /**
      * Releases the native resources.

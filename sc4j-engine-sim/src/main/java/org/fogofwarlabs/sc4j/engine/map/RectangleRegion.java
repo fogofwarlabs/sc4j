@@ -4,9 +4,7 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Names a rectangle of the world plane with inclusive edges in world units: the engine default {@link WorldRegion} and the shape of the named
- * locations of the engine map format. A unit is in the rectangle when its position is. Its bounds never change; a game that moves it keeps the
- * moved bounds in its own state ({@link org.fogofwarlabs.sc4j.engine.trigger.TriggerRegions}).
+ * Names a rectangle of the world plane with inclusive edges in world units; the engine default {@link WorldRegion}.
  */
 public final class RectangleRegion implements WorldRegion {
     /**
@@ -80,7 +78,7 @@ public final class RectangleRegion implements WorldRegion {
     }
 
     /**
-     * @return the x coordinate of the point units are created at in the region: the middle of the left and right edges
+     * @return the x coordinate of the point units are created at in the region, the middle of the left and right edges
      */
     @Override
     public int getCenterX() {
@@ -88,7 +86,7 @@ public final class RectangleRegion implements WorldRegion {
     }
 
     /**
-     * @return the y coordinate of the point units are created at in the region: the middle of the top and bottom edges
+     * @return the y coordinate of the point units are created at in the region, the middle of the top and bottom edges
      */
     @Override
     public int getCenterY() {
@@ -98,8 +96,6 @@ public final class RectangleRegion implements WorldRegion {
 
     /**
      * Checks whether a point lies in the region.
-     * <p>
-     * A point lies in the rectangle when it lies within its edges.
      *
      * @param x the x coordinate
      * @param y the y coordinate

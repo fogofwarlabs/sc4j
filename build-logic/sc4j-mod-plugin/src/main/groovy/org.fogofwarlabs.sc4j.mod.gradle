@@ -9,7 +9,7 @@ plugins {
     id 'java-library'
 }
 
-// The engine's Java version: its jars and its runtime need it.
+// The engine's Java version.
 java {
     toolchain {
         languageVersion = JavaLanguageVersion.of(25)
@@ -90,10 +90,9 @@ def writeManifestVersions = { File manifestFile, String version, String configur
 }
 def configuredModId = mod.id.orElse('')
 def engineModule = { String name -> engineGroup + ':' + name + ':' + engineVersion }
-// Every source set of the mod, in whichever project owns it, compiles against the mod API; the runtime provides it, so the mod jar does not
-// hold it.
+// Every source set of the mod, in whichever project owns it, compiles against the mod API, which the mod jar does not hold.
 afterEvaluate {
-    // A source set container finds source sets by name, so the owner of each source set is found by identity.
+    // Finds the owner of each source set by identity.
     modSourceSets().each { sourceSet ->
         def owner = rootProject.allprojects.find { candidate ->
             candidate.extensions.findByType(SourceSetContainer)?.any { candidateSourceSet -> candidateSourceSet.is(sourceSet) }
@@ -120,7 +119,7 @@ def javaRuntime = { AttributeContainer attributes ->
     attributes.attribute(Bundling.BUNDLING_ATTRIBUTE, objects.named(Bundling, Bundling.EXTERNAL))
 }
 
-// The mod jar: no file times and a fixed order, so the same sources give the same jar and the same mod identity.
+// The mod jar: no file times and a fixed order; the same sources give the same jar.
 def checkModJar = { File jar, String id, String version, List<String> licenseNames ->
     new ZipFile(jar).withCloseable { archive ->
         def problems = licenseNames.collect { name -> 'META-INF/' + name }.findAll { name -> archive.getEntry(name) == null }.collect { name ->
@@ -287,7 +286,7 @@ tasks.register('run', JavaExec) {
     def install = mod.install.orElse(runFolder)
     def cacheFolder = runFolder.get().dir('.cache').asFile.absolutePath
     jvmArgs '--enable-native-access=ALL-UNNAMED'
-    // GLFW runs on the process's first thread on macOS, where AWT (image decoding) stays headless so that it does not claim that thread.
+    // On macOS, GLFW runs on the process's first thread and AWT (image decoding) stays headless.
     if (System.getProperty('os.name').toLowerCase(Locale.ROOT).contains('mac')) {
         jvmArgs '-XstartOnFirstThread', '-Djava.awt.headless=true'
     }
@@ -301,7 +300,7 @@ tasks.register('run', JavaExec) {
     systemProperty 'org.bytedeco.javacpp.cacheLibraries', 'false'
     systemProperty 'org.fogofwarlabs.llama.librarypath', nativeFolder
     systemProperty 'org.fogofwarlabs.sc4j.wasmtime.librarypath', scriptNativeFolder
-    // The options of --args follow the mod and the install, so that mod arguments after "--" stay last.
+    // The options of --args follow the mod and the install; mod arguments after "--" stay last.
     doFirst {
         args = ['--mod', jarFile.get().asFile.absolutePath, '--install', install.get().asFile.absolutePath] + args
     }

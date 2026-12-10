@@ -9,11 +9,9 @@ import java.util.*;
 /**
  * Holds the identities of one content kind in registration order and owns their indices.
  * <p>
- * Determinism contract: the index of an identity is its registration position in this registry, starting at {@code 0}, so two machines that
- * register the same identities in the same order get the same indices. The index belongs to the registry, not to the identity: one identity
- * may be registered in several registries, at a different position in each. {@link #freeze()} ends the registration; the identities, their
- * order and their indices never change afterwards. Lookups never depend on hash order: {@link #indexOf} probes a table keyed by the
- * identity's lookup key and allocates nothing, {@link #find(ContentId)} is meant for loading.
+ * The index of an identity is its registration position in this registry, starting at {@code 0}; the same registrations in the same order
+ * give the same indices on every machine. {@link #freeze()} ends the registration; the identities and their indices never change afterwards.
+ * {@link #indexOf} allocates nothing; {@link #find(ContentId)} is meant for loading.
  *
  * @param <T> the identity type
  */
@@ -24,9 +22,8 @@ public final class TypeRegistry<T extends ContentType> {
     public static final int NO_INDEX = TypeIndexTable.NO_VALUE;
 
     /**
-     * Creates a frozen {@link TypeRegistry} instance of a fixed list of identities, for identities that no content definition holds, such as the
-     * visual types of a pool outside a game ({@link org.fogofwarlabs.sc4j.engine.animation.system.VisualState}): the index of an identity is its
-     * position in the list. Every part that keeps the same instance shares its indices.
+     * Creates a frozen {@link TypeRegistry} instance of a fixed list of identities, for identities that no content definition holds. The index
+     * of an identity is its position in the list.
      *
      * @param <T>      the identity type
      * @param kindName the name of the content kind, for diagnostics
@@ -193,8 +190,7 @@ public final class TypeRegistry<T extends ContentType> {
     }
 
     /**
-     * Returns the index of an optional identity that must be registered here, for resolving a type reference of a definition or a write to a
-     * type reference column.
+     * Returns the index of an optional identity that must be registered here.
      *
      * @param type the identity, or {@code null} for none
      * @return the index, or {@link #NO_INDEX} if the identity is {@code null}

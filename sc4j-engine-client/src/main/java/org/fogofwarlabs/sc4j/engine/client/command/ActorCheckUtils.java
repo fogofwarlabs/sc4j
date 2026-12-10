@@ -7,8 +7,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Finds the selected unit an action runs with, and why none may, from one check of the game's rules per unit: the shared search of the actions
- * that act through one selected unit (training, construction, research).
+ * Finds the selected unit an action runs with, or the verdict why none may, for actions that act through one selected unit.
  */
 final class ActorCheckUtils {
     /**
@@ -27,9 +26,9 @@ final class ActorCheckUtils {
     }
 
     /**
-     * Finds the first selected unit of the issuer's player the action may run with now.
+     * Finds the first selected unit of the issuer's player the action may run with.
      *
-     * @param issuer the issuer: the local player and the selection
+     * @param issuer the issuer with the local player and the selection
      * @param check  the check of the action
      * @return the unit, or {@code null} if no selected unit may run it or the issuer has no player
      */
@@ -50,12 +49,12 @@ final class ActorCheckUtils {
     }
 
     /**
-     * Finds why the action may not run with any selected unit of the issuer's player: the verdict of the first selected unit that may run
-     * it later ({@link ActionVerdict#isAttainable}), else of the first selected unit of the player.
+     * Finds why the action may not run with any selected unit of the issuer's player. Returns the verdict of the first selected unit that may
+     * run it later ({@link ActionVerdict#isAttainable}), else that of the first selected unit of the player.
      *
-     * @param issuer the issuer: the local player and the selection
+     * @param issuer the issuer with the local player and the selection
      * @param check  the check of the action
-     * @return the refused verdict, or {@code null} if a selected unit may run the action now or the player has no selected unit
+     * @return the refused verdict, or {@code null} if a selected unit may run the action or the player has no selected unit
      */
     static @Nullable ActionVerdict findRefusal(@NotNull CommandIssuer issuer, @NotNull ActorCheck check) {
         Player player = issuer.getPlayer();

@@ -6,8 +6,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 /**
- * Tests the logical surface of a framebuffer at a display scale: the logical size, the pixel scale, the mapping of positions both ways and the
- * fit to a larger logical area.
+ * Tests the logical size, pixel scale, position mapping and fit of an interface surface at a display scale.
  */
 final class UiSurfaceTest {
     private static final int LOGICAL_WIDTH = 1280;

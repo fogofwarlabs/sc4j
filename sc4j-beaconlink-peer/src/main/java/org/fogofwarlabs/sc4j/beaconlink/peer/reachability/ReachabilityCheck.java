@@ -23,12 +23,12 @@ import java.util.random.RandomGenerator;
 /**
  * Runs a peer's reachability self-test and its part in the self-tests of other peers.
  * <p>
- * As requester, the peer asks up to two random known peers (helpers) for a dial-back; a helper forwards the request with the requester's observed
- * address to a third known peer, which sends an unrequested probe there. The request is padded like a ping, so that a newcomer can ask its seed at
- * once, before the seed has greeted it and before it has contacted anybody else. A probe that arrives from an address the peer never sent to proves
- * that strangers reach the peer ({@link Reachability#REACHABLE}); a probe from an address it sent to proves nothing; an accepted dial-back whose
- * probe does not arrive in time means that a NAT or a firewall drops strangers ({@link Reachability#NOT_REACHABLE}). The first unrequested hello from
- * an address the peer never sent to proves reachability as well: the only proof for the very first peer, which has no helper. A reachable peer stays
+ * As requester, the peer asks up to two random known peers (helpers) for a dial-back; a helper forwards the request with the requester's
+ * observed address to a third known peer, which sends an unrequested probe there. The request is padded like a ping: a newcomer can ask its
+ * seed before the seed has greeted it. A probe that arrives from an address the peer never sent to proves that strangers reach the peer
+ * ({@link Reachability#REACHABLE}); a probe from an address it sent to proves nothing; an accepted dial-back whose probe does not arrive in
+ * time means that a NAT or a firewall drops strangers ({@link Reachability#NOT_REACHABLE}). The first unrequested hello from an address the
+ * peer never sent to proves reachability as well: the only proof for the very first peer, which has no helper. A reachable peer stays
  * reachable; any other result is tested again later.
  * <p>
  * As helper, the peer serves any padded dial-back request whose sender's card carries a valid proof: its answer and the probe it causes are
@@ -45,9 +45,11 @@ import java.util.random.RandomGenerator;
  */
 public final class ReachabilityCheck {
     private static final @NotNull Logger LOGGER = Logger.of(ReachabilityCheck.class);
+
     private static final int HELPERS_PER_TEST = 2;
     private static final int PROBE_BURST = 4;
     private static final int PROBES_PER_SECOND = 1;
+
     private static final int ANY_PORT = 0;
     private static final long REQUEST_NUMBER_MASK = 0xffffffffL;
 

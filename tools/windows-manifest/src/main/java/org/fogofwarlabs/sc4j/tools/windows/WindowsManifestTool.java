@@ -20,9 +20,9 @@ import java.util.regex.Pattern;
  * Sets the active code page of Windows programs to UTF-8 in their application manifest: {@code WindowsManifestTool <program>...}.
  * <p>
  * A program with this setting, and the Java runtime it runs, reads file paths and arguments in UTF-8 instead of the system's ANSI code
- * page, so it also runs from a folder whose name has characters outside that code page. The manifest is the program's resource of type
- * {@code RT_MANIFEST} and id {@code 1}; a manifest that already names an active code page is left as it is. The resources are read and
- * written with the functions of {@code kernel32}, so the tool runs on Windows only, with native access enabled.
+ * page. The manifest is the program's resource of type {@code RT_MANIFEST} and id {@code 1}; a manifest that already names an active code
+ * page is left as it is. The tool reads and writes the resources with the functions of {@code kernel32} and runs on Windows only, with
+ * native access enabled.
  */
 public final class WindowsManifestTool {
     private static final @NotNull String UTF8_CODE_PAGE_SETTING = "<activeCodePage xmlns=\"http://schemas.microsoft.com/SMI/2019/WindowsSettings\">" +
@@ -283,7 +283,7 @@ public final class WindowsManifestTool {
 
                 return new ProgramManifest(new String(data.reinterpret(size).toArray(ValueLayout.JAVA_BYTE), StandardCharsets.UTF_8), language);
             } finally {
-                // The module only maps the file; a failed release leaves nothing to undo.
+                // Ignores a failed release: the module only maps the file.
                 int released = (int) ResourceFunctions.FREE_LIBRARY.invokeExact(module);
             }
         } catch (IOException | RuntimeException | Error exception) {

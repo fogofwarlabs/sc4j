@@ -14,7 +14,7 @@ import java.util.random.RandomGenerator;
  * the nonce from the random generator, and the sender's key pair signs every byte before the signature.
  * <p>
  * A request that a peer answers before the sender has proved its address (a ping, a registration, a hello, a dial-back) is padded with zero
- * bytes to {@value #UNVALIDATED_REQUEST_LENGTH} bytes, so that the answer is never longer than the request; a request with a longer answer
+ * bytes to {@value #UNVALIDATED_REQUEST_LENGTH} bytes, at least the length of its answer; a request with a longer answer
  * (a {@link FindPeersMessage}, a {@link GetTopicMessage}) is padded to the length of its longest answer.
  */
 public final class MessageEncoder {
