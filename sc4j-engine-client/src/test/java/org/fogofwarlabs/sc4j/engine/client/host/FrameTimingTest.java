@@ -65,7 +65,8 @@ final class FrameTimingTest {
          */
         @Override
         public void write(int index) {
-                                 this.clock += GPU_STEP;
+            this.clock += GPU_STEP;
+
             this.values[index] = this.clock;
         }
 
