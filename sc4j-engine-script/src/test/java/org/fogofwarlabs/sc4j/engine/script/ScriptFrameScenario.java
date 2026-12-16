@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.engine.script;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 
@@ -230,7 +231,7 @@ final class ScriptFrameScenario {
     static long computeStateHash(@NotNull ScriptMachine machine) {
         StateHash hash = new StateHash();
 
-        machine.contributeStateHash(hash);
+        machine.contributeStateHash(hash, StateScope.MACHINE);
 
         return hash.getValue();
     }

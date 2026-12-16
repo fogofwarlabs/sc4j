@@ -98,7 +98,7 @@ final class ReplayPlayerTest {
         Timeline timeline = player.findTimeline();
 
         Assertions.assertNotNull(timeline, "the game can snapshot");
-        Assertions.assertEquals(1, timeline.getRestoreCount(), "a seek back restores the snapshot before it");
+        Assertions.assertEquals(1, timeline.getCosts().getRestoreCount(), "a seek back restores the snapshot before it");
         Assertions.assertTrue(player.runTick());
         Assertions.assertEquals(getRecordedHash(live, SEEK_BACK_TICK + 1), game.computeStateHash(), "the playback goes on after a seek back");
 
@@ -141,7 +141,7 @@ final class ReplayPlayerTest {
         player.seek(SEEK_BACK_TICK);
 
         Assertions.assertEquals(getRecordedHash(live, SEEK_BACK_TICK), game.computeStateHash());
-        Assertions.assertEquals(SEEK_BACK_TICK - restoredTick, timeline.getResimulatedTicks(), "the seek runs on from the kept snapshot");
+        Assertions.assertEquals(SEEK_BACK_TICK - restoredTick, timeline.getCosts().getResimulatedTicks(), "the seek runs on from the kept snapshot");
         Assertions.assertEquals(0, inputs.getMismatchCount());
     }
 

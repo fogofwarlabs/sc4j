@@ -14,6 +14,8 @@ import javafx.scene.paint.Color;
 import javafx.stage.Stage;
 import javafx.stage.WindowEvent;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.work.WorkService;
+import org.fogofwarlabs.sc4j.base.work.WorkSettings;
 import org.fogofwarlabs.sc4j.beaconlink.api.LinkConnectivity;
 import org.fogofwarlabs.sc4j.beaconlink.chat.ChannelChat;
 import org.fogofwarlabs.sc4j.beaconlink.chat.ChatEntryKind;
@@ -40,9 +42,7 @@ import org.fogofwarlabs.sc4j.net.nat.firewall.FirewallState;
 import org.fogofwarlabs.sc4j.translate.service.TranslationPresetUtils;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.BeforeAll;
-import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -148,15 +148,16 @@ final class LauncherWindowTest {
     }
 
     /**
-     * Creates the window of a launcher without a link to the runtimes, whose Beacon.Link node does not run.
+     * Creates the window of a launcher without a link to the runtimes, whose Beacon.Link node does not run, with a work service of its own.
      */
     private static @NotNull LauncherWindow createWindow(@NotNull Stage stage, @NotNull InstallLayout install,
                                                         @NotNull Consumer<@NotNull String> showDocument, @NotNull Consumer<@NotNull Path> openFolder,
                                                         @NotNull Function<@NotNull Account, @NotNull LauncherSessionView> openSession,
                                                         @NotNull Runnable playChatSound) {
-        LauncherTranslation translation = new LauncherTranslation(install.getTranslationFiles(), TranslationPresetUtils.getPresets());
+        WorkService work = WorkService.create(WorkSettings.createDefault());
+        LauncherTranslation translation = new LauncherTranslation(install.getTranslationFiles(), TranslationPresetUtils.getPresets(), work.getRoot());
         LauncherServices services = new LauncherServices(install, VERSION, showDocument, openFolder, openSession, playChatSound, null, translation,
-                                                         new LauncherNodeRunner(install));
+                                                         new LauncherNodeRunner(install, work.getRoot()), work);
 
         return new LauncherWindow(stage, new LauncherController(services, Platform::runLater));
     }
@@ -305,6 +306,22 @@ final class LauncherWindowTest {
         throw Exceptions.newAssertionError("No link {0}", text);
     }
 
+    private @NotNull WorkService service;
+
+    @BeforeEach
+    void createService() {
+        this.service = WorkService.create(WorkSettings.createDefault());
+    }
+
+    @AfterEach
+    void closeService() {
+        this.service.close();
+    }
+
+    private @NotNull LauncherSession openSession(@NotNull InstallLayout install, @NotNull Account account) {
+        return LauncherSession.open(install, account, VERSION, Platform::runLater, this.service.getRoot());
+    }
+
     @ParameterizedTest
     @ValueSource(doubles = {1.0, 1.5, 2.0})
     void place_window_should_fit_the_default_bounds_into_the_screen_at_a_display_scale(double scale) {
@@ -347,8 +364,7 @@ final class LauncherWindowTest {
         Platform.runLater(() -> {
             try {
                 Stage stage = new Stage();
-                LauncherWindow window = createWindow(stage, install, account -> LauncherSession.open(install, account, VERSION, Platform::runLater),
-                                                     NO_SOUND);
+                LauncherWindow window = createWindow(stage, install, account -> this.openSession(install, account), NO_SOUND);
                 Rectangle2D firstScreen = createScreen(FIRST_SCALE);
                 Rectangle2D changedScreen = createScreen(CHANGED_SCALE);
 
@@ -393,8 +409,7 @@ final class LauncherWindowTest {
 
         LauncherFxScenario.run(() -> {
             Stage stage = new Stage();
-            LauncherWindow window = createWindow(stage, install, account -> LauncherSession.open(install, account, VERSION, Platform::runLater),
-                                                 NO_SOUND);
+            LauncherWindow window = createWindow(stage, install, account -> this.openSession(install, account), NO_SOUND);
 
             window.fitDisplay(FIRST_SCALE, new Rectangle2D(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT));
 
@@ -426,7 +441,7 @@ final class LauncherWindowTest {
             LauncherFxScenario.run(() -> {
                 Stage stage = new Stage();
                 LauncherWindow window = createWindow(stage, install, account -> {
-                    LauncherSession session = LauncherSession.open(install, account, VERSION, Platform::runLater);
+                    LauncherSession session = this.openSession(install, account);
 
                     sessions.add(session);
 
@@ -512,7 +527,7 @@ final class LauncherWindowTest {
             LauncherFxScenario.run(() -> {
                 Stage stage = new Stage();
                 LauncherWindow window = createWindow(stage, install, documents::add, folders::add, account -> {
-                    LauncherSession session = LauncherSession.open(install, account, VERSION, Platform::runLater);
+                    LauncherSession session = this.openSession(install, account);
 
                     sessions.add(session);
 

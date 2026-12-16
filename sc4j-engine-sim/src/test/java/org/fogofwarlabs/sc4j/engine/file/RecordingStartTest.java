@@ -17,7 +17,7 @@ final class RecordingStartTest {
     private static final @NotNull StartDataKey<Integer> LOBBY_SPEED = StartDataKey.of("test:lobby-speed", Integer.class);
 
     private static @NotNull Game createGame() {
-        MapReference map = new MapReference("empty", new byte[0]);
+        MapReference map = new MapReference("empty", 0L, new byte[0]);
         GameSetup setup = new GameSetup.Builder(map).addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
                                                     .addPlayer(new PlayerSlot(1, ControllerKind.HUMAN, 1, 1, null))
                                                     .build();

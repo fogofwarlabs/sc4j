@@ -201,7 +201,7 @@ final class DeclarativeRequirementSystemTest {
 
     private @NotNull Game createGame(@NotNull DeclarativeRequirements requirements) {
         GameDefinition built = this.definition.useSystem(RequirementSystem.KEY, context -> new DeclarativeRequirementSystem(requirements)).build();
-        GameSetup setup = new GameSetup.Builder(new MapReference("empty", new byte[0]))
+        GameSetup setup = new GameSetup.Builder(new MapReference("empty", 0L, new byte[0]))
                 .addPlayer(new PlayerSlot(PLAYER, ControllerKind.HUMAN, 0, 0, null))
                 .build();
 

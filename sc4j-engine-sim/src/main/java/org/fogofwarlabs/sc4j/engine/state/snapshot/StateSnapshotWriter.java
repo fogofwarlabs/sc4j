@@ -13,18 +13,25 @@ import java.lang.invoke.MethodHandles;
 import java.lang.invoke.VarHandle;
 import java.nio.ByteOrder;
 import java.util.Arrays;
+import java.util.Objects;
 
 /**
  * Writes the values of a state snapshot in memory, for the {@link SnapshotContributor}s of one game ({@link StateSnapshot#capture}).
  * <p>
  * Encoding (big-endian): an {@code int} in four bytes, a {@code long} in eight, a {@code short} in two, a {@code boolean} in one byte ({@code 1}
- * or {@code 0}); an array as its length (four bytes) and its values; whether an optional part exists as a {@code boolean} in front of the part
- * ({@link #writePresence}). References are written as plain values: an entity reference in its {@code long} form
- * ({@link org.fogofwarlabs.sc4j.engine.entity.EntityRef#encode()}), an entity as its slot index ({@code 0} for none), a content type as its index
- * in the content of the game ({@link TypeRegistry#NO_INDEX} for none), a player as its slot index ({@link #NO_PLAYER} for none).
+ * or {@code 0}); an array as its length (four bytes) and its values, a byte range ({@link #writeByteRange}) as its values only; whether an
+ * optional part exists as a {@code boolean} in front of the part ({@link #writePresence}). References are written as plain values: an entity
+ * reference in its {@code long} form ({@link org.fogofwarlabs.sc4j.engine.entity.EntityRef#encode()}), an entity as its slot index ({@code 0}
+ * for none), a content type as its index in the content of the game ({@link TypeRegistry#NO_INDEX} for none), a player as its slot index
+ * ({@link #NO_PLAYER} for none).
  * <p>
- * The writer reuses one growable array across captures. A game writes each contributor as one part ({@link #writePart}); a part whose revision
- * did not change is copied from the reference capture ({@link SnapshotContributor#getSnapshotRevision()}).
+ * The writer reuses one growable array across captures. A game writes each contributor as one part ({@link #writePart}). The frame writer of a
+ * {@link StateSnapshotBuffer} writes the frame of the capture, the values outside every part, and records where each part goes in the buffer's
+ * part table ({@link SnapshotPartTable}); the buffer writes each part into a writer of its own and copies a part whose revision did not change
+ * from the reference capture ({@link SnapshotContributor#getSnapshotRevision()}). The frame and the parts in their order hold the values a single
+ * writer would write.
+ * <p>
+ * A writer of a {@link StateSnapshotBuffer} keeps the constant arrays ({@link #writeConstantBytes}) by reference instead of copying their bytes.
  */
 public final class StateSnapshotWriter {
     /**
@@ -37,47 +44,71 @@ public final class StateSnapshotWriter {
      */
     private static final int INITIAL_CAPACITY = 256;
     /**
-     * The first capacity of the part table.
+     * The first capacity of the reserved positions of a part.
      */
-    private static final int INITIAL_PART_CAPACITY = 32;
+    private static final int INITIAL_RESERVED_CAPACITY = 4;
 
     private static final @NotNull VarHandle SHORTS = MethodHandles.byteArrayViewVarHandle(short[].class, ByteOrder.BIG_ENDIAN);
     private static final @NotNull VarHandle INTS = MethodHandles.byteArrayViewVarHandle(int[].class, ByteOrder.BIG_ENDIAN);
     private static final @NotNull VarHandle LONGS = MethodHandles.byteArrayViewVarHandle(long[].class, ByteOrder.BIG_ENDIAN);
 
+    /**
+     * Creates a {@link StateSnapshotWriter} instance with no values that writes the frame of a capture: it records each part at its place in a
+     * part table ({@link #writePart}) instead of writing it; {@link #reset} sets the content of the game it writes.
+     *
+     * @param constants the table that keeps the constant arrays by reference
+     * @param partTable the table the parts are recorded in
+     * @return the created {@link StateSnapshotWriter} instance
+     */
+    static @NotNull StateSnapshotWriter createFrameWriter(@NotNull SnapshotConstants constants, @NotNull SnapshotPartTable partTable) {
+        return new StateSnapshotWriter(constants, partTable);
+    }
+
+    private final @Nullable SnapshotConstants constants;
+    private final @NotNull SnapshotPartPlacement placement;
+
     private byte @NotNull [] values;
     private int length;
 
     private @Nullable TypeResolver types;
-    private @Nullable StateSnapshotWriter reference;
-    private @Nullable SnapshotPartListener listener;
-
-    private @Nullable SnapshotContributor @NotNull [] parts;
-    private long @NotNull [] partRevisions;
-    private int @NotNull [] partOffsets;
-    private int @NotNull [] partLengths;
-    private int partCount;
 
     private int partDepth;
+    private int @NotNull [] reservedPositions;
+    private int reservedCount;
+
+    /**
+     * Creates a {@link StateSnapshotWriter} instance with no values that writes the bytes of the constant arrays and every part in place;
+     * {@link #reset} sets the content of the game it writes.
+     */
+    StateSnapshotWriter() {
+        this(null, StateSnapshotWriter::writePartInPlace);
+    }
+
+    /**
+     * Creates a {@link StateSnapshotWriter} instance with no values that writes every part in place; {@link #reset} sets the content of the game
+     * it writes.
+     *
+     * @param constants the table that keeps the constant arrays by reference, or {@code null} to write their bytes
+     */
+    StateSnapshotWriter(@Nullable SnapshotConstants constants) {
+        this(constants, StateSnapshotWriter::writePartInPlace);
+    }
 
     /**
      * Creates a {@link StateSnapshotWriter} instance with no values; {@link #reset} sets the content of the game it writes.
      */
-    StateSnapshotWriter() {
+    private StateSnapshotWriter(@Nullable SnapshotConstants constants, @NotNull SnapshotPartPlacement placement) {
+        this.constants = constants;
+        this.placement = placement;
+
         this.values = new byte[INITIAL_CAPACITY];
         this.length = 0;
 
-        this.types     = null;
-        this.reference = null;
-        this.listener  = null;
+        this.types = null;
 
-        this.parts         = new SnapshotContributor[INITIAL_PART_CAPACITY];
-        this.partRevisions = new long[INITIAL_PART_CAPACITY];
-        this.partOffsets   = new int[INITIAL_PART_CAPACITY];
-        this.partLengths   = new int[INITIAL_PART_CAPACITY];
-        this.partCount     = 0;
-
-        this.partDepth = 0;
+        this.partDepth         = 0;
+        this.reservedPositions = new int[INITIAL_RESERVED_CAPACITY];
+        this.reservedCount     = 0;
     }
 
     /**
@@ -92,6 +123,13 @@ public final class StateSnapshotWriter {
      */
     int getLength() {
         return this.length;
+    }
+
+    /**
+     * @return the table that keeps the constant arrays by reference, or {@code null} if the writer writes their bytes
+     */
+    @Nullable SnapshotConstants getConstants() {
+        return this.constants;
     }
 
     /**
@@ -125,6 +163,49 @@ public final class StateSnapshotWriter {
         int offset = this.reserve(Byte.BYTES);
 
         this.values[offset] = (byte) (value ? 1 : 0);
+    }
+
+    /**
+     * Writes an {@code int} value whose value is set later ({@link #setReservedInt}), such as the count of values written after it. The value
+     * is set within the part that reserved it, or outside every part until the next part starts.
+     *
+     * @return the position of the value, for {@link #setReservedInt}
+     */
+    public int reserveInt() {
+        int offset = this.reserve(Integer.BYTES);
+
+        INTS.set(this.values, offset, 0);
+
+        if (this.reservedCount == this.reservedPositions.length) {
+            this.reservedPositions = Arrays.copyOf(this.reservedPositions, this.reservedCount * 2);
+        }
+
+        this.reservedPositions[this.reservedCount] = offset;
+        this.reservedCount++;
+
+        return offset;
+    }
+
+    /**
+     * Sets an {@code int} value written by {@link #reserveInt} within the same part ({@link #writePart}), or outside every part before the next
+     * part starts.
+     *
+     * @param position the position {@link #reserveInt} returned
+     * @param value    the value
+     * @throws IllegalArgumentException if the position is no position {@link #reserveInt} returned within the same part
+     */
+    public void setReservedInt(int position, int value) {
+        int index = this.reservedCount - 1;
+
+        while (index >= 0 && this.reservedPositions[index] != position) {
+            index--;
+        }
+
+        if (index < 0) {
+            throw Exceptions.newIllegalArgumentException("The snapshot writer reserved no value at {0} in the current part.", position);
+        }
+
+        INTS.set(this.values, position, value);
     }
 
     /**
@@ -205,6 +286,45 @@ public final class StateSnapshotWriter {
     }
 
     /**
+     * Writes a range of a {@code byte} array without its length, for values whose length the reader knows
+     * ({@link StateSnapshotReader#readByteRange}).
+     *
+     * @param values the array that holds the values
+     * @param offset the index of the first value
+     * @param length the number of values
+     * @throws IndexOutOfBoundsException if the range is not inside the array
+     */
+    public void writeByteRange(byte @NotNull [] values, int offset, int length) {
+        Objects.checkFromIndexSize(offset, length, values.length);
+
+        int target = this.reserve(length);
+
+        System.arraycopy(values, offset, this.values, target, length);
+    }
+
+    /**
+     * Writes a {@code byte} array that does not change while a snapshot holds it, read back by {@link StateSnapshotReader#readConstantBytes}.
+     * A writer of a {@link StateSnapshotBuffer} keeps the array by reference and writes its length and its index in the capture; any other
+     * writer writes it as {@link #writeBytes} does, as does the snapshot a buffer creates ({@link StateSnapshotBuffer#toSnapshot()}).
+     *
+     * @param values the values, which no one changes afterwards
+     */
+    public void writeConstantBytes(byte @NotNull [] values) {
+        SnapshotConstants table = this.constants;
+
+        if (table == null) {
+            this.writeBytes(values);
+
+            return;
+        }
+
+        int offset = this.reserve(SnapshotConstants.ENTRY_SIZE);
+
+        INTS.set(this.values, offset, values.length);
+        INTS.set(this.values, offset + Integer.BYTES, table.add(values, offset));
+    }
+
+    /**
      * Writes whether an optional part of the state exists as a {@code boolean} value in front of the part's values
      * ({@link StateSnapshotReader#readPresence}).
      *
@@ -246,9 +366,11 @@ public final class StateSnapshotWriter {
     }
 
     /**
-     * Writes a contributor of the game as one part of the capture, with the values of its {@link SnapshotContributor#writeSnapshot}, and notifies
-     * the listener. A part with a tracked revision that the reference capture holds at the same index with the same revision is copied from it.
-     * A part written from inside another part is written inline.
+     * Writes a contributor of the game as one part of the capture, with the values of its {@link SnapshotContributor#writeSnapshot}, read back
+     * by {@link StateSnapshotReader#readPart}. The frame writer of a {@link StateSnapshotBuffer} records the part and its revision at this place
+     * instead, and the buffer writes the part's values on its own ({@link StateSnapshotBuffer#capture}) once the game wrote every value outside
+     * its parts, so a part's {@link SnapshotContributor#writeSnapshot} changes no value written outside the parts. A part written from inside
+     * another part is written in place.
      *
      * @param part the contributor
      */
@@ -259,32 +381,25 @@ public final class StateSnapshotWriter {
             return;
         }
 
-        int index = this.partCount;
-        long revision = part.getSnapshotRevision();
-        int offset = this.length;
-        SnapshotPartListener partListener = this.listener;
+        this.reservedCount = 0;
 
-        if (partListener != null) {
-            partListener.onPartStarted(index, part);
+        this.placement.placePart(this, part);
+    }
+
+    /**
+     * Writes a part outside every other part in place: the values of its {@link SnapshotContributor#writeSnapshot}, in which a part written
+     * from inside the part is written in place too.
+     */
+    private void writePartInPlace(@NotNull SnapshotContributor part) {
+        this.partDepth++;
+
+        try {
+            part.writeSnapshot(this);
+        } finally {
+            this.partDepth--;
         }
 
-        boolean copied = this.copyPart(index, part, revision);
-
-        if (!copied) {
-            this.partDepth++;
-
-            try {
-                part.writeSnapshot(this);
-            } finally {
-                this.partDepth--;
-            }
-        }
-
-        this.addPart(part, revision, offset);
-
-        if (partListener != null) {
-            partListener.onPartWritten(index, part, this.length - offset, copied);
-        }
+        this.reservedCount = 0;
     }
 
     /**
@@ -295,78 +410,72 @@ public final class StateSnapshotWriter {
     }
 
     /**
-     * Discards the values written so far and keeps the array, without reference capture and listener.
+     * Discards the values, the constant arrays and the reserved positions written so far and keeps the allocated value and reserved position
+     * arrays, for the values of a whole capture or of its frame; the buffer of a frame writer clears its part table itself.
      *
      * @param types the content of the game the next values are written from
      */
     void reset(@NotNull TypeResolver types) {
-        this.reset(types, null, null);
-    }
+        this.clear(types);
 
-    /**
-     * Discards the values and the part table written so far and keeps the arrays.
-     *
-     * @param types     the content of the game the next values are written from
-     * @param reference the writer of an earlier capture of the same game whose unchanged parts are copied, or {@code null} for none
-     * @param listener  the listener of the parts, or {@code null} for none
-     */
-    void reset(@NotNull TypeResolver types, @Nullable StateSnapshotWriter reference, @Nullable SnapshotPartListener listener) {
-        this.length = 0;
-
-        this.types     = types;
-        this.reference = reference != this ? reference : null;
-        this.listener  = listener;
-
-        Arrays.fill(this.parts, 0, this.partCount, null);
-
-        this.partCount = 0;
         this.partDepth = 0;
     }
 
     /**
-     * Copies a part from the reference capture if it holds the part at the same place with the same tracked revision.
+     * Discards the values, the constant arrays and the reserved positions written so far and keeps the allocated value and reserved position
+     * arrays, for the values of one part ({@link StateSnapshotBuffer#capture}): a part the next values write is written in place.
      *
-     * @return {@code true} if the part was copied, {@code false} if it is to be written
+     * @param types the content of the game the next values are written from
      */
-    private boolean copyPart(int index, @NotNull SnapshotContributor part, long revision) {
-        StateSnapshotWriter source = this.reference;
+    void resetPart(@NotNull TypeResolver types) {
+        this.clear(types);
 
-        if (revision == SnapshotContributor.UNTRACKED_REVISION || source == null || index >= source.partCount) {
-            return false;
-        }
-
-        if (source.parts[index] != part || source.partRevisions[index] != revision) {
-            return false;
-        }
-
-        int partLength = source.partLengths[index];
-        int offset = this.reserve(partLength);
-
-        System.arraycopy(source.values, source.partOffsets[index], this.values, offset, partLength);
-
-        return true;
+        this.partDepth = 1;
     }
 
     /**
-     * Adds a written part to the part table.
+     * Writes the values of one part that another writer holds, with its constant arrays when the writers keep them by reference, into this
+     * writer just reset for a part ({@link #resetPart}).
+     *
+     * @param source the writer of the part in an earlier capture
+     * @throws IllegalArgumentException if only one of the writers keeps the constant arrays by reference
+     * @throws IllegalStateException    if this writer holds values
      */
-    private void addPart(@NotNull SnapshotContributor part, long revision, int offset) {
-        int index = this.partCount;
+    void copyPart(@NotNull StateSnapshotWriter source) {
+        SnapshotConstants table = this.constants;
+        SnapshotConstants sourceTable = source.constants;
 
-        if (index == this.parts.length) {
-            int capacity = index * 2;
-
-            this.parts         = Arrays.copyOf(this.parts, capacity);
-            this.partRevisions = Arrays.copyOf(this.partRevisions, capacity);
-            this.partOffsets   = Arrays.copyOf(this.partOffsets, capacity);
-            this.partLengths   = Arrays.copyOf(this.partLengths, capacity);
+        if ((table == null) != (sourceTable == null)) {
+            throw Exceptions.newIllegalArgumentException("Only one of the snapshot writers keeps the constant arrays by reference.");
         }
 
-        this.parts[index]         = part;
-        this.partRevisions[index] = revision;
-        this.partOffsets[index]   = offset;
-        this.partLengths[index]   = this.length - offset;
-        this.partCount++;
+        if (this.length != 0) {
+            throw Exceptions.newIllegalStateException("The snapshot writer holds {0} bytes before the copy of a part.", this.length);
+        }
+
+        int offset = this.reserve(source.length);
+
+        System.arraycopy(source.values, 0, this.values, offset, source.length);
+
+        if (table != null && sourceTable != null) {
+            table.copy(sourceTable);
+        }
+    }
+
+    /**
+     * Discards the values, the constant arrays and the reserved positions written so far and keeps the allocated value and reserved position
+     * arrays.
+     */
+    private void clear(@NotNull TypeResolver types) {
+        this.length = 0;
+
+        this.types = types;
+
+        if (this.constants != null) {
+            this.constants.clear();
+        }
+
+        this.reservedCount = 0;
     }
 
     /**

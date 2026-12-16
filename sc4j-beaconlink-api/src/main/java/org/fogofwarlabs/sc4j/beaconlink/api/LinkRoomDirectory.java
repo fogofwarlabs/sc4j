@@ -88,14 +88,14 @@ public final class LinkRoomDirectory implements RoomDirectory<LinkParticipant> {
     }
 
     /**
-     * Joins a room: opens the channel to its host with the join request ({@link BeaconLinkSession#joinRoom(FoundRoom, String)}) and adds the
-     * host to the overlay.
+     * Joins a room: opens the channel to its host with the join request ({@link BeaconLinkSession#joinRoom(FoundRoom, String)}), which replaces
+     * a channel the session already has to the host, and adds the host to the overlay. A channel the overlay cannot take is closed.
      *
      * @param room     the room
      * @param password the password of a private room, ignored for a public room
      * @return the join over the channel to the host: its refusal, state and failure are the channel's
      * @throws IllegalArgumentException if the room is the session's own
-     * @throws IllegalStateException    if the session has a channel to the host already, holds the most channels it allows, or the directory is closed
+     * @throws IllegalStateException    if the session holds the most channels it allows, or the overlay or the directory is closed
      */
     @Override
     public @NotNull LinkRoomJoin join(@NotNull FoundRoom<LinkParticipant> room, @NotNull String password) {
@@ -103,7 +103,13 @@ public final class LinkRoomDirectory implements RoomDirectory<LinkParticipant> {
 
         ParticipantChannel channel = this.network.getSession().joinRoom(room, password);
 
-        this.network.getReachability().connect(channel.getPeer());
+        try {
+            this.network.getReachability().connect(channel.getPeer());
+        } catch (IllegalStateException exception) {
+            channel.close();
+
+            throw exception;
+        }
 
         return new LinkRoomJoin(channel, room.isPrivate() ? password : "");
     }

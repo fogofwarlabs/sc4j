@@ -371,8 +371,9 @@ final class StandardPathfindingSystemTest {
                                                                                  .set(UnitProperties.COLLISION, CollisionShape.box(TOWER_EXTENT))
                                                                                  .build());
 
-        GameSetup setup = new GameSetup.Builder(new MapReference("empty", new byte[0])).addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
-                                                                                       .build();
+        GameSetup setup = new GameSetup.Builder(new MapReference("empty", 0L, new byte[0]))
+                .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
+                .build();
 
         return Game.create(builder.build(), setup);
     }

@@ -43,6 +43,7 @@ import org.fogofwarlabs.sc4j.engine.spatial.ScanningSpatialIndex;
 import org.fogofwarlabs.sc4j.engine.spatial.SpatialIndex;
 import org.fogofwarlabs.sc4j.engine.spatial.TableUnitBounds;
 import org.fogofwarlabs.sc4j.engine.spatial.UnitBoundsFactory;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.engine.terrain.TerrainLayerKey;
 import org.fogofwarlabs.sc4j.engine.terrain.TerrainStorage;
 import org.fogofwarlabs.sc4j.engine.visibility.OmniscientVisibility;
@@ -83,7 +84,7 @@ public final class GameDefinition {
         private final @NotNull List<@NotNull SlotPolicy> slotPolicies;
         private final @NotNull List<@Nullable PoolLayout<?>> layouts;
         private final @NotNull List<@NotNull List<@NotNull ColumnKey<?>>> columns;
-        private final @NotNull List<@NotNull PoolScope> poolScopes;
+        private final @NotNull List<@NotNull StateScope> poolScopes;
         private final @NotNull List<@NotNull Boolean> scratchSlots;
 
         private @Nullable MapSource maps;
@@ -263,7 +264,7 @@ public final class GameDefinition {
 
         /**
          * Registers an entity kind: every game creates a pool of it with the kind's own factory, {@link StandardSlotPolicy#REUSE_RECENT}, the
-         * kind's pool capacity, no column, the {@link PoolScope#SHARED} scope and no scratch slot until those are set.
+         * kind's pool capacity, no column, the {@link StateScope#SHARED} scope and no scratch slot until those are set.
          *
          * @param kind the entity kind
          * @return this instance for chaining
@@ -284,7 +285,7 @@ public final class GameDefinition {
             this.slotPolicies.add(StandardSlotPolicy.REUSE_RECENT);
             this.layouts.add(null);
             this.columns.add(new ArrayList<>());
-            this.poolScopes.add(PoolScope.SHARED);
+            this.poolScopes.add(StateScope.SHARED);
             this.scratchSlots.add(false);
 
             return this;
@@ -342,12 +343,12 @@ public final class GameDefinition {
         }
 
         /**
-         * Sets the scope of the pool of an entity kind ({@link PoolScope}): which state hashes and which part of the state snapshot hold it
+         * Sets the scope of the pool of an entity kind ({@link StateScope}): which state hashes and which part of the state snapshot hold it
          * ({@link GameDefinition#getPoolScope}).
          * <p>
-         * A {@link PoolScope#MACHINE} pool is left out of the shared state hash ({@link Game#computeSharedStateHash()}) and kept in the full state
-         * hash and the snapshot. A {@link PoolScope#LOCAL} pool is left out of both state hashes and the snapshot; a restore leaves it as it is.
-         * A shared column must not refer to a pool of a narrower scope; {@link Game#create} rejects such a definition. A local column may
+         * A {@link StateScope#MACHINE} pool is left out of the shared state hash ({@link Game#computeSharedStateHash()}) and kept in the full
+         * state hash and the snapshot. A {@link StateScope#LOCAL} pool is left out of both state hashes and the snapshot; a restore leaves it as
+         * it is. A column must not refer to a pool of a later scope than its own; {@link Game#create} rejects such a definition
          * ({@link ColumnKey#withScope}).
          * <p>
          * After a restore, a local reference to a shared entity may name another entity in the same slot. The system that owns the local
@@ -359,7 +360,7 @@ public final class GameDefinition {
          * @throws IllegalArgumentException if the kind is not registered
          * @throws IllegalStateException    if the builder is closed
          */
-        public @NotNull Builder setPoolScope(@NotNull EntityKind<?> kind, @NotNull PoolScope scope) {
+        public @NotNull Builder setPoolScope(@NotNull EntityKind<?> kind, @NotNull StateScope scope) {
             this.requireOpen();
             this.poolScopes.set(this.requireKindIndex(kind), scope);
 
@@ -367,28 +368,34 @@ public final class GameDefinition {
         }
 
         /**
-         * Sets the scope of the state hash part of a registered system ({@link SystemScope},
-         * {@link org.fogofwarlabs.sc4j.engine.state.StateHashContributor}). A {@link SystemScope#MACHINE} part is left out of the shared state
-         * hash ({@link Game#computeSharedStateHash()}) and kept in the full state hash ({@link Game#computeStateHash()}) and the state snapshot.
-         * The scope stays when the system's factory is replaced. {@link Game#create} rejects a machine scope of a system that contributes no
-         * state hash part.
+         * Sets the scope of the state hash part of a registered system ({@link StateScope},
+         * {@link org.fogofwarlabs.sc4j.engine.state.StateHashContributor}). A {@link StateScope#MACHINE} part is left out of the shared state
+         * hash ({@link Game#computeSharedStateHash()}): the game asks the system for the full pass only. It is kept in the full state hash
+         * ({@link Game#computeStateHash()}) and the state snapshot. A shared system that holds part of its state as machine state keeps the
+         * shared scope and leaves that part out of its shared pass
+         * ({@link org.fogofwarlabs.sc4j.engine.state.StateHashContributor#hasMachineState()}). The scope stays when the system's factory is
+         * replaced. {@link Game#create} rejects a machine scope of a system that contributes no state hash part.
          *
          * @param key   the key of the registered system
-         * @param scope the scope of the system's state hash part
+         * @param scope the scope of the system's state hash part, {@link StateScope#SHARED} or {@link StateScope#MACHINE}
          * @return this instance for chaining
-         * @throws IllegalArgumentException if the system is not registered
+         * @throws IllegalArgumentException if the system is not registered or the scope is {@link StateScope#LOCAL}
          * @throws IllegalStateException    if the builder is closed
          */
-        public @NotNull Builder setSystemScope(@NotNull SystemKey<?> key, @NotNull SystemScope scope) {
+        public @NotNull Builder setSystemScope(@NotNull SystemKey<?> key, @NotNull StateScope scope) {
             this.requireOpen();
 
             if (!this.systems.contains(key)) {
                 throw Exceptions.newIllegalArgumentException("The system {0} is not registered.", key);
             }
 
+            if (scope == StateScope.LOCAL) {
+                throw Exceptions.newIllegalArgumentException("The state hash part of the system {0} cannot be local.", key);
+            }
+
             this.machineSystems.remove(key);
 
-            if (scope == SystemScope.MACHINE) {
+            if (scope == StateScope.MACHINE) {
                 this.machineSystems.add(key);
             }
 
@@ -685,7 +692,7 @@ public final class GameDefinition {
     private final @NotNull List<@NotNull SlotPolicy> slotPolicies;
     private final @NotNull List<@Nullable PoolLayout<?>> layouts;
     private final @NotNull List<@NotNull List<@NotNull ColumnKey<?>>> columns;
-    private final @NotNull List<@NotNull PoolScope> poolScopes;
+    private final @NotNull List<@NotNull StateScope> poolScopes;
     private final @NotNull List<@NotNull Boolean> scratchSlots;
 
     private final @Nullable MapSource maps;
@@ -709,7 +716,7 @@ public final class GameDefinition {
                            @NotNull List<@NotNull EntityKind<?>> kinds, @NotNull List<@NotNull EntityFactory<?>> factories,
                            @NotNull List<@NotNull SlotPolicy> slotPolicies, @NotNull List<@Nullable PoolLayout<?>> layouts,
                            @NotNull List<@NotNull List<@NotNull ColumnKey<?>>> columns,
-                           @NotNull List<@NotNull PoolScope> poolScopes, @NotNull List<@NotNull Boolean> scratchSlots,
+                           @NotNull List<@NotNull StateScope> poolScopes, @NotNull List<@NotNull Boolean> scratchSlots,
                            @Nullable MapSource maps, @NotNull MapPopulator mapPopulator, @NotNull UnitBoundsFactory unitBounds, boolean countingUnits,
                            @NotNull List<@NotNull TerrainLayerKey> terrainLayers,
                            @NotNull Map<@NotNull TerrainLayerKey, TerrainStorage.@NotNull Factory> terrainStorages,
@@ -849,10 +856,10 @@ public final class GameDefinition {
      * Returns the scope of the pool of an entity kind ({@link Builder#setPoolScope}).
      *
      * @param kind the registered entity kind
-     * @return the scope of the pool, {@link PoolScope#SHARED} unless another is set
+     * @return the scope of the pool, {@link StateScope#SHARED} unless another is set
      * @throws IllegalArgumentException if the kind is not registered
      */
-    public @NotNull PoolScope getPoolScope(@NotNull EntityKind<?> kind) {
+    public @NotNull StateScope getPoolScope(@NotNull EntityKind<?> kind) {
         return this.poolScopes.get(this.requireKindIndex(kind));
     }
 
@@ -860,15 +867,15 @@ public final class GameDefinition {
      * Returns the scope of the state hash part of a registered system ({@link Builder#setSystemScope}).
      *
      * @param key the key of the registered system
-     * @return the scope of the system's state hash part, {@link SystemScope#SHARED} unless another is set
+     * @return the scope of the system's state hash part, {@link StateScope#SHARED} unless another is set
      * @throws IllegalArgumentException if the system is not registered
      */
-    public @NotNull SystemScope getSystemScope(@NotNull SystemKey<?> key) {
+    public @NotNull StateScope getSystemScope(@NotNull SystemKey<?> key) {
         if (!this.systems.contains(key)) {
             throw Exceptions.newIllegalArgumentException("The system {0} is not registered.", key);
         }
 
-        return this.machineSystems.contains(key) ? SystemScope.MACHINE : SystemScope.SHARED;
+        return this.machineSystems.contains(key) ? StateScope.MACHINE : StateScope.SHARED;
     }
 
     /**

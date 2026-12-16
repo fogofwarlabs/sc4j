@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.engine.client.render.*;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.lwjgl.opengl.GL;
+import org.lwjgl.opengl.GLCapabilities;
 
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
@@ -16,7 +17,9 @@ import java.util.Set;
 import java.util.function.IntSupplier;
 import java.util.function.Supplier;
 
+import static org.lwjgl.opengl.ATIMeminfo.GL_TEXTURE_FREE_MEMORY_ATI;
 import static org.lwjgl.opengl.GL33C.*;
+import static org.lwjgl.opengl.NVXGPUMemoryInfo.GL_GPU_MEMORY_INFO_DEDICATED_VIDMEM_NVX;
 
 /**
  * Creates and draws the GPU resources of one OpenGL core profile context of version 3.3 or later: the {@link GraphicsDevice} of the LWJGL
@@ -46,6 +49,15 @@ public final class GlGraphicsDevice implements GraphicsDevice {
     private static final int GLSL_MAJOR_FACTOR = 100;
     private static final int GLSL_MINOR_FACTOR = 10;
 
+    /**
+     * The bytes of the unit the memory queries of {@code GL_NVX_gpu_memory_info} and {@code GL_ATI_meminfo} report in: kibibytes.
+     */
+    private static final long MEMORY_UNIT_BYTES = 1024;
+    /**
+     * The values of the {@code GL_ATI_meminfo} query: the free memory, its largest block, the free auxiliary memory and its largest block.
+     */
+    private static final int ATI_MEMORY_VALUES = 4;
+
     private static @NotNull Set<@NotNull ShaderLanguage> findShaderLanguages(int majorVersion, int minorVersion) {
         int contextVersion = majorVersion * GLSL_MAJOR_FACTOR + minorVersion * GLSL_MINOR_FACTOR;
         Set<ShaderLanguage> languages = new LinkedHashSet<>();
@@ -57,6 +69,30 @@ public final class GlGraphicsDevice implements GraphicsDevice {
         }
 
         return languages;
+    }
+
+    /**
+     * Reads the video memory the driver reports for the current context's device: the dedicated memory of {@code GL_NVX_gpu_memory_info}, else
+     * the free texture memory of {@code GL_ATI_meminfo}.
+     *
+     * @return the video memory in bytes, {@code 0} if neither extension reports it
+     */
+    private static long readVideoMemory() {
+        GLCapabilities extensions = GL.getCapabilities();
+
+        if (extensions.GL_NVX_gpu_memory_info) {
+            return glGetInteger(GL_GPU_MEMORY_INFO_DEDICATED_VIDMEM_NVX) * MEMORY_UNIT_BYTES;
+        }
+
+        if (extensions.GL_ATI_meminfo) {
+            int[] memory = new int[ATI_MEMORY_VALUES];
+
+            glGetIntegerv(GL_TEXTURE_FREE_MEMORY_ATI, memory);
+
+            return memory[0] * MEMORY_UNIT_BYTES;
+        }
+
+        return 0;
     }
 
 
@@ -125,6 +161,7 @@ public final class GlGraphicsDevice implements GraphicsDevice {
             current           = new GraphicsCapabilities(glGetString(GL_RENDERER) + " / OpenGL " + glGetString(GL_VERSION),
                                                          glGetInteger(GL_MAX_TEXTURE_SIZE), viewport[0], viewport[1],
                                                          Math.min(MAXIMUM_COLOR_TARGETS, glGetInteger(GL_MAX_DRAW_BUFFERS)),
+                                                         readVideoMemory(),
                                                          formats, languages);
             this.capabilities = current;
         }

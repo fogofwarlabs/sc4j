@@ -10,10 +10,11 @@ import java.io.IOException;
 /**
  * Connects the machines of a game over Beacon.Link: the engine's {@link GameNetwork} on the {@link LinkOverlay} of a
  * {@link BeaconLinkSession}. A machine's network address is its session's {@link LinkParticipant}; the ports are the overlay's, shared by the
- * participants' channels; a peer is reachable while its channel is open and unreachable while it is lost ({@link LinkOverlay#isLost}), and
- * connecting, keeping, releasing and disconnecting a peer adds, keeps, releases and removes its participant in the overlay. The network's
- * poll polls the session. The network reads the session's overlay ({@link BeaconLinkSession#getOverlay}) only when it opens a port or reaches
- * a peer, so a session that carries no datagrams, for example one that only lists rooms, backs a network and its room directory too.
+ * participants' channels; a peer is reachable while its channel is open and unreachable while it is lost ({@link LinkOverlay#isLost}), its
+ * round trip time is the one last measured on its open channel ({@link ParticipantChannel#getDelayMillis()}), and connecting, keeping,
+ * releasing and disconnecting a peer adds, keeps, releases and removes its participant in the overlay. The network's poll polls the session.
+ * The network reads the session's overlay ({@link BeaconLinkSession#getOverlay}) only when it opens a port or reaches a peer, so a session
+ * that carries no datagrams, for example one that only lists rooms, backs a network and its room directory too.
  * <p>
  * The network owns the session: closing the network closes the session. It is used by the session's thread.
  */
@@ -98,6 +99,27 @@ public final class LinkNetwork implements GameNetwork<LinkParticipant> {
             ParticipantChannel channel = LinkNetwork.this.session.getOverlay().getChannel(peer);
 
             return channel != null && channel.isRelayed();
+        }
+
+        /**
+         * Returns the round trip time last measured on the connection to a peer: the delay last measured on the peer's open channel
+         * ({@link ParticipantChannel#getDelayMillis()}).
+         *
+         * @param peer the peer's address
+         * @return the round trip time in milliseconds, or {@link PeerReachability#UNKNOWN_ROUND_TRIP} while the peer is lost or has no measured open channel
+         */
+        @Override
+        public long getRoundTripMillis(@NotNull LinkParticipant peer) {
+            LinkOverlay overlay = LinkNetwork.this.session.getOverlay();
+            ParticipantChannel channel = overlay.getChannel(peer);
+
+            if (channel == null || channel.getState() != ChannelState.OPEN || overlay.isLost(peer)) {
+                return UNKNOWN_ROUND_TRIP;
+            }
+
+            long delay = channel.getDelayMillis();
+
+            return delay == ParticipantChannel.UNKNOWN_DELAY ? UNKNOWN_ROUND_TRIP : delay;
         }
 
 

@@ -56,6 +56,11 @@ public final class TargetFilter {
         }
 
         @Override
+        public boolean canCaptureConcurrently() {
+            return true;
+        }
+
+        @Override
         public void writeValue(@NotNull StateSnapshotWriter writer, @NotNull TargetFilter value) {
             writeTypes(writer, value.layers);
             writeTypes(writer, value.requiredTags);

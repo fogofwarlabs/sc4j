@@ -14,6 +14,7 @@ import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.simulation.*;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
@@ -62,7 +63,7 @@ final class ReplayPlayerModesTest {
         }
 
         @Override
-        public void contributeStateHash(@NotNull StateHash hash) {
+        public void contributeStateHash(@NotNull StateHash hash, @NotNull StateScope scope) {
             hash.mix(this.commands);
             hash.mix(this.heldCommands);
             hash.mix(this.runningPhases);
@@ -281,7 +282,7 @@ final class ReplayPlayerModesTest {
                 .addTickPhase(new CountingPhase(PhaseSchedule.RUNNING_AND_PAUSED))
                 .addTickPhase(new CountingPhase(PhaseSchedule.RUNNING_AND_SETUP))
                 .build();
-        GameSetup setup = new GameSetup.Builder(new MapReference("empty", new byte[0]))
+        GameSetup setup = new GameSetup.Builder(new MapReference("empty", 0L, new byte[0]))
                 .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
                 .build();
 

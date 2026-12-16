@@ -3,7 +3,6 @@ package org.fogofwarlabs.sc4j.engine.rollback;
 import org.fogofwarlabs.sc4j.engine.game.TickRate;
 import org.fogofwarlabs.sc4j.engine.session.PeerTiming;
 import org.fogofwarlabs.sc4j.engine.session.SessionRules;
-import org.fogofwarlabs.sc4j.engine.timeline.TimelineCosts;
 import org.jetbrains.annotations.NotNull;
 
 /**
@@ -12,7 +11,7 @@ import org.jetbrains.annotations.NotNull;
  */
 public final class DelayContext {
     private final @NotNull SessionRules rules;
-    private final @NotNull TimelineCosts costs;
+    private final @NotNull RollbackCostModel costModel;
 
     private int tick;
     private @NotNull TickRate tickRate;
@@ -25,14 +24,14 @@ public final class DelayContext {
     /**
      * Creates a {@link DelayContext} instance before the first tick, without a measured round trip time.
      *
-     * @param rules    the session's rules
-     * @param costs    the measured costs of the session's timeline
-     * @param tickRate the game's tick duration before its first tick
-     * @param current  the initial choice
+     * @param rules     the session's rules
+     * @param costModel the costs of rollback mode from the measured costs of the session's timeline
+     * @param tickRate  the game's tick duration before its first tick
+     * @param current   the initial choice
      */
-    DelayContext(@NotNull SessionRules rules, @NotNull TimelineCosts costs, @NotNull TickRate tickRate, @NotNull DelayChoice current) {
-        this.rules = rules;
-        this.costs = costs;
+    DelayContext(@NotNull SessionRules rules, @NotNull RollbackCostModel costModel, @NotNull TickRate tickRate, @NotNull DelayChoice current) {
+        this.rules     = rules;
+        this.costModel = costModel;
 
         this.tick            = 0;
         this.tickRate        = tickRate;
@@ -51,10 +50,10 @@ public final class DelayContext {
     }
 
     /**
-     * @return the measured costs of the session's timeline on this machine
+     * @return the costs of rollback mode from the measured costs of the session's timeline on this machine, with the session's frame limit
      */
-    public @NotNull TimelineCosts getCosts() {
-        return this.costs;
+    public @NotNull RollbackCostModel getCostModel() {
+        return this.costModel;
     }
 
     /**

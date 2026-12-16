@@ -62,7 +62,7 @@ final class LauncherUpdaterTest {
         String otherPackage = PACKAGE + "-" + PackagePlatform.WINDOWS_X64.getId() + ".zip";
 
         try (ReleaseServerScenario server = ReleaseServerScenario.start()) {
-            ReleaseClient client = new ReleaseClient(server.getApi());
+            ReleaseClient client = server.createClient();
             LauncherUpdater updater = new LauncherUpdater(InstallLayout.of(directory), client, UserPackageScenario.PLATFORM);
             LauncherUpdater unsupported = new LauncherUpdater(InstallLayout.of(directory), client, null);
             ReleaseException missing;
@@ -103,7 +103,7 @@ final class LauncherUpdaterTest {
         zip = UserPackageScenario.createZip(PACKAGE, files);
 
         try (ReleaseServerScenario server = ReleaseServerScenario.start()) {
-            LauncherUpdater updater = new LauncherUpdater(install, new ReleaseClient(server.getApi()), UserPackageScenario.PLATFORM);
+            LauncherUpdater updater = new LauncherUpdater(install, server.createClient(), UserPackageScenario.PLATFORM);
             LauncherRelease release;
             Path packageFile;
             Path packageRoot;
@@ -159,7 +159,7 @@ final class LauncherUpdaterTest {
     void take_failure_and_clean_up_should_empty_the_update_folder_but_the_log(@TempDir @NotNull Path directory) throws IOException {
         InstallLayout install = InstallLayout.of(directory);
         UpdateFolder folder = UpdateFolder.of(install);
-        LauncherUpdater updater = new LauncherUpdater(install, new ReleaseClient(ReleaseClient.GITHUB_API));
+        LauncherUpdater updater = new LauncherUpdater(install, new ReleaseClient(ReleaseClient.GITHUB_API, Runnable::run));
 
         UserPackageScenario.writeFiles(folder.getRoot(), Map.of("package/SC4J-1.2.0/NOTICE", NEW, "mods/my-mod.jar.part", NEW,
                                                                 "updater.log", NEW, "failure.txt", "The update failed."));
@@ -190,7 +190,7 @@ final class LauncherUpdaterTest {
     }
 
     private static @NotNull LauncherUpdater createUpdater(@NotNull Path directory, @NotNull ReleaseServerScenario server) {
-        return new LauncherUpdater(InstallLayout.of(directory), new ReleaseClient(server.getApi()), UserPackageScenario.PLATFORM);
+        return new LauncherUpdater(InstallLayout.of(directory), server.createClient(), UserPackageScenario.PLATFORM);
     }
 
     private static @NotNull LauncherRelease requireUpdate(@NotNull LauncherUpdater updater) throws ReleaseException {

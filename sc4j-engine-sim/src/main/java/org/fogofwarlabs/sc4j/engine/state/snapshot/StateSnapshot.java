@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.engine.state.snapshot;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
@@ -89,8 +90,17 @@ public final class StateSnapshot {
      * @throws IOException if the values do not fit the game
      */
     static void readValues(@NotNull SnapshotSubject game, byte @NotNull [] values, int offset, int length) throws IOException {
-        StateSnapshotReader reader = createReader(game, values, offset, length);
+        readValues(game, createReader(game, values, offset, length, null));
+    }
 
+    /**
+     * Reads the shared values of a reader created for a game ({@link #createReader}) into the game, without checking the restored state hash.
+     *
+     * @param game   the game
+     * @param reader the reader of the values
+     * @throws IOException if the values do not fit the game
+     */
+    static void readValues(@NotNull SnapshotSubject game, @NotNull StateSnapshotReader reader) throws IOException {
         game.readSnapshot(reader);
 
         if (!reader.isFinished()) {
@@ -108,7 +118,21 @@ public final class StateSnapshot {
      * @throws IOException if the local section does not fit the game
      */
     static void readLocalValues(@NotNull SnapshotSubject game, byte @NotNull [] values, int offset, int length) throws IOException {
-        StateSnapshotReader reader = createReader(game, values, offset, length);
+        readLocalValues(game, values, offset, length, null);
+    }
+
+    /**
+     * Reads the local section of a snapshot into a game, with the table of the constant arrays its values name.
+     *
+     * @param game      the game
+     * @param values    the array that holds the values of the local section
+     * @param offset    the index of the first byte of the local section
+     * @param length    the number of bytes of the local section
+     * @param constants the table of the constant arrays the values name, or {@code null} if the values hold their bytes
+     * @throws IOException if the local section does not fit the game
+     */
+    static void readLocalValues(@NotNull SnapshotSubject game, byte @NotNull [] values, int offset, int length, @Nullable SnapshotConstants constants) throws IOException {
+        StateSnapshotReader reader = createReader(game, values, offset, length, constants);
 
         game.readLocalSnapshot(reader);
 
@@ -117,14 +141,36 @@ public final class StateSnapshot {
         }
     }
 
-    private static @NotNull StateSnapshotReader createReader(@NotNull SnapshotSubject game, byte @NotNull [] values, int offset, int length) {
+    /**
+     * Creates a {@link StateSnapshotReader} instance for a game, with its content and players.
+     *
+     * @param game      the game the values are read into
+     * @param values    the array that holds the values
+     * @param offset    the index of the first byte of the values
+     * @param length    the number of bytes of the values
+     * @param constants the table of the constant arrays the values name, or {@code null} if the values hold their bytes
+     * @return the created {@link StateSnapshotReader} instance
+     */
+    static @NotNull StateSnapshotReader createReader(@NotNull SnapshotSubject game,
+                                                     byte @NotNull [] values, int offset, int length,
+                                                     @Nullable SnapshotConstants constants) {
+        return new StateSnapshotReader(game.getTypes(), listPlayers(game), values, offset, length, constants);
+    }
+
+    /**
+     * Lists the players of a game by slot index, as a reader of the game names them.
+     *
+     * @param game the game
+     * @return the players
+     */
+    static @NotNull List<@NotNull Player> listPlayers(@NotNull SnapshotSubject game) {
         List<Player> players = new ArrayList<>(game.getPlayerCount());
 
         for (int index = 0; index < game.getPlayerCount(); index++) {
             players.add(game.getPlayer(index));
         }
 
-        return new StateSnapshotReader(game.getTypes(), players, values, offset, length);
+        return players;
     }
 
     /**

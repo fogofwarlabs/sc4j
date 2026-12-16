@@ -378,10 +378,11 @@ final class StandardCombatSystemTest {
         builder.getContent().register(this.picker, this.createUnitType(List.of(WeaponMount.of(this.rifle, AIR_TARGETS))).build());
         builder.getContent().addDamageLayer(this.soldier, this.barrier);
 
-        GameSetup setup = new GameSetup.Builder(new MapReference("empty", new byte[0])).addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
-                                                                                       .addPlayer(new PlayerSlot(1, ControllerKind.HUMAN, 1, 1, null))
-                                                                                       .addPlayer(new PlayerSlot(2, ControllerKind.HUMAN, 0, 2, null))
-                                                                                       .build();
+        GameSetup setup = new GameSetup.Builder(new MapReference("empty", 0L, new byte[0]))
+                .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
+                .addPlayer(new PlayerSlot(1, ControllerKind.HUMAN, 1, 1, null))
+                .addPlayer(new PlayerSlot(2, ControllerKind.HUMAN, 0, 2, null))
+                .build();
 
         return Game.create(builder.build(), setup);
     }

@@ -7,6 +7,9 @@ import org.fogofwarlabs.sc4j.engine.lockstep.TurnSchedule;
 import org.fogofwarlabs.sc4j.engine.mod.*;
 import org.fogofwarlabs.sc4j.engine.net.game.NetworkGame;
 import org.fogofwarlabs.sc4j.engine.net.lobby.*;
+import org.fogofwarlabs.sc4j.engine.profile.Profile;
+import org.fogofwarlabs.sc4j.engine.profile.SessionProfile;
+import org.fogofwarlabs.sc4j.engine.session.GameSession;
 import org.fogofwarlabs.sc4j.engine.session.NetworkSession;
 import org.fogofwarlabs.sc4j.engine.session.SessionRules;
 import org.fogofwarlabs.sc4j.net.GameNetwork;
@@ -29,8 +32,10 @@ import java.util.concurrent.locks.LockSupport;
  * Plays a network game of two machines in one process headless ({@value #NAME}) and checks that both run the same game: a host machine opens a
  * room of the mod's map on its network ({@link LobbyHost}), a guest machine joins it over its own network ({@link LobbyGuest}), both start the
  * mod's game of computer players ({@link ModGames#createSetup}) as the engine's {@link NetworkGame} and run the same ticks, and the shared
- * state hashes of every tick must be equal on both. The game runs over the engine's lobby, network game and lockstep transport. By default the
- * machines are two {@link LanNetwork}s on the loopback address; {@link #play} runs the same test on any {@link GameNetwork}. Its arguments:
+ * state hashes of every tick must be equal on both. The game runs over the engine's lobby, network game and lockstep transport. Each machine
+ * measures its session in a profile of its own ({@link SessionProfile}), which logs a report of each report interval
+ * ({@link Profile#DEFAULT_REPORT_INTERVAL}) and one of the whole session after the leave. By default the machines are two {@link LanNetwork}s
+ * on the loopback address; {@link #play} runs the same test on any {@link GameNetwork}. Its arguments:
  * {@snippet lang = "text":
  * --map <name>           the map (default: the mod's first map), with at least two playing slots
  * --seed <number>        the seed of the game's random generator (default 1)
@@ -124,7 +129,8 @@ public final class NetworkTestTask implements HeadlessTask {
     }
 
     /**
-     * Runs one machine of the game: its started network game, with the shared state hash after each tick's latest run.
+     * Runs one machine of the game: its started network game, with the shared state hash after each tick's latest run, measured in a profile of
+     * its own ({@link SessionProfile}) whose frame is one run or poll of the machine.
      *
      * @param <A> the type of the network's addresses
      */
@@ -133,11 +139,13 @@ public final class NetworkTestTask implements HeadlessTask {
         private final @NotNull NetworkSession session;
 
         private final @NotNull TickHashLog tickHashes;
+        private final @NotNull SessionProfile profile;
 
-        private Machine(@NotNull NetworkGame<A> game) {
+        private Machine(@NotNull NetworkGame<A> game, @NotNull String name) {
             NetworkSession started = game.getNetworkSession();
+            GameSession playing = game.getSession();
 
-            if (started == null) {
+            if (started == null || playing == null) {
                 throw Exceptions.newIllegalStateException("The network game has not started.");
             }
 
@@ -145,8 +153,10 @@ public final class NetworkTestTask implements HeadlessTask {
             this.session = started;
 
             this.tickHashes = new TickHashLog();
+            this.profile    = new SessionProfile(new Profile(NAME + " " + name, Profile.DEFAULT_REPORT_INTERVAL), null);
 
             this.session.getSimulation().addTickListener(this.tickHashes);
+            this.profile.start(playing, null);
         }
 
         private int getTick() {
@@ -161,13 +171,21 @@ public final class NetworkTestTask implements HeadlessTask {
          * @throws IOException if the network fails
          */
         private boolean runTick(int ticks) throws IOException {
-            if (this.getTick() < ticks) {
-                return this.game.runTick();
+            Profile measured = this.profile.getProfile();
+
+            measured.beginFrame();
+
+            try {
+                if (this.getTick() < ticks) {
+                    return this.profile.getPacerProfile().runTick(this.game::runTick);
+                }
+
+                this.game.poll();
+
+                return false;
+            } finally {
+                measured.endFrame();
             }
-
-            this.game.poll();
-
-            return false;
         }
     }
 
@@ -206,21 +224,25 @@ public final class NetworkTestTask implements HeadlessTask {
             LobbyHost<A> hostLobby = new LobbyHost<>(hostNetwork, clock, run.getIdentity(), games.getSetupCodec(), games.getLobbyMaps(),
                                                      new TaskRoomRules(games), room, HOST_NAME, NO_PASSWORD);
 
-            host = new NetworkGame<>(hostLobby, clock, games);
+            host = new NetworkGame<>(run.getContext().getWork(), hostLobby, clock, games);
 
             LobbyGuest<A> guestLobby = new LobbyGuest<>(guestNetwork, RoomJoin.direct(hostAddress, NO_PASSWORD), clock, run.getIdentity(),
                                                         games.getSetupCodec(), games.getLobbyMaps(), GUEST_NAME);
 
-            guest = new NetworkGame<>(guestLobby, clock, games);
+            guest = new NetworkGame<>(run.getContext().getWork(), guestLobby, clock, games);
 
             startGame(host, hostLobby, guest, guestLobby, seed);
             waitForStart(host, hostLobby, guest, guestLobby);
 
-            Machine<A> hostMachine = new Machine<>(host);
-            Machine<A> guestMachine = new Machine<>(guest);
+            Machine<A> hostMachine = new Machine<>(host, HOST_NAME);
+            Machine<A> guestMachine = new Machine<>(guest, GUEST_NAME);
 
             runTicks(hostMachine, guestMachine, ticks);
             leave(hostMachine, guestMachine);
+
+            hostMachine.profile.end();
+            guestMachine.profile.end();
+
             compareHashes(hostMachine, guestMachine);
 
             return List.copyOf(hostMachine.tickHashes.getHashes());

@@ -13,7 +13,7 @@ public interface org.fogofwarlabs.sc4j.net.nat.firewall.InboundFirewall {
   public abstract boolean requestAllow(java.util.List<java.nio.file.Path>);
   public abstract org.fogofwarlabs.sc4j.net.nat.firewall.FirewallState check(java.nio.file.Path);
   public static java.nio.file.Path findCurrentProgram();
-  public static org.fogofwarlabs.sc4j.net.nat.firewall.InboundFirewall createDefault();
+  public static org.fogofwarlabs.sc4j.net.nat.firewall.InboundFirewall createDefault(org.fogofwarlabs.sc4j.base.work.WorkLane);
 }
 
 public final class org.fogofwarlabs.sc4j.net.nat.mapping.MappingProtocol extends java.lang.Enum<org.fogofwarlabs.sc4j.net.nat.mapping.MappingProtocol> {
@@ -31,7 +31,7 @@ public final class org.fogofwarlabs.sc4j.net.nat.mapping.PortMapper implements j
   public org.fogofwarlabs.sc4j.net.nat.mapping.PortMapping getMapping();
   public org.fogofwarlabs.sc4j.net.nat.mapping.PortMappingState getState();
   public static boolean isPublicAddress(java.net.InetAddress);
-  public static org.fogofwarlabs.sc4j.net.nat.mapping.PortMapper start(int, org.fogofwarlabs.sc4j.net.nat.mapping.PortMappingConfiguration);
+  public static org.fogofwarlabs.sc4j.net.nat.mapping.PortMapper start(int, org.fogofwarlabs.sc4j.net.nat.mapping.PortMappingConfiguration, org.fogofwarlabs.sc4j.base.work.WorkScope);
   public void checkObservedAddress(java.net.InetAddress);
   public void close();
 }

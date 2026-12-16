@@ -8,6 +8,8 @@ import javafx.scene.control.Label;
 import javafx.scene.control.TextField;
 import javafx.scene.layout.GridPane;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.work.DirectWorkService;
+import org.fogofwarlabs.sc4j.base.work.WorkService;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.file.ConfiguredNode;
 import org.fogofwarlabs.sc4j.install.InstallLayout;
 import org.fogofwarlabs.sc4j.launcher.i18n.LauncherTexts;
@@ -23,9 +25,7 @@ import org.fogofwarlabs.sc4j.translate.service.TranslationPresetUtils;
 import org.fogofwarlabs.sc4j.translate.service.model.TranslationDevice;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.BeforeAll;
-import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Path;
@@ -168,21 +168,34 @@ final class UpdateViewTest {
         });
     }
 
-    private static @NotNull GridPane createRoot(@NotNull LauncherTexts texts, @NotNull UpdateView view, @NotNull Path directory) {
+    private static void layOut(@NotNull GridPane root) {
+        root.applyCss();
+        root.layout();
+    }
+
+    private @NotNull WorkService service;
+
+    @BeforeEach
+    void createService() {
+        this.service = new DirectWorkService();
+    }
+
+    @AfterEach
+    void closeService() {
+        this.service.close();
+    }
+
+    private @NotNull GridPane createRoot(@NotNull LauncherTexts texts, @NotNull UpdateView view, @NotNull Path directory) {
         InstallLayout install = InstallLayout.of(directory);
         LauncherShell shell = new LauncherShell(texts, install, 1, section -> {
         }, () -> {
         }, () -> {
         });
-        LauncherTranslation translation = new LauncherTranslation(install.getTranslationFiles(), TranslationPresetUtils.getPresets());
+        LauncherTranslation translation = new LauncherTranslation(install.getTranslationFiles(), TranslationPresetUtils.getPresets(),
+                                                                  this.service.getRoot());
+        LauncherNodeRunner runner = new LauncherNodeRunner(install, this.service.getRoot());
 
-        return new OptionsScreen(shell, texts, null, false, true, false, view, List.of(), null, new LauncherNodeRunner(install), translation,
-                                 new NoActions()).getRoot();
-    }
-
-    private static void layOut(@NotNull GridPane root) {
-        root.applyCss();
-        root.layout();
+        return new OptionsScreen(shell, texts, null, false, true, false, view, List.of(), null, runner, translation, new NoActions()).getRoot();
     }
 
     @Test
@@ -192,7 +205,7 @@ final class UpdateViewTest {
 
         LauncherFxScenario.run(() -> {
             UpdateView view = createView(texts, checked);
-            GridPane root = createRoot(texts, view, directory);
+            GridPane root = this.createRoot(texts, view, directory);
             Button check = view.getCheckButton();
             String failed = texts.format("update.failed", PROBLEM);
             Button update;
@@ -239,7 +252,7 @@ final class UpdateViewTest {
 
         LauncherFxScenario.run(() -> {
             UpdateView view = createView(texts, new ArrayList<>());
-            GridPane root = createRoot(texts, view, directory);
+            GridPane root = this.createRoot(texts, view, directory);
             String available = texts.format("update.status", texts.format("update.available", NEWER_VERSION));
             Bounds version;
             Bounds result;

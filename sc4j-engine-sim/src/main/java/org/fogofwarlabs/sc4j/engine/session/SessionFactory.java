@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.session;
 
+import org.fogofwarlabs.sc4j.base.work.WorkScope;
 import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
@@ -18,6 +19,8 @@ import org.jetbrains.annotations.Nullable;
  * inputs, its {@link ReplayPlayer} or its network session to a simulation driver, with the game's command types
  * ({@link GameSource#getCommands()}). A local game runs each tick when asked and confirms it at once. A game with its own driver over its own
  * {@link Simulation} gets a session of any kind around that driver.
+ * <p>
+ * Each session gets its own work scope, a child of the given parent scope: the client's scope, or the mod run's scope without a client.
  */
 public final class SessionFactory {
     /**
@@ -58,72 +61,87 @@ public final class SessionFactory {
     /**
      * Creates a {@link GameSession} instance of a local game whose local player's commands go to a {@link LocalInputs} queue.
      *
+     * @param parent      the parent of the session's work scope
      * @param game        the game
      * @param commands    the command types of the game by id
      * @param localPlayer the player of the person at this machine
      * @return the created {@link GameSession} instance
+     * @throws IllegalStateException if the parent scope is closed
      */
-    public static @NotNull GameSession createLocal(@NotNull Game game, @NotNull CommandRegistry<? extends CommandType<?>> commands,
-                                                   @NotNull Player localPlayer) {
+    public static @NotNull GameSession createLocal(@NotNull WorkScope parent, @NotNull Game game,
+                                                   @NotNull CommandRegistry<? extends CommandType<?>> commands, @NotNull Player localPlayer) {
         LocalInputs queue = new LocalInputs();
 
-        return createLocal(game, commands, localPlayer, queue, queue);
+        return createLocal(parent, game, commands, localPlayer, queue, queue);
     }
 
     /**
      * Creates a {@link GameSession} instance of a local game with a mod's own command path: the local player's commands go to the mod's sink,
      * and the mod's inputs hand over every command.
      *
+     * @param parent      the parent of the session's work scope
      * @param game        the game
      * @param commands    the command types of the game by id
      * @param localPlayer the player of the person at this machine
      * @param local       the sink of the local player's commands
      * @param inputs      the inputs of every tick
      * @return the created {@link GameSession} instance
+     * @throws IllegalStateException if the parent scope is closed
      */
-    public static @NotNull GameSession createLocal(@NotNull Game game, @NotNull CommandRegistry<? extends CommandType<?>> commands,
-                                                   @NotNull Player localPlayer, @NotNull CommandSink local, @NotNull TickInputs inputs) {
-        return new GameSession(GameSession.Kind.LOCAL, new ConfirmingDriver(new Simulation(game, inputs)), commands, localPlayer, local, null);
+    public static @NotNull GameSession createLocal(@NotNull WorkScope parent, @NotNull Game game,
+                                                   @NotNull CommandRegistry<? extends CommandType<?>> commands, @NotNull Player localPlayer,
+                                                   @NotNull CommandSink local, @NotNull TickInputs inputs) {
+        SimulationDriver driver = new ConfirmingDriver(new Simulation(game, inputs));
+
+        return new GameSession(GameSession.Kind.LOCAL, openWork(parent), driver, commands, localPlayer, local, null);
     }
 
     /**
      * Creates a {@link GameSession} instance of a local game whose ticks the game's own driver runs. The local player's commands go to the
      * game's sink.
      *
+     * @param parent      the parent of the session's work scope
      * @param driver      the driver of the game's simulation
      * @param commands    the command types of the game by id
      * @param localPlayer the player of the person at this machine
      * @param local       the sink of the local player's commands
      * @return the created {@link GameSession} instance
+     * @throws IllegalStateException if the parent scope is closed
      */
-    public static @NotNull GameSession createLocal(@NotNull SimulationDriver driver, @NotNull CommandRegistry<? extends CommandType<?>> commands,
-                                                   @NotNull Player localPlayer, @NotNull CommandSink local) {
-        return new GameSession(GameSession.Kind.LOCAL, driver, commands, localPlayer, local, null);
+    public static @NotNull GameSession createLocal(@NotNull WorkScope parent, @NotNull SimulationDriver driver,
+                                                   @NotNull CommandRegistry<? extends CommandType<?>> commands, @NotNull Player localPlayer,
+                                                   @NotNull CommandSink local) {
+        return new GameSession(GameSession.Kind.LOCAL, openWork(parent), driver, commands, localPlayer, local, null);
     }
 
     /**
      * Creates a {@link GameSession} instance of a replay without local player, run by a {@link ReplayPlayer} or the game's own replay driver.
      *
+     * @param parent   the parent of the session's work scope
      * @param driver   the driver of the replay
      * @param commands the command types of the game by id
      * @return the created {@link GameSession} instance
+     * @throws IllegalStateException if the parent scope is closed
      */
-    public static @NotNull GameSession createReplay(@NotNull SimulationDriver driver, @NotNull CommandRegistry<? extends CommandType<?>> commands) {
-        return new GameSession(GameSession.Kind.REPLAY, driver, commands, null, null, null);
+    public static @NotNull GameSession createReplay(@NotNull WorkScope parent, @NotNull SimulationDriver driver,
+                                                    @NotNull CommandRegistry<? extends CommandType<?>> commands) {
+        return new GameSession(GameSession.Kind.REPLAY, openWork(parent), driver, commands, null, null, null);
     }
 
     /**
      * Creates a {@link GameSession} instance of a network game over this machine's network session. The local player's commands go to the
      * session's outgoing sink.
      *
+     * @param parent      the parent of the session's work scope
      * @param session     the network session of this machine
      * @param commands    the command types of the game by id
      * @param localPlayer the player of the person at this machine, or {@code null} for an observer
      * @return the created {@link GameSession} instance
+     * @throws IllegalStateException if the parent scope is closed
      */
-    public static @NotNull GameSession createNetwork(@NotNull NetworkSession session, @NotNull CommandRegistry<? extends CommandType<?>> commands,
-                                                     @Nullable Player localPlayer) {
-        return new GameSession(GameSession.Kind.NETWORK, session, commands, localPlayer, session.getOutgoingSink(), session);
+    public static @NotNull GameSession createNetwork(@NotNull WorkScope parent, @NotNull NetworkSession session,
+                                                     @NotNull CommandRegistry<? extends CommandType<?>> commands, @Nullable Player localPlayer) {
+        return new GameSession(GameSession.Kind.NETWORK, openWork(parent), session, commands, localPlayer, session.getOutgoingSink(), session);
     }
 
     /**
@@ -131,16 +149,23 @@ public final class SessionFactory {
      * {@link NetworkSession}. The local player's commands go to the game's outgoing sink; the session reports the driver's status
      * ({@link GameSession#getNetworkStatus()}).
      *
+     * @param parent      the parent of the session's work scope
      * @param driver      the game's network driver
      * @param commands    the command types of the game by id
      * @param localPlayer the player of the person at this machine, or {@code null} for an observer
      * @param outgoing    the sink of the local player's commands
      * @param status      the status of the driver's network session, or {@code null} for a driver that tells none
      * @return the created {@link GameSession} instance
+     * @throws IllegalStateException if the parent scope is closed
      */
-    public static @NotNull GameSession createNetwork(@NotNull SimulationDriver driver, @NotNull CommandRegistry<? extends CommandType<?>> commands,
-                                                     @Nullable Player localPlayer, @NotNull CommandSink outgoing, @Nullable SessionStatus status) {
-        return new GameSession(GameSession.Kind.NETWORK, driver, commands, localPlayer, outgoing, status);
+    public static @NotNull GameSession createNetwork(@NotNull WorkScope parent, @NotNull SimulationDriver driver,
+                                                     @NotNull CommandRegistry<? extends CommandType<?>> commands, @Nullable Player localPlayer,
+                                                     @NotNull CommandSink outgoing, @Nullable SessionStatus status) {
+        return new GameSession(GameSession.Kind.NETWORK, openWork(parent), driver, commands, localPlayer, outgoing, status);
+    }
+
+    private static @NotNull WorkScope openWork(@NotNull WorkScope parent) {
+        return parent.openChild(GameSession.WORK_SCOPE_NAME);
     }
 
 

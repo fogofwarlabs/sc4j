@@ -3,6 +3,9 @@ package org.fogofwarlabs.sc4j.launcher.peer;
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.base.log.LogLevel;
 import org.fogofwarlabs.sc4j.base.log.Logger;
+import org.fogofwarlabs.sc4j.base.work.ServiceThread;
+import org.fogofwarlabs.sc4j.base.work.ThreadSpec;
+import org.fogofwarlabs.sc4j.base.work.WorkScope;
 import org.fogofwarlabs.sc4j.beaconlink.peer.MeshPeer;
 import org.fogofwarlabs.sc4j.beaconlink.peer.PeerSocket;
 import org.fogofwarlabs.sc4j.beaconlink.peer.bootstrap.KnownNodes;
@@ -37,7 +40,7 @@ import java.util.List;
 
 /**
  * Hosts the Beacon.Link node of a computer in its launcher: a {@link MeshPeer} with the install's peer key
- * ({@link BeaconLinkFiles#getPeerKeyFile()}) on its own socket, run by a daemon thread while the launcher is open.
+ * ({@link BeaconLinkFiles#getPeerKeyFile()}) on its own socket, run by a dedicated thread of the given work scope while the launcher is open.
  * <p>
  * One launcher of an install runs the node: starting takes the lock file of the install's Beacon.Link folder
  * ({@link BeaconLinkFiles#getNodeLockFile()}). A further launcher of the install finds it locked and runs no node ({@link LauncherNodeRunner}
@@ -67,12 +70,14 @@ public final class LauncherNode implements Closeable {
      *
      * @param install  the install
      * @param settings the node's settings
+     * @param work     the work scope of the node's thread and port mapping
      * @return the started node, or {@code null} if another launcher of the install holds the node
-     * @throws IOException if the lock file or the key cannot be read or written, or the socket cannot be opened
+     * @throws IOException           if the lock file or the key cannot be read or written, or the socket cannot be opened
+     * @throws IllegalStateException if the work scope is closed
      */
-    public static @Nullable LauncherNode start(@NotNull InstallLayout install, @NotNull NodeSettings settings) throws IOException {
+    public static @Nullable LauncherNode start(@NotNull InstallLayout install, @NotNull NodeSettings settings, @NotNull WorkScope work) throws IOException {
         return start(install, settings, EVERY_IPV4_INTERFACE, new PeerConfiguration.Builder(), ProtocolClock.SYSTEM,
-                     PortMappingConfiguration.createDefault());
+                     PortMappingConfiguration.createDefault(), work);
     }
 
     /**
@@ -84,12 +89,14 @@ public final class LauncherNode implements Closeable {
      * @param configuration the node's limits and timings; the role sets its leaf-only flag
      * @param clock         the protocol clock
      * @param portMapping   how the node's port is mapped in the automatic role with port mapping on, or {@code null} to map nothing
+     * @param work          the work scope of the node's thread and port mapping
      * @return the started node, or {@code null} if another launcher of the install holds the node
-     * @throws IOException if the lock file or the key cannot be read or written, or the socket cannot be opened
+     * @throws IOException           if the lock file or the key cannot be read or written, or the socket cannot be opened
+     * @throws IllegalStateException if the work scope is closed
      */
     public static @Nullable LauncherNode start(@NotNull InstallLayout install, @NotNull NodeSettings settings, @NotNull InetAddress host,
                                                @NotNull PeerConfiguration.Builder configuration, @NotNull ProtocolClock clock,
-                                               @Nullable PortMappingConfiguration portMapping) throws IOException {
+                                               @Nullable PortMappingConfiguration portMapping, @NotNull WorkScope work) throws IOException {
         BeaconLinkFiles files = install.getBeaconLinkFiles();
 
         Files.createDirectories(files.getDirectory());
@@ -152,10 +159,27 @@ public final class LauncherNode implements Closeable {
         }
 
         if (portMapping != null && settings.getRole() == NodeRole.AUTOMATIC && settings.isPortMapping()) {
-            node.portMapper = PortMapper.start(node.localAddress.getPort(), portMapping);
+            try {
+                node.portMapper = PortMapper.start(node.localAddress.getPort(), portMapping, work);
+            } catch (RuntimeException exception) {
+                IgnoreException.execute(
+                        node::close
+                );
+
+                throw exception;
+            }
         }
 
-        node.thread.start();
+        try {
+            node.thread = work.startThread(ThreadSpec.named(THREAD_NAME), node::run);
+        } catch (RuntimeException exception) {
+            IgnoreException.execute(
+                    node::close
+            );
+
+            throw exception;
+        }
+
         LOGGER.info("BEACON.LINK: launcher node {0} at {1}, role {2}", node.getKey(), node.localAddress, settings.getRole().getName());
 
         return node;
@@ -205,7 +229,7 @@ public final class LauncherNode implements Closeable {
     private final @NotNull InetSocketAddress localAddress;
 
     private final @NotNull PeerBootstrap bootstrap;
-    private final @NotNull Thread thread;
+    private @Nullable ServiceThread thread;
 
     private final @NotNull FileChannel lockChannel;
     private final @NotNull FileLock lock;
@@ -226,7 +250,7 @@ public final class LauncherNode implements Closeable {
         this.localAddress = socket.getLocalAddress();
 
         this.bootstrap = new PeerBootstrap(socket.getPeer(), knownNodes, PeerBootstrap.DEFAULT_CONNECT_TIMEOUT_MILLIS);
-        this.thread    = new Thread(this::run, THREAD_NAME);
+        this.thread    = null;
 
         this.lockChannel = lockChannel;
         this.lock        = lock;
@@ -237,8 +261,6 @@ public final class LauncherNode implements Closeable {
         this.status    = this.createStatus();
 
         this.closed = false;
-
-        this.thread.setDaemon(true);
     }
 
     /**
@@ -323,11 +345,15 @@ public final class LauncherNode implements Closeable {
             return;
         }
 
+        ServiceThread running = this.thread;
+
         this.closed = true;
         this.socket.stop();
 
         try {
-            this.thread.join();
+            if (running != null) {
+                running.join();
+            }
         } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();
         }

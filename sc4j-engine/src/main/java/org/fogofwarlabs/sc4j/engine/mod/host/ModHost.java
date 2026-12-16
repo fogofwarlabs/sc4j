@@ -2,6 +2,9 @@ package org.fogofwarlabs.sc4j.engine.mod.host;
 
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.base.log.Logger;
+import org.fogofwarlabs.sc4j.base.work.WorkScope;
+import org.fogofwarlabs.sc4j.base.work.WorkService;
+import org.fogofwarlabs.sc4j.base.work.WorkSettings;
 import org.fogofwarlabs.sc4j.beaconlink.api.BeaconLink;
 import org.fogofwarlabs.sc4j.engine.app.ClientFactory;
 import org.fogofwarlabs.sc4j.engine.app.ClientShell;
@@ -44,6 +47,8 @@ import java.util.*;
  * declares {@code detect} filled from the installation records and saved;</li>
  * <li>create the mod's storage folder;</li>
  * <li>create the mod from its source with the class loaders it needs ({@link ModSource}), which becomes the thread's context class loader;</li>
+ * <li>open the run's work scope under the given scope ({@link ModHostOptions#getWork()}), or under a work service of the host's own, which
+ * closes after {@link Mod#close()};</li>
  * <li>{@link Mod#load} with the {@link ModContext} of the run; a tool of the manifest's {@code tools} the mod registered no code for is logged as a
  * warning;</li>
  * <li>close the registration, build the game definition, create the mod's games, read the mod's in-game options, resolved for the run's
@@ -59,6 +64,7 @@ import java.util.*;
  */
 public final class ModHost implements AutoCloseable {
     private static final @NotNull Logger LOGGER = Logger.of(ModHost.class);
+    private static final @NotNull String WORK_SCOPE_NAME = "mod";
 
     /**
      * Boots a mod.
@@ -116,8 +122,9 @@ public final class ModHost implements AutoCloseable {
         thread.setContextClassLoader(loaded.getClassLoader());
         shutdownSteps.push(() -> thread.setContextClassLoader(previous));
 
+        WorkScope work = openWork(options, shutdownSteps);
         ModContext context = new ModContext(manifest, settings, files, options.getLocale(), options.getArguments(),
-                                            Logger.of(mod.getClass()), options.getTranslator());
+                                            Logger.of(mod.getClass()), options.getTranslator(), work);
         HostModRegistration registration = loadMod(mod, context, manifest);
 
         shutdownSteps.push(mod::close);
@@ -159,6 +166,30 @@ public final class ModHost implements AutoCloseable {
         shutdownSteps.push(run::saveChangedSettings);
 
         return new ModHost(shutdownSteps, run, registration, options.getClientPlatform());
+    }
+
+    /**
+     * Opens the run's work scope, closed after the mod.
+     *
+     * @param options       what the mod runs with
+     * @param shutdownSteps the shutdown steps, which receive the close of the scope and of a work service of the host's own
+     * @return the run's work scope
+     */
+    private static @NotNull WorkScope openWork(@NotNull ModHostOptions options, @NotNull Deque<IgnoreException.@NotNull Callback> shutdownSteps) {
+        WorkScope parent = options.getWork();
+
+        if (parent == null) {
+            WorkService service = WorkService.create(WorkSettings.createDefault());
+
+            shutdownSteps.push(service::close);
+            parent = service.getRoot();
+        }
+
+        WorkScope work = parent.openChild(WORK_SCOPE_NAME);
+
+        shutdownSteps.push(work::close);
+
+        return work;
     }
 
     private static @NotNull ModFiles resolveFiles(@NotNull ModHostOptions options, @NotNull ModManifest manifest) throws ModException {

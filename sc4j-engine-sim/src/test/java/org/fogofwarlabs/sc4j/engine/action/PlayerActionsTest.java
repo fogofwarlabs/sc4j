@@ -877,7 +877,7 @@ final class PlayerActionsTest {
                                      @Nullable ConstructionSystem construction) throws IOException {
         byte[] contents = MapTestResources.read(MapTestResources.TWIN_ROCKS);
         MapModel map = new JsonMapLoader(this.scenario.createSchema()).read(contents, MapTestResources.TWIN_ROCKS);
-        GameSetup setup = new GameSetup.Builder(new MapReference(map.getName(), contents))
+        GameSetup setup = new GameSetup.Builder(new MapReference(map.getName(), contents.length, contents))
                 .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, this.scenario.getWardens()))
                 .addPlayer(new PlayerSlot(1, ControllerKind.HUMAN, 1, 1, this.scenario.getRaiders()))
                 .addPlayer(new PlayerSlot(2, ControllerKind.NEUTRAL, 2, 2, null))

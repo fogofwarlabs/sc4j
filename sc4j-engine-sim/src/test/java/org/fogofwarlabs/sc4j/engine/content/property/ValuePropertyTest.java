@@ -103,7 +103,7 @@ final class ValuePropertyTest {
     private @NotNull Game @NotNull [] createGames(int count) {
         MapModel map = SkirmishScenario.createOpenMap(MAP_SIZE, MAP_SIZE);
         GameDefinition definition = this.scenario.createDefinition(map).build();
-        GameSetup setup = new GameSetup.Builder(new MapReference(map.getName(), new byte[0]))
+        GameSetup setup = new GameSetup.Builder(new MapReference(map.getName(), 0L, new byte[0]))
                 .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, this.scenario.getWardens()))
                 .addPlayer(new PlayerSlot(1, ControllerKind.HUMAN, 1, 1, this.scenario.getRaiders()))
                 .build();

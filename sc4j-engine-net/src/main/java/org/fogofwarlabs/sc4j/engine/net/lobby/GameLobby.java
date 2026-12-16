@@ -1,6 +1,8 @@
 package org.fogofwarlabs.sc4j.engine.net.lobby;
 
+import org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer;
 import org.fogofwarlabs.sc4j.net.GameNetwork;
+import org.fogofwarlabs.sc4j.net.PeerReachability;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -11,8 +13,9 @@ import java.util.List;
  * Holds this machine's part of a room on a {@link GameNetwork} before its game starts: the host's ({@link LobbyHost}) or a guest's
  * ({@link LobbyGuest}). It is the engine's {@link GameStartSource}.
  * <p>
- * It gives the room as the host announced it ({@link RoomState}), this machine's member, the room's chat, why the lobby ended for a guest and
- * the start. It asks for changes of the room ({@link RoomChange}), which the host applies if its rules allow them, and sends chat lines.
+ * It gives the room as the host announced it ({@link RoomState}), this machine's member, the room's chat, why the lobby ended for a guest, the start
+ * and the round trip time to each member's machine. It asks for changes of the room ({@link RoomChange}), which the host applies if its rules allow
+ * them, and sends chat lines.
  * <p>
  * A lobby is not thread-safe and never blocks: its owner polls it ({@link #poll()}) on the thread that polls the network, and closes it.
  *
@@ -65,6 +68,15 @@ public interface GameLobby<A> extends GameStartSource<A> {
      */
     @Override
     @Nullable NetworkGameStart<A> getStart();
+
+    /**
+     * Returns the round trip time to a member's machine: the one the network last measured ({@link PeerReachability#getRoundTripMillis}), or
+     * between the host and a guest on a network that measures none, the one their lobby connection measured.
+     *
+     * @param peer the member's participant
+     * @return the round trip time in milliseconds, or {@link PeerReachability#UNKNOWN_ROUND_TRIP} for this machine's member, a member this machine does not reach and before a measurement
+     */
+    long getRoundTripMillis(@NotNull LockstepPeer peer);
 
 
     /**

@@ -268,8 +268,9 @@ public final class DemoNetworkTask implements HeadlessTask {
 
         try {
             lobby = hostFile != null ? DemoLobby.host(settings, run.getIdentity(), games, HOST_NAME, DemoLobby.createRoomName(HOST_NAME), map, format,
-                                                      NetworkClock.SYSTEM)
-                                     : DemoLobby.join(settings, run.getIdentity(), games, JOINER_NAME, address, format, NetworkClock.SYSTEM);
+                                                      NetworkClock.SYSTEM, run.getContext().getWork())
+                                     : DemoLobby.join(settings, run.getIdentity(), games, JOINER_NAME, address, format, NetworkClock.SYSTEM,
+                                                      run.getContext().getWork());
         } catch (IllegalArgumentException exception) {
             throw ModException.create(exception, "The demo cannot join {0}.", join);
         }
@@ -324,9 +325,10 @@ public final class DemoNetworkTask implements HeadlessTask {
             this.waitForRegistration(session, deadline);
 
             lobby = host ? DemoLobby.host(session, run.getIdentity(), games, HOST_NAME, DemoLobby.createRoomName(HOST_NAME), map,
-                                          DemoNetworkSettings.ROOM_CAPACITY, DemoNetworkSettings.DEFAULT_TURN_RATE, "", format, NetworkClock.SYSTEM)
+                                          DemoNetworkSettings.ROOM_CAPACITY, DemoNetworkSettings.DEFAULT_TURN_RATE, "", format, NetworkClock.SYSTEM,
+                                          run.getContext().getWork())
                          : DemoLobby.join(session, this.findRoom(session, deadline), run.getIdentity(), games, JOINER_NAME, "", format,
-                                          NetworkClock.SYSTEM);
+                                          NetworkClock.SYSTEM, run.getContext().getWork());
         } catch (IOException | ModException | RuntimeException exception) {
             session.close();
 

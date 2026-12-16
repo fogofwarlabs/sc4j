@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.engine.command.CommandSink;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.engine.state.StateHashBreakdown;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.LocalActionJournal;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.MachineInputRecord;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotSubject;
@@ -32,12 +33,15 @@ import java.util.function.LongSupplier;
  * {@link #tickUnrecorded} runs a tick without recording; {@link #recordTick} records it later.
  * <p>
  * The hash of tick {@code n} ({@link #computeTickHash()}) is the game's state hash before tick {@code n}'s commands, with the clock at tick
- * {@code n}. {@link #computeSharedTickHash()} takes the shared hash at the same point.
+ * {@code n}. {@link #computeSharedTickHash()} takes the shared hash at the same point; a prepared tick takes it once and keeps it until its
+ * commands run.
  * <p>
  * Determinism contract: the commands of a tick come only from the inputs and run at the command point in submission order. The simulation is
  * not thread-safe.
  */
 public final class Simulation {
+    private static final int NO_HASHED_TICK = -1;
+
     /**
      * Executes the commands it receives and copies them to the recorder of a recorded tick.
      */
@@ -61,6 +65,8 @@ public final class Simulation {
                 target.submit(player, type, command);
             }
 
+            simulation.closeTickHash();
+
             type.execute(simulation.game, player, command);
         }
     }
@@ -78,7 +84,11 @@ public final class Simulation {
 
     private @Nullable TickRecorder recorder;
     private @NotNull HashSchedule hashSchedule;
-    private @Nullable TickHashListener hashListener;
+    private @Nullable HashPointListener hashPointListener;
+
+    private boolean tickHashOpen;
+    private int hashedTick;
+    private long sharedTickHash;
 
     private int runningTick;
     private boolean recording;
@@ -119,9 +129,13 @@ public final class Simulation {
         this.commandPoint = this::applyInputs;
         this.tickHash     = this::computeSharedTickHash;
 
-        this.recorder     = null;
-        this.hashSchedule = HashSchedule.NONE;
-        this.hashListener = null;
+        this.recorder          = null;
+        this.hashSchedule      = HashSchedule.NONE;
+        this.hashPointListener = null;
+
+        this.tickHashOpen   = false;
+        this.hashedTick     = NO_HASHED_TICK;
+        this.sharedTickHash = 0L;
 
         this.runningTick = 0;
         this.recording   = false;
@@ -228,14 +242,25 @@ public final class Simulation {
 
     /**
      * Sets the listener of the periodic state hashes. Before every run of a scheduled tick, after the inputs are prepared, the listener
-     * receives the tick's state hash ({@link #computeTickHash()}).
+     * receives the tick's state hash ({@link #computeTickHash()}). Replaces the listener of the periodic hash points ({@link #setHashPointListener}).
      *
      * @param listener the listener, or {@code null} to take no periodic hash
      * @param schedule the ticks whose hash the listener hears
      */
     public void setHashListener(@Nullable TickHashListener listener, @NotNull HashSchedule schedule) {
-        this.hashListener = listener;
-        this.hashSchedule = schedule;
+        this.setHashPointListener(listener == null ? null : tick -> listener.onTickHash(tick, this.computeTickHash()), schedule);
+    }
+
+    /**
+     * Sets the listener of the periodic hash points, which takes the hashes it needs itself. Before every run of a scheduled tick, after the
+     * inputs are prepared, the listener hears the tick. Replaces the listener of the periodic state hashes ({@link #setHashListener}).
+     *
+     * @param listener the listener, or {@code null} to hear no hash point
+     * @param schedule the ticks whose hash point the listener hears
+     */
+    public void setHashPointListener(@Nullable HashPointListener listener, @NotNull HashSchedule schedule) {
+        this.hashPointListener = listener;
+        this.hashSchedule      = schedule;
     }
 
     /**
@@ -266,12 +291,37 @@ public final class Simulation {
     }
 
     /**
-     * Computes the shared state hash of the tick that runs next, before the tick's commands ({@link Game#computeSharedStateHash()}).
+     * Computes the shared state hash of the tick that runs next, before the tick's commands ({@link Game#computeSharedStateHash()}). A prepared
+     * tick ({@link #prepareTick}) keeps the hash it takes first, up to its command point, and returns it again until its first command runs,
+     * its command point ends or a restore.
      *
      * @return the shared state hash
      */
     public long computeSharedTickHash() {
-        return this.game.computeSharedStateHash();
+        int tick = this.getTick();
+
+        if (this.hashedTick == tick) {
+            return this.sharedTickHash;
+        }
+
+        long hash = this.game.computeSharedStateHash();
+
+        if (this.tickHashOpen) {
+            this.hashedTick     = tick;
+            this.sharedTickHash = hash;
+        }
+
+        return hash;
+    }
+
+    /**
+     * Computes the shared state hash of the tick that runs next with the hash of each of its parts, before the tick's commands
+     * ({@link Game#computeSharedStateHashBreakdown()}). Its state hash is the tick's shared state hash ({@link #computeSharedTickHash()}).
+     *
+     * @return the created breakdown of the current state
+     */
+    public @NotNull StateHashBreakdown computeSharedTickHashBreakdown() {
+        return this.game.computeSharedStateHashBreakdown(this.computeSharedTickHash());
     }
 
     /**
@@ -288,8 +338,10 @@ public final class Simulation {
         int tick = current.getClock().getTick();
         int frontier = this.frontierTick;
 
-        this.prepared = true;
-        this.rerun    = tick < frontier;
+        this.prepared     = true;
+        this.rerun        = tick < frontier;
+        this.tickHashOpen = true;
+        this.hashedTick   = NO_HASHED_TICK;
 
         if (!this.rerun) {
             this.frontierTick = tick + 1;
@@ -331,6 +383,7 @@ public final class Simulation {
         Game current = this.game;
         LocalActionJournal actions = current.getLocalActions();
 
+        this.closeTickHash();
         actions.setRunning(true);
 
         try {
@@ -395,6 +448,7 @@ public final class Simulation {
 
         this.prepared = false;
 
+        this.closeTickHash();
         current.getLocalActions().setRunning(false);
         current.getMachineInputs().onRestore();
         snapshot.restore(current, checked);
@@ -461,7 +515,7 @@ public final class Simulation {
     private void runTick(boolean record) {
         Game current = this.game;
         int tick = current.getClock().getTick();
-        TickHashListener listener = this.hashListener;
+        HashPointListener listener = this.hashPointListener;
 
         this.prepareTick();
 
@@ -469,7 +523,7 @@ public final class Simulation {
             this.inputs.prepare(current, tick);
 
             if (listener != null && this.hashSchedule.isHashTick(tick)) {
-                listener.onTickHash(tick, current.computeStateHash());
+                listener.onHashPoint(tick);
             }
 
             this.runningTick = tick;
@@ -489,6 +543,7 @@ public final class Simulation {
             this.recording = false;
             this.prepared  = false;
 
+            this.closeTickHash();
             current.getLocalActions().setRunning(false);
         }
     }
@@ -504,5 +559,15 @@ public final class Simulation {
         }
 
         this.inputs.submitInputs(this.game, this.runningTick, this.sink);
+        this.closeTickHash();
+    }
+
+    /**
+     * Drops the shared hash of the prepared tick and keeps no later one until the next prepare: the commands or the phases of the tick change
+     * the state, or a restore replaces it.
+     */
+    private void closeTickHash() {
+        this.tickHashOpen = false;
+        this.hashedTick   = NO_HASHED_TICK;
     }
 }

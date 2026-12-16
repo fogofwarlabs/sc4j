@@ -322,6 +322,6 @@ final class TickRunnerTest {
     }
 
     private static @NotNull GameSetup createSetup() {
-        return new GameSetup.Builder(new MapReference("empty", new byte[0])).build();
+        return new GameSetup.Builder(new MapReference("empty", 0L, new byte[0])).build();
     }
 }

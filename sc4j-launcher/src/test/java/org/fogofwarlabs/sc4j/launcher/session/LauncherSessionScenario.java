@@ -1,6 +1,9 @@
 package org.fogofwarlabs.sc4j.launcher.session;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
+import org.fogofwarlabs.sc4j.base.work.WorkService;
+import org.fogofwarlabs.sc4j.base.work.WorkSettings;
 import org.fogofwarlabs.sc4j.beaconlink.api.ParticipantIdentity;
 import org.fogofwarlabs.sc4j.beaconlink.client.BeaconLinkClient;
 import org.fogofwarlabs.sc4j.beaconlink.client.ClientBeaconLink;
@@ -107,11 +110,12 @@ public final class LauncherSessionScenario implements AutoCloseable {
     }
 
 
+    private final @NotNull WorkService work;
     private final @NotNull LauncherNode node;
     private final @NotNull List<@NotNull ConfiguredNode> seeds;
 
     /**
-     * Creates a {@link LauncherSessionScenario} instance and starts its node in the install of a folder.
+     * Creates a {@link LauncherSessionScenario} instance with a work service of its own and starts its node in the install of a folder.
      *
      * @param directory the folder of the node's install
      * @throws IOException if the node cannot start
@@ -124,11 +128,23 @@ public final class LauncherSessionScenario implements AutoCloseable {
             port = ((InetSocketAddress) channel.getLocalAddress()).getPort();
         }
 
-        LauncherNode started = LauncherNode.start(InstallLayout.of(directory), new NodeSettings(NodeRole.AUTOMATIC, port), LOOPBACK,
-                                                  ClientScenario.createNodeBuilder(), ProtocolClock.SYSTEM, null);
+        WorkService service = WorkService.create(WorkSettings.createDefault());
+        LauncherNode started;
 
-        Assertions.assertNotNull(started, "the node's install has no other launcher");
+        try {
+            started = LauncherNode.start(InstallLayout.of(directory), new NodeSettings(NodeRole.AUTOMATIC, port), LOOPBACK,
+                                         ClientScenario.createNodeBuilder(), ProtocolClock.SYSTEM, null, service.getRoot());
 
+            Assertions.assertNotNull(started, "the node's install has no other launcher");
+        } catch (IOException | RuntimeException | AssertionError exception) {
+            IgnoreException.execute(
+                    service::close
+            );
+
+            throw exception;
+        }
+
+        this.work  = service;
         this.node  = started;
         this.seeds = List.of(ConfiguredNode.of(new NodeEndpoint(started.getKey(), started.getLocalAddress())));
     }
@@ -152,7 +168,8 @@ public final class LauncherSessionScenario implements AutoCloseable {
      */
     public @NotNull LauncherSession startSession(@NotNull Account account, @NotNull Executor publisher) {
         ClientBeaconLink link = new ClientBeaconLink(this.createSetup(account), LauncherSession.createIdentity(LAUNCHER_VERSION),
-                                                     createClientConfiguration(), null, new InetSocketAddress(LOOPBACK, 0), ProtocolClock.SYSTEM);
+                                                     createClientConfiguration(), null, new InetSocketAddress(LOOPBACK, 0), ProtocolClock.SYSTEM,
+                                                     this.work.getRoot());
 
         return LauncherSession.start(account, link, RuntimeFirewall.UNCHECKED, publisher);
     }
@@ -167,7 +184,7 @@ public final class LauncherSessionScenario implements AutoCloseable {
     public @NotNull ClientBeaconLink createGame(@NotNull Account account, @NotNull ParticipantIdentity identity) {
         return new ClientBeaconLink(this.createSetup(account), identity, createClientConfiguration(),
                                     ClientScenario.createNodeBuilder().setLeafOnly(true).build(), new InetSocketAddress(LOOPBACK, 0),
-                                    ProtocolClock.SYSTEM);
+                                    ProtocolClock.SYSTEM, this.work.getRoot());
     }
 
     private @NotNull ClientSetup createSetup(@NotNull Account account) {
@@ -178,10 +195,11 @@ public final class LauncherSessionScenario implements AutoCloseable {
     }
 
     /**
-     * Stops the node.
+     * Stops the node, then closes the work service.
      */
     @Override
     public void close() {
         this.node.close();
+        this.work.close();
     }
 }

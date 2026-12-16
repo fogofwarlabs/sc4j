@@ -6,11 +6,16 @@ import org.jetbrains.annotations.NotNull;
  * Tells whether the peers of a {@link GameNetwork} can be reached and holds the connections to them. On a network of plain sockets every
  * peer is reachable at once and the connection calls do nothing ({@link #direct()}); a network over connections (Beacon.Link channels) opens
  * a connection to a peer it connects ({@link #connect}), opens it again while the peer is kept ({@link #keep}), and closes it when the peer is
- * disconnected.
+ * disconnected. A network that measures its connections tells the round trip time to a peer ({@link #getRoundTripMillis}).
  *
  * @param <A> the type of the network's addresses
  */
 public interface PeerReachability<A> {
+    /**
+     * The round trip time of a peer whose round trip was not measured.
+     */
+    long UNKNOWN_ROUND_TRIP = -1L;
+
     /**
      * Returns the reachability of a network of plain sockets: every peer is reachable directly, and the connection calls do nothing.
      *
@@ -34,6 +39,17 @@ public interface PeerReachability<A> {
      * @return {@code true} if the datagrams to the peer go through a relay, {@code false} otherwise
      */
     boolean isRelayed(@NotNull A peer);
+
+    /**
+     * Returns the round trip time last measured on the connection to a peer.
+     *
+     * @param peer the peer's address
+     * @return the round trip time in milliseconds, or {@link #UNKNOWN_ROUND_TRIP} if the network measured none to the peer
+     * @implSpec {@link #UNKNOWN_ROUND_TRIP}.
+     */
+    default long getRoundTripMillis(@NotNull A peer) {
+        return UNKNOWN_ROUND_TRIP;
+    }
 
 
     /**

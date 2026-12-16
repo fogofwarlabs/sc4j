@@ -45,6 +45,11 @@ public final class WeaponMount {
         }
 
         @Override
+        public boolean canCaptureConcurrently() {
+            return true;
+        }
+
+        @Override
         public void writeValue(@NotNull StateSnapshotWriter writer, @NotNull List<WeaponMount> value) {
             writer.writeInt(value.size());
 

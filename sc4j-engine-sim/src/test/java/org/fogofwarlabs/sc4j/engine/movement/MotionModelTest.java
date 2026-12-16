@@ -122,7 +122,7 @@ final class MotionModelTest {
                                                                 .useSystem(Movers.KEY, context -> new Movers(model.getDirectionResolution()))
                                                                 .build();
 
-        return Game.create(definition, new GameSetup.Builder(new MapReference("empty", new byte[0])).build());
+        return Game.create(definition, new GameSetup.Builder(new MapReference("empty", 0L, new byte[0])).build());
     }
 
     private static @NotNull Projectile createObject(@NotNull Game game, int positionX) {

@@ -1,14 +1,16 @@
 package org.fogofwarlabs.sc4j.engine.column;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.jetbrains.annotations.NotNull;
 
 /**
  * Identifies one column and creates its storage. The owner declares each key once as a constant and declares it for an entity kind. Keys
  * compare by identity.
  * <p>
- * A key has a {@link ColumnScope}: shared, local or restored local. The keys of the three scopes of one column are created together
- * ({@link #withScope}).
+ * A key has a {@link StateScope}: shared, machine or local. The keys of the three scopes of one column are created together
+ * ({@link #withScope}). A column of a pool has the later of the pool's scope and its key's; a column of a content table has the scope of its
+ * property instead.
  *
  * @param <C> the column type
  */
@@ -37,13 +39,13 @@ public final class ColumnKey<C extends Column> {
      */
     private static final class Family<C extends Column> {
         private final @NotNull ColumnKey<C> sharedKey;
+        private final @NotNull ColumnKey<C> machineKey;
         private final @NotNull ColumnKey<C> localKey;
-        private final @NotNull ColumnKey<C> restoredLocalKey;
 
         private Family(@NotNull ColumnKey<C> sharedKey) {
-            this.sharedKey        = sharedKey;
-            this.localKey         = new ColumnKey<>(sharedKey, ColumnScope.LOCAL, this);
-            this.restoredLocalKey = new ColumnKey<>(sharedKey, ColumnScope.RESTORED_LOCAL, this);
+            this.sharedKey  = sharedKey;
+            this.machineKey = new ColumnKey<>(sharedKey, StateScope.MACHINE, this);
+            this.localKey   = new ColumnKey<>(sharedKey, StateScope.LOCAL, this);
         }
     }
 
@@ -140,7 +142,7 @@ public final class ColumnKey<C extends Column> {
     private final @NotNull ColumnReset reset;
     private final @NotNull ColumnCreator<C> creator;
 
-    private final @NotNull ColumnScope scope;
+    private final @NotNull StateScope scope;
     private final @NotNull Family<C> family;
 
     /**
@@ -152,14 +154,14 @@ public final class ColumnKey<C extends Column> {
         this.reset      = reset;
         this.creator    = creator;
 
-        this.scope  = ColumnScope.SHARED;
+        this.scope  = StateScope.SHARED;
         this.family = new Family<>(this);
     }
 
     /**
      * Creates a {@link ColumnKey} instance of another scope of the column of a shared key.
      */
-    private ColumnKey(@NotNull ColumnKey<C> sharedKey, @NotNull ColumnScope scope, @NotNull Family<C> family) {
+    private ColumnKey(@NotNull ColumnKey<C> sharedKey, @NotNull StateScope scope, @NotNull Family<C> family) {
         this.name       = sharedKey.name;
         this.columnType = sharedKey.columnType;
         this.reset      = sharedKey.reset;
@@ -191,42 +193,29 @@ public final class ColumnKey<C extends Column> {
     }
 
     /**
-     * @return the scope of the column
+     * @return the scope of the column's values
      */
-    public @NotNull ColumnScope getScope() {
+    public @NotNull StateScope getScope() {
         return this.scope;
-    }
-
-    /**
-     * @return {@code true} if the scope is {@link ColumnScope#LOCAL} or {@link ColumnScope#RESTORED_LOCAL}, {@code false} otherwise
-     */
-    public boolean isLocal() {
-        return this.scope != ColumnScope.SHARED;
-    }
-
-    /**
-     * @return {@code true} if the scope is {@link ColumnScope#RESTORED_LOCAL}, {@code false} otherwise
-     */
-    public boolean isRestored() {
-        return this.scope == ColumnScope.RESTORED_LOCAL;
     }
 
 
     /**
      * Returns the key of this key's column in a scope, with the same name, column type, reset and creator. Every key of the column returns the
-     * same instance for the same scope. A local reference column of a shared pool may refer to the entities of a local pool.
+     * same instance for the same scope. A machine column of a shared pool may refer to the entities of a machine pool, a local column to those
+     * of any pool.
      * {@snippet :
-     * ColumnKey.ofInt(name, 0, ColumnReset.ON_ALLOCATE).withScope(ColumnScope.LOCAL)
+     * ColumnKey.ofInt(name, 0, ColumnReset.ON_ALLOCATE).withScope(StateScope.MACHINE)
      *}
      *
      * @param scope the scope
      * @return the key of the column in the scope, this key if it has the scope already
      */
-    public @NotNull ColumnKey<C> withScope(@NotNull ColumnScope scope) {
+    public @NotNull ColumnKey<C> withScope(@NotNull StateScope scope) {
         return switch (scope) {
             case SHARED -> this.family.sharedKey;
+            case MACHINE -> this.family.machineKey;
             case LOCAL -> this.family.localKey;
-            case RESTORED_LOCAL -> this.family.restoredLocalKey;
         };
     }
 
@@ -241,16 +230,16 @@ public final class ColumnKey<C extends Column> {
     }
 
     /**
-     * @return the column name and type, and whether it is local or restored local, for diagnostics
+     * @return the column name and type, and whether it is a machine or a local column, for diagnostics
      */
     @Override
     public @NotNull String toString() {
-        String locality = switch (this.scope) {
+        String scopeText = switch (this.scope) {
             case SHARED -> ")";
+            case MACHINE -> ", machine)";
             case LOCAL -> ", local)";
-            case RESTORED_LOCAL -> ", restored local)";
         };
 
-        return this.name + " (" + this.columnType.getSimpleName() + locality;
+        return this.name + " (" + this.columnType.getSimpleName() + scopeText;
     }
 }

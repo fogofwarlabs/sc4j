@@ -9,6 +9,7 @@ import org.fogofwarlabs.sc4j.engine.entity.EntityFactory;
 import org.fogofwarlabs.sc4j.engine.entity.EntityRef;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.jetbrains.annotations.NotNull;
@@ -84,6 +85,7 @@ public final class EntityPool<E extends Entity> implements StateHashContributor 
 
     private int capacity;
     private @NotNull E @NotNull [] entities;
+    private boolean concurrentEntities;
     private final @NotNull ColumnTable columns;
 
     private final @Nullable E scratch;
@@ -148,8 +150,9 @@ public final class EntityPool<E extends Entity> implements StateHashContributor 
 
         this.capacity = capacity;
         // The array holds only objects of the factory, all of type E.
-        this.entities = (E[]) new Entity[capacity];
-        this.columns  = new ColumnTable(columns, capacity + indexBase);
+        this.entities           = (E[]) new Entity[capacity];
+        this.concurrentEntities = true;
+        this.columns            = new ColumnTable(columns, capacity + indexBase);
 
         this.scratch     = scratchSlot ? this.createEntity(SCRATCH_INDEX) : null;
         this.scratchHeld = false;
@@ -756,41 +759,78 @@ public final class EntityPool<E extends Entity> implements StateHashContributor 
 
 
     /**
-     * Mixes this part of the simulation state into the hash: the capacity, the ends and sizes of the free, used and retired lists, then for
-     * every slot in ascending order its allocation and retired flags, generation, links, entity fields and shared column values; the local
-     * columns ({@link ColumnTable}) and the scratch slot stay out.
+     * Mixes this part of the simulation state into the hash, as the pass of a scope holds it.
+     * <p>
+     * Mixes the capacity, the free, used and retired lists (their ends, sizes and the next link of every slot), the allocation and retired flags
+     * and the generations of the slots in ascending order, each array as a whole ({@link StateHash#mixInts}); then the entity fields of every
+     * slot in ascending order ({@link Entity#contributeStateHash}), each slot into the lane of its position ({@link StateHash#startLanes()});
+     * then the column values the pass holds, column by column over the slots ({@link ColumnTable#contributeStateHash}). The local columns and
+     * the scratch slot stay out.
      *
-     * @param hash the hash being computed
+     * @param hash  the hash being computed
+     * @param scope the scope of the pass, {@link StateScope#SHARED} for the shared state hash or {@link StateScope#MACHINE} for the full one
      */
     @Override
-    public void contributeStateHash(@NotNull StateHash hash) {
+    public void contributeStateHash(@NotNull StateHash hash, @NotNull StateScope scope) {
         hash.mix(this.capacity);
-        hash.mix(this.freeSlots.getFirst());
-        hash.mix(this.freeSlots.getLast());
-        hash.mix(this.freeSlots.getSize());
-        hash.mix(this.usedSlots.getFirst());
-        hash.mix(this.usedSlots.getLast());
-        hash.mix(this.usedSlots.getSize());
-        hash.mix(this.retiredSlots.getFirst());
-        hash.mix(this.retiredSlots.getLast());
-        hash.mix(this.retiredSlots.getSize());
 
-        for (int index = 1; index <= this.capacity; index++) {
-            hash.mixBoolean(this.allocated[index]);
-            hash.mixBoolean(this.retired[index]);
-            hash.mix(this.generations[index]);
-            hash.mix(this.freeSlots.getNext(index));
-            hash.mix(this.usedSlots.getNext(index));
-            hash.mix(this.retiredSlots.getNext(index));
+        this.freeSlots.contributeStateHash(hash);
+        this.usedSlots.contributeStateHash(hash);
+        this.retiredSlots.contributeStateHash(hash);
 
-            this.entities[index - 1].contributeStateHash(hash);
-            this.columns.contributeStateHash(hash, index - 1 + this.indexBase);
+        hash.mixBooleans(this.allocated, 1, this.capacity + 1);
+        hash.mixBooleans(this.retired, 1, this.capacity + 1);
+        hash.mixInts(this.generations, 1, this.capacity + 1);
+
+        hash.startLanes();
+
+        for (int slot = 0; slot < this.capacity; slot++) {
+            this.entities[slot].contributeStateHash(hash.getLane(slot), scope);
         }
+
+        hash.finishLanes();
+
+        this.columns.contributeStateHash(hash, this.indexBase, this.capacity + this.indexBase, scope);
+    }
+
+    /**
+     * Checks whether this part holds state its shared pass leaves out. A part made of other contributors answers for them too.
+     * <p>
+     * Checks the columns and the entities: a {@link StateScope#MACHINE} column, or an entity that holds machine state.
+     *
+     * @return {@code true} if this part holds state its shared pass leaves out, {@code false} otherwise
+     */
+    @Override
+    public boolean hasMachineState() {
+        for (int index = 0; index < this.columns.getCount(); index++) {
+            if (this.columns.getKey(index).getScope() == StateScope.MACHINE) {
+                return true;
+            }
+        }
+
+        for (E entity : this.entities) {
+            if (entity.hasMachineState()) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Tests whether the pool can be written concurrently with other parts of its game: every entity the factory created, the scratch entity
+     * included, and every column the snapshot holds answer {@code true} ({@link Entity#canCaptureConcurrently()},
+     * {@link ColumnTable#canCaptureConcurrently()}).
+     *
+     * @return {@code true} if the pool can be written concurrently with other parts, {@code false} otherwise
+     */
+    boolean canCaptureConcurrently() {
+        return this.concurrentEntities && this.columns.canCaptureConcurrently();
     }
 
     /**
      * Writes the pool: its capacity, the allocation and retired flags and generations, the free, used and retired slot lists, every entity in
-     * slot order, then the shared columns. The scratch entity is not written; its column entries are written at their defaults.
+     * slot order, then the columns that are not local. The scratch entity is not written; its column entries are written at their defaults.
      *
      * @param writer the writer of the snapshot
      * @throws IllegalStateException if the scratch slot is held
@@ -816,10 +856,10 @@ public final class EntityPool<E extends Entity> implements StateHashContributor 
     }
 
     /**
-     * Reads the pool back, replacing the slot state, every entity and the shared columns; the local columns keep their values. A growable pool
-     * takes the snapshot's capacity: slots above a smaller capacity are dropped, and slots up to a larger one get new entities from the factory.
-     * Then the scratch slot is released with its column entries at their defaults, and after a capacity change the capacity listeners are
-     * notified.
+     * Reads the pool back, replacing the slot state, every entity and the columns that are not local; the local columns keep their values. A
+     * growable pool takes the snapshot's capacity: slots above a smaller capacity are dropped, and slots up to a larger one get new entities from
+     * the factory. Then the scratch slot is released with its column entries at their defaults, and after a capacity change the capacity
+     * listeners are notified.
      *
      * @param reader the reader of the snapshot
      * @throws IOException if the snapshot ends early or holds another capacity than a fixed pool's, another column or an unknown reference
@@ -833,11 +873,12 @@ public final class EntityPool<E extends Entity> implements StateHashContributor 
             int snapshotCapacity = reader.readInt();
 
             if (snapshotCapacity < 0 || snapshotCapacity > MAXIMUM_CAPACITY) {
-                throw Exceptions.newIOException("The state snapshot holds the pool capacity {0}, out of 0..{1}.",
-                                                snapshotCapacity, MAXIMUM_CAPACITY);
+                throw Exceptions.newIOException("The state snapshot holds the pool capacity {0}, out of 0..{1}.", snapshotCapacity, MAXIMUM_CAPACITY);
             }
 
-            this.resize(snapshotCapacity);
+            if (snapshotCapacity != this.capacity) {
+                this.resize(snapshotCapacity);
+            }
         }
 
         reader.readBooleans(this.allocated);
@@ -905,6 +946,8 @@ public final class EntityPool<E extends Entity> implements StateHashContributor 
         if (entity.getIndex() != index) {
             throw Exceptions.newIllegalArgumentException("The entity factory created index {0} for slot {1}.", entity.getIndex(), index);
         }
+
+        this.concurrentEntities &= entity.canCaptureConcurrently();
 
         return entity;
     }

@@ -46,6 +46,7 @@ final class GlfwClientHostTest {
     private static final class CountingApplication implements HostApplication {
         private final @NotNull GlfwHostWindow window;
         private final boolean closeAfterSecondFrame;
+        private final @NotNull HostProfile profile;
 
         private int begunFrames;
         private int frames;
@@ -53,6 +54,7 @@ final class GlfwClientHostTest {
         private CountingApplication(@NotNull GlfwHostWindow window, boolean closeAfterSecondFrame) {
             this.window                = window;
             this.closeAfterSecondFrame = closeAfterSecondFrame;
+            this.profile               = HostProfile.createDetached();
 
             this.begunFrames = 0;
             this.frames      = 0;
@@ -97,6 +99,18 @@ final class GlfwClientHostTest {
         @Override
         public int getFrameRateLimit() {
             return FRAMES_PER_SECOND;
+        }
+
+        /**
+         * Returns the profile of the application's frames, in which the host measures each pass of its loop as a frame with the
+         * {@value ClientHost#EVENTS_SECTION} and {@value ClientHost#PACE_SECTION} sections ({@link ClientHost#run}). The host reads it once per
+         * run. An application that reads no profile holds a detached one ({@link HostProfile#createDetached()}).
+         *
+         * @return the detached profile of the test
+         */
+        @Override
+        public @NotNull HostProfile getProfile() {
+            return this.profile;
         }
     }
 

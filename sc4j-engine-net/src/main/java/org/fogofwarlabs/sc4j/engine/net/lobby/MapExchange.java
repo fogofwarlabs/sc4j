@@ -22,9 +22,9 @@ import java.security.MessageDigest;
  * The host offers the room's map from the source its maps open ({@link #offer}, {@link LobbyMaps#openMap}) under a key made of the map's name
  * and digest ({@link #createKey}). A member that misses the map downloads it from the host into the receiver its maps create
  * ({@link #request}, {@link LobbyMaps#createReceiver}), resuming after the bytes the receiver holds. A received map whose contents have the
- * reference's digest is kept ({@link MapReceiver#keep()}). The receiver of a failed or canceled download is closed without keeping; it is
- * emptied first ({@link MapReceiver#truncate()}) when the contents fail the digest, the map is larger than the receiver takes or the
- * receiver could not be read or written.
+ * reference's size and digest is kept ({@link MapReceiver#keep()}). The receiver of a failed or canceled download is closed without keeping;
+ * it is emptied first ({@link MapReceiver#truncate()}) when the contents fail the size or the digest, the map is larger than the receiver
+ * takes or the receiver could not be read or written.
  * <p>
  * The exchange is not thread-safe; its owner polls it ({@link #poll()}) and closes it.
  *
@@ -230,10 +230,11 @@ public final class MapExchange<A> implements Closeable {
     }
 
     /**
-     * Carries out the transfers and keeps a completed map. A map whose contents have the reference's digest and that the receiver keeps is
-     * present; any other end of the download leaves it missing. A download whose announced contents do not have the reference's digest is
-     * canceled at once and its received bytes are dropped. The bytes of a download that failed with {@link TransferFailure#VERIFICATION_FAILED},
-     * {@link TransferFailure#TOO_LARGE} or {@link TransferFailure#STORAGE_FAILED} are dropped too; any other failed download keeps them.
+     * Carries out the transfers and keeps a completed map. A map whose contents have the reference's size and digest and that the receiver
+     * keeps is present; any other end of the download leaves it missing. A download whose announced contents do not have the reference's size
+     * and digest is canceled at once and its received bytes are dropped. The bytes of a download that failed with
+     * {@link TransferFailure#VERIFICATION_FAILED}, {@link TransferFailure#TOO_LARGE} or {@link TransferFailure#STORAGE_FAILED} are dropped too;
+     * any other failed download keeps them.
      *
      * @throws IOException if the transfer port fails
      */
@@ -249,7 +250,7 @@ public final class MapExchange<A> implements Closeable {
         }
 
         TransferPayload payload = running.getPayload();
-        boolean matching = payload != null && MessageDigest.isEqual(payload.getDigest(), map.getDigest());
+        boolean matching = payload != null && payload.getSize() == map.getSize() && MessageDigest.isEqual(payload.getDigest(), map.getDigest());
 
         if (!running.isDone() && payload != null && !matching) {
             running.cancel();

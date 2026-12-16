@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.engine.replay;
 
 import org.fogofwarlabs.sc4j.base.identity.SessionIdentity;
 import org.fogofwarlabs.sc4j.base.version.SemanticVersion;
+import org.fogofwarlabs.sc4j.base.work.DirectWorkService;
 import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
@@ -141,7 +142,7 @@ public final class ReplayGameScenario {
     public @NotNull GameSetup createSetup(long seed) {
         String name = this.map.getName();
 
-        return new GameSetup.Builder(new MapReference(name, this.mapContents))
+        return new GameSetup.Builder(new MapReference(name, this.mapContents.length, this.mapContents))
                 .addPlayer(new PlayerSlot(0, ControllerKind.COMPUTER, 0, 0, this.scenario.getWardens()))
                 .addPlayer(new PlayerSlot(1, ControllerKind.COMPUTER, 1, 1, this.scenario.getRaiders()))
                 .addPlayer(new PlayerSlot(2, ControllerKind.NEUTRAL, 2, 2, null))
@@ -185,7 +186,7 @@ public final class ReplayGameScenario {
     public @NotNull EngineReplay record(@NotNull EngineReplayFormat format, @NotNull Game game, int endTick,
                                         @NotNull List<@NotNull Long> tickHashes) {
         Player person = game.getPlayer(SCOUT_SLOT);
-        GameSession session = SessionFactory.createLocal(game, this.getCommands(), person);
+        GameSession session = SessionFactory.createLocal(new DirectWorkService().getRoot(), game, this.getCommands(), person);
         ReplayRecorder recorder = format.createRecorder(game, CHECKPOINT_INTERVAL);
         CommandSink sink = session.getCommandSink();
         int order = 0;
@@ -230,7 +231,7 @@ public final class ReplayGameScenario {
 
         ReplayInputs inputs = replay.createInputs(listener);
         ReplayPlayer player = new ReplayPlayer(game, inputs, replay.getEndTick());
-        GameSession session = SessionFactory.createReplay(player, this.getCommands());
+        GameSession session = SessionFactory.createReplay(new DirectWorkService().getRoot(), player, this.getCommands());
 
         while (session.runTick()) {
             tickHashes.add(game.computeStateHash());

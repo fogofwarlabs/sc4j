@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.demo.net;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
+import org.fogofwarlabs.sc4j.base.work.WorkScope;
 import org.fogofwarlabs.sc4j.beaconlink.api.BeaconLinkSession;
 import org.fogofwarlabs.sc4j.beaconlink.api.LinkNetwork;
 import org.fogofwarlabs.sc4j.beaconlink.api.LinkParticipant;
@@ -23,6 +24,7 @@ import org.fogofwarlabs.sc4j.engine.net.game.StartBarrier;
 import org.fogofwarlabs.sc4j.engine.net.lobby.*;
 import org.fogofwarlabs.sc4j.engine.net.transport.TransportTimeouts;
 import org.fogofwarlabs.sc4j.engine.rollback.RollbackSession;
+import org.fogofwarlabs.sc4j.engine.rollback.SnapshotIntervalSetting;
 import org.fogofwarlabs.sc4j.engine.session.SessionRules;
 import org.fogofwarlabs.sc4j.net.DatagramLink;
 import org.fogofwarlabs.sc4j.net.GameNetwork;
@@ -126,16 +128,16 @@ public final class DemoLobby<A> implements Closeable {
         }
 
         /**
-         * Returns the ticks between two snapshots of a tick-stamped session's timeline on this machine
-         * ({@link RollbackSession#setSnapshotInterval}); each machine chooses its own, and a turn-based session takes none.
+         * Returns how a tick-stamped session's timeline on this machine takes the ticks between two snapshots
+         * ({@link RollbackSession#setSnapshotIntervalSetting}); each machine chooses its own, and a turn-based session takes none.
          * <p>
-         * Returns the snapshot interval of the settings.
+         * Returns the snapshot interval setting of the settings ({@link DemoNetworkSettings#getSnapshotIntervalSetting()}).
          *
-         * @return the snapshot interval
+         * @return the setting
          */
         @Override
-        public int getSnapshotInterval() {
-            return this.settings.getSnapshotInterval();
+        public @NotNull SnapshotIntervalSetting getSnapshotIntervalSetting() {
+            return this.settings.getSnapshotIntervalSetting();
         }
 
         /**
@@ -195,13 +197,14 @@ public final class DemoLobby<A> implements Closeable {
      * @param map      the room's map, one of the demo's maps
      * @param format   the replay format of the game's recording
      * @param clock    the clock of the lobby, the room directory and the game
+     * @param work     the parent of the game session's work scope
      * @return the created {@link DemoLobby} instance
      * @throws IOException if the network cannot be bound, for example because its fixed port is taken
      */
     public static @NotNull DemoLobby<InetSocketAddress> host(@NotNull DemoNetworkSettings settings, @NotNull ModIdentity identity,
                                                              @NotNull DemoGames games, @NotNull String name, @NotNull String roomName,
                                                              @NotNull MapReference map, @NotNull GameFileFormat<?> format,
-                                                             @NotNull NetworkClock clock) throws IOException {
+                                                             @NotNull NetworkClock clock, @NotNull WorkScope work) throws IOException {
         LanNetwork network = LanNetwork.open(settings.getHostAddress());
 
         try {
@@ -212,7 +215,7 @@ public final class DemoLobby<A> implements Closeable {
 
             lobby.publish(new LanRoomDirectory(network, clock, identity, List.of(settings.getHostAddress())), roomName);
 
-            return new DemoLobby<>(lobby, clock, games, new DemoGameFactory<>(settings, clock, format), rules);
+            return new DemoLobby<>(lobby, clock, work, games, new DemoGameFactory<>(settings, clock, format), rules);
         } catch (IOException | RuntimeException exception) {
             network.close();
 
@@ -235,6 +238,7 @@ public final class DemoLobby<A> implements Closeable {
      * @param password the password a joiner must give, empty for a public room
      * @param format   the replay format of the game's recording
      * @param clock    the clock of the lobby and the game
+     * @param work     the parent of the game session's work scope
      * @return the created {@link DemoLobby} instance
      * @throws IOException              if the map cannot be read
      * @throws IllegalArgumentException if a name is longer than a room advertisement allows, the capacity is out of range or the turn rate is not one of the demo's
@@ -242,7 +246,7 @@ public final class DemoLobby<A> implements Closeable {
     public static @NotNull DemoLobby<LinkParticipant> host(@NotNull BeaconLinkSession session, @NotNull ModIdentity identity,
                                                            @NotNull DemoGames games, @NotNull String name, @NotNull String roomName,
                                                            @NotNull MapReference map, int capacity, int turnRate, @NotNull String password,
-                                                           @NotNull GameFileFormat<?> format, @NotNull NetworkClock clock) throws IOException {
+                                                           @NotNull GameFileFormat<?> format, @NotNull NetworkClock clock, @NotNull WorkScope work) throws IOException {
         LinkNetwork network = new LinkNetwork(session);
         DemoRoomRules rules = new DemoRoomRules(games);
         LobbyHost<LinkParticipant> lobby = new LobbyHost<>(network, clock, identity, games.getContent().createSetupCodec(), games.getMaps(), rules,
@@ -256,7 +260,7 @@ public final class DemoLobby<A> implements Closeable {
             throw exception;
         }
 
-        return new DemoLobby<>(lobby, clock, games, new DemoGameFactory<>(DemoNetworkSettings.ANY_PORTS, clock, format), rules);
+        return new DemoLobby<>(lobby, clock, work, games, new DemoGameFactory<>(DemoNetworkSettings.ANY_PORTS, clock, format), rules);
     }
 
     /**
@@ -269,19 +273,20 @@ public final class DemoLobby<A> implements Closeable {
      * @param hostAddress the address of the host's network
      * @param format      the replay format of the game's recording
      * @param clock       the clock of the lobby and the game
+     * @param work        the parent of the game session's work scope
      * @return the created {@link DemoLobby} instance
      * @throws IOException if the network cannot be bound
      */
     public static @NotNull DemoLobby<InetSocketAddress> join(@NotNull DemoNetworkSettings settings, @NotNull ModIdentity identity,
                                                              @NotNull DemoGames games, @NotNull String name, @NotNull InetSocketAddress hostAddress,
-                                                             @NotNull GameFileFormat<?> format, @NotNull NetworkClock clock) throws IOException {
+                                                             @NotNull GameFileFormat<?> format, @NotNull NetworkClock clock, @NotNull WorkScope work) throws IOException {
         LanNetwork network = LanNetwork.open(settings.getJoinAddress());
 
         try {
             LobbyGuest<InetSocketAddress> lobby = new LobbyGuest<>(network, RoomJoin.direct(hostAddress, ""), clock, identity,
                                                                    games.getContent().createSetupCodec(), games.getMaps(), name);
 
-            return new DemoLobby<>(lobby, clock, games, new DemoGameFactory<>(settings, clock, format), null);
+            return new DemoLobby<>(lobby, clock, work, games, new DemoGameFactory<>(settings, clock, format), null);
         } catch (RuntimeException exception) {
             network.close();
 
@@ -302,19 +307,21 @@ public final class DemoLobby<A> implements Closeable {
      * @param password the password of a private room, ignored for a public room
      * @param format   the replay format of the game's recording
      * @param clock    the clock of the lobby and the game
+     * @param work     the parent of the game session's work scope
      * @return the created {@link DemoLobby} instance
      * @throws IllegalArgumentException if the room is the session's own
      * @throws IllegalStateException    if the session has a channel to the host already
      */
     public static @NotNull DemoLobby<LinkParticipant> join(@NotNull BeaconLinkSession session, @NotNull FoundRoom<LinkParticipant> room,
                                                            @NotNull ModIdentity identity, @NotNull DemoGames games, @NotNull String name,
-                                                           @NotNull String password, @NotNull GameFileFormat<?> format, @NotNull NetworkClock clock) {
+                                                           @NotNull String password, @NotNull GameFileFormat<?> format, @NotNull NetworkClock clock,
+                                                           @NotNull WorkScope work) {
         LinkNetwork network = new LinkNetwork(session);
         RoomJoin<LinkParticipant> join = new LinkRoomDirectory(network).join(room, password);
         LobbyGuest<LinkParticipant> lobby = new LobbyGuest<>(network, join, clock, identity,
                                                              games.getContent().createSetupCodec(), games.getMaps(), name);
 
-        return new DemoLobby<>(lobby, clock, games, new DemoGameFactory<>(DemoNetworkSettings.ANY_PORTS, clock, format), null);
+        return new DemoLobby<>(lobby, clock, work, games, new DemoGameFactory<>(DemoNetworkSettings.ANY_PORTS, clock, format), null);
     }
 
 
@@ -325,10 +332,10 @@ public final class DemoLobby<A> implements Closeable {
 
     private boolean closed;
 
-    private DemoLobby(@NotNull GameLobby<A> lobby, @NotNull NetworkClock clock, @NotNull DemoGames games, @NotNull DemoGameFactory<A> factory,
-                      @Nullable DemoRoomRules rules) {
+    private DemoLobby(@NotNull GameLobby<A> lobby, @NotNull NetworkClock clock, @NotNull WorkScope work, @NotNull DemoGames games,
+                      @NotNull DemoGameFactory<A> factory, @Nullable DemoRoomRules rules) {
         this.lobby   = lobby;
-        this.game    = new NetworkGame<>(lobby, clock, games, factory);
+        this.game    = new NetworkGame<>(work, lobby, clock, games, factory);
         this.factory = factory;
         this.rules   = rules;
 

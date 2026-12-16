@@ -45,7 +45,7 @@ final class MapCatalogTest {
         Assertions.assertFalse(firstReference.isSameMap(secondReference));
         Assertions.assertNull(catalog.find(MapReference.create("first", secondContents)));
         Assertions.assertNull(catalog.find(MapReference.create("renamed", firstContents)));
-        Assertions.assertThrows(IllegalArgumentException.class, () -> catalog.require(new MapReference("first", new byte[0])));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> catalog.require(new MapReference("first", 0L, new byte[0])));
         Assertions.assertThrows(IllegalArgumentException.class, () -> catalog.add("first", firstContents, first));
         Assertions.assertArrayEquals(secondContents, catalog.findContents(setup.getMap()));
         Assertions.assertNull(catalog.findContents(MapReference.create("first", secondContents)));

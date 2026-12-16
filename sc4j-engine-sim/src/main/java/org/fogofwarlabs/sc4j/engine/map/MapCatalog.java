@@ -10,8 +10,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Holds loaded maps with their file contents, each under the {@link MapReference} of its file (name and digest); a {@link MapSource} that
- * answers by the setup's map reference. Two maps may share a name if their digests differ.
+ * Holds loaded maps with their file contents, each under the {@link MapReference} of its file (name, size and digest); a {@link MapSource}
+ * that answers by the setup's map reference. Two maps may share a name if their digests differ.
  * <p>
  * A loaded map is shared by every game of it and must not change after loading.
  */

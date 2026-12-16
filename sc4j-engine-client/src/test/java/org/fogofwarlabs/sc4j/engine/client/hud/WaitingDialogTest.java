@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.client.hud;
 
+import org.fogofwarlabs.sc4j.base.work.DirectWorkService;
 import org.fogofwarlabs.sc4j.engine.client.SkirmishSessionScenario;
 import org.fogofwarlabs.sc4j.engine.client.camera.Camera;
 import org.fogofwarlabs.sc4j.engine.client.display.DisplayScale;
@@ -153,7 +154,7 @@ final class WaitingDialogTest {
         SessionRoster roster = SessionRoster.of(List.of(local, remote), List.of(localPlayer, game.getPlayer(REMOTE_SLOT)), local);
         LockstepSession lockstep = new LockstepSession(game, transport, commands, roster, new TurnSchedule(1, 1), null, null);
 
-        return SessionFactory.createNetwork(lockstep, commands, localPlayer);
+        return SessionFactory.createNetwork(new DirectWorkService().getRoot(), lockstep, commands, localPlayer);
     }
 
     private static void press(@NotNull UiLayerStack layers, @NotNull GameScreen screen, float x, float y) {

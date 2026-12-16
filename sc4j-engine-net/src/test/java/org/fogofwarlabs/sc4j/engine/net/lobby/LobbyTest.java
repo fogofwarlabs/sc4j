@@ -41,7 +41,7 @@ import java.util.stream.Stream;
 
 /**
  * Tests the engine's room lobby on in-memory local networks with a manual clock: joins, refusals, slots, options, chat, map transfer, room
- * listing, the start and rejoins over a network of connections.
+ * listing, the round trip times to the members, the start and rejoins over a network of connections.
  */
 final class LobbyTest {
     private static final int DIGEST_LENGTH = 32;
@@ -70,6 +70,8 @@ final class LobbyTest {
     private static final @NotNull GameOption<Integer> GOLD = GameOption.of("gold", Integer.class, 100);
 
     private static final int LISTED_NAME_LENGTH = 16;
+
+    private static final long MEASURED_ROUND_TRIP_MILLIS = 37L;
 
     /**
      * Tests a condition of the polled lobbies.
@@ -201,15 +203,19 @@ final class LobbyTest {
     }
 
     /**
-     * Holds a local network whose reachability reports blocked peers unreachable.
+     * Holds a local network whose reachability reports blocked peers unreachable and a set round trip time to every peer.
      */
     private static final class BlockingNetwork implements GameNetwork<InetSocketAddress> {
         private final @NotNull LanNetwork network;
         private final @NotNull Set<@NotNull InetSocketAddress> blocked;
 
+        private long roundTripMillis;
+
         private BlockingNetwork(@NotNull LanNetwork network) {
             this.network = network;
             this.blocked = new HashSet<>();
+
+            this.roundTripMillis = PeerReachability.UNKNOWN_ROUND_TRIP;
         }
 
         @Override
@@ -233,6 +239,11 @@ final class LobbyTest {
                 @Override
                 public boolean isRelayed(@NotNull InetSocketAddress peer) {
                     return false;
+                }
+
+                @Override
+                public long getRoundTripMillis(@NotNull InetSocketAddress peer) {
+                    return BlockingNetwork.this.roundTripMillis;
                 }
 
                 @Override
@@ -989,6 +1000,40 @@ final class LobbyTest {
         Assertions.assertEquals(LobbyState.OPEN, first.getLobbyState());
 
         this.pollUntil(() -> host.getRoom().getMembers().size() == 2 && host.isReadyToStart());
+    }
+
+    @Test
+    void get_round_trip_millis_should_take_the_network_measurement_before_the_lobby_connection() throws IOException {
+        SessionIdentity identity = createIdentity("1.0.0", 1);
+        LobbyHost<InetSocketAddress> host = this.host(identity, this.createDuelSlots(), 3, "");
+        LobbyGuest<InetSocketAddress> first = this.join(host, identity, this.hostMaps, "");
+
+        this.pollUntil(() -> first.getLocalMember() != null);
+
+        BlockingNetwork measuring = new BlockingNetwork(new LanNetwork(this.memory.open()));
+
+        this.networks.add(measuring);
+        measuring.roundTripMillis = MEASURED_ROUND_TRIP_MILLIS;
+
+        LobbyGuest<InetSocketAddress> second = this.join(measuring, host, identity, this.hostMaps, "");
+
+        this.pollUntil(() -> first.getRoom() != null && first.getRoom().getMembers().size() == 3 &&
+                             second.getRoom() != null && second.getRoom().getMembers().size() == 3);
+
+        List<RoomMember> hostMembers = host.getRoom().getMembers();
+        List<RoomMember> firstMembers = Objects.requireNonNull(first.getRoom()).getMembers();
+        List<RoomMember> secondMembers = Objects.requireNonNull(second.getRoom()).getMembers();
+
+        this.pollUntil(() -> host.getRoundTripMillis(hostMembers.get(1).getPeer()) != PeerReachability.UNKNOWN_ROUND_TRIP &&
+                             first.getRoundTripMillis(firstMembers.get(0).getPeer()) != PeerReachability.UNKNOWN_ROUND_TRIP);
+
+        Assertions.assertEquals(PeerReachability.UNKNOWN_ROUND_TRIP, host.getRoundTripMillis(hostMembers.get(0).getPeer()), "the own member");
+        Assertions.assertTrue(host.getRoundTripMillis(hostMembers.get(1).getPeer()) >= 0L, "the lobby connection measures the guest");
+        Assertions.assertEquals(PeerReachability.UNKNOWN_ROUND_TRIP, first.getRoundTripMillis(firstMembers.get(2).getPeer()),
+                                "a network of plain sockets measures no other guest");
+        Assertions.assertEquals(MEASURED_ROUND_TRIP_MILLIS, second.getRoundTripMillis(secondMembers.get(0).getPeer()), "the measured host");
+        Assertions.assertEquals(MEASURED_ROUND_TRIP_MILLIS, second.getRoundTripMillis(secondMembers.get(1).getPeer()), "the measured guest");
+        Assertions.assertEquals(PeerReachability.UNKNOWN_ROUND_TRIP, second.getRoundTripMillis(secondMembers.get(2).getPeer()), "the own member");
     }
 
     @Test

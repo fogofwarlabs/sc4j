@@ -43,6 +43,11 @@ public abstract class LevelCurve {
         }
 
         @Override
+        public boolean canCaptureConcurrently() {
+            return true;
+        }
+
+        @Override
         public void writeValue(@NotNull StateSnapshotWriter writer, @NotNull LevelCurve value) {
             if (value instanceof LinearCurve linear) {
                 writer.writeInt(LINEAR_FORM);

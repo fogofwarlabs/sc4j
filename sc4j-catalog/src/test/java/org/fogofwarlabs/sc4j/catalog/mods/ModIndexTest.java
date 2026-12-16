@@ -64,7 +64,7 @@ final class ModIndexTest {
     @Test
     void read_should_fetch_the_catalog_from_its_address() throws IOException {
         try (ReleaseServerScenario server = ReleaseServerScenario.start()) {
-            ReleaseClient client = new ReleaseClient(server.getApi());
+            ReleaseClient client = server.createClient();
             ModIndex index = new ModIndex(client, server.addFile("mods.json", CATALOG.getBytes(StandardCharsets.UTF_8)));
             ModIndex missing = new ModIndex(client, server.getApi().resolve("missing.json"));
             ReleaseException exception = Assertions.assertThrows(ReleaseException.class, missing::read);

@@ -7,6 +7,8 @@ import javafx.scene.Scene;
 import javafx.scene.control.*;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.Region;
+import org.fogofwarlabs.sc4j.base.work.DirectWorkService;
+import org.fogofwarlabs.sc4j.base.work.WorkService;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.file.ConfiguredNode;
 import org.fogofwarlabs.sc4j.install.InstallLayout;
 import org.fogofwarlabs.sc4j.launcher.i18n.LauncherTexts;
@@ -22,9 +24,7 @@ import org.fogofwarlabs.sc4j.translate.service.TranslationPresetUtils;
 import org.fogofwarlabs.sc4j.translate.service.model.*;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.BeforeAll;
-import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.net.URI;
@@ -300,29 +300,6 @@ final class OptionsScreenTest {
         });
     }
 
-    private static @NotNull OptionsScreen createScreen(@NotNull LauncherTexts texts, @NotNull Path directory, @NotNull PingActions actions) {
-        return createScreen(texts, directory, actions, createUpdateView(texts));
-    }
-
-    private static @NotNull OptionsScreen createScreen(@NotNull LauncherTexts texts, @NotNull Path directory, @NotNull PingActions actions,
-                                                       @NotNull UpdateView view) {
-        return createScreen(createShell(texts, directory), texts, directory, actions, view);
-    }
-
-    private static @NotNull OptionsScreen createScreen(@NotNull LauncherShell shell, @NotNull LauncherTexts texts, @NotNull Path directory,
-                                                       @NotNull PingActions actions, @NotNull UpdateView view) {
-        return createScreen(shell, texts, directory, actions, view, TranslationPresetUtils.getPresets());
-    }
-
-    private static @NotNull OptionsScreen createScreen(@NotNull LauncherShell shell, @NotNull LauncherTexts texts, @NotNull Path directory,
-                                                       @NotNull PingActions actions, @NotNull UpdateView view,
-                                                       @NotNull List<@NotNull TranslationPreset> presets) {
-        InstallLayout install = InstallLayout.of(directory);
-        LauncherTranslation translation = new LauncherTranslation(install.getTranslationFiles(), presets);
-
-        return new OptionsScreen(shell, texts, null, false, true, false, view, NODES, null, new LauncherNodeRunner(install), translation, actions);
-    }
-
     private static @NotNull ComboBox<?> findModelChoice(@NotNull Node root, @NotNull LauncherTexts texts) {
         return findComboBox(root, texts.get("translation.none"));
     }
@@ -361,13 +338,49 @@ final class OptionsScreenTest {
         return titles;
     }
 
+    private @NotNull WorkService service;
+
+    @BeforeEach
+    void createService() {
+        this.service = new DirectWorkService();
+    }
+
+    @AfterEach
+    void closeService() {
+        this.service.close();
+    }
+
+    private @NotNull OptionsScreen createScreen(@NotNull LauncherTexts texts, @NotNull Path directory, @NotNull PingActions actions) {
+        return this.createScreen(texts, directory, actions, createUpdateView(texts));
+    }
+
+    private @NotNull OptionsScreen createScreen(@NotNull LauncherTexts texts, @NotNull Path directory, @NotNull PingActions actions,
+                                                @NotNull UpdateView view) {
+        return this.createScreen(createShell(texts, directory), texts, directory, actions, view);
+    }
+
+    private @NotNull OptionsScreen createScreen(@NotNull LauncherShell shell, @NotNull LauncherTexts texts, @NotNull Path directory,
+                                                @NotNull PingActions actions, @NotNull UpdateView view) {
+        return this.createScreen(shell, texts, directory, actions, view, TranslationPresetUtils.getPresets());
+    }
+
+    private @NotNull OptionsScreen createScreen(@NotNull LauncherShell shell, @NotNull LauncherTexts texts, @NotNull Path directory,
+                                                @NotNull PingActions actions, @NotNull UpdateView view,
+                                                @NotNull List<@NotNull TranslationPreset> presets) {
+        InstallLayout install = InstallLayout.of(directory);
+        LauncherTranslation translation = new LauncherTranslation(install.getTranslationFiles(), presets, this.service.getRoot());
+        LauncherNodeRunner runner = new LauncherNodeRunner(install, this.service.getRoot());
+
+        return new OptionsScreen(shell, texts, null, false, true, false, view, NODES, null, runner, translation, actions);
+    }
+
     @Test
     void settings_screen_shows_two_columns_of_equal_width(@TempDir @NotNull Path directory) throws Exception {
         LauncherTexts texts = LauncherTexts.of(UiLanguage.ENGLISH);
 
         LauncherFxScenario.run(() -> {
             UpdateView view = createUpdateView(texts);
-            GridPane root = createScreen(texts, directory, new PingActions(), view).getRoot();
+            GridPane root = this.createScreen(texts, directory, new PingActions(), view).getRoot();
 
             view.showStatus(texts.get("update.current"), Tone.SUCCESS, false);
             ThemeUtils.apply(new Scene(root, SCENE_WIDTH, SCENE_HEIGHT), UiLanguage.ENGLISH);
@@ -440,14 +453,14 @@ final class OptionsScreenTest {
     void high_performance_gpu_switch_shows_where_the_graphics_preference_exists_and_reports_changes(@TempDir @NotNull Path directory) throws Exception {
         LauncherTexts texts = LauncherTexts.of(UiLanguage.ENGLISH);
         InstallLayout install = InstallLayout.of(directory);
-        LauncherTranslation translation = new LauncherTranslation(install.getTranslationFiles(), List.of());
+        LauncherTranslation translation = new LauncherTranslation(install.getTranslationFiles(), List.of(), this.service.getRoot());
 
         LauncherFxScenario.run(() -> {
             PingActions actions = new PingActions();
             UpdateView view = createUpdateView(texts);
             GridPane root = new OptionsScreen(createShell(texts, directory), texts, null, false, true, true, view, NODES, null,
-                                              new LauncherNodeRunner(install), translation, actions).getRoot();
-            GridPane hidden = createScreen(texts, directory, new PingActions()).getRoot();
+                                              new LauncherNodeRunner(install, this.service.getRoot()), translation, actions).getRoot();
+            GridPane hidden = this.createScreen(texts, directory, new PingActions()).getRoot();
             List<Node> fields = ((Parent) root.lookup(FORM_SELECTOR)).getChildrenUnmodifiable();
             CheckBox gpu = (CheckBox) fields.get(3).lookup(CHECK_BOX_SELECTOR);
 
@@ -474,7 +487,7 @@ final class OptionsScreenTest {
 
         LauncherFxScenario.run(() -> {
             LauncherShell shell = createShell(texts, directory);
-            OptionsScreen screen = createScreen(shell, texts, directory, actions, createUpdateView(texts));
+            OptionsScreen screen = this.createScreen(shell, texts, directory, actions, createUpdateView(texts));
             Parent root = shell.getRoot();
             ComboBox<?> choice;
 
@@ -539,7 +552,7 @@ final class OptionsScreenTest {
         PingActions actions = new PingActions();
 
         LauncherFxScenario.run(() -> {
-            GridPane root = createScreen(texts, directory, actions).getRoot();
+            GridPane root = this.createScreen(texts, directory, actions).getRoot();
 
             ThemeUtils.apply(new Scene(root, SCENE_WIDTH, SCENE_HEIGHT), UiLanguage.ENGLISH);
             root.applyCss();
@@ -568,7 +581,7 @@ final class OptionsScreenTest {
 
         LauncherFxScenario.run(() -> {
             LauncherShell shell = createShell(texts, directory);
-            OptionsScreen screen = createScreen(shell, texts, directory, actions, createUpdateView(texts), List.of(preset));
+            OptionsScreen screen = this.createScreen(shell, texts, directory, actions, createUpdateView(texts), List.of(preset));
             ComboBox<?> choice = findModelChoice(screen.getRoot(), texts);
 
             Assertions.assertEquals(2, choice.getItems().size(), "Off and the installed preset are offered");
@@ -589,7 +602,7 @@ final class OptionsScreenTest {
 
             LauncherFxScenario.run(() -> {
                 LauncherShell shell = createShell(texts, directory);
-                OptionsScreen screen = createScreen(shell, texts, directory, new PingActions(), createUpdateView(texts));
+                OptionsScreen screen = this.createScreen(shell, texts, directory, new PingActions(), createUpdateView(texts));
                 Parent root = shell.getRoot();
                 GridPane grid = screen.getRoot();
 

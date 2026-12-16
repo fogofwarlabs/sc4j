@@ -18,8 +18,8 @@ import java.util.*;
 import java.util.stream.Stream;
 
 /**
- * Tests that the folder lobby maps find maps by the digest of their contents and receive maps into resumable partial files of the save
- * folder.
+ * Tests that the folder lobby maps find maps by the size and digest of their contents and receive maps into resumable partial files of the
+ * save folder.
  */
 final class FolderLobbyMapsTest {
     private static final int MAP_SIZE = 1000;
@@ -84,6 +84,17 @@ final class FolderLobbyMapsTest {
 
             Assertions.assertArrayEquals(contents, read.array(), "the host sends the file's contents");
         }
+    }
+
+    @Test
+    void find_file_should_take_only_a_file_of_the_reference_size(@TempDir @NotNull Path folder) throws IOException {
+        byte[] contents = createMap(MAP_SEED);
+        FolderLobbyMaps maps = new FolderLobbyMaps(MapFolders.of(List.of(folder), SAVE_FOLDER), EXTENSION);
+        MapReference duel = MapReference.create("Duel", contents);
+        Path file = Files.write(folder.resolve("duel.map"), contents);
+
+        Assertions.assertEquals(file, maps.findFile(duel));
+        Assertions.assertNull(maps.findFile(new MapReference("Duel", MAP_SIZE + 1L, duel.getDigest())), "a file of another size is passed over");
     }
 
     @Test

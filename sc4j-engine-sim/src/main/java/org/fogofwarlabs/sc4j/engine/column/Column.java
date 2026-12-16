@@ -76,6 +76,36 @@ public abstract class Column {
     public abstract void contributeStateHash(@NotNull StateHash hash, int index);
 
     /**
+     * Mixes the values of consecutive entities into the hash, in index order.
+     *
+     * @param hash  the hash being computed
+     * @param start the index of the first entity
+     * @param end   the index after the last entity
+     * @implSpec Mixes the value of each entity ({@link #contributeStateHash(StateHash, int)}) in index order. A column that holds its values in
+     *         a primitive array mixes the range as a whole ({@link StateHash#mixInts}).
+     */
+    public void contributeStateHash(@NotNull StateHash hash, int start, int end) {
+        for (int index = start; index < end; index++) {
+            this.contributeStateHash(hash, index);
+        }
+    }
+
+    /**
+     * Tests whether this column can be written concurrently with other parts of its game ({@link StateSnapshotWriter}): its
+     * {@link #writeSnapshot} reads only the column's own values. A pool or a table whose columns all answer {@code true} can be written
+     * concurrently ({@link org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor#canCaptureConcurrently()}).
+     * <p>
+     * Each class answers for the values it writes: a subclass whose {@link #writeSnapshot} reads further state combines the answer of its
+     * superclass with its own, and answers {@code false} for state that other parts read or change.
+     *
+     * @return {@code true} if the column can be written concurrently with other parts, {@code false} otherwise
+     * @implSpec {@code false}.
+     */
+    public boolean canCaptureConcurrently() {
+        return false;
+    }
+
+    /**
      * Writes every value of the column, in index order.
      *
      * @param writer the writer of the snapshot

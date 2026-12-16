@@ -1,6 +1,8 @@
 package org.fogofwarlabs.sc4j.catalog;
 
 import org.fogofwarlabs.sc4j.base.version.SemanticVersion;
+import org.fogofwarlabs.sc4j.base.work.DirectWorkService;
+import org.fogofwarlabs.sc4j.base.work.WorkScope;
 import org.fogofwarlabs.sc4j.catalog.github.ReleaseRepository;
 import org.fogofwarlabs.sc4j.catalog.test.ReleaseServerScenario;
 import org.jetbrains.annotations.NotNull;
@@ -12,8 +14,8 @@ import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * Tests the release status against a local stand-in for GitHub: a check that reads the latest release once on its own thread, a check whose
- * read fails, a check through a reader of its own, and a status that never changes.
+ * Tests the release status against a local stand-in for GitHub: a check that reads the latest release once as a task of its lane, a check
+ * whose read fails, a check through a reader of its own, and a status that never changes, with the checks run inline on a direct work service.
  */
 final class ReleaseStatusTest {
     private static final @NotNull String REPOSITORY = "owner/sc4j";
@@ -42,10 +44,17 @@ final class ReleaseStatusTest {
         return state;
     }
 
+
+    private final @NotNull WorkScope work;
+
+    ReleaseStatusTest() {
+        this.work = new DirectWorkService().getRoot();
+    }
+
     @Test
     void a_checked_status_reads_the_latest_release_when_first_asked() throws IOException, InterruptedException {
         try (ReleaseServerScenario server = ReleaseServerScenario.start()) {
-            ReleaseStatus status = ReleaseStatus.ofRepository(RUNNING, server.getApi(), requireRepository());
+            ReleaseStatus status = ReleaseStatus.ofRepository(RUNNING, server.getApi(), requireRepository(), this.work.getBlocking());
 
             server.addRelease(REPOSITORY, "v" + LATEST, Map.of());
 
@@ -58,7 +67,7 @@ final class ReleaseStatusTest {
     @Test
     void a_failed_read_leaves_the_state_unknown() throws IOException, InterruptedException {
         try (ReleaseServerScenario server = ReleaseServerScenario.start()) {
-            ReleaseStatus status = ReleaseStatus.ofRepository(RUNNING, server.getApi(), requireRepository());
+            ReleaseStatus status = ReleaseStatus.ofRepository(RUNNING, server.getApi(), requireRepository(), this.work.getBlocking());
 
             Assertions.assertEquals(ReleaseState.UNKNOWN, awaitState(status), "a repository without release");
             Assertions.assertNull(status.getLatestVersion());
@@ -72,8 +81,8 @@ final class ReleaseStatusTest {
             reads.incrementAndGet();
 
             return LATEST;
-        });
-        ReleaseStatus same = ReleaseStatus.ofReader(LATEST, () -> LATEST);
+        }, this.work.getBlocking());
+        ReleaseStatus same = ReleaseStatus.ofReader(LATEST, () -> LATEST, this.work.getBlocking());
 
         Assertions.assertEquals(ReleaseState.UPDATE_AVAILABLE, awaitState(newer));
         Assertions.assertEquals(LATEST, newer.getLatestVersion());

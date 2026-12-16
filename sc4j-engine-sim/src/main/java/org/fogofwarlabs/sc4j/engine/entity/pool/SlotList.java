@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.entity.pool;
 
+import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.jetbrains.annotations.NotNull;
@@ -240,6 +241,19 @@ public final class SlotList {
     void resize(int capacity) {
         this.nextIndices     = Arrays.copyOf(this.nextIndices, capacity + 1);
         this.previousIndices = Arrays.copyOf(this.previousIndices, capacity + 1);
+    }
+
+    /**
+     * Mixes the list into a state hash: its first and last index, its size, then the next link of every index from {@code 1} up to the
+     * capacity as a whole ({@link StateHash#mixInts}).
+     *
+     * @param hash the hash being computed
+     */
+    void contributeStateHash(@NotNull StateHash hash) {
+        hash.mix(this.firstIndex);
+        hash.mix(this.lastIndex);
+        hash.mix(this.size);
+        hash.mixInts(this.nextIndices, 1, this.nextIndices.length);
     }
 
     /**

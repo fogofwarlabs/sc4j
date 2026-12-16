@@ -218,7 +218,9 @@ final class SoundEffectListenerTest {
     }
 
     private static @NotNull GameSetup createSetup() {
-        return new GameSetup.Builder(new MapReference("empty", new byte[0])).addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null)).build();
+        return new GameSetup.Builder(new MapReference("empty", 0L, new byte[0]))
+                .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
+                .build();
     }
 
     private static @NotNull AnimationSystem createAnimationSystem(@NotNull SoundEffects sounds) {
@@ -392,7 +394,7 @@ final class SoundEffectListenerTest {
         journal.play();
 
         Assertions.assertEquals(List.of(CLICK_AT_UNIT, CLICK_AT_UNIT), played, "the tick that runs again plays neither sound twice");
-        Assertions.assertEquals(1, timeline.getRestoreCount());
+        Assertions.assertEquals(1, timeline.getCosts().getRestoreCount());
         Assertions.assertEquals(POSITION_CLICKS, journal.getPlayedCount());
         Assertions.assertEquals(POSITION_CLICKS, journal.getSkippedCount());
         Assertions.assertEquals(0, journal.getCancelledCount());

@@ -126,9 +126,10 @@ public final class AnimationScenario {
         content.register(this.otherVisualType, visual);
         content.register(this.unitType, new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.VISUAL, this.visualType).build());
 
-        GameSetup setup = new GameSetup.Builder(new MapReference("empty", new byte[0])).addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
-                                                                                       .setSeed(SEED)
-                                                                                       .build();
+        GameSetup setup = new GameSetup.Builder(new MapReference("empty", 0L, new byte[0]))
+                .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
+                .setSeed(SEED)
+                .build();
 
         this.game = Game.create(builder.build(), setup);
     }

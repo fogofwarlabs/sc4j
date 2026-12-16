@@ -1,12 +1,15 @@
 package org.fogofwarlabs.sc4j.engine.script;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.work.DedicatedExecutor;
+import org.fogofwarlabs.sc4j.base.work.ThreadSpec;
 import org.fogofwarlabs.sc4j.engine.random.DeterministicRandom;
 import org.fogofwarlabs.sc4j.engine.random.PcgRandom;
 import org.fogofwarlabs.sc4j.engine.random.RandomState;
 import org.fogofwarlabs.sc4j.engine.script.wasmtime.*;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
@@ -21,8 +24,6 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.*;
-import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * Runs scripts in one QuickJS runtime and context: the QuickJS build in a wasmtime store of its own, whose linear memory holds the whole
@@ -72,7 +73,7 @@ public final class ScriptMachine implements SnapshotContributor, StateHashContri
      * The stack size of the machine's thread: the native stack of the Wasm code and room for the host frames around it.
      */
     private static final long THREAD_STACK_SIZE = WasmtimeEngine.MAX_WASM_STACK_SIZE + 16L * 1024 * 1024;
-    private static final @NotNull String THREAD_NAME_PREFIX = "sc4j-script-machine-";
+    private static final @NotNull String THREAD_NAME = "script-machine";
 
     private static final int WASI_ERRNO_BADF = 8;
     private static final int WASI_ERRNO_NOSYS = 52;
@@ -103,8 +104,6 @@ public final class ScriptMachine implements SnapshotContributor, StateHashContri
     private static final @NotNull String UNKNOWN_EXCEPTION = "The script threw a value without a text";
     private static final @NotNull String STEP_LIMIT_MESSAGE = "The call reached its step limit";
     private static final @NotNull String SOFT_FUEL_LIMIT_MESSAGE = "The call used up its soft fuel limit";
-
-    private static final @NotNull AtomicInteger THREAD_NUMBERS = new AtomicInteger();
 
     /**
      * Represents a piece of work of the machine's thread.
@@ -255,12 +254,12 @@ public final class ScriptMachine implements SnapshotContributor, StateHashContri
     private final @NotNull WasmtimeModule module;
     private final @Nullable ScriptDebugger debugger;
 
-    private final @NotNull ExecutorService executor;
-    private volatile @Nullable Thread thread;
+    private final @NotNull DedicatedExecutor executor;
 
     private final @NotNull List<@NotNull ScriptFunction> functions;
     private final @NotNull List<@NotNull String> functionNames;
     private final @NotNull List<@NotNull ScriptHandles<?>> handlePools;
+    private volatile boolean concurrentHandles;
 
     private final @NotNull DeterministicRandom random;
     private final boolean ownRandom;
@@ -293,12 +292,12 @@ public final class ScriptMachine implements SnapshotContributor, StateHashContri
         this.module   = settings.isDebuggable() ? runtime.getDebugModule() : runtime.getModule();
         this.debugger = settings.isDebuggable() ? new ScriptDebugger(this) : null;
 
-        this.executor = Executors.newSingleThreadExecutor(this::createThread);
-        this.thread   = null;
+        this.executor = runtime.getWork().startExecutor(ThreadSpec.named(THREAD_NAME).withNumbering().withStackSize(THREAD_STACK_SIZE));
 
-        this.functions     = new ArrayList<>();
-        this.functionNames = new ArrayList<>();
-        this.handlePools   = new ArrayList<>();
+        this.functions         = new ArrayList<>();
+        this.functionNames     = new ArrayList<>();
+        this.handlePools       = new ArrayList<>();
+        this.concurrentHandles = true;
 
         DeterministicRandom givenRandom = settings.getRandom();
 
@@ -341,7 +340,7 @@ public final class ScriptMachine implements SnapshotContributor, StateHashContri
             this.spare             = fresh;
             this.initialMemorySize = this.execute(() -> fresh.memory.getSize());
         } catch (RuntimeException | Error failure) {
-            this.executor.shutdown();
+            this.executor.close();
 
             throw failure;
         }
@@ -448,6 +447,7 @@ public final class ScriptMachine implements SnapshotContributor, StateHashContri
 
             this.handlePools.add(handles);
 
+            this.concurrentHandles   = this.concurrentHandles && codec.canCaptureConcurrently();
             this.recoveryPointMarked = false;
 
             return handles;
@@ -626,6 +626,24 @@ public final class ScriptMachine implements SnapshotContributor, StateHashContri
     }
 
     /**
+     * Tests whether this part can write its state concurrently with the other parts of its game that answer {@code true}
+     * ({@link org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotBuffer#capture}). Such a part's {@link #writeSnapshot} only reads, or changes
+     * only state that no other part's {@link #writeSnapshot}, {@link StateHashContributor#contributeStateHash} or getter reads, and writes the same
+     * values on any thread. It never runs while the game runs a tick or while the same part writes its state for another capture. A part made of
+     * other contributors answers for them too ({@link SnapshotContributor#isConcurrentCaptureReady}). A part that answers {@code false} is written
+     * alone, after every part before it and before every part after it, as a single writer writes it.
+     * <p>
+     * Writing runs on the machine's thread and reads only the machine's state; the codec of every handle pool must be ready
+     * ({@link ScriptHandleCodec#canCaptureConcurrently()}).
+     *
+     * @return {@code true} if this part can write its state concurrently with other parts, {@code false} otherwise
+     */
+    @Override
+    public boolean canCaptureConcurrently() {
+        return this.concurrentHandles;
+    }
+
+    /**
      * Writes the state of the machine: whether it runs the debug build, the linear memory above the stack of the Wasm code, the stack pointer,
      * the state of its own random generator, the number of its host functions and the slots of its handle pools, the objects through the
      * codecs of the pools.
@@ -686,11 +704,12 @@ public final class ScriptMachine implements SnapshotContributor, StateHashContri
      * Mixes the state of the machine into the hash: the size of the linear memory and its bytes above the stack of the Wasm code, the stack
      * pointer, the state of its own random generator, the number of its host functions and the slots of its handle pools.
      *
-     * @param hash the hash being computed
+     * @param hash  the hash being computed
+     * @param scope the scope of the pass, {@link StateScope#SHARED} for the shared state hash or {@link StateScope#MACHINE} for the full one
      * @throws IllegalStateException if the machine is closed or runs a call
      */
     @Override
-    public void contributeStateHash(@NotNull StateHash hash) {
+    public void contributeStateHash(@NotNull StateHash hash, @NotNull StateScope scope) {
         this.execute(() -> {
             this.checkNoCall();
 
@@ -706,7 +725,7 @@ public final class ScriptMachine implements SnapshotContributor, StateHashContri
             hash.mix((int) this.current.stackPointer.getValue());
 
             if (this.ownRandom) {
-                this.random.contributeStateHash(hash);
+                this.random.contributeStateHash(hash, scope);
             }
 
             hash.mix(this.functions.size());
@@ -872,7 +891,7 @@ public final class ScriptMachine implements SnapshotContributor, StateHashContri
      * @return {@code true} if the current thread is the machine's thread, {@code false} otherwise
      */
     boolean isMachineThread() {
-        return Thread.currentThread() == this.thread;
+        return this.executor.isCurrentThread();
     }
 
     /**
@@ -886,11 +905,7 @@ public final class ScriptMachine implements SnapshotContributor, StateHashContri
             throw Exceptions.newIllegalStateException("The script machine is closed");
         }
 
-        try {
-            this.executor.execute(task);
-        } catch (RejectedExecutionException exception) {
-            throw Exceptions.newIllegalStateException(exception, "The script machine is closed");
-        }
+        this.executor.execute(task);
     }
 
     /**
@@ -1143,58 +1158,15 @@ public final class ScriptMachine implements SnapshotContributor, StateHashContri
         return result;
     }
 
-    private @NotNull Thread createThread(@NotNull Runnable runnable) {
-        Thread created = new Thread(null, runnable, THREAD_NAME_PREFIX + THREAD_NUMBERS.incrementAndGet(), THREAD_STACK_SIZE);
-
-        created.setDaemon(true);
-
-        this.thread = created;
-
-        return created;
-    }
-
     /**
-     * Runs a task on the machine's thread and waits for it; a task of the machine's own thread runs at once.
+     * Runs a task on the machine's thread and waits for it without being interruptible; a task of the machine's own thread runs at once.
      */
-    @SuppressWarnings("unchecked")
     private <T, E extends Exception> T execute(@NotNull MachineTask<T, E> task) throws E {
         if (this.closed) {
             throw Exceptions.newIllegalStateException("The script machine is closed");
         }
 
-        if (Thread.currentThread() == this.thread) {
-            return task.run();
-        }
-
-        Callable<T> callable = task::run;
-        Future<T> future = this.executor.submit(callable);
-        boolean interrupted = false;
-
-        try {
-            while (true) {
-                try {
-                    return future.get();
-                } catch (InterruptedException exception) {
-                    interrupted = true;
-                }
-            }
-        } catch (ExecutionException exception) {
-            Throwable cause = exception.getCause();
-
-            if (cause instanceof RuntimeException runtimeException) {
-                throw runtimeException;
-            }
-
-            if (cause instanceof Error error) {
-                throw error;
-            }
-
-            throw (E) cause;
-        } finally {
-            if (interrupted) {
-                Thread.currentThread().interrupt();
-            }
-        }
+        return this.executor.call(task::run);
     }
 
     private @NotNull MachineInstance createInitializedInstance() {
@@ -1983,7 +1955,7 @@ public final class ScriptMachine implements SnapshotContributor, StateHashContri
             return;
         }
 
-        if (Thread.currentThread() == this.thread) {
+        if (this.executor.isCurrentThread()) {
             throw Exceptions.newIllegalStateException("A host function cannot close its own machine");
         }
 
@@ -2008,7 +1980,7 @@ public final class ScriptMachine implements SnapshotContributor, StateHashContri
         } finally {
             this.closed = true;
 
-            this.executor.shutdown();
+            this.executor.close();
             this.runtime.releaseMachine();
         }
     }

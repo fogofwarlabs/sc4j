@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.engine.script.inspector;
 import org.fogofwarlabs.sc4j.base.json.JsonWriterUtils;
 import org.fogofwarlabs.sc4j.base.log.LogLevel;
 import org.fogofwarlabs.sc4j.base.log.Logger;
+import org.fogofwarlabs.sc4j.base.work.WorkScope;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -23,7 +24,8 @@ import java.util.regex.Pattern;
  * host sends the log messages and uncaught errors of the target with {@link #sendConsoleMessage} and {@link #sendException}.
  * <p>
  * The host's thread calls {@link #attach}, {@link #detach}, {@link #runRequests} and the send methods; any thread calls {@link #start} and
- * {@link #stop}.
+ * {@link #stop}. The server's accept loop, connections and session writers run on the blocking lane of a child scope of the inspector's work
+ * scope, which {@link #stop} closes.
  */
 public final class ScriptInspector {
     /**
@@ -56,6 +58,7 @@ public final class ScriptInspector {
 
 
     private final @NotNull String name;
+    private final @NotNull WorkScope work;
     private final @NotNull Object lock;
 
     private final @NotNull List<InspectorSession> sessions;
@@ -76,9 +79,11 @@ public final class ScriptInspector {
      * Creates a {@link ScriptInspector} instance whose server does not run.
      *
      * @param name the name of the inspector, which DevTools shows for the server
+     * @param work the work scope the server's scope opens in, such as the script runtime's
      */
-    public ScriptInspector(@NotNull String name) {
+    public ScriptInspector(@NotNull String name, @NotNull WorkScope work) {
         this.name = name;
+        this.work = work;
         this.lock = new Object();
 
         this.sessions = new CopyOnWriteArrayList<>();
@@ -178,7 +183,8 @@ public final class ScriptInspector {
      *
      * @param port the port, or {@code 0} for a free one
      * @return the port the server listens on
-     * @throws IOException if the server cannot listen on the port
+     * @throws IOException           if the server cannot listen on the port
+     * @throws IllegalStateException if the inspector's work scope is closed
      */
     public int start(int port) throws IOException {
         synchronized (this.lock) {
@@ -187,10 +193,18 @@ public final class ScriptInspector {
             if (current != null && (port == 0 || current.getPort() == port)) {
                 return current.getPort();
             }
+        }
 
-            this.stop();
+        this.stop();
 
-            InspectorServer started = InspectorServer.start(this, port, UUID.randomUUID().toString());
+        synchronized (this.lock) {
+            InspectorServer current = this.server;
+
+            if (current != null) {
+                return current.getPort();
+            }
+
+            InspectorServer started = InspectorServer.start(this, port, UUID.randomUUID().toString(), this.work);
 
             this.server = started;
 
@@ -201,20 +215,23 @@ public final class ScriptInspector {
     }
 
     /**
-     * Stops the server and closes its sessions; the inspector leaves the attached target, whose pause resumes.
+     * Stops the server: stops listening, closes its sessions, leaves the attached target, whose pause resumes, then closes the server's work
+     * scope.
      */
     public void stop() {
-        synchronized (this.lock) {
-            InspectorServer current = this.server;
+        InspectorServer stopped;
 
-            if (current == null) {
+        synchronized (this.lock) {
+            stopped = this.server;
+
+            if (stopped == null) {
                 return;
             }
 
             this.server    = null;
             this.inspected = null;
 
-            current.close();
+            stopped.stopListening();
 
             for (InspectorSession session : this.sessions) {
                 session.close();
@@ -225,6 +242,7 @@ public final class ScriptInspector {
         }
 
         this.debugger.detach();
+        stopped.close();
     }
 
     /**

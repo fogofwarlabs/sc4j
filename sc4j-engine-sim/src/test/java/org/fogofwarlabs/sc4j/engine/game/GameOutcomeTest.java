@@ -90,7 +90,7 @@ final class GameOutcomeTest {
     private @NotNull Game createGame() {
         GameDefinition.Builder builder = new GameDefinition.Builder()
                 .addHook(GameOutcome.PLAYER_DECIDED, context -> (player, outcome) -> this.decisions.add(player + " " + outcome));
-        GameSetup setup = new GameSetup.Builder(new MapReference("empty", new byte[0]))
+        GameSetup setup = new GameSetup.Builder(new MapReference("empty", 0L, new byte[0]))
                 .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
                 .addPlayer(new PlayerSlot(1, ControllerKind.COMPUTER, 1, 1, null))
                 .addPlayer(new PlayerSlot(2, ControllerKind.NEUTRAL, 2, 2, null))

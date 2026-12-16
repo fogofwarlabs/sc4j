@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.timeline;
 
+import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.jetbrains.annotations.NotNull;
 
@@ -8,11 +9,13 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * Holds the costs a {@link Timeline} measured: the running averages of a snapshot capture, a snapshot restore and the simulation of one tick,
+ * Holds the costs a {@link Timeline} measured: the running averages and counts of snapshot captures, snapshot restores and simulated ticks,
  * the bytes of the last capture and of the kept snapshots, the snapshot buffers it holds with their bytes, and the capture costs of each part
  * of the game's state ({@link SnapshotPartCost}). A time not measured yet is {@link #UNKNOWN}.
  * <p>
- * The averages weigh each new measurement by {@code 1/}{@value #AVERAGE_WEIGHT}.
+ * The averages weigh each new measurement by {@code 1/}{@value #AVERAGE_WEIGHT}. The totals sum every measured time since the timeline was
+ * created, the re-simulation of ticks after restores apart; a profile reads their changes
+ * ({@link org.fogofwarlabs.sc4j.engine.profile.TimelineProfileSource}).
  */
 public final class TimelineCosts {
     /**
@@ -42,6 +45,15 @@ public final class TimelineCosts {
     private long restoreNanos;
     private long simulationNanos;
     private long captureCount;
+    private long newTickCaptureCount;
+    private long restoreCount;
+    private long simulationCount;
+
+    private long captureTotalNanos;
+    private long restoreTotalNanos;
+    private long simulationTotalNanos;
+    private long resimulationTotalNanos;
+    private long resimulatedTicks;
 
     private long captureBytes;
     private long snapshotBytes;
@@ -61,10 +73,19 @@ public final class TimelineCosts {
     TimelineCosts(@NotNull Timeline timeline) {
         this.timeline = timeline;
 
-        this.captureNanos    = UNKNOWN;
-        this.restoreNanos    = UNKNOWN;
-        this.simulationNanos = UNKNOWN;
-        this.captureCount    = 0L;
+        this.captureNanos        = UNKNOWN;
+        this.restoreNanos        = UNKNOWN;
+        this.simulationNanos     = UNKNOWN;
+        this.captureCount        = 0L;
+        this.newTickCaptureCount = 0L;
+        this.restoreCount        = 0L;
+        this.simulationCount     = 0L;
+
+        this.captureTotalNanos      = 0L;
+        this.restoreTotalNanos      = 0L;
+        this.simulationTotalNanos   = 0L;
+        this.resimulationTotalNanos = 0L;
+        this.resimulatedTicks       = 0L;
 
         this.captureBytes  = 0L;
         this.snapshotBytes = 0L;
@@ -113,6 +134,62 @@ public final class TimelineCosts {
     }
 
     /**
+     * @return the captures of kept snapshots before runs of new ticks so far, without the captures of re-simulated ticks and the capture samples
+     */
+    public long getNewTickCaptureCount() {
+        return this.newTickCaptureCount;
+    }
+
+    /**
+     * @return the restores of the game to an earlier tick so far, by a re-simulation or a rewind
+     */
+    public long getRestoreCount() {
+        return this.restoreCount;
+    }
+
+    /**
+     * @return the simulated ticks measured so far
+     */
+    public long getSimulationCount() {
+        return this.simulationCount;
+    }
+
+    /**
+     * @return the time of all snapshot captures so far in nanoseconds
+     */
+    public long getCaptureTotalNanos() {
+        return this.captureTotalNanos;
+    }
+
+    /**
+     * @return the time of all snapshot restores so far in nanoseconds
+     */
+    public long getRestoreTotalNanos() {
+        return this.restoreTotalNanos;
+    }
+
+    /**
+     * @return the simulation time of all ticks so far in nanoseconds, the re-simulated ticks included
+     */
+    public long getSimulationTotalNanos() {
+        return this.simulationTotalNanos;
+    }
+
+    /**
+     * @return the simulation time of the ticks re-simulated after restores so far in nanoseconds
+     */
+    public long getResimulationTotalNanos() {
+        return this.resimulationTotalNanos;
+    }
+
+    /**
+     * @return the ticks re-simulated after restores so far
+     */
+    public long getResimulatedTicks() {
+        return this.resimulatedTicks;
+    }
+
+    /**
      * @return the bytes of the last capture's values, shared state and local section, {@code 0} before the first capture
      */
     public long getCaptureBytes() {
@@ -156,7 +233,33 @@ public final class TimelineCosts {
 
 
     /**
-     * Adds the measured time of a snapshot capture to its average and keeps its bytes as those of the last capture.
+     * Estimates the time of a snapshot restore from the captures: a restore reads every part's values, so the estimate is a capture in which
+     * every part writes its values instead of copying them. That is the average capture time plus, for every part, the amount by which its
+     * average write time exceeds its average capture time ({@link SnapshotPartCost#getWriteNanos()}).
+     *
+     * @return the estimated time of a snapshot restore in nanoseconds, or {@link #UNKNOWN} before the first capture
+     */
+    public long estimateRestoreNanos() {
+        if (this.captureNanos == UNKNOWN) {
+            return UNKNOWN;
+        }
+
+        long estimate = this.captureNanos;
+
+        for (int index = 0; index < this.partCosts.size(); index++) {
+            SnapshotPartCost cost = this.partCosts.get(index);
+
+            if (cost.getWriteNanos() != UNKNOWN) {
+                estimate += Math.max(0L, cost.getWriteNanos() - cost.getCaptureNanos());
+            }
+        }
+
+        return estimate;
+    }
+
+
+    /**
+     * Adds the measured time of a snapshot capture to its average and its total and keeps its bytes as those of the last capture.
      *
      * @param nanos the time in nanoseconds
      * @param bytes the bytes of the capture's values
@@ -164,29 +267,55 @@ public final class TimelineCosts {
     void addCapture(long nanos, long bytes) {
         this.captureNanos = average(this.captureNanos, nanos);
         this.captureCount++;
+        this.captureTotalNanos += nanos;
         this.captureBytes = bytes;
     }
 
     /**
-     * Adds the measured time of a snapshot restore to its average.
+     * Counts a capture of a kept snapshot before a run of a new tick.
+     */
+    void addNewTickCapture() {
+        this.newTickCaptureCount++;
+    }
+
+    /**
+     * Adds the measured time of a snapshot restore to its average and its total.
      *
      * @param nanos the time in nanoseconds
      */
     void addRestore(long nanos) {
         this.restoreNanos = average(this.restoreNanos, nanos);
+        this.restoreCount++;
+        this.restoreTotalNanos += nanos;
     }
 
     /**
-     * Adds the measured simulation time of one tick to its average.
+     * Adds the measured simulation time of one new tick to its average and its total.
      *
      * @param nanos the time in nanoseconds
      */
     void addSimulation(long nanos) {
         this.simulationNanos = average(this.simulationNanos, nanos);
+        this.simulationCount++;
+        this.simulationTotalNanos += nanos;
     }
 
     /**
-     * Adds the measured capture of one part to the part's costs; a part at an index that held another part replaces its costs.
+     * Adds the measured simulation time of one tick re-simulated after a restore to the simulation's average and total, and counts it with its
+     * time as a re-simulated tick.
+     *
+     * @param nanos the time in nanoseconds
+     */
+    void addResimulation(long nanos) {
+        this.addSimulation(nanos);
+
+        this.resimulationTotalNanos += nanos;
+        this.resimulatedTicks++;
+    }
+
+    /**
+     * Adds the measured capture of one part to the part's costs; a part at an index that held another part replaces its costs. A new part's
+     * costs are named by the game ({@link Game#getSnapshotPartName}).
      *
      * @param index  the index of the part in the capture's part order
      * @param part   the part
@@ -198,7 +327,7 @@ public final class TimelineCosts {
         SnapshotPartCost cost = index < this.partCosts.size() ? this.partCosts.get(index) : null;
 
         if (cost == null || cost.getPart() != part) {
-            cost = new SnapshotPartCost(part);
+            cost = new SnapshotPartCost(part, this.timeline.getSimulation().getGame().getSnapshotPartName(part));
 
             if (index < this.partCosts.size()) {
                 this.partCosts.set(index, cost);

@@ -2,7 +2,6 @@ package org.fogofwarlabs.sc4j.launcher.app;
 
 import org.fogofwarlabs.sc4j.base.version.SemanticVersion;
 import org.fogofwarlabs.sc4j.catalog.ReleaseCodecUtils;
-import org.fogofwarlabs.sc4j.catalog.github.ReleaseClient;
 import org.fogofwarlabs.sc4j.catalog.github.ReleaseException;
 import org.fogofwarlabs.sc4j.catalog.github.ReleaseProblem;
 import org.fogofwarlabs.sc4j.catalog.github.ReleaseRepository;
@@ -33,7 +32,7 @@ final class LauncherUpdatesTest {
     @Test
     void is_offered_should_open_the_dialog_once_for_a_newer_version_that_is_not_skipped(@TempDir @NotNull Path directory) throws Exception {
         try (ReleaseServerScenario server = ReleaseServerScenario.start()) {
-            LauncherUpdater updater = new LauncherUpdater(InstallLayout.of(directory), new ReleaseClient(server.getApi()), PackagePlatform.LINUX_X64);
+            LauncherUpdater updater = new LauncherUpdater(InstallLayout.of(directory), server.createClient(), PackagePlatform.LINUX_X64);
             ReleaseRepository repository = ReleaseRepository.parse(UPDATE_REPOSITORY);
             SemanticVersion olderSkipped = SemanticVersion.parseTag("1.1.5");
 
@@ -66,7 +65,7 @@ final class LauncherUpdatesTest {
     @Test
     void look_should_hand_the_release_service_the_read_version_also_without_a_platform_package(@TempDir @NotNull Path directory) throws Exception {
         try (ReleaseServerScenario server = ReleaseServerScenario.start()) {
-            LauncherUpdater updater = new LauncherUpdater(InstallLayout.of(directory), new ReleaseClient(server.getApi()), PackagePlatform.LINUX_X64);
+            LauncherUpdater updater = new LauncherUpdater(InstallLayout.of(directory), server.createClient(), PackagePlatform.LINUX_X64);
             LauncherReleaseService releaseService = new LauncherReleaseService();
             ReleaseRepository repository = ReleaseRepository.parse(UPDATE_REPOSITORY);
             ReleaseRepository missing = ReleaseRepository.parse(MISSING_REPOSITORY);

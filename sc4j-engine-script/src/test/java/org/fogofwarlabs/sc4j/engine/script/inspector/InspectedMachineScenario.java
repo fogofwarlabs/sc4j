@@ -129,7 +129,7 @@ final class InspectedMachineScenario implements AutoCloseable {
     private InspectedMachineScenario(@NotNull Map<String, String> sources, @NotNull List<ScriptInspectorContext> contexts) throws IOException, ScriptException {
         this.machine   = InspectorTestResources.requireScriptRuntime()
                                                .createMachine(new ScriptMachineSettings.Builder(SEED).setDebuggable(true).build());
-        this.inspector = new ScriptInspector(INSPECTOR_NAME);
+        this.inspector = new ScriptInspector(INSPECTOR_NAME, InspectorTestResources.getWork());
 
         ScriptDebugger debugger = Objects.requireNonNull(this.machine.findDebugger());
 

@@ -177,7 +177,7 @@ final class BeaconLinkClientTest {
         IdentityKeyPair keyPair = IdentityKeyPair.generate(new SecureRandom());
         PlayerStamp stamp = PlayerStamp.solve(keyPair.getPublicKey(), "mapped player", difficulty);
         BeaconLinkClient client = new BeaconLinkClient(configuration, this.scenario.getClock(), new SplittableRandom(), keyPair, stamp, 1L, IDENTITY,
-                                                       KnownNodes.open(listed, null), null, endpoint);
+                                                       KnownNodes.open(listed, null), null, endpoint, this.scenario.getWork());
 
         this.scenario.addPollAction(() -> {
             if (!client.isClosed()) {

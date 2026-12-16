@@ -107,7 +107,7 @@ final class HookRegistryTest {
         HookRegistry registry = new HookRegistry();
         HookRegistry wrongRegistry = new HookRegistry();
         SystemRegistry systems = new SystemRegistry();
-        GameSetup setup = new GameSetup.Builder(new MapReference("empty", new byte[0])).build();
+        GameSetup setup = new GameSetup.Builder(new MapReference("empty", 0L, new byte[0])).build();
 
         systems.use(DOUBLING, context -> new DoublingSystem());
         systems.use(PLAIN, context -> game -> {
@@ -138,7 +138,7 @@ final class HookRegistryTest {
     }
 
     private static @NotNull SystemContext createContext() {
-        GameSetup setup = new GameSetup.Builder(new MapReference("empty", new byte[0])).build();
+        GameSetup setup = new GameSetup.Builder(new MapReference("empty", 0L, new byte[0])).build();
 
         return new SystemRegistry().createSystems(setup, null).createContext(setup, null);
     }

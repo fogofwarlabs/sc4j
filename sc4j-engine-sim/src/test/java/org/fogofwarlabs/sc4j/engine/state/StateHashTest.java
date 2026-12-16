@@ -4,7 +4,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
- * Tests the state hash function against fixed values.
+ * Tests the state hash function against fixed values and its lane folds against the documented composition.
  */
 final class StateHashTest {
     @Test
@@ -14,6 +14,19 @@ final class StateHashTest {
         Assertions.assertEquals(StateHash.OFFSET_BASIS, hash.getValue());
         Assertions.assertEquals(0xa769ab7d50b1b123L, hash.mix(0x12345678).mix(-1).getValue());
         Assertions.assertEquals(StateHash.OFFSET_BASIS, hash.reset().getValue());
+    }
+
+    @Test
+    void the_part_hash_covers_the_values_mixed_since_the_part_started() {
+        StateHash hash = new StateHash().mix(5).mixLong(7L);
+
+        Assertions.assertEquals(hash.getValue(), hash.getPartValue());
+
+        hash.startPart().mix(0x12345678).mix(-1);
+
+        Assertions.assertEquals(0xa769ab7d50b1b123L, hash.getPartValue());
+        Assertions.assertEquals(new StateHash().mix(5).mixLong(7L).mix(0x12345678).mix(-1).getValue(), hash.getValue(), "the hash goes on");
+        Assertions.assertEquals(StateHash.OFFSET_BASIS, hash.reset().getPartValue());
     }
 
     @Test
@@ -32,5 +45,68 @@ final class StateHashTest {
 
         Assertions.assertEquals(new StateHash().mix(0x89abcdef).mix(0x01234567).getValue(), new StateHash().mixLong(value).getValue());
         Assertions.assertEquals(new StateHash().mix(2).mix(7).mix(9).getValue(), new StateHash().mixArray(new int[]{7, 9}).getValue());
+    }
+
+    @Test
+    void mix_ints_should_fold_the_range_in_lanes_then_mix_the_count_and_the_lanes() {
+        int[] values = {-1, 1, 2, 3, 4, 5, 6, -1};
+        long expected = new StateHash().mix(6)
+                                       .mixLong(new StateHash().mix(1).mix(5).getValue())
+                                       .mixLong(new StateHash().mix(2).mix(6).getValue())
+                                       .mixLong(new StateHash().mix(3).getValue())
+                                       .mixLong(new StateHash().mix(4).getValue())
+                                       .getValue();
+
+        Assertions.assertEquals(expected, new StateHash().mixInts(values, 1, 7).getValue());
+        Assertions.assertEquals(new StateHash().mix(0).mixLong(StateHash.OFFSET_BASIS).mixLong(StateHash.OFFSET_BASIS)
+                                               .mixLong(StateHash.OFFSET_BASIS).mixLong(StateHash.OFFSET_BASIS).getValue(),
+                                new StateHash().mixInts(values, 3, 3).getValue(), "an empty range mixes its count and the lanes");
+        Assertions.assertThrows(IndexOutOfBoundsException.class, () -> new StateHash().mixInts(values, 2, 9));
+    }
+
+    @Test
+    void long_boolean_and_byte_ranges_fold_as_int_ranges_do() {
+        long expectedLongs = new StateHash().mix(2)
+                                            .mixLong(new StateHash().mixLong(0x0123456789abcdefL).getValue())
+                                            .mixLong(new StateHash().mixLong(-2L).getValue())
+                                            .mixLong(StateHash.OFFSET_BASIS)
+                                            .mixLong(StateHash.OFFSET_BASIS)
+                                            .getValue();
+
+        Assertions.assertEquals(expectedLongs, new StateHash().mixLongs(new long[]{0x0123456789abcdefL, -2L}, 0, 2).getValue());
+        Assertions.assertEquals(new StateHash().mixInts(new int[]{1, 0, 1, 1, 0}, 0, 5).getValue(),
+                                new StateHash().mixBooleans(new boolean[]{true, false, true, true, false}, 0, 5).getValue());
+        Assertions.assertEquals(new StateHash().mixInts(new int[]{-1, 2, -128}, 0, 3).getValue(),
+                                new StateHash().mixBytes(new byte[]{-1, 2, -128}, 0, 3).getValue());
+    }
+
+    @Test
+    void lanes_take_the_parts_in_turn_and_finish_into_the_hash() {
+        StateHash hash = new StateHash().mix(5);
+
+        hash.startLanes();
+        hash.getLane(0).mix(1);
+        hash.getLane(1).mix(2);
+        hash.getLane(4).mix(3);
+        hash.finishLanes();
+
+        long expected = new StateHash().mix(5)
+                                       .mixLong(new StateHash().mix(1).mix(3).getValue())
+                                       .mixLong(new StateHash().mix(2).getValue())
+                                       .mixLong(StateHash.OFFSET_BASIS)
+                                       .mixLong(StateHash.OFFSET_BASIS)
+                                       .getValue();
+
+        Assertions.assertEquals(expected, hash.getValue());
+        Assertions.assertEquals(expected, hash.getPartValue());
+        Assertions.assertThrows(IllegalStateException.class, () -> hash.getLane(0));
+        Assertions.assertThrows(IllegalStateException.class, hash::finishLanes);
+        Assertions.assertThrows(IllegalStateException.class, () -> hash.startLanes().startLanes());
+
+        hash.reset().startLanes().finishLanes();
+
+        Assertions.assertEquals(new StateHash().mixLong(StateHash.OFFSET_BASIS).mixLong(StateHash.OFFSET_BASIS)
+                                               .mixLong(StateHash.OFFSET_BASIS).mixLong(StateHash.OFFSET_BASIS).getValue(),
+                                hash.getValue(), "a reset ends the started lanes and the next start resets them");
     }
 }

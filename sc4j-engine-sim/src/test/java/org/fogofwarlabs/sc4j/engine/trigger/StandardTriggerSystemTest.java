@@ -18,6 +18,7 @@ import org.fogofwarlabs.sc4j.engine.production.StandardProductionSystem;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotBuffer;
 import org.fogofwarlabs.sc4j.engine.trigger.action.*;
 import org.fogofwarlabs.sc4j.engine.trigger.condition.ConstantCondition;
@@ -181,7 +182,7 @@ final class StandardTriggerSystemTest {
         }
 
         @Override
-        public void contributeStateHash(@NotNull StateHash hash) {
+        public void contributeStateHash(@NotNull StateHash hash, @NotNull StateScope scope) {
             for (int time : this.times) {
                 hash.mix(time);
             }
@@ -920,7 +921,7 @@ final class StandardTriggerSystemTest {
                                                                                              .build());
         builder.getContent().register(this.soldier, new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.HIT_POINTS, 10).build());
 
-        GameSetup setup = new GameSetup.Builder(new MapReference("empty", new byte[0]))
+        GameSetup setup = new GameSetup.Builder(new MapReference("empty", 0L, new byte[0]))
                 .addPlayer(new PlayerSlot(0, ControllerKind.COMPUTER, 0, 0, null))
                 .addPlayer(new PlayerSlot(1, ControllerKind.COMPUTER, 1, 1, null))
                 .addPlayer(new PlayerSlot(2, ControllerKind.NEUTRAL, 2, 2, null))

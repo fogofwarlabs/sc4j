@@ -1,0 +1,12 @@
+public final class org.fogofwarlabs.sc4j.base.work.DirectWorkService extends org.fogofwarlabs.sc4j.base.work.WorkService {
+  public java.time.Duration getElapsed();
+  public org.fogofwarlabs.sc4j.base.work.DirectWorkService();
+  public void advance(java.time.Duration);
+  public void stepLoops();
+}
+
+public final class org.fogofwarlabs.sc4j.base.work.ThreadCreationCheck {
+  public java.util.List<java.lang.String> findThreadCreations() throws java.io.IOException;
+  public org.fogofwarlabs.sc4j.base.work.ThreadCreationCheck(java.nio.file.Path, java.util.List<java.lang.String>, java.util.List<java.lang.String>);
+  public static java.util.List<java.lang.String> findSourceThreadCreations(java.lang.String);
+}

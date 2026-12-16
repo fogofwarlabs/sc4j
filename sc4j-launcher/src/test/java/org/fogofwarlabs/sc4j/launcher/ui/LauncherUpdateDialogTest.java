@@ -8,7 +8,6 @@ import javafx.scene.control.Label;
 import javafx.scene.control.ProgressBar;
 import javafx.scene.control.TextArea;
 import org.fogofwarlabs.sc4j.base.version.SemanticVersion;
-import org.fogofwarlabs.sc4j.catalog.github.ReleaseClient;
 import org.fogofwarlabs.sc4j.catalog.github.ReleaseProblem;
 import org.fogofwarlabs.sc4j.catalog.github.ReleaseRepository;
 import org.fogofwarlabs.sc4j.catalog.test.ReleaseServerScenario;
@@ -83,7 +82,7 @@ final class LauncherUpdateDialogTest {
         AtomicInteger skipped = new AtomicInteger();
 
         try (ReleaseServerScenario server = ReleaseServerScenario.start()) {
-            LauncherUpdater updater = new LauncherUpdater(install, new ReleaseClient(server.getApi()), PLATFORM);
+            LauncherUpdater updater = new LauncherUpdater(install, server.createClient(), PLATFORM);
             byte[] packageContents = createPackage(FILLER_SIZE);
             LauncherRelease release;
 
@@ -126,7 +125,7 @@ final class LauncherUpdateDialogTest {
         InstallLayout install = InstallLayout.of(directory);
 
         try (ReleaseServerScenario server = ReleaseServerScenario.start()) {
-            LauncherUpdater updater = new LauncherUpdater(install, new ReleaseClient(server.getApi()), PLATFORM);
+            LauncherUpdater updater = new LauncherUpdater(install, server.createClient(), PLATFORM);
             byte[] packageContents = createPackage(FILLER_SIZE);
             String total = " / " + texts.formatSize(packageContents.length);
             Path partialPackage = UpdateFolder.of(install).getDownloadFile(PARTIAL_PACKAGE_FILE);
@@ -179,7 +178,7 @@ final class LauncherUpdateDialogTest {
         AtomicInteger closed = new AtomicInteger();
 
         try (ReleaseServerScenario server = ReleaseServerScenario.start()) {
-            LauncherUpdater updater = new LauncherUpdater(install, new ReleaseClient(server.getApi()), PLATFORM);
+            LauncherUpdater updater = new LauncherUpdater(install, server.createClient(), PLATFORM);
             LauncherRelease release;
             LauncherShell shell;
 
@@ -222,7 +221,7 @@ final class LauncherUpdateDialogTest {
         String mismatch = texts.describeReleaseProblem(ReleaseProblem.CHECKSUM_MISMATCH);
 
         try (ReleaseServerScenario server = ReleaseServerScenario.start()) {
-            LauncherUpdater updater = new LauncherUpdater(install, new ReleaseClient(server.getApi()), PLATFORM);
+            LauncherUpdater updater = new LauncherUpdater(install, server.createClient(), PLATFORM);
             byte[] packageContents = createPackage(0);
             byte[] otherChecksum = ReleaseServerScenario.createChecksum(new byte[]{1}, PACKAGE_FILE);
             LauncherRelease release;

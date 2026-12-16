@@ -15,10 +15,7 @@ import org.fogofwarlabs.sc4j.engine.lockstep.LockstepGameScenario;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.replay.ReplayRecorder;
-import org.fogofwarlabs.sc4j.engine.session.InputMode;
-import org.fogofwarlabs.sc4j.engine.session.SessionInputsWrapper;
-import org.fogofwarlabs.sc4j.engine.session.SessionRules;
-import org.fogofwarlabs.sc4j.engine.session.SessionStatistics;
+import org.fogofwarlabs.sc4j.engine.session.*;
 import org.fogofwarlabs.sc4j.engine.simulation.*;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
@@ -362,10 +359,10 @@ final class RollbackSessionTest {
 
         RollbackGameScenario.run(machines, FRAME_COUNT, (round, machine) -> machine != SLOW_MACHINE || round % SLOW_PERIOD == 0, () -> {
             if (changes[0] == 0 && changing.getTick() >= LONG_INTERVAL_TICK) {
-                changing.setSnapshotInterval(LONG_SNAPSHOT_INTERVAL);
+                changing.setSnapshotIntervalSetting(SnapshotIntervalSetting.fixed(LONG_SNAPSHOT_INTERVAL));
                 changes[0]++;
             } else if (changes[0] == 1 && changing.getTick() >= SHORT_INTERVAL_TICK) {
-                changing.setSnapshotInterval(Timeline.DEFAULT_SNAPSHOT_INTERVAL);
+                changing.setSnapshotIntervalSetting(SnapshotIntervalSetting.fixed(Timeline.DEFAULT_SNAPSHOT_INTERVAL));
                 changes[0]++;
             }
         });
@@ -384,6 +381,33 @@ final class RollbackSessionTest {
         Assertions.assertEquals(Timeline.DEFAULT_SNAPSHOT_INTERVAL, changing.getSnapshotInterval());
         Assertions.assertEquals(RollbackGameScenario.MAXIMUM_ROLLBACK_TICKS, changing.getResimulationBudget());
         this.assertSameReplays(recorders);
+    }
+
+    @Test
+    void the_snapshot_interval_is_adaptive_until_the_game_fixes_it() throws IOException {
+        LockstepGameScenario lockstep = this.scenario.getLockstep();
+        Game game = lockstep.createGame(lockstep.createSetup(LockstepGameScenario.SEED));
+        LockstepPeer peer = new LockstepPeer(0);
+        InMemoryLockstepNetwork network = new InMemoryLockstepNetwork(List.of(peer));
+        SessionRoster roster = SessionRoster.of(List.of(peer), List.of(lockstep.getScoutPlayer(game)), peer);
+        RollbackSession session = new RollbackSession(game, network.getTransport(peer), lockstep.getCommands(), roster, RollbackGameScenario.RULES,
+                                                      RollbackGameScenario.createFixedPolicy(ROLLBACK_DELAY, InputMode.ROLLBACK),
+                                                      InputPrediction.NO_COMMANDS, null, null);
+
+        Assertions.assertSame(SnapshotIntervalSetting.adaptive(), session.getSnapshotIntervalSetting());
+        Assertions.assertEquals(Timeline.DEFAULT_SNAPSHOT_INTERVAL, session.getSnapshotInterval());
+
+        session.setSnapshotIntervalSetting(SnapshotIntervalSetting.fixed(SNAPSHOT_INTERVAL));
+
+        Assertions.assertEquals(SnapshotIntervalSetting.fixed(SNAPSHOT_INTERVAL), session.getSnapshotIntervalSetting());
+        Assertions.assertEquals(SNAPSHOT_INTERVAL, session.getSnapshotInterval());
+        Assertions.assertEquals(RollbackGameScenario.MAXIMUM_ROLLBACK_TICKS + SNAPSHOT_INTERVAL - 1, session.getResimulationBudget());
+
+        session.setSnapshotIntervalSetting(SnapshotIntervalSetting.adaptive());
+
+        Assertions.assertSame(SnapshotIntervalSetting.adaptive(), session.getSnapshotIntervalSetting());
+        Assertions.assertEquals(SNAPSHOT_INTERVAL, session.getSnapshotInterval(), "the chosen interval starts at the current one");
+        Assertions.assertThrows(IllegalArgumentException.class, () -> SnapshotIntervalSetting.fixed(0));
     }
 
     @Test
@@ -675,12 +699,12 @@ final class RollbackSessionTest {
         List<RollbackGameScenario.Machine> machines = this.createGrowingMachines();
         long[] createdBuffers = new long[machines.size()];
 
-        machines.get(1).getSession().setSnapshotInterval(SNAPSHOT_INTERVAL);
+        machines.get(1).getSession().setSnapshotIntervalSetting(SnapshotIntervalSetting.fixed(SNAPSHOT_INTERVAL));
 
         RollbackGameScenario.run(machines, LONG_FRAME_COUNT, (round, machine) -> machine != SLOW_MACHINE || round % SLOW_PERIOD == 0, () -> {
             for (int index = 0; index < machines.size(); index++) {
                 RollbackSession session = machines.get(index).getSession();
-                TimelineCosts costs = session.getCosts();
+                TimelineCosts costs = session.findTimelineCosts();
                 int interval = session.getSnapshotInterval();
                 int bufferLimit = (RollbackGameScenario.MAXIMUM_ROLLBACK_TICKS + interval - 1) / interval + 1 + Timeline.SPARE_BUFFERS;
                 long captureLimit = costs.getCaptureBytes() + (long) GROWTH_BYTES * (RollbackGameScenario.MAXIMUM_ROLLBACK_TICKS + interval);
@@ -702,12 +726,12 @@ final class RollbackSessionTest {
 
             Assertions.assertEquals(hashes, machines.get(index).getConfirmedHashes().subList(0, LONG_FRAME_COUNT), "machine " + index);
             Assertions.assertEquals(0, session.getHashExchange().getDesyncMonitor().getMismatchCount(), "machine " + index);
-            Assertions.assertEquals(createdBuffers[index], session.getCosts().getCreatedBufferCount(),
+            Assertions.assertEquals(createdBuffers[index], session.findTimelineCosts().getCreatedBufferCount(),
                                     "machine " + index + " created a buffer after the warm-up");
         }
 
         for (int index = 0; index < SLOW_MACHINE; index++) {
-            TimelineCosts costs = machines.get(index).getSession().getCosts();
+            TimelineCosts costs = machines.get(index).getSession().findTimelineCosts();
 
             Assertions.assertTrue(machines.get(index).getSession().getStatistics().getRollbackCount() > 0, "machine " + index);
             Assertions.assertTrue(costs.getCaptureBytes() > (long) GROWTH_BYTES * (LONG_FRAME_COUNT - WARM_TICKS),
@@ -845,8 +869,8 @@ final class RollbackSessionTest {
                                                                                       @NotNull InputMode @NotNull [] modes) throws IOException {
         List<RollbackGameScenario.Machine> machines = this.createMachines(rules, delays, modes);
 
-        machines.get(0).getSession().setSnapshotInterval(SNAPSHOT_INTERVAL);
-        machines.get(1).getSession().setSnapshotInterval(LONG_SNAPSHOT_INTERVAL);
+        machines.get(0).getSession().setSnapshotIntervalSetting(SnapshotIntervalSetting.fixed(SNAPSHOT_INTERVAL));
+        machines.get(1).getSession().setSnapshotIntervalSetting(SnapshotIntervalSetting.fixed(LONG_SNAPSHOT_INTERVAL));
 
         return machines;
     }

@@ -1,5 +1,7 @@
 package org.fogofwarlabs.sc4j.demo;
 
+import org.fogofwarlabs.sc4j.base.work.WorkService;
+import org.fogofwarlabs.sc4j.base.work.WorkSettings;
 import org.fogofwarlabs.sc4j.engine.script.ScriptException;
 import org.fogofwarlabs.sc4j.engine.script.ScriptMachine;
 import org.fogofwarlabs.sc4j.engine.script.ScriptMachineSettings;
@@ -33,7 +35,8 @@ final class DemoScriptTest {
 
         Assumptions.assumeTrue(Files.isRegularFile(libraryFile), "The build staged no wasmtime library");
 
-        try (ScriptRuntime runtime = ScriptRuntime.open();
+        try (WorkService work = WorkService.create(WorkSettings.createDefault());
+             ScriptRuntime runtime = ScriptRuntime.open(work.getRoot());
              ScriptMachine machine = runtime.createMachine(new ScriptMachineSettings.Builder(SEED).build())) {
             machine.defineFunction("unitCost", 1, call -> call.getInt(0) * UNIT_COST);
 

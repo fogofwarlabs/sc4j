@@ -19,7 +19,7 @@ public enum LobbyMapState {
      */
     TRANSFERRING(2),
     /**
-     * The member has the map of the room's name and digest.
+     * The member has the room's map.
      */
     PRESENT(3);
 

@@ -12,6 +12,7 @@ import org.fogofwarlabs.sc4j.engine.content.type.ContentType;
 import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
@@ -21,6 +22,7 @@ import org.jetbrains.annotations.Nullable;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * Holds the per-game values of a list of properties of one content kind: one column per stored property, in registration order, each with
@@ -31,6 +33,10 @@ import java.util.List;
  * The state hash mixes one {@code 64}-bit digest of the table: every column in registration order, each value in index order. The digest is
  * recomputed only after a write ({@link Column#getWriteCount()}). A table without rows or columns mixes nothing. The state snapshot holds the
  * row count, the column count and every column whole, in the order of the hash.
+ * <p>
+ * A column has the scope of its property ({@link TypeProperty#getScope()}): the shared state hash mixes the digest of the
+ * {@link StateScope#SHARED} columns only, the full state hash that of every column. The snapshot holds every column, and a restore brings a
+ * {@link StateScope#MACHINE} column back as any other.
  * <p>
  * The typed accessors of the subclasses take the type (and the player). The column accessors ({@code getColumn}) give the column of a
  * property to read by index: the row of a type is its index ({@link #indexOf}); a property of width {@code n} ({@link TypeProperty#getWidth})
@@ -43,17 +49,88 @@ public abstract sealed class PropertyTable<T extends ContentType> implements Sta
      * The column index of a constant property, which has no column.
      */
     private static final int NO_COLUMN = -1;
+    /**
+     * The kept write count of a column whose hash is not kept.
+     */
+    private static final long NO_WRITE_COUNT = -1L;
+
+    /**
+     * Holds one column of the table: its stored property, its values and the hash of the column alone, kept until the column is written.
+     */
+    private static final class StoredColumn {
+        private final @NotNull TypeProperty<?> property;
+        private final @NotNull Column values;
+
+        private long hash;
+        private long hashWriteCount;
+
+        private StoredColumn(@NotNull TypeProperty<?> property, @NotNull Column values) {
+            this.property = property;
+            this.values   = values;
+
+            this.hash           = 0L;
+            this.hashWriteCount = NO_WRITE_COUNT;
+        }
+
+        /**
+         * @return the stored property of the column
+         */
+        private @NotNull TypeProperty<?> getProperty() {
+            return this.property;
+        }
+
+        /**
+         * @return the values of the column
+         */
+        private @NotNull Column getValues() {
+            return this.values;
+        }
+
+        /**
+         * @return the kept hash of the column alone
+         */
+        private long getHash() {
+            return this.hash;
+        }
+
+        /**
+         * @return {@code true} if the shared state hash holds the column, {@code false} if only the full one does
+         */
+        private boolean isShared() {
+            return this.property.getScope() == StateScope.SHARED;
+        }
+
+        /**
+         * Keeps the hash of the column alone, taken after the writes counted so far.
+         */
+        private void keepHash(long hash) {
+            this.hash           = hash;
+            this.hashWriteCount = this.values.getWriteCount();
+        }
+
+        /**
+         * @return {@code true} if the kept hash is that of the current values, {@code false} if the column was written since
+         */
+        private boolean holdsHash() {
+            return this.hashWriteCount == this.values.getWriteCount();
+        }
+    }
 
     private final @NotNull ContentDefinition content;
     private final @NotNull ContentKind<T> kind;
     private final @NotNull TypeRegistry<T> types;
 
     private final int rowCount;
-    private final @NotNull TypeProperty<?> @NotNull [] properties;
-    private final @NotNull Column @NotNull [] columns;
+    private final @NotNull StoredColumn @NotNull [] columns;
+    private final @NotNull List<@NotNull TypeProperty<?>> columnProperties;
     private final int @NotNull [] columnIndices;
 
+    private final boolean machineColumns;
+
     private final @NotNull TableDigest digest;
+    private final @NotNull TableDigest sharedDigest;
+
+    private final @NotNull StateHash columnHash;
 
     /**
      * Creates a {@link PropertyTable} instance with one column per stored property, every value at the property default.
@@ -64,20 +141,22 @@ public abstract sealed class PropertyTable<T extends ContentType> implements Sta
      * @param rowCount   the number of rows
      */
     PropertyTable(@NotNull ContentDefinition content, @NotNull ContentKind<T> kind, @NotNull List<@NotNull TypeProperty<?>> properties, int rowCount) {
-        List<TypeProperty<?>> stored = new ArrayList<>(properties.size());
-        List<Column> columns = new ArrayList<>(properties.size());
+        List<StoredColumn> columns = new ArrayList<>(properties.size());
         int[] columnIndices = new int[properties.size()];
+        boolean machineColumns = false;
 
         for (int index = 0; index < properties.size(); index++) {
             TypeProperty<?> property = properties.get(index);
-            Column column = property.createColumn(rowCount, content);
+            Column values = property.createColumn(rowCount, content);
 
             columnIndices[index] = NO_COLUMN;
 
-            if (column != null) {
-                columnIndices[index] = columns.size();
+            if (values != null) {
+                StoredColumn column = new StoredColumn(property, values);
 
-                stored.add(property);
+                columnIndices[index] = columns.size();
+                machineColumns |= !column.isShared();
+
                 columns.add(column);
             }
         }
@@ -86,12 +165,17 @@ public abstract sealed class PropertyTable<T extends ContentType> implements Sta
         this.kind    = kind;
         this.types   = content.getTypes(kind);
 
-        this.rowCount      = rowCount;
-        this.properties    = stored.toArray(new TypeProperty<?>[0]);
-        this.columns       = columns.toArray(new Column[0]);
-        this.columnIndices = columnIndices;
+        this.rowCount         = rowCount;
+        this.columns          = columns.toArray(new StoredColumn[0]);
+        this.columnProperties = columns.stream().<TypeProperty<?>>map(StoredColumn::getProperty).toList();
+        this.columnIndices    = columnIndices;
 
-        this.digest = new TableDigest();
+        this.machineColumns = machineColumns;
+
+        this.digest       = new TableDigest();
+        this.sharedDigest = new TableDigest();
+
+        this.columnHash = new StateHash();
     }
 
     /**
@@ -106,6 +190,20 @@ public abstract sealed class PropertyTable<T extends ContentType> implements Sta
      */
     public final int getTypeCount() {
         return this.types.getCount();
+    }
+
+    /**
+     * @return the number of columns, one per stored property
+     */
+    public final int getColumnCount() {
+        return this.columns.length;
+    }
+
+    /**
+     * @return the stored properties in registration order, one per column; a column has the scope of its property
+     */
+    public final @NotNull List<@NotNull TypeProperty<?>> getColumnProperties() {
+        return this.columnProperties;
     }
 
     /**
@@ -228,17 +326,7 @@ public abstract sealed class PropertyTable<T extends ContentType> implements Sta
      * @throws IllegalArgumentException if the property is not a stored property of the table
      */
     public final @NotNull Column getColumn(@NotNull TypeProperty<?> property) {
-        int propertyIndex = property.getIndex();
-
-        if (propertyIndex >= 0 && propertyIndex < this.columnIndices.length) {
-            int columnIndex = this.columnIndices[propertyIndex];
-
-            if (columnIndex != NO_COLUMN && this.properties[columnIndex] == property) {
-                return this.columns[columnIndex];
-            }
-        }
-
-        throw Exceptions.newIllegalArgumentException("The property {0} has no column in the {1} table.", property, this.kind);
+        return this.requireStoredColumn(property).getValues();
     }
 
     /**
@@ -248,46 +336,137 @@ public abstract sealed class PropertyTable<T extends ContentType> implements Sta
      * @return {@code true} if the table has a column of the property, {@code false} otherwise
      */
     public final boolean hasColumn(@NotNull TypeProperty<?> property) {
-        int propertyIndex = property.getIndex();
-
-        if (propertyIndex < 0 || propertyIndex >= this.columnIndices.length) {
-            return false;
-        }
-
-        int columnIndex = this.columnIndices[propertyIndex];
-
-        return columnIndex != NO_COLUMN && this.properties[columnIndex] == property;
+        return this.findStoredColumn(property) != null;
     }
 
 
     /**
-     * Mixes this part of the simulation state into the hash.
+     * Mixes this part of the simulation state into the hash, as the pass of a scope holds it.
      * <p>
-     * Mixes the digest of this table, recomputed if the table was written since the last digest. Allocates nothing.
+     * Mixes the digest of this table, recomputed if a hashed column was written since the last digest: in the shared pass the digest of the
+     * shared columns, in the full pass that of every column, each column as {@link #contributeColumnStateHash} mixes it. Allocates nothing.
      *
-     * @param hash the hash being computed
+     * @param hash  the hash being computed
+     * @param scope the scope of the pass, {@link StateScope#SHARED} for the shared state hash or {@link StateScope#MACHINE} for the full one
      */
     @Override
-    public final void contributeStateHash(@NotNull StateHash hash) {
+    public final void contributeStateHash(@NotNull StateHash hash, @NotNull StateScope scope) {
         if (this.rowCount == 0 || this.columns.length == 0) {
             return;
         }
 
-        long writeCount = this.getWriteCount();
+        boolean sharedOnly = scope == StateScope.SHARED && this.machineColumns;
+        TableDigest current = sharedOnly ? this.sharedDigest : this.digest;
+        long writeCount = this.getWriteCount(sharedOnly);
 
-        if (this.digest.needsUpdate(writeCount)) {
-            StateHash values = this.digest.start();
+        if (current.needsUpdate(writeCount)) {
+            StateHash values = current.start();
 
-            for (Column column : this.columns) {
-                for (int index = 0; index < column.getLength(); index++) {
-                    column.contributeStateHash(values, index);
+            for (StoredColumn column : this.columns) {
+                if (sharedOnly && !column.isShared()) {
+                    continue;
                 }
+
+                values.startPart();
+                column.getValues().contributeStateHash(values, 0, column.getValues().getLength());
+                column.keepHash(values.getPartValue());
             }
 
-            this.digest.finish(writeCount);
+            current.finish(writeCount);
         }
 
-        hash.mixLong(this.digest.getValue());
+        hash.mixLong(current.getValue());
+    }
+
+    /**
+     * Mixes every value of the column of a stored property into the hash, in index order, as the digest of the table does. The digest stays
+     * unchanged. Allocates nothing.
+     *
+     * @param hash     the hash being computed
+     * @param property the stored property ({@link #getColumnProperties()})
+     * @throws IllegalArgumentException if the property is not a stored property of the table
+     */
+    public final void contributeColumnStateHash(@NotNull StateHash hash, @NotNull TypeProperty<?> property) {
+        Column values = this.requireStoredColumn(property).getValues();
+
+        values.contributeStateHash(hash, 0, values.getLength());
+    }
+
+    /**
+     * Mixes the values of consecutive rows of the column of a stored property into the hash, in index order, as the digest of the table does.
+     * The digest stays unchanged. Allocates nothing.
+     *
+     * @param hash     the hash being computed
+     * @param property the stored property ({@link #getColumnProperties()})
+     * @param firstRow the first row
+     * @param rowCount the number of rows
+     * @throws IllegalArgumentException  if the property is not a stored property of the table
+     * @throws IndexOutOfBoundsException if the rows are outside the table
+     */
+    final void contributeColumnStateHash(@NotNull StateHash hash, @NotNull TypeProperty<?> property, int firstRow, int rowCount) {
+        Column values = this.requireStoredColumn(property).getValues();
+        int width = property.getWidth(this.content);
+
+        Objects.checkFromIndexSize(firstRow, rowCount, this.rowCount);
+
+        values.contributeStateHash(hash, firstRow * width, (firstRow + rowCount) * width);
+    }
+
+    /**
+     * Computes the hash of the column of a stored property alone: every value in index order mixed into a new hash, as
+     * {@link #contributeColumnStateHash} mixes them. The hash is kept until the column is written; recomputing the digest of the table keeps the
+     * hash of each column it mixes too. Allocates nothing.
+     *
+     * @param property the stored property ({@link #getColumnProperties()})
+     * @return the hash of the column
+     * @throws IllegalArgumentException if the property is not a stored property of the table
+     */
+    public final long computeColumnStateHash(@NotNull TypeProperty<?> property) {
+        StoredColumn column = this.requireStoredColumn(property);
+
+        if (!column.holdsHash()) {
+            StateHash hash = this.columnHash.reset();
+
+            column.getValues().contributeStateHash(hash, 0, column.getValues().getLength());
+            column.keepHash(hash.getValue());
+        }
+
+        return column.getHash();
+    }
+
+    /**
+     * Checks whether this part holds state its shared pass leaves out. A part made of other contributors answers for them too.
+     * <p>
+     * Checks whether a column of this table is {@link StateScope#MACHINE}.
+     *
+     * @return {@code true} if the table has a machine column, {@code false} otherwise
+     */
+    @Override
+    public final boolean hasMachineState() {
+        return this.machineColumns;
+    }
+
+    /**
+     * Tests whether this part can write its state concurrently with the other parts of its game that answer {@code true}
+     * ({@link org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotBuffer#capture}). Such a part's {@link #writeSnapshot} only reads, or changes
+     * only state that no other part's {@link #writeSnapshot}, {@link StateHashContributor#contributeStateHash} or getter reads, and writes the same
+     * values on any thread. It never runs while the game runs a tick or while the same part writes its state for another capture. A part made of
+     * other contributors answers for them too ({@link SnapshotContributor#isConcurrentCaptureReady}). A part that answers {@code false} is written
+     * alone, after every part before it and before every part after it, as a single writer writes it.
+     * <p>
+     * Every column must be ready ({@link Column#canCaptureConcurrently()}).
+     *
+     * @return {@code true} if this part can write its state concurrently with other parts, {@code false} otherwise
+     */
+    @Override
+    public boolean canCaptureConcurrently() {
+        for (StoredColumn column : this.columns) {
+            if (!column.getValues().canCaptureConcurrently()) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**
@@ -300,8 +479,8 @@ public abstract sealed class PropertyTable<T extends ContentType> implements Sta
         writer.writeInt(this.rowCount);
         writer.writeInt(this.columns.length);
 
-        for (Column column : this.columns) {
-            column.writeSnapshot(writer);
+        for (StoredColumn column : this.columns) {
+            column.getValues().writeSnapshot(writer);
         }
     }
 
@@ -316,8 +495,8 @@ public abstract sealed class PropertyTable<T extends ContentType> implements Sta
         reader.readLength(this.rowCount);
         reader.readLength(this.columns.length);
 
-        for (Column column : this.columns) {
-            column.readSnapshot(reader);
+        for (StoredColumn column : this.columns) {
+            column.getValues().readSnapshot(reader);
         }
     }
 
@@ -340,13 +519,6 @@ public abstract sealed class PropertyTable<T extends ContentType> implements Sta
     }
 
     /**
-     * @return the stored properties in registration order, the properties of the columns
-     */
-    final @NotNull TypeProperty<?> @NotNull [] getStoredProperties() {
-        return this.properties;
-    }
-
-    /**
      * Writes the initial value of one row of a stored property.
      *
      * @param <V>      the value type
@@ -359,13 +531,57 @@ public abstract sealed class PropertyTable<T extends ContentType> implements Sta
         property.writeValue(this.getColumn(property), row, value, this.content);
     }
 
-    private long getWriteCount() {
+    /**
+     * Sums the write counts of the hashed columns: the shared columns only, or every column.
+     */
+    private long getWriteCount(boolean sharedOnly) {
         long writeCount = 0L;
 
-        for (Column column : this.columns) {
-            writeCount += column.getWriteCount();
+        for (StoredColumn column : this.columns) {
+            if (!sharedOnly || column.isShared()) {
+                writeCount += column.getValues().getWriteCount();
+            }
         }
 
         return writeCount;
+    }
+
+    /**
+     * Finds the stored column of a property.
+     *
+     * @param property the property
+     * @return the column, or {@code null} if the property is not a stored property of the table
+     */
+    private @Nullable StoredColumn findStoredColumn(@NotNull TypeProperty<?> property) {
+        int propertyIndex = property.getIndex();
+
+        if (propertyIndex < 0 || propertyIndex >= this.columnIndices.length) {
+            return null;
+        }
+
+        int columnIndex = this.columnIndices[propertyIndex];
+
+        if (columnIndex == NO_COLUMN || this.columns[columnIndex].getProperty() != property) {
+            return null;
+        }
+
+        return this.columns[columnIndex];
+    }
+
+    /**
+     * Returns the stored column of a property that must be a stored property of the table.
+     *
+     * @param property the property
+     * @return the column
+     * @throws IllegalArgumentException if the property is not a stored property of the table
+     */
+    private @NotNull StoredColumn requireStoredColumn(@NotNull TypeProperty<?> property) {
+        StoredColumn column = this.findStoredColumn(property);
+
+        if (column == null) {
+            throw Exceptions.newIllegalArgumentException("The property {0} has no column in the {1} table.", property, this.kind);
+        }
+
+        return column;
     }
 }

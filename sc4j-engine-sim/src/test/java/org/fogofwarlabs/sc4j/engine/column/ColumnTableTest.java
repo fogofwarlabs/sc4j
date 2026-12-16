@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.column;
 
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -8,19 +9,21 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 
 /**
- * Tests the column table: typed lookup, registration order, defaults, duplicate keys and local columns.
+ * Tests the column table: typed lookup, registration order, defaults, duplicate keys, machine and local columns.
  */
 final class ColumnTableTest {
     private static final @NotNull ColumnKey<IntColumn> COUNT = ColumnKey.ofInt("count", 4, ColumnReset.ON_ALLOCATE);
     private static final @NotNull ColumnKey<ByteColumn> FLAGS = ColumnKey.ofByte("flags", (byte) 0x11, ColumnReset.KEEP);
     private static final @NotNull ColumnKey<BooleanColumn> MARKED = ColumnKey.ofBoolean("marked", true, ColumnReset.ON_ALLOCATE);
     private static final @NotNull ColumnKey<IntColumn> LOCAL_COUNT = ColumnKey.ofInt("localCount", 4, ColumnReset.ON_ALLOCATE)
-                                                                              .withScope(ColumnScope.LOCAL);
+                                                                              .withScope(StateScope.LOCAL);
+    private static final @NotNull ColumnKey<IntColumn> MACHINE_COUNT = ColumnKey.ofInt("machineCount", 4, ColumnReset.ON_ALLOCATE)
+                                                                                .withScope(StateScope.MACHINE);
 
-    private static long computeSlotHash(@NotNull ColumnTable table, int index) {
+    private static long computeSlotHash(@NotNull ColumnTable table, int index, @NotNull StateScope scope) {
         StateHash hash = new StateHash();
 
-        table.contributeStateHash(hash, index);
+        table.contributeStateHash(hash, index, scope);
 
         return hash.getValue();
     }
@@ -80,13 +83,28 @@ final class ColumnTableTest {
 
         table.get(LOCAL_COUNT).set(1, 9);
 
-        Assertions.assertEquals(computeSlotHash(shared, 1), computeSlotHash(table, 1), "the hash leaves the local column out");
+        Assertions.assertEquals(computeSlotHash(shared, 1, StateScope.SHARED), computeSlotHash(table, 1, StateScope.SHARED));
+        Assertions.assertEquals(computeSlotHash(shared, 1, StateScope.MACHINE), computeSlotHash(table, 1, StateScope.MACHINE),
+                                "the full hash leaves the local column out");
 
         table.resetSlot(1);
         table.resize(5);
 
         Assertions.assertEquals(4, table.get(LOCAL_COUNT).get(1), "an allocation resets a local column as any other");
         Assertions.assertEquals(5, table.get(LOCAL_COUNT).getLength());
+    }
+
+    @Test
+    void machine_columns_stay_out_of_the_shared_hash_only() {
+        ColumnTable table = new ColumnTable(List.of(COUNT, MACHINE_COUNT), 3);
+        ColumnTable shared = new ColumnTable(List.of(COUNT), 3);
+        long fullHash = computeSlotHash(table, 1, StateScope.MACHINE);
+
+        table.get(MACHINE_COUNT).set(1, 9);
+
+        Assertions.assertEquals(computeSlotHash(shared, 1, StateScope.SHARED), computeSlotHash(table, 1, StateScope.SHARED),
+                                "the shared hash leaves the machine column out");
+        Assertions.assertNotEquals(fullHash, computeSlotHash(table, 1, StateScope.MACHINE), "the full hash holds the machine column");
     }
 
     @Test

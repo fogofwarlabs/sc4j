@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.beaconlink.client;
 
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
+import org.fogofwarlabs.sc4j.base.work.WorkScope;
 import org.fogofwarlabs.sc4j.beaconlink.api.*;
 import org.fogofwarlabs.sc4j.beaconlink.peer.account.Account;
 import org.fogofwarlabs.sc4j.beaconlink.peer.bootstrap.KnownNodes;
@@ -44,35 +45,39 @@ public final class ClientBeaconLink implements BeaconLink, Closeable {
      * Creates a {@link ClientBeaconLink} instance with the default timings, a leaf embedded peer with the default limits, the system clock and
      * a socket on any local address and port. With port mapping, each session's socket is mapped on the router with the default mapping
      * settings ({@link PortMappingConfiguration#createDefault()}). Each session checks the operating system's firewall for the process's
-     * executable ({@link InboundFirewall#createDefault()}).
+     * executable ({@link InboundFirewall#createDefault}).
      *
      * @param setup       the run's account, seeds and shared peers file
      * @param identity    the run's participant identity
      * @param portMapping whether the sessions' sockets are mapped on the router
+     * @param work        the work scope of the sessions' port mappings and firewall checks
      * @return the created {@link ClientBeaconLink} instance
      */
-    public static @NotNull ClientBeaconLink create(@NotNull ClientSetup setup, @NotNull ParticipantIdentity identity, boolean portMapping) {
+    public static @NotNull ClientBeaconLink create(@NotNull ClientSetup setup, @NotNull ParticipantIdentity identity, boolean portMapping,
+                                                   @NotNull WorkScope work) {
         PortMappingConfiguration mapping = portMapping ? PortMappingConfiguration.createDefault() : null;
         ClientConfiguration configuration = new ClientConfiguration.Builder().setPortMapping(mapping)
-                                                                             .setFirewall(InboundFirewall.createDefault())
+                                                                             .setFirewall(InboundFirewall.createDefault(work.getBlocking()))
                                                                              .build();
 
-        return new ClientBeaconLink(setup, identity, configuration, new InetSocketAddress(0), ProtocolClock.SYSTEM);
+        return new ClientBeaconLink(setup, identity, configuration, new InetSocketAddress(0), ProtocolClock.SYSTEM, work);
     }
 
     /**
      * Creates a {@link ClientBeaconLink} instance whose sessions run no embedded peer, with the default timings, the system clock and a
      * socket on any local address and port: the launcher's, whose node is the computer's peer. Each session checks the operating system's
-     * firewall for the process's executable ({@link InboundFirewall#createDefault()}).
+     * firewall for the process's executable ({@link InboundFirewall#createDefault}).
      *
      * @param setup    the account, seeds and shared peers file
      * @param identity the participant identity the sessions show
+     * @param work     the work scope of the sessions' port mappings and firewall checks
      * @return the created {@link ClientBeaconLink} instance
      */
-    public static @NotNull ClientBeaconLink createWithoutPeer(@NotNull ClientSetup setup, @NotNull ParticipantIdentity identity) {
-        ClientConfiguration configuration = new ClientConfiguration.Builder().setFirewall(InboundFirewall.createDefault()).build();
+    public static @NotNull ClientBeaconLink createWithoutPeer(@NotNull ClientSetup setup, @NotNull ParticipantIdentity identity,
+                                                              @NotNull WorkScope work) {
+        ClientConfiguration configuration = new ClientConfiguration.Builder().setFirewall(InboundFirewall.createDefault(work.getBlocking())).build();
 
-        return new ClientBeaconLink(setup, identity, configuration, null, new InetSocketAddress(0), ProtocolClock.SYSTEM);
+        return new ClientBeaconLink(setup, identity, configuration, null, new InetSocketAddress(0), ProtocolClock.SYSTEM, work);
     }
 
 
@@ -84,6 +89,7 @@ public final class ClientBeaconLink implements BeaconLink, Closeable {
 
     private final @NotNull InetSocketAddress bindAddress;
     private final @NotNull ProtocolClock clock;
+    private final @NotNull WorkScope work;
 
     private final @NotNull List<@NotNull BeaconLinkClient> sessions;
     private @Nullable IdentityKeyPair peerKeyPair;
@@ -96,11 +102,12 @@ public final class ClientBeaconLink implements BeaconLink, Closeable {
      * @param configuration the timings of the sessions
      * @param bindAddress   the local address of each session's socket
      * @param clock         the protocol clock
+     * @param work          the work scope of the sessions' port mappings and firewall checks
      */
     public ClientBeaconLink(@NotNull ClientSetup setup, @NotNull ParticipantIdentity identity,
                             @NotNull ClientConfiguration configuration,
-                            @NotNull InetSocketAddress bindAddress, @NotNull ProtocolClock clock) {
-        this(setup, identity, configuration, new PeerConfiguration.Builder().setLeafOnly(true).build(), bindAddress, clock);
+                            @NotNull InetSocketAddress bindAddress, @NotNull ProtocolClock clock, @NotNull WorkScope work) {
+        this(setup, identity, configuration, new PeerConfiguration.Builder().setLeafOnly(true).build(), bindAddress, clock, work);
     }
 
     /**
@@ -112,10 +119,11 @@ public final class ClientBeaconLink implements BeaconLink, Closeable {
      * @param peerConfiguration the limits and timings of the embedded peer, or {@code null} for sessions without an embedded peer
      * @param bindAddress       the local address of each session's socket
      * @param clock             the protocol clock
+     * @param work              the work scope of the sessions' port mappings and firewall checks
      */
     public ClientBeaconLink(@NotNull ClientSetup setup, @NotNull ParticipantIdentity identity,
                             @NotNull ClientConfiguration configuration, @Nullable PeerConfiguration peerConfiguration,
-                            @NotNull InetSocketAddress bindAddress, @NotNull ProtocolClock clock) {
+                            @NotNull InetSocketAddress bindAddress, @NotNull ProtocolClock clock, @NotNull WorkScope work) {
         this.setup    = setup;
         this.identity = identity;
 
@@ -124,6 +132,7 @@ public final class ClientBeaconLink implements BeaconLink, Closeable {
 
         this.bindAddress = bindAddress;
         this.clock       = clock;
+        this.work        = work;
 
         this.sessions    = new ArrayList<>();
         this.peerKeyPair = null;
@@ -165,7 +174,7 @@ public final class ClientBeaconLink implements BeaconLink, Closeable {
                                            keyPair, stamp, random.nextLong(),
                                            this.identity,
                                            knownNodes, this.setup,
-                                           endpoint);
+                                           endpoint, this.work);
         } catch (RuntimeException exception) {
             IgnoreException.execute(
                     endpoint::close

@@ -2,6 +2,8 @@ package org.fogofwarlabs.sc4j.net.nat.mapping;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.log.Logger;
+import org.fogofwarlabs.sc4j.base.work.TaskGroup;
+import org.fogofwarlabs.sc4j.base.work.WorkLane;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.w3c.dom.Document;
@@ -29,7 +31,7 @@ import java.util.concurrent.*;
 
 /**
  * Maps a UDP port with UPnP Internet Gateway Device versions 1 and 2 at one device: an SSDP search finds the devices
- * ({@link #search(PortMappingConfiguration)}), a device's description names the control URL of its WAN connection service
+ * ({@link #search(PortMappingConfiguration, WorkLane)}), a device's description names the control URL of its WAN connection service
  * ({@code WANIPConnection} version 2 first, then version 1, then {@code WANPPPConnection}), and SOAP actions read the external address
  * ({@code GetExternalIPAddress}), map ({@code AddPortMapping}, {@code AddAnyPortMapping} on version 2), renew (the same
  * {@code AddPortMapping}) and delete ({@code DeletePortMapping}). The mapping's internal client is the local address facing the device. A
@@ -44,6 +46,7 @@ import java.util.concurrent.*;
  */
 final class UpnpClient implements MappingClient {
     private static final @NotNull Logger LOGGER = Logger.of(UpnpClient.class);
+    private static final @NotNull String SEARCH_LABEL = "upnp-search";
     private static final @NotNull List<@NotNull String> SEARCH_TARGETS = List.of("urn:schemas-upnp-org:device:InternetGatewayDevice:1",
                                                                                  "urn:schemas-upnp-org:device:InternetGatewayDevice:2");
     private static final @NotNull String SEARCH_OK_PREFIX = "HTTP/1.1 200";
@@ -116,9 +119,10 @@ final class UpnpClient implements MappingClient {
      * and takes every device that answers with a location at its own address.
      *
      * @param configuration the search address and the answer time
+     * @param lane          the lane of the searches and of the clients' HTTP requests, such as a blocking lane
      * @return a client for each device found, not yet checked with {@link #find()}
      */
-    static @NotNull List<@NotNull UpnpClient> search(@NotNull PortMappingConfiguration configuration) {
+    static @NotNull List<@NotNull UpnpClient> search(@NotNull PortMappingConfiguration configuration, @NotNull WorkLane lane) {
         List<Callable<List<UpnpClient>>> searches = new ArrayList<>();
         List<UpnpClient> devices = new ArrayList<>();
 
@@ -131,7 +135,7 @@ final class UpnpClient implements MappingClient {
 
                     for (InetAddress address : Collections.list(networkInterface.getInetAddresses())) {
                         if (address instanceof Inet4Address) {
-                            searches.add(() -> searchFrom(configuration, address, networkInterface));
+                            searches.add(() -> searchFrom(configuration, address, networkInterface, lane));
                         }
                     }
                 }
@@ -141,15 +145,23 @@ final class UpnpClient implements MappingClient {
         }
 
         if (searches.isEmpty()) {
-            searches.add(() -> searchFrom(configuration, null, null));
+            searches.add(() -> searchFrom(configuration, null, null, lane));
         }
 
-        try (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
-            for (Future<List<UpnpClient>> found : executor.invokeAll(searches)) {
-                devices.addAll(found.get());
+        try (TaskGroup group = lane.openGroup(SEARCH_LABEL)) {
+            List<Future<List<UpnpClient>>> found = new ArrayList<>();
+
+            for (Callable<List<UpnpClient>> search : searches) {
+                found.add(group.fork(search));
+            }
+
+            for (Future<List<UpnpClient>> answer : found) {
+                devices.addAll(answer.get());
             }
         } catch (ExecutionException exception) {
             LOGGER.debug("BEACON.LINK: the SSDP search failed: {0}", exception.getCause().toString());
+        } catch (CancellationException exception) {
+            LOGGER.debug("BEACON.LINK: the SSDP search was cancelled");
         } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();
         }
@@ -164,10 +176,12 @@ final class UpnpClient implements MappingClient {
      * @param configuration    the search address and the answer time
      * @param localAddress     the local address the socket is bound to, or {@code null} for any
      * @param networkInterface the interface multicast searches go out on, or {@code null} for the system's choice
+     * @param lane             the lane of the found clients' HTTP requests
      * @return a client for each device found
      */
     private static @NotNull List<@NotNull UpnpClient> searchFrom(@NotNull PortMappingConfiguration configuration,
-                                                                 @Nullable InetAddress localAddress, @Nullable NetworkInterface networkInterface) {
+                                                                 @Nullable InetAddress localAddress, @Nullable NetworkInterface networkInterface,
+                                                                 @NotNull WorkLane lane) {
         List<UpnpClient> devices = new ArrayList<>();
 
         try (DatagramSocket socket = new DatagramSocket(new InetSocketAddress(localAddress, 0))) {
@@ -213,7 +227,7 @@ final class UpnpClient implements MappingClient {
                 if (uri != null && isAt(uri, packet.getAddress())) {
                     GatewayRoute device = new GatewayRoute(localAddress, new InetSocketAddress(packet.getAddress(), Math.max(uri.getPort(), 0)));
 
-                    devices.add(new UpnpClient(configuration, device, uri));
+                    devices.add(new UpnpClient(configuration, device, uri, lane));
                 }
             }
         } catch (IOException exception) {
@@ -405,9 +419,11 @@ final class UpnpClient implements MappingClient {
      * @param configuration the times and the description
      * @param gateway       the device's address, the port of its description and the local address its search went out from
      * @param location      the URL of the device's description
+     * @param lane          the lane of the HTTP client's tasks
      */
-    private UpnpClient(@NotNull PortMappingConfiguration configuration, @NotNull GatewayRoute gateway, @NotNull URI location) {
+    private UpnpClient(@NotNull PortMappingConfiguration configuration, @NotNull GatewayRoute gateway, @NotNull URI location, @NotNull WorkLane lane) {
         HttpClient.Builder http = HttpClient.newBuilder()
+                                            .executor(lane)
                                             .version(HttpClient.Version.HTTP_1_1)
                                             .connectTimeout(Duration.ofMillis(HTTP_TIMEOUT_MILLIS))
                                             .followRedirects(HttpClient.Redirect.NEVER)

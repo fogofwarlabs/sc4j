@@ -105,7 +105,7 @@ final class StandardMapPopulatorTest {
     }
 
     private @NotNull GameSetup createSetup() {
-        return new GameSetup.Builder(new MapReference("populated", new byte[0]))
+        return new GameSetup.Builder(new MapReference("populated", 0L, new byte[0]))
                 .addPlayer(new PlayerSlot(0, ControllerKind.COMPUTER, 0, 0, this.scenario.getWardens()))
                 .addPlayer(new PlayerSlot(NEUTRAL_SLOT, ControllerKind.NEUTRAL, NEUTRAL_SLOT, NEUTRAL_SLOT, null))
                 .build();

@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.net.nat.firewall;
 
+import org.fogofwarlabs.sc4j.base.work.WorkLane;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -18,10 +19,11 @@ public interface InboundFirewall {
     /**
      * Creates the {@link InboundFirewall} instance of the operating system the process runs on.
      *
+     * @param lane the lane that reads the output of the firewall's commands, such as a blocking lane
      * @return the created {@link InboundFirewall} instance
      */
-    static @NotNull InboundFirewall createDefault() {
-        return WindowsFirewall.isSupported() ? new WindowsFirewall(new ProcessCommandRunner()) : new UncheckedFirewall();
+    static @NotNull InboundFirewall createDefault(@NotNull WorkLane lane) {
+        return WindowsFirewall.isSupported() ? new WindowsFirewall(new ProcessCommandRunner(lane)) : new UncheckedFirewall();
     }
 
     /**

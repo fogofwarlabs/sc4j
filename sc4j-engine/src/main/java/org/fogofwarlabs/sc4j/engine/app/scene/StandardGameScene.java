@@ -39,7 +39,6 @@ public final class StandardGameScene extends SessionScene {
     private final @NotNull SimulationPacer pacer;
 
     private @Nullable Game game;
-    private @Nullable GameSession session;
     private @Nullable GameRecording recording;
 
     private boolean pausedByMenu;
@@ -58,7 +57,6 @@ public final class StandardGameScene extends SessionScene {
         this.pacer = new SimulationPacer(standard.getClient().getRun().getGameDefinition().getTickRate());
 
         this.game      = null;
-        this.session   = null;
         this.recording = null;
 
         this.pausedByMenu = false;
@@ -84,7 +82,8 @@ public final class StandardGameScene extends SessionScene {
      * Opens the scene: loads what it shows. Called each time a switcher switches to the scene or covers a scene with it, before its next
      * {@link #update}, also while the scene is open: the retained scene that comes back or the current scene switched to again.
      * <p>
-     * Creates the game and its local session with the replay recorder, and the screen with the look's command card.
+     * Creates the game and its local session with the replay recorder, and the screen with the look's command card. The session of an earlier
+     * open is closed.
      *
      * @param context the client's shared services
      */
@@ -93,7 +92,7 @@ public final class StandardGameScene extends SessionScene {
         StandardClient standard = this.getStandard();
         Game created = standard.getGames().createGame(this.setup);
         Player person = created.getPlayer(findPersonSlot(this.setup));
-        GameSession started = SessionFactory.createLocal(created, standard.getGames().getCommands(), person);
+        GameSession started = SessionFactory.createLocal(context.getWork(), created, standard.getGames().getCommands(), person);
         GameRecording startedRecording = standard.createRecording(RecordingStart.of(created));
 
         if (startedRecording != null) {
@@ -101,7 +100,6 @@ public final class StandardGameScene extends SessionScene {
         }
 
         this.game      = created;
-        this.session   = started;
         this.recording = startedRecording;
 
         this.pacer.setGameClock(created.getClock());
@@ -132,7 +130,7 @@ public final class StandardGameScene extends SessionScene {
     @Override
     protected void updateSession(long elapsedMilliseconds) {
         Game current = this.requireGame();
-        GameSession playing = this.requireSession();
+        GameSession playing = this.getSession();
 
         if (this.decided) {
             return;
@@ -209,16 +207,6 @@ public final class StandardGameScene extends SessionScene {
 
     private @NotNull Game requireGame() {
         Game current = this.game;
-
-        if (current == null) {
-            throw Exceptions.newIllegalStateException("The game scene is not open.");
-        }
-
-        return current;
-    }
-
-    private @NotNull GameSession requireSession() {
-        GameSession current = this.session;
 
         if (current == null) {
             throw Exceptions.newIllegalStateException("The game scene is not open.");

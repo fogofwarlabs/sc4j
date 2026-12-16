@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.demo.net;
 
+import org.fogofwarlabs.sc4j.base.work.DirectWorkService;
 import org.fogofwarlabs.sc4j.demo.game.DemoGameScenario;
 import org.fogofwarlabs.sc4j.demo.game.DemoGames;
 import org.fogofwarlabs.sc4j.demo.map.DemoMaps;
@@ -95,9 +96,10 @@ final class DemoGameMessagesTest {
                                                                scenario.getContent().createSetupCodec());
 
             try (DemoLobby<InetSocketAddress> host = DemoLobby.host(settings, identity, games, "host", DemoLobby.createRoomName("host"), map,
-                                                                    format, NetworkClock.SYSTEM);
+                                                                    format, NetworkClock.SYSTEM, new DirectWorkService().getRoot());
                  DemoLobby<InetSocketAddress> joiner = DemoLobby.join(settings, identity, games, "joiner",
-                                                                      host.getNetwork().getLocalAddress(), format, NetworkClock.SYSTEM)) {
+                                                                      host.getNetwork().getLocalAddress(), format, NetworkClock.SYSTEM,
+                                                                      new DirectWorkService().getRoot())) {
                 Machines machines = new Machines(host, joiner);
 
                 waitUntil(() -> {

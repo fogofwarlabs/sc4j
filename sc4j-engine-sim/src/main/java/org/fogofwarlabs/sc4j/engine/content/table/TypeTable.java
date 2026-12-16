@@ -35,7 +35,7 @@ public final class TypeTable<T extends ContentType> extends PropertyTable<T> {
         for (int index = 0; index < this.getTypeCount(); index++) {
             TypeDefinition<T> definition = content.getDefinition(kind, index);
 
-            for (TypeProperty<?> property : this.getStoredProperties()) {
+            for (TypeProperty<?> property : this.getColumnProperties()) {
                 this.copyInitialValue(property, index, definition);
             }
         }

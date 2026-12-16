@@ -221,6 +221,24 @@ public final class EntityAllocator<E extends Entity> implements SnapshotContribu
     }
 
     /**
+     * Tests whether this part can write its state concurrently with the other parts of its game that answer {@code true}
+     * ({@link org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotBuffer#capture}). Such a part's {@link #writeSnapshot} only reads, or changes
+     * only state that no other part's {@link #writeSnapshot}, {@link org.fogofwarlabs.sc4j.engine.state.StateHashContributor#contributeStateHash} or
+     * getter reads, and writes the same values on any thread. It never runs while the game runs a tick or while the same part writes its state for
+     * another capture. A part made of other contributors answers for them too ({@link SnapshotContributor#isConcurrentCaptureReady}). A part that
+     * answers {@code false} is written alone, after every part before it and before every part after it, as a single writer writes it.
+     * <p>
+     * The pool answers: every entity it created and every column the snapshot holds must be ready ({@link Entity#canCaptureConcurrently()},
+     * {@link org.fogofwarlabs.sc4j.engine.column.Column#canCaptureConcurrently()}).
+     *
+     * @return {@code true} if this part can write its state concurrently with other parts, {@code false} otherwise
+     */
+    @Override
+    public boolean canCaptureConcurrently() {
+        return this.pool.canCaptureConcurrently();
+    }
+
+    /**
      * Writes this part of the simulation state: the pool's capacity, the allocation and retired flags and generations, the free, used and
      * retired slot lists, every entity in slot order, then the columns. The scratch entity is not written; its column entries are written at
      * their defaults.

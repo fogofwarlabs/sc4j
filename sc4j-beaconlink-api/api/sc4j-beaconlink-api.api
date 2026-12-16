@@ -5,6 +5,7 @@ public interface org.fogofwarlabs.sc4j.beaconlink.api.BeaconLink {
 }
 
 public interface org.fogofwarlabs.sc4j.beaconlink.api.BeaconLinkSession extends java.io.Closeable {
+  public abstract boolean isClosed();
   public abstract java.net.InetSocketAddress getObservedAddress();
   public abstract java.util.List<org.fogofwarlabs.sc4j.beaconlink.api.LinkNode> getNodes();
   public abstract org.fogofwarlabs.sc4j.beaconlink.api.HostedRoom publishRoom(org.fogofwarlabs.sc4j.net.discovery.RoomDescription, java.lang.String);

@@ -99,7 +99,7 @@ final class InspectorServerTest {
 
     @Test
     void discovery_answers_the_version_and_the_target_list() throws IOException {
-        ScriptInspector inspector = new ScriptInspector(INSPECTOR_NAME);
+        ScriptInspector inspector = new ScriptInspector(INSPECTOR_NAME, InspectorTestResources.getWork());
         int port = inspector.start(0);
 
         try {
@@ -132,7 +132,7 @@ final class InspectorServerTest {
 
     @Test
     void requests_of_other_hosts_and_origins_are_refused() throws IOException, InterruptedException {
-        ScriptInspector inspector = new ScriptInspector(INSPECTOR_NAME);
+        ScriptInspector inspector = new ScriptInspector(INSPECTOR_NAME, InspectorTestResources.getWork());
         int port = inspector.start(0);
 
         try {
@@ -154,7 +154,7 @@ final class InspectorServerTest {
 
     @Test
     void the_web_socket_handshake_needs_the_target_id_and_a_key() throws IOException, InterruptedException {
-        ScriptInspector inspector = new ScriptInspector(INSPECTOR_NAME);
+        ScriptInspector inspector = new ScriptInspector(INSPECTOR_NAME, InspectorTestResources.getWork());
         int port = inspector.start(0);
 
         try {
@@ -178,7 +178,7 @@ final class InspectorServerTest {
 
     @Test
     void the_server_listens_on_the_loopback_address_only() throws IOException {
-        ScriptInspector inspector = new ScriptInspector(INSPECTOR_NAME);
+        ScriptInspector inspector = new ScriptInspector(INSPECTOR_NAME, InspectorTestResources.getWork());
         int port = inspector.start(0);
 
         try {

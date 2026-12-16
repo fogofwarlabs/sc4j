@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.random;
 
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -28,7 +29,7 @@ final class PcgRandomTest {
     private static long computeHash(@NotNull PcgRandom random) {
         StateHash hash = new StateHash();
 
-        random.contributeStateHash(hash);
+        random.contributeStateHash(hash, StateScope.MACHINE);
 
         return hash.getValue();
     }

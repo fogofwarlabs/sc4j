@@ -123,7 +123,9 @@ public interface org.fogofwarlabs.sc4j.net.PeerReachability<A> {
   public abstract void disconnect(A);
   public abstract void keep(A);
   public abstract void release(A);
+  public default long getRoundTripMillis(A);
   public static <A> org.fogofwarlabs.sc4j.net.PeerReachability<A> direct();
+  public static final long UNKNOWN_ROUND_TRIP = -1l;
 }
 
 public final class org.fogofwarlabs.sc4j.net.Reachability extends java.lang.Enum<org.fogofwarlabs.sc4j.net.Reachability> {

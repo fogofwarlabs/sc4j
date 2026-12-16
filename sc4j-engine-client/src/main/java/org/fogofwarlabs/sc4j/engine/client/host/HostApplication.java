@@ -28,4 +28,13 @@ public interface HostApplication {
      * @return the frames per second the host paces to, or {@code 0} to present without waiting
      */
     int getFrameRateLimit();
+
+    /**
+     * Returns the profile of the application's frames, in which the host measures each pass of its loop as a frame with the
+     * {@value ClientHost#EVENTS_SECTION} and {@value ClientHost#PACE_SECTION} sections ({@link ClientHost#run}). The host reads it once per
+     * run. An application that reads no profile holds a detached one ({@link HostProfile#createDetached()}).
+     *
+     * @return the profile
+     */
+    @NotNull HostProfile getProfile();
 }

@@ -242,7 +242,7 @@ final class CancelActionTest {
         GameDefinition.Builder builder = this.scenario.createDefinition(map)
                                                       .setMapPopulator(MapPopulator.NONE)
                                                       .useSystem(ProductionSystem.KEY, context -> production);
-        GameSetup setup = new GameSetup.Builder(new MapReference(map.getName(), new byte[0]))
+        GameSetup setup = new GameSetup.Builder(new MapReference(map.getName(), 0L, new byte[0]))
                 .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, this.scenario.getWardens()))
                 .build();
 

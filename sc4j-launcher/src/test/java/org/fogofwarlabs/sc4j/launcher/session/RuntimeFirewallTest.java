@@ -1,5 +1,7 @@
 package org.fogofwarlabs.sc4j.launcher.session;
 
+import org.fogofwarlabs.sc4j.base.work.DirectWorkService;
+import org.fogofwarlabs.sc4j.base.work.WorkLane;
 import org.fogofwarlabs.sc4j.net.nat.firewall.FirewallState;
 import org.fogofwarlabs.sc4j.net.nat.firewall.InboundFirewall;
 import org.jetbrains.annotations.NotNull;
@@ -56,9 +58,16 @@ final class RuntimeFirewallTest {
         Assertions.assertEquals(expected, firewall.getState());
     }
 
+
+    private final @NotNull WorkLane lane;
+
+    RuntimeFirewallTest() {
+        this.lane = new DirectWorkService().getRoot().getBlocking();
+    }
+
     @Test
     void program_that_is_the_launcher_itself_is_not_checked_again() {
-        RuntimeFirewall firewall = RuntimeFirewall.create(new StandInFirewall(FirewallState.NO_RULE), LAUNCHER, LAUNCHER);
+        RuntimeFirewall firewall = RuntimeFirewall.create(new StandInFirewall(FirewallState.NO_RULE), LAUNCHER, LAUNCHER, this.lane);
 
         Assertions.assertSame(RuntimeFirewall.UNCHECKED, firewall);
         Assertions.assertNull(firewall.getProgram());
@@ -68,7 +77,7 @@ final class RuntimeFirewallTest {
     @Test
     void program_without_a_rule_is_allowed_on_request_and_checked_again() throws InterruptedException {
         StandInFirewall standIn = new StandInFirewall(FirewallState.NO_RULE);
-        RuntimeFirewall firewall = RuntimeFirewall.create(standIn, JAVA, LAUNCHER);
+        RuntimeFirewall firewall = RuntimeFirewall.create(standIn, JAVA, LAUNCHER, this.lane);
 
         Assertions.assertEquals(FirewallState.CHECKING, firewall.getState(), "checking until the first check ended");
 
@@ -84,12 +93,27 @@ final class RuntimeFirewallTest {
     @Test
     void allowed_program_is_not_requested() throws InterruptedException {
         StandInFirewall standIn = new StandInFirewall(FirewallState.ALLOWED);
-        RuntimeFirewall firewall = RuntimeFirewall.create(standIn, JAVA, LAUNCHER);
+        RuntimeFirewall firewall = RuntimeFirewall.create(standIn, JAVA, LAUNCHER, this.lane);
 
         firewall.check();
         awaitState(firewall, FirewallState.ALLOWED);
         firewall.requestAllow();
 
+        Assertions.assertEquals(List.of(), standIn.requests);
+    }
+
+    @Test
+    void request_allow_should_keep_the_state_when_the_scope_is_closed() throws InterruptedException {
+        DirectWorkService work = new DirectWorkService();
+        StandInFirewall standIn = new StandInFirewall(FirewallState.NO_RULE);
+        RuntimeFirewall firewall = RuntimeFirewall.create(standIn, JAVA, LAUNCHER, work.getRoot().getBlocking());
+
+        firewall.check();
+        awaitState(firewall, FirewallState.NO_RULE);
+        work.close();
+
+        Assertions.assertThrows(IllegalStateException.class, firewall::requestAllow);
+        Assertions.assertEquals(FirewallState.NO_RULE, firewall.getState());
         Assertions.assertEquals(List.of(), standIn.requests);
     }
 

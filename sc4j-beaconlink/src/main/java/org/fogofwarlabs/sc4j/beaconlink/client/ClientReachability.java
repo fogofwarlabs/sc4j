@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.beaconlink.client;
 
 import org.fogofwarlabs.sc4j.base.log.Logger;
+import org.fogofwarlabs.sc4j.base.work.WorkLane;
 import org.fogofwarlabs.sc4j.beaconlink.api.LinkConnectivity;
 import org.fogofwarlabs.sc4j.beaconlink.channel.ChannelSignal;
 import org.fogofwarlabs.sc4j.net.nat.firewall.FirewallState;
@@ -26,13 +27,13 @@ import java.util.concurrent.atomic.AtomicReference;
  * <p>
  * When the configuration names a port mapping, the socket's port is mapped in the background ({@link PortMapper}); a socket on the loopback
  * address only through gateways the mapping configuration names. The connectivity is settled from the port mapping and the public addresses
- * the registered nodes observed ({@link ConnectivityCheck}). When the configuration names a firewall, it is checked on a thread of its own and
- * logged; the owner may ask the user to allow the connections ({@link #requestFirewallAllow()}). The firewall state may be read from any
- * thread; everything else runs on the session's thread.
+ * the registered nodes observed ({@link ConnectivityCheck}). When the configuration names a firewall, it is checked as a task of the
+ * session's blocking lane and logged; the owner may ask the user to allow the connections ({@link #requestFirewallAllow()}). The firewall
+ * state may be read from any thread; everything else runs on the session's thread.
  */
 final class ClientReachability {
     private static final @NotNull Logger LOGGER = Logger.of(ClientReachability.class);
-    private static final @NotNull String FIREWALL_THREAD_NAME = "sc4j-beaconlink-firewall";
+    private static final @NotNull String FIREWALL_LABEL = "firewall-check";
 
     /**
      * Adds the IPv4 addresses of the machine's interfaces that are up, without the loopback ones, at a port; a failed interface listing adds
@@ -65,6 +66,7 @@ final class ClientReachability {
     private final @NotNull ConnectivityCheck connectivityCheck;
     private final @Nullable PortMapper portMapper;
 
+    private final @NotNull WorkLane firewallLane;
     private final @Nullable InboundFirewall firewall;
     private final @Nullable Path firewallProgram;
     private final @NotNull AtomicReference<@NotNull FirewallState> firewallState;
@@ -86,16 +88,17 @@ final class ClientReachability {
 
         this.connectivityCheck = new ConnectivityCheck();
         this.portMapper        = mapping != null && local != null && (!local.getAddress().isLoopbackAddress() || mapping.getGateways() != null)
-                                 ? PortMapper.start(local.getPort(), mapping)
+                                 ? PortMapper.start(local.getPort(), mapping, client.getWork())
                                  : null;
 
+        this.firewallLane    = client.getWork().getBlocking();
         this.firewall        = checkedFirewall;
         this.firewallProgram = program;
         this.firewallState   = new AtomicReference<>(checkedFirewall == null ? FirewallState.NOT_NEEDED
                                                                              : program == null ? FirewallState.UNKNOWN : FirewallState.CHECKING);
 
         if (checkedFirewall != null && program != null) {
-            Thread.ofVirtual().name(FIREWALL_THREAD_NAME).start(() -> this.checkFirewall(checkedFirewall, program));
+            this.firewallLane.execute(FIREWALL_LABEL, () -> this.checkFirewall(checkedFirewall, program));
         }
     }
 
@@ -178,7 +181,7 @@ final class ClientReachability {
     }
 
     /**
-     * Asks the user, on a thread of its own, to allow connections that other computers start to this process's executable
+     * Asks the user, as a task of the session's blocking lane, to allow connections that other computers start to this process's executable
      * ({@link InboundFirewall#requestAllow}), then checks the firewall again. Does nothing unless the firewall has no rule for the executable or
      * blocks it. May be called from any thread.
      */
@@ -193,7 +196,7 @@ final class ClientReachability {
         }
 
         LOGGER.info("BEACON.LINK: firewall allow requested for {0}", program);
-        Thread.ofVirtual().name(FIREWALL_THREAD_NAME).start(() -> {
+        this.firewallLane.execute(FIREWALL_LABEL, () -> {
             checkedFirewall.requestAllow(List.of(program));
             this.checkFirewall(checkedFirewall, program);
         });

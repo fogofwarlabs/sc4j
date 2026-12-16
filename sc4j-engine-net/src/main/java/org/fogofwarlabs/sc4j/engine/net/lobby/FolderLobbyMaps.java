@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.net.lobby;
 
+import org.fogofwarlabs.sc4j.base.io.DigestUtils;
 import org.fogofwarlabs.sc4j.engine.game.MapReference;
 import org.fogofwarlabs.sc4j.engine.map.storage.MapFolders;
 import org.fogofwarlabs.sc4j.net.transfer.FileTransferSource;
@@ -19,11 +20,12 @@ import java.util.Map;
 /**
  * Gives a lobby the maps of the {@link MapFolders} of a mod; the engine's default {@link LobbyMaps}.
  * <p>
- * A map is any file of the read folders whose contents have the reference's digest, whatever its name ({@link #findFile}). A joiner receives a
- * missing map into a partial file of the save folder named by the map's digest ({@link MapFolders#getPartialFile}), up to a largest length. A
- * complete map that passes the {@link MapFileCheck} is saved under the reference's name and the map file extension
- * ({@link MapFolders#moveFile}). A partial file left by a failed or canceled download is resumed by the next download of the map
- * ({@link FileMapReceiver}); each new receiver first deletes the stale partial files ({@link MapFolders#deleteStalePartialFiles}).
+ * A map is any file of the read folders of the reference's size whose contents have the reference's digest, whatever its name
+ * ({@link #findFile}); a file of another size is not read. A joiner receives a missing map into a partial file of the save folder named by the
+ * map's digest ({@link MapFolders#getPartialFile}), up to a largest length. A complete map that passes the {@link MapFileCheck} is saved under
+ * the reference's name and the map file extension ({@link MapFolders#moveFile}). A partial file left by a failed or canceled download is
+ * resumed by the next download of the map ({@link FileMapReceiver}); each new receiver first deletes the stale partial files
+ * ({@link MapFolders#deleteStalePartialFiles}).
  * <p>
  * The digest of a file is cached while the file keeps its size and modification time. Not thread-safe; the lobby calls it on the thread that
  * polls the lobby.
@@ -126,10 +128,11 @@ public final class FolderLobbyMaps implements LobbyMaps {
     /**
      * Checks whether this machine has a map.
      * <p>
-     * A file of the read folders has the map when its contents have the reference's digest; the name is not compared.
+     * A file of the read folders has the map when it has the reference's size and its contents have the reference's digest; the name is not
+     * compared.
      *
      * @param map the map reference
-     * @return {@code true} if this machine has the map of the reference's digest, {@code false} otherwise
+     * @return {@code true} if this machine has the map of the reference's size and digest, {@code false} otherwise
      */
     @Override
     public boolean hasMap(@NotNull MapReference map) {
@@ -140,7 +143,7 @@ public final class FolderLobbyMaps implements LobbyMaps {
      * Opens the file contents of a map for the members that miss it. The lobby reads them while it offers the map and closes the source when
      * the offer ends.
      * <p>
-     * Opens the first file of the read folders with the reference's digest.
+     * Opens the first file of the read folders with the reference's size and digest.
      *
      * @param map the map reference
      * @return the source of the map's contents, or {@code null} if no folder holds the map
@@ -187,7 +190,7 @@ public final class FolderLobbyMaps implements LobbyMaps {
      * Reads the whole file contents of a map.
      *
      * @param map the map reference
-     * @return the contents of the first file of the read folders with the reference's digest, or {@code null} if no folder holds one
+     * @return the contents of the first file of the read folders with the reference's size and digest, or {@code null} if no folder holds one
      * @throws IOException if the map cannot be read
      */
     public byte @Nullable [] readMap(@NotNull MapReference map) throws IOException {
@@ -203,16 +206,17 @@ public final class FolderLobbyMaps implements LobbyMaps {
     }
 
     /**
-     * Finds the file of a map: the first file of the read folders whose contents have the reference's digest, whatever its name. A file's
-     * digest is read again only when its size or modification time changed.
+     * Finds the file of a map: the first file of the read folders of the reference's size whose contents have the reference's digest, whatever
+     * its name. A file of another size is not read; a file's digest is read again only when its size or modification time changed.
      *
      * @param map the map reference
-     * @return the first file of the read folders with the reference's digest, or {@code null} if no folder holds one
+     * @return the first file of the read folders with the reference's size and digest, or {@code null} if no folder holds one
      */
     public @Nullable Path findFile(@NotNull MapReference map) {
+        long size = map.getSize();
         byte[] wanted = map.getDigest();
 
-        return this.folders.findFile(file -> Arrays.equals(wanted, this.readDigest(file)));
+        return this.folders.findFile(file -> Files.size(file) == size && Arrays.equals(wanted, this.readDigest(file)));
     }
 
     /**
@@ -234,7 +238,7 @@ public final class FolderLobbyMaps implements LobbyMaps {
             return known.digest;
         }
 
-        byte[] digest = MapReference.create(file.toString(), file).getDigest();
+        byte[] digest = DigestUtils.sha256(file);
 
         this.digests.put(file, new FileDigest(attributes.size(), attributes.lastModifiedTime(), digest));
 

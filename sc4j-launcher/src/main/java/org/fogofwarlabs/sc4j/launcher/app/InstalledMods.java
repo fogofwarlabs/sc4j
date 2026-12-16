@@ -20,7 +20,7 @@ import java.util.concurrent.Executor;
  * Holds the mods of the launcher's install: the scanned mods folder, the mod selected last and the newer releases of the mods installed
  * from releases.
  * <p>
- * Update checks run on the background executor of the {@link LauncherServices} and deliver their results on the user interface executor.
+ * Update checks run on the background lane of the {@link LauncherServices} and deliver their results on the user interface executor.
  * Every method is called on the user interface thread.
  */
 public final class InstalledMods {
@@ -174,7 +174,7 @@ public final class InstalledMods {
         ModCatalog checked = this.catalog;
         ModInstaller installer = this.services.getModInstaller();
 
-        this.services.getBackgroundExecutor().execute(() -> {
+        this.services.getBackgroundLane().execute(() -> {
             Map<String, ModRelease> found;
 
             try {

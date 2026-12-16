@@ -212,7 +212,7 @@ public final class NetworkScene extends DemoMenuScene {
         try {
             DemoLobby<InetSocketAddress> lobby = DemoLobby.host(this.settings, demo.getClient().getRun().getIdentity(), demo.getGames(),
                                                                 demo.getTaggedPlayerName(), DemoLobby.createRoomName(demo.getPlayerName()), map,
-                                                                demo.getReplayFormat(), NetworkClock.SYSTEM);
+                                                                demo.getReplayFormat(), NetworkClock.SYSTEM, demo.getClient().getWork());
 
             demo.getClient().getScenes().replace(new NetworkRoomScene(demo, this.menu, this.settings, lobby));
         } catch (IOException | IllegalArgumentException exception) {
@@ -243,7 +243,8 @@ public final class NetworkScene extends DemoMenuScene {
 
         try {
             DemoLobby<InetSocketAddress> lobby = DemoLobby.join(this.settings, demo.getClient().getRun().getIdentity(), demo.getGames(),
-                                                                demo.getTaggedPlayerName(), address, demo.getReplayFormat(), NetworkClock.SYSTEM);
+                                                                demo.getTaggedPlayerName(), address, demo.getReplayFormat(), NetworkClock.SYSTEM,
+                                                                demo.getClient().getWork());
 
             demo.getClient().getScenes().replace(new NetworkRoomScene(demo, this.menu, this.settings, lobby));
         } catch (IOException exception) {

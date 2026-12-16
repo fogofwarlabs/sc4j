@@ -215,7 +215,7 @@ final class OrderActionTest {
                                                                                                .set(UnitProperties.HIT_POINTS, HIT_POINTS)
                                                                                                .build());
 
-        GameSetup setup = new GameSetup.Builder(new MapReference("empty", new byte[0]))
+        GameSetup setup = new GameSetup.Builder(new MapReference("empty", 0L, new byte[0]))
                 .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
                 .build();
 

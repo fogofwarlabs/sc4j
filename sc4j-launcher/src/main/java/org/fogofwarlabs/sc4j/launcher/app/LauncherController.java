@@ -1,6 +1,8 @@
 package org.fogofwarlabs.sc4j.launcher.app;
 
 import org.fogofwarlabs.sc4j.base.version.SemanticVersion;
+import org.fogofwarlabs.sc4j.base.work.ScheduledWork;
+import org.fogofwarlabs.sc4j.base.work.WorkLane;
 import org.fogofwarlabs.sc4j.beaconlink.api.LinkConnectivity;
 import org.fogofwarlabs.sc4j.beaconlink.peer.account.Account;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.file.ConfiguredNode;
@@ -27,9 +29,6 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.Executor;
-import java.util.concurrent.ScheduledExecutorService;
-import java.util.concurrent.ScheduledFuture;
-import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 
 /**
@@ -38,8 +37,8 @@ import java.util.function.Consumer;
  * The mods of the install ({@link InstalledMods}), the launcher update checks ({@link LauncherUpdates}) and the runs ({@link RunControl}) are
  * parts of it.
  * <p>
- * Background work runs on the background executor of the {@link LauncherServices}; its results, session changes and run output are delivered
- * on the user interface executor. Every method and the {@link Listener} are called on the user interface thread.
+ * Background work runs on the background lane of the {@link LauncherServices}; its results, session changes and run output are delivered on
+ * the user interface executor. Every method and the {@link Listener} are called on the user interface thread.
  * <p>
  * The network warning shows the first time in a run that the session reports {@link LinkConnectivity#RESTRICTED}, until the user closes it or
  * the session reports {@link LinkConnectivity#DIRECT} or {@link LinkConnectivity#OPEN}. The firewall warning shows while the firewall state
@@ -54,6 +53,7 @@ public final class LauncherController {
      * The interval between tests whether the automatic check is due ({@link #isUpdateCheckDue}).
      */
     private static final @NotNull Duration UPDATE_CHECK_TICK = Duration.ofMinutes(5);
+    private static final @NotNull String UPDATE_CHECK_LABEL = "launcher-update-check";
 
     /**
      * Receives the changes of the launcher's state on the user interface thread. Every method does nothing by default.
@@ -161,7 +161,7 @@ public final class LauncherController {
     private boolean firewallDismissed;
 
     private @Nullable Instant lastUpdateCheck;
-    private @Nullable ScheduledFuture<?> updateCheckTimer;
+    private @Nullable ScheduledWork updateCheckTimer;
 
     /**
      * Creates a {@link LauncherController} instance, reads the launcher settings, the node list and the mods of the install, and applies the
@@ -426,25 +426,24 @@ public final class LauncherController {
      * The update checks fail quietly and repeat every {@link #UPDATE_CHECK_PERIOD} until {@link #stopChecks}.
      */
     public void startChecks() {
-        ScheduledExecutorService executor = this.services.getBackgroundExecutor();
-        long tick = UPDATE_CHECK_TICK.toMillis();
+        WorkLane lane = this.services.getBackgroundLane();
 
         this.updates.cleanUp();
         this.listener.onNoticesChanged();
         this.runAutomaticChecks();
 
-        this.updateCheckTimer = executor.scheduleAtFixedRate(() -> this.uiExecutor.execute(this::runAutomaticChecks),
-                                                             tick, tick, TimeUnit.MILLISECONDS);
+        this.updateCheckTimer = lane.scheduleRepeating(UPDATE_CHECK_LABEL, UPDATE_CHECK_TICK, UPDATE_CHECK_TICK,
+                                                       () -> this.uiExecutor.execute(this::runAutomaticChecks));
     }
 
     /**
      * Stops the periodic update checks.
      */
     public void stopChecks() {
-        ScheduledFuture<?> timer = this.updateCheckTimer;
+        ScheduledWork timer = this.updateCheckTimer;
 
         if (timer != null) {
-            timer.cancel(false);
+            timer.cancel();
 
             this.updateCheckTimer = null;
         }
@@ -560,7 +559,7 @@ public final class LauncherController {
      * @param results receives one result per node, in the order of the nodes, on the user interface thread
      */
     public void pingNodes(@NotNull List<@NotNull ConfiguredNode> pinged, @NotNull Consumer<@NotNull List<@NotNull NodePingResult>> results) {
-        this.services.getBackgroundExecutor().execute(() -> {
+        this.services.getBackgroundLane().execute(() -> {
             List<NodePingResult> answered = NodePinger.createDefault().ping(pinged);
 
             this.uiExecutor.execute(() -> results.accept(answered));

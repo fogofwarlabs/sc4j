@@ -316,6 +316,7 @@ final class RollbackGameTest {
             LockstepPeer peer = peers.get(index);
             Game game = this.scenario.getLockstep().createGame(this.scenario.getLockstep().createSetup(LockstepGameScenario.SEED));
             Simulation simulation = new Simulation(game);
+            int framePercent = GENEROUS_BUDGET_PERCENT;
 
             policy.setBudgetPercent(GENEROUS_BUDGET_PERCENT);
 
@@ -325,15 +326,18 @@ final class RollbackGameTest {
             } else if (index == THREE_PEERS - 1) {
                 policy.setBudgetPercent(TIGHT_BUDGET_PERCENT);
                 simulation.addTickListener(new HeavyTicks(policy));
+
+                framePercent = TIGHT_BUDGET_PERCENT;
             }
 
             policies.add(new CheckedPolicy(policy));
             machines.add(this.scenario.createMachine(peer, network.getTransport(peer), simulation, SessionInputsWrapper.NONE,
                                                      RollbackGameScenario.RULES, policies.getLast(), ORDER_TICKS[index]));
+            machines.getLast().getSession().getCostModel().setFramePercent(framePercent);
             recorders.add(this.scenario.record(machines.getLast(), FRAME_COUNT));
         }
 
-        machines.getLast().getSession().setSnapshotInterval(HEAVY_SNAPSHOT_INTERVAL);
+        machines.getLast().getSession().setSnapshotIntervalSetting(SnapshotIntervalSetting.fixed(HEAVY_SNAPSHOT_INTERVAL));
 
         RollbackGameScenario.run(machines, FRAME_COUNT, (round, machine) -> round % ROUNDS_PER_TICK == 0, () -> network.advance(ROUND_MILLIS));
 
@@ -382,7 +386,7 @@ final class RollbackGameTest {
         for (int index = 0; index < machines.size(); index++) {
             RollbackGameScenario.Machine machine = machines.get(index);
 
-            machine.getSession().setSnapshotInterval(snapshotIntervals[index]);
+            machine.getSession().setSnapshotIntervalSetting(SnapshotIntervalSetting.fixed(snapshotIntervals[index]));
             recorders.add(this.scenario.record(machine, FRAME_COUNT));
         }
 

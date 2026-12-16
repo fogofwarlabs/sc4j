@@ -184,7 +184,7 @@ final class ModReleaseDialogsTest {
         String engine = EngineVersion.CURRENT.toString();
 
         try (ReleaseServerScenario server = ReleaseServerScenario.start()) {
-            ModInstaller installer = new ModInstaller(install, new ReleaseClient(server.getApi()));
+            ModInstaller installer = new ModInstaller(install, server.createClient());
 
             server.addCheckedRelease(REPOSITORY, TAG, Map.of(JAR, createJar(directory, "1.0.0", engine)));
             server.addCheckedRelease(REPOSITORY, NEWER_TAG, Map.of(JAR, createJar(directory, "1.1.0", engine)));
@@ -268,7 +268,7 @@ final class ModReleaseDialogsTest {
 
     private static @NotNull Dialogs open(@NotNull ReleaseServerScenario server, @NotNull LauncherTexts texts, @NotNull UiLanguage language,
                                          @NotNull InstallLayout install, @NotNull List<@NotNull String> changed) throws Exception {
-        ReleaseClient client = new ReleaseClient(server.getApi());
+        ReleaseClient client = server.createClient();
         ModIndex index = new ModIndex(client, server.addFile("mods.json", CATALOG.getBytes(StandardCharsets.UTF_8)));
         ModInstaller installer = new ModInstaller(install, client);
 

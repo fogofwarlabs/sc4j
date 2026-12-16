@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.engine.lockstep.DepartureReason;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepTransport;
 import org.fogofwarlabs.sc4j.engine.lockstep.PeerDeparture;
 import org.fogofwarlabs.sc4j.engine.lockstep.WaitingState;
+import org.fogofwarlabs.sc4j.engine.timeline.TimelineCosts;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -39,6 +40,15 @@ public interface SessionStatus {
      * @return {@code true} if every tick that ran is final and ran with its final inputs, {@code false} otherwise
      */
     boolean isSettled();
+
+    /**
+     * Finds the measured costs of the timeline the session runs its game on, which a profile of the session reads.
+     *
+     * @return the costs, or {@code null} (the default) for a session without a timeline
+     */
+    default @Nullable TimelineCosts findTimelineCosts() {
+        return null;
+    }
 
 
     /**

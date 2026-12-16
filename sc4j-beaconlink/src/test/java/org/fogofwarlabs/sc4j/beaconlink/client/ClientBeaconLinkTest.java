@@ -153,7 +153,7 @@ final class ClientBeaconLinkTest {
     private @NotNull ClientBeaconLink createLink(@NotNull Path folder, @Nullable Account account, @NotNull List<@NotNull ConfiguredNode> seeds) {
         return new ClientBeaconLink(createSetup(folder, account, seeds), ClientScenario.createParticipant("1.0.0"), this.scenario.getConfiguration(),
                                     ClientScenario.createNodeConfiguration(), new InetSocketAddress(ClientScenario.LOOPBACK, 0),
-                                    this.scenario.getClock());
+                                    this.scenario.getClock(), this.scenario.getWork());
     }
 
     /**
@@ -161,7 +161,7 @@ final class ClientBeaconLinkTest {
      */
     private @NotNull ClientBeaconLink createLeafLink(@NotNull Path folder, @NotNull List<@NotNull ConfiguredNode> seeds) {
         return new ClientBeaconLink(createSetup(folder, null, seeds), ClientScenario.createParticipant("1.0.0"), this.scenario.getConfiguration(),
-                                    new InetSocketAddress(ClientScenario.LOOPBACK, 0), this.scenario.getClock());
+                                    new InetSocketAddress(ClientScenario.LOOPBACK, 0), this.scenario.getClock(), this.scenario.getWork());
     }
 
     /**
@@ -201,7 +201,8 @@ final class ClientBeaconLinkTest {
         Account account = createAccount(folder, "Alice", IdentityKeyPair.generate(new SecureRandom()));
         ClientBeaconLink link = new ClientBeaconLink(createSetup(folder, account, List.of(ClientScenario.listed(listed))),
                                                      ClientScenario.createParticipant("1.0.0"), this.scenario.getConfiguration(),
-                                                     new InetSocketAddress(ClientScenario.LOOPBACK, 0), this.scenario.getClock());
+                                                     new InetSocketAddress(ClientScenario.LOOPBACK, 0),
+                                                     this.scenario.getClock(), this.scenario.getWork());
 
         try (Stream<Path> files = Files.list(folder)) {
             Assertions.assertEquals(List.of(account.getDirectory().getParent()), files.toList(), "creating the link writes nothing");

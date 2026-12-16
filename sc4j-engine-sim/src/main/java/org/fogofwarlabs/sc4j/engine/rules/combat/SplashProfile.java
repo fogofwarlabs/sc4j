@@ -36,6 +36,11 @@ public final class SplashProfile {
         }
 
         @Override
+        public boolean canCaptureConcurrently() {
+            return true;
+        }
+
+        @Override
         public void writeValue(@NotNull StateSnapshotWriter writer, @NotNull SplashProfile value) {
             writer.writeInt(value.radii.length);
             writer.writeInts(value.radii);

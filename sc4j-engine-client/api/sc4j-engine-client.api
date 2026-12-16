@@ -706,6 +706,11 @@ public final class org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommandReg
   public void register(org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommand);
 }
 
+public final class org.fogofwarlabs.sc4j.engine.client.console.ProfileCommands {
+  public org.fogofwarlabs.sc4j.engine.client.console.ProfileCommands(org.fogofwarlabs.sc4j.engine.profile.Profile);
+  public void register(org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommandRegistry);
+}
+
 public final class org.fogofwarlabs.sc4j.engine.client.cursor.CursorContext {
   public java.lang.String getName();
   public java.lang.String toString();
@@ -1036,6 +1041,8 @@ public interface org.fogofwarlabs.sc4j.engine.client.host.ClientHost extends jav
   public abstract void pollEvents();
   public abstract void waitEvents(double);
   public default void run(org.fogofwarlabs.sc4j.engine.client.host.HostWindow, org.fogofwarlabs.sc4j.engine.client.host.HostApplication) throws java.io.IOException;
+  public static final java.lang.String EVENTS_SECTION = "events";
+  public static final java.lang.String PACE_SECTION = "pace";
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.host.DisplayMode extends java.lang.Enum<org.fogofwarlabs.sc4j.engine.client.host.DisplayMode> {
@@ -1064,25 +1071,20 @@ public final class org.fogofwarlabs.sc4j.engine.client.host.FrameResult extends 
   public static org.fogofwarlabs.sc4j.engine.client.host.FrameResult[] values();
 }
 
-public final class org.fogofwarlabs.sc4j.engine.client.host.FrameTiming implements java.lang.AutoCloseable {
-  public static final int GPU_FRAMES = 4;
-  public static final int GPU_MARKS = 32;
-  public static final java.lang.String ENVIRONMENT_VARIABLE = "SC4J_FRAME_TIMING";
-  public static final java.lang.String PROPERTY = "sc4j.frameTiming";
-  public static java.nio.file.Path findConfiguredFile();
-  public static org.fogofwarlabs.sc4j.engine.client.host.FrameTiming open(java.nio.file.Path, java.util.List<java.lang.String>, org.fogofwarlabs.sc4j.engine.client.render.GraphicsDevice) throws java.io.IOException;
-  public void addSimulationTick();
-  public void addSound(long);
-  public void beginFrame();
-  public void close();
-  public void endFrame(int);
-  public void mark(int);
-}
-
 public interface org.fogofwarlabs.sc4j.engine.client.host.HostApplication {
   public abstract int getFrameRateLimit();
   public abstract org.fogofwarlabs.sc4j.engine.client.host.FrameResult runFrame() throws java.io.IOException;
+  public abstract org.fogofwarlabs.sc4j.engine.client.host.HostProfile getProfile();
   public default void beginFrame();
+}
+
+public final class org.fogofwarlabs.sc4j.engine.client.host.HostProfile {
+  public org.fogofwarlabs.sc4j.engine.client.host.HostProfile(org.fogofwarlabs.sc4j.engine.profile.Profile, org.fogofwarlabs.sc4j.engine.profile.ProfileSection, org.fogofwarlabs.sc4j.engine.profile.ProfileSection);
+  public org.fogofwarlabs.sc4j.engine.profile.Profile getProfile();
+  public org.fogofwarlabs.sc4j.engine.profile.ProfileSection getEventsSection();
+  public org.fogofwarlabs.sc4j.engine.profile.ProfileSection getPaceSection();
+  public static final java.lang.String DETACHED_LOOP_NAME = "host";
+  public static org.fogofwarlabs.sc4j.engine.client.host.HostProfile createDetached();
 }
 
 public interface org.fogofwarlabs.sc4j.engine.client.host.HostTickClock {
@@ -2239,6 +2241,7 @@ public interface org.fogofwarlabs.sc4j.engine.client.render.Canvas {
   public abstract void setClip(int, int, int, int);
   public default boolean supportsTeamColorMask();
   public default float getPixelScale();
+  public default void begin(int, int, int, int, int, int);
   public default void begin(org.fogofwarlabs.sc4j.engine.client.display.UiSurface);
   public default void begin(org.fogofwarlabs.sc4j.engine.client.render.RenderTarget, int, int);
   public default void begin(org.fogofwarlabs.sc4j.engine.client.render.RenderTarget, int, int, int, int, int, int);
@@ -2283,7 +2286,8 @@ public final class org.fogofwarlabs.sc4j.engine.client.render.GraphicsCapabiliti
   public int getMaximumViewportWidth();
   public java.lang.String getDescription();
   public java.util.Set<org.fogofwarlabs.sc4j.engine.client.render.ShaderLanguage> getShaderLanguages();
-  public org.fogofwarlabs.sc4j.engine.client.render.GraphicsCapabilities(java.lang.String, int, int, int, int, java.util.Set<org.fogofwarlabs.sc4j.engine.client.render.TextureFormat>, java.util.Set<org.fogofwarlabs.sc4j.engine.client.render.ShaderLanguage>);
+  public long getVideoMemory();
+  public org.fogofwarlabs.sc4j.engine.client.render.GraphicsCapabilities(java.lang.String, int, int, int, int, long, java.util.Set<org.fogofwarlabs.sc4j.engine.client.render.TextureFormat>, java.util.Set<org.fogofwarlabs.sc4j.engine.client.render.ShaderLanguage>);
 }
 
 public interface org.fogofwarlabs.sc4j.engine.client.render.GraphicsDevice {
@@ -2405,7 +2409,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.render.ShaderSource {
   public org.fogofwarlabs.sc4j.engine.client.render.ShaderSource(org.fogofwarlabs.sc4j.engine.client.render.ShaderLanguage, java.lang.String, java.lang.String);
 }
 
-public interface org.fogofwarlabs.sc4j.engine.client.render.SharedGraphicsContext extends java.lang.AutoCloseable {
+public interface org.fogofwarlabs.sc4j.engine.client.render.SharedGraphicsContext extends org.fogofwarlabs.sc4j.base.work.ThreadBinding,java.lang.AutoCloseable {
   public abstract org.fogofwarlabs.sc4j.engine.client.render.GraphicsDevice getDevice();
   public abstract void attach();
   public abstract void close();
@@ -2549,6 +2553,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas 
   public org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas(int, int);
   public org.fogofwarlabs.sc4j.engine.client.render.image.ImageGraphicsDevice getDevice();
   public void begin(int, int);
+  public void begin(int, int, int, int, int, int);
   public void begin(org.fogofwarlabs.sc4j.engine.client.display.UiSurface);
   public void begin(org.fogofwarlabs.sc4j.engine.client.render.RenderTarget, int, int);
   public void begin(org.fogofwarlabs.sc4j.engine.client.render.RenderTarget, int, int, int, int, int, int);

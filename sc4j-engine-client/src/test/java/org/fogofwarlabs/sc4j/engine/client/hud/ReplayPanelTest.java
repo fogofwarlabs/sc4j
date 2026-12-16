@@ -37,7 +37,7 @@ final class ReplayPanelTest {
     private static final @NotNull TickRate TICK_RATE = TickRate.ofMilliseconds(50);
     private static final int END_TICK = 5667;
     private static final int SNAPSHOT_INTERVAL = 1000;
-    private static final @NotNull MapReference MAP = new MapReference("empty", new byte[0]);
+    private static final @NotNull MapReference MAP = new MapReference("empty", 0L, new byte[0]);
     private static final int TICK = 1500;
     /**
      * The padding of the panel around its line, bar and buttons.

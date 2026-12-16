@@ -158,7 +158,7 @@ final class StandardRulesetTest {
     }
 
     private @NotNull GameSetup createSetup() {
-        return new GameSetup.Builder(new MapReference("open", new byte[0]))
+        return new GameSetup.Builder(new MapReference("open", 0L, new byte[0]))
                 .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, this.scenario.getWardens()))
                 .addPlayer(new PlayerSlot(1, ControllerKind.HUMAN, 1, 1, this.scenario.getRaiders()))
                 .build();

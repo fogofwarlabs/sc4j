@@ -94,7 +94,7 @@ final class UnitVisualBindingTest {
                                                                  context -> new StandardAnimationSystem.Builder().addBinding(new UnitVisualBinding())
                                                                                                                  .build())
                                                       .addTickPhase(AnimationSystem.KEY);
-        GameSetup setup = new GameSetup.Builder(new MapReference("open field", new byte[0]))
+        GameSetup setup = new GameSetup.Builder(new MapReference("open field", 0L, new byte[0]))
                 .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, this.scenario.getWardens()))
                 .addPlayer(new PlayerSlot(1, ControllerKind.HUMAN, 1, 1, this.scenario.getRaiders()))
                 .build();

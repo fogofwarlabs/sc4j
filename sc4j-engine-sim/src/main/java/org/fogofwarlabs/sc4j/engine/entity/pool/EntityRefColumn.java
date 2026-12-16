@@ -21,11 +21,12 @@ import java.util.Arrays;
  * Holds one reference per entity to an entity of the pool of a target kind. A value is the encoded reference ({@link EntityRef#encode()}); a
  * reference to a freed entity or a reused slot reads as {@code null}.
  * <p>
- * The column is bound to the pool of its target kind before use ({@link #bind}). Reads and writes allocate nothing.
+ * The column is bound to the pool of its target kind before use ({@link #bind}). Reads and writes allocate nothing. The target pool's scope
+ * comes no later than the column's ({@link EntityLinkColumn}).
  *
  * @param <E> the entity type of the target kind
  */
-public final class EntityRefColumn<E extends Entity> extends Column {
+public final class EntityRefColumn<E extends Entity> extends Column implements EntityLinkColumn {
     /**
      * Creates a {@link ColumnKey} instance of a reference column.
      *
@@ -63,6 +64,7 @@ public final class EntityRefColumn<E extends Entity> extends Column {
     /**
      * @return the kind of the referenced entities
      */
+    @Override
     public @NotNull EntityKind<E> getTarget() {
         return this.target;
     }
@@ -168,6 +170,32 @@ public final class EntityRefColumn<E extends Entity> extends Column {
     @Override
     public void contributeStateHash(@NotNull StateHash hash, int index) {
         hash.mixLong(this.values[index]);
+    }
+
+    /**
+     * Mixes the values of consecutive entities into the hash, in index order.
+     * <p>
+     * Mixes the values of the range as a whole ({@link StateHash#mixLongs}).
+     *
+     * @param hash  the hash being computed
+     * @param start the index of the first entity
+     * @param end   the index after the last entity
+     */
+    @Override
+    public void contributeStateHash(@NotNull StateHash hash, int start, int end) {
+        hash.mixLongs(this.values, start, end);
+    }
+
+    /**
+     * Tests whether this column can be written concurrently with other parts of its game ({@link StateSnapshotWriter}): its
+     * {@link #writeSnapshot} reads only the column's own values. A pool or a table whose columns all answer {@code true} can be written
+     * concurrently ({@link org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor#canCaptureConcurrently()}).
+     *
+     * @return {@code true}
+     */
+    @Override
+    public boolean canCaptureConcurrently() {
+        return true;
     }
 
     /**

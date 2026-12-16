@@ -124,6 +124,8 @@ public final class RecordingBeaconLink implements BeaconLink {
 
         private final @NotNull LinkParticipant participant;
 
+        private boolean closed;
+
         private Session(@NotNull CommunitySession community, @NotNull List<@NotNull FoundRoom<LinkParticipant>> rooms,
                         @Nullable InetSocketAddress observedAddress) {
             this.community       = community;
@@ -131,6 +133,8 @@ public final class RecordingBeaconLink implements BeaconLink {
             this.observedAddress = observedAddress;
 
             this.participant = LinkParticipant.of(createPlayer(), SESSION_CONNECTION);
+
+            this.closed = false;
         }
 
         /**
@@ -174,6 +178,14 @@ public final class RecordingBeaconLink implements BeaconLink {
         @Override
         public @Nullable LinkFailure getFailure() {
             return RecordingBeaconLink.this.failure;
+        }
+
+        /**
+         * @return {@code true} if the session was closed ({@link #close()}) and carries nothing more, {@code false} otherwise
+         */
+        @Override
+        public boolean isClosed() {
+            return this.closed;
         }
 
 
@@ -266,6 +278,7 @@ public final class RecordingBeaconLink implements BeaconLink {
          */
         @Override
         public void close() {
+            this.closed = true;
         }
     }
 

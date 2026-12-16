@@ -27,6 +27,17 @@ public interface ValueCodec<V> {
     void contributeStateHash(@NotNull StateHash hash, @NotNull V value);
 
     /**
+     * Tests whether {@link #writeValue} reads only the value, so that a column of the values can be written concurrently with other parts of
+     * its game ({@link ValueColumn#canCaptureConcurrently()}).
+     *
+     * @return {@code true} if writing a value reads only the value, {@code false} otherwise
+     * @implSpec {@code false}.
+     */
+    default boolean canCaptureConcurrently() {
+        return false;
+    }
+
+    /**
      * Writes a value to the snapshot.
      *
      * @param writer the writer of the snapshot

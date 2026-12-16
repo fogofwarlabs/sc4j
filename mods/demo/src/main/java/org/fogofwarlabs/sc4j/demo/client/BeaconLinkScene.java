@@ -645,7 +645,7 @@ public final class BeaconLinkScene extends DemoMenuScene {
         try {
             DemoLobby<LinkParticipant> lobby = DemoLobby.host(current, demo.getClient().getRun().getIdentity(), demo.getGames(),
                                                               demo.getTaggedPlayerName(), roomName, map, DemoNetworkSettings.ROOM_CAPACITY, turnRate,
-                                                              password, demo.getReplayFormat(), NetworkClock.SYSTEM);
+                                                              password, demo.getReplayFormat(), NetworkClock.SYSTEM, demo.getClient().getWork());
 
             RecentMaps.read(this.getRecentMapsFile()).add(map.getName());
             this.leaveChat();
@@ -704,7 +704,8 @@ public final class BeaconLinkScene extends DemoMenuScene {
 
         try {
             DemoLobby<LinkParticipant> lobby = DemoLobby.join(current, room, demo.getClient().getRun().getIdentity(), demo.getGames(),
-                                                              demo.getTaggedPlayerName(), password, demo.getReplayFormat(), NetworkClock.SYSTEM);
+                                                              demo.getTaggedPlayerName(), password, demo.getReplayFormat(), NetworkClock.SYSTEM,
+                                                              demo.getClient().getWork());
 
             this.leaveChat();
 

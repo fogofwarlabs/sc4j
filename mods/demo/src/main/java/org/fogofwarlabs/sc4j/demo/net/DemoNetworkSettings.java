@@ -4,7 +4,7 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.demo.rules.DemoRules;
 import org.fogofwarlabs.sc4j.engine.lockstep.TurnSchedule;
 import org.fogofwarlabs.sc4j.engine.net.transport.TransportTimeouts;
-import org.fogofwarlabs.sc4j.engine.timeline.Timeline;
+import org.fogofwarlabs.sc4j.engine.rollback.SnapshotIntervalSetting;
 import org.fogofwarlabs.sc4j.net.DatagramLink;
 import org.fogofwarlabs.sc4j.net.DelayedDatagramLink;
 import org.fogofwarlabs.sc4j.net.LinkConditions;
@@ -20,8 +20,8 @@ import java.util.List;
  * (its lobby, game and room discovery share one socket), and the turn timing of the games: a host chooses the turn rate of its room from
  * {@link #TURN_RATES}, by default {@value #DEFAULT_TURN_RATE} turns per second, and a turn spans the ticks of one second at speed 1
  * ({@value #TICKS_PER_SECOND}) shared by the turns of a second. A joiner's network takes any free port. The settings may add latency, jitter
- * and loss to the game's link ({@link #withLink}), change the transport's timing ({@link #withTimeouts}) and capture the snapshots of a
- * tick-stamped game less often ({@link #withSnapshotInterval}).
+ * and loss to the game's link ({@link #withLink}), change the transport's timing ({@link #withTimeouts}) and set how a tick-stamped game
+ * takes the ticks between two snapshots, for example a fixed interval ({@link #withSnapshotIntervalSetting}).
  */
 public final class DemoNetworkSettings {
     /**
@@ -89,26 +89,27 @@ public final class DemoNetworkSettings {
 
     private final @NotNull TransportTimeouts timeouts;
 
-    private final int snapshotInterval;
+    private final @NotNull SnapshotIntervalSetting snapshotIntervalSetting;
 
     /**
-     * Creates a {@link DemoNetworkSettings} instance of a plain game link with a snapshot before every tick of a tick-stamped game that runs
-     * before it is confirmed.
+     * Creates a {@link DemoNetworkSettings} instance of a plain game link with the snapshot interval of a tick-stamped game chosen by its
+     * session ({@link SnapshotIntervalSetting#adaptive()}).
      *
      * @param hostPort the UDP port of a hosted room's network, where the room queries and the joiners go; {@link #ANY_PORT} for any free port
      */
     public DemoNetworkSettings(int hostPort) {
-        this(hostPort, LinkConditions.NONE, TransportTimeouts.DEFAULTS, Timeline.DEFAULT_SNAPSHOT_INTERVAL);
+        this(hostPort, LinkConditions.NONE, TransportTimeouts.DEFAULTS, SnapshotIntervalSetting.adaptive());
     }
 
-    private DemoNetworkSettings(int hostPort, @NotNull LinkConditions linkConditions, @NotNull TransportTimeouts timeouts, int snapshotInterval) {
+    private DemoNetworkSettings(int hostPort, @NotNull LinkConditions linkConditions, @NotNull TransportTimeouts timeouts,
+                                @NotNull SnapshotIntervalSetting snapshotIntervalSetting) {
         this.hostPort = hostPort;
 
         this.linkConditions = linkConditions;
 
         this.timeouts = timeouts;
 
-        this.snapshotInterval = snapshotInterval;
+        this.snapshotIntervalSetting = snapshotIntervalSetting;
     }
 
     /**
@@ -140,10 +141,10 @@ public final class DemoNetworkSettings {
     }
 
     /**
-     * @return the ticks between two snapshots of this machine's tick-stamped games, {@link Timeline#DEFAULT_SNAPSHOT_INTERVAL} unless set
+     * @return how this machine's tick-stamped games take the ticks between two snapshots, {@link SnapshotIntervalSetting#adaptive()} unless set
      */
-    public int getSnapshotInterval() {
-        return this.snapshotInterval;
+    public @NotNull SnapshotIntervalSetting getSnapshotIntervalSetting() {
+        return this.snapshotIntervalSetting;
     }
 
 
@@ -154,7 +155,7 @@ public final class DemoNetworkSettings {
      * @return the created {@link DemoNetworkSettings} instance
      */
     public @NotNull DemoNetworkSettings withLink(@NotNull LinkConditions linkConditions) {
-        return new DemoNetworkSettings(this.hostPort, linkConditions, this.timeouts, this.snapshotInterval);
+        return new DemoNetworkSettings(this.hostPort, linkConditions, this.timeouts, this.snapshotIntervalSetting);
     }
 
     /**
@@ -164,22 +165,17 @@ public final class DemoNetworkSettings {
      * @return the created {@link DemoNetworkSettings} instance
      */
     public @NotNull DemoNetworkSettings withTimeouts(@NotNull TransportTimeouts timeouts) {
-        return new DemoNetworkSettings(this.hostPort, this.linkConditions, timeouts, this.snapshotInterval);
+        return new DemoNetworkSettings(this.hostPort, this.linkConditions, timeouts, this.snapshotIntervalSetting);
     }
 
     /**
-     * Creates these settings with another snapshot interval of this machine's tick-stamped games.
+     * Creates these settings with another way of this machine's tick-stamped games to take the ticks between two snapshots.
      *
-     * @param snapshotInterval the ticks between two snapshots, at least {@code 1}
+     * @param snapshotIntervalSetting how the games take the ticks between two snapshots
      * @return the created {@link DemoNetworkSettings} instance
-     * @throws IllegalArgumentException if the interval is below {@code 1}
      */
-    public @NotNull DemoNetworkSettings withSnapshotInterval(int snapshotInterval) {
-        if (snapshotInterval < 1) {
-            throw Exceptions.newIllegalArgumentException("Invalid snapshot interval: {0}", snapshotInterval);
-        }
-
-        return new DemoNetworkSettings(this.hostPort, this.linkConditions, this.timeouts, snapshotInterval);
+    public @NotNull DemoNetworkSettings withSnapshotIntervalSetting(@NotNull SnapshotIntervalSetting snapshotIntervalSetting) {
+        return new DemoNetworkSettings(this.hostPort, this.linkConditions, this.timeouts, snapshotIntervalSetting);
     }
 
     /**

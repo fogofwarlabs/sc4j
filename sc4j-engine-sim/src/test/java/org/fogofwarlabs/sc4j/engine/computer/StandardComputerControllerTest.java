@@ -15,6 +15,7 @@ import org.fogofwarlabs.sc4j.engine.rules.StandardRulesetSettings;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
@@ -53,7 +54,7 @@ final class StandardComputerControllerTest {
         }
 
         @Override
-        public void contributeStateHash(@NotNull StateHash hash) {
+        public void contributeStateHash(@NotNull StateHash hash, @NotNull StateScope scope) {
             hash.mix(this.decisions);
         }
 
@@ -89,7 +90,7 @@ final class StandardComputerControllerTest {
         }
 
         @Override
-        public void contributeStateHash(@NotNull StateHash hash) {
+        public void contributeStateHash(@NotNull StateHash hash, @NotNull StateScope scope) {
             hash.mix(this.decisions);
         }
     }
@@ -103,7 +104,7 @@ final class StandardComputerControllerTest {
 
     @Test
     void computer_players_build_an_economy_and_send_an_attack_wave() {
-        GameSetup setup = new GameSetup.Builder(new MapReference("open field", new byte[0]))
+        GameSetup setup = new GameSetup.Builder(new MapReference("open field", 0L, new byte[0]))
                 .addPlayer(new PlayerSlot(0, ControllerKind.COMPUTER, 0, 0, this.scenario.getWardens()))
                 .addPlayer(new PlayerSlot(1, ControllerKind.NEUTRAL, 1, 1, null))
                 .addPlayer(new PlayerSlot(2, ControllerKind.HUMAN, 2, 2, this.scenario.getRaiders()))
@@ -140,7 +141,7 @@ final class StandardComputerControllerTest {
         int firstWave = army.getWaveSize();
         StateHash firstWaveHash = new StateHash();
 
-        controller.contributeStateHash(firstWaveHash);
+        controller.contributeStateHash(firstWaveHash, StateScope.MACHINE);
 
         for (int tick = 0; tick < FRAME_LIMIT && army.getWaveSize() == firstWave; tick++) {
             simulation.tick();
@@ -149,7 +150,7 @@ final class StandardComputerControllerTest {
         TypeTable<UnitType> table = game.getContent().getTable(UnitType.KIND);
         StateHash nextWaveHash = new StateHash();
 
-        controller.contributeStateHash(nextWaveHash);
+        controller.contributeStateHash(nextWaveHash, StateScope.MACHINE);
 
         Assertions.assertTrue(army.getWaveSize() > firstWave);
         Assertions.assertNotEquals(firstWaveHash.getValue(), nextWaveHash.getValue());
@@ -160,7 +161,7 @@ final class StandardComputerControllerTest {
 
     @Test
     void a_game_replaces_a_strategy_of_the_default_controller() {
-        GameSetup setup = new GameSetup.Builder(new MapReference("open field", new byte[0]))
+        GameSetup setup = new GameSetup.Builder(new MapReference("open field", 0L, new byte[0]))
                 .addPlayer(new PlayerSlot(0, ControllerKind.COMPUTER, 0, 0, this.scenario.getWardens()))
                 .addPlayer(new PlayerSlot(1, ControllerKind.HUMAN, 1, 1, this.scenario.getRaiders()))
                 .build();
@@ -193,7 +194,7 @@ final class StandardComputerControllerTest {
 
     @Test
     void can_snapshot_should_require_every_strategy_to_write_its_state() {
-        GameSetup setup = new GameSetup.Builder(new MapReference("open field", new byte[0]))
+        GameSetup setup = new GameSetup.Builder(new MapReference("open field", 0L, new byte[0]))
                 .addPlayer(new PlayerSlot(0, ControllerKind.COMPUTER, 0, 0, this.scenario.getWardens()))
                 .addPlayer(new PlayerSlot(1, ControllerKind.HUMAN, 1, 1, this.scenario.getRaiders()))
                 .build();

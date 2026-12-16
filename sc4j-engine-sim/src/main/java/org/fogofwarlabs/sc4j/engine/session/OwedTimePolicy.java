@@ -7,7 +7,8 @@ import org.jetbrains.annotations.NotNull;
  * the elapsed time ({@link #limitBeforeTicks}) and after the update's ticks ({@link #limitAfterTicks}). A tick that could not run uses no time.
  * All times are in microseconds.
  * <p>
- * {@link #ONE_TICK} drops the owed time down to one tick duration; {@link #withinLagLimit} keeps it up to a lag limit.
+ * {@link #ONE_TICK} drops the owed time down to one tick duration; {@link #withinLagLimit} keeps it up to a lag limit of a time,
+ * {@link #withinLagTicks} up to a lag limit of a number of tick durations.
  * <p>
  * A policy keeps no pacer state; one policy may serve several pacers.
  */
@@ -27,6 +28,19 @@ public interface OwedTimePolicy {
      */
     static @NotNull OwedTimePolicy withinLagLimit(long lagLimitMilliseconds) {
         return new LagLimitOwedTime(lagLimitMilliseconds);
+    }
+
+    /**
+     * Creates an {@link OwedTimePolicy} instance that keeps the owed time across updates. Once the elapsed time is added, owed time of more
+     * than the lag limit beyond one tick duration is reset to one tick duration; the lag limit is a number of durations of the next tick, so
+     * it follows a change of the tick rate.
+     *
+     * @param lagTicks the tick durations of owed time beyond one tick duration that the schedule keeps, at least {@code 0}
+     * @return the created {@link OwedTimePolicy} instance
+     * @throws IllegalArgumentException if the lag limit is negative
+     */
+    static @NotNull OwedTimePolicy withinLagTicks(int lagTicks) {
+        return new LagTicksOwedTime(lagTicks);
     }
 
     /**

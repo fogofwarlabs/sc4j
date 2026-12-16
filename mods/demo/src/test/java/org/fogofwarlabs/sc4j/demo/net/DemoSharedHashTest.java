@@ -12,7 +12,6 @@ import org.fogofwarlabs.sc4j.engine.file.RecordingStart;
 import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
 import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
-import org.fogofwarlabs.sc4j.engine.game.system.SystemScope;
 import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
 import org.fogofwarlabs.sc4j.engine.lockstep.InMemoryLockstepNetwork;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer;
@@ -27,6 +26,7 @@ import org.fogofwarlabs.sc4j.engine.session.*;
 import org.fogofwarlabs.sc4j.engine.simulation.TickListener;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
@@ -43,7 +43,7 @@ import java.util.concurrent.TimeUnit;
 
 /**
  * Tests the shared state hash in the demo's two-player network games: each machine runs a system that follows its local player, with the
- * machine scope ({@link GameDefinition.Builder#setSystemScope(SystemKey, SystemScope)}). In a turn-based game and in a tick-stamped game in
+ * machine scope ({@link GameDefinition.Builder#setSystemScope(SystemKey, StateScope)}). In a turn-based game and in a tick-stamped game in
  * delay mode and in rollback mode, with the second machine slower, the machines' full state hashes differ while their shared state hashes are
  * the same after every tick; they detect no desync and record the same replay, whose checkpoints hold the shared hashes and which plays back on
  * a game without the system. The same system left shared is reported as a desync by both machines.
@@ -112,12 +112,13 @@ final class DemoSharedHashTest {
         }
 
         /**
-         * Mixes this part of the simulation state into the hash.
+         * Mixes this part of the simulation state into the hash, as the pass of a scope holds it.
          *
-         * @param hash the hash being computed
+         * @param hash  the hash being computed
+         * @param scope the scope of the pass, {@link StateScope#SHARED} for the shared state hash or {@link StateScope#MACHINE} for the full one
          */
         @Override
-        public void contributeStateHash(@NotNull StateHash hash) {
+        public void contributeStateHash(@NotNull StateHash hash, @NotNull StateScope scope) {
             hash.mixLong(this.sight);
         }
 
@@ -286,7 +287,7 @@ final class DemoSharedHashTest {
 
         new DemoRules(scenario.getContent(), scenario.getMaps()).define(builder);
         builder.useSystem(LOCAL_SIGHT, context -> new LocalSightSystem(localSlot))
-               .setSystemScope(LOCAL_SIGHT, machineScoped ? SystemScope.MACHINE : SystemScope.SHARED)
+               .setSystemScope(LOCAL_SIGHT, machineScoped ? StateScope.MACHINE : StateScope.SHARED)
                .addTickPhase(LOCAL_SIGHT);
 
         return new DemoGames(builder.build(), scenario.getContent(), scenario.getMaps());

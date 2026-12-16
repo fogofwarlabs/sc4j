@@ -9,6 +9,10 @@ import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
  * <p>
  * A subclass holds the fields of one entity kind. The pool never writes them: the allocating system initializes them, and a reused slot keeps
  * the values of its previous use until then. The snapshot of a pool holds every slot, so a subclass writes all its fields, also for a free slot.
+ * <p>
+ * Each class answers {@link SnapshotContributor#canCaptureConcurrently()} for the fields it writes: a subclass whose
+ * {@link SnapshotContributor#writeSnapshot} reads further state combines the answer of its superclass with its own, and answers {@code false}
+ * for state that other parts read or change.
  */
 public abstract class Entity implements StateHashContributor, SnapshotContributor {
     private final int index;

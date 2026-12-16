@@ -167,8 +167,8 @@ def createApiToolConfiguration = { module ->
 
 // The modules whose test fixtures are published (the testFixtures variants of their component), with the API listing
 // api/<module>-test-fixtures.api of the tasks testFixturesApiDump and testFixturesApiCheck; check also builds their Javadoc.
-def publishedTestFixtureModules = ['sc4j-install', 'sc4j-mod-manifest', 'sc4j-net', 'sc4j-net-nat', 'sc4j-beaconlink-api', 'sc4j-engine',
-                                   'sc4j-beaconlink-protocol', 'sc4j-beaconlink']
+def publishedTestFixtureModules = ['sc4j-base', 'sc4j-install', 'sc4j-mod-manifest', 'sc4j-net', 'sc4j-net-nat', 'sc4j-beaconlink-api',
+                                   'sc4j-engine', 'sc4j-beaconlink-protocol', 'sc4j-beaconlink']
 // The listing file suffix, the task names and the report of each listed source set.
 def apiListings = [
     main        : [suffix: '', dump: 'apiDump', check: 'apiCheck', report: 'api-check'],

@@ -397,7 +397,7 @@ final class StandardCommandCardSourceTest {
                 .set(UpgradeProperties.MAXIMUM_LEVEL, UPGRADE_LEVELS)
                 .build());
 
-        GameSetup setup = new GameSetup.Builder(new MapReference("empty", new byte[0]))
+        GameSetup setup = new GameSetup.Builder(new MapReference("empty", 0L, new byte[0]))
                 .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
                 .build();
         Game game = Game.create(definition.build(), setup);

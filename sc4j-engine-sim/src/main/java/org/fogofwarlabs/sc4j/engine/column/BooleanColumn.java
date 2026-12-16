@@ -107,6 +107,32 @@ public final class BooleanColumn extends Column {
     }
 
     /**
+     * Mixes the values of consecutive entities into the hash, in index order.
+     * <p>
+     * Mixes the values of the range as a whole ({@link StateHash#mixBooleans}).
+     *
+     * @param hash  the hash being computed
+     * @param start the index of the first entity
+     * @param end   the index after the last entity
+     */
+    @Override
+    public void contributeStateHash(@NotNull StateHash hash, int start, int end) {
+        hash.mixBooleans(this.values, start, end);
+    }
+
+    /**
+     * Tests whether this column can be written concurrently with other parts of its game ({@link StateSnapshotWriter}): its
+     * {@link #writeSnapshot} reads only the column's own values. A pool or a table whose columns all answer {@code true} can be written
+     * concurrently ({@link org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor#canCaptureConcurrently()}).
+     *
+     * @return {@code true}
+     */
+    @Override
+    public boolean canCaptureConcurrently() {
+        return true;
+    }
+
+    /**
      * Writes every value of the column, in index order.
      *
      * @param writer the writer of the snapshot

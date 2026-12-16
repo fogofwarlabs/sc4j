@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.base.version.Sc4jVersion;
 import org.fogofwarlabs.sc4j.base.version.SemanticVersion;
+import org.fogofwarlabs.sc4j.base.work.WorkLane;
 import org.fogofwarlabs.sc4j.catalog.github.ReleaseClient;
 import org.fogofwarlabs.sc4j.catalog.github.ReleaseException;
 import org.fogofwarlabs.sc4j.catalog.github.ReleaseRepository;
@@ -16,23 +17,24 @@ import java.util.concurrent.atomic.AtomicBoolean;
 /**
  * Holds a running version and how it stands against the latest release.
  * <p>
- * A checking status reads the latest release version once through its {@link ReleaseReader} ({@link #ofRepository}, {@link #ofReader}) on
- * a daemon thread that starts when its state or latest version is first asked for. A newer latest version gives
+ * A checking status reads the latest release version once through its {@link ReleaseReader} ({@link #ofRepository}, {@link #ofReader}) as a
+ * task of its work lane that starts when its state or latest version is first asked for. A newer latest version gives
  * {@link ReleaseState#UPDATE_AVAILABLE}, another one {@link ReleaseState#UP_TO_DATE}, and a failed read {@link ReleaseState#UNKNOWN}. The
  * getters may be called from any thread.
  */
 public final class ReleaseStatus {
     private static final @NotNull Logger LOGGER = Logger.of(ReleaseStatus.class);
-    private static final @NotNull String CHECK_THREAD_NAME = "sc4j-release-check";
+    private static final @NotNull String CHECK_LABEL = "release-check";
 
     /**
      * Creates a {@link ReleaseStatus} instance that checks the running SC4J version against the latest SC4J release on GitHub when it is first
      * asked for.
      *
+     * @param lane the lane of the check and its HTTP client, such as the blocking lane of the process
      * @return the created {@link ReleaseStatus} instance
      */
-    public static @NotNull ReleaseStatus ofRunningVersion() {
-        return ofReader(Sc4jVersion.CURRENT, ReleaseReader.ofSc4jReleases());
+    public static @NotNull ReleaseStatus ofRunningVersion(@NotNull WorkLane lane) {
+        return ofReader(Sc4jVersion.CURRENT, ReleaseReader.ofSc4jReleases(lane), lane);
     }
 
     /**
@@ -42,11 +44,12 @@ public final class ReleaseStatus {
      * @param runningVersion the running version, such as {@code 0.1.3}
      * @param api            the address of the GitHub REST API ({@link ReleaseClient#GITHUB_API})
      * @param repository     the repository whose latest release is checked
+     * @param lane           the lane of the check and its HTTP client, such as the blocking lane of the process
      * @return the created {@link ReleaseStatus} instance
      */
     public static @NotNull ReleaseStatus ofRepository(@NotNull SemanticVersion runningVersion,
-                                                      @NotNull URI api, @NotNull ReleaseRepository repository) {
-        return ofReader(runningVersion, ReleaseReader.ofRepository(api, repository));
+                                                      @NotNull URI api, @NotNull ReleaseRepository repository, @NotNull WorkLane lane) {
+        return ofReader(runningVersion, ReleaseReader.ofRepository(api, repository, lane), lane);
     }
 
     /**
@@ -55,10 +58,11 @@ public final class ReleaseStatus {
      *
      * @param runningVersion the running version, such as {@code 0.1.3}
      * @param reader         the reader of the latest release version
+     * @param lane           the lane of the check, such as the blocking lane of the process
      * @return the created {@link ReleaseStatus} instance
      */
-    public static @NotNull ReleaseStatus ofReader(@NotNull SemanticVersion runningVersion, @NotNull ReleaseReader reader) {
-        return new ReleaseStatus(runningVersion, reader, ReleaseState.CHECKING, null);
+    public static @NotNull ReleaseStatus ofReader(@NotNull SemanticVersion runningVersion, @NotNull ReleaseReader reader, @NotNull WorkLane lane) {
+        return new ReleaseStatus(runningVersion, reader, lane, ReleaseState.CHECKING, null);
     }
 
     /**
@@ -77,12 +81,13 @@ public final class ReleaseStatus {
             throw Exceptions.newIllegalArgumentException("The release state {0} does not go with the latest version {1}.", state, latestVersion);
         }
 
-        return new ReleaseStatus(runningVersion, null, state, latestVersion);
+        return new ReleaseStatus(runningVersion, null, null, state, latestVersion);
     }
 
 
     private final @NotNull SemanticVersion runningVersion;
     private final @Nullable ReleaseReader reader;
+    private final @Nullable WorkLane lane;
 
     private final @NotNull AtomicBoolean started;
     private volatile @Nullable SemanticVersion latestVersion;
@@ -93,13 +98,15 @@ public final class ReleaseStatus {
      *
      * @param runningVersion the running version
      * @param reader         the reader of the latest release version, or {@code null} for a status that never changes
+     * @param lane           the lane of the check, or {@code null} for a status that never changes
      * @param state          the first state
      * @param latestVersion  the first latest version, or {@code null}
      */
-    private ReleaseStatus(@NotNull SemanticVersion runningVersion, @Nullable ReleaseReader reader,
+    private ReleaseStatus(@NotNull SemanticVersion runningVersion, @Nullable ReleaseReader reader, @Nullable WorkLane lane,
                           @NotNull ReleaseState state, @Nullable SemanticVersion latestVersion) {
         this.runningVersion = runningVersion;
         this.reader         = reader;
+        this.lane           = lane;
 
         this.started       = new AtomicBoolean(reader == null);
         this.latestVersion = latestVersion;
@@ -138,15 +145,17 @@ public final class ReleaseStatus {
 
     private void startCheck() {
         ReleaseReader reader = this.reader;
+        WorkLane lane = this.lane;
 
-        if (reader == null || !this.started.compareAndSet(false, true)) {
+        if (reader == null || lane == null || !this.started.compareAndSet(false, true)) {
             return;
         }
 
-        Thread thread = new Thread(() -> this.readLatestRelease(reader), CHECK_THREAD_NAME);
-
-        thread.setDaemon(true);
-        thread.start();
+        try {
+            lane.execute(CHECK_LABEL, () -> this.readLatestRelease(reader));
+        } catch (IllegalStateException exception) {
+            this.state = ReleaseState.UNKNOWN;
+        }
     }
 
     private void readLatestRelease(@NotNull ReleaseReader reader) {

@@ -205,6 +205,7 @@ public interface org.fogofwarlabs.sc4j.engine.script.ScriptFunction {
 public interface org.fogofwarlabs.sc4j.engine.script.ScriptHandleCodec<T> {
   public abstract T readObject(org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader) throws java.io.IOException;
   public abstract void writeObject(org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter, T);
+  public default boolean canCaptureConcurrently();
 }
 
 public final class org.fogofwarlabs.sc4j.engine.script.ScriptHandles<T> {
@@ -218,6 +219,7 @@ public final class org.fogofwarlabs.sc4j.engine.script.ScriptHandles<T> {
 
 public final class org.fogofwarlabs.sc4j.engine.script.ScriptMachine implements org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor,org.fogofwarlabs.sc4j.engine.state.StateHashContributor,java.lang.AutoCloseable {
   public <T> org.fogofwarlabs.sc4j.engine.script.ScriptHandles<T> createHandles(org.fogofwarlabs.sc4j.engine.script.ScriptHandleCodec<T>);
+  public boolean canCaptureConcurrently();
   public boolean isUsable();
   public java.lang.Object call(java.lang.String, java.lang.Object...) throws org.fogofwarlabs.sc4j.engine.script.ScriptException;
   public java.lang.Object evaluate(java.lang.String, java.lang.String) throws org.fogofwarlabs.sc4j.engine.script.ScriptException;
@@ -229,7 +231,7 @@ public final class org.fogofwarlabs.sc4j.engine.script.ScriptMachine implements 
   public org.fogofwarlabs.sc4j.engine.script.ScriptMachineSettings getSettings();
   public org.fogofwarlabs.sc4j.engine.script.ScriptSyntaxProblem checkSyntax(java.lang.String, java.lang.String) throws org.fogofwarlabs.sc4j.engine.script.ScriptException;
   public void close();
-  public void contributeStateHash(org.fogofwarlabs.sc4j.engine.state.StateHash);
+  public void contributeStateHash(org.fogofwarlabs.sc4j.engine.state.StateHash, org.fogofwarlabs.sc4j.engine.state.StateScope);
   public void defineFunction(java.lang.String, int, org.fogofwarlabs.sc4j.engine.script.ScriptFunction) throws org.fogofwarlabs.sc4j.engine.script.ScriptException;
   public void markRecoveryPoint();
   public void readSnapshot(org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader) throws java.io.IOException;
@@ -288,9 +290,10 @@ public final class org.fogofwarlabs.sc4j.engine.script.ScriptPause$Reason extend
 
 public final class org.fogofwarlabs.sc4j.engine.script.ScriptRuntime implements java.lang.AutoCloseable {
   public boolean isPrecompiled();
+  public org.fogofwarlabs.sc4j.base.work.WorkScope getWork();
   public org.fogofwarlabs.sc4j.engine.script.ScriptMachine createMachine(org.fogofwarlabs.sc4j.engine.script.ScriptMachineSettings);
-  public static org.fogofwarlabs.sc4j.engine.script.ScriptRuntime open() throws java.io.IOException;
-  public static org.fogofwarlabs.sc4j.engine.script.ScriptRuntime open(java.nio.file.Path) throws java.io.IOException;
+  public static org.fogofwarlabs.sc4j.engine.script.ScriptRuntime open(java.nio.file.Path, org.fogofwarlabs.sc4j.base.work.WorkScope) throws java.io.IOException;
+  public static org.fogofwarlabs.sc4j.engine.script.ScriptRuntime open(org.fogofwarlabs.sc4j.base.work.WorkScope) throws java.io.IOException;
   public void close();
 }
 
@@ -323,7 +326,7 @@ public final class org.fogofwarlabs.sc4j.engine.script.inspector.ScriptInspector
   public int start(int) throws java.io.IOException;
   public java.lang.String getFrontendUrl();
   public java.lang.String getName();
-  public org.fogofwarlabs.sc4j.engine.script.inspector.ScriptInspector(java.lang.String);
+  public org.fogofwarlabs.sc4j.engine.script.inspector.ScriptInspector(java.lang.String, org.fogofwarlabs.sc4j.base.work.WorkScope);
   public org.fogofwarlabs.sc4j.engine.script.inspector.ScriptInspectorTarget findTarget();
   public static final java.lang.String HOST = "127.0.0.1";
   public void detach(org.fogofwarlabs.sc4j.engine.script.inspector.ScriptInspectorTarget);

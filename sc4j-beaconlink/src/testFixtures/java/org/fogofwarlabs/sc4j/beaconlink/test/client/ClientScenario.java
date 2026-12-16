@@ -4,6 +4,9 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.base.identity.SessionIdentity;
 import org.fogofwarlabs.sc4j.base.version.SemanticVersion;
+import org.fogofwarlabs.sc4j.base.work.WorkScope;
+import org.fogofwarlabs.sc4j.base.work.WorkService;
+import org.fogofwarlabs.sc4j.base.work.WorkSettings;
 import org.fogofwarlabs.sc4j.beaconlink.api.ParticipantIdentity;
 import org.fogofwarlabs.sc4j.beaconlink.client.BeaconLinkClient;
 import org.fogofwarlabs.sc4j.beaconlink.client.ClientConfiguration;
@@ -167,8 +170,10 @@ public final class ClientScenario implements AutoCloseable {
 
     private final @NotNull List<@NotNull PollAction> pollActions;
 
+    private final @NotNull WorkService workService;
+
     /**
-     * Creates a {@link ClientScenario} instance without nodes, clients and NATs.
+     * Creates a {@link ClientScenario} instance without nodes, clients and NATs, with a work service of its own.
      */
     public ClientScenario() {
         this.clock  = new ManualProtocolClock();
@@ -186,6 +191,8 @@ public final class ClientScenario implements AutoCloseable {
         this.nats = new ArrayList<>();
 
         this.pollActions = new ArrayList<>();
+
+        this.workService = WorkService.create(WorkSettings.createDefault());
     }
 
     /**
@@ -200,6 +207,13 @@ public final class ClientScenario implements AutoCloseable {
      */
     public @NotNull ClientConfiguration getConfiguration() {
         return this.configuration;
+    }
+
+    /**
+     * @return the root scope of the scenario's work service, which the scenario closes last
+     */
+    public @NotNull WorkScope getWork() {
+        return this.workService.getRoot();
     }
 
 
@@ -279,7 +293,7 @@ public final class ClientScenario implements AutoCloseable {
         SplittableRandom clientRandom = this.random.split();
         long connection = clientRandom.nextLong();
         BeaconLinkClient client = new BeaconLinkClient(this.configuration, clock, clientRandom, keyPair, stamp, connection, identity,
-                                                       KnownNodes.open(listed, null), null, endpoint);
+                                                       KnownNodes.open(listed, null), null, endpoint, this.workService.getRoot());
 
         this.clients.add(client);
         this.keyPairs.put(client, keyPair);
@@ -441,7 +455,7 @@ public final class ClientScenario implements AutoCloseable {
     }
 
     /**
-     * Closes every client, NAT and node of the scenario.
+     * Closes every client, NAT and node of the scenario, then its work service.
      */
     @Override
     public void close() {
@@ -458,5 +472,7 @@ public final class ClientScenario implements AutoCloseable {
                     node::close
             );
         }
+
+        this.workService.close();
     }
 }

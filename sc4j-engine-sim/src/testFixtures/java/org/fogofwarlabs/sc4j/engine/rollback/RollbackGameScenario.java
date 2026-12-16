@@ -12,6 +12,7 @@ import org.fogofwarlabs.sc4j.engine.replay.ReplayRecorder;
 import org.fogofwarlabs.sc4j.engine.session.*;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.engine.simulation.TickRecorder;
+import org.fogofwarlabs.sc4j.engine.timeline.Timeline;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
@@ -116,7 +117,8 @@ public final class RollbackGameScenario {
     }
 
     /**
-     * One machine: its game, its session and the person's scout orders it submits.
+     * One machine: its game, its session and the person's scout orders it submits. The session keeps a snapshot before every tick
+     * ({@link Timeline#DEFAULT_SNAPSHOT_INTERVAL}) unless the test sets another interval, so that its run does not depend on measured times.
      */
     public final class Machine {
         private final @NotNull Game game;
@@ -158,6 +160,7 @@ public final class RollbackGameScenario {
             this.left        = false;
 
             this.session.getHashExchange().setHashListener((tick, hash) -> this.confirmedHashes.add(hash));
+            this.session.setSnapshotIntervalSetting(SnapshotIntervalSetting.fixed(Timeline.DEFAULT_SNAPSHOT_INTERVAL));
         }
 
         /**

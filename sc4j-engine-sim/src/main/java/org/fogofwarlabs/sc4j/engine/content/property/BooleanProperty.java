@@ -6,6 +6,7 @@ import org.fogofwarlabs.sc4j.engine.column.Column;
 import org.fogofwarlabs.sc4j.engine.column.ColumnKey;
 import org.fogofwarlabs.sc4j.engine.column.ColumnReset;
 import org.fogofwarlabs.sc4j.engine.content.type.TypeResolver;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
@@ -25,7 +26,19 @@ public final class BooleanProperty extends TypeProperty<Boolean> {
      * @throws IllegalArgumentException if the name is not a valid property name
      */
     public BooleanProperty(@NotNull String name, boolean defaultValue) {
-        super(name);
+        this(name, defaultValue, StateScope.SHARED);
+    }
+
+    /**
+     * Creates a {@link BooleanProperty} instance whose column has a scope ({@link TypeProperty}).
+     *
+     * @param name         the field name in data files
+     * @param defaultValue the value of a type whose definition does not set the property
+     * @param scope        the scope of the column, {@link StateScope#SHARED} or {@link StateScope#MACHINE}
+     * @throws IllegalArgumentException if the name is not a valid property name or the scope is {@link StateScope#LOCAL}
+     */
+    public BooleanProperty(@NotNull String name, boolean defaultValue, @NotNull StateScope scope) {
+        super(name, scope);
 
         this.defaultValue = defaultValue;
         this.columnKey    = ColumnKey.ofBoolean(name, defaultValue, ColumnReset.KEEP);

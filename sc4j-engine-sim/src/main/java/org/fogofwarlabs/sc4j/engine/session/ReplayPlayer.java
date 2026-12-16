@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.session;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.work.ComputeLane;
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
 import org.fogofwarlabs.sc4j.engine.file.PlaybackInputs;
 import org.fogofwarlabs.sc4j.engine.game.Game;
@@ -383,6 +384,23 @@ public final class ReplayPlayer implements SimulationDriver, AutoCloseable {
      */
     public boolean canSeekBack() {
         return this.timeline != null || this.starts != null;
+    }
+
+    /**
+     * Sets the compute lane of the driver's data-parallel work, such as the captures of its timeline. The game session that holds the driver
+     * sets the lane of its work scope and clears it when it closes.
+     * <p>
+     * The player's timeline, if any, writes its captures through the lane ({@link Timeline#setCompute}).
+     *
+     * @param compute the compute lane, or {@code null} to run that work on the calling thread
+     */
+    @Override
+    public void setCompute(@Nullable ComputeLane compute) {
+        Timeline current = this.timeline;
+
+        if (current != null) {
+            current.setCompute(compute);
+        }
     }
 
     /**

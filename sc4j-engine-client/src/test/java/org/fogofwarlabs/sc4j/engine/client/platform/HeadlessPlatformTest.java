@@ -3,10 +3,7 @@ package org.fogofwarlabs.sc4j.engine.client.platform;
 import org.fogofwarlabs.sc4j.engine.client.audio.AudioDevice;
 import org.fogofwarlabs.sc4j.engine.client.audio.SilentAudioDevice;
 import org.fogofwarlabs.sc4j.engine.client.audio.SoundDecoder;
-import org.fogofwarlabs.sc4j.engine.client.host.FrameResult;
-import org.fogofwarlabs.sc4j.engine.client.host.HostApplication;
-import org.fogofwarlabs.sc4j.engine.client.host.VsyncMode;
-import org.fogofwarlabs.sc4j.engine.client.host.WindowSettings;
+import org.fogofwarlabs.sc4j.engine.client.host.*;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.engine.client.render.*;
@@ -40,11 +37,13 @@ final class HeadlessPlatformTest {
      */
     private static final class CountingApplication implements HostApplication {
         private final @NotNull HeadlessHostWindow window;
+        private final @NotNull HostProfile profile;
 
         private int frames;
 
         private CountingApplication(@NotNull HeadlessHostWindow window) {
-            this.window = window;
+            this.window  = window;
+            this.profile = HostProfile.createDetached();
 
             this.frames = 0;
         }
@@ -70,6 +69,18 @@ final class HeadlessPlatformTest {
         @Override
         public int getFrameRateLimit() {
             return 0;
+        }
+
+        /**
+         * Returns the profile of the application's frames, in which the host measures each pass of its loop as a frame with the
+         * {@value ClientHost#EVENTS_SECTION} and {@value ClientHost#PACE_SECTION} sections ({@link ClientHost#run}). The host reads it once per
+         * run. An application that reads no profile holds a detached one ({@link HostProfile#createDetached()}).
+         *
+         * @return the detached profile of the test
+         */
+        @Override
+        public @NotNull HostProfile getProfile() {
+            return this.profile;
         }
     }
 

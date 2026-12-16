@@ -76,12 +76,13 @@ final class DetectionTest {
                                                                                              .set(UnitProperties.SIGHT_RANGE, ROGUE_SIGHT_RANGE)
                                                                                              .build());
 
-        GameSetup setup = new GameSetup.Builder(new MapReference("empty", new byte[0])).addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
-                                                                                       .addPlayer(new PlayerSlot(1, ControllerKind.HUMAN, 1, 1, null))
-                                                                                       .addPlayer(new PlayerSlot(2, ControllerKind.HUMAN, 1, 2, null))
-                                                                                       .addPlayer(new PlayerSlot(3, ControllerKind.HUMAN, 0, 3, null))
-                                                                                       .addPlayer(new PlayerSlot(4, ControllerKind.HUMAN, 2, 4, null))
-                                                                                       .build();
+        GameSetup setup = new GameSetup.Builder(new MapReference("empty", 0L, new byte[0]))
+                .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
+                .addPlayer(new PlayerSlot(1, ControllerKind.HUMAN, 1, 1, null))
+                .addPlayer(new PlayerSlot(2, ControllerKind.HUMAN, 1, 2, null))
+                .addPlayer(new PlayerSlot(3, ControllerKind.HUMAN, 0, 3, null))
+                .addPlayer(new PlayerSlot(4, ControllerKind.HUMAN, 2, 4, null))
+                .build();
 
         return Game.create(builder.build(), setup);
     }

@@ -25,6 +25,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.format.DateTimeParseException;
 import java.util.*;
+import java.util.concurrent.Executor;
 import java.util.function.DoubleConsumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -192,11 +193,16 @@ public final class ReleaseClient {
     /**
      * Creates a {@link ReleaseClient} instance.
      *
-     * @param api the address of the GitHub REST API, normally {@link #GITHUB_API}, ending with {@code /}
+     * @param api      the address of the GitHub REST API, normally {@link #GITHUB_API}, ending with {@code /}
+     * @param executor the executor of the HTTP client's tasks, such as a blocking {@link org.fogofwarlabs.sc4j.base.work.WorkLane}
      */
-    public ReleaseClient(@NotNull URI api) {
+    public ReleaseClient(@NotNull URI api, @NotNull Executor executor) {
         this.api         = api;
-        this.http        = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NORMAL).connectTimeout(CONNECT_TIMEOUT).build();
+        this.http        = HttpClient.newBuilder()
+                                     .executor(executor)
+                                     .followRedirects(HttpClient.Redirect.NORMAL)
+                                     .connectTimeout(CONNECT_TIMEOUT)
+                                     .build();
         this.keptAnswers = new LinkedHashMap<>(MAXIMUM_KEPT_ANSWERS, 0.75f, true) {
             @Override
             protected boolean removeEldestEntry(@NotNull Map.Entry<@NotNull URI, @NotNull KeptAnswer> eldest) {

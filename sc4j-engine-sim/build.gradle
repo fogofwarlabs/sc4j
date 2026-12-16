@@ -15,4 +15,7 @@ dependencies {
 
     testFixturesApi platform("org.junit:junit-bom:5.11.4")
     testFixturesApi "org.junit.jupiter:junit-jupiter-api"
+
+    // The direct work service of the tests (org.fogofwarlabs.sc4j.base.work.DirectWorkService).
+    testImplementation testFixtures(project(':sc4j-base'))
 }

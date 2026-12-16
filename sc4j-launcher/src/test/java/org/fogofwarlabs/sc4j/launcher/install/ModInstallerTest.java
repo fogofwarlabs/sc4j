@@ -1,7 +1,6 @@
 package org.fogofwarlabs.sc4j.launcher.install;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.catalog.github.ReleaseClient;
 import org.fogofwarlabs.sc4j.catalog.github.ReleaseException;
 import org.fogofwarlabs.sc4j.catalog.github.ReleaseProblem;
 import org.fogofwarlabs.sc4j.catalog.github.ReleaseRepository;
@@ -58,7 +57,7 @@ final class ModInstallerTest {
         InstallLayout install = InstallLayout.of(directory.resolve("install"));
 
         try (ReleaseServerScenario server = ReleaseServerScenario.start()) {
-            ModInstaller installer = new ModInstaller(install, new ReleaseClient(server.getApi()));
+            ModInstaller installer = new ModInstaller(install, server.createClient());
             ModInstallResult result;
 
             server.addCheckedRelease(REPOSITORY, FIRST_TAG, Map.of(JAR, createJar(directory, MOD_ID, EngineVersion.CURRENT.toString())));
@@ -76,7 +75,7 @@ final class ModInstallerTest {
         InstallLayout install = InstallLayout.of(directory.resolve("install"));
 
         try (ReleaseServerScenario server = ReleaseServerScenario.start()) {
-            ModInstaller installer = new ModInstaller(install, new ReleaseClient(server.getApi()));
+            ModInstaller installer = new ModInstaller(install, server.createClient());
             ModRelease release;
             Path downloaded;
             ModInstallResult result;
@@ -105,7 +104,7 @@ final class ModInstallerTest {
         Files.write(install.getModsDirectory().resolve("other-copy.jar"), createJar(directory, MOD_ID, engine));
 
         try (ReleaseServerScenario server = ReleaseServerScenario.start()) {
-            ModInstaller installer = new ModInstaller(install, new ReleaseClient(server.getApi()));
+            ModInstaller installer = new ModInstaller(install, server.createClient());
             ModInstallResult result;
 
             server.addCheckedRelease(REPOSITORY, FIRST_TAG, Map.of(JAR, createJar(directory, MOD_ID, engine)));
@@ -127,7 +126,7 @@ final class ModInstallerTest {
         Files.write(copy, createJar(directory, MOD_ID, "2.0.0", engine));
 
         try (ReleaseServerScenario server = ReleaseServerScenario.start()) {
-            ModInstaller installer = new ModInstaller(install, new ReleaseClient(server.getApi()));
+            ModInstaller installer = new ModInstaller(install, server.createClient());
             List<ModRelease> releases;
 
             server.addCheckedRelease(REPOSITORY, FIRST_TAG, Map.of(JAR, createJar(directory, MOD_ID, "1.0.0", engine)));
@@ -162,7 +161,7 @@ final class ModInstallerTest {
         Files.writeString(install.getRoot().resolve(PackageSwap.PACKAGE_MODS_FILE), "shipped.jar\n");
 
         try (ReleaseServerScenario server = ReleaseServerScenario.start()) {
-            ModInstaller installer = new ModInstaller(install, new ReleaseClient(server.getApi()));
+            ModInstaller installer = new ModInstaller(install, server.createClient());
 
             server.addCheckedRelease(REPOSITORY, FIRST_TAG, Map.of(JAR, createJar(directory, MOD_ID, "1.0.0", engine)));
             installRelease(installer, install, null);
@@ -189,7 +188,7 @@ final class ModInstallerTest {
         String engine = EngineVersion.CURRENT.toString();
 
         try (ReleaseServerScenario server = ReleaseServerScenario.start()) {
-            ModInstaller installer = new ModInstaller(install, new ReleaseClient(server.getApi()));
+            ModInstaller installer = new ModInstaller(install, server.createClient());
             ModCatalog catalog;
             Map<String, ModRelease> updates;
             ModEntry installed;
@@ -221,7 +220,7 @@ final class ModInstallerTest {
         InstallLayout install = InstallLayout.of(directory.resolve("install"));
 
         try (ReleaseServerScenario server = ReleaseServerScenario.start()) {
-            ModInstaller installer = new ModInstaller(install, new ReleaseClient(server.getApi()));
+            ModInstaller installer = new ModInstaller(install, server.createClient());
             ModEntry installed;
 
             server.addCheckedRelease(REPOSITORY, FIRST_TAG, Map.of(JAR, createJar(directory, MOD_ID, EngineVersion.CURRENT.toString())));
@@ -240,7 +239,7 @@ final class ModInstallerTest {
     @Test
     void find_release_should_tell_a_release_without_a_checked_jar(@TempDir @NotNull Path directory) throws IOException {
         try (ReleaseServerScenario server = ReleaseServerScenario.start()) {
-            ModInstaller installer = new ModInstaller(InstallLayout.of(directory), new ReleaseClient(server.getApi()));
+            ModInstaller installer = new ModInstaller(InstallLayout.of(directory), server.createClient());
             ReleaseException exception;
 
             server.addRelease(REPOSITORY, FIRST_TAG, Map.of(JAR, createJar(directory, MOD_ID, EngineVersion.CURRENT.toString())));

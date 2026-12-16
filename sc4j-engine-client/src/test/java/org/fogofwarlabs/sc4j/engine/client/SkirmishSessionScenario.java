@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.client;
 
+import org.fogofwarlabs.sc4j.base.work.DirectWorkService;
 import org.fogofwarlabs.sc4j.engine.client.command.OrderedSelection;
 import org.fogofwarlabs.sc4j.engine.client.game.GameScreen;
 import org.fogofwarlabs.sc4j.engine.client.projection.SquareProjection;
@@ -100,7 +101,7 @@ public final class SkirmishSessionScenario {
         this.commands.register(this.orders);
         this.commands.freeze();
 
-        GameSetup setup = new GameSetup.Builder(new MapReference(this.map.getName(), contents))
+        GameSetup setup = new GameSetup.Builder(new MapReference(this.map.getName(), contents.length, contents))
                 .addPlayer(new PlayerSlot(0, ControllerKind.COMPUTER, 0, 0, this.scenario.getWardens()))
                 .addPlayer(new PlayerSlot(1, ControllerKind.COMPUTER, 1, 1, this.scenario.getRaiders()))
                 .addPlayer(new PlayerSlot(2, ControllerKind.NEUTRAL, 2, 2, null))
@@ -110,7 +111,7 @@ public final class SkirmishSessionScenario {
         Game game = Game.create(this.scenario.createDefinition(this.map).build(), setup);
         Player localPlayer = game.getPlayer(LOCAL_SLOT);
 
-        this.session = SessionFactory.createLocal(game, this.commands, localPlayer);
+        this.session = SessionFactory.createLocal(new DirectWorkService().getRoot(), game, this.commands, localPlayer);
         this.view    = new StandardGameView.Builder(game).setLocalPlayer(localPlayer)
                                                          .setResourceKinds(this.scenario.getResourceKinds())
                                                          .setTeamColors(TEAM_COLORS)

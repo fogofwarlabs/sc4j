@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.demo.net;
 
+import org.fogofwarlabs.sc4j.base.work.DirectWorkService;
 import org.fogofwarlabs.sc4j.demo.game.DemoGameScenario;
 import org.fogofwarlabs.sc4j.demo.game.DemoGames;
 import org.fogofwarlabs.sc4j.demo.map.DemoMaps;
@@ -270,7 +271,8 @@ final class DemoTickRateTest {
                 policy    = fixed;
             }
 
-            GameSession session = SessionFactory.createNetwork(network, orders.getCommands(), peerPlayers.get(peer.getNumber()));
+            GameSession session = SessionFactory.createNetwork(new DirectWorkService().getRoot(), network,
+                                                               orders.getCommands(), peerPlayers.get(peer.getNumber()));
             GameRecording recording = format.createRecording(RecordingStart.of(game), CHECKPOINT_INTERVAL);
 
             Assertions.assertEquals(DemoRules.TICK_RATE, game.getClock().getTickRate(), "the game starts at the demo's tick rate");

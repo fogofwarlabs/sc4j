@@ -6,6 +6,7 @@ import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
 import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshot;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
@@ -191,12 +192,13 @@ final class ScriptGameSnapshotTest {
         }
 
         /**
-         * Mixes this part of the simulation state into the hash.
+         * Mixes this part of the simulation state into the hash, as the pass of a scope holds it.
          *
-         * @param hash the hash being computed
+         * @param hash  the hash being computed
+         * @param scope the scope of the pass, {@link StateScope#SHARED} for the shared state hash or {@link StateScope#MACHINE} for the full one
          */
         @Override
-        public void contributeStateHash(@NotNull StateHash hash) {
+        public void contributeStateHash(@NotNull StateHash hash, @NotNull StateScope scope) {
             hash.mix(this.nextBeaconId);
             hash.mixLong(this.total);
             hash.mix(this.beacons.size());
@@ -205,7 +207,7 @@ final class ScriptGameSnapshotTest {
                 hash.mix(beacon.id);
             }
 
-            this.machine.contributeStateHash(hash);
+            this.machine.contributeStateHash(hash, scope);
         }
 
         private @NotNull Beacon createBeacon() {
@@ -230,7 +232,7 @@ final class ScriptGameSnapshotTest {
     private static @NotNull Game createGame(@NotNull ScriptMachine machine) {
         GameDefinition definition = new GameDefinition.Builder().useSystem(KEY, context -> new BeaconScriptSystem(machine)).build();
         PlayerSlot player = new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null);
-        GameSetup setup = new GameSetup.Builder(new MapReference("empty", new byte[0])).addPlayer(player).build();
+        GameSetup setup = new GameSetup.Builder(new MapReference("empty", 0L, new byte[0])).addPlayer(player).build();
 
         return Game.create(definition, setup);
     }

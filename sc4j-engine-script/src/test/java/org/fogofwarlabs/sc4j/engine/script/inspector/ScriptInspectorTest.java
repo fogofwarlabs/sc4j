@@ -735,7 +735,7 @@ final class ScriptInspectorTest {
 
     @Test
     void requests_without_a_target_are_answered_at_once() throws Exception {
-        ScriptInspector inspector = new ScriptInspector(InspectedMachineScenario.INSPECTOR_NAME);
+        ScriptInspector inspector = new ScriptInspector(InspectedMachineScenario.INSPECTOR_NAME, InspectorTestResources.getWork());
         int port = inspector.start(0);
 
         try (DevToolsClientScenario client = DevToolsClientScenario.connect(port, () -> {

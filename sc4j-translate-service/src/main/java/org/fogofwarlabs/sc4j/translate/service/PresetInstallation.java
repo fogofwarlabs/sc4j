@@ -25,6 +25,7 @@ import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.concurrent.CancellationException;
+import java.util.concurrent.Executor;
 
 /**
  * Installs the files of a preset into its folder and deletes them. A download goes to a {@code .part} file next to its target, is checked
@@ -67,13 +68,18 @@ public final class PresetInstallation {
     /**
      * Creates a {@link PresetInstallation} instance.
      *
-     * @param preset the preset
-     * @param folder the folder of the preset's files, such as {@link TranslationFiles#getPresetDirectory}
+     * @param preset   the preset
+     * @param folder   the folder of the preset's files, such as {@link TranslationFiles#getPresetDirectory}
+     * @param executor the executor of the HTTP client's tasks, such as a blocking {@link org.fogofwarlabs.sc4j.base.work.WorkLane}
      */
-    public PresetInstallation(@NotNull TranslationPreset preset, @NotNull Path folder) {
+    public PresetInstallation(@NotNull TranslationPreset preset, @NotNull Path folder, @NotNull Executor executor) {
         this.preset = preset;
         this.folder = folder;
-        this.http   = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NORMAL).connectTimeout(CONNECT_TIMEOUT).build();
+        this.http   = HttpClient.newBuilder()
+                                .executor(executor)
+                                .followRedirects(HttpClient.Redirect.NORMAL)
+                                .connectTimeout(CONNECT_TIMEOUT)
+                                .build();
 
         this.cancelled = false;
     }

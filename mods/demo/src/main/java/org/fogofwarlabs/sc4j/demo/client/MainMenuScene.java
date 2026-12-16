@@ -89,7 +89,7 @@ public final class MainMenuScene extends DemoMenuScene implements GameFileListSc
             try {
                 DemoLobby<InetSocketAddress> lobby = DemoLobby.join(DemoNetworkSettings.DEFAULTS, client.getRun().getIdentity(), demo.getGames(),
                                                                     demo.getTaggedPlayerName(), requireAddress(join), demo.getReplayFormat(),
-                                                                    NetworkClock.SYSTEM);
+                                                                    NetworkClock.SYSTEM, client.getWork());
 
                 return new NetworkRoomScene(demo, menu, DemoNetworkSettings.DEFAULTS, lobby);
             } catch (IOException | IllegalArgumentException exception) {

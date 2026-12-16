@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.engine.rollback;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.log.Logger;
+import org.fogofwarlabs.sc4j.base.work.ComputeLane;
 import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
@@ -34,8 +35,15 @@ import java.util.function.LongSupplier;
  * as departures. A game that cannot snapshot ({@link Game#canSnapshot()}) runs in {@link InputMode#DELAY} only.
  * <p>
  * The timeline captures a snapshot every {@link #getSnapshotInterval()} ticks and keeps snapshots for the rules' rollback depth
- * ({@link Timeline#setRewindDepth}). A rollback restores without a state hash check unless {@link #setRestoreChecked} asks for one. The
- * exchanged and recorded state hashes are the shared ones ({@link Simulation#computeSharedTickHash()}).
+ * ({@link Timeline#setRewindDepth}). Unless the interval is fixed ({@link #setSnapshotIntervalSetting}), the session chooses it from the measured
+ * costs ({@link AdaptiveSnapshotInterval}) as its new ticks run in either input mode, starting at {@link Timeline#DEFAULT_SNAPSHOT_INTERVAL}. Its
+ * delay policy and its interval chooser read the same cost model and frame limit ({@link #getCostModel()}). If the rules
+ * allow {@link InputMode#ROLLBACK} and the game can snapshot, it also measures a capture after a few ticks without one
+ * ({@link Timeline#setCaptureSampleTicks}), so the policy sees current capture costs while the ticks run confirmed; the samples take at most a small
+ * share of the tick time ({@link Timeline#setCaptureSamplePercent}). It restores the game's start state a few times
+ * ({@link Timeline#warmUpRestores}), so that the first rollbacks run the code of a restore compiled. A rollback restores without a state hash check
+ * unless {@link #setRestoreChecked} asks for one. The exchanged and recorded state hashes are the shared ones
+ * ({@link Simulation#computeSharedTickHash()}). The measured costs are read through {@link #findTimelineCosts()}.
  * <p>
  * Determinism contract: the session's inputs are the only inputs of the simulation; the game state must be complete in the game's snapshot,
  * and a tick listener writes nothing the snapshot or the state hash covers.
@@ -53,6 +61,18 @@ public final class RollbackSession implements NetworkSession {
      * The tick of a session whose inputs wait for no hand-over.
      */
     private static final int NOT_PREPARED = -1;
+    /**
+     * The fewest ticks without a capture after which the timeline measures one.
+     */
+    private static final int CAPTURE_SAMPLE_TICKS = 8;
+    /**
+     * The share of the tick time that the timeline's capture samples take at most, in percent.
+     */
+    private static final int CAPTURE_SAMPLE_PERCENT = 1;
+    /**
+     * The restores of the present state at the session's start that compile the code of a restore before the first rollback.
+     */
+    private static final int RESTORE_WARM_UP = 16;
 
     private static final @NotNull Logger LOGGER = Logger.of(RollbackSession.class);
 
@@ -119,6 +139,10 @@ public final class RollbackSession implements NetworkSession {
 
     private int resimulationBudget;
 
+    private final @NotNull RollbackCostModel costModel;
+    private final @NotNull AdaptiveSnapshotInterval adaptiveSnapshotInterval;
+    private @NotNull SnapshotIntervalSetting snapshotIntervalSetting;
+
     private @Nullable TickInputSlot recordingSlot;
     private int preparedTick;
     private int finalized;
@@ -137,8 +161,8 @@ public final class RollbackSession implements NetworkSession {
      * @param prediction        the prediction of the missing remote inputs
      * @param desyncListener    the receiver of detected desyncs, or {@code null} to only count them
      * @param departureListener the receiver of the transport's departures, or {@code null} to only keep them ({@link #getDepartures()})
-     * @throws IllegalArgumentException if the rules are not tick-stamped, the roster does not match the transport's participants, or the game
-     *                                  cannot snapshot and the rules do not allow {@link InputMode#DELAY}
+     * @throws IllegalArgumentException if the rules are not tick-stamped, the roster does not match the transport's participants, or the game cannot snapshot and the rules do not allow {@link InputMode#DELAY}
+     * @throws UncheckedIOException     if the rules allow {@link InputMode#ROLLBACK} and the game's start state does not restore
      */
     public RollbackSession(@NotNull Game game,
                            @NotNull TickInputTransport transport,
@@ -153,8 +177,8 @@ public final class RollbackSession implements NetworkSession {
     /**
      * Creates a {@link RollbackSession} instance over this machine's simulation before its first regular tick. The simulation was created
      * without inputs ({@link Simulation#Simulation(Game)}) and may have run the game's setup ticks; its tick listeners and recorder stay. The
-     * session runs every tick with its inputs wrapped once by the wrapper ({@link SessionInputsWrapper#wrap}), with the snapshot interval
-     * {@link Timeline#DEFAULT_SNAPSHOT_INTERVAL}.
+     * session runs every tick with its inputs wrapped once by the wrapper ({@link SessionInputsWrapper#wrap}), with a chosen snapshot interval
+     * that starts at {@link Timeline#DEFAULT_SNAPSHOT_INTERVAL} ({@link AdaptiveSnapshotInterval}).
      *
      * @param simulation        the simulation of this machine's game, created without inputs
      * @param wrapper           the wrapper of the session's inputs into the inputs the simulation runs
@@ -166,9 +190,9 @@ public final class RollbackSession implements NetworkSession {
      * @param prediction        the prediction of the missing remote inputs
      * @param desyncListener    the receiver of detected desyncs, or {@code null} to only count them
      * @param departureListener the receiver of the transport's departures, or {@code null} to only keep them ({@link #getDepartures()})
-     * @throws IllegalArgumentException if the rules are not tick-stamped, the roster does not match the transport's participants, or the game
-     *                                  cannot snapshot and the rules do not allow {@link InputMode#DELAY}
+     * @throws IllegalArgumentException if the rules are not tick-stamped, the roster does not match the transport's participants, or the game cannot snapshot and the rules do not allow {@link InputMode#DELAY}
      * @throws IllegalStateException    if the simulation is bound to its inputs already or ran a regular tick
+     * @throws UncheckedIOException     if the rules allow {@link InputMode#ROLLBACK} and the game's start state does not restore
      */
     public RollbackSession(@NotNull Simulation simulation, @NotNull SessionInputsWrapper wrapper,
                            @NotNull TickInputTransport transport,
@@ -195,6 +219,8 @@ public final class RollbackSession implements NetworkSession {
         }
 
         TickInputs sessionInputs = new SessionInputs();
+        Timeline timeline = new Timeline(simulation, Timeline.DEFAULT_SNAPSHOT_INTERVAL);
+        RollbackCostModel costModel = new RollbackCostModel(timeline.getCosts());
 
         this.transport = transport;
         this.roster    = roster;
@@ -202,14 +228,14 @@ public final class RollbackSession implements NetworkSession {
         this.clock     = game.getClock();
 
         this.outgoing   = new CommandTurnWriter(roster.getLocal().getPlayer());
-        this.timeline   = new Timeline(simulation, Timeline.DEFAULT_SNAPSHOT_INTERVAL);
+        this.timeline   = timeline;
         this.departures = new DepartureLog(roster, simulation, departureListener);
         this.hashes     = new HashExchange(roster, rules.getHashSchedule(),
                                            (rules.getMaximumDelay() + depth) / rules.getHashInterval() + HASH_HISTORY_MARGIN, this.outgoing,
                                            desyncListener);
         this.history    = new InputHistory(roster, commands, prediction, rollbackTicks + SLOT_MARGIN);
         this.stamper    = new LocalInputStamper(transport, this.outgoing, commands, roster.getLocal(), rules, canSnapshot, policy,
-                                                new DelayContext(rules, this.timeline.getCosts(), this.clock.getTickRate(),
+                                                new DelayContext(rules, costModel, this.clock.getTickRate(),
                                                                  LocalInputStamper.clamp(policy.chooseInitial(rules), rules, canSnapshot)));
         this.timeSync   = new TimeSync(roster, this.departures, transport.getPeerTiming());
 
@@ -222,12 +248,22 @@ public final class RollbackSession implements NetworkSession {
 
         this.resimulationBudget = rollbackTicks;
 
+        this.costModel                = costModel;
+        this.adaptiveSnapshotInterval = new AdaptiveSnapshotInterval(costModel);
+        this.snapshotIntervalSetting  = SnapshotIntervalSetting.adaptive();
+
         this.recordingSlot = null;
         this.preparedTick  = NOT_PREPARED;
         this.finalized     = 0;
         this.left          = false;
 
         this.timeline.setRewindDepth(depth);
+
+        if (canSnapshot && rules.isAllowed(InputMode.ROLLBACK)) {
+            this.timeline.setCaptureSampleTicks(CAPTURE_SAMPLE_TICKS);
+            this.timeline.setCaptureSamplePercent(CAPTURE_SAMPLE_PERCENT);
+            this.timeline.warmUpRestores(RESTORE_WARM_UP);
+        }
     }
 
     /**
@@ -295,7 +331,7 @@ public final class RollbackSession implements NetworkSession {
         TimelineCosts costs = this.timeline.getCosts();
 
         return new SessionStatistics(this.timeline.getTick(), this.history.getConfirmedTick(), choice.getDelay(), choice.getMode(),
-                                     this.timeline.getRestoreCount(), this.timeline.getResimulatedTicks(), this.history.getMispredictionCount(),
+                                     (int) costs.getRestoreCount(), (int) costs.getResimulatedTicks(), this.history.getMispredictionCount(),
                                      this.timeSync.getHoldCount(),
                                      costs.getCaptureNanos(), costs.getRestoreNanos(), costs.getSimulationNanos());
     }
@@ -311,10 +347,22 @@ public final class RollbackSession implements NetworkSession {
     }
 
     /**
-     * @return what the session's timeline measured on this machine
+     * Finds the measured costs of the timeline the session runs its game on, which a profile of the session reads.
+     * <p>
+     * Returns the costs of the session's timeline.
+     *
+     * @return the costs of the session's timeline
      */
-    public @NotNull TimelineCosts getCosts() {
+    @Override
+    public @NotNull TimelineCosts findTimelineCosts() {
         return this.timeline.getCosts();
+    }
+
+    /**
+     * @return the costs of rollback mode from the timeline's measured costs, with the frame limit the delay policy and the interval chooser read
+     */
+    public @NotNull RollbackCostModel getCostModel() {
+        return this.costModel;
     }
 
     /**
@@ -333,7 +381,7 @@ public final class RollbackSession implements NetworkSession {
 
     /**
      * Sets the most ticks the session runs again in one call of {@link #runTick} or {@link #update}; a longer rollback continues at the next
-     * calls. {@link #setSnapshotInterval} replaces the budget.
+     * calls. A change of the snapshot interval replaces the budget.
      *
      * @param resimulationBudget the ticks, at least {@code 1}
      * @throws IllegalArgumentException if the budget is below {@code 1}
@@ -354,19 +402,30 @@ public final class RollbackSession implements NetworkSession {
     }
 
     /**
-     * Sets the ticks between two snapshots of the session's timeline from the next capture on ({@link Timeline#setSnapshotInterval}). It sets
-     * the re-simulation budget to the rules' rollback depth plus the interval less one. The held snapshots and the kept inputs stay.
-     *
-     * @param snapshotInterval the ticks between two snapshots, at least {@code 1}
-     * @throws IllegalArgumentException if the interval is below {@code 1}
+     * @return how the session takes its snapshot interval, {@link SnapshotIntervalSetting#adaptive()} unless set
      */
-    public void setSnapshotInterval(int snapshotInterval) {
-        this.timeline.setSnapshotInterval(snapshotInterval);
+    public @NotNull SnapshotIntervalSetting getSnapshotIntervalSetting() {
+        return this.snapshotIntervalSetting;
+    }
 
-        int rollbackTicks = computeRollbackTicks(this.rules, snapshotInterval);
+    /**
+     * Sets how the session takes the ticks between two snapshots of its timeline: a fixed interval from the next capture on
+     * ({@link Timeline#setSnapshotInterval}), or an interval it chooses from the current one on ({@link AdaptiveSnapshotInterval}). A fixed
+     * interval sets the re-simulation budget to the rules' rollback depth plus the interval less one. The held snapshots and the kept inputs stay.
+     *
+     * @param snapshotIntervalSetting the setting
+     */
+    public void setSnapshotIntervalSetting(@NotNull SnapshotIntervalSetting snapshotIntervalSetting) {
+        this.snapshotIntervalSetting = snapshotIntervalSetting;
 
-        this.history.ensureCapacity(rollbackTicks + SLOT_MARGIN);
-        this.resimulationBudget = rollbackTicks;
+        snapshotIntervalSetting.apply(this);
+    }
+
+    /**
+     * @return the chooser of the snapshot interval while the interval is not fixed
+     */
+    public @NotNull AdaptiveSnapshotInterval getAdaptiveSnapshotInterval() {
+        return this.adaptiveSnapshotInterval;
     }
 
     /**
@@ -384,6 +443,19 @@ public final class RollbackSession implements NetworkSession {
      */
     public void setRestoreChecked(boolean restoreChecked) {
         this.timeline.setRestoreChecked(restoreChecked);
+    }
+
+    /**
+     * Sets the compute lane of the driver's data-parallel work, such as the captures of its timeline. The game session that holds the driver
+     * sets the lane of its work scope and clears it when it closes.
+     * <p>
+     * The session's timeline writes its captures through the lane ({@link Timeline#setCompute}).
+     *
+     * @param compute the compute lane, or {@code null} to run that work on the calling thread
+     */
+    @Override
+    public void setCompute(@Nullable ComputeLane compute) {
+        this.timeline.setCompute(compute);
     }
 
     /**
@@ -439,6 +511,7 @@ public final class RollbackSession implements NetworkSession {
             this.history.requireSlot(tick, tick, this.finalized);
             this.timeline.advance(this.inputs);
             this.stamper.release(this.timeline.getPresentTick());
+            this.adaptSnapshotInterval();
 
             return true;
         }
@@ -488,6 +561,7 @@ public final class RollbackSession implements NetworkSession {
     public void leave(@NotNull DepartureReason reason) {
         if (!this.left) {
             this.left = true;
+
             this.transport.leave(reason);
         }
     }
@@ -498,6 +572,47 @@ public final class RollbackSession implements NetworkSession {
     @Override
     public void dropWaitingPeers() {
         this.transport.dropWaitingPeers();
+    }
+
+    /**
+     * Fixes the ticks between two snapshots of the session's timeline from the next capture on, with the input slots and the re-simulation
+     * budget of the interval.
+     *
+     * @param snapshotInterval the ticks between two snapshots, at least {@code 1}
+     */
+    void fixSnapshotInterval(int snapshotInterval) {
+        this.timeline.setSnapshotInterval(snapshotInterval);
+        this.applySnapshotInterval(snapshotInterval);
+    }
+
+    /**
+     * Takes the snapshot interval of the next captures from the setting, which lets the chooser of an adaptive interval take the timeline's
+     * measurements, and applies a changed interval.
+     */
+    private void adaptSnapshotInterval() {
+        int current = this.timeline.getSnapshotInterval();
+        int chosen = this.snapshotIntervalSetting.chooseTicks(this.adaptiveSnapshotInterval, current, this.timeline.getPresentTick(),
+                                                              this.timeline.getConfirmedTick(), this.clock.getTickRate());
+
+        if (chosen == current) {
+            return;
+        }
+
+        LOGGER.debug("ROLLBACK: snapshot interval {0} instead of {1} at tick {2}.", chosen, current, this.timeline.getPresentTick());
+
+        this.timeline.setSnapshotInterval(chosen);
+        this.applySnapshotInterval(chosen);
+    }
+
+    /**
+     * Sets the input slots and the re-simulation budget for a snapshot interval: the rules' rollback depth plus the interval less one.
+     */
+    private void applySnapshotInterval(int snapshotInterval) {
+        int rollbackTicks = computeRollbackTicks(this.rules, snapshotInterval);
+
+        this.history.ensureCapacity(rollbackTicks + SLOT_MARGIN);
+
+        this.resimulationBudget = rollbackTicks;
     }
 
     /**

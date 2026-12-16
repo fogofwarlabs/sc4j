@@ -112,11 +112,11 @@ public final class DemoMaps implements LobbyMaps, MapSource {
     /**
      * Checks whether this machine has a map.
      * <p>
-     * A map file of the map folders with the reference's digest is loaded and added to the demo's maps under the reference's name; a file that
-     * is no map of the engine format does not count.
+     * A map file of the map folders with the reference's size and digest is loaded and added to the demo's maps under the reference's name; a
+     * file that is no map of the engine format does not count.
      *
      * @param map the map reference
-     * @return {@code true} if this machine has the map of the reference's name and digest, {@code false} otherwise
+     * @return {@code true} if this machine has the reference's map, {@code false} otherwise
      */
     @Override
     public boolean hasMap(@NotNull MapReference map) {
@@ -146,7 +146,7 @@ public final class DemoMaps implements LobbyMaps, MapSource {
      * A built-in map is sent from memory, any other from its file in the map folders.
      *
      * @param map the map reference
-     * @return the source of the contents of the map of the reference's name and digest, or {@code null} if this machine cannot send it
+     * @return the source of the contents of the reference's map, or {@code null} if this machine cannot send it
      * @throws IOException if the map cannot be opened
      */
     @Override

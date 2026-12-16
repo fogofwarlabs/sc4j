@@ -272,3 +272,137 @@ public final class org.fogofwarlabs.sc4j.base.version.SemanticVersion implements
   public static org.fogofwarlabs.sc4j.base.version.SemanticVersion parse(java.lang.String);
   public static org.fogofwarlabs.sc4j.base.version.SemanticVersion parseTag(java.lang.String);
 }
+
+public final class org.fogofwarlabs.sc4j.base.work.ComputeLane {
+  public <E extends java.lang.Exception> void forEachIndex(int, org.fogofwarlabs.sc4j.base.work.ComputeLane$IndexTask<E>) throws E;
+  public <T, E extends java.lang.Exception> java.util.List<T> map(int, org.fogofwarlabs.sc4j.base.work.ComputeLane$IndexFunction<T, E>) throws E;
+  public int getParallelism();
+}
+
+public interface org.fogofwarlabs.sc4j.base.work.ComputeLane$IndexFunction<T, E extends java.lang.Exception> {
+  public abstract T apply(int) throws E;
+}
+
+public interface org.fogofwarlabs.sc4j.base.work.ComputeLane$IndexTask<E extends java.lang.Exception> {
+  public abstract void run(int) throws E;
+}
+
+public final class org.fogofwarlabs.sc4j.base.work.DedicatedExecutor implements java.util.concurrent.Executor,java.lang.AutoCloseable {
+  public <T, E extends java.lang.Exception> T call(org.fogofwarlabs.sc4j.base.work.DedicatedExecutor$Task<T, E>) throws E;
+  public boolean isCurrentThread();
+  public org.fogofwarlabs.sc4j.base.work.ServiceThread getThread();
+  public void close();
+  public void execute(java.lang.Runnable);
+}
+
+public interface org.fogofwarlabs.sc4j.base.work.DedicatedExecutor$Task<T, E extends java.lang.Exception> {
+  public abstract T run() throws E;
+}
+
+public final class org.fogofwarlabs.sc4j.base.work.ScheduledWork {
+  public boolean isCancelled();
+  public java.lang.String getLabel();
+  public void cancel();
+}
+
+public interface org.fogofwarlabs.sc4j.base.work.ServiceLoop {
+  public abstract void step() throws java.lang.Exception;
+}
+
+public abstract class org.fogofwarlabs.sc4j.base.work.ServiceThread {
+  public abstract boolean isAlive();
+  public abstract boolean isCurrent();
+  public abstract boolean join(java.time.Duration) throws java.lang.InterruptedException;
+  public abstract java.lang.String getName();
+  public abstract void join() throws java.lang.InterruptedException;
+  public abstract void stop();
+  public boolean isStopRequested();
+  public void requestStop();
+}
+
+public final class org.fogofwarlabs.sc4j.base.work.TaskGroup implements java.lang.AutoCloseable {
+  public boolean join(java.time.Duration) throws java.lang.InterruptedException;
+  public synchronized <T> java.util.concurrent.CompletableFuture<T> fork(java.util.concurrent.Callable<T>);
+  public void close();
+}
+
+public interface org.fogofwarlabs.sc4j.base.work.ThreadBinding {
+  public abstract void attach();
+  public abstract void detach();
+}
+
+public final class org.fogofwarlabs.sc4j.base.work.ThreadSpec {
+  public boolean isNumbered();
+  public java.lang.String getName();
+  public long getStackSize();
+  public org.fogofwarlabs.sc4j.base.work.ThreadBinding getBinding();
+  public org.fogofwarlabs.sc4j.base.work.ThreadSpec withBinding(org.fogofwarlabs.sc4j.base.work.ThreadBinding);
+  public org.fogofwarlabs.sc4j.base.work.ThreadSpec withNumbering();
+  public org.fogofwarlabs.sc4j.base.work.ThreadSpec withPriority(org.fogofwarlabs.sc4j.base.work.WorkPriority);
+  public org.fogofwarlabs.sc4j.base.work.ThreadSpec withStackSize(long);
+  public org.fogofwarlabs.sc4j.base.work.WorkPriority getPriority();
+  public static final long DEFAULT_STACK_SIZE = 0l;
+  public static org.fogofwarlabs.sc4j.base.work.ThreadSpec named(java.lang.String);
+}
+
+public final class org.fogofwarlabs.sc4j.base.work.WorkLane implements java.util.concurrent.Executor {
+  public <T> java.util.concurrent.CompletableFuture<T> submit(java.lang.String, java.util.concurrent.Callable<T>);
+  public <T> java.util.concurrent.CompletableFuture<T> supply(java.lang.String, java.util.function.Supplier<T>);
+  public int getParallelism();
+  public java.lang.String getName();
+  public org.fogofwarlabs.sc4j.base.work.ScheduledWork schedule(java.lang.String, java.time.Duration, java.lang.Runnable);
+  public org.fogofwarlabs.sc4j.base.work.ScheduledWork scheduleRepeating(java.lang.String, java.time.Duration, java.time.Duration, java.lang.Runnable);
+  public org.fogofwarlabs.sc4j.base.work.TaskGroup openGroup(java.lang.String);
+  public org.fogofwarlabs.sc4j.base.work.WorkLane createLimited(java.lang.String, int);
+  public org.fogofwarlabs.sc4j.base.work.WorkLane createSerial(java.lang.String);
+  public org.fogofwarlabs.sc4j.base.work.WorkScope getScope();
+  public void execute(java.lang.Runnable);
+  public void execute(java.lang.String, java.lang.Runnable);
+  public void executeDurable(java.lang.String, java.lang.Runnable);
+}
+
+public final class org.fogofwarlabs.sc4j.base.work.WorkPriority extends java.lang.Enum<org.fogofwarlabs.sc4j.base.work.WorkPriority> {
+  public int getValue();
+  public static final org.fogofwarlabs.sc4j.base.work.WorkPriority BELOW_NORMAL;
+  public static final org.fogofwarlabs.sc4j.base.work.WorkPriority MAXIMUM;
+  public static final org.fogofwarlabs.sc4j.base.work.WorkPriority MINIMUM;
+  public static final org.fogofwarlabs.sc4j.base.work.WorkPriority NORMAL;
+  public static org.fogofwarlabs.sc4j.base.work.WorkPriority valueOf(java.lang.String);
+  public static org.fogofwarlabs.sc4j.base.work.WorkPriority[] values();
+}
+
+public final class org.fogofwarlabs.sc4j.base.work.WorkScope implements java.lang.AutoCloseable {
+  public boolean isClosed();
+  public java.lang.String getName();
+  public org.fogofwarlabs.sc4j.base.work.ComputeLane getCompute();
+  public org.fogofwarlabs.sc4j.base.work.DedicatedExecutor startExecutor(org.fogofwarlabs.sc4j.base.work.ThreadSpec);
+  public org.fogofwarlabs.sc4j.base.work.ServiceThread startLoop(org.fogofwarlabs.sc4j.base.work.ThreadSpec, java.time.Duration, org.fogofwarlabs.sc4j.base.work.ServiceLoop);
+  public org.fogofwarlabs.sc4j.base.work.ServiceThread startThread(org.fogofwarlabs.sc4j.base.work.ThreadSpec, java.lang.Runnable);
+  public org.fogofwarlabs.sc4j.base.work.WorkLane getBackground();
+  public org.fogofwarlabs.sc4j.base.work.WorkLane getBlocking();
+  public org.fogofwarlabs.sc4j.base.work.WorkScope openChild(java.lang.String);
+  public void close();
+}
+
+public abstract class org.fogofwarlabs.sc4j.base.work.WorkService implements java.lang.AutoCloseable {
+  public org.fogofwarlabs.sc4j.base.work.WorkScope getRoot();
+  public org.fogofwarlabs.sc4j.base.work.WorkSettings getSettings();
+  public static org.fogofwarlabs.sc4j.base.work.WorkService create(org.fogofwarlabs.sc4j.base.work.WorkSettings);
+  public void close();
+}
+
+public final class org.fogofwarlabs.sc4j.base.work.WorkSettings {
+  public int getBackgroundThreads();
+  public int getComputeThreads();
+  public java.time.Duration getStopTimeout();
+  public static final java.time.Duration DEFAULT_STOP_TIMEOUT;
+  public static org.fogofwarlabs.sc4j.base.work.WorkSettings createDefault();
+  public static org.fogofwarlabs.sc4j.base.work.WorkSettings$Builder builder();
+}
+
+public final class org.fogofwarlabs.sc4j.base.work.WorkSettings$Builder {
+  public org.fogofwarlabs.sc4j.base.work.WorkSettings build();
+  public org.fogofwarlabs.sc4j.base.work.WorkSettings$Builder setBackgroundThreads(int);
+  public org.fogofwarlabs.sc4j.base.work.WorkSettings$Builder setComputeThreads(int);
+  public org.fogofwarlabs.sc4j.base.work.WorkSettings$Builder setStopTimeout(java.time.Duration);
+}

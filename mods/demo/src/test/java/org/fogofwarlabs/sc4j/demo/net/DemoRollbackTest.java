@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.demo.net;
 
+import org.fogofwarlabs.sc4j.base.work.DirectWorkService;
 import org.fogofwarlabs.sc4j.beaconlink.api.LinkParticipant;
 import org.fogofwarlabs.sc4j.beaconlink.api.LinkRoomSearch;
 import org.fogofwarlabs.sc4j.beaconlink.api.ParticipantIdentity;
@@ -24,6 +25,7 @@ import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.replay.EngineReplay;
 import org.fogofwarlabs.sc4j.engine.replay.EngineReplayFormat;
 import org.fogofwarlabs.sc4j.engine.rollback.RollbackSession;
+import org.fogofwarlabs.sc4j.engine.rollback.SnapshotIntervalSetting;
 import org.fogofwarlabs.sc4j.engine.session.GameSession;
 import org.fogofwarlabs.sc4j.engine.session.NetworkSession;
 import org.fogofwarlabs.sc4j.engine.session.SessionKind;
@@ -227,16 +229,17 @@ final class DemoRollbackTest {
         try (DemoGameScenario scenario = new DemoGameScenario()) {
             DemoGames games = scenario.getGames();
             DemoNetworkSettings settings = DemoNetworkSettings.ANY_PORTS.withLink(new LinkConditions(LATENCY_MILLIS, JITTER_MILLIS, LOSS_PERCENT));
-            DemoNetworkSettings joinerSettings = settings.withSnapshotInterval(SNAPSHOT_INTERVAL);
+            DemoNetworkSettings joinerSettings = settings.withSnapshotIntervalSetting(SnapshotIntervalSetting.fixed(SNAPSHOT_INTERVAL));
             DemoOrders orders = scenario.getContent().getOrders();
             ModIdentity identity = DemoGameScenario.createIdentity();
             MapReference map = scenario.getMaps().requireReference(DemoMaps.ASHEN_FORD);
             EngineReplayFormat format = new EngineReplayFormat(identity, orders.getCommands(), scenario.getContent().createSetupCodec());
 
             try (DemoLobby<InetSocketAddress> host = DemoLobby.host(settings, identity, games, "host", DemoLobby.createRoomName("host"), map,
-                                                                    format, NetworkClock.SYSTEM);
+                                                                    format, NetworkClock.SYSTEM, new DirectWorkService().getRoot());
                  DemoLobby<InetSocketAddress> joiner = DemoLobby.join(joinerSettings, identity, games, "joiner",
-                                                                      host.getNetwork().getLocalAddress(), format, NetworkClock.SYSTEM)) {
+                                                                      host.getNetwork().getLocalAddress(), format, NetworkClock.SYSTEM,
+                                                                      new DirectWorkService().getRoot())) {
                 Runnable poll = () -> {
                     try {
                         host.poll();
@@ -306,9 +309,9 @@ final class DemoRollbackTest {
 
             try (DemoLobby<LinkParticipant> host = DemoLobby.host(hostClient, identity, games, "host", DemoLobby.createRoomName("host"), map,
                                                                   DemoNetworkSettings.ROOM_CAPACITY, DemoNetworkSettings.DEFAULT_TURN_RATE, "",
-                                                                  format, lobbyClock);
+                                                                  format, lobbyClock, new DirectWorkService().getRoot());
                  DemoLobby<LinkParticipant> joiner = DemoLobby.join(joinerClient, findLinkRoom(link, joinerClient), identity, games, "joiner", "",
-                                                                    format, lobbyClock)) {
+                                                                    format, lobbyClock, new DirectWorkService().getRoot())) {
                 ClientScenario.PollAction pollRooms = () -> {
                     host.poll();
                     joiner.poll();

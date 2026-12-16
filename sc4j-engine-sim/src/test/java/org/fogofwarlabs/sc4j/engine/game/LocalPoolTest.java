@@ -8,6 +8,7 @@ import org.fogofwarlabs.sc4j.engine.entity.EntityKind;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityAllocator;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityRefColumn;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshot;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
@@ -30,7 +31,7 @@ final class LocalPoolTest {
     private static final int MARKER_CAPACITY = 4;
     private static final int RAISED_LEVEL = 7;
 
-    private static @NotNull GameDefinition createDefinition(@NotNull PoolScope scope) {
+    private static @NotNull GameDefinition createDefinition(@NotNull StateScope scope) {
         return new GameDefinition.Builder().addEntityKind(MARKER_KIND)
                                            .setPoolCapacity(MARKER_KIND, MARKER_CAPACITY)
                                            .addColumn(MARKER_KIND, LEVEL)
@@ -41,7 +42,7 @@ final class LocalPoolTest {
     /**
      * Creates the definition of a pool of notes, whose shared column refers to the pool of markers.
      */
-    private static @NotNull GameDefinition createNoteDefinition(@NotNull PoolScope noteScope, @NotNull PoolScope markerScope) {
+    private static @NotNull GameDefinition createNoteDefinition(@NotNull StateScope noteScope, @NotNull StateScope markerScope) {
         return new GameDefinition.Builder().addEntityKind(MARKER_KIND)
                                            .addEntityKind(NOTE_KIND)
                                            .setPoolScope(MARKER_KIND, markerScope)
@@ -51,8 +52,9 @@ final class LocalPoolTest {
     }
 
     private static @NotNull Game createGame(@NotNull GameDefinition definition) {
-        GameSetup setup = new GameSetup.Builder(new MapReference("empty", new byte[0])).addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
-                                                                                       .build();
+        GameSetup setup = new GameSetup.Builder(new MapReference("empty", 0L, new byte[0]))
+                .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
+                .build();
 
         return Game.create(definition, setup);
     }
@@ -67,19 +69,19 @@ final class LocalPoolTest {
 
     @Test
     void the_state_hash_leaves_a_local_pool_out() {
-        GameDefinition definition = createDefinition(PoolScope.LOCAL);
+        GameDefinition definition = createDefinition(StateScope.LOCAL);
         Game game = createGame(definition);
         Game other = createGame(definition);
         ColumnMarker marker = allocateMarker(game.claimAllocator(MARKER_KIND));
 
         game.getPool(MARKER_KIND).getColumn(LEVEL).set(marker.getIndex(), RAISED_LEVEL);
 
-        Assertions.assertSame(PoolScope.LOCAL, definition.getPoolScope(MARKER_KIND));
-        Assertions.assertSame(PoolScope.LOCAL, game.getPoolScope(MARKER_KIND));
-        Assertions.assertSame(PoolScope.SHARED, game.getPoolScope(Unit.KIND), "a pool is shared unless another scope is set");
+        Assertions.assertSame(StateScope.LOCAL, definition.getPoolScope(MARKER_KIND));
+        Assertions.assertSame(StateScope.LOCAL, game.getPoolScope(MARKER_KIND));
+        Assertions.assertSame(StateScope.SHARED, game.getPoolScope(Unit.KIND), "a pool is shared unless another scope is set");
         Assertions.assertEquals(other.computeStateHash(), game.computeStateHash(), "games whose local pools differ have the same hash");
 
-        GameDefinition sharedDefinition = createDefinition(PoolScope.SHARED);
+        GameDefinition sharedDefinition = createDefinition(StateScope.SHARED);
         Game shared = createGame(sharedDefinition);
 
         allocateMarker(shared.claimAllocator(MARKER_KIND));
@@ -89,7 +91,7 @@ final class LocalPoolTest {
 
     @Test
     void a_restore_leaves_a_local_pool_as_it_is() throws IOException {
-        Game game = createGame(createDefinition(PoolScope.LOCAL));
+        Game game = createGame(createDefinition(StateScope.LOCAL));
         EntityAllocator<ColumnMarker> markers = game.claimAllocator(MARKER_KIND);
 
         allocateMarker(markers);
@@ -101,7 +103,7 @@ final class LocalPoolTest {
 
         Assertions.assertEquals(2, game.getPool(MARKER_KIND).getAllocatedCount(), "the restore keeps the markers allocated after the capture");
 
-        Game other = createGame(createDefinition(PoolScope.LOCAL));
+        Game other = createGame(createDefinition(StateScope.LOCAL));
 
         snapshot.restore(other);
 
@@ -111,22 +113,22 @@ final class LocalPoolTest {
     @Test
     void create_should_refuse_a_shared_column_that_refers_to_a_local_pool() {
         GameDefinition refused = new GameDefinition.Builder().addEntityKind(MARKER_KIND)
-                                                             .setPoolScope(MARKER_KIND, PoolScope.LOCAL)
+                                                             .setPoolScope(MARKER_KIND, StateScope.LOCAL)
                                                              .addColumn(Unit.KIND, MARKED)
                                                              .build();
         GameDefinition allowed = new GameDefinition.Builder().addEntityKind(MARKER_KIND)
-                                                             .setPoolScope(MARKER_KIND, PoolScope.LOCAL)
+                                                             .setPoolScope(MARKER_KIND, StateScope.LOCAL)
                                                              .addColumn(MARKER_KIND, OWNER)
                                                              .build();
 
         Assertions.assertThrows(IllegalArgumentException.class, () -> createGame(refused));
-        Assertions.assertSame(PoolScope.SHARED, createGame(allowed).getPoolScope(Unit.KIND), "a local pool may refer to a shared one");
+        Assertions.assertSame(StateScope.SHARED, createGame(allowed).getPoolScope(Unit.KIND), "a local pool may refer to a shared one");
     }
 
     @Test
     void create_should_refuse_a_shared_column_that_refers_to_a_pool_of_a_later_scope() {
-        for (PoolScope noteScope : PoolScope.values()) {
-            for (PoolScope markerScope : PoolScope.values()) {
+        for (StateScope noteScope : StateScope.values()) {
+            for (StateScope markerScope : StateScope.values()) {
                 GameDefinition definition = createNoteDefinition(noteScope, markerScope);
                 String pair = noteScope + " to " + markerScope;
 

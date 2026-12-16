@@ -114,7 +114,7 @@ final class PoolCapacityListenerTest {
         GameDefinition definition = new GameDefinition.Builder().setPoolCapacity(Unit.KIND, UNIT_CAPACITY)
                                                                 .setPoolLayout(Unit.KIND, new SteppedGrowth<>(Unit::new))
                                                                 .build();
-        Game game = Game.create(definition, new GameSetup.Builder(new MapReference("empty", new byte[0])).build());
+        Game game = Game.create(definition, new GameSetup.Builder(new MapReference("empty", 0L, new byte[0])).build());
         EntityPool<Unit> units = game.getPool(Unit.KIND);
         List<String> heard = new ArrayList<>();
         PoolCapacityListener first = (pool, previousCapacity) -> heard.add("first " + previousCapacity + " " + pool.getCapacity());
@@ -274,9 +274,10 @@ final class PoolCapacityListenerTest {
                                                                                              .set(UnitProperties.COLLISION, towerShape)
                                                                                              .build());
 
-        GameSetup setup = new GameSetup.Builder(new MapReference("empty", new byte[0])).addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
-                                                                                       .addPlayer(new PlayerSlot(1, ControllerKind.HUMAN, 1, 1, null))
-                                                                                       .build();
+        GameSetup setup = new GameSetup.Builder(new MapReference("empty", 0L, new byte[0]))
+                .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
+                .addPlayer(new PlayerSlot(1, ControllerKind.HUMAN, 1, 1, null))
+                .build();
 
         return Game.create(builder.build(), setup);
     }

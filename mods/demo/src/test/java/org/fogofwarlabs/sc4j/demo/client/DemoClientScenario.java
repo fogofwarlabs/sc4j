@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.demo.client;
 
+import org.fogofwarlabs.sc4j.base.work.DirectWorkService;
 import org.fogofwarlabs.sc4j.beaconlink.api.BeaconLink;
 import org.fogofwarlabs.sc4j.beaconlink.api.ParticipantIdentity;
 import org.fogofwarlabs.sc4j.beaconlink.client.ClientBeaconLink;
@@ -199,7 +200,7 @@ public final class DemoClientScenario implements Closeable {
     private @NotNull BeaconLink openBeaconLink(@NotNull ClientSetup setup, @NotNull ModIdentity identity) {
         ClientBeaconLink link = new ClientBeaconLink(setup, ParticipantIdentity.of(identity), ClientConfiguration.createDefault(),
                                                      new InetSocketAddress(DemoNetworkSettings.LOOPBACK, DemoNetworkSettings.ANY_PORT),
-                                                     ProtocolClock.SYSTEM);
+                                                     ProtocolClock.SYSTEM, new DirectWorkService().getRoot());
 
         this.beaconLinks.add(link);
 

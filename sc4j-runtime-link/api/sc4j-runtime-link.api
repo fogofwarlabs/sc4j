@@ -14,7 +14,7 @@ public final class org.fogofwarlabs.sc4j.runtime.link.LauncherLinkClient impleme
   public boolean isClosed();
   public java.util.concurrent.CompletableFuture<byte[]> request(java.lang.String, byte[]);
   public static final long HELLO_TIMEOUT_MILLIS = 10000l;
-  public static org.fogofwarlabs.sc4j.runtime.link.LauncherLinkClient connect(org.fogofwarlabs.sc4j.runtime.link.LauncherLinkAddress, java.lang.String) throws org.fogofwarlabs.sc4j.runtime.link.LauncherLinkException;
+  public static org.fogofwarlabs.sc4j.runtime.link.LauncherLinkClient connect(org.fogofwarlabs.sc4j.runtime.link.LauncherLinkAddress, java.lang.String, org.fogofwarlabs.sc4j.base.work.WorkScope) throws org.fogofwarlabs.sc4j.runtime.link.LauncherLinkException;
   public void addCloseListener(java.lang.Runnable);
   public void addEventListener(java.lang.String, java.util.function.Consumer<byte[]>);
   public void close();

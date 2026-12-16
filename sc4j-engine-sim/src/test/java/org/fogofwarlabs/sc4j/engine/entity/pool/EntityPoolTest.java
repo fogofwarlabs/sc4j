@@ -1,8 +1,12 @@
 package org.fogofwarlabs.sc4j.engine.entity.pool;
 
-import org.fogofwarlabs.sc4j.engine.column.*;
+import org.fogofwarlabs.sc4j.engine.column.ColumnKey;
+import org.fogofwarlabs.sc4j.engine.column.ColumnReset;
+import org.fogofwarlabs.sc4j.engine.column.ColumnTable;
+import org.fogofwarlabs.sc4j.engine.column.IntColumn;
 import org.fogofwarlabs.sc4j.engine.entity.*;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
@@ -18,7 +22,7 @@ import java.util.List;
 final class EntityPoolTest {
     private static final @NotNull ColumnKey<IntColumn> RESET_COLUMN = ColumnKey.ofInt("energy", 50, ColumnReset.ON_ALLOCATE);
     private static final @NotNull ColumnKey<IntColumn> KEPT_COLUMN = ColumnKey.ofInt("history", -1, ColumnReset.KEEP);
-    private static final @NotNull ColumnKey<IntColumn> LOCAL_COLUMN = ColumnKey.ofInt("mark", 0, ColumnReset.KEEP).withScope(ColumnScope.LOCAL);
+    private static final @NotNull ColumnKey<IntColumn> LOCAL_COLUMN = ColumnKey.ofInt("mark", 0, ColumnReset.KEEP).withScope(StateScope.LOCAL);
     private static final @NotNull List<@NotNull ColumnKey<?>> MARKER_COLUMNS = List.of(RESET_COLUMN, KEPT_COLUMN, LOCAL_COLUMN);
 
     private static final int WRITTEN_ENERGY = 7;
@@ -741,6 +745,17 @@ final class EntityPoolTest {
     }
 
     @Test
+    void has_machine_state_should_answer_for_the_machine_columns() {
+        ColumnKey<IntColumn> machineColumn = ColumnKey.ofInt("tally", 0, ColumnReset.KEEP).withScope(StateScope.MACHINE);
+        EntityPool<ColumnMarker> shared = new EntityPool<>(2, ColumnMarker::new, StandardSlotPolicy.REUSE_RECENT, MARKER_COLUMNS);
+        EntityPool<ColumnMarker> machine = new EntityPool<>(2, ColumnMarker::new, StandardSlotPolicy.REUSE_RECENT,
+                                                            List.of(RESET_COLUMN, machineColumn));
+
+        Assertions.assertFalse(shared.hasMachineState(), "local columns are not machine state");
+        Assertions.assertTrue(machine.hasMachineState());
+    }
+
+    @Test
     void constructor_should_reject_an_invalid_capacity() {
         Assertions.assertThrows(IllegalArgumentException.class, () -> createPool(-1, StandardSlotPolicy.REUSE_RECENT));
         Assertions.assertThrows(IllegalArgumentException.class, () -> createPool(EntityPool.MAXIMUM_CAPACITY + 1, StandardSlotPolicy.REUSE_RECENT));
@@ -793,7 +808,7 @@ final class EntityPoolTest {
     private static <E extends Entity> long computeHash(@NotNull EntityPool<E> pool) {
         StateHash hash = new StateHash();
 
-        pool.contributeStateHash(hash);
+        pool.contributeStateHash(hash, StateScope.MACHINE);
 
         return hash.getValue();
     }

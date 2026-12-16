@@ -1,5 +1,7 @@
 package org.fogofwarlabs.sc4j.launcher.session;
 
+import org.fogofwarlabs.sc4j.base.work.WorkService;
+import org.fogofwarlabs.sc4j.base.work.WorkSettings;
 import org.fogofwarlabs.sc4j.beaconlink.api.LinkFailure;
 import org.fogofwarlabs.sc4j.beaconlink.api.LinkNodeState;
 import org.fogofwarlabs.sc4j.beaconlink.api.ParticipantIdentity;
@@ -15,9 +17,7 @@ import org.fogofwarlabs.sc4j.beaconlink.test.client.ClientScenario;
 import org.fogofwarlabs.sc4j.install.InstallLayout;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
@@ -139,6 +139,18 @@ final class LauncherSessionTest {
                                       @NotNull String text, @NotNull WhisperState state) {
         return session.getWhispers().stream().anyMatch(whisper -> whisper.getOtherCode().equals(other) && whisper.getText().equals(text) &&
                                                                   whisper.getState() == state);
+    }
+
+    private @NotNull WorkService service;
+
+    @BeforeEach
+    void createService() {
+        this.service = WorkService.create(WorkSettings.createDefault());
+    }
+
+    @AfterEach
+    void closeService() {
+        this.service.close();
     }
 
     @Test
@@ -311,8 +323,8 @@ final class LauncherSessionTest {
         Account account = LauncherSessionScenario.createAccount(directory, "Alone");
         // The account's install lists no node and has learned none.
         ClientSetup setup = ClientSetup.of(account, List.of(), null);
-        LauncherSession session = LauncherSession.start(account, ClientBeaconLink.createWithoutPeer(setup, LauncherSession.createIdentity("1.0.0")),
-                                                        RuntimeFirewall.UNCHECKED, Runnable::run);
+        ClientBeaconLink link = ClientBeaconLink.createWithoutPeer(setup, LauncherSession.createIdentity("1.0.0"), this.service.getRoot());
+        LauncherSession session = LauncherSession.start(account, link, RuntimeFirewall.UNCHECKED, Runnable::run);
 
         try {
             LauncherSessionScenario.await(() -> session.getSelf().getFailure() == SessionFailure.NO_NODES, "the session finds no node");

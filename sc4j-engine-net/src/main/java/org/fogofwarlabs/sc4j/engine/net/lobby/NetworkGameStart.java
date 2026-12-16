@@ -9,13 +9,9 @@ import org.fogofwarlabs.sc4j.engine.game.GameSetup;
 import org.fogofwarlabs.sc4j.engine.lockstep.*;
 import org.fogofwarlabs.sc4j.engine.net.transport.*;
 import org.fogofwarlabs.sc4j.engine.player.Player;
-import org.fogofwarlabs.sc4j.engine.rollback.AdaptiveDelayPolicy;
-import org.fogofwarlabs.sc4j.engine.rollback.DelayPolicy;
-import org.fogofwarlabs.sc4j.engine.rollback.InputPrediction;
-import org.fogofwarlabs.sc4j.engine.rollback.RollbackSession;
+import org.fogofwarlabs.sc4j.engine.rollback.*;
 import org.fogofwarlabs.sc4j.engine.session.*;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
-import org.fogofwarlabs.sc4j.engine.timeline.Timeline;
 import org.fogofwarlabs.sc4j.net.*;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -274,23 +270,23 @@ public final class NetworkGameStart<A> {
      * Creates this machine's tick-stamped session of the game under the start's rules over this machine's simulation, bound to the game
      * ({@link #createRoster}).
      *
-     * @param simulation        the simulation of this machine's game, created from the setup without inputs ({@link Simulation#Simulation(Game)})
-     * @param wrapper           the wrapper of the session's inputs for the simulation, {@link SessionInputsWrapper#NONE} to run them as they are
-     * @param transport         this machine's transport ({@link #createTransport}), with a {@link RedundantDelivery}
-     * @param commands          the command types of the game by id
-     * @param policy            the choice of the local delay and mode
-     * @param prediction        the prediction of the missing remote inputs
-     * @param snapshotInterval  the ticks between two snapshots of this machine's timeline ({@link RollbackSession#setSnapshotInterval})
-     * @param desyncListener    the receiver of detected desyncs, or {@code null} to only count them
-     * @param departureListener the receiver of the transport's departures, or {@code null} to only keep them
+     * @param simulation              the simulation of this machine's game, created from the setup without inputs ({@link Simulation#Simulation(Game)})
+     * @param wrapper                 the wrapper of the session's inputs for the simulation, {@link SessionInputsWrapper#NONE} to run them as they are
+     * @param transport               this machine's transport ({@link #createTransport}), with a {@link RedundantDelivery}
+     * @param commands                the command types of the game by id
+     * @param policy                  the choice of the local delay and mode
+     * @param prediction              the prediction of the missing remote inputs
+     * @param snapshotIntervalSetting how this machine's timeline takes the ticks between two snapshots ({@link RollbackSession#setSnapshotIntervalSetting})
+     * @param desyncListener          the receiver of detected desyncs, or {@code null} to only count them
+     * @param departureListener       the receiver of the transport's departures, or {@code null} to only keep them
      * @return the created {@link RollbackSession} instance
-     * @throws IllegalStateException    if the game is turn-based, or the simulation is bound to its inputs already or ran a regular tick
-     * @throws IllegalArgumentException if the snapshot interval is below {@code 1}
+     * @throws IllegalStateException if the game is turn-based, or the simulation is bound to its inputs already or ran a regular tick
      */
     public @NotNull RollbackSession createRollbackSession(@NotNull Simulation simulation, @NotNull SessionInputsWrapper wrapper,
                                                           @NotNull TickInputTransport transport,
                                                           @NotNull CommandRegistry<? extends CommandType<?>> commands,
-                                                          @NotNull DelayPolicy policy, @NotNull InputPrediction prediction, int snapshotInterval,
+                                                          @NotNull DelayPolicy policy, @NotNull InputPrediction prediction,
+                                                          @NotNull SnapshotIntervalSetting snapshotIntervalSetting,
                                                           @Nullable DesyncListener desyncListener, @Nullable PeerDepartureListener departureListener) {
         if (this.rules.getKind() != SessionKind.TICK_STAMPED) {
             throw Exceptions.newIllegalStateException("The game is turn-based, not tick-stamped.");
@@ -299,7 +295,7 @@ public final class NetworkGameStart<A> {
         RollbackSession session = new RollbackSession(simulation, wrapper, transport, commands, this.createRoster(simulation.getGame()), this.rules,
                                                       policy, prediction, desyncListener, departureListener);
 
-        session.setSnapshotInterval(snapshotInterval);
+        session.setSnapshotIntervalSetting(snapshotIntervalSetting);
 
         return session;
     }
@@ -308,27 +304,27 @@ public final class NetworkGameStart<A> {
      * Creates this machine's session of the game over this machine's simulation as the rules name it: a tick-stamped {@link RollbackSession}
      * with the given policy, prediction and snapshot interval, or a turn-based {@link LockstepSession}, which takes none of them.
      *
-     * @param simulation        the simulation of this machine's game, created from the setup without inputs ({@link Simulation#Simulation(Game)})
-     * @param wrapper           the wrapper of the session's inputs for the simulation, {@link SessionInputsWrapper#NONE} to run them as they are
-     * @param transport         this machine's transport ({@link #createTransport})
-     * @param commands          the command types of the game by id
-     * @param policy            the choice of the local delay and mode of a tick-stamped session, such as an {@link AdaptiveDelayPolicy}
-     * @param prediction        the prediction of the missing remote inputs of a tick-stamped session, such as {@link InputPrediction#NO_COMMANDS}
-     * @param snapshotInterval  the ticks between two snapshots of a tick-stamped session, such as {@link Timeline#DEFAULT_SNAPSHOT_INTERVAL}
-     * @param desyncListener    the receiver of detected desyncs, or {@code null} to only count them
-     * @param departureListener the receiver of the transport's departures, or {@code null} to only keep them
+     * @param simulation              the simulation of this machine's game, created from the setup without inputs ({@link Simulation#Simulation(Game)})
+     * @param wrapper                 the wrapper of the session's inputs for the simulation, {@link SessionInputsWrapper#NONE} to run them as they are
+     * @param transport               this machine's transport ({@link #createTransport})
+     * @param commands                the command types of the game by id
+     * @param policy                  the choice of the local delay and mode of a tick-stamped session, such as an {@link AdaptiveDelayPolicy}
+     * @param prediction              the prediction of the missing remote inputs of a tick-stamped session, such as {@link InputPrediction#NO_COMMANDS}
+     * @param snapshotIntervalSetting how a tick-stamped session takes the ticks between two snapshots, such as {@link SnapshotIntervalSetting#adaptive()}
+     * @param desyncListener          the receiver of detected desyncs, or {@code null} to only count them
+     * @param departureListener       the receiver of the transport's departures, or {@code null} to only keep them
      * @return the created session
-     * @throws IllegalStateException    if the simulation is bound to its inputs already or ran a regular tick
-     * @throws IllegalArgumentException if the game is tick-stamped and the snapshot interval is below {@code 1}
+     * @throws IllegalStateException if the simulation is bound to its inputs already or ran a regular tick
      */
     public @NotNull NetworkSession createNetworkSession(@NotNull Simulation simulation, @NotNull SessionInputsWrapper wrapper,
                                                         @NotNull TickInputTransport transport,
                                                         @NotNull CommandRegistry<? extends CommandType<?>> commands,
-                                                        @NotNull DelayPolicy policy, @NotNull InputPrediction prediction, int snapshotInterval,
+                                                        @NotNull DelayPolicy policy, @NotNull InputPrediction prediction,
+                                                        @NotNull SnapshotIntervalSetting snapshotIntervalSetting,
                                                         @Nullable DesyncListener desyncListener, @Nullable PeerDepartureListener departureListener) {
         return switch (this.rules.getKind()) {
             case TURN_BASED -> this.createSession(simulation, wrapper, transport, commands, desyncListener, departureListener);
-            case TICK_STAMPED -> this.createRollbackSession(simulation, wrapper, transport, commands, policy, prediction, snapshotInterval,
+            case TICK_STAMPED -> this.createRollbackSession(simulation, wrapper, transport, commands, policy, prediction, snapshotIntervalSetting,
                                                             desyncListener, departureListener);
         };
     }

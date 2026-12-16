@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.engine.content.property;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.column.Column;
 import org.fogofwarlabs.sc4j.engine.content.type.TypeResolver;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -22,6 +23,11 @@ import java.util.regex.Pattern;
  * ({@link #getIndex}). The index is the same in every content the property is registered in.
  * <p>
  * A column and the values written to it depend only on the content definition.
+ * <p>
+ * A property has a {@link StateScope}, the scope of its column. A {@link StateScope#SHARED} column, the default, is part of the shared state
+ * hash. A {@link StateScope#MACHINE} column holds state a machine may hold differently from the other machines without the simulation
+ * diverging; the shared state hash leaves it out, the full state hash holds it, and a rollback snapshot captures and restores it. A column is
+ * never {@link StateScope#LOCAL}: a snapshot holds every column of a content table.
  *
  * @param <V> the value type
  */
@@ -58,21 +64,38 @@ public abstract class TypeProperty<V> {
 
 
     private final @NotNull String name;
+    private final @NotNull StateScope scope;
 
     private volatile int index;
 
     /**
-     * Creates a {@link TypeProperty} instance.
+     * Creates a {@link TypeProperty} instance whose column is {@link StateScope#SHARED}.
      *
      * @param name the field name in data files and the name in diagnostics
      * @throws IllegalArgumentException if the name is not a valid property name
      */
     protected TypeProperty(@NotNull String name) {
+        this(name, StateScope.SHARED);
+    }
+
+    /**
+     * Creates a {@link TypeProperty} instance.
+     *
+     * @param name  the field name in data files and the name in diagnostics
+     * @param scope the scope of the column, {@link StateScope#SHARED} or {@link StateScope#MACHINE}
+     * @throws IllegalArgumentException if the name is not a valid property name or the scope is {@link StateScope#LOCAL}
+     */
+    protected TypeProperty(@NotNull String name, @NotNull StateScope scope) {
         if (!NAME_PATTERN.matcher(name).matches()) {
             throw Exceptions.newIllegalArgumentException("Invalid property name: {0}", name);
         }
 
-        this.name = name;
+        if (scope == StateScope.LOCAL) {
+            throw Exceptions.newIllegalArgumentException("The property {0} has the local scope; a content table column is in the snapshot.", name);
+        }
+
+        this.name  = name;
+        this.scope = scope;
 
         this.index = NO_INDEX;
     }
@@ -82,6 +105,13 @@ public abstract class TypeProperty<V> {
      */
     public final @NotNull String getName() {
         return this.name;
+    }
+
+    /**
+     * @return the scope of the property's column, {@link StateScope#SHARED} or {@link StateScope#MACHINE}
+     */
+    public final @NotNull StateScope getScope() {
+        return this.scope;
     }
 
     /**

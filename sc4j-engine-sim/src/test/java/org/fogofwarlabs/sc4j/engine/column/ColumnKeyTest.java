@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.column;
 
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -14,18 +15,16 @@ final class ColumnKeyTest {
     private static final @NotNull ColumnKey<IntColumn> MARK = ColumnKey.ofInt("mark", DEFAULT_MARK, ColumnReset.ON_ALLOCATE);
 
     @Test
-    void with_local_scope_should_return_the_one_local_key_of_the_same_column() {
-        ColumnKey<IntColumn> local = MARK.withScope(ColumnScope.LOCAL);
+    void with_scope_should_return_the_one_local_key_of_the_same_column() {
+        ColumnKey<IntColumn> local = MARK.withScope(StateScope.LOCAL);
         IntColumn column = local.createColumn(LENGTH);
 
-        Assertions.assertSame(ColumnScope.SHARED, MARK.getScope(), "a key is shared unless another scope is taken");
-        Assertions.assertFalse(MARK.isLocal());
-        Assertions.assertSame(ColumnScope.LOCAL, local.getScope());
-        Assertions.assertTrue(local.isLocal());
+        Assertions.assertSame(StateScope.SHARED, MARK.getScope(), "a key is shared unless another scope is taken");
+        Assertions.assertSame(StateScope.LOCAL, local.getScope());
         Assertions.assertNotSame(MARK, local);
-        Assertions.assertSame(local, MARK.withScope(ColumnScope.LOCAL), "every call returns the same local key");
-        Assertions.assertSame(local, local.withScope(ColumnScope.LOCAL), "a local key is its own local key");
-        Assertions.assertSame(MARK, local.withScope(ColumnScope.SHARED), "every key of the column leads back to the shared key");
+        Assertions.assertSame(local, MARK.withScope(StateScope.LOCAL), "every call returns the same local key");
+        Assertions.assertSame(local, local.withScope(StateScope.LOCAL), "a local key is its own local key");
+        Assertions.assertSame(MARK, local.withScope(StateScope.SHARED), "every key of the column leads back to the shared key");
         Assertions.assertEquals(MARK.getName(), local.getName());
         Assertions.assertSame(MARK.getColumnType(), local.getColumnType());
         Assertions.assertSame(MARK.getReset(), local.getReset());
@@ -35,26 +34,22 @@ final class ColumnKeyTest {
     }
 
     @Test
-    void with_restored_local_scope_should_return_the_one_restored_local_key_of_the_same_column() {
-        ColumnKey<IntColumn> restored = MARK.withScope(ColumnScope.RESTORED_LOCAL);
-        ColumnKey<IntColumn> local = MARK.withScope(ColumnScope.LOCAL);
-        IntColumn column = restored.createColumn(LENGTH);
+    void with_scope_should_return_the_one_machine_key_of_the_same_column() {
+        ColumnKey<IntColumn> machine = MARK.withScope(StateScope.MACHINE);
+        ColumnKey<IntColumn> local = MARK.withScope(StateScope.LOCAL);
+        IntColumn column = machine.createColumn(LENGTH);
 
-        Assertions.assertSame(ColumnScope.RESTORED_LOCAL, restored.getScope());
-        Assertions.assertTrue(restored.isLocal(), "a restored local column stays out of the state hash");
-        Assertions.assertTrue(restored.isRestored());
-        Assertions.assertFalse(MARK.isRestored());
-        Assertions.assertFalse(local.isRestored(), "a local column stays out of the snapshot");
-        Assertions.assertNotSame(MARK, restored);
-        Assertions.assertNotSame(local, restored);
-        Assertions.assertSame(restored, MARK.withScope(ColumnScope.RESTORED_LOCAL), "every call returns the same restored local key");
-        Assertions.assertSame(restored, local.withScope(ColumnScope.RESTORED_LOCAL));
-        Assertions.assertSame(restored, restored.withScope(ColumnScope.RESTORED_LOCAL), "a restored local key is its own restored local key");
-        Assertions.assertSame(local, restored.withScope(ColumnScope.LOCAL));
-        Assertions.assertSame(MARK, restored.withScope(ColumnScope.SHARED));
-        Assertions.assertEquals(MARK.getName(), restored.getName());
-        Assertions.assertSame(MARK.getColumnType(), restored.getColumnType());
-        Assertions.assertSame(restored, column.getKey());
+        Assertions.assertSame(StateScope.MACHINE, machine.getScope());
+        Assertions.assertNotSame(MARK, machine);
+        Assertions.assertNotSame(local, machine);
+        Assertions.assertSame(machine, MARK.withScope(StateScope.MACHINE), "every call returns the same machine key");
+        Assertions.assertSame(machine, local.withScope(StateScope.MACHINE));
+        Assertions.assertSame(machine, machine.withScope(StateScope.MACHINE), "a machine key is its own machine key");
+        Assertions.assertSame(local, machine.withScope(StateScope.LOCAL));
+        Assertions.assertSame(MARK, machine.withScope(StateScope.SHARED));
+        Assertions.assertEquals(MARK.getName(), machine.getName());
+        Assertions.assertSame(MARK.getColumnType(), machine.getColumnType());
+        Assertions.assertSame(machine, column.getKey());
         Assertions.assertEquals(DEFAULT_MARK, column.get(LENGTH - 1));
     }
 }

@@ -6,7 +6,8 @@ import java.util.concurrent.locks.LockSupport;
 
 /**
  * Paces presented frames to a frame rate limit with a running deadline one period after the previous one.
- * A frame late by more than a period starts a new deadline instead of catching up. The wait parks the thread, then spins for the last part.
+ * A frame that ends after its deadline does not wait and starts the next period at its end instead of catching up. The wait parks the thread,
+ * then spins for the last part.
  */
 public final class FramePacer {
     /**
@@ -45,8 +46,14 @@ public final class FramePacer {
         long period = NANOSECONDS_PER_SECOND / framesPerSecond;
         long now = System.nanoTime();
 
-        if (this.nextDeadline == 0 || now - this.nextDeadline > period) {
+        if (this.nextDeadline == 0) {
             this.nextDeadline = now;
+        }
+
+        if (now - this.nextDeadline > period) {
+            this.nextDeadline = now;
+
+            return;
         }
 
         this.nextDeadline += period;

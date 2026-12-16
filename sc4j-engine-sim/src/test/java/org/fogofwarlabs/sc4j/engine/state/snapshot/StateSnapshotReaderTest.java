@@ -9,7 +9,8 @@ import java.io.IOException;
 import java.util.List;
 
 /**
- * Tests that the state snapshot reader reads back what the writer wrote and refuses lengths, counts and presences that do not fit.
+ * Tests that the state snapshot reader reads back what the writer wrote, including byte ranges, reserved values and kept constant arrays, and
+ * refuses lengths, ranges, counts, presences and constant arrays that do not fit.
  */
 final class StateSnapshotReaderTest {
     private static final short @NotNull [] SHORTS = {0, -1, Short.MIN_VALUE, Short.MAX_VALUE, 0x1234};
@@ -70,6 +71,38 @@ final class StateSnapshotReaderTest {
     }
 
     @Test
+    void read_constant_bytes_should_read_the_written_bytes_or_the_kept_array() throws IOException {
+        StateSnapshotWriter inline = new StateSnapshotWriter();
+        SnapshotConstants constants = new SnapshotConstants();
+        StateSnapshotWriter kept = new StateSnapshotWriter(constants);
+
+        inline.writeConstantBytes(BYTES);
+        kept.writeInt(BYTES.length);
+        kept.writeConstantBytes(BYTES);
+
+        StateSnapshotReader inlineReader = createReader(inline);
+        StateSnapshotReader keptReader = new StateSnapshotReader(new ContentRegistry(), List.of(), kept.getBuffer(), 0, kept.getLength(), constants);
+
+        Assertions.assertArrayEquals(BYTES, inlineReader.readConstantBytes());
+        Assertions.assertTrue(inlineReader.isFinished());
+        Assertions.assertEquals(BYTES.length, keptReader.readInt());
+        Assertions.assertSame(BYTES, keptReader.readConstantBytes());
+        Assertions.assertTrue(keptReader.isFinished());
+    }
+
+    @Test
+    void read_constant_bytes_should_refuse_an_array_the_table_does_not_keep() {
+        StateSnapshotWriter kept = new StateSnapshotWriter(new SnapshotConstants());
+
+        kept.writeConstantBytes(BYTES);
+
+        StateSnapshotReader reader = new StateSnapshotReader(new ContentRegistry(), List.of(), kept.getBuffer(), 0, kept.getLength(),
+                                                             new SnapshotConstants());
+
+        Assertions.assertThrows(IOException.class, reader::readConstantBytes);
+    }
+
+    @Test
     void read_byte_array_should_refuse_a_length_that_the_unread_bytes_do_not_hold() {
         StateSnapshotWriter largeLength = new StateSnapshotWriter();
         StateSnapshotWriter negativeLength = new StateSnapshotWriter();
@@ -83,6 +116,50 @@ final class StateSnapshotReaderTest {
         Assertions.assertThrows(IOException.class, () -> createReader(largeLength).readByteArray());
         Assertions.assertThrows(IOException.class, () -> createReader(negativeLength).readByteArray());
         Assertions.assertThrows(IOException.class, () -> createReader(cutValues).readByteArray());
+    }
+
+    @Test
+    void read_byte_range_should_read_the_written_range_into_the_target_range() throws IOException {
+        StateSnapshotWriter writer = new StateSnapshotWriter();
+
+        writer.writeByteRange(BYTES, 1, BYTES.length - 1);
+        writer.writeByteRange(BYTES, 0, 0);
+
+        StateSnapshotReader reader = createReader(writer);
+        byte[] values = new byte[BYTES.length];
+
+        reader.readByteRange(values, 1, BYTES.length - 1);
+        reader.readByteRange(values, 0, 0);
+
+        Assertions.assertEquals(BYTES.length - 1, writer.getLength(), "a byte range holds no length");
+        Assertions.assertArrayEquals(new byte[]{0, BYTES[1], BYTES[2], BYTES[3]}, values);
+        Assertions.assertTrue(reader.isFinished());
+    }
+
+    @Test
+    void read_byte_range_should_refuse_a_range_that_the_unread_bytes_do_not_hold() {
+        StateSnapshotWriter writer = new StateSnapshotWriter();
+
+        writer.writeByteRange(BYTES, 0, BYTES.length);
+
+        Assertions.assertThrows(IOException.class, () -> createReader(writer).readByteRange(new byte[BYTES.length + 1], 0, BYTES.length + 1));
+        Assertions.assertThrows(IndexOutOfBoundsException.class, () -> createReader(writer).readByteRange(new byte[BYTES.length], 1, BYTES.length));
+    }
+
+    @Test
+    void read_int_should_read_a_reserved_int_as_it_was_set() throws IOException {
+        StateSnapshotWriter writer = new StateSnapshotWriter();
+        int position = writer.reserveInt();
+
+        writer.writeBoolean(true);
+        writer.setReservedInt(position, ITEM_COUNT);
+
+        StateSnapshotReader reader = createReader(writer);
+
+        Assertions.assertEquals(ITEM_COUNT, reader.readInt());
+        Assertions.assertTrue(reader.readBoolean());
+        Assertions.assertTrue(reader.isFinished());
+        Assertions.assertThrows(IllegalArgumentException.class, () -> writer.setReservedInt(writer.getLength() - 1, ITEM_COUNT), "no reserved value");
     }
 
     @Test

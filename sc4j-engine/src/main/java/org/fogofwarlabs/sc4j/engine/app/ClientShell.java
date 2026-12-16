@@ -14,11 +14,13 @@ import org.fogofwarlabs.sc4j.engine.mod.LaunchRequest;
 import org.fogofwarlabs.sc4j.engine.mod.ModContext;
 import org.fogofwarlabs.sc4j.engine.mod.ModException;
 import org.fogofwarlabs.sc4j.engine.mod.ModRun;
+import org.fogofwarlabs.sc4j.engine.profile.ProfileSection;
 import org.fogofwarlabs.sc4j.manifest.settings.EngineSettings;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Runs a mod's client on a window of a {@link ClientPlatform}: the engine's main loop of every mod with a client.
@@ -37,8 +39,17 @@ import java.io.IOException;
  * for longer than a frame presents frames of its own in between ({@link SceneClient#presentFrame}).
  * <p>
  * The client's display scale is the window's content scale, read every frame, times the interface scale of the settings.
+ * <p>
+ * The host measures each pass in the client's profile ({@link SceneClient#getProfile()}); the shell times the present in its
+ * {@value #PRESENT_SECTION} section and sets the profile's budget to the frame time of the frame limit in effect, none without a limit. A pass
+ * that only waited for window events (minimized) is not counted.
  */
 public final class ClientShell implements HostApplication {
+    /**
+     * The name of the profile section of a frame's present, which includes the wait for the vertical sync.
+     */
+    public static final @NotNull String PRESENT_SECTION = "present";
+
     private static final @NotNull Logger LOGGER = Logger.of(ClientShell.class);
 
     private static final double MILLISECONDS_PER_SECOND = 1000.0;
@@ -110,13 +121,15 @@ public final class ClientShell implements HostApplication {
     private final @NotNull WindowInput input;
 
     private final @NotNull SceneClient client;
+    private final @NotNull ProfileSection presentSection;
 
     private ClientShell(@NotNull ClientHost host, @NotNull ClientDisplay display, @NotNull WindowInput input, @NotNull SceneClient client) {
         this.host    = host;
         this.display = display;
         this.input   = input;
 
-        this.client = client;
+        this.client         = client;
+        this.presentSection = client.getPresentSection();
     }
 
     /**
@@ -127,6 +140,18 @@ public final class ClientShell implements HostApplication {
     @Override
     public int getFrameRateLimit() {
         return this.display.getAppliedFrameLimit();
+    }
+
+    /**
+     * Returns the profile of the application's frames, in which the host measures each pass of its loop as a frame with the
+     * {@value ClientHost#EVENTS_SECTION} and {@value ClientHost#PACE_SECTION} sections ({@link ClientHost#run}). The host reads it once per
+     * run.
+     *
+     * @return the client's profile with its host sections ({@link SceneClient#getHostProfile()})
+     */
+    @Override
+    public @NotNull HostProfile getProfile() {
+        return this.client.getHostProfile();
     }
 
 
@@ -148,9 +173,14 @@ public final class ClientShell implements HostApplication {
 
         if (width <= 0 || height <= 0) {
             this.host.waitEvents(MINIMIZED_WAIT_SECONDS);
+            this.client.getProfile().cancelFrame();
 
             return this.client.isQuitRequested() ? FrameResult.LAST : FrameResult.SKIPPED;
         }
+
+        int limit = this.display.getAppliedFrameLimit();
+
+        this.client.getProfile().setBudget(limit > 0 ? TimeUnit.SECONDS.toNanos(1) / limit : 0L);
 
         this.input.refreshSurfaceSize();
         this.updateDisplayScale();
@@ -158,7 +188,13 @@ public final class ClientShell implements HostApplication {
         FrameResult result = this.client.runFrame(Math.round(this.host.getTime() * MILLISECONDS_PER_SECOND), width, height);
 
         if (result.isPresented()) {
-            window.present();
+            this.presentSection.begin();
+
+            try {
+                window.present();
+            } finally {
+                this.presentSection.end();
+            }
         }
 
         if (result == FrameResult.LAST) {

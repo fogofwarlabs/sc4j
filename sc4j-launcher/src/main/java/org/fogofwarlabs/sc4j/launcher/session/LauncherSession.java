@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.launcher.session;
 import org.fogofwarlabs.sc4j.base.log.LogLevel;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.base.version.SemanticVersion;
+import org.fogofwarlabs.sc4j.base.work.WorkScope;
 import org.fogofwarlabs.sc4j.beaconlink.api.*;
 import org.fogofwarlabs.sc4j.beaconlink.api.community.ChatChannel;
 import org.fogofwarlabs.sc4j.beaconlink.api.community.CommunitySession;
@@ -68,10 +69,11 @@ public final class LauncherSession implements LauncherSessionView {
      * @param account         the account
      * @param launcherVersion the launcher's version, shown in the session's presence
      * @param publisher       runs the publication of new views: the JavaFX thread
+     * @param work            the work scope of the session's Beacon.Link and firewall check
      * @return the started {@link LauncherSession} instance
      */
     public static @NotNull LauncherSession open(@NotNull InstallLayout install, @NotNull Account account, @NotNull String launcherVersion,
-                                                @NotNull Executor publisher) {
+                                                @NotNull Executor publisher, @NotNull WorkScope work) {
         BeaconLinkFiles beaconLinkFiles = install.getBeaconLinkFiles();
         List<ConfiguredNode> seeds;
 
@@ -85,10 +87,11 @@ public final class LauncherSession implements LauncherSessionView {
 
         ClientSetup setup = ClientSetup.of(account, seeds, beaconLinkFiles.getPeersFile());
         RuntimeFirewall firewall = RuntimeFirewall.create(
-                RuntimeCommandLine.getJavaProgram(RuntimeCommandLine.getLauncherJavaHome(), RuntimeCommandLine.isWindows())
+                RuntimeCommandLine.getJavaProgram(RuntimeCommandLine.getLauncherJavaHome(), RuntimeCommandLine.isWindows()),
+                work.getBlocking()
         );
 
-        return start(account, ClientBeaconLink.createWithoutPeer(setup, createIdentity(launcherVersion)), firewall, publisher);
+        return start(account, ClientBeaconLink.createWithoutPeer(setup, createIdentity(launcherVersion), work), firewall, publisher);
     }
 
     /**

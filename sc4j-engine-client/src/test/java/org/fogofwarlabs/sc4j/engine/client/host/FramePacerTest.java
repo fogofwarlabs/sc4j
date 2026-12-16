@@ -4,12 +4,13 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
- * Tests that the frame pacer waits for the running deadline of each paced frame.
+ * Tests that the frame pacer waits for the running deadline of each paced frame and not after a late frame.
  */
 final class FramePacerTest {
     private static final int FRAMES_PER_SECOND = 100;
     private static final int PACED_FRAMES = 5;
     private static final long PERIOD_NANOSECONDS = 1_000_000_000L / FRAMES_PER_SECOND;
+    private static final long LATE_FRAME_MILLISECONDS = 3 * PERIOD_NANOSECONDS / 1_000_000L;
 
     @Test
     void wait_for_next_frame_should_keep_one_period_per_frame() {
@@ -21,6 +22,20 @@ final class FramePacerTest {
         }
 
         Assertions.assertTrue(System.nanoTime() - started >= PACED_FRAMES * PERIOD_NANOSECONDS);
+    }
+
+    @Test
+    void wait_for_next_frame_should_not_wait_after_a_late_frame() throws InterruptedException {
+        FramePacer pacer = new FramePacer();
+
+        pacer.waitForNextFrame(FRAMES_PER_SECOND);
+        Thread.sleep(LATE_FRAME_MILLISECONDS);
+
+        long started = System.nanoTime();
+
+        pacer.waitForNextFrame(FRAMES_PER_SECOND);
+
+        Assertions.assertTrue(System.nanoTime() - started < PERIOD_NANOSECONDS / 2);
     }
 
     @Test

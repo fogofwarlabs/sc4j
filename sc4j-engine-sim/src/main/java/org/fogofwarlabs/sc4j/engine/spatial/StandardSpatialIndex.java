@@ -348,6 +348,24 @@ public final class StandardSpatialIndex implements SpatialIndex, UnitLifecycleLi
     }
 
     /**
+     * Tests whether this part can write its state concurrently with the other parts of its game that answer {@code true}
+     * ({@link org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotBuffer#capture}). Such a part's {@link #writeSnapshot} only reads, or
+     * changes only state that no other part's {@link #writeSnapshot},
+     * {@link org.fogofwarlabs.sc4j.engine.state.StateHashContributor#contributeStateHash} or getter reads, and writes the same values on any thread.
+     * It never runs while the game runs a tick or while the same part writes its state for another capture. A part made of other contributors
+     * answers for them too ({@link SnapshotContributor#isConcurrentCaptureReady}). A part that answers {@code false} is written alone, after
+     * every part before it and before every part after it, as a single writer writes it.
+     * <p>
+     * Writing reads only this part's own state.
+     *
+     * @return {@code true}
+     */
+    @Override
+    public boolean canCaptureConcurrently() {
+        return true;
+    }
+
+    /**
      * Writes this part of the simulation state: the largest extents of the indexed units and the bucket of every unit slot.
      *
      * @param writer the writer of the snapshot

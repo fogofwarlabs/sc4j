@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.engine.content.property;
 
 import org.fogofwarlabs.sc4j.engine.column.*;
 import org.fogofwarlabs.sc4j.engine.content.type.TypeResolver;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -30,7 +31,22 @@ public final class ValueProperty<V> extends TypeProperty<V> {
      * @throws IllegalArgumentException if the name is not a valid property name
      */
     public ValueProperty(@NotNull String name, @NotNull V defaultValue, @NotNull PropertyValueReader<V> reader, @NotNull ValueCodec<V> codec) {
-        super(name);
+        this(name, defaultValue, reader, codec, StateScope.SHARED);
+    }
+
+    /**
+     * Creates a {@link ValueProperty} instance whose column has a scope ({@link TypeProperty}).
+     *
+     * @param name         the field name in data files
+     * @param defaultValue the value of a type whose definition does not set the property
+     * @param reader       reads a value from a data file
+     * @param codec        mixes a value into the state hash and writes it to the state snapshot and back
+     * @param scope        the scope of the column, {@link StateScope#SHARED} or {@link StateScope#MACHINE}
+     * @throws IllegalArgumentException if the name is not a valid property name or the scope is {@link StateScope#LOCAL}
+     */
+    public ValueProperty(@NotNull String name, @NotNull V defaultValue, @NotNull PropertyValueReader<V> reader, @NotNull ValueCodec<V> codec,
+                         @NotNull StateScope scope) {
+        super(name, scope);
 
         this.defaultValue = defaultValue;
         this.reader       = reader;

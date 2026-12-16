@@ -1,5 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.client.host;
 
+import org.fogofwarlabs.sc4j.engine.profile.Profile;
+import org.fogofwarlabs.sc4j.engine.profile.ProfileSection;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
@@ -11,6 +13,15 @@ import java.io.IOException;
  * One host exists per process and is used from the thread that created it.
  */
 public interface ClientHost extends AutoCloseable {
+    /**
+     * The name of the profile section of the window events a frame polls.
+     */
+    @NotNull String EVENTS_SECTION = "events";
+    /**
+     * The name of the profile section of the wait under the frame rate limit, the idle section of the profile.
+     */
+    @NotNull String PACE_SECTION = "pace";
+
     /**
      * @return the seconds since the host was created
      */
@@ -43,6 +54,10 @@ public interface ClientHost extends AutoCloseable {
      * <p>
      * Each frame calls {@link HostApplication#beginFrame}, polls the events and calls {@link HostApplication#runFrame}; a presented frame then
      * waits under {@link HostApplication#getFrameRateLimit} ({@link FramePacer}).
+     * <p>
+     * In the application's profile ({@link HostApplication#getProfile}) each pass begins a frame of the profile ({@link Profile#beginFrame}), the
+     * polls run in its {@value #EVENTS_SECTION} section and the wait in its {@value #PACE_SECTION} section, the profile's idle section; a
+     * presented frame ends the profile's frame after the wait, while a pass that presented nothing goes on into the next pass's frame.
      *
      * @param window      the main window
      * @param application the application
@@ -50,10 +65,16 @@ public interface ClientHost extends AutoCloseable {
      */
     default void run(@NotNull HostWindow window, @NotNull HostApplication application) throws IOException {
         FramePacer pacer = new FramePacer();
+        HostProfile frames = application.getProfile();
+        Profile profile = frames.getProfile();
+        ProfileSection events = frames.getEventsSection();
+        ProfileSection pace = frames.getPaceSection();
+        Runnable poll = this::pollEvents;
 
         while (!window.isCloseRequested()) {
+            profile.beginFrame();
             application.beginFrame();
-            this.pollEvents();
+            events.measure(poll);
 
             FrameResult result = application.runFrame();
 
@@ -64,8 +85,16 @@ public interface ClientHost extends AutoCloseable {
             int limit = application.getFrameRateLimit();
 
             if (limit > 0) {
-                pacer.waitForNextFrame(limit);
+                pace.begin();
+
+                try {
+                    pacer.waitForNextFrame(limit);
+                } finally {
+                    pace.end();
+                }
             }
+
+            profile.endFrame();
 
             if (result == FrameResult.LAST) {
                 break;

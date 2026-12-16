@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.launcher.session;
 
 import org.fogofwarlabs.sc4j.base.log.Logger;
+import org.fogofwarlabs.sc4j.base.work.WorkLane;
 import org.fogofwarlabs.sc4j.net.nat.firewall.FirewallState;
 import org.fogofwarlabs.sc4j.net.nat.firewall.InboundFirewall;
 import org.jetbrains.annotations.NotNull;
@@ -15,25 +16,70 @@ import java.util.concurrent.atomic.AtomicReference;
  * and asks the user to allow them ({@link InboundFirewall}). The launcher's own executable is checked by its Beacon.Link session; a Java
  * program that is the launcher's own executable, as in a development install, is not checked again here.
  * <p>
- * The checks and the allow request run on threads of their own; {@link #getState()} tells the last result.
+ * The checks and the allow request run as tasks of a work lane; {@link #getState()} tells the last result.
  */
 public final class RuntimeFirewall {
     /**
      * A {@link RuntimeFirewall} that checks nothing: its state is {@link FirewallState#NOT_NEEDED}.
      */
-    public static final @NotNull RuntimeFirewall UNCHECKED = new RuntimeFirewall(null, null);
+    public static final @NotNull RuntimeFirewall UNCHECKED = new RuntimeFirewall(null);
 
     private static final @NotNull Logger LOGGER = Logger.of(RuntimeFirewall.class);
-    private static final @NotNull String THREAD_NAME = "sc4j-launcher-firewall";
+    private static final @NotNull String CHECK_LABEL = "sc4j-launcher-firewall";
 
     /**
-     * Creates a {@link RuntimeFirewall} instance for a Java program with the operating system's firewall ({@link InboundFirewall#createDefault()}).
+     * The firewall, the Java program it checks and the lane that runs the checks and the allow request.
+     */
+    private static final class Target {
+        private final @NotNull InboundFirewall firewall;
+        private final @NotNull Path program;
+        private final @NotNull WorkLane lane;
+
+        /**
+         * Creates a {@link Target} instance.
+         *
+         * @param firewall the firewall
+         * @param program  the Java program that is checked, an absolute normalized path
+         * @param lane     the lane that runs the checks and the allow request
+         */
+        private Target(@NotNull InboundFirewall firewall, @NotNull Path program, @NotNull WorkLane lane) {
+            this.firewall = firewall;
+            this.program  = program;
+            this.lane     = lane;
+        }
+
+        /**
+         * @return the firewall
+         */
+        private @NotNull InboundFirewall getFirewall() {
+            return this.firewall;
+        }
+
+        /**
+         * @return the Java program that is checked
+         */
+        private @NotNull Path getProgram() {
+            return this.program;
+        }
+
+        /**
+         * @return the lane that runs the checks and the allow request
+         */
+        private @NotNull WorkLane getLane() {
+            return this.lane;
+        }
+    }
+
+    /**
+     * Creates a {@link RuntimeFirewall} instance for a Java program with the operating system's firewall
+     * ({@link InboundFirewall#createDefault(WorkLane)}).
      *
      * @param program the Java program the launcher starts games with, an absolute path
+     * @param lane    the lane that runs the checks and the allow request and reads the output of the firewall's commands
      * @return the created {@link RuntimeFirewall} instance, or {@link #UNCHECKED} when the program is the launcher's own executable
      */
-    public static @NotNull RuntimeFirewall create(@NotNull Path program) {
-        return create(InboundFirewall.createDefault(), program, InboundFirewall.findCurrentProgram());
+    public static @NotNull RuntimeFirewall create(@NotNull Path program, @NotNull WorkLane lane) {
+        return create(InboundFirewall.createDefault(lane), program, InboundFirewall.findCurrentProgram(), lane);
     }
 
     /**
@@ -42,16 +88,18 @@ public final class RuntimeFirewall {
      * @param firewall       the firewall
      * @param program        the Java program the launcher starts games with, an absolute path
      * @param currentProgram the launcher's own executable, or {@code null} if it is not known
+     * @param lane           the lane that runs the checks and the allow request
      * @return the created {@link RuntimeFirewall} instance, or {@link #UNCHECKED} when the program is the launcher's own executable
      */
-    static @NotNull RuntimeFirewall create(@NotNull InboundFirewall firewall, @NotNull Path program, @Nullable Path currentProgram) {
+    static @NotNull RuntimeFirewall create(@NotNull InboundFirewall firewall, @NotNull Path program, @Nullable Path currentProgram,
+                                           @NotNull WorkLane lane) {
         Path normalized = program.toAbsolutePath().normalize();
 
         if (currentProgram != null && normalized.equals(currentProgram.toAbsolutePath().normalize())) {
             return UNCHECKED;
         }
 
-        return new RuntimeFirewall(firewall, normalized);
+        return new RuntimeFirewall(new Target(firewall, normalized, lane));
     }
 
     /**
@@ -78,23 +126,23 @@ public final class RuntimeFirewall {
     }
 
 
-    private final @Nullable InboundFirewall firewall;
-    private final @Nullable Path program;
+    private final @Nullable Target target;
 
     private final @NotNull AtomicReference<@NotNull FirewallState> state;
 
-    private RuntimeFirewall(@Nullable InboundFirewall firewall, @Nullable Path program) {
-        this.firewall = firewall;
-        this.program  = program;
+    private RuntimeFirewall(@Nullable Target target) {
+        this.target = target;
 
-        this.state = new AtomicReference<>(program == null ? FirewallState.NOT_NEEDED : FirewallState.CHECKING);
+        this.state = new AtomicReference<>(target == null ? FirewallState.NOT_NEEDED : FirewallState.CHECKING);
     }
 
     /**
      * @return the Java program that is checked, or {@code null} for {@link #UNCHECKED}
      */
     public @Nullable Path getProgram() {
-        return this.program;
+        Target checked = this.target;
+
+        return checked == null ? null : checked.getProgram();
     }
 
     /**
@@ -105,42 +153,51 @@ public final class RuntimeFirewall {
     }
 
     /**
-     * Checks the firewall on a thread of its own.
+     * Checks the firewall as a task of the lane.
+     *
+     * @throws IllegalStateException if the scope of the lane is closed
      */
     public void check() {
-        InboundFirewall checked = this.firewall;
-        Path checkedProgram = this.program;
+        Target checked = this.target;
 
-        if (checked != null && checkedProgram != null) {
-            Thread.ofVirtual().name(THREAD_NAME).start(() -> this.readState(checked, checkedProgram));
+        if (checked != null) {
+            checked.getLane().execute(CHECK_LABEL, () -> this.readState(checked));
         }
     }
 
     /**
-     * Asks the user, on a thread of its own, to allow connections that other computers start to the Java program
+     * Asks the user, as a task of the lane, to allow connections that other computers start to the Java program
      * ({@link InboundFirewall#requestAllow}), then checks the firewall again. Does nothing unless the firewall has no rule for the program or
      * blocks it.
+     *
+     * @throws IllegalStateException if the scope of the lane is closed; the state stays the one before the request
      */
     public void requestAllow() {
-        InboundFirewall checked = this.firewall;
-        Path checkedProgram = this.program;
+        Target checked = this.target;
         FirewallState current = this.state.get();
 
-        if (checked == null || checkedProgram == null || current != FirewallState.NO_RULE && current != FirewallState.BLOCKED ||
+        if (checked == null || current != FirewallState.NO_RULE && current != FirewallState.BLOCKED ||
             !this.state.compareAndSet(current, FirewallState.CHECKING)) {
             return;
         }
 
-        LOGGER.info("LAUNCHER: firewall allow requested for {0}", checkedProgram);
+        LOGGER.info("LAUNCHER: firewall allow requested for {0}", checked.getProgram());
 
-        Thread.ofVirtual().name(THREAD_NAME).start(() -> {
-            checked.requestAllow(List.of(checkedProgram));
-            this.readState(checked, checkedProgram);
-        });
+        try {
+            checked.getLane().execute(CHECK_LABEL, () -> {
+                checked.getFirewall().requestAllow(List.of(checked.getProgram()));
+                this.readState(checked);
+            });
+        } catch (IllegalStateException exception) {
+            this.state.compareAndSet(FirewallState.CHECKING, current);
+
+            throw exception;
+        }
     }
 
-    private void readState(@NotNull InboundFirewall checked, @NotNull Path checkedProgram) {
-        FirewallState read = checked.check(checkedProgram);
+    private void readState(@NotNull Target checked) {
+        Path checkedProgram = checked.getProgram();
+        FirewallState read = checked.getFirewall().check(checkedProgram);
 
         switch (read) {
             case ALLOWED -> LOGGER.info("LAUNCHER: firewall allows {0}", checkedProgram);

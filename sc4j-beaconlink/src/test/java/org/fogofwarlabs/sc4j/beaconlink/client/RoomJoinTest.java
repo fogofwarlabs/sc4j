@@ -27,8 +27,9 @@ import java.util.Objects;
 /**
  * Tests joining a Beacon.Link room through emulated NATs on 127.0.0.1: the host's check of the engine version and the mod identity with
  * the refusal reasons, a private room's password, a room the host does not hold, the accepted joiner's channel at the host (at the host's
- * connection that holds the room, while another connection of the host's account is online), a join signed before the standing join's,
- * which leaves its channel, and the two-person room whose pair cannot connect.
+ * connection that holds the room, while another connection of the host's account is online), a second join of a host the joiner has an open
+ * channel to, which replaces the channel on both sides, a join signed before the standing join's, which leaves its channel, and the two-person
+ * room whose pair cannot connect.
  */
 final class RoomJoinTest {
     private static final @NotNull SessionIdentity IDENTITY = ClientScenario.createIdentity("1.0.0");
@@ -52,6 +53,10 @@ final class RoomJoinTest {
      */
     private static final long STANDING_JOIN_AGE_MILLIS = 1_000L;
     private static final long LATE_JOIN_AGE_MILLIS = 2_000L;
+    /**
+     * The time between an open join and the joiner's next join of the same host.
+     */
+    private static final long REJOIN_DELAY_MILLIS = 1_000L;
 
     /**
      * Creates a raw participant's offer to join a room, with a fresh ephemeral key and no address candidates.
@@ -162,7 +167,6 @@ final class RoomJoinTest {
         ParticipantChannel channel = joiner.joinRoom(found);
 
         Assertions.assertNull(room.acceptChannel());
-        Assertions.assertThrows(IllegalStateException.class, () -> joiner.joinRoom(found));
 
         this.awaitSettled(channel);
 
@@ -175,6 +179,42 @@ final class RoomJoinTest {
         Assertions.assertTrue(channel.send(ByteBuffer.wrap(new byte[]{1, 2, 3})));
 
         this.scenario.await(() -> accepted.receive(ByteBuffer.allocate(ParticipantChannel.MAXIMUM_PAYLOAD_LENGTH)) == 3, "the host receives");
+    }
+
+    @Test
+    void join_of_a_host_with_an_open_channel_replaces_the_channel_on_both_sides() throws IOException {
+        PeerSocket node = this.scenario.openNode(ClientScenario.createNodeConfiguration());
+        BeaconLinkClient host = this.openClient(node, NatType.FULL_CONE, IDENTITY);
+        BeaconLinkClient joiner = this.openClient(node, NatType.PORT_RESTRICTED, IDENTITY);
+        HostedRoom room = this.publish(host);
+        FoundRoom<LinkParticipant> found = this.findOwnRoom(host);
+        ParticipantChannel first = joiner.joinRoom(found);
+
+        this.awaitSettled(first);
+
+        ParticipantChannel firstAccepted = this.awaitAccepted(room);
+
+        Assertions.assertEquals(ChannelState.OPEN, first.getState());
+
+        this.scenario.advance(REJOIN_DELAY_MILLIS);
+
+        ParticipantChannel second = joiner.joinRoom(found);
+
+        Assertions.assertNotSame(first, second);
+        Assertions.assertEquals(ChannelState.CLOSED, first.getState(), "the joiner closes its standing channel");
+        Assertions.assertSame(second, joiner.openChannel(host.getParticipant()));
+
+        this.awaitSettled(second);
+
+        ParticipantChannel secondAccepted = this.awaitAccepted(room);
+
+        Assertions.assertEquals(ChannelState.OPEN, second.getState(), () -> "the second join fails: " + second.getFailure());
+        Assertions.assertEquals(joiner.getParticipant(), secondAccepted.getPeer());
+        Assertions.assertEquals(ChannelState.CLOSED, firstAccepted.getState(), "the host's standing channel closes");
+        Assertions.assertTrue(second.send(ByteBuffer.wrap(new byte[]{4, 5})));
+
+        this.scenario.await(() -> secondAccepted.receive(ByteBuffer.allocate(ParticipantChannel.MAXIMUM_PAYLOAD_LENGTH)) == 2,
+                            "the host receives on the new channel");
     }
 
     @Test

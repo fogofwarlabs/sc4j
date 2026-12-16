@@ -147,8 +147,8 @@ final class GameMapTest {
     }
 
     private static @NotNull GameSetup createSetup(@NotNull GameOptions options) {
-        return new GameSetup.Builder(new MapReference("built", new byte[0])).addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
-                                                                            .setOptions(options)
-                                                                            .build();
+        return new GameSetup.Builder(new MapReference("built", 0L, new byte[0])).addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
+                                                                                .setOptions(options)
+                                                                                .build();
     }
 }

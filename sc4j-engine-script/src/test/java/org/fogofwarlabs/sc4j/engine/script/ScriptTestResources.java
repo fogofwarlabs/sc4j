@@ -1,6 +1,8 @@
 package org.fogofwarlabs.sc4j.engine.script;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.work.WorkService;
+import org.fogofwarlabs.sc4j.base.work.WorkSettings;
 import org.fogofwarlabs.sc4j.engine.script.wasmtime.WasmtimeLibrary;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -16,7 +18,8 @@ import java.nio.file.Path;
  * Locates the test resources of the script host: the QuickJS build of the module and the full wasmtime library of this platform, which the
  * repository does not hold. The library is read from {@code <folder>/lib}, the folder named by the system property
  * {@value #WASMTIME_FOLDER_PROPERTY}; the tests that need it ({@link RequiresWasmtime}) fail when it is not set. The script runtime of the
- * tests compiles the module with that library once and stays open until the test JVM ends.
+ * tests compiles the module with that library once and stays open until the test JVM ends, as does the work service of the machines'
+ * threads.
  */
 final class ScriptTestResources {
     /**
@@ -28,6 +31,8 @@ final class ScriptTestResources {
      * The resource name of the QuickJS build.
      */
     static final @NotNull String QUICKJS_WASM = "quickjs.wasm";
+
+    private static final @NotNull WorkService WORK = WorkService.create(WorkSettings.createDefault());
 
     private static @Nullable WasmtimeLibrary library;
     private static @Nullable ScriptRuntime runtime;
@@ -82,7 +87,7 @@ final class ScriptTestResources {
     static @NotNull ScriptRuntime openScriptRuntime() throws IOException {
         requireWasmtimeLibrary();
 
-        return ScriptRuntime.open(Path.of(System.getProperty(WASMTIME_FOLDER_PROPERTY)).resolve("lib"));
+        return ScriptRuntime.open(Path.of(System.getProperty(WASMTIME_FOLDER_PROPERTY)).resolve("lib"), WORK.getRoot());
     }
 
     /**

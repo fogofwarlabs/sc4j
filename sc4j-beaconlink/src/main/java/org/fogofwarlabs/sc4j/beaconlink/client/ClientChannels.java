@@ -229,14 +229,15 @@ final class ClientChannels {
     }
 
     /**
-     * Joins a room: opens a channel to the room's host and asks it to let this participant join. When the session shares no node with the
-     * host, it registers at the host's home nodes named by the room's advertisement.
+     * Joins a room: opens a channel to the room's host and asks it to let this participant join. A channel the session already has to the
+     * host closes first (an open one tells the host), as the host replaces its own channel at a new join. When the session shares no node
+     * with the host, it registers at the host's home nodes named by the room's advertisement.
      *
      * @param room     the room, found by a search
      * @param password the password of a private room, ignored for a public room
      * @return the channel to the host
      * @throws IllegalArgumentException if the room is the session's own
-     * @throws IllegalStateException    if the session already has a channel to the host or holds the most channels it allows
+     * @throws IllegalStateException    if the session holds the most channels it allows
      */
     @NotNull ParticipantChannel join(@NotNull FoundRoom<LinkParticipant> room, @NotNull String password) {
         LinkParticipant host = room.getHost();
@@ -248,8 +249,8 @@ final class ClientChannels {
         PeerChannel existing = this.channels.get(host);
 
         if (existing != null && !existing.isClosed()) {
-            throw Exceptions.newIllegalStateException("The session {0} already has a channel to the host {1}.", this.client.getParticipant(),
-                                                      room.getHost());
+            LOGGER.info("BEACON.LINK: the join of a room of {0} replaces the channel to it", host);
+            existing.close();
         }
 
         PeerChannel channel = this.create(host, true, this.client.getEpochMillis());

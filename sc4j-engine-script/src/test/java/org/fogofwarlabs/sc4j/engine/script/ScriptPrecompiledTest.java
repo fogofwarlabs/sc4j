@@ -1,5 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.script;
 
+import org.fogofwarlabs.sc4j.base.work.WorkService;
+import org.fogofwarlabs.sc4j.base.work.WorkSettings;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.AfterAll;
@@ -19,6 +21,7 @@ import java.util.Objects;
 final class ScriptPrecompiledTest {
     private static final @NotNull String LIBRARY_PATH_PROPERTY = "org.fogofwarlabs.sc4j.wasmtime.librarypath";
 
+    private static @Nullable WorkService work;
     private static @Nullable ScriptRuntime runtime;
 
     @BeforeAll
@@ -27,13 +30,20 @@ final class ScriptPrecompiledTest {
 
         Assertions.assertFalse(folder.isBlank(), "The system property " + LIBRARY_PATH_PROPERTY + " names no folder");
 
-        runtime = ScriptRuntime.open();
+        WorkService opened = WorkService.create(WorkSettings.createDefault());
+
+        work    = opened;
+        runtime = ScriptRuntime.open(opened.getRoot());
     }
 
     @AfterAll
     static void closeRuntime() {
         if (runtime != null) {
             runtime.close();
+        }
+
+        if (work != null) {
+            work.close();
         }
     }
 

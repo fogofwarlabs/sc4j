@@ -14,6 +14,17 @@ import java.io.IOException;
  */
 public interface ScriptHandleCodec<T> {
     /**
+     * Tests whether {@link #writeObject} reads only the object, so that a machine with a handle pool of this codec can write its state
+     * concurrently with other parts of its game ({@link ScriptMachine#canCaptureConcurrently()}).
+     *
+     * @return {@code true} if writing an object reads only the object, {@code false} otherwise
+     * @implSpec {@code false}.
+     */
+    default boolean canCaptureConcurrently() {
+        return false;
+    }
+
+    /**
      * Writes a reference to a host object.
      *
      * @param writer the writer of the snapshot

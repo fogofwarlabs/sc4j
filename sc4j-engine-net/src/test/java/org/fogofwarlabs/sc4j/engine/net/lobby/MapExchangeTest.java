@@ -203,7 +203,7 @@ final class MapExchangeTest {
     }
 
     private static @NotNull MapReference createReference(@NotNull String name, @NotNull GeneratedContents contents) throws IOException {
-        return new MapReference(name, TransferPayload.of(contents).getDigest());
+        return new MapReference(name, contents.getSize(), TransferPayload.of(contents).getDigest());
     }
 
 
@@ -321,6 +321,27 @@ final class MapExchangeTest {
         Assertions.assertEquals(LobbyMapState.MISSING, guest.getState());
         Assertions.assertEquals(TransferFailure.VERIFICATION_FAILED, download.getFailure());
         Assertions.assertFalse(guestMaps.receivers.getFirst().kept);
+    }
+
+    @Test
+    void request_should_drop_contents_without_the_reference_size() throws IOException {
+        GeneratedContents contents = new GeneratedContents(PATTERN_SEED, SMALL_MAP_LENGTH);
+        MapReference small = createReference("small plains", contents);
+        MapReference longer = new MapReference(small.getName(), SMALL_MAP_LENGTH + 1L, small.getDigest());
+        GeneratedMaps guestMaps = new GeneratedMaps(null, contents, Long.MAX_VALUE, HELD_BYTES);
+        MapExchange<InetSocketAddress> host = this.open(new GeneratedMaps(longer, contents, Long.MAX_VALUE, 0L));
+        MapExchange<InetSocketAddress> guest = this.open(guestMaps);
+
+        host.offer(longer);
+        guest.request(this.networks.getFirst().getLocalAddress(), longer);
+        this.pollUntil(() -> guest.getState() != LobbyMapState.TRANSFERRING);
+
+        CheckingReceiver receiver = guestMaps.receivers.getFirst();
+
+        Assertions.assertEquals(LobbyMapState.MISSING, guest.getState());
+        Assertions.assertEquals(0L, receiver.getLength(), "the held bytes are dropped");
+        Assertions.assertFalse(receiver.kept);
+        Assertions.assertTrue(receiver.closed);
     }
 
     @Test

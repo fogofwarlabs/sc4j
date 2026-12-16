@@ -14,15 +14,10 @@ import org.fogofwarlabs.sc4j.engine.net.lobby.NetworkGameStart;
 import org.fogofwarlabs.sc4j.engine.net.transport.DatagramLockstepTransport;
 import org.fogofwarlabs.sc4j.engine.net.transport.NetworkTransport;
 import org.fogofwarlabs.sc4j.engine.net.transport.TransportTimeouts;
-import org.fogofwarlabs.sc4j.engine.rollback.AdaptiveDelayPolicy;
-import org.fogofwarlabs.sc4j.engine.rollback.DelayPolicy;
-import org.fogofwarlabs.sc4j.engine.rollback.InputPrediction;
-import org.fogofwarlabs.sc4j.engine.rollback.RollbackSession;
-import org.fogofwarlabs.sc4j.engine.session.NetworkSession;
-import org.fogofwarlabs.sc4j.engine.session.SessionInputsWrapper;
+import org.fogofwarlabs.sc4j.engine.rollback.*;
+import org.fogofwarlabs.sc4j.engine.session.*;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.engine.simulation.TickRecorder;
-import org.fogofwarlabs.sc4j.engine.timeline.Timeline;
 import org.fogofwarlabs.sc4j.net.DatagramLink;
 import org.fogofwarlabs.sc4j.net.GameNetwork;
 import org.fogofwarlabs.sc4j.net.NetworkClock;
@@ -34,8 +29,8 @@ import org.jetbrains.annotations.Nullable;
  * Creates what a {@link NetworkGame} needs beside the game of the start's setup ({@link GameSource}): the time this machine's game is created
  * ({@link #createGame}), the game and message links (for example with added latency to try a game under bad network conditions), the
  * transport's timing with its waiting times, the delay policy, the prediction and the snapshot interval of a tick-stamped session, the
- * receivers of desyncs and departures, the policy of the waiting state's countdown and the recorder of the game's ticks. Every method has the
- * engine default, so a mod overrides only where it differs ({@link #defaults()} for none).
+ * receivers of desyncs and departures, the policy of the waiting state's countdown, the pacer of the game's new ticks and the recorder of the
+ * game's ticks. Every method has the engine default, so a mod overrides only where it differs ({@link #defaults()} for none).
  * <p>
  * Three methods replace a layer of the engine standard and keep the others:
  * <ul>
@@ -54,6 +49,12 @@ import org.jetbrains.annotations.Nullable;
  * @param <A> the type of the network's addresses
  */
 public interface NetworkGameFactory<A> {
+    /**
+     * The tick durations of owed time beyond one tick that the default pacer ({@link #createPacer}) keeps while ticks wait for turns, unless the
+     * factory names its own ({@link #getLagTicks}).
+     */
+    int DEFAULT_LAG_TICKS = 4;
+
     /**
      * Creates a {@link NetworkGameFactory} instance with the engine defaults only.
      *
@@ -157,13 +158,22 @@ public interface NetworkGameFactory<A> {
      * @param commands   the command types of the game by id
      * @return the created session
      * @implSpec The session the start's rules name ({@link NetworkGameStart#createNetworkSession}), with {@link #getInputsWrapper()},
-     *         {@link #createDelayPolicy()}, {@link #getPrediction()}, {@link #getSnapshotInterval()}, {@link #getDesyncListener()} and
-     *         {@link #getDepartureListener()}.
+     *         {@link #createDelayPolicy()}, {@link #getPrediction()}, {@link #getSnapshotIntervalSetting()}, {@link #getDesyncListener()} and
+     *         {@link #getDepartureListener()}; the history of {@link #getStateHashHistory()}, if any, is attached to it
+     *         ({@link StateHashHistory#attach}).
      */
     default @NotNull NetworkSession createSession(@NotNull Simulation simulation, @NotNull NetworkGameStart<A> start,
                                                   @NotNull NetworkTransport transport, @NotNull CommandRegistry<? extends CommandType<?>> commands) {
-        return start.createNetworkSession(simulation, this.getInputsWrapper(), transport, commands, this.createDelayPolicy(), this.getPrediction(),
-                                          this.getSnapshotInterval(), this.getDesyncListener(), this.getDepartureListener());
+        NetworkSession session = start.createNetworkSession(simulation, this.getInputsWrapper(), transport, commands,
+                                                            this.createDelayPolicy(), this.getPrediction(), this.getSnapshotIntervalSetting(),
+                                                            this.getDesyncListener(), this.getDepartureListener());
+        StateHashHistory history = this.getStateHashHistory();
+
+        if (history != null) {
+            history.attach(simulation, session.getHashExchange());
+        }
+
+        return session;
     }
 
     /**
@@ -183,19 +193,26 @@ public interface NetworkGameFactory<A> {
     }
 
     /**
-     * Returns the ticks between two snapshots of a tick-stamped session's timeline on this machine ({@link RollbackSession#setSnapshotInterval});
-     * each machine chooses its own, and a turn-based session takes none.
+     * Returns how a tick-stamped session's timeline on this machine takes the ticks between two snapshots
+     * ({@link RollbackSession#setSnapshotIntervalSetting}); each machine chooses its own, and a turn-based session takes none.
      *
-     * @return the snapshot interval, at least {@code 1}, by default {@link Timeline#DEFAULT_SNAPSHOT_INTERVAL}
+     * @return the setting, by default {@link SnapshotIntervalSetting#adaptive()} for an interval the session chooses from the measured costs
      */
-    default int getSnapshotInterval() {
-        return Timeline.DEFAULT_SNAPSHOT_INTERVAL;
+    default @NotNull SnapshotIntervalSetting getSnapshotIntervalSetting() {
+        return SnapshotIntervalSetting.adaptive();
     }
 
     /**
      * @return the receiver of detected desyncs, or {@code null} (the default) to only count them
      */
     default @Nullable DesyncListener getDesyncListener() {
+        return null;
+    }
+
+    /**
+     * @return the history of the session's local state hashes for a desync report, or {@code null} (the default) to keep none
+     */
+    default @Nullable StateHashHistory getStateHashHistory() {
         return null;
     }
 
@@ -211,6 +228,34 @@ public interface NetworkGameFactory<A> {
      */
     default @NotNull WaitPolicy getWaitPolicy() {
         return WaitPolicy.NEVER_HOLDS;
+    }
+
+    /**
+     * @return the tick durations of owed time beyond one tick that the default pacer ({@link #createPacer}) keeps while ticks wait for turns, at least {@code 0}
+     * @implSpec {@value #DEFAULT_LAG_TICKS}.
+     */
+    default int getLagTicks() {
+        return DEFAULT_LAG_TICKS;
+    }
+
+    /**
+     * Creates the pacer of this machine's game's new ticks ({@link NetworkGame#runDueTicks}), which the network game creates with the game's
+     * session. The game supplies the tick rate through its clock, which its commands and phases may change during the game; a tick that cannot
+     * run for a missing turn keeps its time within the pacer's {@link OwedTimePolicy}.
+     *
+     * @param game this machine's game ({@link #createGame})
+     * @return the created pacer
+     * @throws IllegalArgumentException if the lag ticks ({@link #getLagTicks}) are negative
+     * @implSpec A pacer that follows the game's clock ({@link SimulationPacer#setGameClock}) and keeps the owed time up to the lag ticks
+     *         ({@link #getLagTicks}) beyond one tick ({@link OwedTimePolicy#withinLagTicks}), with the pacer's other defaults.
+     */
+    default @NotNull SimulationPacer createPacer(@NotNull Game game) {
+        SimulationPacer pacer = new SimulationPacer(game.getClock().getTickRate());
+
+        pacer.setOwedTimePolicy(OwedTimePolicy.withinLagTicks(this.getLagTicks()));
+        pacer.setGameClock(game.getClock());
+
+        return pacer;
     }
 
     /**

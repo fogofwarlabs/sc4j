@@ -122,6 +122,20 @@ public final class ValueColumn<V> extends Column {
     }
 
     /**
+     * Tests whether this column can be written concurrently with other parts of its game ({@link StateSnapshotWriter}): its
+     * {@link #writeSnapshot} reads only the column's own values. A pool or a table whose columns all answer {@code true} can be written
+     * concurrently ({@link org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor#canCaptureConcurrently()}).
+     * <p>
+     * The codec of the values answers ({@link ValueCodec#canCaptureConcurrently()}).
+     *
+     * @return {@code true} if the column can be written concurrently with other parts, {@code false} otherwise
+     */
+    @Override
+    public boolean canCaptureConcurrently() {
+        return this.codec.canCaptureConcurrently();
+    }
+
+    /**
      * Writes every value of the column, in index order: the value count, then each value through the codec.
      *
      * @param writer the writer of the snapshot

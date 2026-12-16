@@ -33,7 +33,7 @@ final class ReleaseClientTest {
         try (ReleaseServerScenario server = ReleaseServerScenario.start()) {
             server.addCheckedRelease(REPOSITORY, TAG, Map.of(JAR, JAR_CONTENTS));
 
-            Release release = new ReleaseClient(server.getApi()).findLatestRelease(requireRepository(REPOSITORY));
+            Release release = server.createClient().findLatestRelease(requireRepository(REPOSITORY));
             ReleaseAsset jar = release.findAsset(JAR);
 
             Assertions.assertEquals(TAG, release.getTag());
@@ -55,7 +55,7 @@ final class ReleaseClientTest {
             Release release;
 
             server.addCheckedRelease(REPOSITORY, TAG, publishedAt, notes, Map.of(JAR, JAR_CONTENTS));
-            release = new ReleaseClient(server.getApi()).findLatestRelease(requireRepository(REPOSITORY));
+            release = server.createClient().findLatestRelease(requireRepository(REPOSITORY));
 
             Assertions.assertEquals(publishedAt, release.getPublishedAt());
             Assertions.assertEquals(notes, release.getNotes());
@@ -65,7 +65,7 @@ final class ReleaseClientTest {
     @Test
     void find_latest_release_should_tell_a_repository_without_release() throws IOException {
         try (ReleaseServerScenario server = ReleaseServerScenario.start()) {
-            ReleaseClient client = new ReleaseClient(server.getApi());
+            ReleaseClient client = server.createClient();
             ReleaseException exception = Assertions.assertThrows(ReleaseException.class,
                                                                  () -> client.findLatestRelease(requireRepository("owner/none")));
 
@@ -76,7 +76,7 @@ final class ReleaseClientTest {
     @Test
     void find_latest_release_should_refuse_an_answer_that_is_no_release() throws IOException {
         try (ReleaseServerScenario server = ReleaseServerScenario.start()) {
-            ReleaseClient client = new ReleaseClient(server.getApi());
+            ReleaseClient client = server.createClient();
 
             server.setLatestRelease("owner/text", "not json".getBytes(StandardCharsets.UTF_8));
             server.setLatestRelease("owner/message", "{\"message\": \"Moved\"}".getBytes(StandardCharsets.UTF_8));
@@ -93,7 +93,7 @@ final class ReleaseClientTest {
     @Test
     void repeated_looks_should_ask_on_condition_and_read_a_changed_answer_again() throws IOException {
         try (ReleaseServerScenario server = ReleaseServerScenario.start()) {
-            ReleaseClient client = new ReleaseClient(server.getApi());
+            ReleaseClient client = server.createClient();
 
             server.addCheckedRelease(REPOSITORY, "v1.0.0", Map.of(JAR, JAR_CONTENTS));
 
@@ -120,7 +120,7 @@ final class ReleaseClientTest {
             server.addCheckedRelease(REPOSITORY, "v1.1.0", Map.of(JAR, JAR_CONTENTS));
             server.addCheckedRelease(REPOSITORY, TAG, Map.of(JAR, JAR_CONTENTS));
 
-            List<Release> releases = new ReleaseClient(server.getApi()).findReleases(requireRepository(REPOSITORY));
+            List<Release> releases = server.createClient().findReleases(requireRepository(REPOSITORY));
 
             Assertions.assertEquals(List.of(TAG, "v1.1.0", "v1.0.0"), releases.stream().map(Release::getTag).toList());
             Assertions.assertEquals(List.of(JAR, JAR + ReleaseServerScenario.CHECKSUM_EXTENSION), getNames(releases.getLast()));
@@ -137,7 +137,7 @@ final class ReleaseClientTest {
                                            """.getBytes(StandardCharsets.UTF_8));
             server.setReleases("owner/message", "{\"message\": \"Moved\"}".getBytes(StandardCharsets.UTF_8));
 
-            ReleaseClient client = new ReleaseClient(server.getApi());
+            ReleaseClient client = server.createClient();
             ReleaseException missing = Assertions.assertThrows(ReleaseException.class, () -> client.findReleases(requireRepository("owner/none")));
             ReleaseException invalid = Assertions.assertThrows(ReleaseException.class, () -> client.findReleases(requireRepository("owner/message")));
 
@@ -150,7 +150,7 @@ final class ReleaseClientTest {
     @Test
     void read_should_refuse_a_file_larger_than_the_limit() throws IOException {
         try (ReleaseServerScenario server = ReleaseServerScenario.start()) {
-            ReleaseClient client = new ReleaseClient(server.getApi());
+            ReleaseClient client = server.createClient();
             ReleaseException exception = Assertions.assertThrows(ReleaseException.class,
                                                                  () -> client.read(server.addFile("large.txt", JAR_CONTENTS), SMALL_LIMIT));
 
@@ -164,7 +164,7 @@ final class ReleaseClientTest {
         try (ReleaseServerScenario server = ReleaseServerScenario.start()) {
             server.addCheckedRelease(REPOSITORY, TAG, Map.of(JAR, JAR_CONTENTS));
 
-            ReleaseClient client = new ReleaseClient(server.getApi());
+            ReleaseClient client = server.createClient();
             Release release = client.findLatestRelease(requireRepository(REPOSITORY));
             Path target = directory.resolve("downloads").resolve(JAR);
             List<Double> shares = new ArrayList<>();
@@ -188,7 +188,7 @@ final class ReleaseClientTest {
             assets.put(JAR + ReleaseServerScenario.CHECKSUM_EXTENSION, ReleaseServerScenario.createChecksum(otherContents, JAR));
             server.addRelease(REPOSITORY, TAG, assets);
 
-            ReleaseClient client = new ReleaseClient(server.getApi());
+            ReleaseClient client = server.createClient();
             Release release = client.findLatestRelease(requireRepository(REPOSITORY));
             Path target = directory.resolve(JAR);
             ReleaseException exception = Assertions.assertThrows(ReleaseException.class, () -> {
@@ -207,7 +207,7 @@ final class ReleaseClientTest {
         try (ReleaseServerScenario server = ReleaseServerScenario.start()) {
             server.addCheckedRelease(REPOSITORY, TAG, Map.of(JAR, JAR_CONTENTS));
 
-            ReleaseClient client = new ReleaseClient(server.getApi());
+            ReleaseClient client = server.createClient();
             Release release = client.findLatestRelease(requireRepository(REPOSITORY));
             ReleaseException exception = Assertions.assertThrows(ReleaseException.class, () -> {
                 client.download(requireAsset(release, JAR), requireAsset(release, JAR + ReleaseServerScenario.CHECKSUM_EXTENSION),

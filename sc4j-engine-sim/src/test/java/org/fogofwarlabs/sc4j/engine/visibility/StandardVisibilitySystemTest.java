@@ -232,7 +232,7 @@ final class StandardVisibilitySystemTest {
 
         builder.getContent().register(SCOUT, new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.SIGHT_RANGE, SCOUT_SIGHT_RANGE).build());
 
-        GameSetup.Builder setup = new GameSetup.Builder(new MapReference(map.getName(), new byte[0]));
+        GameSetup.Builder setup = new GameSetup.Builder(new MapReference(map.getName(), 0L, new byte[0]));
 
         for (int slot = 0; slot < playerCount; slot++) {
             setup.addPlayer(new PlayerSlot(slot, ControllerKind.HUMAN, slot, slot, null));

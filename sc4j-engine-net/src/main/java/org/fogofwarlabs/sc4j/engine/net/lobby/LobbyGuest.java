@@ -221,6 +221,29 @@ public final class LobbyGuest<A> implements GameLobby<A> {
         return this.mapExchange;
     }
 
+    /**
+     * Returns the round trip time to a member's machine: the one the network last measured ({@link PeerReachability#getRoundTripMillis}), or
+     * between the host and a guest on a network that measures none, the one their lobby connection measured.
+     * <p>
+     * Returns the round trip time to the host at the address of the lobby connection, and to another guest at the address the host named.
+     *
+     * @param peer the member's participant
+     * @return the round trip time in milliseconds, or {@link PeerReachability#UNKNOWN_ROUND_TRIP} for this guest's member, a member the host did not name and before a measurement
+     */
+    @Override
+    public long getRoundTripMillis(@NotNull LockstepPeer peer) {
+        LobbyConnection<A> current = this.connection;
+        PeerReachability<A> reachability = this.network.getReachability();
+
+        if (peer.getNumber() == LobbyHost.HOST_PEER_NUMBER) {
+            return current == null ? PeerReachability.UNKNOWN_ROUND_TRIP : current.getRoundTripMillis(reachability);
+        }
+
+        A address = this.meshAddresses.get(peer);
+
+        return address == null ? PeerReachability.UNKNOWN_ROUND_TRIP : reachability.getRoundTripMillis(address);
+    }
+
 
     /**
      * Sends a change of the room to the host, whose rules decide.
@@ -552,8 +575,9 @@ public final class LobbyGuest<A> implements GameLobby<A> {
 
     /**
      * Closes the lobby: the connection to the host (the host is told), the map exchange and the lobby port. Before the start the host and the
-     * other members are disconnected and the guest leaves the room. A port that cannot be closed is logged and ignored; calling it again does
-     * nothing.
+     * other members are disconnected and the guest leaves the room; after the start the network game disconnects them
+     * ({@link org.fogofwarlabs.sc4j.engine.net.game.NetworkGame#close()}). A port that cannot be closed is logged and ignored; calling it again
+     * does nothing.
      */
     @Override
     public void close() {

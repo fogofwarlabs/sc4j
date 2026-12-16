@@ -172,9 +172,10 @@ final class CancelProductionCommandTypeTest {
                                                                                  .add(UnitProperties.TAGS, UnitTag.STRUCTURE)
                                                                                  .build());
 
-        GameSetup setup = new GameSetup.Builder(new MapReference("empty", new byte[0])).addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
-                                                                                       .addPlayer(new PlayerSlot(1, ControllerKind.HUMAN, 1, 1, null))
-                                                                                       .build();
+        GameSetup setup = new GameSetup.Builder(new MapReference("empty", 0L, new byte[0]))
+                .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
+                .addPlayer(new PlayerSlot(1, ControllerKind.HUMAN, 1, 1, null))
+                .build();
         Game game = Game.create(builder.build(), setup);
 
         game.getSystem(EconomySystem.KEY).setAmount(game.getPlayer(0), this.gold, GOLD);

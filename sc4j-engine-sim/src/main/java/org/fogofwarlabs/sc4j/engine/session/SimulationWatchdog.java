@@ -2,16 +2,22 @@ package org.fogofwarlabs.sc4j.engine.session;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.log.Logger;
+import org.fogofwarlabs.sc4j.base.work.ServiceThread;
+import org.fogofwarlabs.sc4j.base.work.ThreadSpec;
+import org.fogofwarlabs.sc4j.base.work.WorkScope;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.time.Duration;
+
 /**
- * Watches the simulation ticks for a tick that does not return. When one tick has run longer than the stall time, a daemon thread logs the
- * simulation thread's stack once at {@code WARN} as {@code SIM STALL} and runs the stall listener ({@link #setStallListener}), for example
- * {@link org.fogofwarlabs.sc4j.engine.replay.ReplayAutosave#saveStalled}.
+ * Watches the simulation ticks for a tick that does not return. When one tick has run longer than the stall time, a dedicated loop of the
+ * watchdog's work scope logs the simulation thread's stack once at {@code WARN} as {@code SIM STALL} and runs the stall listener
+ * ({@link #setStallListener}), for example {@link org.fogofwarlabs.sc4j.engine.replay.ReplayAutosave#saveStalled}. The loop has a thread of its
+ * own, so it keeps running while the simulation thread or any pool is stuck.
  * <p>
- * The simulation thread marks each tick with {@link #begin} and {@link #end}; the watchdog never touches the game. Its thread starts with the
- * first tick and ends with {@link #close}.
+ * The simulation thread marks each tick with {@link #begin} and {@link #end}; the watchdog never touches the game. Its loop starts with the
+ * first tick and stops with {@link #close} or the close of its scope.
  */
 public final class SimulationWatchdog implements AutoCloseable {
     /**
@@ -45,6 +51,7 @@ public final class SimulationWatchdog implements AutoCloseable {
     }
 
 
+    private final @NotNull WorkScope work;
     private final long stallNanoseconds;
     private final long checkMilliseconds;
 
@@ -59,30 +66,34 @@ public final class SimulationWatchdog implements AutoCloseable {
 
     private long reportedTickStartNanoseconds;
     /**
-     * Whether the watchdog thread is started or the watchdog is closed.
+     * Whether the watchdog loop is started or the watchdog is closed.
      */
     private volatile boolean started;
-    private @Nullable Thread watchdog;
+    private @Nullable ServiceThread watchdog;
 
     /**
      * Creates a {@link SimulationWatchdog} instance with the default stall time and check period.
+     *
+     * @param work the scope of the watchdog's loop
      */
-    public SimulationWatchdog() {
-        this(DEFAULT_STALL_MILLISECONDS, DEFAULT_CHECK_MILLISECONDS);
+    public SimulationWatchdog(@NotNull WorkScope work) {
+        this(work, DEFAULT_STALL_MILLISECONDS, DEFAULT_CHECK_MILLISECONDS);
     }
 
     /**
      * Creates a {@link SimulationWatchdog} instance.
      *
+     * @param work              the scope of the watchdog's loop
      * @param stallMilliseconds the time a tick may run before it counts as stalled
      * @param checkMilliseconds the period of the watchdog's check
      * @throws IllegalArgumentException if a time is not positive
      */
-    public SimulationWatchdog(long stallMilliseconds, long checkMilliseconds) {
+    public SimulationWatchdog(@NotNull WorkScope work, long stallMilliseconds, long checkMilliseconds) {
         if (stallMilliseconds <= 0 || checkMilliseconds <= 0) {
             throw Exceptions.newIllegalArgumentException("Invalid watchdog times: stall {0} ms, check {1} ms", stallMilliseconds, checkMilliseconds);
         }
 
+        this.work              = work;
         this.stallNanoseconds  = stallMilliseconds * NANOSECONDS_PER_MILLISECOND;
         this.checkMilliseconds = checkMilliseconds;
 
@@ -107,7 +118,7 @@ public final class SimulationWatchdog implements AutoCloseable {
     }
 
     /**
-     * Marks the start of a simulation tick on the calling thread, starting the watchdog thread on first use.
+     * Marks the start of a simulation tick on the calling thread, starting the watchdog loop on first use.
      *
      * @param currentTick the tick about to run
      */
@@ -136,60 +147,51 @@ public final class SimulationWatchdog implements AutoCloseable {
             return;
         }
 
-        this.started = true;
-
-        Thread thread = new Thread(this::run, THREAD_NAME);
-
-        thread.setDaemon(true);
-        thread.start();
-
-        this.watchdog = thread;
+        this.started  = true;
+        this.watchdog = this.work.startLoop(ThreadSpec.named(THREAD_NAME), Duration.ofMillis(this.checkMilliseconds), this::check);
     }
 
-    private void run() {
-        while (true) {
+    private void check() {
+        long observedTickStartNanoseconds = this.tickStartNanoseconds;
+        Thread thread = this.simulationThread;
+
+        if (observedTickStartNanoseconds == 0 || thread == null ||
+            observedTickStartNanoseconds == this.reportedTickStartNanoseconds ||
+            System.nanoTime() - observedTickStartNanoseconds < this.stallNanoseconds) {
+            return;
+        }
+
+        this.reportedTickStartNanoseconds = observedTickStartNanoseconds;
+
+        report(thread, this.tick, (System.nanoTime() - observedTickStartNanoseconds) / NANOSECONDS_PER_MILLISECOND);
+
+        Runnable listener = this.stallListener;
+
+        if (listener != null) {
             try {
-                Thread.sleep(this.checkMilliseconds);
-            } catch (InterruptedException exception) {
-                return;
-            }
-
-            long observedTickStartNanoseconds = this.tickStartNanoseconds;
-            Thread thread = this.simulationThread;
-
-            if (observedTickStartNanoseconds == 0 || thread == null ||
-                observedTickStartNanoseconds == this.reportedTickStartNanoseconds ||
-                System.nanoTime() - observedTickStartNanoseconds < this.stallNanoseconds) {
-                continue;
-            }
-
-            this.reportedTickStartNanoseconds = observedTickStartNanoseconds;
-
-            report(thread, this.tick, (System.nanoTime() - observedTickStartNanoseconds) / NANOSECONDS_PER_MILLISECOND);
-
-            Runnable listener = this.stallListener;
-
-            if (listener != null) {
-                try {
-                    listener.run();
-                } catch (RuntimeException exception) {
-                    LOGGER.warning("SIM STALL listener failed: " + exception);
-                }
+                listener.run();
+            } catch (RuntimeException exception) {
+                LOGGER.warning("SIM STALL listener failed: {0}", exception);
             }
         }
     }
 
     /**
-     * Stops the watchdog thread; later ticks are not watched.
+     * Stops the watchdog loop; later ticks are not watched.
      */
     @Override
-    public synchronized void close() {
-        this.started = true;
+    public void close() {
+        ServiceThread stopped;
 
-        if (this.watchdog != null) {
-            this.watchdog.interrupt();
+        synchronized (this) {
+            stopped = this.watchdog;
+
+            this.started  = true;
+            this.watchdog = null;
         }
 
-        this.watchdog = null;
+        if (stopped != null) {
+            stopped.stop();
+        }
     }
 }

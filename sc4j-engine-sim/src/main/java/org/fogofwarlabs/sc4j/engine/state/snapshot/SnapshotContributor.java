@@ -38,6 +38,21 @@ public interface SnapshotContributor {
     }
 
     /**
+     * Tests whether a part of a composite can be written concurrently: a snapshot contributor answers {@link #canCaptureConcurrently()}, and
+     * any other part can, as it writes nothing.
+     *
+     * @param part the part, such as a running trigger, a computer controller or a plugin
+     * @return {@code true} if the part can be written concurrently with other parts, {@code false} otherwise
+     */
+    static boolean isConcurrentCaptureReady(@NotNull Object part) {
+        if (part instanceof SnapshotContributor contributor) {
+            return contributor.canCaptureConcurrently();
+        }
+
+        return true;
+    }
+
+    /**
      * Tests whether this part can write and read its state in its game. If any part returns {@code false}, the game takes no snapshot
      * ({@link org.fogofwarlabs.sc4j.engine.game.Game#canSnapshot()}). A part made of other contributors answers for them too. The answer does not
      * change once the game's systems are attached.
@@ -47,6 +62,21 @@ public interface SnapshotContributor {
      */
     default boolean canSnapshot() {
         return true;
+    }
+
+    /**
+     * Tests whether this part can write its state concurrently with the other parts of its game that answer {@code true}
+     * ({@link StateSnapshotBuffer#capture}). Such a part's {@link #writeSnapshot} only reads, or changes only state that no other part's
+     * {@link #writeSnapshot}, {@link StateHashContributor#contributeStateHash} or getter reads, and writes the same values on any thread. It
+     * never runs while the game runs a tick or while the same part writes its state for another capture. A part made of other contributors
+     * answers for them too ({@link #isConcurrentCaptureReady}). A part that answers {@code false} is written alone, after every part before it
+     * and before every part after it, as a single writer writes it.
+     *
+     * @return {@code true} if this part can write its state concurrently with other parts, {@code false} otherwise
+     * @implSpec {@code false}.
+     */
+    default boolean canCaptureConcurrently() {
+        return false;
     }
 
     /**

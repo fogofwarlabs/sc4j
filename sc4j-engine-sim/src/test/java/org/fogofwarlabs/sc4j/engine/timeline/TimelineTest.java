@@ -2,10 +2,12 @@ package org.fogofwarlabs.sc4j.engine.timeline;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
+import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameDefinition;
 import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
 import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
+import org.fogofwarlabs.sc4j.engine.game.tick.GameClock;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepGameScenario;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.engine.simulation.TickEffects;
@@ -22,8 +24,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Tests that a {@link Timeline} on a headless skirmish game captures, rewinds, re-simulates, confirms, thins and measures its snapshots and reaches
- * the state hashes of a straight run.
+ * Tests that a {@link Timeline} on a headless skirmish game captures, rewinds, re-simulates, confirms, thins and measures its snapshots,
+ * measures capture samples of confirmed ticks spaced by their time, warms up its restores, and reaches the state hashes of a straight run.
  */
 final class TimelineTest {
     private static final int TICK_COUNT = 300;
@@ -58,7 +60,15 @@ final class TimelineTest {
     private static final int REWIND_PERIOD = 15;
     private static final int WARM_TICKS = 50;
 
+    private static final int CAPTURE_SAMPLE_TICKS = 8;
+    private static final int CAPTURE_SAMPLE_PERCENT = 1;
+    private static final int WHOLE_CAPTURE_SAMPLE_PERCENT = 100;
+    private static final long SLOW_CAPTURE_NANOS = 10_000_000L;
+
+    private static final int WARM_UP_RESTORES = 3;
+
     private static final @NotNull SystemKey<StepSystem> STEP_KEY = SystemKey.of("step", StepSystem.class);
+    private static final @NotNull SystemKey<SlowCaptureSystem> SLOW_CAPTURE_KEY = SystemKey.of("slow-capture", SlowCaptureSystem.class);
 
     /**
      * Orders the scout at some ticks.
@@ -138,6 +148,42 @@ final class TimelineTest {
         @Override
         public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
             this.step = reader.readInt();
+            this.revision++;
+        }
+    }
+
+    /**
+     * Takes at least {@link #SLOW_CAPTURE_NANOS} to write its snapshot, with a revision that increases at every write and every read.
+     */
+    private static final class SlowCaptureSystem implements GameSystem, SnapshotContributor {
+        private long revision;
+
+        private SlowCaptureSystem() {
+            this.revision = 0L;
+        }
+
+        @Override
+        public void attach(@NotNull Game game) {
+        }
+
+        @Override
+        public long getSnapshotRevision() {
+            return this.revision;
+        }
+
+        @Override
+        public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+            long end = System.nanoTime() + SLOW_CAPTURE_NANOS;
+
+            while (System.nanoTime() < end) {
+                Thread.onSpinWait();
+            }
+
+            this.revision++;
+        }
+
+        @Override
+        public void readSnapshot(@NotNull StateSnapshotReader reader) {
             this.revision++;
         }
     }
@@ -227,7 +273,7 @@ final class TimelineTest {
         Assertions.assertTrue(timeline.resimulate(TICK_COUNT));
         Assertions.assertEquals(reference.get(TICK_COUNT), game.computeStateHash());
         Assertions.assertEquals(TICK_COUNT, timeline.getSnapshotCount());
-        Assertions.assertTrue(timeline.getRestoreCount() > 0);
+        Assertions.assertTrue(timeline.getCosts().getRestoreCount() > 0);
     }
 
     @Test
@@ -265,8 +311,10 @@ final class TimelineTest {
 
         Assertions.assertFalse(timeline.isDirty());
         Assertions.assertEquals((TICK_COUNT - SECOND_ORDER_TICK + BUDGET - 1) / BUDGET, calls);
-        Assertions.assertEquals(TICK_COUNT - SECOND_ORDER_TICK, timeline.getResimulatedTicks());
-        Assertions.assertEquals(1, timeline.getRestoreCount());
+        Assertions.assertEquals(TICK_COUNT - SECOND_ORDER_TICK, timeline.getCosts().getResimulatedTicks());
+        Assertions.assertEquals(1, timeline.getCosts().getRestoreCount());
+        Assertions.assertEquals(TICK_COUNT + TICK_COUNT - SECOND_ORDER_TICK - 1, timeline.getSnapshotCaptureCount(), "the restored snapshot stays");
+        Assertions.assertEquals(TICK_COUNT, timeline.getCosts().getNewTickCaptureCount(), "the ticks run again count no new tick capture");
         Assertions.assertEquals(reference.get(TICK_COUNT), game.computeStateHash());
     }
 
@@ -292,7 +340,7 @@ final class TimelineTest {
         timeline.rewind(INTERVAL_REWIND_TICK);
 
         Assertions.assertEquals(reference.get(INTERVAL_REWIND_TICK), game.computeStateHash());
-        Assertions.assertEquals(INTERVAL_REWIND_TICK % SNAPSHOT_INTERVAL, timeline.getResimulatedTicks());
+        Assertions.assertEquals(INTERVAL_REWIND_TICK % SNAPSHOT_INTERVAL, timeline.getCosts().getResimulatedTicks());
 
         int restoredTick = REPLACED_ORDER_TICK - REPLACED_ORDER_TICK % SNAPSHOT_INTERVAL;
 
@@ -300,7 +348,7 @@ final class TimelineTest {
 
         Assertions.assertTrue(timeline.resimulate(TICK_COUNT));
         Assertions.assertEquals(replacedReference.get(TICK_COUNT), game.computeStateHash());
-        Assertions.assertEquals(INTERVAL_REWIND_TICK % SNAPSHOT_INTERVAL + TICK_COUNT - restoredTick, timeline.getResimulatedTicks());
+        Assertions.assertEquals(INTERVAL_REWIND_TICK % SNAPSHOT_INTERVAL + TICK_COUNT - restoredTick, timeline.getCosts().getResimulatedTicks());
 
         timeline.confirm(INTERVAL_CONFIRMED_TICKS);
 
@@ -338,12 +386,12 @@ final class TimelineTest {
         timeline.rewind(INTERVAL_REWIND_TICK);
 
         Assertions.assertEquals(reference.get(INTERVAL_REWIND_TICK), game.computeStateHash());
-        Assertions.assertEquals(INTERVAL_REWIND_TICK % SNAPSHOT_INTERVAL, timeline.getResimulatedTicks());
+        Assertions.assertEquals(INTERVAL_REWIND_TICK % SNAPSHOT_INTERVAL, timeline.getCosts().getResimulatedTicks());
 
         timeline.rewind(FIRST_ORDER_TICK);
 
         Assertions.assertEquals(reference.get(FIRST_ORDER_TICK), game.computeStateHash());
-        Assertions.assertEquals(INTERVAL_REWIND_TICK % SNAPSHOT_INTERVAL, timeline.getResimulatedTicks(), "the earlier snapshots stay");
+        Assertions.assertEquals(INTERVAL_REWIND_TICK % SNAPSHOT_INTERVAL, timeline.getCosts().getResimulatedTicks(), "the earlier snapshots stay");
     }
 
     @Test
@@ -399,7 +447,7 @@ final class TimelineTest {
 
         Assertions.assertTrue(timeline.resimulate(TICK_COUNT));
         Assertions.assertEquals(reference.get(TICK_COUNT), game.computeStateHash(), "a checked re-simulation");
-        Assertions.assertEquals(3, timeline.getRestoreCount(), "two rewinds and one re-simulation restored a snapshot");
+        Assertions.assertEquals(3, timeline.getCosts().getRestoreCount(), "two rewinds and one re-simulation restored a snapshot");
     }
 
     @Test
@@ -518,7 +566,8 @@ final class TimelineTest {
         timeline.rewind(THINNED_REWIND_TICK);
 
         Assertions.assertEquals(reference.get(THINNED_REWIND_TICK), game.computeStateHash());
-        Assertions.assertEquals(THINNED_REWIND_TICK - restoredTick, timeline.getResimulatedTicks(), "the rewind runs from the kept snapshot");
+        Assertions.assertEquals(THINNED_REWIND_TICK - restoredTick, timeline.getCosts().getResimulatedTicks(),
+                                "the rewind runs from the kept snapshot");
         Assertions.assertTrue(timeline.resimulate(TICK_COUNT));
         Assertions.assertEquals(reference.get(TICK_COUNT), game.computeStateHash());
         Assertions.assertTrue(costs.getSnapshotBytes() <= timeline.getSnapshotByteLimit());
@@ -595,6 +644,9 @@ final class TimelineTest {
 
         Assertions.assertEquals(TICK_COUNT / SNAPSHOT_INTERVAL, costs.getCaptureCount());
         Assertions.assertSame(game.getClock(), parts.get(0).getPart(), "the parts come in the order the game writes them");
+        Assertions.assertEquals(GameClock.class.getSimpleName(), parts.get(0).getName());
+        Assertions.assertEquals(STEP_KEY.getName(), stepCost.getName(), "a system is named by its key");
+        Assertions.assertTrue(parts.stream().anyMatch(cost -> cost.getName().equals(Unit.KIND.getName() + " pool")), "a pool is named by its kind");
 
         for (SnapshotPartCost cost : parts) {
             Assertions.assertEquals(costs.getCaptureCount(), cost.getWriteCount() + cost.getCopyCount(), "every capture measures " + cost);
@@ -661,7 +713,7 @@ final class TimelineTest {
         }
 
         Assertions.assertEquals(reference.get(TICK_COUNT), game.computeStateHash());
-        Assertions.assertEquals(TICK_COUNT / REWIND_PERIOD, timeline.getRestoreCount());
+        Assertions.assertEquals(TICK_COUNT / REWIND_PERIOD, timeline.getCosts().getRestoreCount());
         Assertions.assertTrue(createdBuffers <= bufferLimit, "the timeline created no more buffers than it holds at most: " + createdBuffers);
         Assertions.assertEquals(createdBuffers, costs.getCreatedBufferCount(), "the captures after the warm-up take released buffers");
         Assertions.assertEquals(bufferBytes, costs.getBufferBytes(), "the buffers keep their arrays");
@@ -672,6 +724,119 @@ final class TimelineTest {
 
         Assertions.assertEquals(0, timeline.getSnapshotCount());
         Assertions.assertEquals(1 + Timeline.SPARE_BUFFERS, costs.getBufferCount(), "the confirmed ticks drop the buffers beyond the depth");
+    }
+
+    @Test
+    void a_capture_sample_interval_measures_captures_of_confirmed_ticks_without_keeping_them() throws IOException {
+        ScoutOrders orders = new ScoutOrders(FIRST_ORDER_TICK, SECOND_ORDER_TICK, THIRD_ORDER_TICK);
+        List<Long> reference = this.runStraight(orders);
+        Game game = this.createGame();
+        Timeline timeline = new Timeline(game);
+        TimelineCosts costs = timeline.getCosts();
+
+        Assertions.assertEquals(Timeline.NO_CAPTURE_SAMPLES, timeline.getCaptureSampleTicks());
+        Assertions.assertThrows(IllegalArgumentException.class, () -> timeline.setCaptureSampleTicks(-1));
+
+        timeline.setCaptureSampleTicks(CAPTURE_SAMPLE_TICKS);
+
+        for (int tick = 0; tick < TICK_COUNT; tick++) {
+            timeline.confirm(tick + 1);
+            timeline.advance(orders);
+        }
+
+        Assertions.assertEquals(reference.get(TICK_COUNT), game.computeStateHash());
+        Assertions.assertEquals((TICK_COUNT - 1) / CAPTURE_SAMPLE_TICKS, costs.getCaptureCount(), "a capture after every interval of ticks");
+        Assertions.assertEquals(TICK_COUNT, costs.getSimulationCount());
+        Assertions.assertEquals(0, timeline.getSnapshotCount(), "the samples keep no snapshot");
+        Assertions.assertEquals(0L, costs.getNewTickCaptureCount(), "the samples count no new tick capture");
+        Assertions.assertEquals(1L, costs.getCreatedBufferCount(), "the samples reuse one spare buffer");
+    }
+
+    @Test
+    void warm_up_restores_should_restore_the_present_state_without_measuring_it() throws IOException {
+        ScoutOrders orders = new ScoutOrders(FIRST_ORDER_TICK, SECOND_ORDER_TICK, THIRD_ORDER_TICK);
+        List<Long> reference = this.runStraight(orders);
+        Game game = this.createGame();
+        Timeline timeline = new Timeline(game, SNAPSHOT_INTERVAL);
+        TimelineCosts costs = timeline.getCosts();
+
+        Assertions.assertThrows(IllegalArgumentException.class, () -> timeline.warmUpRestores(-1));
+
+        timeline.warmUpRestores(WARM_UP_RESTORES);
+
+        Assertions.assertEquals(reference.get(0), game.computeStateHash());
+
+        for (int tick = 0; tick < SECOND_ORDER_TICK; tick++) {
+            timeline.advance(orders);
+        }
+
+        long captureCount = costs.getCaptureCount();
+        List<Integer> snapshotTicks = findSnapshotTicks(timeline);
+
+        timeline.warmUpRestores(WARM_UP_RESTORES);
+
+        Assertions.assertEquals(reference.get(SECOND_ORDER_TICK), game.computeStateHash(), "the restores keep the present state");
+        Assertions.assertEquals(captureCount + 1, costs.getCaptureCount(), "the capture is measured as a capture sample");
+        Assertions.assertEquals(0L, costs.getRestoreCount());
+        Assertions.assertEquals(snapshotTicks, findSnapshotTicks(timeline));
+
+        for (int tick = SECOND_ORDER_TICK; tick < TICK_COUNT; tick++) {
+            timeline.advance(orders);
+        }
+
+        Assertions.assertEquals(reference.get(TICK_COUNT), game.computeStateHash(), "the game runs on as a straight run");
+
+        timeline.rewind(FIRST_ORDER_TICK);
+
+        Assertions.assertEquals(reference.get(FIRST_ORDER_TICK), game.computeStateHash());
+    }
+
+    @Test
+    void a_capture_sample_share_spaces_slow_capture_samples_by_their_time() throws IOException {
+        GameDefinition definition = this.lockstep.createDefinition().useSystem(SLOW_CAPTURE_KEY, context -> new SlowCaptureSystem()).build();
+        Game game = Game.create(definition, this.lockstep.createSetup(LockstepGameScenario.SEED));
+        ScoutOrders orders = new ScoutOrders(FIRST_ORDER_TICK, SECOND_ORDER_TICK, THIRD_ORDER_TICK);
+        Timeline timeline = new Timeline(game);
+        TimelineCosts costs = timeline.getCosts();
+        long shareNanos = game.getClock().getTickRate().toNanoseconds(1L) * CAPTURE_SAMPLE_PERCENT / WHOLE_CAPTURE_SAMPLE_PERCENT;
+        long sampleTicks = (SLOW_CAPTURE_NANOS + shareNanos - 1L) / shareNanos;
+
+        Assertions.assertEquals(Timeline.NO_CAPTURE_SAMPLE_PERCENT, timeline.getCaptureSamplePercent());
+        Assertions.assertThrows(IllegalArgumentException.class, () -> timeline.setCaptureSamplePercent(-1));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> timeline.setCaptureSamplePercent(WHOLE_CAPTURE_SAMPLE_PERCENT + 1));
+        Assertions.assertTrue(sampleTicks > CAPTURE_SAMPLE_TICKS, "the slow captures need more ticks than the sample interval");
+
+        timeline.setCaptureSampleTicks(CAPTURE_SAMPLE_TICKS);
+        timeline.setCaptureSamplePercent(CAPTURE_SAMPLE_PERCENT);
+
+        for (int tick = 0; tick < TICK_COUNT; tick++) {
+            timeline.confirm(tick + 1);
+            timeline.advance(orders);
+        }
+
+        Assertions.assertTrue(costs.getCaptureNanos() >= SLOW_CAPTURE_NANOS);
+        Assertions.assertTrue(costs.getCaptureCount() >= 1L, "the first sample follows the sample interval");
+        Assertions.assertTrue(costs.getCaptureCount() <= 1L + (TICK_COUNT - 1 - CAPTURE_SAMPLE_TICKS) / sampleTicks,
+                              "the samples after the first one wait for the ticks of their share: " + costs.getCaptureCount());
+        Assertions.assertEquals(0, timeline.getSnapshotCount(), "the samples keep no snapshot");
+    }
+
+    @Test
+    void a_capture_sample_share_keeps_the_sample_interval_for_fast_captures() throws IOException {
+        Game game = this.createGame();
+        ScoutOrders orders = new ScoutOrders(FIRST_ORDER_TICK, SECOND_ORDER_TICK, THIRD_ORDER_TICK);
+        Timeline timeline = new Timeline(game);
+        TimelineCosts costs = timeline.getCosts();
+
+        timeline.setCaptureSampleTicks(CAPTURE_SAMPLE_TICKS);
+        timeline.setCaptureSamplePercent(WHOLE_CAPTURE_SAMPLE_PERCENT);
+
+        for (int tick = 0; tick < TICK_COUNT; tick++) {
+            timeline.confirm(tick + 1);
+            timeline.advance(orders);
+        }
+
+        Assertions.assertEquals((TICK_COUNT - 1) / CAPTURE_SAMPLE_TICKS, costs.getCaptureCount(), "a capture after every interval of ticks");
     }
 
     private @NotNull Game createGame() throws IOException {

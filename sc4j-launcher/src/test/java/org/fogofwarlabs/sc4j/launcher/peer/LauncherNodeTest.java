@@ -2,6 +2,8 @@ package org.fogofwarlabs.sc4j.launcher.peer;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
+import org.fogofwarlabs.sc4j.base.work.WorkService;
+import org.fogofwarlabs.sc4j.base.work.WorkSettings;
 import org.fogofwarlabs.sc4j.beaconlink.api.*;
 import org.fogofwarlabs.sc4j.beaconlink.api.community.ChatChannel;
 import org.fogofwarlabs.sc4j.beaconlink.client.BeaconLinkClient;
@@ -32,9 +34,7 @@ import org.fogofwarlabs.sc4j.net.nat.test.GatewayScenario;
 import org.fogofwarlabs.sc4j.net.udp.DatagramEndpoint;
 import org.fogofwarlabs.sc4j.net.udp.UdpDatagramEndpoint;
 import org.jetbrains.annotations.NotNull;
-import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.Closeable;
@@ -372,48 +372,6 @@ final class LauncherNodeTest {
         return createConfiguration().setContactMemoryMillis(CONTACT_MEMORY_MILLIS);
     }
 
-    private static @NotNull LauncherNode start(@NotNull InstallLayout install, @NotNull NodeSettings settings,
-                                               @NotNull PeerConfiguration.Builder configuration) throws IOException {
-        return start(install, settings, configuration, ProtocolClock.SYSTEM);
-    }
-
-    private static @NotNull LauncherNode start(@NotNull InstallLayout install, @NotNull NodeSettings settings,
-                                               @NotNull PeerConfiguration.Builder configuration, @NotNull ProtocolClock clock) throws IOException {
-        LauncherNode node = LauncherNode.start(install, settings, LOOPBACK, configuration, clock, null);
-
-        if (node == null) {
-            throw Exceptions.newAssertionError("Another launcher holds the node of {0}.", install.getRoot());
-        }
-
-        return node;
-    }
-
-    private static @NotNull LauncherNode startAutomatic(@NotNull InstallLayout install) throws IOException {
-        return start(install, new NodeSettings(NodeRole.AUTOMATIC, findFreePort()), createSharedHostConfiguration());
-    }
-
-    /**
-     * Starts a launcher node in the off role that joins the seed, and waits until the seed knows it. The node is a leaf that serves as the
-     * third peer of the self-tests of the nodes started after it.
-     */
-    private static @NotNull LauncherNode startHelper(@NotNull InstallLayout install, @NotNull LauncherNode seed) throws IOException,
-                                                                                                                        InterruptedException {
-        writeSeeds(install.getBeaconLinkFiles().getNodesFile(), seed.getLocalAddress());
-
-        LauncherNode helper = start(install, new NodeSettings(NodeRole.OFF, NodeSettings.DEFAULT_PORT), createSharedHostConfiguration());
-        NodeEndpoint helperEndpoint = toEndpoint(helper);
-
-        try {
-            await(() -> seed.getLiveNodes().contains(helperEndpoint), "the helper joins the seed");
-        } catch (AssertionError | InterruptedException exception) {
-            helper.close();
-
-            throw exception;
-        }
-
-        return helper;
-    }
-
     private static @NotNull NodeEndpoint toEndpoint(@NotNull LauncherNode node) {
         return new NodeEndpoint(node.getKey(), node.getLocalAddress());
     }
@@ -427,20 +385,6 @@ final class LauncherNodeTest {
         int difficulty = ClientScenario.STAMP_DIFFICULTY;
 
         return AccountStore.of(folder).create(keyPair, PlayerStamp.solve(keyPair.getPublicKey(), name, difficulty), difficulty, 0L);
-    }
-
-    /**
-     * Creates the Beacon.Link of a game with the account, the seeds and the peers file of the player's Beacon.Link folder, on the given clock
-     * and with a leaf embedded peer.
-     */
-    private static @NotNull ClientBeaconLink createLink(@NotNull Path folder, @NotNull Account account, @NotNull List<@NotNull ConfiguredNode> seeds,
-                                                        @NotNull ProtocolClock clock) {
-        ClientConfiguration configuration = new ClientConfiguration.Builder().setStampDifficulty(ClientScenario.STAMP_DIFFICULTY).build();
-        ClientSetup setup = ClientSetup.of(account, seeds, folder.resolve(PeerStore.FILE_NAME));
-        PeerConfiguration peerConfiguration = ClientScenario.createNodeBuilder().setLeafOnly(true).build();
-
-        return new ClientBeaconLink(setup, ClientScenario.createParticipant("1.0.0"), configuration, peerConfiguration,
-                                    new InetSocketAddress(LOOPBACK, 0), clock);
     }
 
     private static boolean isRegistered(@NotNull BeaconLinkSession session) {
@@ -491,6 +435,74 @@ final class LauncherNodeTest {
         room.withdraw();
     }
 
+    private @NotNull WorkService service;
+
+    @BeforeEach
+    void createService() {
+        this.service = WorkService.create(WorkSettings.createDefault());
+    }
+
+    @AfterEach
+    void closeService() {
+        this.service.close();
+    }
+
+    private @NotNull LauncherNode start(@NotNull InstallLayout install, @NotNull NodeSettings settings,
+                                        @NotNull PeerConfiguration.Builder configuration) throws IOException {
+        return this.start(install, settings, configuration, ProtocolClock.SYSTEM);
+    }
+
+    private @NotNull LauncherNode start(@NotNull InstallLayout install, @NotNull NodeSettings settings,
+                                        @NotNull PeerConfiguration.Builder configuration, @NotNull ProtocolClock clock) throws IOException {
+        LauncherNode node = LauncherNode.start(install, settings, LOOPBACK, configuration, clock, null, this.service.getRoot());
+
+        if (node == null) {
+            throw Exceptions.newAssertionError("Another launcher holds the node of {0}.", install.getRoot());
+        }
+
+        return node;
+    }
+
+    private @NotNull LauncherNode startAutomatic(@NotNull InstallLayout install) throws IOException {
+        return this.start(install, new NodeSettings(NodeRole.AUTOMATIC, findFreePort()), createSharedHostConfiguration());
+    }
+
+    /**
+     * Starts a launcher node in the off role that joins the seed, and waits until the seed knows it. The node is a leaf that serves as the
+     * third peer of the self-tests of the nodes started after it.
+     */
+    private @NotNull LauncherNode startHelper(@NotNull InstallLayout install, @NotNull LauncherNode seed) throws IOException,
+                                                                                                                 InterruptedException {
+        writeSeeds(install.getBeaconLinkFiles().getNodesFile(), seed.getLocalAddress());
+
+        LauncherNode helper = this.start(install, new NodeSettings(NodeRole.OFF, NodeSettings.DEFAULT_PORT), createSharedHostConfiguration());
+        NodeEndpoint helperEndpoint = toEndpoint(helper);
+
+        try {
+            await(() -> seed.getLiveNodes().contains(helperEndpoint), "the helper joins the seed");
+        } catch (AssertionError | InterruptedException exception) {
+            helper.close();
+
+            throw exception;
+        }
+
+        return helper;
+    }
+
+    /**
+     * Creates the Beacon.Link of a game with the account, the seeds and the peers file of the player's Beacon.Link folder, on the given clock
+     * and with a leaf embedded peer.
+     */
+    private @NotNull ClientBeaconLink createLink(@NotNull Path folder, @NotNull Account account, @NotNull List<@NotNull ConfiguredNode> seeds,
+                                                 @NotNull ProtocolClock clock) {
+        ClientConfiguration configuration = new ClientConfiguration.Builder().setStampDifficulty(ClientScenario.STAMP_DIFFICULTY).build();
+        ClientSetup setup = ClientSetup.of(account, seeds, folder.resolve(PeerStore.FILE_NAME));
+        PeerConfiguration peerConfiguration = ClientScenario.createNodeBuilder().setLeafOnly(true).build();
+
+        return new ClientBeaconLink(setup, ClientScenario.createParticipant("1.0.0"), configuration, peerConfiguration,
+                                    new InetSocketAddress(LOOPBACK, 0), clock, this.service.getRoot());
+    }
+
     @Test
     @Timeout(TEST_SECONDS)
     void the_automatic_role_becomes_a_full_peer_when_its_self_test_passes(@TempDir @NotNull Path directory) throws IOException,
@@ -498,11 +510,11 @@ final class LauncherNodeTest {
         InstallLayout userInstall = InstallLayout.of(directory.resolve("user"));
         NodeSettings settings = new NodeSettings(NodeRole.AUTOMATIC, findFreePort());
 
-        try (LauncherNode seed = startAutomatic(InstallLayout.of(directory.resolve("seed")));
-             LauncherNode helper = startHelper(InstallLayout.of(directory.resolve("helper")), seed)) {
+        try (LauncherNode seed = this.startAutomatic(InstallLayout.of(directory.resolve("seed")));
+             LauncherNode helper = this.startHelper(InstallLayout.of(directory.resolve("helper")), seed)) {
             writeSeeds(userInstall.getBeaconLinkFiles().getNodesFile(), seed.getLocalAddress());
 
-            try (LauncherNode user = start(userInstall, settings, createSharedHostConfiguration())) {
+            try (LauncherNode user = this.start(userInstall, settings, createSharedHostConfiguration())) {
                 Assertions.assertEquals(settings.getPort(), user.getLocalAddress().getPort(), "the automatic role listens on its port");
 
                 await(() -> isFullPeer(user), "the user's node is tested through the seed and the helper");
@@ -522,8 +534,8 @@ final class LauncherNodeTest {
         InetSocketAddress userAddress = new InetSocketAddress(LOOPBACK, settings.getPort());
 
         // The seed forwards the user's dial-back to the only other peer it knows, whose firewall drops the probe.
-        try (LauncherNode seed = start(InstallLayout.of(directory.resolve("seed")), new NodeSettings(NodeRole.AUTOMATIC, findFreePort()),
-                                       createConfiguration());
+        try (LauncherNode seed = this.start(InstallLayout.of(directory.resolve("seed")), new NodeSettings(NodeRole.AUTOMATIC, findFreePort()),
+                                            createConfiguration());
              FirewalledPeer third = new FirewalledPeer(createConfiguration().build(), seed.getLocalAddress(), userAddress)) {
             NodeEndpoint thirdEndpoint = third.getEndpoint();
 
@@ -531,7 +543,7 @@ final class LauncherNodeTest {
 
             writeSeeds(userInstall.getBeaconLinkFiles().getNodesFile(), seed.getLocalAddress());
 
-            try (LauncherNode user = start(userInstall, settings, createConfiguration())) {
+            try (LauncherNode user = this.start(userInstall, settings, createConfiguration())) {
                 Assertions.assertEquals(userAddress, user.getLocalAddress());
 
                 await(() -> user.getStatus().getReachability() == Reachability.NOT_REACHABLE, "the probe of the user's self-test never arrives");
@@ -550,14 +562,14 @@ final class LauncherNodeTest {
         InstallLayout userInstall = InstallLayout.of(directory.resolve("user"));
         NodeSettings settings = new NodeSettings(NodeRole.OFF, findFreePort());
 
-        try (LauncherNode seed = startAutomatic(InstallLayout.of(directory.resolve("seed")));
-             LauncherNode helper = startHelper(InstallLayout.of(directory.resolve("helper")), seed)) {
+        try (LauncherNode seed = this.startAutomatic(InstallLayout.of(directory.resolve("seed")));
+             LauncherNode helper = this.startHelper(InstallLayout.of(directory.resolve("helper")), seed)) {
             writeSeeds(controlInstall.getBeaconLinkFiles().getNodesFile(), seed.getLocalAddress());
             writeSeeds(userInstall.getBeaconLinkFiles().getNodesFile(), seed.getLocalAddress());
 
             // A node in the automatic role, started with the user's node in the same place, shows that the self-test would pass there.
-            try (LauncherNode control = startAutomatic(controlInstall);
-                 LauncherNode user = start(userInstall, settings, createSharedHostConfiguration())) {
+            try (LauncherNode control = this.startAutomatic(controlInstall);
+                 LauncherNode user = this.start(userInstall, settings, createSharedHostConfiguration())) {
                 NodeEndpoint userEndpoint = toEndpoint(user);
 
                 Assertions.assertNotEquals(settings.getPort(), user.getLocalAddress().getPort(), "the off role listens on a free port");
@@ -582,16 +594,17 @@ final class LauncherNodeTest {
 
         Assertions.assertFalse(Files.exists(install.getBeaconLinkFiles().getDirectory()));
 
-        try (LauncherNode first = start(install, settings, createConfiguration())) {
+        try (LauncherNode first = this.start(install, settings, createConfiguration())) {
             key = first.getKey();
 
-            Assertions.assertNull(LauncherNode.start(install, settings, LOOPBACK, createConfiguration(), ProtocolClock.SYSTEM, null),
+            Assertions.assertNull(LauncherNode.start(install, settings, LOOPBACK, createConfiguration(), ProtocolClock.SYSTEM, null,
+                                                     this.service.getRoot()),
                                   "a second launcher of the install does not take the node");
         }
 
         Assertions.assertTrue(Files.isRegularFile(install.getBeaconLinkFiles().getPeerKeyFile()));
 
-        try (LauncherNode later = start(install, settings, createConfiguration())) {
+        try (LauncherNode later = this.start(install, settings, createConfiguration())) {
             Assertions.assertEquals(key, later.getKey(), "the node keeps its key");
             Assertions.assertEquals(settings.getPort(), later.getLocalAddress().getPort(), "the node keeps its port");
         }
@@ -605,7 +618,7 @@ final class LauncherNodeTest {
             NodeSettings automatic = new NodeSettings(NodeRole.AUTOMATIC, findFreePort());
 
             try (LauncherNode node = LauncherNode.start(InstallLayout.of(directory.resolve("automatic")), automatic, LOOPBACK, createConfiguration(),
-                                                        ProtocolClock.SYSTEM, gateway.createConfiguration().build())) {
+                                                        ProtocolClock.SYSTEM, gateway.createConfiguration().build(), this.service.getRoot())) {
                 Assertions.assertNotNull(node);
 
                 await(() -> !gateway.getRequestedLifetimes(MappingProtocol.PCP).isEmpty(), "the router maps the node's port");
@@ -625,7 +638,8 @@ final class LauncherNodeTest {
 
             for (NodeSettings settings : unmapped) {
                 try (LauncherNode node = LauncherNode.start(InstallLayout.of(directory.resolve(settings.getRole().getName())), settings, LOOPBACK,
-                                                            createConfiguration(), ProtocolClock.SYSTEM, gateway.createConfiguration().build())) {
+                                                            createConfiguration(), ProtocolClock.SYSTEM, gateway.createConfiguration().build(),
+                                                            this.service.getRoot())) {
                     Assertions.assertNotNull(node);
 
                     Thread.sleep(QUIET_MILLIS);
@@ -646,7 +660,7 @@ final class LauncherNodeTest {
 
             int port = ((InetSocketAddress) taken.getLocalAddress()).getPort();
 
-            try (LauncherNode node = start(InstallLayout.of(directory), new NodeSettings(NodeRole.AUTOMATIC, port), createConfiguration())) {
+            try (LauncherNode node = this.start(InstallLayout.of(directory), new NodeSettings(NodeRole.AUTOMATIC, port), createConfiguration())) {
                 Assertions.assertNotEquals(port, node.getLocalAddress().getPort());
                 Assertions.assertEquals(port, node.getStatus().getSettings().getPort());
             }
@@ -659,14 +673,14 @@ final class LauncherNodeTest {
         InstallLayout userInstall = InstallLayout.of(directory.resolve("user"));
         NodeEndpoint seedEndpoint;
 
-        try (LauncherNode seed = startAutomatic(InstallLayout.of(directory.resolve("seed")))) {
+        try (LauncherNode seed = this.startAutomatic(InstallLayout.of(directory.resolve("seed")))) {
             seedEndpoint = toEndpoint(seed);
 
             // The user lists the shipped seed once more in the node list.
             writeSeeds(userInstall.getBeaconLinkFiles().getSeedsFile(), seed.getLocalAddress());
             writeSeeds(userInstall.getBeaconLinkFiles().getNodesFile(), seed.getLocalAddress());
 
-            try (LauncherNode user = start(userInstall, new NodeSettings(NodeRole.OFF, NodeSettings.DEFAULT_PORT), createConfiguration())) {
+            try (LauncherNode user = this.start(userInstall, new NodeSettings(NodeRole.OFF, NodeSettings.DEFAULT_PORT), createConfiguration())) {
                 await(() -> user.getStatus().getBootstrapState() == BootstrapState.CONNECTED && user.getLiveNodes().contains(seedEndpoint),
                       "the node joins the seed");
                 await(() -> user.getStatus().getLearnedPeerCount() > 0, "the node learns the seed");
@@ -682,7 +696,7 @@ final class LauncherNodeTest {
     @Test
     @Timeout(TEST_SECONDS)
     void a_first_start_without_seeds_reports_that_no_peer_is_known(@TempDir @NotNull Path directory) throws IOException, InterruptedException {
-        try (LauncherNode node = startAutomatic(InstallLayout.of(directory))) {
+        try (LauncherNode node = this.startAutomatic(InstallLayout.of(directory))) {
             await(() -> node.getStatus().getBootstrapState() == BootstrapState.NO_PEERS_KNOWN, "the start reports that it knows no peer");
 
             LauncherNodeStatus status = node.getStatus();
@@ -703,8 +717,8 @@ final class LauncherNodeTest {
         Path bobFolder = InstallLayout.of(directory.resolve("bob")).getBeaconLinkFiles().getDirectory();
 
         try (SteppedClock clock = new SteppedClock();
-             LauncherNode seed = clock.track(start(InstallLayout.of(directory.resolve("seed")), new NodeSettings(NodeRole.AUTOMATIC, findFreePort()),
-                                                   createSharedHostConfiguration(), clock))) {
+             LauncherNode seed = clock.track(this.start(InstallLayout.of(directory.resolve("seed")), new NodeSettings(NodeRole.AUTOMATIC, findFreePort()),
+                                                        createSharedHostConfiguration(), clock))) {
             String seedAddress = "127.0.0.1:" + seed.getLocalAddress().getPort();
             List<ConfiguredNode> seeds = List.of(ConfiguredNode.parse(seedAddress, null));
 
@@ -713,16 +727,16 @@ final class LauncherNodeTest {
             }
 
             // The helper in the off role joins first: a leaf that serves the launcher nodes' self-tests as their third peer.
-            try (LauncherNode helper = clock.track(start(helperInstall, new NodeSettings(NodeRole.OFF, NodeSettings.DEFAULT_PORT),
-                                                         createSharedHostConfiguration(), clock))) {
+            try (LauncherNode helper = clock.track(this.start(helperInstall, new NodeSettings(NodeRole.OFF, NodeSettings.DEFAULT_PORT),
+                                                              createSharedHostConfiguration(), clock))) {
                 NodeEndpoint helperEndpoint = toEndpoint(helper);
 
                 clock.advanceUntil(List.of(), () -> seed.getLiveNodes().contains(helperEndpoint), "the helper joins the seed");
 
-                try (LauncherNode firstNode = clock.track(start(firstNodeInstall, new NodeSettings(NodeRole.AUTOMATIC, findFreePort()),
-                                                                createSharedHostConfiguration(), clock));
-                     LauncherNode secondNode = clock.track(start(secondNodeInstall, new NodeSettings(NodeRole.AUTOMATIC, findFreePort()),
-                                                                 createSharedHostConfiguration(), clock))) {
+                try (LauncherNode firstNode = clock.track(this.start(firstNodeInstall, new NodeSettings(NodeRole.AUTOMATIC, findFreePort()),
+                                                                     createSharedHostConfiguration(), clock));
+                     LauncherNode secondNode = clock.track(this.start(secondNodeInstall, new NodeSettings(NodeRole.AUTOMATIC, findFreePort()),
+                                                                      createSharedHostConfiguration(), clock))) {
                     List<IdentityKey> launcherNodes = List.of(firstNode.getKey(), secondNode.getKey());
                     Account alice = createAccount(aliceFolder, "Alice");
                     Account bob = createAccount(bobFolder, "Bob");
@@ -736,8 +750,8 @@ final class LauncherNodeTest {
                     Assertions.assertFalse(isFullPeer(helper), "the helper in the off role stays a leaf");
 
                     // The first sessions meet through the seed and record the launcher nodes their peers learn.
-                    try (ClientBeaconLink aliceRun = createLink(aliceFolder, alice, seeds, clock);
-                         ClientBeaconLink bobRun = createLink(bobFolder, bob, seeds, clock)) {
+                    try (ClientBeaconLink aliceRun = this.createLink(aliceFolder, alice, seeds, clock);
+                         ClientBeaconLink bobRun = this.createLink(bobFolder, bob, seeds, clock)) {
                         BeaconLinkClient aliceSession = aliceRun.open();
                         BeaconLinkClient bobSession = bobRun.open();
                         List<BeaconLinkClient> sessions = List.of(aliceSession, bobSession);
@@ -757,8 +771,8 @@ final class LauncherNodeTest {
                     clock.close(seed);
 
                     // The seed is down: the second sessions start from the peers files and meet through the launcher nodes.
-                    try (ClientBeaconLink aliceRun = createLink(aliceFolder, alice, seeds, clock);
-                         ClientBeaconLink bobRun = createLink(bobFolder, bob, seeds, clock)) {
+                    try (ClientBeaconLink aliceRun = this.createLink(aliceFolder, alice, seeds, clock);
+                         ClientBeaconLink bobRun = this.createLink(bobFolder, bob, seeds, clock)) {
                         BeaconLinkClient aliceSession = aliceRun.open();
                         BeaconLinkClient bobSession = bobRun.open();
                         List<BeaconLinkClient> sessions = List.of(aliceSession, bobSession);

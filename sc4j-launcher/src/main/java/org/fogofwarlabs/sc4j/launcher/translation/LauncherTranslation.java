@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.launcher.translation;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.log.Logger;
+import org.fogofwarlabs.sc4j.base.work.WorkScope;
 import org.fogofwarlabs.sc4j.install.TranslationFiles;
 import org.fogofwarlabs.sc4j.translate.Translation;
 import org.fogofwarlabs.sc4j.translate.TranslationRequest;
@@ -34,10 +35,11 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class LauncherTranslation implements Translator, Closeable {
     private static final @NotNull Logger LOGGER = Logger.of(LauncherTranslation.class);
 
-    private static final @NotNull String CLOSE_THREAD_NAME = "launcher-translation-close";
+    private static final @NotNull String CLOSE_LABEL = "launcher-translation-close";
 
     private final @NotNull TranslationFiles files;
     private final @NotNull List<@NotNull TranslationPreset> presets;
+    private final @NotNull WorkScope work;
 
     private final @NotNull Map<@NotNull String, @NotNull PresetInstallation> installations;
     private final @NotNull Map<@NotNull String, @NotNull PresetDownload> downloads;
@@ -54,10 +56,13 @@ public final class LauncherTranslation implements Translator, Closeable {
      *
      * @param files   the translation files of the install
      * @param presets the presets offered for download
+     * @param work    the work scope of the translation service's worker thread and of the downloads' HTTP clients, whose blocking lane closes
+     *                replaced services
      */
-    public LauncherTranslation(@NotNull TranslationFiles files, @NotNull List<@NotNull TranslationPreset> presets) {
+    public LauncherTranslation(@NotNull TranslationFiles files, @NotNull List<@NotNull TranslationPreset> presets, @NotNull WorkScope work) {
         this.files   = files;
         this.presets = List.copyOf(presets);
+        this.work    = work;
 
         this.installations = new LinkedHashMap<>();
         this.downloads     = new ConcurrentHashMap<>();
@@ -70,7 +75,7 @@ public final class LauncherTranslation implements Translator, Closeable {
         this.closed = false;
 
         for (TranslationPreset preset : this.presets) {
-            this.installations.put(preset.getId(), new PresetInstallation(preset, files.getPresetDirectory(preset.getId())));
+            this.installations.put(preset.getId(), new PresetInstallation(preset, files.getPresetDirectory(preset.getId()), work.getBlocking()));
         }
     }
 
@@ -248,7 +253,7 @@ public final class LauncherTranslation implements Translator, Closeable {
      * Starts the service of the chosen preset on the chosen device if the preset is installed and not being downloaded, and closes the service
      * of another preset or device.
      *
-     * @param waitForClose whether a replaced service is closed on this thread, else on a thread of its own
+     * @param waitForClose whether a replaced service is closed on this thread, else as a task of the work scope
      */
     private synchronized void updateService(boolean waitForClose) {
         TranslationPreset chosen = this.chosenPreset == null || this.closed ? null : this.findPreset(this.chosenPreset);
@@ -261,7 +266,7 @@ public final class LauncherTranslation implements Translator, Closeable {
             return;
         }
 
-        this.service = wanted == null ? null : new TranslationService(wanted, new TranslationModelOptions(this.device), this.files);
+        this.service = wanted == null ? null : new TranslationService(wanted, new TranslationModelOptions(this.device), this.files, this.work);
 
         LOGGER.info("TRANSLATION: {0}", wanted == null ? "none" : wanted.getId() + ", device " + this.device);
 
@@ -272,10 +277,7 @@ public final class LauncherTranslation implements Translator, Closeable {
         if (waitForClose) {
             current.close();
         } else {
-            Thread closer = new Thread(current::close, CLOSE_THREAD_NAME);
-
-            closer.setDaemon(true);
-            closer.start();
+            this.work.getBlocking().execute(CLOSE_LABEL, current::close);
         }
     }
 

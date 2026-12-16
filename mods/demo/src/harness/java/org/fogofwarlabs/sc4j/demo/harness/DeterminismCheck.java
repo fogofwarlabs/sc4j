@@ -1,6 +1,10 @@
 package org.fogofwarlabs.sc4j.demo.harness;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.work.ServiceThread;
+import org.fogofwarlabs.sc4j.base.work.ThreadSpec;
+import org.fogofwarlabs.sc4j.base.work.WorkService;
+import org.fogofwarlabs.sc4j.base.work.WorkSettings;
 import org.fogofwarlabs.sc4j.beaconlink.peer.PeerSocket;
 import org.fogofwarlabs.sc4j.beaconlink.peer.configuration.PeerConfiguration;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.ProtocolClock;
@@ -15,6 +19,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.security.SecureRandom;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -63,6 +68,7 @@ public final class DeterminismCheck {
 
     private static final @NotNull String LOOPBACK = "127.0.0.1";
     private static final int ANY_PORT = 0;
+    private static final @NotNull String NODE_THREAD_NAME = "beacon-link-node";
 
     private static final long RUN_TIMEOUT_SECONDS = 300L;
     private static final long PORT_TIMEOUT_SECONDS = 60L;
@@ -369,34 +375,35 @@ public final class DeterminismCheck {
     private boolean compareBeaconLink(@NotNull Run network) throws IOException, InterruptedException {
         PeerSocket node = PeerSocket.open(PeerConfiguration.createDefault(), IdentityKeyPair.generate(new SecureRandom()),
                                           new InetSocketAddress(LOOPBACK, ANY_PORT), ProtocolClock.SYSTEM, new SecureRandom());
-        Thread loop = new Thread(() -> {
-            try {
-                while (!node.isStopped()) {
-                    node.poll(NODE_POLL_MILLIS);
-                }
-            } catch (IOException exception) {
-                throw Exceptions.newUncheckedIOException(exception);
-            }
-        }, "beacon-link-node");
         String address = LOOPBACK + ':' + node.getLocalAddress().getPort();
 
-        loop.setDaemon(true);
-        loop.start();
-        this.report.add("beaconlink: node at " + address + " in the check's JVM");
+        try (WorkService work = WorkService.create(WorkSettings.createDefault())) {
+            ServiceThread loop = work.getRoot().startThread(ThreadSpec.named(NODE_THREAD_NAME), () -> {
+                try {
+                    while (!node.isStopped()) {
+                        node.poll(NODE_POLL_MILLIS);
+                    }
+                } catch (IOException exception) {
+                    throw Exceptions.newUncheckedIOException(exception);
+                }
+            });
 
-        try {
-            // The runtime's --seed names the node; the demo's --seed after -- is the game's random seed.
-            Run host = this.start("beaconlink-host", NETWORK_GAME_TASK, List.of("--seed", address),
-                                  List.of("--beaconlink-host", "--seed", this.seed, "--map", this.map));
-            Run joiner = this.start("beaconlink-joiner", NETWORK_GAME_TASK, List.of("--seed", address),
-                                    List.of("--beaconlink-join", "--seed", this.seed, "--map", this.map));
+            this.report.add("beaconlink: node at " + address + " in the check's JVM");
 
-            return this.await(host) & this.await(joiner) && this.compare("beaconlink", host, joiner, NETWORK_REPLAY_FILE) &&
-                   this.compare("beaconlink and network", network, host, null);
-        } finally {
-            node.stop();
-            loop.join(NODE_STOP_MILLIS);
-            node.close();
+            try {
+                // The runtime's --seed names the node; the demo's --seed after -- is the game's random seed.
+                Run host = this.start("beaconlink-host", NETWORK_GAME_TASK, List.of("--seed", address),
+                                      List.of("--beaconlink-host", "--seed", this.seed, "--map", this.map));
+                Run joiner = this.start("beaconlink-joiner", NETWORK_GAME_TASK, List.of("--seed", address),
+                                        List.of("--beaconlink-join", "--seed", this.seed, "--map", this.map));
+
+                return this.await(host) & this.await(joiner) && this.compare("beaconlink", host, joiner, NETWORK_REPLAY_FILE) &&
+                       this.compare("beaconlink and network", network, host, null);
+            } finally {
+                node.stop();
+                loop.join(Duration.ofMillis(NODE_STOP_MILLIS));
+                node.close();
+            }
         }
     }
 

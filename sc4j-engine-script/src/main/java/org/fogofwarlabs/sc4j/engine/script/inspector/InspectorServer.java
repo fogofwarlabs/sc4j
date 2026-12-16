@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.script.inspector;
 
 import org.fogofwarlabs.sc4j.base.json.JsonWriterUtils;
+import org.fogofwarlabs.sc4j.base.work.WorkScope;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -21,11 +22,13 @@ import java.util.*;
  * {@code [::1]}) and a request with an {@code Origin} header other than that of DevTools ({@code devtools://}) or of a page on this machine
  * ({@code http://127.0.0.1} or {@code http://localhost}, any port). The target id is random; a client reads it from the discovery.
  * <p>
- * One thread accepts connections; each connection runs on a thread of its own.
+ * The server opens a work scope of its own, which its close closes: one task of the scope's blocking lane accepts connections, and each
+ * connection runs as a task of its own on that lane.
  */
 final class InspectorServer implements Closeable {
-    private static final @NotNull String ACCEPT_THREAD_NAME = "sc4j-devtools-server";
-    private static final @NotNull String CONNECTION_THREAD_NAME = "sc4j-devtools-connection";
+    private static final @NotNull String WORK_SCOPE_NAME = "devtools";
+    private static final @NotNull String ACCEPT_LABEL = "devtools-server";
+    private static final @NotNull String CONNECTION_LABEL = "devtools-connection";
 
     private static final int BACKLOG = 16;
     private static final int REQUEST_TIMEOUT_MILLISECONDS = 10_000;
@@ -81,15 +84,42 @@ final class InspectorServer implements Closeable {
 
 
     /**
-     * Starts a server on a port of {@value ScriptInspector#HOST}.
+     * Starts a server on a port of {@value ScriptInspector#HOST} in a work scope of its own, a child of a parent scope.
      *
      * @param inspector the inspector of the sessions
      * @param port      the port, or {@code 0} for a free one
      * @param targetId  the id of the target, the path of its WebSocket
+     * @param parent    the scope the server's work scope opens in
      * @return the started {@link InspectorServer} instance
-     * @throws IOException if the server cannot listen on the port
+     * @throws IOException           if the server cannot listen on the port
+     * @throws IllegalStateException if the parent scope is closed
      */
-    static @NotNull InspectorServer start(@NotNull ScriptInspector inspector, int port, @NotNull String targetId) throws IOException {
+    static @NotNull InspectorServer start(@NotNull ScriptInspector inspector, int port, @NotNull String targetId, @NotNull WorkScope parent) throws IOException {
+        WorkScope work = parent.openChild(WORK_SCOPE_NAME);
+        ServerSocket serverSocket;
+
+        try {
+            serverSocket = openServerSocket(port);
+        } catch (IOException | RuntimeException exception) {
+            work.close();
+
+            throw exception;
+        }
+
+        InspectorServer server = new InspectorServer(inspector, serverSocket, targetId, work);
+
+        try {
+            work.getBlocking().execute(ACCEPT_LABEL, server::acceptConnections);
+        } catch (IllegalStateException exception) {
+            server.close();
+
+            throw exception;
+        }
+
+        return server;
+    }
+
+    private static @NotNull ServerSocket openServerSocket(int port) throws IOException {
         ServerSocket serverSocket = new ServerSocket();
 
         try {
@@ -100,11 +130,7 @@ final class InspectorServer implements Closeable {
             throw exception;
         }
 
-        InspectorServer server = new InspectorServer(inspector, serverSocket, targetId);
-
-        Thread.ofPlatform().daemon().name(ACCEPT_THREAD_NAME).start(server::acceptConnections);
-
-        return server;
+        return serverSocket;
     }
 
     /**
@@ -248,11 +274,14 @@ final class InspectorServer implements Closeable {
     private final @NotNull ScriptInspector inspector;
     private final @NotNull ServerSocket serverSocket;
     private final @NotNull String targetId;
+    private final @NotNull WorkScope work;
 
-    private InspectorServer(@NotNull ScriptInspector inspector, @NotNull ServerSocket serverSocket, @NotNull String targetId) {
+    private InspectorServer(@NotNull ScriptInspector inspector, @NotNull ServerSocket serverSocket, @NotNull String targetId,
+                            @NotNull WorkScope work) {
         this.inspector    = inspector;
         this.serverSocket = serverSocket;
         this.targetId     = targetId;
+        this.work         = work;
     }
 
     /**
@@ -275,10 +304,19 @@ final class InspectorServer implements Closeable {
             try {
                 Socket socket = this.serverSocket.accept();
 
-                Thread.ofPlatform().daemon().name(CONNECTION_THREAD_NAME).start(() -> this.serveConnection(socket));
+                this.serve(socket);
             } catch (IOException exception) {
                 // The server closed, or the connection failed before it was accepted.
             }
+        }
+    }
+
+    private void serve(@NotNull Socket socket) throws IOException {
+        try {
+            this.work.getBlocking().execute(CONNECTION_LABEL, () -> this.serveConnection(socket));
+        } catch (IllegalStateException exception) {
+            socket.close();
+            this.stopListening();
         }
     }
 
@@ -348,7 +386,7 @@ final class InspectorServer implements Closeable {
         socket.setSoTimeout(0);
 
         WebSocketConnection connection = new WebSocketConnection(input, output, InspectorSession.MAXIMUM_MESSAGE_LENGTH);
-        InspectorSession session = new InspectorSession(this.inspector, socket, connection, this.targetId);
+        InspectorSession session = new InspectorSession(this.inspector, socket, connection, this.targetId, this.work.getBlocking());
 
         this.inspector.addSession(session);
         session.run();
@@ -377,14 +415,22 @@ final class InspectorServer implements Closeable {
     }
 
     /**
-     * Stops listening; the sessions stay open until the inspector closes them.
+     * Stops listening: closes the server socket, which ends the accept loop; the connections and their sessions keep running.
      */
-    @Override
-    public void close() {
+    void stopListening() {
         try {
             this.serverSocket.close();
         } catch (IOException exception) {
             // The server socket is closed either way.
         }
+    }
+
+    /**
+     * Stops listening, then closes the server's work scope, which stops the tasks of the connections and their sessions and waits for them.
+     */
+    @Override
+    public void close() {
+        this.stopListening();
+        this.work.close();
     }
 }
