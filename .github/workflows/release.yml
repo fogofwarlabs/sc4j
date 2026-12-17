@@ -144,7 +144,8 @@ jobs:
       - name: Test and build the user package
         run: |
           if [ "$RUNNER_OS" = Linux ]; then
-            xvfb-run --auto-servernum ./gradlew test distributionTest :sc4j-engine-script:wasmtimeTest :sc4j-engine-script:precompiledTest \n              -Psc4j.render.smoke=false
+            xvfb-run --auto-servernum ./gradlew test distributionTest :sc4j-engine-script:wasmtimeTest :sc4j-engine-script:precompiledTest \
+              -Psc4j.render.smoke=false
           else
             ./gradlew test distributionTest :sc4j-engine-script:wasmtimeTest :sc4j-engine-script:precompiledTest -Psc4j.render.smoke=false
           fi
