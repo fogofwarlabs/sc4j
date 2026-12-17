@@ -33,6 +33,7 @@ final class NetworkCoordinateTest {
         return writer.toByteArray();
     }
 
+
     @Test
     void write_should_round_every_value_to_whole_milliseconds() {
         NetworkCoordinate coordinate = new NetworkCoordinate(new double[]{12.4, -7.6, 0.5}, 3.49);
@@ -58,7 +59,7 @@ final class NetworkCoordinateTest {
         Assertions.assertNull(NetworkCoordinate.read(new WireReader(negativeHeight, 0, negativeHeight.length)));
         Assertions.assertNull(NetworkCoordinate.read(new WireReader(highHeight, 0, highHeight.length)));
 
-        // The smallest int: its absolute value is negative, so a check by absolute value would let it through to the constructor.
+        // The smallest int has a negative absolute value.
         byte[] smallestComponent = writeValues(new long[]{Integer.MIN_VALUE, 0L, 0L, 0L});
         WireReader smallestReader = new WireReader(smallestComponent, 0, smallestComponent.length);
 

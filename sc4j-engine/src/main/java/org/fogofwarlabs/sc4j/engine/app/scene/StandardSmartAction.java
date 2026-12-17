@@ -1,9 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.app.scene;
 
-import org.fogofwarlabs.sc4j.engine.client.command.CommandAction;
-import org.fogofwarlabs.sc4j.engine.client.command.CommandIssuer;
-import org.fogofwarlabs.sc4j.engine.client.command.CommandTarget;
-import org.fogofwarlabs.sc4j.engine.client.command.RallyAction;
+import org.fogofwarlabs.sc4j.engine.client.command.*;
 import org.fogofwarlabs.sc4j.engine.combat.CombatSystem;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
 import org.fogofwarlabs.sc4j.engine.content.table.TypeTable;
@@ -55,17 +52,17 @@ public final class StandardSmartAction implements CommandAction {
     }
 
     /**
-     * Submits the action's commands. A targeted action is still the waiting action of the issuer's
-     * {@link org.fogofwarlabs.sc4j.engine.client.command.TargetingMode} while it is issued; it may refuse the target (for example a place a
-     * building cannot stand on), and then it keeps waiting for another.
+     * Submits the action's commands. A targeted action stays the pending action of the issuer's
+     * {@link TargetingMode} while it is issued; if it refuses the target, it keeps waiting for
+     * another.
      * <p>
-     * Submits one order command for each selected unit of the local player that is not a building, and one rally command for each selected
-     * producer of the player.
+     * Submits one order command for each selected unit of the local player that is not a building. When the selection holds a building of
+     * the player, the rally action sets the rally point of the selected producers at the target.
      *
-     * @param issuer the issuer: the local player, the selection and the command sink
+     * @param issuer the issuer with the local player, the selection and the command sink
      * @param target the target the player pointed at, or {@code null} for an action without a target
-     * @param queued whether the commands queue after the units' current orders (Shift held)
-     * @return {@code true} if the action took the target (or ran without one), {@code false} if it refused the target: here without a target
+     * @param queued whether the commands queue after the units' current orders
+     * @return {@code true} if the action took the target, {@code false} if there is no target
      */
     @Override
     public boolean issue(@NotNull CommandIssuer issuer, @Nullable CommandTarget target, boolean queued) {

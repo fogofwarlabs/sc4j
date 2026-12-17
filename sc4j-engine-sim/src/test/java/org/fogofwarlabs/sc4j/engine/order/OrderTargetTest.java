@@ -7,8 +7,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
- * Tests the content operand of an order target: the factories carry it, a lookup by kind finds only an operand of that kind, aiming a mutable
- * target drops it and copying a target keeps it.
+ * Tests the content operand of an {@link OrderTarget}: creation, lookup by kind, drop on aim and copy.
  */
 final class OrderTargetTest {
     private static final int SITE_X = 40;

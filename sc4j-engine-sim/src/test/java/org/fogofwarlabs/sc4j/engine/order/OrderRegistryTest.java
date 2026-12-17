@@ -17,7 +17,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
- * Tests that an {@link OrderRegistry} holds one behavior per order type of its list and that a unit type keeps an idle order per controller kind.
+ * Tests that an {@link OrderRegistry} holds one behavior per order type and that a unit type keeps an idle order per controller kind.
  */
 final class OrderRegistryTest {
     private static final int PLAYER_COUNT = 1;

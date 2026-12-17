@@ -7,8 +7,8 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Holds the request of one command type for the local player ({@link ActionRequest#ofCommand}), so an action checks a command by the rules the
- * game executes it with; a check allocates only when the player changes.
+ * Holds the request of one command type for the local player ({@link ActionRequest#ofCommand}). The request is created again only when the
+ * player changes.
  */
 final class CommandRequest {
     private final @NotNull CommandType<?> commandType;
@@ -27,7 +27,7 @@ final class CommandRequest {
     }
 
     /**
-     * Returns the preview of the command type's request for a player: the request a check of the command takes.
+     * Returns the preview of the command type's request for a player, the request a check of the command takes.
      *
      * @param player the player who issues the command
      * @return the preview request

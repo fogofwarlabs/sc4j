@@ -27,10 +27,12 @@ final class PeerBootstrapTest {
     private static final long ROUND_MILLIS = 1_000L;
     private static final long DEAD_NODE_MILLIS = 600_000L;
     private static final long CONNECT_TIMEOUT_MILLIS = 5_000L;
-    private static final int MAXIMUM_ROUNDS = 60;
     private static final long PROBE_TIMEOUT_MILLIS = 3_000L;
     private static final long CONTACT_MEMORY_MILLIS = 5_000L;
+
+    private static final int MAXIMUM_ROUNDS = 60;
     private static final int IDLE_ROUNDS = 10;
+
     private static final @NotNull String LOOPBACK_HOST = "127.0.0.1";
 
     private static @NotNull ConfiguredNode toSeed(@NotNull InetSocketAddress address) {
@@ -46,6 +48,7 @@ final class PeerBootstrapTest {
 
         return bootstrap.getState() == state;
     }
+
 
     private final @NotNull PeerConfiguration configuration;
 
@@ -80,6 +83,7 @@ final class PeerBootstrapTest {
             firstStart.start(network.getClock().getEpochMillis());
             network.awaitRounds(() -> isInState(firstStart, network, BootstrapState.CONNECTED) && firstPeer.getLiveNodes().contains(otherEndpoint),
                                 ROUND_MILLIS, MAXIMUM_ROUNDS, "the first start connects and learns the other peer from the seed");
+
             firstStart.close(network.getClock().getEpochMillis());
             network.stopNatPeer(first);
             network.stopOutsidePeer(seed);
@@ -98,6 +102,7 @@ final class PeerBootstrapTest {
 
             network.awaitRounds(() -> isInState(secondStart, network, BootstrapState.CONNECTED), ROUND_MILLIS, MAXIMUM_ROUNDS,
                                 "the second start connects without the seed");
+
             secondStart.close(network.getClock().getEpochMillis());
 
             Assertions.assertEquals(List.of(otherEndpoint), secondPeer.getLiveNodes());

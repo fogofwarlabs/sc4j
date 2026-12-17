@@ -130,6 +130,7 @@ public final class LittleEndianUtils {
         return dword & ~(BYTE_MASK << shift) | (value & BYTE_MASK) << shift;
     }
 
+
     private LittleEndianUtils() {
     }
 }

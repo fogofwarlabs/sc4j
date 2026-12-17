@@ -10,17 +10,15 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Tests the Windows graphics preference of a program through a recording stand-in for {@code reg}: a missing value is written, a value that
- * names the high-performance GPU stays, a value that names another GPU is replaced with its other entries kept, only the value the launcher
- * writes is removed, and nothing runs outside Windows.
+ * Tests the {@code reg} commands {@link GraphicsPreference} runs to add and remove the high-performance GPU preference of a program.
  */
 final class GraphicsPreferenceTest {
     private static final @NotNull String KEY = "HKCU\\Software\\Microsoft\\DirectX\\UserGpuPreferences";
     private static final @NotNull Path PROGRAM = Path.of("SC4J", "java", "bin", "java.exe").toAbsolutePath();
 
     /**
-     * Answers {@code reg query} with a value of the given data, or as for a missing value, answers every other command as done, and records
-     * the commands without their program.
+     * Records each command without its program, answers {@code reg query} with a value of the given data or as for a missing value, and
+     * answers every other command as done.
      */
     private static final class RecordingRegistry implements GraphicsPreference.CommandRunner {
         private final @Nullable String data;
@@ -39,8 +37,9 @@ final class GraphicsPreferenceTest {
                 return "The operation completed successfully.\r\n";
             }
 
-            return this.data == null ? null : "\r\n" + KEY.replace("HKCU", "HKEY_CURRENT_USER") + "\r\n    " + PROGRAM + "    REG_SZ    " + this.data +
-                                              "\r\n\r\n";
+            return this.data == null
+                   ? null
+                   : "\r\n" + KEY.replace("HKCU", "HKEY_CURRENT_USER") + "\r\n    " + PROGRAM + "    REG_SZ    " + this.data + "\r\n\r\n";
         }
     }
 

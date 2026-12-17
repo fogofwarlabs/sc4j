@@ -9,9 +9,9 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Defines a {@code decimalPair} setting, declared in code: two decimal numbers written as one text with the setting's separator between them,
- * such as the position {@code 3850,3800.5} (separator {@code ,}) or the scale {@code 1.5x2.25} (separator {@code x}). Each number is finite and
- * lies within the same number of the optional minimum and maximum, both inclusive. The JSON value and the command line value are the text
- * ({@link #format}); each number has the text form of a {@link DecimalSetting#parse decimal}. It is the sibling of the integer {@link PairSetting}.
+ * such as {@code 3850,3800.5} (separator {@code ,}) or {@code 1.5x2.25} (separator {@code x}). Each number is finite and lies within the same
+ * number of the optional minimum and maximum, both inclusive. The JSON value and the command line value are the text ({@link #format}); each
+ * number has the text form of a {@link DecimalSetting#parse decimal}.
  */
 public final class DecimalPairSetting extends SettingDefinition<DecimalPair> {
     private static final @NotNull String NUMBER_CHARACTERS = "+-.eE";

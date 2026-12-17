@@ -8,7 +8,7 @@ import org.jetbrains.annotations.Nullable;
 import java.io.Serial;
 
 /**
- * Ends a runtime session early with an exit code and the reason for the log.
+ * Ends a run early with an exit code and the reason for the log.
  */
 final class SessionFailure extends Exception {
     @Serial
@@ -17,7 +17,7 @@ final class SessionFailure extends Exception {
     /**
      * Creates a {@link SessionFailure} instance with a formatted message.
      *
-     * @param exitCode  the exit code of the session
+     * @param exitCode  the exit code of the run
      * @param cause     the cause, or {@code null}
      * @param message   the message format with {@code {index}} placeholders
      * @param arguments the placeholder arguments
@@ -34,7 +34,7 @@ final class SessionFailure extends Exception {
     /**
      * Creates a {@link SessionFailure} instance.
      *
-     * @param exitCode the exit code of the session
+     * @param exitCode the exit code of the run
      * @param message  the formatted message
      * @param cause    the cause, or {@code null}
      */
@@ -45,7 +45,7 @@ final class SessionFailure extends Exception {
     }
 
     /**
-     * @return the exit code of the session
+     * @return the exit code of the run
      */
     @NotNull RuntimeExitCode getExitCode() {
         return this.exitCode;

@@ -6,8 +6,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Holds the input delay and the mode a machine of a tick-stamped network game chose for its own inputs ({@link DelayPolicy}): its local
- * commands run that many ticks after the tick they were given in, and a missing remote input is waited for or predicted.
+ * Holds the input delay and the mode a machine of a tick-stamped network game chose for its own inputs ({@link DelayPolicy}).
  */
 public final class DelayChoice {
     private final int delay;

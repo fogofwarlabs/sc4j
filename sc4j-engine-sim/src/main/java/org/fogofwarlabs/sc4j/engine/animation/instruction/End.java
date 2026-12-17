@@ -6,11 +6,11 @@ import org.fogofwarlabs.sc4j.engine.animation.AnimationStep;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Ends the program; the animated object keeps the frame it shows.
+ * Ends the program; the animated entity keeps the frame it shows.
  */
 public final class End extends AnimationInstruction {
     /**
-     * The instruction; it has no operand, so every program shares it.
+     * The shared instance.
      */
     public static final @NotNull End INSTANCE = new End();
 
@@ -19,11 +19,11 @@ public final class End extends AnimationInstruction {
 
 
     /**
-     * Runs this instruction for the animated object of the context.
+     * Runs this instruction for the animated entity of the context.
      * <p>
      * Ends the program.
      *
-     * @param context the running animation of one object
+     * @param context the running animation of one entity
      * @return how the program continues
      */
     @Override

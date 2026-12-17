@@ -53,13 +53,14 @@ import java.util.List;
 import java.util.stream.Stream;
 
 /**
- * Tests the demo's client offscreen: from the main menu through the game setup and the loading screen into a game against the computer (an arrow key
- * released while the console is open stops scrolling, training and building through the command card, the computer's units coming to the person's
- * base), to the outcome screen and its stored replay, and through the replay list (players named by their factions) into the replay viewer with
- * its speed and seek commands by game time, its replay panel (seek bar, next player) and the followed player's top bar and skin. At a display scale
- * the main menu keeps its logical layout, is drawn larger with the font's detail face and takes the pointer in logical units, and the game screen
- * draws the skin pictures and the cursor from their detail pictures. The queue panel of the selected town hall cancels the pressed slot with its full
- * cost back, and the one slot of a building under construction cancels the construction, at scale 1 and 2.
+ * Tests the demo's client offscreen: from the main menu through the game setup and the loading screen into a game against the computer, with
+ * scrolling stopped by an arrow key released in the open console, training and building through the command card and the computer's units
+ * coming to the person's base; to the outcome screen and its stored replay; and through the replay list, with players named by their
+ * factions, into the replay viewer with its speed and seek commands by game time, its replay panel and the followed player's top bar and skin.
+ * <p>
+ * At a display scale the main menu keeps its logical layout, is drawn with the font's detail face and takes the pointer in logical units, and
+ * the game screen draws the skin pictures and the cursor from their detail pictures. The queue panel of the selected town hall cancels the
+ * pressed slot with its full cost back, and the one slot of a building under construction cancels the construction, at scale 1 and 2.
  */
 final class DemoClientTest {
     private static final long UPDATE_MILLISECONDS = (long) DemoRules.TICK_MILLISECONDS * SimulationPacer.DEFAULT_MAXIMUM_TICKS_PER_UPDATE;
@@ -79,12 +80,12 @@ final class DemoClientTest {
     /**
      * The game time the replay viewer seeks to, and its tick.
      */
-    private static final @NotNull String SEEK_TIME = "2:06";
+    private static final @NotNull String SEEK_TIME = "2:30";
     private static final int SEEK_TICK = 3000;
     /**
      * The earlier game time the replay viewer seeks back to, and its tick.
      */
-    private static final @NotNull String SEEK_BACK_TIME = "1:03";
+    private static final @NotNull String SEEK_BACK_TIME = "1:15";
     private static final int SEEK_BACK_TICK = 1500;
     private static final @NotNull String END_TIME = "99:00";
 
@@ -129,7 +130,7 @@ final class DemoClientTest {
     private static final int BUTTON_INSET = 2;
 
     /**
-     * The logical size of the main menu dialog and the centre of its Start game button in the dialog.
+     * The logical size of the main menu dialog and the center of its Start game button in the dialog.
      */
     private static final int MENU_WIDTH = 400;
     private static final int MENU_HEIGHT = 448;
@@ -239,6 +240,24 @@ final class DemoClientTest {
 
         return fighters;
     }
+
+    /**
+     * Finds the center of a button of the replay panel in the HUD's queue region, in the frame's pixels at display scale one.
+     */
+    private static float @NotNull [] findReplayButton(@NotNull GameScreen screen, @NotNull ReplayPanel panel, int button) {
+        Widget region = screen.getHud().getQueueRegion();
+
+        for (float y = region.getTop(); y < region.getTop() + region.getHeight(); y++) {
+            for (float x = region.getLeft(); x < region.getLeft() + region.getWidth(); x++) {
+                if (panel.findButtonAt(x, y) == button) {
+                    return new float[]{x + BUTTON_INSET, y + BUTTON_INSET};
+                }
+            }
+        }
+
+        return Assertions.fail("the replay panel shows button " + button);
+    }
+
 
     @ParameterizedTest
     @ValueSource(floats = {1.0f, 1.5f, 2.0f})
@@ -645,23 +664,6 @@ final class DemoClientTest {
 
             scenario.runFrame();
         }
-    }
-
-    /**
-     * Finds the centre of a button of the replay panel in the HUD's queue region, in the frame's pixels at display scale one.
-     */
-    private static float @NotNull [] findReplayButton(@NotNull GameScreen screen, @NotNull ReplayPanel panel, int button) {
-        Widget region = screen.getHud().getQueueRegion();
-
-        for (float y = region.getTop(); y < region.getTop() + region.getHeight(); y++) {
-            for (float x = region.getLeft(); x < region.getLeft() + region.getWidth(); x++) {
-                if (panel.findButtonAt(x, y) == button) {
-                    return new float[]{x + BUTTON_INSET, y + BUTTON_INSET};
-                }
-            }
-        }
-
-        return Assertions.fail("the replay panel shows button " + button);
     }
 
     @Test

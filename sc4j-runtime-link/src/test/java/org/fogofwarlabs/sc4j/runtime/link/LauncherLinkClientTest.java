@@ -1,7 +1,11 @@
 package org.fogofwarlabs.sc4j.runtime.link;
 
+import org.fogofwarlabs.sc4j.base.work.WorkService;
+import org.fogofwarlabs.sc4j.base.work.WorkSettings;
 import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -27,6 +31,18 @@ final class LauncherLinkClientTest {
         Assertions.assertInstanceOf(LauncherLinkException.class, failure.getCause());
     }
 
+    private @NotNull WorkService service;
+
+    @BeforeEach
+    void createService() {
+        this.service = WorkService.create(WorkSettings.createDefault());
+    }
+
+    @AfterEach
+    void closeService() {
+        this.service.close();
+    }
+
     @Test
     void client_fails_pending_requests_and_runs_close_listeners_when_the_server_closes(@TempDir(factory = SocketTempDirFactory.class) @NotNull Path directory) throws Exception {
         CompletableFuture<Void> closeSeen = new CompletableFuture<>();
@@ -39,7 +55,7 @@ final class LauncherLinkClientTest {
             return new CompletableFuture<>();
         });
 
-        try (LauncherLinkClient client = LauncherLinkClient.connect(server.getAddress(), VERSION)) {
+        try (LauncherLinkClient client = LauncherLinkClient.connect(server.getAddress(), VERSION, this.service.getRoot())) {
             CompletableFuture<byte[]> pending = client.request(WAITING_SERVICE, new byte[0]);
 
             client.addCloseListener(() -> closeSeen.complete(null));
@@ -63,7 +79,7 @@ final class LauncherLinkClientTest {
         try (LauncherLinkServer server = LauncherLinkServer.open(LauncherLinkAddress.create(directory.resolve(SOCKET_NAME)), VERSION)) {
             server.register(WAITING_SERVICE, payload -> new CompletableFuture<>());
 
-            LauncherLinkClient client = LauncherLinkClient.connect(server.getAddress(), VERSION);
+            LauncherLinkClient client = LauncherLinkClient.connect(server.getAddress(), VERSION, this.service.getRoot());
             CompletableFuture<byte[]> pending = client.request(WAITING_SERVICE, new byte[0]);
 
             client.addCloseListener(closeCount::incrementAndGet);
@@ -81,6 +97,6 @@ final class LauncherLinkClientTest {
     void connect_should_fail_without_a_server(@TempDir(factory = SocketTempDirFactory.class) @NotNull Path directory) {
         LauncherLinkAddress address = LauncherLinkAddress.create(directory.resolve(SOCKET_NAME));
 
-        Assertions.assertThrows(LauncherLinkException.class, () -> LauncherLinkClient.connect(address, VERSION));
+        Assertions.assertThrows(LauncherLinkException.class, () -> LauncherLinkClient.connect(address, VERSION, this.service.getRoot()));
     }
 }

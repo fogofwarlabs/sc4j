@@ -5,12 +5,11 @@ import org.jetbrains.annotations.NotNull;
 import java.util.Locale;
 
 /**
- * Writes and reads game time: the time a number of ticks takes at normal speed, by the game's {@link TickRate}, as minutes and seconds
- * ({@code 3:58}), with hours in front from one hour on ({@code 1:02:05}). The game clocks, replay lists and replay viewers of the engine and the
- * mods show game time instead of ticks.
+ * Writes and reads game time: the time a number of ticks takes at normal speed by the game's {@link TickRate}, as minutes and seconds
+ * ({@code 3:58}), with hours in front from one hour on ({@code 1:02:05}).
  */
 public final class GameTimeUtils {
-    private static final long MILLISECONDS_PER_SECOND = 1000;
+    private static final long MICROSECONDS_PER_SECOND = 1_000_000;
     private static final long SECONDS_PER_MINUTE = 60;
     private static final long SECONDS_PER_HOUR = 3600;
 
@@ -25,7 +24,7 @@ public final class GameTimeUtils {
      * @return the game time, for example {@code "3:58"} or {@code "1:02:05"}
      */
     public static @NotNull String format(int ticks, @NotNull TickRate tickRate) {
-        long seconds = tickRate.toMilliseconds(Math.max(0, ticks)) / MILLISECONDS_PER_SECOND;
+        long seconds = tickRate.toMicroseconds(Math.max(0, ticks)) / MICROSECONDS_PER_SECOND;
 
         if (seconds >= SECONDS_PER_HOUR) {
             return String.format(Locale.ROOT, "%d:%02d:%02d",
@@ -68,7 +67,7 @@ public final class GameTimeUtils {
             seconds = seconds * SECONDS_PER_MINUTE + part;
         }
 
-        long tick = Math.ceilDiv(seconds * MILLISECONDS_PER_SECOND, tickRate.getMilliseconds());
+        long tick = tickRate.toTicks(seconds * MICROSECONDS_PER_SECOND);
 
         return tick > Integer.MAX_VALUE ? -1 : (int) tick;
     }

@@ -110,7 +110,7 @@ final class BarrierPeer {
 
     /**
      * Drops the participant: its last turn is agreed from the drop reports, unless it announced its departure and every turn before it
-     * arrived. The turns held now are the local drop count.
+     * arrived. The turns held at the drop are this machine's drop count.
      */
     void drop(int participantCount) {
         PeerDeparture known = this.departure;
@@ -131,7 +131,7 @@ final class BarrierPeer {
         Arrays.fill(this.relaySentTimes, NEVER);
 
         if (known == null) {
-            this.departure      = new PeerDeparture(this.peer, DepartureKind.DROPPED, PeerDeparture.NO_REASON);
+            this.departure      = new PeerDeparture(this.peer, DepartureKind.DROPPED, DepartureReason.NONE);
             this.departureTurns = UNSETTLED;
         } else if (this.getHeldTurns() < this.departureTurns) {
             this.departureTurns = UNSETTLED;

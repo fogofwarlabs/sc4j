@@ -7,17 +7,13 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Finds units by area: the index of unit bounds that every range, rectangle and nearest-unit search uses. A unit enters
- * the index when it is placed in the world, leaves it when it is hidden or removed, and is moved in it after every
- * position change.
+ * Finds units by area over their bounds: range, rectangle and nearest-unit searches. A unit is in the index while it is placed in the world and
+ * is moved in it after every position change. Coordinates are world units; rectangles are inclusive.
  * <p>
- * Coordinates are world units, rectangles are inclusive.
+ * Determinism contract: a query returns units in the index order the implementation documents, never in a hash order; queries change no
+ * simulation state, draw no random value and collect into the caller's {@link UnitList} without allocating.
  * <p>
- * Determinism contract: a query returns units in the index order the implementation documents (for example ascending
- * left edge, then insertion order), never in a hash order; queries change no simulation state, draw no random value and
- * collect into the caller's {@link UnitList} instead of allocating.
- * <p>
- * A game without spatial index gets {@link ScanningSpatialIndex}, which scans the unit pool.
+ * A game without spatial index gets {@link ScanningSpatialIndex}.
  */
 public interface SpatialIndex extends GameSystem {
     /**

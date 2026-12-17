@@ -8,9 +8,9 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Carries a whisper to one connection of a player through one of that connection's home peers: the sender seals the text for the
- * connection's whisper key (from the connection's signed presence) with a fresh X25519 key and ChaCha20-Poly1305, so the home peer sees only
- * the sender, the target and the size. The home peer relays the datagram unchanged to the target connection when it is registered there and
+ * Carries a whisper to one connection of a player through one of that connection's home nodes: the sender seals the text for the
+ * connection's whisper key (from the connection's signed presence) with a fresh X25519 key and ChaCha20-Poly1305, so the home node sees only
+ * the sender, the target and the size. The home node relays the datagram unchanged to the target connection when it is registered there and
  * answers {@link ResultStatus#DELIVERED}, or {@link ResultStatus#UNKNOWN_TARGET} otherwise. A whisper to a player goes as one copy to each of
  * the player's live connections. Nothing is stored for an offline target.
  * <p>

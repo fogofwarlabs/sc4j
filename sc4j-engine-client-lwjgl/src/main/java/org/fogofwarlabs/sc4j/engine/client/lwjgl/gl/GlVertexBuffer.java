@@ -79,8 +79,7 @@ final class GlVertexBuffer implements VertexBuffer {
 
 
     /**
-     * Gives the buffer new storage for a number of vertices with undefined contents, for example to start a new round of a ring of batches
-     * without waiting for draws that still read the old storage.
+     * Gives the buffer new storage of undefined contents for a number of vertices, without waiting for draws that still read the old storage.
      *
      * @param vertexCount the number of vertices
      * @throws IllegalArgumentException if the count is negative

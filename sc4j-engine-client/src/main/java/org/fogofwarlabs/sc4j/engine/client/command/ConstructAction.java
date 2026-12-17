@@ -16,14 +16,11 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Constructs a building with a selected worker: a targeted action whose target is the building's site, which submits one
- * {@link ConstructBuildingCommandType} command for the first selected unit of the local player the game's rules let construct the type now
- * ({@link PlayerActions#checkConstruction}). It refuses a site the order would be refused at: the preview of the build action the command
- * executes ({@link PlayerActions#build}), which checks the site when the construction system checks it as the order is given
- * ({@link ConstructionSystem#isSiteCheckedOnOrder()}); otherwise the game checks the site when the worker places the building. While the action
- * waits for its site, the game screen shows the building's footprint by the game's placement rules. The action is refused ({@link #findRefusal})
- * while no selected unit may construct the type, with the verdict of the first selected unit that could construct it later, else of the first
- * selected unit of the player.
+ * Constructs a building with a selected worker. The action targets the building's site and submits one {@link ConstructBuildingCommandType}
+ * command for the first selected unit of the local player the game's rules let construct the type ({@link PlayerActions#checkConstruction}).
+ * <p>
+ * It refuses a site the preview of the build action refuses ({@link PlayerActions#build}). That preview checks the site only when
+ * {@link ConstructionSystem#isSiteCheckedOnOrder()} is {@code true}; otherwise the game checks it when the worker places the building.
  */
 public final class ConstructAction implements CommandAction {
     private final @NotNull Game game;
@@ -67,7 +64,7 @@ public final class ConstructAction implements CommandAction {
     }
 
     /**
-     * @return {@code true} if the action needs a target the player points at, {@code false} if it runs at once: construction waits for its site
+     * @return {@code true} if the action needs a target the player points at, {@code false} if it runs at once
      */
     @Override
     public boolean isTargeted() {
@@ -75,7 +72,7 @@ public final class ConstructAction implements CommandAction {
     }
 
     /**
-     * Finds the building whose site the action waits for, so that the screen shows its footprint under the pointer while the action waits.
+     * Finds the building type the action places at its target.
      *
      * @return the building type to construct
      */
@@ -85,11 +82,11 @@ public final class ConstructAction implements CommandAction {
     }
 
     /**
-     * Finds the unit that would place the building whose site the action waits for, so that the screen checks the site with it as the builder
-     * and shows the footprint that comes with the site.
+     * Finds the unit that places the action's building, the builder of the site check
+     * ({@link org.fogofwarlabs.sc4j.engine.production.PlacementRules#checkSite}).
      *
-     * @param issuer the issuer: the local player and the selection
-     * @return the first selected unit of the local player that may construct the type now, or {@code null} if there is none
+     * @param issuer the issuer with the local player and the selection
+     * @return the first selected unit of the local player that may construct the type, or {@code null} if there is none
      */
     @Override
     public @Nullable Unit findPlacementBuilder(@NotNull CommandIssuer issuer) {
@@ -99,7 +96,7 @@ public final class ConstructAction implements CommandAction {
     /**
      * Returns the resources the action spends.
      *
-     * @return the cost of the building type in the game's construction system
+     * @return the cost of the building type in the construction system
      */
     @Override
     public @NotNull ResourceCost getCost() {
@@ -109,7 +106,7 @@ public final class ConstructAction implements CommandAction {
     /**
      * Returns the capacity of each kind the action's unit uses.
      *
-     * @return the capacity amounts of the building type in the game's production system
+     * @return the capacity amounts of the building type in the production system
      */
     @Override
     public @NotNull TypeAmounts<CapacityKind> getCapacityCost() {
@@ -118,16 +115,16 @@ public final class ConstructAction implements CommandAction {
 
 
     /**
-     * Submits the action's commands. A targeted action is still the waiting action of the issuer's {@link TargetingMode} while it is
-     * issued; it may refuse the target (for example a place a building cannot stand on), and then it keeps waiting for another.
+     * Submits the action's commands. A targeted action stays the pending action of the issuer's {@link TargetingMode} while it is issued; if it
+     * refuses the target, it keeps waiting for another.
      * <p>
-     * Submits one construction command at the target's position for the first selected unit of the local player that may construct the type
-     * now, if the preview of the build action the command executes allows it ({@link PlayerActions#build}).
+     * Submits one construction command at the target's position for the first selected unit of the local player that may construct the type,
+     * if the preview of the build action allows it ({@link PlayerActions#build}).
      *
-     * @param issuer the issuer: the local player, the selection and the command sink
+     * @param issuer the issuer with the local player, the selection and the command sink
      * @param target the target the player pointed at, or {@code null} for an action without a target
-     * @param queued whether the commands queue after the units' current orders (Shift held)
-     * @return {@code true} if the action took the target, {@code false} if it refused it: here without target, without a unit that may construct the type or at a site the order would be refused at
+     * @param queued whether the commands queue after the units' current orders
+     * @return {@code true} if the action took the target, {@code false} if there is no target, no unit may construct the type or the site is refused
      */
     @Override
     public boolean issue(@NotNull CommandIssuer issuer, @Nullable CommandTarget target, boolean queued) {
@@ -150,13 +147,12 @@ public final class ConstructAction implements CommandAction {
     }
 
     /**
-     * Finds why the action cannot run now for the issuer's player and selection, for example a missing requirement or resource: the verdict
-     * of the game's rules.
+     * Finds why the action cannot run for the issuer's player and selection.
      * <p>
-     * Without a selected unit that may construct the type now, the verdict of the first selected unit of the player that could construct it
-     * later, else of the first selected unit of the player.
+     * Returns the verdict of the first selected unit of the player that may construct the type later, else that of the first selected unit of
+     * the player.
      *
-     * @param issuer the issuer: the local player and the selection
+     * @param issuer the issuer with the local player and the selection
      * @return the refused verdict, or {@code null} if the action may run
      */
     @Override
@@ -165,7 +161,7 @@ public final class ConstructAction implements CommandAction {
     }
 
     /**
-     * Checks whether the game's rules let a player construct the type with a unit now, without a site.
+     * Checks whether the game's rules let a player construct the type with a unit, without a site.
      *
      * @param player the player
      * @param unit   the unit

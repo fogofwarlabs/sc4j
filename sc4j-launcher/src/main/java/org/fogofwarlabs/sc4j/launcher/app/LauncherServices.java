@@ -2,6 +2,9 @@ package org.fogofwarlabs.sc4j.launcher.app;
 
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.base.version.Sc4jVersion;
+import org.fogofwarlabs.sc4j.base.work.WorkLane;
+import org.fogofwarlabs.sc4j.base.work.WorkService;
+import org.fogofwarlabs.sc4j.base.work.WorkSettings;
 import org.fogofwarlabs.sc4j.beaconlink.peer.account.Account;
 import org.fogofwarlabs.sc4j.beaconlink.peer.account.AccountStore;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.file.NodeListFile;
@@ -28,61 +31,46 @@ import org.jetbrains.annotations.Nullable;
 import java.io.Closeable;
 import java.nio.file.Path;
 import java.util.concurrent.Executor;
-import java.util.concurrent.ScheduledExecutorService;
-import java.util.concurrent.ScheduledThreadPoolExecutor;
-import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 import java.util.function.Function;
 
 /**
- * Holds the long-lived services of a running launcher: the host actions (opening web addresses and folders, the chat sound), the session of
- * an account, the launcher's link to the runtimes it starts, its translation and Beacon.Link node, the files of the install it reads and
- * writes, the release client with the launcher updater and the release service that hands the runtimes the launcher's look for the latest
- * release, the mod installer and the mod index, the graphics preference and the executor of the background work. The launcher builds them once
- * when it starts and closes them in the reverse order when it ends.
+ * Holds the long-lived services of the launcher: the host actions (opening web addresses and folders, the chat sound), the session opener,
+ * the launcher's link to the started runtimes, the translation, the Beacon.Link node, the install files, the launcher updater, the release
+ * service, the mod installer, the mod catalog, the graphics preference, the background lane and the launcher's work service.
  * <p>
- * The background executor runs on daemon threads, so a look that hangs on the network never keeps the launcher's process alive.
+ * The services are created once at launcher start and closed in reverse order ({@link #close}). The background lane is a view of the blocking
+ * lane of the work service's root scope.
  */
 public final class LauncherServices implements Closeable {
-    private static final @NotNull String BACKGROUND_THREAD_PREFIX = "launcher-background-";
-    private static final int BACKGROUND_THREADS = 4;
+    private static final @NotNull String BACKGROUND_LANE_NAME = "launcher-background";
+    private static final int BACKGROUND_TASKS = 4;
 
     /**
-     * Opens the services of a launcher: the launcher's link to the runtimes, with the translation and the release service registered on it, and
-     * the launcher's Beacon.Link node, started with the install's node settings.
+     * Opens the services of the launcher: the launcher's link to the runtimes with the translation and the release service registered on it,
+     * and the Beacon.Link node started with the install's node settings.
      *
      * @param install       the install
      * @param version       the launcher version
-     * @param showDocument  opens a web address in the system browser
-     * @param openFolder    opens a folder in the system file manager
-     * @param playChatSound plays the chat notification sound
-     * @param publisher     runs the session's views on the user interface thread
+     * @param showDocument  the action that opens a web address in the system browser
+     * @param openFolder    the action that opens a folder in the system file manager
+     * @param playChatSound the action that plays the chat notification sound
+     * @param publisher     the executor that publishes session changes on the user interface thread
      * @return the opened services
      */
     public static @NotNull LauncherServices open(@NotNull InstallLayout install, @NotNull String version,
                                                  @NotNull Consumer<@NotNull String> showDocument, @NotNull Consumer<@NotNull Path> openFolder,
                                                  @NotNull Runnable playChatSound, @NotNull Executor publisher) {
+        WorkService work = WorkService.create(WorkSettings.createDefault());
         LauncherLinkHost link = LauncherLinkHost.open(install, Sc4jVersion.CURRENT.toString());
-        LauncherTranslation translation = new LauncherTranslation(install.getTranslationFiles(), TranslationPresetUtils.getPresets());
-        LauncherNodeRunner nodeRunner = new LauncherNodeRunner(install);
+        LauncherTranslation translation = new LauncherTranslation(install.getTranslationFiles(), TranslationPresetUtils.getPresets(), work.getRoot());
+        LauncherNodeRunner nodeRunner = new LauncherNodeRunner(install, work.getRoot());
 
         nodeRunner.start();
 
         return new LauncherServices(install, version, showDocument, openFolder,
-                                    account -> LauncherSession.open(install, account, version, publisher), playChatSound,
-                                    link, translation, nodeRunner);
-    }
-
-    private static @NotNull ScheduledExecutorService createBackgroundExecutor() {
-        AtomicInteger count = new AtomicInteger();
-
-        return new ScheduledThreadPoolExecutor(BACKGROUND_THREADS, runnable -> {
-            Thread thread = new Thread(runnable, BACKGROUND_THREAD_PREFIX + count.incrementAndGet());
-
-            thread.setDaemon(true);
-
-            return thread;
-        });
+                                    account -> LauncherSession.open(install, account, version, publisher, work.getRoot()), playChatSound,
+                                    link, translation, nodeRunner, work);
     }
 
 
@@ -111,27 +99,30 @@ public final class LauncherServices implements Closeable {
 
     private final @NotNull GraphicsPreference graphicsPreference;
 
-    private final @NotNull ScheduledExecutorService backgroundExecutor;
+    private final @NotNull WorkLane backgroundLane;
+    private final @NotNull WorkService work;
 
     /**
-     * Creates a {@link LauncherServices} instance from the services the caller opened; the instance registers the translation and its release
-     * service on the launcher's link and closes the services ({@link #close}).
+     * Creates a {@link LauncherServices} instance from opened services and registers the translation and the release service on the launcher's
+     * link. The instance owns the given services and closes them ({@link #close}).
      *
      * @param install       the install
      * @param version       the launcher version
-     * @param showDocument  opens a web address in the system browser
-     * @param openFolder    opens a folder in the system file manager
-     * @param openSession   opens the session of the account the user logs in to
-     * @param playChatSound plays the chat notification sound
-     * @param launcherLink  the launcher's link that the started runtimes connect to, or {@code null} when the launcher has none
+     * @param showDocument  the action that opens a web address in the system browser
+     * @param openFolder    the action that opens a folder in the system file manager
+     * @param openSession   the action that opens the session of the account the user logs in to
+     * @param playChatSound the action that plays the chat notification sound
+     * @param launcherLink  the launcher's link that the started runtimes connect to, or {@code null} if the launcher has none
      * @param translation   the launcher's translation
      * @param nodeRunner    the launcher's Beacon.Link node
+     * @param work          the launcher's work service, which the given services run their work in
      */
     public LauncherServices(@NotNull InstallLayout install, @NotNull String version,
                             @NotNull Consumer<@NotNull String> showDocument, @NotNull Consumer<@NotNull Path> openFolder,
                             @NotNull Function<@NotNull Account, @NotNull LauncherSessionView> openSession, @NotNull Runnable playChatSound,
-                            @Nullable LauncherLinkHost launcherLink, @NotNull LauncherTranslation translation, @NotNull LauncherNodeRunner nodeRunner) {
-        ReleaseClient releaseClient = new ReleaseClient(ReleaseClient.GITHUB_API);
+                            @Nullable LauncherLinkHost launcherLink, @NotNull LauncherTranslation translation, @NotNull LauncherNodeRunner nodeRunner,
+                            @NotNull WorkService work) {
+        ReleaseClient releaseClient = new ReleaseClient(ReleaseClient.GITHUB_API, work.getRoot().getBlocking());
 
         this.install = install;
         this.version = version;
@@ -158,7 +149,8 @@ public final class LauncherServices implements Closeable {
 
         this.graphicsPreference = GraphicsPreference.createDefault();
 
-        this.backgroundExecutor = createBackgroundExecutor();
+        this.backgroundLane = work.getRoot().getBlocking().createLimited(BACKGROUND_LANE_NAME, BACKGROUND_TASKS);
+        this.work           = work;
 
         if (launcherLink != null) {
             launcherLink.register(TranslationLinkService.SERVICE_NAME, new TranslationLinkService(translation));
@@ -209,7 +201,7 @@ public final class LauncherServices implements Closeable {
     }
 
     /**
-     * @return the address of the launcher's link that the started runtimes connect to, or {@code null} when the launcher has none
+     * @return the address of the launcher's link that the started runtimes connect to, or {@code null} if the launcher has none
      */
     public @Nullable LauncherLinkAddress getLauncherLinkAddress() {
         LauncherLinkHost link = this.launcherLink;
@@ -267,7 +259,7 @@ public final class LauncherServices implements Closeable {
     }
 
     /**
-     * @return the release service that hands the runtimes the launcher's look for the latest release
+     * @return the release service that answers the runtimes' latest release requests
      */
     public @NotNull LauncherReleaseService getReleaseService() {
         return this.releaseService;
@@ -281,7 +273,7 @@ public final class LauncherServices implements Closeable {
     }
 
     /**
-     * @return the index of mod repositories
+     * @return the mod catalog
      */
     public @NotNull ModIndex getModIndex() {
         return this.modIndex;
@@ -295,30 +287,33 @@ public final class LauncherServices implements Closeable {
     }
 
     /**
-     * @return the executor of the background work, such as pings and looks for updates
+     * Returns the lane of the background work, such as pings and update checks: a view of the blocking lane of the work service's root scope
+     * that runs a limited number of tasks at a time.
+     *
+     * @return the lane of the background work
      */
-    public @NotNull ScheduledExecutorService getBackgroundExecutor() {
-        return this.backgroundExecutor;
+    public @NotNull WorkLane getBackgroundLane() {
+        return this.backgroundLane;
     }
 
 
     /**
-     * Closes the services in the reverse order of their start: stops the background work, then closes the Beacon.Link node, the
-     * translation and the launcher's link.
+     * Closes the services in reverse order: the Beacon.Link node, the translation, the launcher's link and the work service, which stops the
+     * work that runs in it.
      */
     @Override
     public void close() {
         LauncherLinkHost link = this.launcherLink;
 
         IgnoreException.execute(
-                this.backgroundExecutor::shutdownNow,
                 this.nodeRunner::close,
                 this.translation::close,
                 () -> {
                     if (link != null) {
                         link.close();
                     }
-                }
+                },
+                this.work::close
         );
     }
 }

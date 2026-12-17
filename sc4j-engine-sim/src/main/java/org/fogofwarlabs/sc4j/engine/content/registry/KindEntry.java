@@ -122,7 +122,7 @@ final class KindEntry<T extends ContentType> {
      * Adds a per-player property at the next position and gives it that position as its index.
      *
      * @param property      the per-player property
-     * @param initialValues the property of the types whose definition values the per-player property starts at, or {@code null} for its default
+     * @param initialValues the property of the types the per-player property starts at, or {@code null} for its default
      * @throws IllegalArgumentException if the property has another position elsewhere
      */
     void addPlayerProperty(@NotNull TypeProperty<?> property, @Nullable TypeProperty<?> initialValues) {

@@ -14,17 +14,18 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Shows a room of a demo network game before the start: the room's map, its turn rate and a table of its members (player, slot, faction, and whether
- * they are ready or still wait for the map); the faction of this machine's slot, Ready (toggles this machine's ready flag), Start (the host, once
- * every member is ready) and Leave (back to the network screen). When the game starts, every machine opens its game scene over its room's
- * started network game ({@link DemoLobby#getNetworkGame()}); a refused or closed room goes back to the network screen with the reason
- * ({@link LobbyFailure#describe}).
+ * Shows a room of a demo network game before the start: the room's map, its turn rate and a table of its members (player, player slot,
+ * faction, and whether they are ready or still wait for the map); the faction of this machine's player slot, Ready (toggles this machine's
+ * ready flag), Start (the host, once every member is ready) and Leave (back to the network screen). When the game starts, every machine opens
+ * its game scene over its room's started network game ({@link DemoLobby#getNetworkGame()}); a refused or closed room goes back to the network
+ * screen with the reason ({@link LobbyFailure#describe}).
  */
 public final class NetworkRoomScene extends DemoMenuScene {
     /**
      * The pack id of the room screen's dialog.
      */
     public static final @NotNull String DIALOG = "network-room";
+
     /**
      * The id of the title, which names the room's map.
      */
@@ -45,6 +46,7 @@ public final class NetworkRoomScene extends DemoMenuScene {
      * The id of the status line.
      */
     public static final int STATUS_ID = 13;
+
     /**
      * The id of the ready button.
      */
@@ -59,19 +61,23 @@ public final class NetworkRoomScene extends DemoMenuScene {
     public static final int LEAVE_ID = 22;
 
     private static final @NotNull String TURN_RATE_PREFIX = "Turn rate ";
+
     /**
      * The member table's columns: player, slot, faction, status.
      */
     private static final float @NotNull [] MEMBER_COLUMNS = {0.34f, 0.18f, 0.22f, 0.26f};
     private static final @NotNull List<@NotNull String> MEMBER_HEADERS = List.of("Player", "Slot", "Faction", "Status");
+
     private static final @NotNull String SLOT_PREFIX = "Slot ";
     private static final @NotNull String OBSERVER = "Observer";
     private static final @NotNull String ANY_FACTION = "Any";
+
     private static final @NotNull String READY = "Ready";
     private static final @NotNull String NOT_READY = "Not ready";
     private static final @NotNull String RECEIVING_MAP = "Receiving map";
     private static final @NotNull String MISSING_MAP = "No map";
     private static final @NotNull String CHECKING_MAP = "Checking map";
+
     private static final int READY_COLOR = 0xE0E0E0FF;
     private static final int WAITING_COLOR = 0x909090FF;
 
@@ -132,6 +138,7 @@ public final class NetworkRoomScene extends DemoMenuScene {
 
         factionBox.setEntries(factions);
         factionBox.setSelection(ComboBox.NO_SELECTION);
+
         controller.get(TURN_RATE_ID, Label.class).setText(TURN_RATE_PREFIX + this.lobby.getTurnRate());
 
         controller.bind(READY_ID).onActivated(button -> this.toggleReady());
@@ -162,6 +169,7 @@ public final class NetworkRoomScene extends DemoMenuScene {
 
             if (faction != this.shownFaction && room.getLobbyState() == LobbyState.OPEN && slot != null) {
                 this.shownFaction = faction;
+
                 room.request(RoomChange.faction(slot, faction < 0 ? null : this.getDemo().getContent().getFactions().get(faction)));
             }
         } catch (IOException exception) {
@@ -231,6 +239,7 @@ public final class NetworkRoomScene extends DemoMenuScene {
         DemoClient demo = this.getDemo();
 
         this.started = true;
+
         demo.getClient().getScenes().replace(new DemoGameScene(demo, this.menu, room));
     }
 
@@ -246,7 +255,7 @@ public final class NetworkRoomScene extends DemoMenuScene {
             Faction faction = slot == null ? null : slot.getFaction();
             String status = switch (member.getMapState()) {
                 case PRESENT -> member.isReady() ? READY : NOT_READY;
-                case TRANSFERRING -> RECEIVING_MAP;
+                case TRANSFERRING -> RECEIVING_MAP + " " + member.getMapProgress() + "%";
                 case MISSING -> MISSING_MAP;
                 case UNKNOWN -> CHECKING_MAP;
             };
@@ -281,10 +290,8 @@ public final class NetworkRoomScene extends DemoMenuScene {
     }
 
     /**
-     * Closes the scene: releases what it holds. A switcher closes a scene it opened when the scene is left or the switcher closes, and the
-     * retained scene ({@link org.fogofwarlabs.sc4j.engine.client.scene.SceneSwitcher#setRetainedScene}) only when the switcher closes,
-     * also if it never opened it. It closes no other scene it never opened, such as a requested scene it never switched to or a scene that
-     * failed to open.
+     * Closes the scene and releases what it holds. A switcher closes a scene it opened when the scene is left or the switcher closes, and the
+     * retained scene only when the switcher closes, also if it never opened it. It closes no other scene it never opened.
      * <p>
      * The room closes unless its game started; the network game took the room.
      */

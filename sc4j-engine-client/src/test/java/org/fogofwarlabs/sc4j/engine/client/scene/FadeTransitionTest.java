@@ -11,12 +11,14 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Tests the engine default fade transition: completion after its duration and the growing alpha of its overlay.
+ * Tests that {@link FadeTransition} completes after its duration and draws an overlay with a growing alpha.
  */
 final class FadeTransitionTest {
     private static final long DURATION = 200;
     private static final long START = 1000;
+
     private static final int BLACK = 0x000000;
+
     private static final int WIDTH = 320;
     private static final int HEIGHT = 240;
 
@@ -61,7 +63,7 @@ final class FadeTransitionTest {
          *
          * @param x      the left coordinate
          * @param y      the top coordinate
-         * @param width  the width, or a negative value to draw over the whole target again
+         * @param width  the width, or a negative value to lift the limit
          * @param height the height
          */
         @Override
@@ -73,7 +75,7 @@ final class FadeTransitionTest {
          *
          * @param width  the image width in pixels
          * @param height the image height in pixels
-         * @param colors the row-major pixels, top row first, packed {@code 0xAARRGGBB} with straight alpha as the resource model stores them
+         * @param colors the row-major pixels, top row first, packed {@code 0xAARRGGBB} with straight alpha
          * @return never
          * @throws UnsupportedOperationException always
          */

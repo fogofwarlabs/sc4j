@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.engine.action.ActionRequest;
 import org.fogofwarlabs.sc4j.engine.action.PlayerActions;
 import org.fogofwarlabs.sc4j.engine.command.CommandInput;
 import org.fogofwarlabs.sc4j.engine.command.CommandOutput;
+import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
 import org.fogofwarlabs.sc4j.engine.entity.EntityRef;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
@@ -16,8 +17,8 @@ import org.jetbrains.annotations.NotNull;
 import java.io.IOException;
 
 /**
- * Sets the rally point of a player's producing unit, on a point or on a unit: the engine default command of a person's rally point. A mod
- * registers it in its {@link org.fogofwarlabs.sc4j.engine.command.CommandRegistry} under the id of its command stream.
+ * Sets the rally point of a player's producing unit on a point or on a unit. A mod registers it in its
+ * {@link CommandRegistry} under the id of its command stream.
  * {@snippet :
  * SetRallyPointCommandType rally = new SetRallyPointCommandType(4);
  * sink.submit(player, rally, rally.create(game, producer, x, y));
@@ -26,10 +27,9 @@ import java.io.IOException;
  * <p>
  * The payload is {@value #PAYLOAD_LENGTH} little-endian bytes: a reference to the producer (eight bytes, {@link EntityRef#encode()}), the rally
  * point's x and y (four bytes each) and a reference to the target unit ({@link EntityRef#NONE} for a rally point on a point). Executing a command
- * resolves the references against the game's unit pool: a producer whose slot was freed or reused since does nothing, and a target that left the
- * game since leaves the rally point on its point. Otherwise the game's player actions set the rally point ({@link PlayerActions#setRallyPoint},
- * {@link PlayerActions#setRallyTarget}), which refuses a unit the issuing player does not own and a game without rally points
- * ({@link RallyPoints}).
+ * does nothing for a producer whose pool slot is freed or reused, and sets the rally point on the command's point for a target whose pool slot is
+ * freed or reused. Otherwise it sets the rally point through {@link PlayerActions#setRallyPoint} or {@link PlayerActions#setRallyTarget}, which
+ * refuse a unit the issuing player does not own and a game without rally points ({@link RallyPoints}).
  * <p>
  * Determinism contract: executing a command changes only the producer's rally point, through the game's player actions.
  */
@@ -65,7 +65,7 @@ public final class SetRallyPointCommandType implements CommandType<SetRallyPoint
 
 
     /**
-     * Creates a {@link SetRallyPointCommand} instance that sets the rally point of a producer, encoding the producer for the game.
+     * Creates a {@link SetRallyPointCommand} instance that sets the rally point of a producer on a point.
      *
      * @param game     the game the producer belongs to
      * @param producer the producing unit
@@ -78,7 +78,7 @@ public final class SetRallyPointCommandType implements CommandType<SetRallyPoint
     }
 
     /**
-     * Creates a {@link SetRallyPointCommand} instance that sets the rally point of a producer on a unit, encoding the units for the game.
+     * Creates a {@link SetRallyPointCommand} instance that sets the rally point of a producer on a unit.
      *
      * @param game     the game the units belong to
      * @param producer the producing unit

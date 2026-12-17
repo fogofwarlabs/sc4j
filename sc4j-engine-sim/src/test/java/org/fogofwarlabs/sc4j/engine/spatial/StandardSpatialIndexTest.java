@@ -17,9 +17,8 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 
 /**
- * Tests the engine default spatial index, a bucket grid over the map: rectangle queries in bucket and slot order, nearest queries by the exact
- * distance to the bounds, units that move between buckets or stand outside the map, and the index after a state snapshot, which holds the bucket
- * of every unit and refuses a bucket outside the grid.
+ * Tests the rectangle and nearest queries of the {@link StandardSpatialIndex}, units that move between buckets or stand outside the map, and the
+ * index across a state snapshot.
  */
 final class StandardSpatialIndexTest {
     private static final int MAP_TILES = 16;
@@ -59,7 +58,7 @@ final class StandardSpatialIndexTest {
         builder.getContent().register(BOX, new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.COLLISION, CollisionShape.box(UNIT_EXTENT))
                                                                                       .build());
 
-        GameSetup setup = new GameSetup.Builder(new MapReference(map.getName(), new byte[0]))
+        GameSetup setup = new GameSetup.Builder(new MapReference(map.getName(), 0L, new byte[0]))
                 .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
                 .build();
 

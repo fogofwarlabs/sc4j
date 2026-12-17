@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.beaconlink.api.community;
 
+import org.fogofwarlabs.sc4j.beaconlink.api.BeaconLinkSession;
 import org.fogofwarlabs.sc4j.beaconlink.api.LinkPlayer;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -9,8 +10,8 @@ import java.util.List;
 /**
  * Holds the community part of a Beacon.Link session: this player's presence, the chat channels it joined, whispers, friends and the ignore
  * list. The session publishes a signed presence in its mod's topic, in every joined channel and in its own player topic, and subscribes to
- * those topics at its home peers, which push it every new presence and line. Every operation only starts work; the owning session's
- * {@link org.fogofwarlabs.sc4j.beaconlink.api.BeaconLinkSession#poll()} carries it out and calls the listeners. It is used by the
+ * those topics at its home nodes, which push it every new presence and line. Every operation only starts work; the owning session's
+ * {@link BeaconLinkSession#poll()} carries it out and calls the listeners. It is used by the
  * session's thread.
  */
 public interface CommunitySession {
@@ -93,7 +94,7 @@ public interface CommunitySession {
     void setStatus(@NotNull PlayerStatus status);
 
     /**
-     * Sets the text the session's presence shows while it is away ({@link PlayerStatus#AWAY}); the others see it in their user lists and when
+     * Sets the text the session's presence shows while it is away ({@link PlayerStatus#AWAY}); the others see it in their member lists and when
      * they whisper to this player.
      *
      * @param text the away text, cut to {@value #MAXIMUM_AWAY_TEXT_LENGTH} UTF-8 bytes; empty for none
@@ -120,8 +121,8 @@ public interface CommunitySession {
     @NotNull Whisper whisper(@NotNull LinkPlayer player, @NotNull String text);
 
     /**
-     * Ignores a player: its lines and whispers are no longer handed out, and mods hide its rooms. The ignore list belongs to the account: every
-     * session of the account shares it and follows the others' changes within seconds (a guest's lives in memory for the run). Nothing of it
+     * Ignores a player: its lines and whispers are not handed out, and mods hide its rooms. The ignore list belongs to the account: every
+     * session of the account shares it and follows the others' changes within seconds (a guest account's lives in memory for the run). Nothing of it
      * goes on the network.
      *
      * @param player the player
@@ -136,7 +137,8 @@ public interface CommunitySession {
     void unignore(@NotNull LinkPlayer player);
 
     /**
-     * Adds a friend: the session follows the player's presence in its player topic. The install keeps its friends.
+     * Adds a friend: the session follows the player's presence in its player topic. The friend list belongs to the account: every session of
+     * the account shares it (a guest account's lives in memory for the run).
      *
      * @param player the player
      * @throws IllegalArgumentException if the player is this session's own

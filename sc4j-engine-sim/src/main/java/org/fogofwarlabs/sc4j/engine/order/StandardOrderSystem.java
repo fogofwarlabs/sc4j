@@ -15,6 +15,7 @@ import org.fogofwarlabs.sc4j.engine.content.table.TypeTable;
 import org.fogofwarlabs.sc4j.engine.content.type.*;
 import org.fogofwarlabs.sc4j.engine.content.value.OrderTargetKind;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
+import org.fogofwarlabs.sc4j.engine.entity.UnitLifecycleState;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityAllocator;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityRefColumn;
@@ -28,7 +29,9 @@ import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.pool.PoolCapacityKey;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotBuffer;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.jetbrains.annotations.NotNull;
@@ -40,37 +43,38 @@ import java.util.function.BiConsumer;
 import java.util.function.Function;
 
 /**
- * Keeps the orders of units in unit columns it declares and runs their {@link OrderBehavior}s: the engine default {@link OrderSystem}. A mod
- * registers it under {@link OrderSystem#KEY} with the behaviors of its order types (and, if it has rules of its own, its {@link OrderValidator}),
- * and either calls {@link #update} for each unit from its own unit phase or lists the system as the order phase ({@link #run}).
+ * Keeps the orders of units in unit columns it declares and runs their {@link OrderBehavior}s: the engine default {@link OrderSystem}. It runs
+ * as the order phase ({@link #run}), or a mod's own unit phase calls {@link #update} for each unit.
  * {@snippet :
  * builder.useSystem(OrderSystem.KEY, context -> new StandardOrderSystem((game, behaviors) -> behaviors.register(move, moveBehavior)))
  *        .setPoolCapacity(StandardOrderSystem.QUEUED_ORDERS, 400)
  *        .addTickPhase(OrderSystem.KEY);
  *}
  * <p>
- * The current order of a unit (type, target point, target unit, operand) and the ends of its queue are unit columns. An issued order is checked
- * by the validator ({@link StandardOrderValidator} by default); an assigned order is not. Issuing or assigning a replacing order empties the
- * unit's queue and makes the order current. Issuing or assigning a queued order appends it at the end of the queue, taken from the system's pool
- * of queued orders, whose size is the pool capacity {@link #QUEUED_ORDERS} of the game. Of a target the system keeps what the order type's target
- * kind takes ({@link OrderProperties#TARGET_KIND}): nothing for {@link OrderTargetKind#NONE} (the target point is the unit's position), the point
- * for {@link OrderTargetKind#POINT} (a unit target stands for its position), the point and the unit otherwise (the point of a unit without point is
- * the unit's position); a target of nothing aims at the unit's position. It keeps the target's content operand whatever the target kind, for the
- * current and for each queued order, so a behavior reads the operand of the order it runs ({@link #findOrderOperand}). Finishing the current order
- * makes the first queued order current, or, with an empty queue, the idle order of the unit's type ({@link UnitProperties#IDLE_ORDER}), targeted
- * at the unit's position, whoever owns the unit; a controller that idles its units otherwise issues its own orders. Whenever issuing, assigning or
- * finishing made an order current, the system starts it ({@link OrderBehavior#start}). The update runs the behavior of the current order type; a
- * unit without order type, or whose type has no behavior, does nothing.
+ * An issued order is checked by the validator ({@link StandardOrderValidator} by default); an assigned order is not. A replacing order empties
+ * the unit's queue and becomes current. A queued order is appended to the queue from the pool of queued orders, whose capacity is the pool capacity
+ * {@link #QUEUED_ORDERS}. Of a target the system keeps what the order type's {@link OrderProperties#TARGET_KIND} takes:
+ * <ul>
+ *     <li>{@link OrderTargetKind#NONE}: nothing; the target point is the unit's position;</li>
+ *     <li>{@link OrderTargetKind#POINT}: the point; a unit target stands for its position;</li>
+ *     <li>otherwise the point and the unit; a unit target without a point stands at the unit's position.</li>
+ * </ul>
+ * A target of nothing aims at the unit's position. The content operand is kept for the current and each queued order
+ * ({@link #findOrderOperand}).
  * <p>
- * The system hears the unit lifecycle ({@link UnitLifecycleListener}): a completed unit gets its idle order, a unit that changes owner loses its
- * orders and gets its idle order, and a removed unit loses its orders ({@link #removeOrders}).
+ * Finishing the current order makes the first queued order current or, with an empty queue, the idle order of the unit's type
+ * ({@link UnitProperties#IDLE_ORDER}) at the unit's position. An order that becomes current is started ({@link OrderBehavior#start}). The update
+ * runs the behavior of the current order type; a unit without order type or behavior does nothing.
  * <p>
- * As a phase, the system updates every allocated unit of the pool in ascending slot order; a unit freed during the phase before its turn is
- * skipped, a unit allocated during the phase in a later slot is updated in it.
+ * On the unit lifecycle ({@link UnitLifecycleListener}), a completed unit gets its idle order, a unit that changes owner loses its orders and
+ * gets its idle order, and a removed unit loses its orders ({@link #removeOrders}).
+ * <p>
+ * As a phase, the system updates every allocated unit in ascending pool slot order; a unit freed during the phase before its turn is skipped,
+ * a unit allocated during the phase in a later pool slot is updated.
  * <p>
  * Determinism contract: the operations change only the named unit's order columns and the pool of queued orders, in call order; they draw no
- * random value and allocate nothing. A freed queued order is reused first. The phase visits the slots in ascending order. The order columns are
- * part of the unit pool's hash and snapshot; the system hashes and snapshots its pool of queued orders.
+ * random value and allocate nothing. A freed queued order is reused first. The order columns are part of the unit pool's hash and snapshot; the
+ * system hashes and snapshots its pool of queued orders.
  */
 public final class StandardOrderSystem implements OrderSystem, UnitLifecycleListener, StateHashContributor, SnapshotContributor, TickPhase {
     /**
@@ -97,11 +101,11 @@ public final class StandardOrderSystem implements OrderSystem, UnitLifecycleList
     private static final @NotNull ColumnKey<IntColumn> ORDER_OPERAND = ColumnKey.ofInt("order.operand", TypeRegistry.NO_INDEX,
                                                                                        ColumnReset.ON_ALLOCATE);
     /**
-     * The unit column of the slot of the first queued order, {@link QueuedOrder#NONE} for an empty queue.
+     * The unit column of the pool slot of the first queued order, {@link QueuedOrder#NONE} for an empty queue.
      */
     private static final @NotNull ColumnKey<IntColumn> FIRST_ORDER = ColumnKey.ofInt("order.first-queued", QueuedOrder.NONE, ColumnReset.ON_ALLOCATE);
     /**
-     * The unit column of the slot of the last queued order, {@link QueuedOrder#NONE} for an empty queue.
+     * The unit column of the pool slot of the last queued order, {@link QueuedOrder#NONE} for an empty queue.
      */
     private static final @NotNull ColumnKey<IntColumn> LAST_ORDER = ColumnKey.ofInt("order.last-queued", QueuedOrder.NONE, ColumnReset.ON_ALLOCATE);
 
@@ -147,7 +151,7 @@ public final class StandardOrderSystem implements OrderSystem, UnitLifecycleList
         }
 
         /**
-         * @return the order system that runs the behavior, which keeps the order state of its units
+         * @return the order system that runs the behavior
          */
         @Override
         public @NotNull OrderSystem getOrders() {
@@ -155,7 +159,7 @@ public final class StandardOrderSystem implements OrderSystem, UnitLifecycleList
         }
 
         /**
-         * @return a target the behavior fills for an order it assigns or issues during the call; the order system copies what it keeps, so the same instance serves every behavior of the dispatch without allocating
+         * @return a reusable target for an order the behavior assigns or issues during the call; the order system copies what it keeps
          */
         @Override
         public @NotNull MutableOrderTarget getScratchTarget() {
@@ -172,8 +176,8 @@ public final class StandardOrderSystem implements OrderSystem, UnitLifecycleList
     }
 
     /**
-     * Returns the x coordinate the system keeps of a target: the unit's own for an order without target or of kind
-     * {@link OrderTargetKind#NONE}, else the target's.
+     * Returns the x coordinate the system keeps of a target: the unit's own for a target of nothing or a kind that takes no point, else the
+     * target's.
      */
     private static int getTargetX(@NotNull OrderTargetKind kind, @NotNull Unit unit, @NotNull OrderTarget target) {
         return kind.takesPoint() && !target.isNone() ? target.getX() : unit.getPositionX();
@@ -219,20 +223,19 @@ public final class StandardOrderSystem implements OrderSystem, UnitLifecycleList
     private @Nullable IntColumn queuedOperands;
 
     /**
-     * Creates a {@link StandardOrderSystem} instance that checks orders with the engine default {@link StandardOrderValidator}; it holds no
-     * behavior and no queued order until it is attached.
+     * Creates a {@link StandardOrderSystem} instance that checks orders with {@link StandardOrderValidator}.
      *
-     * @param registration registers the behavior of each order type that has one when the system is attached ({@link #attach})
+     * @param registration registers the behaviors of the order types when the system is attached ({@link #attach})
      */
     public StandardOrderSystem(@NotNull BiConsumer<@NotNull Game, @NotNull OrderRegistry<OrderBehavior<OrderContext>>> registration) {
         this(registration, StandardOrderValidator::new);
     }
 
     /**
-     * Creates a {@link StandardOrderSystem} instance; it holds no behavior, no validator and no queued order until it is attached.
+     * Creates a {@link StandardOrderSystem} instance.
      *
-     * @param registration     registers the behavior of each order type that has one when the system is attached ({@link #attach})
-     * @param validatorFactory creates the validator of the issued orders when the system is attached, with every system of the game created
+     * @param registration     registers the behaviors of the order types when the system is attached ({@link #attach})
+     * @param validatorFactory creates the validator of issued orders when the system is attached
      */
     public StandardOrderSystem(@NotNull BiConsumer<@NotNull Game, @NotNull OrderRegistry<OrderBehavior<OrderContext>>> registration,
                                @NotNull Function<@NotNull Game, @NotNull OrderValidator> validatorFactory) {
@@ -336,7 +339,7 @@ public final class StandardOrderSystem implements OrderSystem, UnitLifecycleList
      * Returns the target unit of a unit's current order.
      *
      * @param unit the unit
-     * @return the target unit, or {@code null} for a point target or a target that no longer exists
+     * @return the target unit, or {@code null} for a point target or a removed target unit
      * @throws IllegalStateException if the system is not attached
      */
     @Override
@@ -345,10 +348,9 @@ public final class StandardOrderSystem implements OrderSystem, UnitLifecycleList
     }
 
     /**
-     * Finds the content operand of a unit's current order, such as the building type of a build order ({@link OrderTarget#getOperand()}), so a
-     * behavior reads the operand of the order it runs.
+     * Finds the content operand of a unit's current order ({@link OrderTarget#getOperand()}).
      * <p>
-     * The operand the order was given or assigned with, or the one its queued order carried; an idle order has none.
+     * An idle order has no operand.
      *
      * @param unit the unit
      * @return the operand, or {@code null} if the current order has none
@@ -362,7 +364,7 @@ public final class StandardOrderSystem implements OrderSystem, UnitLifecycleList
     }
 
     /**
-     * Moves the target point of a unit's current order, for a behavior that retargets its order.
+     * Moves the target point of a unit's current order.
      *
      * @param unit    the unit
      * @param targetX the x coordinate of the new target point
@@ -376,7 +378,7 @@ public final class StandardOrderSystem implements OrderSystem, UnitLifecycleList
     }
 
     /**
-     * Sets the target unit of a unit's current order, for a behavior that retargets its order.
+     * Sets the target unit of a unit's current order.
      *
      * @param unit       the unit
      * @param targetUnit the new target unit, or {@code null} for the target point
@@ -408,9 +410,8 @@ public final class StandardOrderSystem implements OrderSystem, UnitLifecycleList
 
 
     /**
-     * Declares the columns this system keeps per entity, such as its per-unit state; the game creates them in its pools after the columns of
-     * the game definition, in system registration order. Called once per game, after every system is created and before the pools exist; the
-     * default declares nothing.
+     * Declares the columns this system keeps per entity; the game creates them in its pools after the columns of the game definition, in system
+     * registration order. Called once per game, after every system is created and before the pools exist.
      * <p>
      * Declares the order columns of the units: the current order type, target point, target unit and operand, the ends of the queue, and the
      * patrol origin of the engine's {@link PatrolBehavior}.
@@ -429,9 +430,8 @@ public final class StandardOrderSystem implements OrderSystem, UnitLifecycleList
     /**
      * Resolves what this system uses from the game. Called once, after every system exists.
      * <p>
-     * Creates the behavior registry over the order types of the content, calls the registration once with the game (whose hooks and systems a
-     * behavior may keep) and freezes the registry; reads the target kind of every order type, creates the validator, binds the unit type table
-     * and the order columns of the units, and creates the pool of queued orders with the game's pool capacity {@link #QUEUED_ORDERS}.
+     * Registers and freezes the behaviors, creates the validator, binds the order columns of the units and creates the pool of queued orders
+     * with the game's pool capacity {@link #QUEUED_ORDERS}.
      *
      * @param game the game
      */
@@ -485,9 +485,9 @@ public final class StandardOrderSystem implements OrderSystem, UnitLifecycleList
     }
 
     /**
-     * Checks whether a unit may take an order now, by the system's {@link OrderValidator}, without giving it.
+     * Checks whether a unit may take an order by the system's {@link OrderValidator}, without giving it.
      *
-     * @param request   the request of the order, handed to the validator as it is
+     * @param request   the request of the order
      * @param unit      the unit
      * @param orderType the order type
      * @param target    what the order is aimed at, with its operand
@@ -502,11 +502,10 @@ public final class StandardOrderSystem implements OrderSystem, UnitLifecycleList
     }
 
     /**
-     * Gives a unit an order after checking it ({@link #checkOrder}): the order replaces the unit's orders and becomes current, or with
+     * Gives a unit an order after checking it ({@link #checkOrder}). The order replaces the unit's orders and becomes current, or with
      * {@code queued} is appended after them. A preview request ({@link ActionRequest#isPreview()}) is only checked and changes nothing.
      * <p>
-     * A replacing order empties the queue, becomes current and starts; a queued order takes a queued order from the pool, and with none left it
-     * is not queued, which a preview of a queued order answers too. The order keeps the target's operand ({@link #findOrderOperand}).
+     * A replacing order starts. A queued order is not queued when the pool of queued orders is full; a preview reports that too.
      *
      * @param request   the request of the order
      * @param unit      the unit
@@ -540,12 +539,11 @@ public final class StandardOrderSystem implements OrderSystem, UnitLifecycleList
     }
 
     /**
-     * Checks whether a unit would take an order the game's rules chose now ({@link #assignOrder(Unit, OrderType, OrderTarget, boolean)}), without
-     * giving it and without the validator: what a preview on the trusted path of the player actions answers
-     * ({@link PlayerActions#assignOrder(ActionRequest, Unit, OrderType, OrderTarget, boolean)}).
+     * Checks whether a unit would take an order chosen by the game's rules ({@link #assignOrder(Unit, OrderType, OrderTarget, boolean)}), without
+     * giving it and without the validator. It answers a preview of
+     * {@link PlayerActions#assignOrder(ActionRequest, Unit, OrderType, OrderTarget, boolean)}.
      * <p>
-     * A replacing order is always taken; a queued order is not when no queued order is left in the pool, as a preview of an issued queued order
-     * answers.
+     * A replacing order is always taken; a queued order is not when the pool of queued orders is full.
      *
      * @param unit      the unit
      * @param orderType the order type
@@ -562,13 +560,10 @@ public final class StandardOrderSystem implements OrderSystem, UnitLifecycleList
     }
 
     /**
-     * Gives a unit an order the game's rules chose, without checking it: the order replaces the unit's orders and becomes current, or with
-     * {@code queued} is appended after them by the system's queue rules. A behavior or a system moves a unit to its next order through it, and a
-     * computer player gives or queues an order its rules chose through the trusted path of the player actions
-     * ({@link PlayerActions#assignOrder(ActionRequest, Unit, OrderType, OrderTarget, boolean)}).
+     * Gives a unit an order chosen by the game's rules, without checking it. The order replaces the unit's orders and becomes current, or with
+     * {@code queued} is appended after them by the system's queue rules.
      * <p>
-     * A replacing order returns the queued orders to the pool, becomes current with the target's operand and starts; a queued order is appended
-     * at the end of the queue as an issued queued order is, with the target's operand, and with no queued order left in the pool it is not queued.
+     * A replacing order starts. A queued order is not queued when the pool of queued orders is full.
      *
      * @param unit      the unit
      * @param orderType the order type
@@ -594,8 +589,8 @@ public final class StandardOrderSystem implements OrderSystem, UnitLifecycleList
     /**
      * Ends a unit's current order; the next queued order, or the idle order of the unit's type, becomes current.
      * <p>
-     * The first queued order returns to the pool once it is current, with its operand; the idle order targets the unit's position, without
-     * operand. The system starts the new current order.
+     * The first queued order returns to the pool once it is current; the idle order targets the unit's position, without operand. The new
+     * current order starts.
      *
      * @param unit the unit
      * @throws IllegalStateException if the system is not attached
@@ -666,7 +661,7 @@ public final class StandardOrderSystem implements OrderSystem, UnitLifecycleList
     /**
      * Runs this phase of the current tick.
      * <p>
-     * Updates every allocated unit of the pool in ascending slot order.
+     * Updates every allocated unit of the pool in ascending pool slot order.
      *
      * @param game the game
      * @throws IllegalStateException if the system is not attached
@@ -683,8 +678,7 @@ public final class StandardOrderSystem implements OrderSystem, UnitLifecycleList
     }
 
     /**
-     * Removes the current and the queued orders of a unit, for example of a unit that leaves the game or changes owner; the queued orders return
-     * to the order pool.
+     * Removes the current and the queued orders of a unit; the queued orders return to the order pool.
      * <p>
      * The current order becomes no order type, target point {@code (0, 0)}, no target unit and no operand.
      *
@@ -700,7 +694,7 @@ public final class StandardOrderSystem implements OrderSystem, UnitLifecycleList
     }
 
     /**
-     * Called when a unit is complete ({@link org.fogofwarlabs.sc4j.engine.entity.UnitLifecycleState#COMPLETE}).
+     * Called when a unit is complete ({@link UnitLifecycleState#COMPLETE}).
      * <p>
      * Gives the unit its idle order ({@link #finishOrder}).
      *
@@ -745,12 +739,46 @@ public final class StandardOrderSystem implements OrderSystem, UnitLifecycleList
     /**
      * Mixes this part of the simulation state into the hash: the pool of queued orders.
      *
-     * @param hash the hash being computed
+     * @param hash  the hash being computed
+     * @param scope the scope of the pass, {@link StateScope#SHARED} for the shared state hash or {@link StateScope#MACHINE} for the full one
      * @throws IllegalStateException if the system is not attached
      */
     @Override
-    public void contributeStateHash(@NotNull StateHash hash) {
-        requireAttached(this.queuedOrders).getPool().contributeStateHash(hash);
+    public void contributeStateHash(@NotNull StateHash hash, @NotNull StateScope scope) {
+        requireAttached(this.queuedOrders).getPool().contributeStateHash(hash, scope);
+    }
+
+    /**
+     * Checks whether this part holds state its shared pass leaves out. The game asks its content, pools and systems once, after its systems are
+     * attached ({@link Game#hasMachineState()}). A part made of other contributors answers for them too.
+     * <p>
+     * Checks the pool of queued orders ({@link EntityPool#hasMachineState()}).
+     *
+     * @return {@code true} if this part holds state its shared pass leaves out, {@code false} otherwise
+     * @throws IllegalStateException if the system is not attached
+     */
+    @Override
+    public boolean hasMachineState() {
+        return requireAttached(this.queuedOrders).getPool().hasMachineState();
+    }
+
+    /**
+     * Tests whether this part can write its state concurrently with the other parts of its game that answer {@code true}
+     * ({@link StateSnapshotBuffer#capture}). Such a part's {@link #writeSnapshot} only reads, or changes
+     * only state that no other part's {@link #writeSnapshot}, {@link StateHashContributor#contributeStateHash} or getter reads, and writes the same
+     * values on any thread. It never runs while the game runs a tick or while the same part writes its state for another capture. A part made of
+     * other contributors answers for them too ({@link SnapshotContributor#isConcurrentCaptureReady}). A part that answers {@code false} is written
+     * alone, after every part before it and before every part after it, as a single writer writes it.
+     * <p>
+     * The pool of queued orders answers; a system that is not attached is written alone.
+     *
+     * @return {@code true} if this part can write its state concurrently with other parts, {@code false} otherwise
+     */
+    @Override
+    public boolean canCaptureConcurrently() {
+        EntityAllocator<QueuedOrder> allocator = this.queuedOrders;
+
+        return allocator != null && allocator.canCaptureConcurrently();
     }
 
     /**
@@ -838,7 +866,7 @@ public final class StandardOrderSystem implements OrderSystem, UnitLifecycleList
     }
 
     /**
-     * Tells whether a queued order could be appended now: the pool of queued orders has a free slot or grows by itself.
+     * Checks whether the pool of queued orders has a free slot or grows by itself.
      */
     private boolean hasQueueRoom() {
         EntityPool<QueuedOrder> pool = requireAttached(this.queuedOrders).getPool();

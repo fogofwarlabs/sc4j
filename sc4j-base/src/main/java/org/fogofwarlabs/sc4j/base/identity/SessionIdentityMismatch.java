@@ -4,7 +4,7 @@ import org.jetbrains.annotations.NotNull;
 
 /**
  * Names the first part in which two {@link SessionIdentity}s differ ({@link SessionIdentity#findMismatch}), the reason a lobby refuses a
- * joiner or a replay refuses to load.
+ * guest or a replay refuses to load.
  */
 public enum SessionIdentityMismatch {
     /**

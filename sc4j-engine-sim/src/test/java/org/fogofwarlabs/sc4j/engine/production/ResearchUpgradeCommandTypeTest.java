@@ -12,8 +12,7 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 
 /**
- * Tests the engine upgrade command: its payload reads back into an equal command, and it starts the next upgrade level at the issuing player's
- * producer only and ignores an unknown upgrade.
+ * Tests the engine upgrade command: its payload round trip and the upgrade at the issuing player's producer only.
  */
 final class ResearchUpgradeCommandTypeTest {
     private static final int UPGRADE_ID = 7;

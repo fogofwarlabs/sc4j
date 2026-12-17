@@ -12,7 +12,7 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 
 /**
- * Tests that the world picker picks by its pick order: a game's own order decides the picked unit, the local player's sight still applies.
+ * Tests that {@link WorldPicker} picks the unit its pick order decides.
  */
 final class WorldPickerTest {
     private static final int SCREEN_WIDTH = 800;

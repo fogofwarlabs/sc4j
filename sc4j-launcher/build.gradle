@@ -38,6 +38,8 @@ dependencies {
     testImplementation testFixtures(project(':sc4j-net-nat'))
     // The local stand-in for GitHub (org.fogofwarlabs.sc4j.catalog.test.ReleaseServerScenario).
     testImplementation testFixtures(project(':sc4j-catalog'))
+    // The direct work service of the tests (org.fogofwarlabs.sc4j.base.work.DirectWorkService).
+    testImplementation testFixtures(project(':sc4j-base'))
 }
 
 javafx {

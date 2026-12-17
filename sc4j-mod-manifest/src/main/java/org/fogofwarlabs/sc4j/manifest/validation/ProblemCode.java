@@ -3,8 +3,8 @@ package org.fogofwarlabs.sc4j.manifest.validation;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Names the kinds of problems that reading a mod jar, its manifest, its settings schema or a settings value file can
- * find. Each kind has a stable code that the launcher and tools may match; the human message of a problem may change.
+ * Names the kinds of problems that reading a mod jar, its manifest, its settings schema, a settings value file or setting command line
+ * arguments can find. Each kind has a stable code; the message of a problem is not stable.
  */
 public enum ProblemCode {
     /**
@@ -32,7 +32,7 @@ public enum ProblemCode {
      */
     FIELD_VALUE("field.value"),
     /**
-     * The manifest {@code format} is not one this release reads.
+     * The manifest {@code format} is not supported.
      */
     FORMAT_UNSUPPORTED("format.unsupported"),
     /**
@@ -48,7 +48,7 @@ public enum ProblemCode {
      */
     ENGINE_SYNTAX("engine.syntax"),
     /**
-     * The runtime's engine version does not support the mod's {@code engine} version.
+     * The engine API version the runtime provides does not support the mod's {@code engine} version.
      */
     ENGINE_UNSUPPORTED("engine.unsupported"),
     /**
@@ -56,24 +56,26 @@ public enum ProblemCode {
      */
     ENTRY_SYNTAX("entry.syntax"),
     /**
-     * An image the manifest names is not in the jar, or is not a PNG file.
+     * An image the manifest names is not in the jar, is too large or is not a PNG file.
      */
     IMAGE_MISSING("image.missing"),
     /**
-     * Two settings have the same key.
+     * Two settings have the same key or shared name, a setting has the key of an engine setting, or {@code engineSettings} lists a key
+     * twice.
      */
     SETTING_DUPLICATE("setting.duplicate"),
     /**
-     * A setting has an unknown {@code type}.
+     * A setting has an unknown {@code type} or a type that only code may declare.
      */
     SETTING_TYPE_UNKNOWN("setting.type.unknown"),
     /**
      * A setting definition is inconsistent, such as a {@code default} that fails its own checks or {@code min} above
-     * {@code max}.
+     * {@code max}. The code also marks an {@code engineDefaults} or {@code engineSettings} key that names no engine setting.
      */
     SETTING_INVALID("setting.invalid"),
     /**
-     * A settings value file is not valid JSON or not in the settings value format.
+     * A settings value file cannot be read, is not valid JSON or is not in the settings value format, or setting command line arguments do
+     * not match the options.
      */
     VALUES_SYNTAX("values.syntax"),
     /**
@@ -105,11 +107,12 @@ public enum ProblemCode {
      */
     VALUE_EXTENSION("value.extension"),
     /**
-     * A {@code choice} value is not one of the {@code options}.
+     * A {@code choice} or {@code enum} value is not one of the options, or a key binding names an action the setting does not declare or
+     * binds a key stroke twice.
      */
     VALUE_OPTION("value.option"),
     /**
-     * An {@code integer} value is outside {@code min} and {@code max}.
+     * A number or a pair lies outside its minimum and maximum or is not finite, or a list has too few or too many elements.
      */
     VALUE_RANGE("value.range"),
     /**

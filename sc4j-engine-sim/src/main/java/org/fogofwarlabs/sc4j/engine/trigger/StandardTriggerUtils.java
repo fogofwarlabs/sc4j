@@ -11,8 +11,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.List;
 
 /**
- * Creates the triggers of the usual skirmish victory rules for every player that is not neutral, from the engine conditions and actions: a player
- * without units, or without buildings, loses; a player whose opponents all lost wins.
+ * Creates the triggers of the usual skirmish victory rules for every player that is not neutral, from the engine conditions and actions.
  */
 public final class StandardTriggerUtils {
     /**

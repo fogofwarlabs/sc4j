@@ -1,7 +1,6 @@
 package org.fogofwarlabs.sc4j.launcher.ui;
 
 import javafx.beans.InvalidationListener;
-import javafx.beans.Observable;
 import javafx.beans.property.ReadOnlyProperty;
 import javafx.collections.ListChangeListener;
 import javafx.scene.Node;
@@ -17,26 +16,21 @@ import org.jetbrains.annotations.NotNull;
 /**
  * Gives the chamfered regions of the launcher theme an outline whose 45-degree cuts keep their size in pixels at every width and height.
  * <p>
- * JavaFX fits a {@code -fx-shape} path to the size of its region, so a cut drawn into the path would grow and shrink with the region and
- * change its angle. The stylesheet gives the cuts as sizes instead: a region whose stylesheet turns off both {@code -fx-scale-shape} and
- * {@code -fx-position-shape} and gives its background corner radii is chamfered, each radius being the cut at that corner in pixels, such as
- * {@code -fx-background-radius: 6 0 6 0} for the top-left and bottom-right corners. Whenever the size, background or border of such a region
- * changes, it gets a polygon of exactly its size with those cuts as its shape, which JavaFX draws as it is.
+ * A region is chamfered if its stylesheet turns off both {@code -fx-scale-shape} and {@code -fx-position-shape} and gives its background
+ * corner radii; each radius is the cut at that corner in pixels, such as {@code -fx-background-radius: 6 0 6 0} for the top-left and
+ * bottom-right corners. Whenever the size, background or border of such a region changes, its shape is set to a polygon of exactly its size
+ * with those cuts.
  * <p>
- * A background fill without insets fills the polygon, and a border stroke runs inside along it, so the edge is as wide along a cut as along
- * the sides; a fill with insets would be a scaled copy of the polygon, so the stylesheet draws the edge of a chamfered region as its border.
- * A border without a bottom width leaves the bottom side open, as on a tab whose bottom joins the content below it. A cut is at most half the
- * shorter side of the region.
+ * A background fill without insets fills the polygon and a border stroke runs inside along it; the stylesheet draws the edge of a chamfered
+ * region as its border. A border without a bottom width leaves the bottom side open. A cut is at most half the shorter side of the region.
  * <p>
- * {@link ThemeUtils} installs this on every themed scene and dialog; it covers the regions that skins create too, such as tab headers and
- * the buttons of a dialog.
+ * {@link ThemeUtils} installs this on every themed scene and dialog, including the regions that skins create.
  */
 public final class ChamferUtils {
     /**
      * Marks a parent whose children are watched.
      */
     private static final @NotNull String INSTALLED_KEY = "sc4j.chamfer.installed";
-
     /**
      * Marks a region with a cut, whose size, border and shape settings are watched as well as its background.
      */
@@ -49,7 +43,7 @@ public final class ChamferUtils {
             }
         }
     };
-    private static final @NotNull InvalidationListener REGION_LISTENER = ChamferUtils::onRegionChanged;
+    private static final @NotNull InvalidationListener REGION_LISTENER = observable -> update((Region) ((ReadOnlyProperty<?>) observable).getBean());
 
     /**
      * The polygon of one region size: the region's rectangle with its corners cut.
@@ -72,7 +66,7 @@ public final class ChamferUtils {
             this.cuts       = cuts;
             this.bottomOpen = bottomOpen;
 
-            // Clockwise from the left end of the bottom side, so that the bottom side is the closing segment that an open outline leaves out.
+            // Clockwise from the left end of the bottom side; the bottom side is the closing segment an open outline leaves out.
             this.getElements().add(new MoveTo(bottomLeft, height));
 
             if (bottomLeft > 0) {
@@ -108,7 +102,7 @@ public final class ChamferUtils {
     }
 
     /**
-     * Watches the regions of a scene, whatever its root is now or later, and gives the chamfered ones their outline.
+     * Watches the regions of a scene, including roots set later, and gives the chamfered ones their outline.
      *
      * @param scene the scene
      */
@@ -122,7 +116,7 @@ public final class ChamferUtils {
     }
 
     /**
-     * Watches the regions of a node and of the children it has now or later, and gives the chamfered ones their outline.
+     * Watches the regions of a node and of its children, including children added later, and gives the chamfered ones their outline.
      *
      * @param node the node
      */
@@ -143,13 +137,11 @@ public final class ChamferUtils {
         }
     }
 
-    private static void onRegionChanged(@NotNull Observable observable) {
-        update((Region) ((ReadOnlyProperty<?>) observable).getBean());
-    }
-
     /**
-     * Gives a region the outline of its size and cuts, or takes its outline away when it has no cut any more. Every region property this
-     * reads is read on each call, so that its invalidation listener hears the next change.
+     * Gives a region the outline of its size and cuts, or removes its outline if it has no cut. Reads every watched property on each call,
+     * which keeps its invalidation listener firing on the next change.
+     *
+     * @param region the region
      */
     private static void update(@NotNull Region region) {
         Background background = region.getBackground();

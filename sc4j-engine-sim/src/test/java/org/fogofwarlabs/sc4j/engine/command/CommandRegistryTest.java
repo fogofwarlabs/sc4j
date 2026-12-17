@@ -16,14 +16,16 @@ import java.util.List;
  */
 final class CommandRegistryTest {
     private static final int ID_COUNT = 4;
+
     private static final int RALLY_ID = 2;
     private static final int RALLY_X = 0x1234;
     private static final int RALLY_Y = 70000;
+
     private static final int LEVEL_ID = 3;
     private static final int MAXIMUM_LEVEL = 9;
 
     /**
-     * A test command: a rally point, a WORD x and a DWORD y.
+     * A test command: a rally point, an unsigned 16-bit x and a 32-bit y.
      */
     private static final class Rally {
         private final int x;
@@ -70,7 +72,7 @@ final class CommandRegistryTest {
     }
 
     /**
-     * A test command type whose command refuses a value above its limit when it is built, as a codec that relies on its command's own checks.
+     * A test command type whose read throws an unchecked exception for a level above the maximum.
      */
     private static final class LevelType implements CommandType<Integer> {
         @Override
@@ -100,9 +102,10 @@ final class CommandRegistryTest {
     }
 
     private static @NotNull Game createGame() {
-        GameSetup setup = new GameSetup.Builder(new MapReference("empty", new byte[0])).addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
-                                                                                       .addPlayer(new PlayerSlot(1, ControllerKind.HUMAN, 1, 1, null))
-                                                                                       .build();
+        GameSetup setup = new GameSetup.Builder(new MapReference("empty", 0L, new byte[0]))
+                .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
+                .addPlayer(new PlayerSlot(1, ControllerKind.HUMAN, 1, 1, null))
+                .build();
 
         return Game.create(new GameDefinition.Builder().build(), setup);
     }

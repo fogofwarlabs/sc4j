@@ -8,8 +8,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
- * Tests the scripted camera move: the target is aligned, the steps shrink near it, the arrival callback runs once on arrival, when the
- * camera is held at the end of its range, or when another scroll starts, and the engine camera follows it like a game's own camera.
+ * Tests that the scripted camera move reaches an aligned target in shrinking steps and runs its arrival callback once.
  */
 final class CameraTargetScrollTest {
     private static final int ALIGNMENT = 8;

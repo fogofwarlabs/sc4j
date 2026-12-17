@@ -16,8 +16,8 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * Tests the runtime command line that the launcher builds: the Java program with the runtime's launch file, every install path of the mod and
- * the Beacon.Link account folder, seeds by the one seed rule, the shared peers file, the launcher link and the program files the install lacks.
+ * Tests {@link RuntimeCommandLine#create}: the Java program and launch arguments of a runtime, the install paths of the mod, the Beacon.Link
+ * files, the launcher link, the translation options and the program files the install lacks.
  */
 final class RuntimeCommandLineTest {
     private static final @NotNull String ACCOUNT_ID = "0123456789abcdef";

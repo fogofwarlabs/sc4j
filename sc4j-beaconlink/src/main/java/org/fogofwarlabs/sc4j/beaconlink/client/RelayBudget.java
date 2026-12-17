@@ -3,7 +3,7 @@ package org.fogofwarlabs.sc4j.beaconlink.client;
 /**
  * Limits the datagrams a participant passes on for one relayed pair (from one participant to another): a token bucket of
  * {@value #BURST_DATAGRAMS} datagrams that refills {@value #DATAGRAMS_PER_SECOND} datagrams a second on the protocol clock. A relay that is
- * out of tokens drops the datagram like a lost one, so that no participant can make another one send without bound.
+ * out of tokens drops the datagram like a lost one.
  */
 final class RelayBudget {
     /**
@@ -39,7 +39,7 @@ final class RelayBudget {
     boolean take(long nowMillis) {
         long elapsed = Math.max(0L, nowMillis - this.lastMillis);
 
-        // Tokens are counted in thousandths, so that the refill per millisecond stays an integer.
+        // Tokens count in thousandths of a datagram.
         this.tokenMillis = Math.min(BURST_DATAGRAMS * MILLIS_PER_SECOND, this.tokenMillis + elapsed * DATAGRAMS_PER_SECOND);
         this.lastMillis  = nowMillis;
 

@@ -4,8 +4,8 @@ import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Represents the failure of a requirement for completed units: the player lacks completed units of a unit type. A condition keeps one
- * instance and returns it from every failed check, so a check allocates nothing; the client names the missing unit type from it.
+ * Represents the failure of a requirement for completed units: the player lacks completed units of a unit type. A condition returns one shared
+ * instance from every failed check.
  */
 public final class MissingUnitResult implements RequirementResult {
     private final @NotNull UnitType unitType;
@@ -37,7 +37,7 @@ public final class MissingUnitResult implements RequirementResult {
     }
 
     /**
-     * @return {@code true} if the requirement is met, {@code false} otherwise: never met
+     * @return {@code false}: the requirement is not met
      */
     @Override
     public boolean isMet() {

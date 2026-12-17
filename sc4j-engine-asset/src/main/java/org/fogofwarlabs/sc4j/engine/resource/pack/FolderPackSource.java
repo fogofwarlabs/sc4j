@@ -7,7 +7,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 /**
- * Reads the files of a standard pack from a folder.
+ * Reads the files of an engine standard data pack from a folder.
  */
 final class FolderPackSource implements PackSource {
     private final @NotNull Path root;
@@ -41,6 +41,7 @@ final class FolderPackSource implements PackSource {
     public byte @NotNull [] read(@NotNull String path) throws IOException {
         return Files.readAllBytes(this.root.resolve(PackSource.checkPath(path)));
     }
+
 
     /**
      * Closes the source; a folder holds nothing open.

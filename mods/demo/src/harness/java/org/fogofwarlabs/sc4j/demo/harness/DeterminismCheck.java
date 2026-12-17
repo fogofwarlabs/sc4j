@@ -1,6 +1,10 @@
 package org.fogofwarlabs.sc4j.demo.harness;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.work.ServiceThread;
+import org.fogofwarlabs.sc4j.base.work.ThreadSpec;
+import org.fogofwarlabs.sc4j.base.work.WorkService;
+import org.fogofwarlabs.sc4j.base.work.WorkSettings;
 import org.fogofwarlabs.sc4j.beaconlink.peer.PeerSocket;
 import org.fogofwarlabs.sc4j.beaconlink.peer.configuration.PeerConfiguration;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.ProtocolClock;
@@ -15,6 +19,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.security.SecureRandom;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -28,23 +33,23 @@ import java.util.stream.Stream;
  * <ul>
  *     <li>Two local runs: two JVMs play the same computer game (the same seed and map) at the same time; their per-tick state hash files
  *     and outcomes must be equal.</li>
- *     <li>A network run: a host JVM opens a room on 127.0.0.1 and writes its lobby port to a file, a joiner JVM joins it; both play the
- *     network game, in which the person at each machine orders a worker, and their per-tick state hash files, outcomes and replay files
- *     must be equal. The people's orders must change the game: the network game's hashes differ from the local game's from a tick
- *     after its start on.</li>
+ *     <li>A network run: a host JVM opens a room on 127.0.0.1 and writes its lobby port to a file, a guest JVM joins it; both play the
+ *     network game, in which the local player of each machine orders a worker, and their per-tick state hash files, outcomes and replay
+ *     files must be equal. These orders must change the game: the network game's hashes differ from the local game's from a tick after its
+ *     start on.</li>
  *     <li>A replay run: a JVM plays the host's replay back; its per-tick state hashes and outcome must equal the network game's.</li>
  *     <li>A Beacon.Link run: the check opens a Beacon.Link node on 127.0.0.1 in its own JVM; a host JVM publishes a room at that node, a
- *     joiner JVM finds it and joins it, and both play the same network game over the overlay's channels. Their per-tick state hashes,
+ *     guest JVM finds it and joins it, and both play the same network game over the overlay's channels. Their per-tick state hashes,
  *     outcomes and replay files must be equal, and the hashes and outcome must equal those of the network run (the same seed, map and
  *     orders on another network).</li>
- *     <li>A rollback run: a host and a joiner JVM play a tick-stamped network game that allows rollback on 127.0.0.1, over a game link with
- *     {@value #JITTER_MILLIS} ms of jitter, half of it as latency, and some loss; their per-tick hashes of the confirmed ticks, outcomes and
+ *     <li>A rollback run: a host and a guest JVM play a tick-stamped network game that allows rollback on 127.0.0.1, over a game link with
+ *     {@value #JITTER_MILLIS} ms of jitter, half of that as latency, and some loss; their per-tick hashes of the confirmed ticks, outcomes and
  *     replay files must be equal, and a JVM that plays the host's replay back must reach the same hashes and outcome.</li>
  * </ul>
  * <p>
  * Each JVM gets its own install folder under the work folder with the demo jar in {@code mods/}. The check starts every JVM itself with a
- * known command line, records its process id in the report, and stops only those processes when one fails or runs too long; the node
- * stops with the check. Arguments: the class path of the runtime, the demo jar, the work folder, the seed and the map name.
+ * known command line, records its process id in the report, and stops only those of its processes that still run when the check ends; the
+ * node stops with the check. Arguments: the class path of the runtime, the demo jar, the work folder, the seed and the map name.
  */
 public final class DeterminismCheck {
     private static final @NotNull String RUNTIME_MAIN = "org.fogofwarlabs.sc4j.runtime.RuntimeMain";
@@ -63,6 +68,7 @@ public final class DeterminismCheck {
 
     private static final @NotNull String LOOPBACK = "127.0.0.1";
     private static final int ANY_PORT = 0;
+    private static final @NotNull String NODE_THREAD_NAME = "beacon-link-node";
 
     private static final long RUN_TIMEOUT_SECONDS = 300L;
     private static final long PORT_TIMEOUT_SECONDS = 60L;
@@ -79,6 +85,7 @@ public final class DeterminismCheck {
     private static final int WORK_FOLDER_INDEX = 2;
     private static final int SEED_INDEX = 3;
     private static final int MAP_INDEX = 4;
+
     private static final int FAILURE_EXIT = 1;
 
     /**
@@ -302,8 +309,8 @@ public final class DeterminismCheck {
     }
 
     /**
-     * Compares the per-tick state hashes of the local game and of the network game of the same seed and map: the people's orders of the
-     * network game must make them differ from a tick after the start on.
+     * Compares the per-tick state hashes of the local game and of the network game of the same seed and map: the orders of the network
+     * game's local players must make them differ from a tick after the start on.
      */
     private boolean compareChanged(@NotNull Run local, @NotNull Run network) throws IOException {
         List<String> localHashes = Files.readAllLines(local.install.resolve(TICK_HASHES_FILE));
@@ -346,7 +353,7 @@ public final class DeterminismCheck {
     }
 
     /**
-     * Plays a tick-stamped network game that allows rollback over a jittery game link on 127.0.0.1, compares the host's and the joiner's
+     * Plays a tick-stamped network game that allows rollback over a jittery game link on 127.0.0.1, compares the host's and the guest's
      * hashes, outcomes and replays, and plays the host's replay back.
      */
     private boolean compareRollback() throws IOException, InterruptedException {
@@ -363,39 +370,40 @@ public final class DeterminismCheck {
 
     /**
      * Plays the network game over Beacon.Link: opens a node on 127.0.0.1 in this JVM, starts a host JVM that publishes a room there and a
-     * joiner JVM that joins it, and compares their state hashes, outcomes and replays, and the hashes and outcome with the network run's.
+     * guest JVM that joins it, and compares their state hashes, outcomes and replays, and the hashes and outcome with the network run's.
      */
     private boolean compareBeaconLink(@NotNull Run network) throws IOException, InterruptedException {
         PeerSocket node = PeerSocket.open(PeerConfiguration.createDefault(), IdentityKeyPair.generate(new SecureRandom()),
                                           new InetSocketAddress(LOOPBACK, ANY_PORT), ProtocolClock.SYSTEM, new SecureRandom());
-        Thread loop = new Thread(() -> {
-            try {
-                while (!node.isStopped()) {
-                    node.poll(NODE_POLL_MILLIS);
-                }
-            } catch (IOException exception) {
-                throw Exceptions.newUncheckedIOException(exception);
-            }
-        }, "beacon-link-node");
         String address = LOOPBACK + ':' + node.getLocalAddress().getPort();
 
-        loop.setDaemon(true);
-        loop.start();
-        this.report.add("beaconlink: node at " + address + " in the check's JVM");
+        try (WorkService work = WorkService.create(WorkSettings.createDefault())) {
+            ServiceThread loop = work.getRoot().startThread(ThreadSpec.named(NODE_THREAD_NAME), () -> {
+                try {
+                    while (!node.isStopped()) {
+                        node.poll(NODE_POLL_MILLIS);
+                    }
+                } catch (IOException exception) {
+                    throw Exceptions.newUncheckedIOException(exception);
+                }
+            });
 
-        try {
-            // The runtime's --seed names the node; the demo's --seed after -- is the game's random seed.
-            Run host = this.start("beaconlink-host", NETWORK_GAME_TASK, List.of("--seed", address),
-                                  List.of("--beaconlink-host", "--seed", this.seed, "--map", this.map));
-            Run joiner = this.start("beaconlink-joiner", NETWORK_GAME_TASK, List.of("--seed", address),
-                                    List.of("--beaconlink-join", "--seed", this.seed, "--map", this.map));
+            this.report.add("beaconlink: node at " + address + " in the check's JVM");
 
-            return this.await(host) & this.await(joiner) && this.compare("beaconlink", host, joiner, NETWORK_REPLAY_FILE) &&
-                   this.compare("beaconlink and network", network, host, null);
-        } finally {
-            node.stop();
-            loop.join(NODE_STOP_MILLIS);
-            node.close();
+            try {
+                // The runtime's --seed names the node; the demo's --seed after -- is the game's random seed.
+                Run host = this.start("beaconlink-host", NETWORK_GAME_TASK, List.of("--seed", address),
+                                      List.of("--beaconlink-host", "--seed", this.seed, "--map", this.map));
+                Run joiner = this.start("beaconlink-joiner", NETWORK_GAME_TASK, List.of("--seed", address),
+                                        List.of("--beaconlink-join", "--seed", this.seed, "--map", this.map));
+
+                return this.await(host) & this.await(joiner) && this.compare("beaconlink", host, joiner, NETWORK_REPLAY_FILE) &&
+                       this.compare("beaconlink and network", network, host, null);
+            } finally {
+                node.stop();
+                loop.join(Duration.ofMillis(NODE_STOP_MILLIS));
+                node.close();
+            }
         }
     }
 

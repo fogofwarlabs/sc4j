@@ -4,11 +4,12 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.animation.AnimationContext;
 import org.fogofwarlabs.sc4j.engine.animation.AnimationInstruction;
 import org.fogofwarlabs.sc4j.engine.animation.AnimationStep;
+import org.fogofwarlabs.sc4j.engine.random.DeterministicRandom;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Pauses the program for a random number of ticks of an inclusive range, drawn with exactly one call of
- * {@link org.fogofwarlabs.sc4j.engine.random.DeterministicRandom#nextRange} from the game generator.
+ * Pauses the program for a random number of updates of an inclusive range, drawn with exactly one call of
+ * {@link DeterministicRandom#nextRange}.
  */
 public final class WaitRandom extends AnimationInstruction {
     private final int minimum;
@@ -46,11 +47,11 @@ public final class WaitRandom extends AnimationInstruction {
 
 
     /**
-     * Runs this instruction for the animated object of the context.
+     * Runs this instruction for the animated entity of the context.
      * <p>
      * Draws the wait, sets it and pauses the program.
      *
-     * @param context the running animation of one object
+     * @param context the running animation of one entity
      * @return how the program continues
      */
     @Override

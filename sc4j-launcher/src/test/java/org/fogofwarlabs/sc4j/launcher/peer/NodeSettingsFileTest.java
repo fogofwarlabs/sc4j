@@ -12,8 +12,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 /**
- * Tests the node settings file: the automatic role on the default port with port mapping when missing, written and read back, port mapping on
- * when the file does not name it, and refused when broken.
+ * Tests {@link NodeSettingsFile}: the defaults of a missing file or a missing port mapping value, a written file read back, and broken files
+ * refused.
  */
 final class NodeSettingsFileTest {
     private static final @NotNull String FILE_NAME = "node.json";

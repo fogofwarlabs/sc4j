@@ -12,12 +12,12 @@ import java.util.Objects;
 
 /**
  * Describes one player slot of a room, the draft of a {@link PlayerSlot}: its index, what holds it ({@link SlotState}: open, closed, a member
- * of the room, a computer player), the member that plays it, its team, its color and its faction ({@code null} for one the rules choose at the
+ * of the room, a computer player), the member that plays it, its team, its colour and its faction ({@code null} for one the rules choose at the
  * start). A slot is immutable; a change makes a new slot.
  */
 public final class RoomSlot {
     /**
-     * The largest slot index, team and color index, which the room message encodes in two bytes.
+     * The largest slot index, team and colour index, which the room message encodes in two bytes.
      */
     public static final int MAXIMUM_VALUE = 0xFFFE;
 
@@ -26,9 +26,9 @@ public final class RoomSlot {
     /**
      * Creates a {@link RoomSlot} instance of an open slot without faction.
      *
-     * @param index      the slot index, the player index of the game
+     * @param index      the slot index, the index of the slot's player in the game
      * @param team       the team; slots of one team are allies
-     * @param colorIndex the index of the player color
+     * @param colorIndex the index of the player colour
      * @return the created {@link RoomSlot} instance
      * @throws IllegalArgumentException if a value is negative or above {@value #MAXIMUM_VALUE}
      */
@@ -49,11 +49,11 @@ public final class RoomSlot {
     /**
      * Creates a {@link RoomSlot} instance.
      *
-     * @param index      the slot index, the player index of the game
+     * @param index      the slot index, the index of the slot's player in the game
      * @param state      what holds the slot
      * @param member     the member that plays a {@link SlotState#HUMAN} slot, {@code null} for any other state
      * @param team       the team; slots of one team are allies
-     * @param colorIndex the index of the player color
+     * @param colorIndex the index of the player colour
      * @param faction    the faction, or {@code null} for one the rules choose at the start
      * @throws IllegalArgumentException if a value is negative or above {@value #MAXIMUM_VALUE}, or the member does not fit the state
      */
@@ -77,7 +77,7 @@ public final class RoomSlot {
     }
 
     /**
-     * @return the slot index, the player index of the game
+     * @return the slot index, the index of the slot's player in the game
      */
     public int getIndex() {
         return this.index;
@@ -105,7 +105,7 @@ public final class RoomSlot {
     }
 
     /**
-     * @return the index of the player color
+     * @return the index of the player colour
      */
     public int getColorIndex() {
         return this.colorIndex;
@@ -159,10 +159,10 @@ public final class RoomSlot {
     }
 
     /**
-     * Returns this slot with another color.
+     * Returns this slot with another colour.
      *
-     * @param changed the index of the player color
-     * @return a copy of this slot with the color
+     * @param changed the index of the player colour
+     * @return a copy of this slot with the colour
      * @throws IllegalArgumentException if the index is negative or above {@value #MAXIMUM_VALUE}
      */
     public @NotNull RoomSlot withColorIndex(int changed) {

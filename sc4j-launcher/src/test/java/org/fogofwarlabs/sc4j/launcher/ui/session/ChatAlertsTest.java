@@ -13,16 +13,16 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * Tests when the chat sound plays, without playing it: another player's line in a channel the user does not look at and a whisper received
- * in another conversation play it; the user's own lines and whispers, notices, the conversation the user looks at, a muted sound and what the
- * session showed before never do; a burst plays it once, and the next one after the interval again.
+ * Tests when {@link ChatAlerts} plays the chat sound, without playing it.
  */
 final class ChatAlertsTest {
     private static final @NotNull String SHARED = "SC4J";
     private static final @NotNull String LADDER = "Ladder";
+
     private static final @NotNull FriendCode RAYNOR = createCode(1);
     private static final @NotNull FriendCode KERRIGAN = createCode(2);
     private static final @NotNull FriendCode ZERATUL = createCode(3);
+
     private static final long START_MILLIS = 50_000L;
     private static final long BURST_MILLIS = 200L;
 
@@ -75,22 +75,29 @@ final class ChatAlertsTest {
 
         // A line in another channel than the shown one plays, after the interval since the last sound.
         addEntries(session, createLine(LADDER, KERRIGAN, "hi"));
+
         Assertions.assertTrue(alerts.decide(SHARED, null, false, now), "a line in another channel");
 
         now += ChatAlerts.SOUND_INTERVAL_MILLIS;
+
         addEntries(session, createLine(SHARED, KERRIGAN, "hi"));
+
         Assertions.assertFalse(alerts.decide(SHARED, null, false, now), "a line in the channel the user looks at");
         Assertions.assertFalse(alerts.decide(null, null, false, now), "a line plays once");
 
         addEntries(session, createLine(SHARED, ZERATUL, "hello"));
+
         Assertions.assertTrue(alerts.decide(null, null, false, now), "a line while the Chat screen is not looked at");
 
         // A received whisper plays unless its conversation is the one the user looks at; a sent whisper never plays.
         now += ChatAlerts.SOUND_INTERVAL_MILLIS;
+
         addWhispers(session, createWhisper(ZERATUL, "psst", WhisperState.RECEIVED));
+
         Assertions.assertFalse(alerts.decide(null, ZERATUL, false, now), "a whisper in the conversation the user looks at");
 
         addWhispers(session, createWhisper(KERRIGAN, "sent", WhisperState.SENDING));
+
         Assertions.assertFalse(alerts.decide(null, null, false, now), "the user's own whisper");
 
         // The sent whisper's outcome changes its view; the whispers before it stay old.
@@ -99,9 +106,11 @@ final class ChatAlertsTest {
                                                    ? createWhisper(KERRIGAN, "sent", WhisperState.DELIVERED)
                                                    : whisper)
                                    .toList());
+
         Assertions.assertFalse(alerts.decide(null, null, false, now), "a delivered whisper of the user");
 
         addWhispers(session, createWhisper(KERRIGAN, "where?", WhisperState.RECEIVED));
+
         Assertions.assertTrue(alerts.decide(SHARED, ZERATUL, false, now), "a whisper in another conversation");
     }
 
@@ -110,13 +119,15 @@ final class ChatAlertsTest {
         RecordingLauncherSession session = createSession();
         ChatAlerts alerts = new ChatAlerts(session);
 
-        addEntries(session, createLine(SHARED, RAYNOR, "my line"), new ChatEntryView(ChatEntryKind.INFO, "", "Zeratul joined", SHARED, ZERATUL,
-                                                                                     "Zeratul#000000"),
+        addEntries(session, createLine(SHARED, RAYNOR, "my line"),
+                   new ChatEntryView(ChatEntryKind.INFO, "", "Zeratul joined", SHARED, ZERATUL, "Zeratul#000000"),
                    new ChatEntryView(ChatEntryKind.ERROR, "", "No such channel", SHARED, null, null));
+
         Assertions.assertFalse(alerts.decide(null, null, false, START_MILLIS), "the user's own line and notices");
 
         addEntries(session, createLine(SHARED, KERRIGAN, "muted"));
         addWhispers(session, createWhisper(KERRIGAN, "muted", WhisperState.RECEIVED));
+
         Assertions.assertFalse(alerts.decide(null, null, true, START_MILLIS), "a muted sound");
         Assertions.assertFalse(alerts.decide(null, null, false, START_MILLIS), "what arrived while muted stays taken");
     }
@@ -137,6 +148,7 @@ final class ChatAlertsTest {
         Assertions.assertEquals(1, played, "a burst plays once");
 
         addEntries(session, createLine(SHARED, KERRIGAN, "later"));
+
         Assertions.assertTrue(alerts.decide(null, null, false, START_MILLIS + ChatAlerts.SOUND_INTERVAL_MILLIS), "a line after the interval");
     }
 }

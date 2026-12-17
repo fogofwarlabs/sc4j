@@ -9,15 +9,15 @@ import java.util.List;
 
 /**
  * Provides a mod instance of the caller's own class path, for tests, tools and programs that embed a mod: no jar is read and no class loader
- * is created. The mods the manifest requires are on the same class path, so the host resolves no requirement for it; its content digest is
- * all zero bytes, so its identity differs from the identity of any jar of the mod.
+ * is created. The mods the manifest requires are on the same class path, so the mod host resolves no requirement for it; its content digest
+ * is all zero bytes, so its identity differs from the identity of any jar of the mod.
  */
 public final class InstanceModSource extends ModSource {
     /**
      * Creates an {@link InstanceModSource} instance.
      *
      * @param manifest the validated manifest of the mod
-     * @param mod      the mod, not loaded yet; a host loads it once
+     * @param mod      the mod, not loaded yet; a mod host loads it once
      * @return the created {@link InstanceModSource} instance
      */
     public static @NotNull InstanceModSource of(@NotNull ModManifest manifest, @NotNull Mod mod) {
@@ -49,11 +49,11 @@ public final class InstanceModSource extends ModSource {
 
 
     /**
-     * Creates the mod with the class loaders it needs; the host closes the result when the run ends.
+     * Creates the mod with the class loaders it needs; the mod host closes the result when the run ends.
      * <p>
      * Hands over the instance with the class loader of its class; nothing is released.
      *
-     * @param options the options of the host
+     * @param options the options of the mod host
      * @return the instance with its class loader
      */
     @Override
@@ -62,7 +62,7 @@ public final class InstanceModSource extends ModSource {
     }
 
     /**
-     * Computes the digest of the mod's content for the run's identity.
+     * Computes the digest of the mod's content for the run's mod identity.
      *
      * @return {@value DigestUtils#SHA_256_LENGTH} zero bytes
      */

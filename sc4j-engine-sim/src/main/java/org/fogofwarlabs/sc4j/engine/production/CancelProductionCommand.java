@@ -6,8 +6,7 @@ import org.jetbrains.annotations.NotNull;
 
 /**
  * Holds the decoded payload of one command of a {@link CancelProductionCommandType}: a reference to the producing unit and the queue slot to
- * cancel. A command carries the reference, because it is read without a game; {@link CancelProductionCommandType#create} makes it from the
- * unit and {@link CancelProductionCommandType#execute} resolves it against the game.
+ * cancel. {@link CancelProductionCommandType#execute} resolves the reference against the game.
  */
 public final class CancelProductionCommand {
     private final @NotNull EntityRef<Unit> producer;

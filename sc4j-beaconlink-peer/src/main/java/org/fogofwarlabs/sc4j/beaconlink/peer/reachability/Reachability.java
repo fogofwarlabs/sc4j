@@ -2,7 +2,7 @@ package org.fogofwarlabs.sc4j.beaconlink.peer.reachability;
 
 /**
  * Lists what a peer knows of its own reachability from the Internet, which decides its role: a reachable peer is a full peer that strangers
- * can contact first (it serves as a seed and a home peer for others); any other peer is a leaf that takes part through the full peers it
+ * can contact first (it serves as a seed and a home node for others); any other peer is a leaf that takes part through the full peers it
  * contacts itself.
  */
 public enum Reachability {

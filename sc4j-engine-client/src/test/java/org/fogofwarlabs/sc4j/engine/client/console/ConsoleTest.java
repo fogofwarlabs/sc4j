@@ -15,8 +15,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Tests the default console: typing, the composition of the input method, Backspace, Enter running commands or chat, Escape, the kept message
- * lines and their fading.
+ * Tests that the console edits and submits the typed line, shows the input method composition, and keeps and fades message lines.
  */
 final class ConsoleTest {
     private static final int PAGE_LINES = 4;

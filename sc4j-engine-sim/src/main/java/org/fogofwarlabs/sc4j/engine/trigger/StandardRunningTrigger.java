@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.engine.trigger;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
@@ -11,9 +12,8 @@ import org.jetbrains.annotations.NotNull;
 import java.io.IOException;
 
 /**
- * Holds the execution state of one trigger for one player in its own fields: the engine default {@link RunningTrigger}, which the standard trigger
- * system creates unless the game creates its own ({@link StandardTriggerSystem.Builder#setRunningTriggerFactory}) and which it hashes and
- * snapshots. Its wait is its own ({@link #getWait()}): one wait per trigger and player, which no other running trigger blocks.
+ * Holds the execution state of one trigger for one player in its own fields: the engine default {@link RunningTrigger}. Its wait belongs to it
+ * alone ({@link #getWait()}).
  */
 public final class StandardRunningTrigger implements RunningTrigger, StateHashContributor, SnapshotContributor {
     /**
@@ -21,7 +21,7 @@ public final class StandardRunningTrigger implements RunningTrigger, StateHashCo
      */
     private final class OwnWait implements TriggerWait {
         /**
-         * @return {@code true} if the wait runs, so its owner waits, {@code false} otherwise
+         * @return {@code true} if the wait runs, {@code false} otherwise
          */
         @Override
         public boolean isRunning() {
@@ -29,7 +29,7 @@ public final class StandardRunningTrigger implements RunningTrigger, StateHashCo
         }
 
         /**
-         * @return the time the wait still runs, in the wait unit: {@code 0} if it does not run or ran out, {@link #WITHOUT_EXPIRY} for a wait without expiry
+         * @return the remaining time in the wait unit, {@code 0} if the wait does not run, {@link #WITHOUT_EXPIRY} for a wait without expiry
          */
         @Override
         public int getRemaining() {
@@ -37,9 +37,9 @@ public final class StandardRunningTrigger implements RunningTrigger, StateHashCo
         }
 
         /**
-         * Starts the wait: the owner waits for a time.
+         * Starts the wait for a time.
          *
-         * @param time the time, in the wait unit; {@code 0} or less starts no wait, {@link #WITHOUT_EXPIRY} waits until the game ends the wait
+         * @param time the time in the wait unit; {@code 0} or less starts no wait, {@link #WITHOUT_EXPIRY} waits until {@link #end()}
          */
         @Override
         public void start(int time) {
@@ -47,7 +47,7 @@ public final class StandardRunningTrigger implements RunningTrigger, StateHashCo
         }
 
         /**
-         * Ends the wait: the owner no longer waits.
+         * Ends the wait.
          */
         @Override
         public void end() {
@@ -56,8 +56,8 @@ public final class StandardRunningTrigger implements RunningTrigger, StateHashCo
 
 
         /**
-         * Counts the wait down by a time, to {@code 0} at the least: a wait that runs out no longer runs. A wait that does not run and a wait of
-         * {@link #WITHOUT_EXPIRY} stay as they are.
+         * Counts the wait down by a time, to {@code 0} at the least. A wait that does not run and a wait of {@link #WITHOUT_EXPIRY} stay as they
+         * are.
          *
          * @param time the time that passed, in the wait unit
          */
@@ -123,7 +123,7 @@ public final class StandardRunningTrigger implements RunningTrigger, StateHashCo
     }
 
     /**
-     * @return {@code true} if the conditions of the trigger held and its actions run until the last one finished, so the next run resumes at the action index without testing the conditions, {@code false} if the next run tests the conditions first
+     * @return {@code true} if the actions run and the next run resumes at the action index, {@code false} if the next run tests the conditions
      */
     @Override
     public boolean isRunningActions() {
@@ -177,10 +177,10 @@ public final class StandardRunningTrigger implements RunningTrigger, StateHashCo
     }
 
     /**
-     * Returns the wait the wait actions of the trigger start and wait for: the trigger's own, or the wait of an owner wider than the trigger that
-     * the running triggers of the owner share. A running trigger returns the same wait from the time its trigger system takes it on.
+     * Returns the wait the wait actions of the trigger start and wait for: the trigger's own or one shared by a wider owner. The same wait is
+     * returned on every call.
      * <p>
-     * Always returns the trigger's own wait, held in its fields.
+     * Returns the trigger's own wait.
      *
      * @return the wait
      */
@@ -208,7 +208,7 @@ public final class StandardRunningTrigger implements RunningTrigger, StateHashCo
     }
 
     /**
-     * @return {@code true} if the trigger ran and does not repeat, so it does not run again, {@code false} otherwise
+     * @return {@code true} if the trigger ran and does not repeat, {@code false} otherwise
      */
     @Override
     public boolean isDone() {
@@ -227,18 +227,37 @@ public final class StandardRunningTrigger implements RunningTrigger, StateHashCo
 
 
     /**
-     * Mixes the execution state into a state hash: the running actions flag, the action index, the wait, the repeating and the done flag.
+     * Mixes this part of the simulation state into the hash: the running actions flag, the action index, the remaining wait, the waiting,
+     * repeating and done flags.
      *
-     * @param hash the hash being computed
+     * @param hash  the hash being computed
+     * @param scope the scope of the pass, {@link StateScope#SHARED} for the shared state hash or {@link StateScope#MACHINE} for the full one
      */
     @Override
-    public void contributeStateHash(@NotNull StateHash hash) {
+    public void contributeStateHash(@NotNull StateHash hash, @NotNull StateScope scope) {
         hash.mixBoolean(this.runningActions);
         hash.mix(this.actionIndex);
         hash.mix(this.waitRemaining);
         hash.mixBoolean(this.waiting);
         hash.mixBoolean(this.repeating);
         hash.mixBoolean(this.done);
+    }
+
+    /**
+     * Tests whether this part can write its state concurrently with the other parts of its game that answer {@code true}
+     * ({@link org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotBuffer#capture}). Such a part's {@link #writeSnapshot} only reads, or changes
+     * only state that no other part's {@link #writeSnapshot}, {@link StateHashContributor#contributeStateHash} or getter reads, and writes the same
+     * values on any thread. It never runs while the game runs a tick or while the same part writes its state for another capture. A part made of
+     * other contributors answers for them too ({@link SnapshotContributor#isConcurrentCaptureReady}). A part that answers {@code false} is written
+     * alone, after every part before it and before every part after it, as a single writer writes it.
+     * <p>
+     * Writing reads only this part's own state.
+     *
+     * @return {@code true}
+     */
+    @Override
+    public boolean canCaptureConcurrently() {
+        return true;
     }
 
     /**

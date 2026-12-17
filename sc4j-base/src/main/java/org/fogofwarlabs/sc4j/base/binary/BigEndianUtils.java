@@ -5,7 +5,7 @@ import org.jetbrains.annotations.NotNull;
 /**
  * Reads big-endian values from byte arrays, the byte order of network protocols and of formats such as TrueType fonts.
  * <p>
- * The readers do not check bounds beyond the array access itself.
+ * The readers check no bounds beyond the array access itself.
  */
 public final class BigEndianUtils {
     /**
@@ -14,38 +14,38 @@ public final class BigEndianUtils {
     private static final int BYTE_MASK = 0xFF;
     private static final long LONG_BYTE_MASK = 0xFFL;
     /**
-     * The mask that reads a DWORD as unsigned.
+     * The mask that reads a 32-bit value as unsigned.
      */
     private static final long DWORD_MASK = 0xFFFFFFFFL;
 
     /**
-     * Reads an unsigned big-endian WORD.
+     * Reads an unsigned big-endian 16-bit value.
      *
      * @param data   the bytes
-     * @param offset the offset of the WORD
-     * @return the unsigned WORD at {@code offset}
+     * @param offset the offset of the value
+     * @return the unsigned 16-bit value at {@code offset}
      */
     public static int readUnsigned16(byte @NotNull [] data, int offset) {
         return (data[offset] & BYTE_MASK) << Byte.SIZE | (data[offset + 1] & BYTE_MASK);
     }
 
     /**
-     * Reads a big-endian DWORD.
+     * Reads a big-endian 32-bit value.
      *
      * @param data   the bytes
-     * @param offset the offset of the DWORD
-     * @return the DWORD at {@code offset} as a signed {@code int}
+     * @param offset the offset of the value
+     * @return the 32-bit value at {@code offset} as a signed {@code int}
      */
     public static int readInt32(byte @NotNull [] data, int offset) {
         return readUnsigned16(data, offset) << Short.SIZE | readUnsigned16(data, offset + Short.BYTES);
     }
 
     /**
-     * Reads an unsigned big-endian DWORD.
+     * Reads an unsigned big-endian 32-bit value.
      *
      * @param data   the bytes
-     * @param offset the offset of the DWORD
-     * @return the unsigned DWORD at {@code offset}
+     * @param offset the offset of the value
+     * @return the unsigned 32-bit value at {@code offset}
      */
     public static long readUnsigned32(byte @NotNull [] data, int offset) {
         return readInt32(data, offset) & DWORD_MASK;
@@ -57,7 +57,7 @@ public final class BigEndianUtils {
      * @param data   the bytes
      * @param offset the offset of the value
      * @param length the value width in bytes, {@code 0} through {@code 8}
-     * @return the unsigned value of {@code length} bytes at {@code offset}
+     * @return the value of {@code length} bytes at {@code offset}, zero-extended to a {@code long}
      */
     public static long readUnsigned(byte @NotNull [] data, int offset, int length) {
         long value = 0;
@@ -68,6 +68,7 @@ public final class BigEndianUtils {
 
         return value;
     }
+
 
     private BigEndianUtils() {
     }

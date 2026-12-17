@@ -23,8 +23,8 @@ import java.nio.file.Path;
 
 /**
  * Shows the Mods screen of a {@link LauncherWindow} and runs its actions: the mod selected last, the newer releases of the mods, the dialogs
- * that install, update, switch and remove mods ({@link ModReleaseDialogs}), and the start of a run, which asks first when the mod is not known
- * to be its latest release ({@link ModReleaseState}): players whose versions differ may not play together.
+ * that install, update, switch and remove mods ({@link ModReleaseDialogs}), and the start of a run, which asks first if the mod is not known
+ * to be its latest release ({@link ModReleaseState}).
  */
 final class ModsPresenter {
     private final @NotNull LauncherWindow window;
@@ -69,7 +69,7 @@ final class ModsPresenter {
     }
 
     /**
-     * Selects the mod selected last, or the first mod when that one is no longer listed.
+     * Selects the mod selected last, or the first mod if that one is not listed.
      */
     void selectLastMod() {
         ModCatalog catalog = this.controller.getMods().getCatalog();
@@ -223,6 +223,8 @@ final class ModsPresenter {
 
     /**
      * Opens Change version for a mod installed from a release, or Install mod for another mod, whose release then replaces it.
+     *
+     * @param entry the mod
      */
     private void changeVersion(@NotNull ModEntry entry) {
         ModReleaseDialogs dialogs = this.createReleaseDialogs();
@@ -236,8 +238,11 @@ final class ModsPresenter {
     }
 
     /**
-     * Starts a run, after a notice when the mod is not known to be its latest release ({@link RunControl#findUnconfirmedState}): players
-     * whose versions differ may not play together. The notice lets the user start anyway.
+     * Starts a run, after a notice if the mod is not known to be its latest release ({@link RunControl#findUnconfirmedState}). The notice
+     * lets the user start anyway.
+     *
+     * @param entry the mod
+     * @param form  the mod's settings form
      */
     private void confirmRun(@NotNull ModEntry entry, @NotNull SettingsForm form) {
         ModManifest manifest = entry.getManifest();
@@ -281,6 +286,9 @@ final class ModsPresenter {
 
     /**
      * Starts a run and shows the Run screen; the window is minimized while the runtime runs.
+     *
+     * @param entry the mod
+     * @param form  the mod's settings form
      */
     private void startRun(@NotNull ModEntry entry, @NotNull SettingsForm form) {
         RunControl runs = this.controller.getRuns();

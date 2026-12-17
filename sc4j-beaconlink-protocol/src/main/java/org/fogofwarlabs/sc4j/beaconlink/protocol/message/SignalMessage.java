@@ -8,7 +8,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Sends a signal to another client connection registered at the same node: the handshake of a peer channel. The signal names one connection
+ * Sends a signal to another client connection registered at the same node: the handshake of a channel. The signal names one connection
  * of the target's key; the node relays the signed datagram unchanged to the registered address of that connection and answers the sender
  * {@link ResultStatus#DELIVERED} or {@link ResultStatus#UNKNOWN_TARGET}; the target checks the original sender's signature. The payload
  * belongs to the clients; nodes do not interpret it.

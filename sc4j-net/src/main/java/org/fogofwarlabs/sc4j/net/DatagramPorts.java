@@ -84,7 +84,7 @@ public final class DatagramPorts<A> implements Closeable {
         /**
          * Sends one datagram of the port: the remaining bytes of the buffer behind the port number.
          *
-         * @param datagram the datagram, read from its position to its limit
+         * @param datagram the datagram, read from its position to its limit, at most {@link #getMaximumDatagramLength()} bytes
          * @param target   the receiver's address
          * @throws IOException if the port is closed, the datagram is too long or the shared link cannot send
          */
@@ -140,6 +140,7 @@ public final class DatagramPorts<A> implements Closeable {
                 throw Exceptions.newIOException("The port {0} is closed.", this.number);
             }
         }
+
 
         /**
          * Closes the port: it receives and sends nothing afterwards, and the port number may be opened again.
@@ -295,6 +296,7 @@ public final class DatagramPorts<A> implements Closeable {
         arrival.sender = null;
         this.spareArrivals.addLast(arrival);
     }
+
 
     /**
      * Closes every open port and the shared link. Calling it again does nothing.

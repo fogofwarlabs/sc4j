@@ -62,8 +62,9 @@ public interface LauncherSessionView {
      */
     void setOnChanged(@Nullable Runnable listener);
 
+
     /**
-     * Sets the status other players see of the account in this launcher; games of the account keep their own.
+     * Sets the status other players see of the account in this launcher; the account's other connections keep their own.
      *
      * @param status   the status
      * @param awayText the away text, empty for none; ignored unless {@code status} is {@link SelfStatus#AWAY}
@@ -143,9 +144,10 @@ public interface LauncherSessionView {
      */
     void requestFirewallAllow();
 
+
     /**
      * Ends the session: other players stop seeing the account in this launcher. The views do not change after it and the listener is no longer
-     * called. Games of the account keep running.
+     * called. The account's other connections stay open, and a running game goes on.
      */
     void close();
 }

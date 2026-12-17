@@ -56,6 +56,7 @@ final class NllbLanguages {
     private static final char CODE_SEPARATOR = '_';
     private static final int TWO_LETTER_LENGTH = 2;
     private static final @NotNull String LATIN_SCRIPT = "Latn";
+
     private static final @NotNull String CHINESE = "zh";
     private static final @NotNull String TRADITIONAL_HAN_SCRIPT = "Hant";
     private static final @NotNull Set<@NotNull String> TRADITIONAL_CHINESE_COUNTRIES = Set.of("TW", "HK", "MO");
@@ -177,6 +178,7 @@ final class NllbLanguages {
 
         return lowerCase.length() == TWO_LETTER_LENGTH ? lowerCase : TWO_LETTER_CODES.getOrDefault(lowerCase, lowerCase);
     }
+
 
     private NllbLanguages() {
     }

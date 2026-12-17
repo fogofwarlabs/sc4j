@@ -14,6 +14,8 @@ import javafx.scene.paint.Color;
 import javafx.stage.Stage;
 import javafx.stage.WindowEvent;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.work.WorkService;
+import org.fogofwarlabs.sc4j.base.work.WorkSettings;
 import org.fogofwarlabs.sc4j.beaconlink.api.LinkConnectivity;
 import org.fogofwarlabs.sc4j.beaconlink.chat.ChannelChat;
 import org.fogofwarlabs.sc4j.beaconlink.chat.ChatEntryKind;
@@ -40,9 +42,7 @@ import org.fogofwarlabs.sc4j.net.nat.firewall.FirewallState;
 import org.fogofwarlabs.sc4j.translate.service.TranslationPresetUtils;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.BeforeAll;
-import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -64,18 +64,8 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 
 /**
- * Tests where the launcher window opens: its bounds fit the free area of a 1920 by 1080 pixel screen at display scales of 100%, 150% and
- * 200% (in JavaFX logical units), saved bounds are kept on their screen, and saved bounds on no screen are dropped. A display change to
- * another scale builds the views again and fits the window to its screen without a restart. The launcher starts on the login step (with
- * the New account dialog when there is no account, else with the last used account selected); Log in opens the main view with the account
- * at the top right and no Accounts tab and starts the account's session, which connects to the node of the install's node list on
- * 127.0.0.1, and Log out from the account menu closes the session, frees the account and returns to the login step. Whisper in the account
- * menu's Friends shows the Chat screen with the friend's conversation selected and the input focused, from another screen and from the Chat
- * screen. Open mods folder hands the mods folder to the folder opener, and a mod's website link goes to the document opener.
- * The chat runs from the login on, in the display language: the session joins the shared channel without the Chat screen. The Chat entry
- * shows a dot while a line or a whisper is unread and the sound plays for it while the Chat screen is hidden; reading the conversation clears
- * its part of the dot, and the Settings switch mutes the sound. A restricted network shows a warning above every screen, once per run, until
- * it is closed. Closing the window asks to minimize, quit or cancel, in a dialog whose footer has the same room on every side of its buttons.
+ * Tests the launcher window: where it opens and its display scale, the login and logout, the chat with its dot and sound, the folder and
+ * website openers, the network and firewall warnings and the close dialog.
  */
 final class LauncherWindowTest {
     private static final double SCREEN_WIDTH = 1920;
@@ -92,8 +82,10 @@ final class LauncherWindowTest {
     private static final double FIRST_SCALE = 1;
     private static final double CHANGED_SCALE = 2;
     private static final long FX_TIMEOUT_SECONDS = 60;
+
     private static final @NotNull String VERSION = "1.0.0";
     private static final long RAYNOR_USE_MILLIS = Instant.parse("2026-11-10T18:30:00Z").toEpochMilli();
+
     private static final @NotNull String NAVIGATION_SELECTOR = ".nav-button";
     private static final @NotNull String ACCOUNT_SELECTOR = ".account-button";
     private static final @NotNull String MENU_SELECTOR = ".menu-panel";
@@ -106,8 +98,10 @@ final class LauncherWindowTest {
     private static final @NotNull String CHECK_BOX_SELECTOR = ".check-box";
     private static final @NotNull String NOTICE_SELECTOR = ".notice";
     private static final @NotNull String TEXT_ONLY_STYLE_CLASS = "text-only";
+
     private static final @NotNull Runnable NO_SOUND = () -> {
     };
+
     /**
      * The place of the channel list among the lists of the Chat screen, from left to right.
      */
@@ -116,6 +110,7 @@ final class LauncherWindowTest {
      * The place of the conversation list among the lists of the Chat screen, from left to right.
      */
     private static final int CONVERSATION_LIST = 1;
+
     private static final @NotNull String MOD_JAR_NAME = "example.jar";
     private static final @NotNull String MOD_ID = "example";
     private static final @NotNull String MOD_WEBSITE = "https://example.org/mod";
@@ -153,15 +148,16 @@ final class LauncherWindowTest {
     }
 
     /**
-     * Creates the window of a launcher without a link to the runtimes, whose Beacon.Link node does not run.
+     * Creates the window of a launcher without a link to the runtimes, whose Beacon.Link node does not run, with a work service of its own.
      */
     private static @NotNull LauncherWindow createWindow(@NotNull Stage stage, @NotNull InstallLayout install,
                                                         @NotNull Consumer<@NotNull String> showDocument, @NotNull Consumer<@NotNull Path> openFolder,
                                                         @NotNull Function<@NotNull Account, @NotNull LauncherSessionView> openSession,
                                                         @NotNull Runnable playChatSound) {
-        LauncherTranslation translation = new LauncherTranslation(install.getTranslationFiles(), TranslationPresetUtils.getPresets());
+        WorkService work = WorkService.create(WorkSettings.createDefault());
+        LauncherTranslation translation = new LauncherTranslation(install.getTranslationFiles(), TranslationPresetUtils.getPresets(), work.getRoot());
         LauncherServices services = new LauncherServices(install, VERSION, showDocument, openFolder, openSession, playChatSound, null, translation,
-                                                         new LauncherNodeRunner(install));
+                                                         new LauncherNodeRunner(install, work.getRoot()), work);
 
         return new LauncherWindow(stage, new LauncherController(services, Platform::runLater));
     }
@@ -310,6 +306,22 @@ final class LauncherWindowTest {
         throw Exceptions.newAssertionError("No link {0}", text);
     }
 
+    private @NotNull WorkService service;
+
+    @BeforeEach
+    void createService() {
+        this.service = WorkService.create(WorkSettings.createDefault());
+    }
+
+    @AfterEach
+    void closeService() {
+        this.service.close();
+    }
+
+    private @NotNull LauncherSession openSession(@NotNull InstallLayout install, @NotNull Account account) {
+        return LauncherSession.open(install, account, VERSION, Platform::runLater, this.service.getRoot());
+    }
+
     @ParameterizedTest
     @ValueSource(doubles = {1.0, 1.5, 2.0})
     void place_window_should_fit_the_default_bounds_into_the_screen_at_a_display_scale(double scale) {
@@ -319,7 +331,7 @@ final class LauncherWindowTest {
         assertInside(screen, bounds);
         Assertions.assertEquals(Math.min(DEFAULT_WIDTH, screen.getWidth()), bounds.getWidth());
         Assertions.assertEquals(Math.min(DEFAULT_HEIGHT, screen.getHeight()), bounds.getHeight());
-        Assertions.assertEquals(screen.getWidth() - bounds.getMaxX(), bounds.getMinX(), TOLERANCE, "the window is centred");
+        Assertions.assertEquals(screen.getWidth() - bounds.getMaxX(), bounds.getMinX(), TOLERANCE, "the window is centered");
     }
 
     @ParameterizedTest
@@ -352,8 +364,7 @@ final class LauncherWindowTest {
         Platform.runLater(() -> {
             try {
                 Stage stage = new Stage();
-                LauncherWindow window = createWindow(stage, install, account -> LauncherSession.open(install, account, VERSION, Platform::runLater),
-                                                     NO_SOUND);
+                LauncherWindow window = createWindow(stage, install, account -> this.openSession(install, account), NO_SOUND);
                 Rectangle2D firstScreen = createScreen(FIRST_SCALE);
                 Rectangle2D changedScreen = createScreen(CHANGED_SCALE);
 
@@ -398,8 +409,7 @@ final class LauncherWindowTest {
 
         LauncherFxScenario.run(() -> {
             Stage stage = new Stage();
-            LauncherWindow window = createWindow(stage, install, account -> LauncherSession.open(install, account, VERSION, Platform::runLater),
-                                                 NO_SOUND);
+            LauncherWindow window = createWindow(stage, install, account -> this.openSession(install, account), NO_SOUND);
 
             window.fitDisplay(FIRST_SCALE, new Rectangle2D(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT));
 
@@ -431,7 +441,7 @@ final class LauncherWindowTest {
             LauncherFxScenario.run(() -> {
                 Stage stage = new Stage();
                 LauncherWindow window = createWindow(stage, install, account -> {
-                    LauncherSession session = LauncherSession.open(install, account, VERSION, Platform::runLater);
+                    LauncherSession session = this.openSession(install, account);
 
                     sessions.add(session);
 
@@ -517,7 +527,7 @@ final class LauncherWindowTest {
             LauncherFxScenario.run(() -> {
                 Stage stage = new Stage();
                 LauncherWindow window = createWindow(stage, install, documents::add, folders::add, account -> {
-                    LauncherSession session = LauncherSession.open(install, account, VERSION, Platform::runLater);
+                    LauncherSession session = this.openSession(install, account);
 
                     sessions.add(session);
 
@@ -580,11 +590,11 @@ final class LauncherWindowTest {
             window.fitDisplay(FIRST_SCALE, new Rectangle2D(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT));
             LauncherFxScenario.findButton(layRoot(stage), texts.get("accounts.log.in")).fire();
 
-            // From the Mods screen: the Chat screen opens on Kerrigan's conversation.
+            // From the Mods screen: the Chat screen opens on the first friend's conversation.
             whisperFromFriends(stage, texts, 0);
             assertChatShowsWhispers(stage, texts, "Kerrigan#a1b2c3");
 
-            // From the Chat screen: the screen shows Zeratul's conversation.
+            // From the Chat screen: the screen shows the second friend's conversation.
             whisperFromFriends(stage, texts, 1);
             assertChatShowsWhispers(stage, texts, "Zeratul#d4e5f6");
 
@@ -594,7 +604,7 @@ final class LauncherWindowTest {
 
     @Test
     void chat_dot_shows_unread_lines_and_whispers_until_read_and_the_sound_plays_while_the_chat_is_hidden(@TempDir @NotNull Path directory) throws Exception {
-        // Korean, so that the chat that the login starts in the display language does not open in the default English.
+        // A display language other than the default English.
         UiLanguage language = UiLanguage.KOREAN;
         LauncherTexts texts = LauncherTexts.of(language);
         InstallLayout install = InstallLayout.of(directory);
@@ -683,6 +693,7 @@ final class LauncherWindowTest {
             Assertions.assertNotNull(findNotice(stage, warning), "a restricted network shows the warning");
 
             findNavigation(layRoot(stage), texts.get("nav.settings")).fire();
+
             Node notice = findNotice(stage, warning);
 
             Assertions.assertNotNull(notice, "the warning shows above another screen");
@@ -722,6 +733,7 @@ final class LauncherWindowTest {
             Assertions.assertNull(findNotice(stage, warning), "an allowed launcher shows no warning");
 
             session.setSelf(createConnectedSelf(LinkConnectivity.UNKNOWN, FirewallState.BLOCKED));
+
             Node notice = findNotice(stage, warning);
 
             Assertions.assertNotNull(notice, "a blocked launcher shows the warning");

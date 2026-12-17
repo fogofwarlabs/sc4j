@@ -5,7 +5,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
- * Tests the text input's editing over characters outside the Basic Multilingual Plane: whole code points move, delete and count.
+ * Tests that a text input moves over, deletes and counts whole code points outside the Basic Multilingual Plane.
  */
 final class TextInputTest {
     private static final int LIMIT = 3;

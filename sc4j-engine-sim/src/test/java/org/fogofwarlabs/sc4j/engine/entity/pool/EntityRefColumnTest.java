@@ -150,7 +150,7 @@ final class EntityRefColumnTest {
     private static @NotNull Game createGame() {
         GameDefinition definition = new GameDefinition.Builder().setPoolCapacity(Unit.KIND, UNIT_CAPACITY).addColumn(Unit.KIND, TARGET).build();
 
-        return Game.create(definition, new GameSetup.Builder(new MapReference("empty", new byte[0])).build());
+        return Game.create(definition, new GameSetup.Builder(new MapReference("empty", 0L, new byte[0])).build());
     }
 
     private static @NotNull Game createGame(@NotNull PoolLayout<Unit> layout) {
@@ -159,6 +159,6 @@ final class EntityRefColumnTest {
                                                                 .addColumn(Unit.KIND, TARGET)
                                                                 .build();
 
-        return Game.create(definition, new GameSetup.Builder(new MapReference("empty", new byte[0])).build());
+        return Game.create(definition, new GameSetup.Builder(new MapReference("empty", 0L, new byte[0])).build());
     }
 }

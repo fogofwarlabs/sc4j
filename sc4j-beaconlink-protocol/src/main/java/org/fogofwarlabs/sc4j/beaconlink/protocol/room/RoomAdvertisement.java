@@ -4,7 +4,7 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.coordinate.NetworkCoordinate;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.identity.IdentityKey;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.identity.IdentityKeyPair;
-import org.fogofwarlabs.sc4j.beaconlink.protocol.message.HomePeerListUtils;
+import org.fogofwarlabs.sc4j.beaconlink.protocol.message.HomeNodeListUtils;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.message.NodeEndpoint;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.topic.RecordId;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.topic.RecordKind;
@@ -21,15 +21,16 @@ import java.util.List;
 /**
  * Advertises a room, signed by its host: a record of the room's mod topic, which peers store and gossip unchanged, checking only its topic,
  * signature and expiry. A newer sequence of the same {@link RoomKey} replaces an older one; a withdrawal is an advertisement with the
- * withdrawn flag, kept until its expiry so that an older advertisement cannot return through gossip. Members of the topic name the
- * advertisement by its {@link RecordId}. The advertisement names the host's home peers, the peers the host is registered at, so that a joiner
- * registered elsewhere registers there too and reaches the host with its signals. A publication carries the host's settled network
- * coordinate when it has one, from which a searcher estimates its round trip time to the host.
+ * withdrawn flag, kept until its expiry; an older advertisement does not replace it. Members of the topic name the advertisement by its
+ * {@link RecordId}. The advertisement names the host's home nodes, the nodes the host is registered at; a guest registered elsewhere
+ * registers there too to signal the host. A publication carries the host's settled network coordinate, if any, from which a searcher
+ * estimates its round trip time to the host.
  * <p>
- * On the wire: the flags (one byte, bit 0 withdrawn, the other bits zero), the {@link TopicKey} of the mod topic, the host key, the host's connection
- * number (eight bytes), the room number and the sequence (unsigned 32-bit), the expiry (epoch milliseconds, 64-bit), the {@link AdvertisedRoomBody},
- * the host's home peers ({@link HomePeerListUtils}), the host's optional {@link NetworkCoordinate} (flag and coordinate) and the Ed25519 signature of
- * the host over a domain prefix and every byte before the signature. At most {@value #MAXIMUM_ENCODED_LENGTH} bytes.
+ * On the wire: the flags (one byte, bit 0 withdrawn, the other bits zero), the {@link TopicKey} of the mod topic, the host key, the host's
+ * connection number (eight bytes), the room number and the sequence (unsigned 32-bit), the expiry (epoch milliseconds, 64-bit), the
+ * {@link AdvertisedRoomBody}, the host's home nodes ({@link HomeNodeListUtils}), the host's optional {@link NetworkCoordinate} (flag and
+ * coordinate) and the Ed25519 signature of the host over a domain prefix and every byte before the signature. At most
+ * {@value #MAXIMUM_ENCODED_LENGTH} bytes.
  */
 public final class RoomAdvertisement extends TopicRecord {
     /**
@@ -38,10 +39,10 @@ public final class RoomAdvertisement extends TopicRecord {
     public static final long MAXIMUM_SEQUENCE = 0xffffffffL;
     /**
      * The largest length of an advertisement's wire form: 447 bytes of room fields and signature, the room flags with a join key, the mod
-     * data with its length byte, the home peers and the coordinate.
+     * data with its length byte, the home nodes and the coordinate.
      */
     public static final int MAXIMUM_ENCODED_LENGTH = 447 + 1 + AdvertisedRoomBody.JOIN_KEY_LENGTH + 1 + AdvertisedRoomBody.MAXIMUM_MOD_DATA_LENGTH +
-                                                     HomePeerListUtils.MAXIMUM_ENCODED_LENGTH + NetworkCoordinate.MAXIMUM_OPTIONAL_LENGTH;
+                                                     HomeNodeListUtils.MAXIMUM_ENCODED_LENGTH + NetworkCoordinate.MAXIMUM_OPTIONAL_LENGTH;
 
     private static final int WITHDRAWN_FLAG = 1;
     private static final byte @NotNull [] SIGNATURE_DOMAIN = "Beacon.Link room advertisement 1\0".getBytes(StandardCharsets.US_ASCII);
@@ -56,15 +57,15 @@ public final class RoomAdvertisement extends TopicRecord {
      * @param sequence     the sequence, higher than every earlier advertisement of the room
      * @param expiryMillis the epoch millisecond at which the advertisement expires
      * @param description  the room's description
-     * @param homePeers    the peers the host is registered at, at most {@value HomePeerListUtils#MAXIMUM_COUNT}
+     * @param homeNodes    the home nodes the host is registered at, at most {@value HomeNodeListUtils#MAXIMUM_COUNT}
      * @param coordinate   the host's settled network coordinate, or {@code null} if it has none yet
      * @return the created {@link RoomAdvertisement} instance
-     * @throws IllegalArgumentException if the number or the sequence is out of range, or there are too many home peers
+     * @throws IllegalArgumentException if the number or the sequence is out of range, or there are too many home nodes
      */
     public static @NotNull RoomAdvertisement signPublication(@NotNull IdentityKeyPair host, long connection, @NotNull TopicKey topic, long number,
                                                              long sequence, long expiryMillis, @NotNull AdvertisedRoomBody description,
-                                                             @NotNull List<@NotNull NodeEndpoint> homePeers, @Nullable NetworkCoordinate coordinate) {
-        return sign(host, connection, false, topic, number, sequence, expiryMillis, description, homePeers, coordinate);
+                                                             @NotNull List<@NotNull NodeEndpoint> homeNodes, @Nullable NetworkCoordinate coordinate) {
+        return sign(host, connection, false, topic, number, sequence, expiryMillis, description, homeNodes, coordinate);
     }
 
     /**
@@ -77,28 +78,28 @@ public final class RoomAdvertisement extends TopicRecord {
      * @param sequence     the sequence, higher than every earlier advertisement of the room
      * @param expiryMillis the epoch millisecond until which peers keep the withdrawal
      * @param description  the room's last description
-     * @param homePeers    the peers the host is registered at, at most {@value HomePeerListUtils#MAXIMUM_COUNT}
+     * @param homeNodes    the home nodes the host is registered at, at most {@value HomeNodeListUtils#MAXIMUM_COUNT}
      * @return the created {@link RoomAdvertisement} instance
-     * @throws IllegalArgumentException if the number or the sequence is out of range, or there are too many home peers
+     * @throws IllegalArgumentException if the number or the sequence is out of range, or there are too many home nodes
      */
     public static @NotNull RoomAdvertisement signWithdrawal(@NotNull IdentityKeyPair host, long connection, @NotNull TopicKey topic, long number,
                                                             long sequence, long expiryMillis, @NotNull AdvertisedRoomBody description,
-                                                            @NotNull List<@NotNull NodeEndpoint> homePeers) {
-        return sign(host, connection, true, topic, number, sequence, expiryMillis, description, homePeers, null);
+                                                            @NotNull List<@NotNull NodeEndpoint> homeNodes) {
+        return sign(host, connection, true, topic, number, sequence, expiryMillis, description, homeNodes, null);
     }
 
     private static @NotNull RoomAdvertisement sign(@NotNull IdentityKeyPair host, long connection, boolean withdrawn, @NotNull TopicKey topic,
                                                    long number, long sequence, long expiryMillis, @NotNull AdvertisedRoomBody description,
-                                                   @NotNull List<@NotNull NodeEndpoint> homePeers, @Nullable NetworkCoordinate coordinate) {
+                                                   @NotNull List<@NotNull NodeEndpoint> homeNodes, @Nullable NetworkCoordinate coordinate) {
         if (sequence < 0L || sequence > MAXIMUM_SEQUENCE) {
             throw Exceptions.newIllegalArgumentException("The sequence {0} is outside 0..{1}.", sequence, MAXIMUM_SEQUENCE);
         }
 
         RoomKey key = new RoomKey(host.getPublicKey(), connection, number);
-        List<NodeEndpoint> checkedHomePeers = HomePeerListUtils.copy(homePeers);
-        byte[] unsigned = encodeUnsigned(withdrawn, topic, key, sequence, expiryMillis, description, checkedHomePeers, coordinate);
+        List<NodeEndpoint> checkedHomeNodes = HomeNodeListUtils.copy(homeNodes);
+        byte[] unsigned = encodeUnsigned(withdrawn, topic, key, sequence, expiryMillis, description, checkedHomeNodes, coordinate);
 
-        return new RoomAdvertisement(withdrawn, topic, key, sequence, expiryMillis, description, checkedHomePeers, coordinate, unsigned,
+        return new RoomAdvertisement(withdrawn, topic, key, sequence, expiryMillis, description, checkedHomeNodes, coordinate, unsigned,
                                      TopicRecord.sign(host, SIGNATURE_DOMAIN, unsigned));
     }
 
@@ -117,11 +118,11 @@ public final class RoomAdvertisement extends TopicRecord {
         long sequence = reader.readUnsigned32();
         long expiryMillis = reader.readInt64();
         AdvertisedRoomBody description = AdvertisedRoomBody.read(reader);
-        List<NodeEndpoint> homePeers = HomePeerListUtils.read(reader);
+        List<NodeEndpoint> homeNodes = HomeNodeListUtils.read(reader);
         NetworkCoordinate coordinate = NetworkCoordinate.readOptional(reader);
         byte[] signature = reader.readBytes(IdentityKey.SIGNATURE_LENGTH);
 
-        if ((flags & ~WITHDRAWN_FLAG) != 0 || topic == null || host == null || description == null || homePeers == null || reader.isFailed()) {
+        if ((flags & ~WITHDRAWN_FLAG) != 0 || topic == null || host == null || description == null || homeNodes == null || reader.isFailed()) {
             reader.fail();
 
             return null;
@@ -130,13 +131,13 @@ public final class RoomAdvertisement extends TopicRecord {
         boolean withdrawn = (flags & WITHDRAWN_FLAG) != 0;
         RoomKey key = new RoomKey(host, connection, number);
 
-        return new RoomAdvertisement(withdrawn, topic, key, sequence, expiryMillis, description, homePeers, coordinate,
-                                     encodeUnsigned(withdrawn, topic, key, sequence, expiryMillis, description, homePeers, coordinate), signature);
+        return new RoomAdvertisement(withdrawn, topic, key, sequence, expiryMillis, description, homeNodes, coordinate,
+                                     encodeUnsigned(withdrawn, topic, key, sequence, expiryMillis, description, homeNodes, coordinate), signature);
     }
 
     private static byte @NotNull [] encodeUnsigned(boolean withdrawn, @NotNull TopicKey topic, @NotNull RoomKey key,
                                                    long sequence, long expiryMillis, @NotNull AdvertisedRoomBody description,
-                                                   @NotNull List<@NotNull NodeEndpoint> homePeers, @Nullable NetworkCoordinate coordinate) {
+                                                   @NotNull List<@NotNull NodeEndpoint> homeNodes, @Nullable NetworkCoordinate coordinate) {
         WireWriter writer = new WireWriter(MAXIMUM_ENCODED_LENGTH);
 
         writer.writeUnsigned8(withdrawn ? WITHDRAWN_FLAG : 0);
@@ -147,7 +148,7 @@ public final class RoomAdvertisement extends TopicRecord {
         writer.writeUnsigned32(sequence);
         writer.writeInt64(expiryMillis);
         description.write(writer);
-        HomePeerListUtils.write(writer, homePeers);
+        HomeNodeListUtils.write(writer, homeNodes);
         NetworkCoordinate.writeOptional(writer, coordinate);
 
         return writer.toByteArray();
@@ -164,12 +165,12 @@ public final class RoomAdvertisement extends TopicRecord {
 
     private final @NotNull AdvertisedRoomBody description;
 
-    private final @NotNull List<@NotNull NodeEndpoint> homePeers;
+    private final @NotNull List<@NotNull NodeEndpoint> homeNodes;
     private final @Nullable NetworkCoordinate coordinate;
 
     private RoomAdvertisement(boolean withdrawn, @NotNull TopicKey topic, @NotNull RoomKey key, long sequence, long expiryMillis,
                               @NotNull AdvertisedRoomBody description,
-                              @NotNull List<@NotNull NodeEndpoint> homePeers, @Nullable NetworkCoordinate coordinate,
+                              @NotNull List<@NotNull NodeEndpoint> homeNodes, @Nullable NetworkCoordinate coordinate,
                               byte @NotNull [] unsigned, byte @NotNull [] signature) {
         super(unsigned, signature);
 
@@ -183,7 +184,7 @@ public final class RoomAdvertisement extends TopicRecord {
 
         this.description = description;
 
-        this.homePeers  = homePeers;
+        this.homeNodes  = homeNodes;
         this.coordinate = coordinate;
     }
 
@@ -249,10 +250,10 @@ public final class RoomAdvertisement extends TopicRecord {
     }
 
     /**
-     * @return the peers the host was registered at when it signed the advertisement, unmodifiable
+     * @return the home nodes the host was registered at when it signed the advertisement, unmodifiable
      */
-    public @NotNull List<@NotNull NodeEndpoint> getHomePeers() {
-        return this.homePeers;
+    public @NotNull List<@NotNull NodeEndpoint> getHomeNodes() {
+        return this.homeNodes;
     }
 
     /**

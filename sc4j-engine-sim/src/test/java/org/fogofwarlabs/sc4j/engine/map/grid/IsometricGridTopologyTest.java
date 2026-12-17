@@ -4,8 +4,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
- * Tests the diamond grid over the world plane: cell lookups of world positions against the diamonds' centres and corners, the clockwise
- * neighbours, the rings and their world distance, the overlap with rectangles and the subdivision into walk cells.
+ * Tests the cell lookups, neighbours, rings, overlaps and subdivision of {@link IsometricGridTopology}.
  */
 final class IsometricGridTopologyTest {
     private static final int CELL_WIDTH = 64;

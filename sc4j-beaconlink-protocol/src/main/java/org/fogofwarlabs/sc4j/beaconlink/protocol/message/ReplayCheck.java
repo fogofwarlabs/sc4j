@@ -5,7 +5,7 @@ package org.fogofwarlabs.sc4j.beaconlink.protocol.message;
  */
 public enum ReplayCheck {
     /**
-     * The message is new; its nonce is now remembered.
+     * The message is new; the guard remembers its nonce.
      */
     ACCEPTED,
     /**
@@ -17,11 +17,11 @@ public enum ReplayCheck {
      */
     REPEATED,
     /**
-     * The nonce cache holds the most nonces of the message's source; the message is dropped so that no replay can pass unchecked.
+     * The nonce cache holds the most nonces of the message's source; the message is dropped.
      */
     SOURCE_FULL,
     /**
-     * The nonce cache is full; the message is dropped so that no replay can pass unchecked.
+     * The nonce cache is full; the message is dropped.
      */
     FULL
 }

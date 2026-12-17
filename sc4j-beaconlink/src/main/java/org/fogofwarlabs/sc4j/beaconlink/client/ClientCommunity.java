@@ -30,7 +30,7 @@ import java.util.*;
  * <p>
  * The home nodes take part in the topics for the client: they publish its records ({@code PUBLISH_RECORD}), push it every new record of a
  * subscribed topic ({@code GOSSIP}) and the IDs of the last records every round ({@code IHAVE}), which the client asks for when it missed
- * them ({@code IWANT}). So a client behind a NAT needs no link to another player's client: the mesh of a topic runs between reachable peers.
+ * them ({@code IWANT}). A client needs no link to another player's client; the mesh of a topic runs between reachable peers.
  * Every record the client takes is checked first: its topic, its kind, its expiry, its author's signature and stamp; a record seen before is
  * dropped by its ID. A chat line goes to every home node; lines over the chat rate wait in a short queue.
  * <p>
@@ -318,6 +318,8 @@ final class ClientCommunity implements CommunitySession {
     }
 
     /**
+     * Checks whether the account ignores a player.
+     *
      * @param player the player
      * @return {@code true} if the account ignores the player, {@code false} otherwise
      */
@@ -488,7 +490,7 @@ final class ClientCommunity implements CommunitySession {
     }
 
     /**
-     * Sets the text the session's presence shows while it is away ({@link PlayerStatus#AWAY}); the others see it in their user lists and when
+     * Sets the text the session's presence shows while it is away ({@link PlayerStatus#AWAY}); the others see it in their member lists and when
      * they whisper to this player.
      *
      * @param text the away text, cut to {@value #MAXIMUM_AWAY_TEXT_LENGTH} UTF-8 bytes; empty for none
@@ -526,8 +528,8 @@ final class ClientCommunity implements CommunitySession {
     }
 
     /**
-     * Ignores a player: its lines and whispers are no longer handed out, and mods hide its rooms. The ignore list belongs to the account: every
-     * session of the account shares it and follows the others' changes within seconds (a guest's lives in memory for the run). Nothing of it
+     * Ignores a player: its lines and whispers are not handed out, and mods hide its rooms. The ignore list belongs to the account: every
+     * session of the account shares it and follows the others' changes within seconds (a guest account's lives in memory for the run). Nothing of it
      * goes on the network.
      *
      * @param player the player
@@ -559,7 +561,8 @@ final class ClientCommunity implements CommunitySession {
     }
 
     /**
-     * Adds a friend: the session follows the player's presence in its player topic. The install keeps its friends.
+     * Adds a friend: the session follows the player's presence in its player topic. The friend list belongs to the account: every session of
+     * the account shares it (a guest account's lives in memory for the run).
      *
      * @param player the player
      * @throws IllegalArgumentException if the player is this session's own
@@ -754,6 +757,9 @@ final class ClientCommunity implements CommunitySession {
     /**
      * Takes a sign-out of a player whose topic the session follows: the newest one of the player drops the presences of the connections it
      * ends from every topic.
+     *
+     * @param record    the sign-out
+     * @param nowMillis the protocol clock time
      */
     private void takeSignOut(@NotNull SignOutRecord record, long nowMillis) {
         if (!this.signOuts.take(record)) {
@@ -836,11 +842,11 @@ final class ClientCommunity implements CommunitySession {
     }
 
     /**
-     * Takes a reply to a whisper sent straight to a target's home peer.
+     * Takes a reply to a whisper sent straight to a target's home node.
      *
      * @param reply  the reply, inside the replay window
      * @param source the observed source address
-     * @return {@code true} if the reply answers a whisper's request from that home peer with that peer's key, {@code false} otherwise
+     * @return {@code true} if the reply answers a whisper's request from that home node with that node's key, {@code false} otherwise
      */
     boolean handleWhisperReply(@NotNull Envelope reply, @NotNull InetSocketAddress source) {
         return this.whispers.handleWhisperReply(reply, source);
@@ -890,7 +896,7 @@ final class ClientCommunity implements CommunitySession {
     }
 
     /**
-     * Sends a presence that expires at once in every topic, so that the others see the player leave; the session closes.
+     * Sends a presence that expires at once in every topic and forgets the topics, channels, queued lines and whispers; the session closes.
      */
     void close() {
         for (CommunityTopic topic : this.topics.values()) {

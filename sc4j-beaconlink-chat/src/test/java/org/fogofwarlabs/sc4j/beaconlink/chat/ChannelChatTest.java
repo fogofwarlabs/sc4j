@@ -17,7 +17,7 @@ import java.util.function.Consumer;
 
 /**
  * Checks the Beacon.Link channel chat over a recording community session: the default channel, the log of lines, members and whispers, the
- * slash commands, the user list's order, the input's whisper target and the block list.
+ * slash commands, the member list's order, the input's whisper target and the block list.
  */
 final class ChannelChatTest {
     private static final @NotNull Locale ENGLISH = Locale.ENGLISH;

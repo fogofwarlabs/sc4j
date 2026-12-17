@@ -8,7 +8,7 @@ import java.util.Locale;
 import java.util.MissingResourceException;
 
 /**
- * Lists why Beacon.Link, a room publication or a room search failed. The client shows its text ({@link #get}) or its translation key
+ * Lists why Beacon.Link, a room publication or a room search failed. The client shows its text ({@link #get}) or its text key
  * ({@link #getTranslationKey()}).
  */
 public enum LinkFailure implements TranslatedText {
@@ -39,7 +39,7 @@ public enum LinkFailure implements TranslatedText {
 
 
     /**
-     * The prefix of the translation keys.
+     * The prefix of the text keys.
      */
     private static final @NotNull String KEY_PREFIX = "net.link_failure.";
     private static final @NotNull TextCatalog CATALOG = new TextCatalog("org.fogofwarlabs.sc4j.beaconlink.api.beaconlink",

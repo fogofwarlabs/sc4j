@@ -6,8 +6,8 @@ import java.io.IOException;
 import java.nio.file.Path;
 
 /**
- * Tells whether a file of the map folders holds a wanted map ({@link MapFolders#findFile}), by its contents, not its name: the engine's lobby
- * maps compare the digest of a {@link org.fogofwarlabs.sc4j.engine.game.MapReference}, a mod its own size and checksum.
+ * Tells whether a file of the map folders holds a wanted map by its contents ({@link MapFolders#findFile}), such as the digest of a
+ * {@link org.fogofwarlabs.sc4j.engine.game.MapReference}.
  */
 @FunctionalInterface
 public interface MapFileMatch {

@@ -52,7 +52,7 @@ public enum ChatCommand {
      */
     FRIENDS(CommunityText.HELP_FRIENDS, "/f", "/friends"),
     /**
-     * Shows the player away or available again.
+     * Sets this player's status to away, with an optional away text, or back to available.
      */
     AWAY(CommunityText.HELP_AWAY, "/away"),
     /**
@@ -114,7 +114,7 @@ public enum ChatCommand {
      * Creates a {@link ChatCommand} instance.
      *
      * @param help  the help line
-     * @param names the names the command is typed by, the first the short one
+     * @param names the names the command is typed by, lower case, the main one first
      */
     ChatCommand(@NotNull CommunityText help, @NotNull String @NotNull ... names) {
         this.help  = help;
@@ -129,7 +129,7 @@ public enum ChatCommand {
     }
 
     /**
-     * @return the names the command is typed by, the first the short one
+     * @return the names the command is typed by, lower case, the main one first
      */
     public @NotNull List<@NotNull String> getNames() {
         return this.names;

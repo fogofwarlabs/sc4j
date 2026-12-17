@@ -14,10 +14,9 @@ import java.util.*;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Connects UDP endpoints on 127.0.0.1 whose datagrams arrive in steps, so that a test clock cannot run ahead of the system's delivery: an
- * endpoint receives only the datagrams that {@link #deliver()} took in, and {@link #deliver()} takes in every datagram sent to the network's
- * endpoints so far. A datagram the system does not hand over within {@value #DELIVERY_WAIT_MILLIS} ms counts as lost; a later step still
- * takes it in if it arrives.
+ * Connects UDP endpoints on 127.0.0.1 whose datagrams arrive in steps: an endpoint receives only the datagrams that {@link #deliver()} took
+ * in, and {@link #deliver()} takes in every datagram sent to the network's endpoints so far. A datagram the system does not hand over within
+ * {@value #DELIVERY_WAIT_MILLIS} ms counts as lost; a later step still takes it in if it arrives.
  */
 public final class SteppedUdpNetwork {
     private static final @NotNull InetSocketAddress LOOPBACK = new InetSocketAddress("127.0.0.1", 0);
@@ -71,7 +70,7 @@ public final class SteppedUdpNetwork {
         }
 
         /**
-         * @return the longest datagram the link carries, in bytes: the wrapped endpoint's
+         * @return the longest datagram the link carries, in bytes
          */
         @Override
         public int getMaximumDatagramLength() {
@@ -82,9 +81,9 @@ public final class SteppedUdpNetwork {
         /**
          * Sends one datagram: the remaining bytes of the buffer.
          *
-         * @param datagram the datagram, read from its position to its limit
+         * @param datagram the datagram, read from its position to its limit, at most {@link #getMaximumDatagramLength()} bytes
          * @param target   the receiver's address
-         * @throws IOException if the endpoint is closed or the datagram cannot be sent
+         * @throws IOException if the link is closed or the datagram cannot be sent
          */
         @Override
         public void send(@NotNull ByteBuffer datagram, @NotNull InetSocketAddress target) throws IOException {

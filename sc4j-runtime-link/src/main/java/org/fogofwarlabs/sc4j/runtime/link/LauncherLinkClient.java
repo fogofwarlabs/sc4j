@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.runtime.link;
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.base.log.LogLevel;
 import org.fogofwarlabs.sc4j.base.log.Logger;
+import org.fogofwarlabs.sc4j.base.work.WorkScope;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.Closeable;
@@ -22,10 +23,10 @@ import java.util.function.Consumer;
  * Connects a runtime to the {@link LauncherLinkServer} of the launcher that started it: it sends requests to the launcher's services and
  * receives their events.
  * <p>
- * {@link #connect} sends the hello with the token and the SC4J version and returns once the server accepted it. A daemon thread of the client
- * then reads the server's frames: responses and failures complete the futures of {@link #request}, events reach the listeners of their service
- * on that thread. When the connection ends or {@link #close()} is called, every pending request fails with a {@link LauncherLinkException}
- * and the close listeners run once.
+ * {@link #connect} sends the hello with the token and the SC4J version and returns once the server accepted it. A task on the blocking lane of the
+ * client's work scope then reads the server's frames: responses and failures complete the futures of {@link #request}, events reach the listeners of
+ * their service on that task's thread. The close of the scope ends the reading and closes the link. When the connection ends or {@link #close()} is
+ * called, every pending request fails with a {@link LauncherLinkException} and the close listeners run once.
  */
 public final class LauncherLinkClient implements Closeable {
     /**
@@ -34,17 +35,20 @@ public final class LauncherLinkClient implements Closeable {
     public static final long HELLO_TIMEOUT_MILLIS = 10_000L;
 
     private static final @NotNull Logger LOGGER = Logger.of(LauncherLinkClient.class);
-    private static final @NotNull String READER_THREAD_NAME = "sc4j-runtime-link-reader";
+    private static final @NotNull String READER_LABEL = "runtime-link-reader";
 
     /**
-     * Connects to the server of an address and waits until it accepts the hello, at most {@value #HELLO_TIMEOUT_MILLIS} ms.
+     * Creates a {@link LauncherLinkClient} instance connected to the server of an address. Waits at most {@value #HELLO_TIMEOUT_MILLIS} ms
+     * until the server accepts the hello.
      *
      * @param address the socket of the server and the token of the link
      * @param version the SC4J version of the client, which must equal the server's
+     * @param work    the work scope whose blocking lane reads the server's frames
      * @return the created {@link LauncherLinkClient} instance, connected
      * @throws LauncherLinkException if the socket cannot be connected, the server refuses or does not answer the hello, or the wait is interrupted
+     * @throws IllegalStateException if the work scope is closed
      */
-    public static @NotNull LauncherLinkClient connect(@NotNull LauncherLinkAddress address, @NotNull String version) throws LauncherLinkException {
+    public static @NotNull LauncherLinkClient connect(@NotNull LauncherLinkAddress address, @NotNull String version, @NotNull WorkScope work) throws LauncherLinkException {
         SocketChannel channel = null;
 
         try {
@@ -64,7 +68,7 @@ public final class LauncherLinkClient implements Closeable {
 
         try {
             client.connection.write(LinkFrame.createHello(version, address.getToken()));
-            Thread.ofPlatform().name(READER_THREAD_NAME).daemon().start(client::readFrames);
+            work.getBlocking().execute(READER_LABEL, client::readFrames);
             client.accepted.get(HELLO_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS);
         } catch (IOException exception) {
             client.close();
@@ -85,6 +89,10 @@ public final class LauncherLinkClient implements Closeable {
             client.close();
 
             throw LauncherLinkException.create(exception, "The connect to the launcher link {0} was interrupted.", address);
+        } catch (IllegalStateException exception) {
+            client.close();
+
+            throw exception;
         }
 
         return client;
@@ -255,7 +263,7 @@ public final class LauncherLinkClient implements Closeable {
     }
 
     private void runCloseListener(@NotNull Runnable listener) {
-        // Only the call that removes the listener runs it, so it runs once.
+        // Runs the listener only in the call that removes it.
         if (this.closeListeners.remove(listener)) {
             IgnoreException.execute(
                     listener::run
@@ -264,7 +272,8 @@ public final class LauncherLinkClient implements Closeable {
     }
 
     /**
-     * Closes the link: every pending request fails with a {@link LauncherLinkException} and the close listeners run.
+     * Closes the link: every pending request fails with a {@link LauncherLinkException} and the close listeners run. Closing a closed link
+     * has no effect.
      */
     @Override
     public void close() {

@@ -5,8 +5,7 @@ import org.jetbrains.annotations.NotNull;
 import java.io.IOException;
 
 /**
- * Decodes a whole clip into a {@link VideoClip}, for short clips that play from memory (portraits, animated icons). A client reads clips
- * through the platform's {@link VideoDecoder} ({@link #of}); tests give their own.
+ * Decodes a whole clip into a {@link VideoClip}, for short clips that play from memory. {@link #of} adapts a {@link VideoDecoder}.
  */
 @FunctionalInterface
 public interface VideoClipDecoder {

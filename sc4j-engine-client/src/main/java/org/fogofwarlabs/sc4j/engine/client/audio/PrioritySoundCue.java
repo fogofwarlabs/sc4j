@@ -3,7 +3,7 @@ package org.fogofwarlabs.sc4j.engine.client.audio;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * The engine default cue ({@link SoundCue#of}): a priority, always preemptible, never blocked.
+ * Implements the default cue of {@link SoundCue#of}: a priority, always preemptible, never blocked.
  */
 final class PrioritySoundCue implements SoundCue {
     private final int priority;

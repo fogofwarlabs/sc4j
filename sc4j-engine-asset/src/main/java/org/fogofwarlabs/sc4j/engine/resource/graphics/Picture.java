@@ -11,7 +11,7 @@ import org.jetbrains.annotations.Nullable;
  * ({@link PixelFormat#ALPHA_8}) says how strongly each pixel takes a player's colour, by the engine mix rule
  * {@code rgb = mix(rgb, team, mask / 255)} that sprite sheets use. The anchor is the pixel placed on a position, for example the hot spot of a
  * cursor. The borders are the widths of the edges that a sliced drawing keeps unscaled (nine-slice): the corners keep their size, the edges
- * stretch along one axis and the centre along both.
+ * stretch along one axis and the center along both.
  */
 public final class Picture {
     private final int width;
@@ -46,7 +46,7 @@ public final class Picture {
      * @param width        the width in pixels, at least {@code 1}
      * @param height       the height in pixels, at least {@code 1}
      * @param color        the colour layer, RGBA
-     * @param teamMask     the team colour mask, or {@code null}
+     * @param teamMask     the team colour mask, or {@code null} for none
      * @param anchorX      the horizontal position of the anchor
      * @param anchorY      the vertical position of the anchor
      * @param borderLeft   the width of the left edge a sliced drawing keeps

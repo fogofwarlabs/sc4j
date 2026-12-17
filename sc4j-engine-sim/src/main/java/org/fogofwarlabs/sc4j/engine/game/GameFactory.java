@@ -3,9 +3,8 @@ package org.fogofwarlabs.sc4j.engine.game;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Creates games of setups in their start state, ready for their first tick: the games a replay's playback plays
- * ({@link org.fogofwarlabs.sc4j.engine.file.GamePlayback#createPlayer}), one for the player and one more for every restart of a game that cannot
- * snapshot.
+ * Creates games of setups in their start state, ready for their first tick, such as the games a replay's playback plays
+ * ({@link org.fogofwarlabs.sc4j.engine.file.GamePlayback#createPlayer}).
  */
 @FunctionalInterface
 public interface GameFactory {

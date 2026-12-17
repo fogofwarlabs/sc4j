@@ -6,7 +6,7 @@ import org.jetbrains.annotations.NotNull;
 import java.util.Locale;
 
 /**
- * Names the texts of the engine's application scenes by their translation key: the list of stored games, the menus, the skirmish setup, the
+ * Names the texts of the engine's application scenes by their text key: the list of stored games, the menus, the skirmish setup, the
  * options, the outcome, the game and replay screens, the notifications and the labels of the default command card. The texts are in the
  * application catalog of this package ({@code app.properties} in English, one file per other language); a text with {@code {0}}, {@code {1}},
  * ... takes its values ({@link AppTexts#format}). A scene reads the texts of the run's locale from {@link AppTexts}.
@@ -17,7 +17,7 @@ public enum AppText implements TranslatedText {
      */
     MESSAGE,
     /**
-     * The name of a player without a name: {@code Player {0}}, the slot number.
+     * The name of a player without a name: {@code Player {0}}, the slot index plus one.
      */
     PLAYER,
     /**

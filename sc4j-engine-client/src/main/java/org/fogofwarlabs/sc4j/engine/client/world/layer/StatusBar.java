@@ -4,10 +4,8 @@ import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Draws the status bars (hit points, damage layers, progress) of the world view and the HUD: a filled part of the bar's length for the value
- * and the empty colour for the rest, with the hit point colour chosen by the share of the full hit points. Colours are packed
- * {@code 0xRRGGBBAA}; a game gives its own bar look to the selection layer and to the HUD theme
- * ({@link org.fogofwarlabs.sc4j.engine.client.hud.HudStyles#STATUS_BAR}).
+ * Draws the status bars of the world view and the HUD (hit points, damage layers, progress): a filled part for the value over the empty colour.
+ * The hit point colour depends on the share of the full hit points. Colours are packed {@code 0xRRGGBBAA}.
  */
 public final class StatusBar {
     /**
@@ -22,6 +20,7 @@ public final class StatusBar {
      * The default colour of hit points of a badly wounded unit.
      */
     public static final int DEFAULT_CRITICAL_COLOR = 0xE03828FF;
+
     /**
      * The default share in percent of the full hit points at and below which the hit points show wounded.
      */
@@ -30,6 +29,7 @@ public final class StatusBar {
      * The default share in percent of the full hit points at and below which the hit points show badly wounded.
      */
     public static final int DEFAULT_CRITICAL_PERCENT = 33;
+
     /**
      * The default colour of damage layers.
      */
@@ -99,8 +99,8 @@ public final class StatusBar {
 
 
     /**
-     * Finds the colour of hit points by their share of the full hit points: the hit point colour, the wounded colour at and below the wounded
-     * share, the critical colour at and below the critical share.
+     * Finds the colour of hit points: the critical colour at and below the critical share of the full hit points, the wounded colour at and below
+     * the wounded share, otherwise the hit point colour.
      *
      * @param hitPoints        the hit points
      * @param maximumHitPoints the full hit points

@@ -8,7 +8,7 @@ import org.jetbrains.annotations.NotNull;
 @FunctionalInterface
 public interface TurnSource {
     /**
-     * Takes the next outgoing turn: the queued commands, which the source no longer holds afterwards.
+     * Takes the next outgoing turn and clears the queued commands.
      *
      * @return the turn bytes, which the source may reuse at its next call
      */

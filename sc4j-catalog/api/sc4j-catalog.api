@@ -15,8 +15,8 @@ public final class org.fogofwarlabs.sc4j.catalog.ReleaseCodecUtils {
 
 public interface org.fogofwarlabs.sc4j.catalog.ReleaseReader {
   public abstract org.fogofwarlabs.sc4j.base.version.SemanticVersion readLatestVersion() throws org.fogofwarlabs.sc4j.catalog.github.ReleaseException;
-  public static org.fogofwarlabs.sc4j.catalog.ReleaseReader ofRepository(java.net.URI, org.fogofwarlabs.sc4j.catalog.github.ReleaseRepository);
-  public static org.fogofwarlabs.sc4j.catalog.ReleaseReader ofSc4jReleases();
+  public static org.fogofwarlabs.sc4j.catalog.ReleaseReader ofRepository(java.net.URI, org.fogofwarlabs.sc4j.catalog.github.ReleaseRepository, java.util.concurrent.Executor);
+  public static org.fogofwarlabs.sc4j.catalog.ReleaseReader ofSc4jReleases(java.util.concurrent.Executor);
 }
 
 public final class org.fogofwarlabs.sc4j.catalog.ReleaseState extends java.lang.Enum<org.fogofwarlabs.sc4j.catalog.ReleaseState> {
@@ -34,9 +34,9 @@ public final class org.fogofwarlabs.sc4j.catalog.ReleaseStatus {
   public org.fogofwarlabs.sc4j.base.version.SemanticVersion getRunningVersion();
   public org.fogofwarlabs.sc4j.catalog.ReleaseState getState();
   public static org.fogofwarlabs.sc4j.catalog.ReleaseStatus of(org.fogofwarlabs.sc4j.base.version.SemanticVersion, org.fogofwarlabs.sc4j.catalog.ReleaseState, org.fogofwarlabs.sc4j.base.version.SemanticVersion);
-  public static org.fogofwarlabs.sc4j.catalog.ReleaseStatus ofReader(org.fogofwarlabs.sc4j.base.version.SemanticVersion, org.fogofwarlabs.sc4j.catalog.ReleaseReader);
-  public static org.fogofwarlabs.sc4j.catalog.ReleaseStatus ofRepository(org.fogofwarlabs.sc4j.base.version.SemanticVersion, java.net.URI, org.fogofwarlabs.sc4j.catalog.github.ReleaseRepository);
-  public static org.fogofwarlabs.sc4j.catalog.ReleaseStatus ofRunningVersion();
+  public static org.fogofwarlabs.sc4j.catalog.ReleaseStatus ofReader(org.fogofwarlabs.sc4j.base.version.SemanticVersion, org.fogofwarlabs.sc4j.catalog.ReleaseReader, org.fogofwarlabs.sc4j.base.work.WorkLane);
+  public static org.fogofwarlabs.sc4j.catalog.ReleaseStatus ofRepository(org.fogofwarlabs.sc4j.base.version.SemanticVersion, java.net.URI, org.fogofwarlabs.sc4j.catalog.github.ReleaseRepository, org.fogofwarlabs.sc4j.base.work.WorkLane);
+  public static org.fogofwarlabs.sc4j.catalog.ReleaseStatus ofRunningVersion(org.fogofwarlabs.sc4j.base.work.WorkLane);
 }
 
 public final class org.fogofwarlabs.sc4j.catalog.github.Release {
@@ -60,7 +60,7 @@ public final class org.fogofwarlabs.sc4j.catalog.github.ReleaseClient {
   public byte[] read(java.net.URI, int) throws org.fogofwarlabs.sc4j.catalog.github.ReleaseException;
   public java.util.List<org.fogofwarlabs.sc4j.catalog.github.Release> findReleases(org.fogofwarlabs.sc4j.catalog.github.ReleaseRepository) throws org.fogofwarlabs.sc4j.catalog.github.ReleaseException;
   public org.fogofwarlabs.sc4j.catalog.github.Release findLatestRelease(org.fogofwarlabs.sc4j.catalog.github.ReleaseRepository) throws org.fogofwarlabs.sc4j.catalog.github.ReleaseException;
-  public org.fogofwarlabs.sc4j.catalog.github.ReleaseClient(java.net.URI);
+  public org.fogofwarlabs.sc4j.catalog.github.ReleaseClient(java.net.URI, java.util.concurrent.Executor);
   public static final java.net.URI GITHUB_API;
   public void download(org.fogofwarlabs.sc4j.catalog.github.ReleaseAsset, org.fogofwarlabs.sc4j.catalog.github.ReleaseAsset, java.nio.file.Path, long, java.util.function.DoubleConsumer) throws java.io.IOException;
 }

@@ -41,7 +41,7 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 
 /**
- * Tests that the engine's standard parts work over a mod's own combat, production and harvest systems: the map placement fills the mod's
+ * Tests that the engine default parts work over a mod's own combat, production and harvest systems: the map placement fills the mod's
  * containers, the player actions and the rally points send a unit the mod's production makes, the computer players act through the mod's
  * systems, and the annihilation triggers decide when the mod's combat kills a player's last unit.
  */
@@ -294,8 +294,8 @@ final class SystemReplacementTest {
     }
 
     /**
-     * Holds the resources of containers in two unit columns: a harvest view without gathering trips, so the standard gather and return orders do
-     * nothing. Harvesting workers do not block each other.
+     * Holds the resources of containers in two unit columns: a harvest view without gathering trips, so the engine default gather and return
+     * orders do nothing. Harvesting workers do not block each other.
      */
     private static final class MinimalHarvestSystem implements HarvestSystem, BlockingHook {
         private @Nullable Game game;
@@ -459,7 +459,7 @@ final class SystemReplacementTest {
     private @NotNull Game createGame() throws IOException {
         byte[] contents = MapTestResources.read(MapTestResources.TWIN_ROCKS);
         MapModel map = new JsonMapLoader(this.scenario.createSchema()).read(contents, MapTestResources.TWIN_ROCKS);
-        GameSetup setup = new GameSetup.Builder(new MapReference(map.getName(), contents))
+        GameSetup setup = new GameSetup.Builder(new MapReference(map.getName(), contents.length, contents))
                 .addPlayer(new PlayerSlot(0, ControllerKind.COMPUTER, 0, 0, this.scenario.getWardens()))
                 .addPlayer(new PlayerSlot(1, ControllerKind.COMPUTER, 1, 1, this.scenario.getRaiders()))
                 .addPlayer(new PlayerSlot(2, ControllerKind.NEUTRAL, 2, 2, null))

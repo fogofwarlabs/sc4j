@@ -12,8 +12,8 @@ import java.util.random.RandomGenerator;
 
 /**
  * Holds the announcements a peer stores as one of the full peers closest to a topic: who is in the topic, for a limited time. It is bounded
- * in topics and in members per topic, so that a popular topic stays small: a new member of a full topic replaces the older announcement of
- * two random ones (fresh members win), and a new topic is refused while every topic slot holds a member.
+ * in topics and in members per topic: a new member of a full topic replaces the older announcement of two random ones, and a new topic is
+ * refused while every topic slot holds a member.
  */
 public final class TopicDirectory {
     /**
@@ -60,7 +60,7 @@ public final class TopicDirectory {
      *
      * @param maximumTopics  the largest number of topics
      * @param maximumMembers the largest number of members of one topic
-     * @param lifetimeMillis the time an announcement lives
+     * @param lifetimeMillis the time an announcement lives, in milliseconds
      * @param random         the source of the replacement choices
      * @throws IllegalArgumentException if a value is not positive
      */

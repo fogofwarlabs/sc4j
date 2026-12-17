@@ -25,6 +25,7 @@ import org.fogofwarlabs.sc4j.engine.random.DeterministicRandom;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
@@ -189,7 +190,7 @@ final class ReplaceableSystemsTest {
         }
 
         @Override
-        public void contributeStateHash(@NotNull StateHash hash) {
+        public void contributeStateHash(@NotNull StateHash hash, @NotNull StateScope scope) {
             hash.mixArray(this.destinationX);
             hash.mixArray(this.destinationY);
         }
@@ -299,7 +300,7 @@ final class ReplaceableSystemsTest {
         }
 
         @Override
-        public void contributeStateHash(@NotNull StateHash hash) {
+        public void contributeStateHash(@NotNull StateHash hash, @NotNull StateScope scope) {
             hash.mixArray(this.amounts);
         }
     }
@@ -482,7 +483,7 @@ final class ReplaceableSystemsTest {
         builder.getContent().register(WANDERER);
         hooks.accept(builder);
 
-        GameSetup setup = new GameSetup.Builder(new MapReference("empty", new byte[0]))
+        GameSetup setup = new GameSetup.Builder(new MapReference("empty", 0L, new byte[0]))
                 .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
                 .addPlayer(new PlayerSlot(1, ControllerKind.COMPUTER, 1, 1, null))
                 .setSeed(SEED)

@@ -11,7 +11,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * Holds the view factories of a settings form: one per setting type, and one for a single setting that a game shows another way, such as a
+ * Holds the view factories of a settings form: one per setting type, and one for a single setting that a mod shows another way, such as a
  * volume offered in steps. The view of a field is the factory of its setting when one is registered, the factory of its type otherwise.
  */
 public final class FieldViewRegistry {

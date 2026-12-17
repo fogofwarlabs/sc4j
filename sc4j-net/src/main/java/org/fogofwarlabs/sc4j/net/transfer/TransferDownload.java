@@ -104,7 +104,7 @@ public final class TransferDownload<A> {
     }
 
     /**
-     * @return the payload the peer announced, or {@code null} before the peer accepted the request
+     * @return the payload the peer announced, also of a download that failed as too large, or {@code null} before the peer accepted the request
      */
     public @Nullable TransferPayload getPayload() {
         return this.payload;
@@ -124,7 +124,7 @@ public final class TransferDownload<A> {
     }
 
     /**
-     * @return {@code true} if the download ended: complete, failed or canceled; {@code false} otherwise
+     * @return {@code true} if the download ended: complete, failed or cancelled; {@code false} otherwise
      */
     public boolean isDone() {
         return this.state == TransferState.COMPLETE || this.state == TransferState.FAILED || this.state == TransferState.CANCELED;
@@ -214,8 +214,8 @@ public final class TransferDownload<A> {
     }
 
     /**
-     * Takes the peer's acceptance while requesting: the payload, the start offset and the chunk size. Held bytes past a start of {@code 0} are
-     * dropped; the held bytes before the start go into the digest.
+     * Takes the peer's acceptance while requesting: the payload, the start offset and the chunk size. A payload larger than the sink takes ends
+     * the download. Held bytes past a start of {@code 0} are dropped; the held bytes before the start go into the digest.
      *
      * @param data      the acceptance after its header
      * @param nowMillis the clock time
@@ -236,6 +236,13 @@ public final class TransferDownload<A> {
 
         if (size < 0 || offset < 0 || offset > size || chunk == 0 || chunk > this.service.getChunkSize()) {
             this.fail(TransferFailure.REFUSED, nowMillis);
+
+            return;
+        }
+
+        if (size > this.sink.getMaximumLength()) {
+            this.payload = TransferPayload.of(size, announced);
+            this.fail(TransferFailure.TOO_LARGE, nowMillis);
 
             return;
         }
@@ -348,7 +355,8 @@ public final class TransferDownload<A> {
     }
 
     /**
-     * Ends the download because the peer refused or canceled it, the peer went silent, the sink failed or the service closed.
+     * Ends the download because the peer refused or cancelled it, the payload is too large, the peer went silent, the sink failed or the service
+     * closed.
      *
      * @param reason    why the download failed
      * @param nowMillis the clock time

@@ -99,7 +99,7 @@ final class ClientChatChannel implements ChatChannel {
     }
 
     /**
-     * Leaves the channel: the session's presence there lapses and its home peers stop pushing the channel's lines. Calling it again does
+     * Leaves the channel: the session's presence there lapses and its home nodes stop pushing the channel's lines. Calling it again does
      * nothing.
      */
     @Override

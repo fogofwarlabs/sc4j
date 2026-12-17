@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.column;
 
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.jetbrains.annotations.NotNull;
@@ -9,7 +10,7 @@ import java.io.IOException;
 import java.util.Arrays;
 
 /**
- * Holds one {@code byte} per entity, for small counters and flag sets.
+ * Holds one {@code byte} per entity.
  */
 public final class ByteColumn extends Column {
     private final byte defaultValue;
@@ -21,7 +22,7 @@ public final class ByteColumn extends Column {
      *
      * @param key          the key the column is created for
      * @param defaultValue the default value
-     * @param length       the number of values, the pool capacity plus one, or the value count of a content table column
+     * @param length       the number of values, the highest entity index of the pool plus one, or the value count of a content table column
      */
     ByteColumn(@NotNull ColumnKey<ByteColumn> key, byte defaultValue, int length) {
         super(key);
@@ -34,7 +35,7 @@ public final class ByteColumn extends Column {
     }
 
     /**
-     * @return the number of values, the pool capacity plus one, or the value count of a content table column
+     * @return the number of values, the highest entity index of the pool plus one, or the value count of a content table column
      */
     @Override
     public int getLength() {
@@ -77,8 +78,8 @@ public final class ByteColumn extends Column {
     }
 
     /**
-     * Changes the number of entries of a pool column when its pool changes its capacity (a growable pool grows, or reads a snapshot of another
-     * capacity): the entries both lengths have keep their values, the added entries get the column default; counts one write.
+     * Changes the number of entries of a pool column to a new pool capacity. Entries within both lengths keep their values; added entries get
+     * the column default. Counts one write.
      *
      * @param length the number of entries, the highest entity index of the pool plus one
      */
@@ -104,6 +105,32 @@ public final class ByteColumn extends Column {
     @Override
     public void contributeStateHash(@NotNull StateHash hash, int index) {
         hash.mix(this.values[index]);
+    }
+
+    /**
+     * Mixes the values of consecutive entities into the hash, in index order.
+     * <p>
+     * Mixes the values of the range as a whole ({@link StateHash#mixBytes}).
+     *
+     * @param hash  the hash being computed
+     * @param start the index of the first entity
+     * @param end   the index after the last entity
+     */
+    @Override
+    public void contributeStateHash(@NotNull StateHash hash, int start, int end) {
+        hash.mixBytes(this.values, start, end);
+    }
+
+    /**
+     * Tests whether this column can be written concurrently with other parts of its game ({@link StateSnapshotWriter}): its
+     * {@link #writeSnapshot} reads only the column's own values. A pool or a table whose columns all answer {@code true} can be written
+     * concurrently ({@link SnapshotContributor#canCaptureConcurrently()}).
+     *
+     * @return {@code true}
+     */
+    @Override
+    public boolean canCaptureConcurrently() {
+        return true;
     }
 
     /**

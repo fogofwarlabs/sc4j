@@ -5,11 +5,11 @@ package org.fogofwarlabs.sc4j.beaconlink.api.community;
  */
 public enum WhisperResult {
     /**
-     * A home peer of the target relayed the whisper to the target.
+     * A home node of the target relayed the whisper to the target.
      */
     DELIVERED,
     /**
-     * The target is not online: the session knows no presence of it, or none of its home peers holds a registration of it. Whispers are not
+     * The target is not online: the session knows no presence of it, or none of its home nodes holds a registration of it. Whispers are not
      * stored for later.
      */
     NOT_ONLINE

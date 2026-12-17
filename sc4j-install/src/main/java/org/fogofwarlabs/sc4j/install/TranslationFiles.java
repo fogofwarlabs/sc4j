@@ -5,7 +5,7 @@ import org.jetbrains.annotations.NotNull;
 import java.nio.file.Path;
 
 /**
- * Resolves the translation files of an install ({@link InstallLayout#getTranslationFiles()}), which the translation service uses:
+ * Resolves the translation files of an install ({@link InstallLayout#getTranslationFiles()}):
  * {@snippet lang = "text":
  * <userdata>/translation/presets/<preset id>/   the installed files of each preset
  * <userdata>/translation/cache/                 the disk cache of translations
@@ -16,7 +16,7 @@ public final class TranslationFiles {
     private static final @NotNull String CACHE_FOLDER = "cache";
 
     /**
-     * Creates a {@link TranslationFiles} instance for a translation folder, such as one of a test.
+     * Creates a {@link TranslationFiles} instance for a translation folder.
      *
      * @param directory the translation folder, made absolute and normalized
      * @return the created {@link TranslationFiles} instance

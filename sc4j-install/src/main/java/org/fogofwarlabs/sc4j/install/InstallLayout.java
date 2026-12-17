@@ -23,8 +23,8 @@ import java.security.CodeSource;
  * The files below the user data belong to their owners, each with a layout of its own: a mod ({@link #getModFiles}), the launcher
  * ({@link #getLauncherFiles()}), Beacon.Link ({@link #getBeaconLinkFiles()}) and translation ({@link #getTranslationFiles()}).
  * <p>
- * The launcher and the runtime share this layout. Each finds the install from the location of its own classes ({@link #detect}); a
- * development run from the class folders of the source tree uses the development install ({@link DevelopmentInstall}).
+ * A program finds the install from the location of its own classes ({@link #detect}); a run from the class folders of the source tree uses
+ * the development install ({@link DevelopmentInstall}).
  */
 public final class InstallLayout {
     /**
@@ -60,7 +60,7 @@ public final class InstallLayout {
      *
      * @param programClass       a class of the program's own jar or class folder, such as its main class
      * @param distributionFolder the program's distribution folder below the install, {@link #LAUNCHER_FOLDER} or {@link #RUNTIME_FOLDER}
-     * @return the detected install layout, or {@code null} when the classes are neither in {@code <install>/<distributionFolder>/lib} nor in a class folder of the source tree
+     * @return the detected install layout, or {@code null} when the classes are neither in an install nor in the source tree
      */
     public static @Nullable InstallLayout detect(@NotNull Class<?> programClass, @NotNull String distributionFolder) {
         try {
@@ -73,7 +73,7 @@ public final class InstallLayout {
     }
 
     /**
-     * Creates a {@link InstallLayout} instance from the location of a program's classes. A jar in {@code <install>/<distributionFolder>/lib}
+     * Creates an {@link InstallLayout} instance from the location of a program's classes. A jar in {@code <install>/<distributionFolder>/lib}
      * gives {@code <install>}; a class folder of a module of the source tree gives the development install ({@link DevelopmentInstall}).
      *
      * @param codeLocation       a jar or a class folder
@@ -97,7 +97,7 @@ public final class InstallLayout {
     }
 
     /**
-     * Creates a {@link InstallLayout} instance for an install folder.
+     * Creates an {@link InstallLayout} instance for an install folder.
      *
      * @param root the install folder
      * @return the created {@link InstallLayout} instance
@@ -117,7 +117,7 @@ public final class InstallLayout {
     private final @NotNull Path userData;
 
     /**
-     * Creates a {@link InstallLayout} instance.
+     * Creates an {@link InstallLayout} instance.
      *
      * @param root the install folder, made absolute and normalized
      */
@@ -127,7 +127,7 @@ public final class InstallLayout {
     }
 
     /**
-     * @return the absolute install folder
+     * @return the absolute, normalized install folder
      */
     public @NotNull Path getRoot() {
         return this.root;
@@ -179,8 +179,7 @@ public final class InstallLayout {
     }
 
     /**
-     * Returns the file of the value of each shared setting ({@code shared}) by its shared name, one value for every mod that declares the same
-     * name.
+     * Returns the file of the shared setting values ({@code shared}) by shared name; mods that declare the same name share one value.
      *
      * @return {@code <install>/userdata/shared-settings.json}
      */

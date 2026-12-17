@@ -2,6 +2,8 @@ package org.fogofwarlabs.sc4j.translate.service;
 
 import com.sun.net.httpserver.HttpServer;
 import org.fogofwarlabs.sc4j.base.io.DigestUtils;
+import org.fogofwarlabs.sc4j.base.work.WorkService;
+import org.fogofwarlabs.sc4j.base.work.WorkSettings;
 import org.fogofwarlabs.sc4j.install.TranslationFiles;
 import org.fogofwarlabs.sc4j.translate.service.model.PresetFile;
 import org.jetbrains.annotations.NotNull;
@@ -38,6 +40,8 @@ final class PresetInstallationTest {
     private @NotNull AtomicInteger requests;
     private @NotNull HttpServer server;
 
+    private @NotNull WorkService work;
+
     @TempDir
     Path folder;
 
@@ -46,6 +50,7 @@ final class PresetInstallationTest {
         this.served   = new ConcurrentHashMap<>();
         this.requests = new AtomicInteger();
         this.server   = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
+
         this.server.createContext("/", exchange -> {
             byte[] contents = this.served.get(exchange.getRequestURI().getPath());
 
@@ -66,16 +71,27 @@ final class PresetInstallationTest {
         this.server.start();
     }
 
+    @BeforeEach
+    void createWork() {
+        this.work = WorkService.create(WorkSettings.createDefault());
+    }
+
     @AfterEach
     void stopServer() {
         this.server.stop(0);
+    }
+
+    @AfterEach
+    void closeWork() {
+        this.work.close();
     }
 
     @Test
     void install_should_download_check_and_keep_the_files() throws IOException {
         byte[] first = "first file".getBytes(StandardCharsets.UTF_8);
         byte[] second = "second file".getBytes(StandardCharsets.UTF_8);
-        PresetInstallation installation = this.createInstallation(List.of(this.serve("first.bin", first, first), this.serve("second.bin", second, second)));
+        PresetInstallation installation = this.createInstallation(List.of(this.serve("first.bin", first, first),
+                                                                          this.serve("second.bin", second, second)));
         List<long[]> progress = new ArrayList<>();
 
         Assertions.assertFalse(installation.isInstalled());
@@ -138,7 +154,8 @@ final class PresetInstallationTest {
         first.install((installed, total) -> {
         });
 
-        PresetInstallation second = new PresetInstallation(first.getPreset(), first.getFolder().resolveSibling("other"));
+        PresetInstallation second = new PresetInstallation(first.getPreset(), first.getFolder().resolveSibling("other"),
+                                                           this.work.getRoot().getBlocking());
         List<long[]> progress = new ArrayList<>();
 
         second.install((installed, total) -> progress.add(new long[]{installed, total}));
@@ -150,7 +167,8 @@ final class PresetInstallationTest {
 
         first.delete();
 
-        Assertions.assertArrayEquals(shared, Files.readAllBytes(second.getFolder().resolve("shared.bin")), "deleting one preset keeps the other's file");
+        Assertions.assertArrayEquals(shared, Files.readAllBytes(second.getFolder().resolve("shared.bin")),
+                                     "deleting one preset keeps the other's file");
     }
 
     @Test
@@ -218,6 +236,6 @@ final class PresetInstallationTest {
     private @NotNull PresetInstallation createInstallation(@NotNull List<@NotNull PresetFile> files) {
         FakeTranslationPreset preset = new FakeTranslationPreset(files, LARGE_INPUT_LIMIT);
 
-        return new PresetInstallation(preset, TranslationFiles.of(this.folder).getPresetDirectory(preset.getId()));
+        return new PresetInstallation(preset, TranslationFiles.of(this.folder).getPresetDirectory(preset.getId()), this.work.getRoot().getBlocking());
     }
 }

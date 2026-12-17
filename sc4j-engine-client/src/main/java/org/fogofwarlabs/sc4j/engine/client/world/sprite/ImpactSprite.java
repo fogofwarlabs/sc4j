@@ -6,9 +6,8 @@ import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Draws the impact a projectile's flight ends in, a presentation effect of the client: the frames of its sheet play once, one every
- * {@link #getStepTicks()} ticks, where the flight ended. The sheet's anchor is the impact's ground position; it may have detail sheets
- * ({@link DetailSet}), drawn like those of a {@link VisualSprite}.
+ * Draws the impact a projectile's flight ends in: the frames of its sheet play once, one every {@link #getStepTicks()} ticks, with the sheet's
+ * anchor on the impact's ground position. The sheet may have detail sheets ({@link DetailSet}).
  */
 public final class ImpactSprite {
     private static final int NO_FRAME = -1;

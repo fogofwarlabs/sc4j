@@ -12,7 +12,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Tests the frames of an impact sprite: each frame of the sheet shows for the step ticks once, then the impact has no frame.
+ * Tests that {@link ImpactSprite} shows each frame of its sheet once for the step ticks, then no frame.
  */
 final class ImpactSpriteTest {
     private static final int FRAME_COUNT = 3;

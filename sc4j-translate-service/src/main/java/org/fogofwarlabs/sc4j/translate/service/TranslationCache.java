@@ -17,8 +17,8 @@ import java.util.stream.Stream;
 
 /**
  * Keeps translations by preset id, source code, target code, context id and text: the most recently used ones in memory, and every one in a
- * disk folder when one is given, one file per translation named by the SHA-256 of its key. A file holds its key and the translation, so a key whose
- * file holds another key misses. When the folder is opened with more files than its limit, the oldest are deleted. Used by one thread.
+ * disk folder when one is given, one file per translation named by the SHA-256 of its key. A file holds its key and the translation, so a key
+ * whose file holds another key misses. When the folder is opened with more files than its limit, the oldest are deleted. Used by one thread.
  */
 final class TranslationCache {
     private static final int MEMORY_ENTRIES = 1024;
@@ -115,8 +115,8 @@ final class TranslationCache {
      * @param text        the original text
      * @param translation the translation
      */
-    void store(@NotNull String presetId, @NotNull String sourceCode, @NotNull String targetCode, @NotNull String contextId, @NotNull String text,
-               @NotNull String translation) {
+    void store(@NotNull String presetId, @NotNull String sourceCode, @NotNull String targetCode, @NotNull String contextId,
+               @NotNull String text, @NotNull String translation) {
         String key = createKey(presetId, sourceCode, targetCode, contextId, text);
 
         this.memory.put(key, translation);

@@ -12,7 +12,7 @@ import java.security.MessageDigest;
 
 /**
  * Checks a joiner's greeting at the host of a room, the same on every network: the lobby protocol version, the joiner's
- * {@link SessionIdentity} against the host's (the engine version included), whether the room still takes joiners, the password of a private
+ * {@link SessionIdentity} against the host's (the engine API version included), whether the room still takes joiners, the password of a private
  * room and whether the room has a free place. A refused joiner gets the reason as a value ({@link JoinRefusal}) with the host's identity.
  * The joiner proves the password with its digest ({@link #digestPassword}); the password itself is never sent.
  */

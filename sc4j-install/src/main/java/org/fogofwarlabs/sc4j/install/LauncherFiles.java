@@ -10,7 +10,7 @@ import java.nio.file.Path;
  * <userdata>/launcher.json       the launcher's own settings
  * <userdata>/mod-sources.json    the repository and release of each mod installed from a release
  * <userdata>/run/                the link sockets of the running launchers
- * <install>/.cache/update/       the downloads of a launcher update or a mod install, removed at the launcher's start
+ * <install>/.cache/update/       the downloads of a launcher update or a mod install, emptied at the launcher's start but for the updater's log
  *}
  */
 public final class LauncherFiles {

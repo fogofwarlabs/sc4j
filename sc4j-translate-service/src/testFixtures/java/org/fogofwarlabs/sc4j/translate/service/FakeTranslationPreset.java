@@ -14,8 +14,8 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * A preset whose model marks texts as translated ({@code [ko>en] text}) and whose identifier answers from a table, else English, recording
- * what they do. Its codes are the two-letter languages of {@link #LANGUAGES}; a token is a word, plus the language and end tokens. Each call
+ * Implements a preset whose model marks texts as translated ({@code [ko>en] text}) and whose identifier answers from a table, else English,
+ * and records what they do. Its codes are the two-letter languages of {@link #LANGUAGES}; a token is a word, plus the language and end tokens. Each call
  * of the model translates one batch.
  */
 public final class FakeTranslationPreset implements TranslationPreset {
@@ -141,13 +141,6 @@ public final class FakeTranslationPreset implements TranslationPreset {
     }
 
     /**
-     * @return the options the model was last loaded with, or {@code null} before the first load
-     */
-    public @Nullable TranslationModelOptions getModelOptions() {
-        return this.modelOptions;
-    }
-
-    /**
      * @return the texts the model translated, in order
      */
     public @NotNull List<@NotNull String> getTranslatedTexts() {
@@ -183,6 +176,13 @@ public final class FakeTranslationPreset implements TranslationPreset {
     }
 
     /**
+     * @return the options the model was last loaded with, or {@code null} before the first load
+     */
+    public @Nullable TranslationModelOptions getModelOptions() {
+        return this.modelOptions;
+    }
+
+    /**
      * @return the id of the preset, also the name of its folder, such as {@code nllb-200-distilled-600m}
      */
     @Override
@@ -199,7 +199,7 @@ public final class FakeTranslationPreset implements TranslationPreset {
     }
 
     /**
-     * @return the name of the license of the model files, shown before the download
+     * @return the name of the licence of the model files, shown before the download
      */
     @Override
     public @NotNull String getLicenseName() {
@@ -207,7 +207,7 @@ public final class FakeTranslationPreset implements TranslationPreset {
     }
 
     /**
-     * @return the address of the license text
+     * @return the address of the licence text
      */
     @Override
     public @NotNull URI getLicenseAddress() {
@@ -253,11 +253,11 @@ public final class FakeTranslationPreset implements TranslationPreset {
     }
 
     /**
-     * Loads the translation model from the installed files.
+     * Creates a {@link TranslationModel} instance from the installed files.
      *
      * @param folder  the folder holding the preset's files
      * @param options the options of the model, such as its device; the preset applies those its model supports
-     * @return the loaded translation model, which the caller closes
+     * @return the created {@link TranslationModel} instance, which the caller closes
      * @throws ModelException if a file is missing or cannot be loaded
      */
     @Override
@@ -339,10 +339,10 @@ public final class FakeTranslationPreset implements TranslationPreset {
     }
 
     /**
-     * Loads the language identifier from the installed files.
+     * Creates a {@link LanguageIdentifier} instance from the installed files.
      *
      * @param folder the folder holding the preset's files
-     * @return the loaded language identifier, which the caller closes, or {@code null} when the preset has none
+     * @return the created {@link LanguageIdentifier} instance, which the caller closes, or {@code null} when the preset has none
      * @throws ModelException if a file is missing or cannot be loaded
      */
     @Override

@@ -15,9 +15,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Gives a {@link PackInstructionType} one instruction object of a pack animation: the value of its keyword, its other fields, and the names the
- * content file resolves (labels of the same program, and content ids such as sound and visual types). Every failure is an {@link IOException} that
- * names the instruction.
+ * Reads one instruction object of a pack animation for a {@link PackInstructionType}: the value of its keyword, its other fields, and the
+ * labels and content ids it names. Every failure is an {@link IOException} that names the instruction.
  */
 public final class PackInstructionReader {
     private final @NotNull JsonObjectReader instruction;
@@ -34,7 +33,7 @@ public final class PackInstructionReader {
      * @param keyword     the keyword of the instruction
      * @param labels      the label positions of the program
      * @param context     the resolver of the content ids the instruction names
-     * @param frameLimit  the number of frame numbers the sprite sheet of the program has
+     * @param frameLimit  the number of frames of the program's sprite sheet
      */
     PackInstructionReader(@NotNull JsonObjectReader instruction, @NotNull String keyword,
                           @NotNull Map<@NotNull String, @NotNull Integer> labels, @NotNull PropertyReadContext context, int frameLimit) {
@@ -54,14 +53,14 @@ public final class PackInstructionReader {
     }
 
     /**
-     * @return the number of frame numbers the sprite sheet of the program has: a frame number is {@code 0} up to this number minus one
+     * @return the number of frames of the program's sprite sheet; a frame number is {@code 0} up to this number minus one
      */
     public int getFrameLimit() {
         return this.frameLimit;
     }
 
     /**
-     * @return the value of the keyword field as it was parsed: a {@link Long}, {@link Double}, {@link String}, {@link Boolean}, {@link List} or {@link Map}
+     * @return the parsed value of the keyword field: a {@link Long}, {@link Double}, {@link String}, {@link Boolean}, {@link List} or {@link Map}
      */
     public @Nullable Object getValue() {
         return this.instruction.get(this.keyword);
@@ -107,8 +106,7 @@ public final class PackInstructionReader {
     }
 
     /**
-     * Checks that the value of the keyword field is {@code true}, for an instruction without operand such as
-     * {@code {"end": true}}.
+     * Checks that the value of the keyword field is {@code true}, for an instruction without operand such as {@code {"end": true}}.
      *
      * @throws IOException if the value is not {@code true}
      */
@@ -159,8 +157,7 @@ public final class PackInstructionReader {
     }
 
     /**
-     * Resolves a content id that the instruction names, such as a sound type or a visual type: a type the content file declares, or one
-     * registered before the file was read.
+     * Resolves a content id that the instruction names: a type the content file declares, or one registered before.
      *
      * @param <T>  the identity type
      * @param kind the kind of the type

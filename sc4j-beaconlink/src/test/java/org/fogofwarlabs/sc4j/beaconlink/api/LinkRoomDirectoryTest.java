@@ -17,8 +17,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Tests that the Beacon.Link room directory's poll closes the channel of an admitted joiner the overlay cannot take and reports the failure to
- * the admission instead of throwing.
+ * Tests that the Beacon.Link room directory's poll closes the channel of an admitted guest the overlay cannot take and reports the failure to
+ * the admission without throwing.
  */
 final class LinkRoomDirectoryTest {
     private static final @NotNull SessionIdentity IDENTITY = ClientScenario.createIdentity("1.0.0");
@@ -27,7 +27,7 @@ final class LinkRoomDirectoryTest {
     private static final long CONNECT_MILLIS = 30_000L;
 
     /**
-     * Admits every joiner and closes the host's overlay first, so that the overlay cannot take the admitted joiner; records the failures.
+     * Admits every guest after closing the host's overlay, which then cannot take the guest, and records the failures.
      */
     private static final class ClosingAdmission implements LinkAdmission {
         private final @NotNull BeaconLinkClient host;

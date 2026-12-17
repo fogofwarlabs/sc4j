@@ -24,17 +24,18 @@ import java.net.InetSocketAddress;
 import java.util.List;
 
 /**
- * Shows the demo's main menu, its first scene, with the emblems of the first two factions beside it: start a game against the computer (the game
- * setup), watch a replay (the engine's list of stored games over the demo's replays on the menu background, its players named by their factions, then
- * the replay viewer), network (games of two people on this computer: the network screen), options ({@link OptionsPopup}) and quit. The client keeps
- * the main menu open while the other screens show (the retained scene of its stack); it owns the demo's shared services and closes them when the
- * client closes it.
+ * Shows the demo's main menu, its first scene, with the emblems of the first two factions beside it: start a game against a computer player
+ * (the game setup), watch a replay (the engine's list of stored games over the demo's replays on the menu background, its players named by their
+ * factions, then the replay viewer), network (games of two players on this computer: the network screen), options ({@link OptionsPopup}) and
+ * quit. The client keeps the main menu open while the other screens show (the retained scene of its stack); it owns the demo's shared services
+ * and closes them when the client closes it.
  */
 public final class MainMenuScene extends DemoMenuScene implements GameFileListScene.Listener {
     /**
      * The pack id of the main menu's dialog.
      */
     public static final @NotNull String DIALOG = "main-menu";
+
     /**
      * The id of the start button.
      */
@@ -88,7 +89,7 @@ public final class MainMenuScene extends DemoMenuScene implements GameFileListSc
             try {
                 DemoLobby<InetSocketAddress> lobby = DemoLobby.join(DemoNetworkSettings.DEFAULTS, client.getRun().getIdentity(), demo.getGames(),
                                                                     demo.getTaggedPlayerName(), requireAddress(join), demo.getReplayFormat(),
-                                                                    NetworkClock.SYSTEM);
+                                                                    NetworkClock.SYSTEM, client.getWork());
 
                 return new NetworkRoomScene(demo, menu, DemoNetworkSettings.DEFAULTS, lobby);
             } catch (IOException | IllegalArgumentException exception) {
@@ -195,6 +196,7 @@ public final class MainMenuScene extends DemoMenuScene implements GameFileListSc
 
         replays.setBackdrop(surface -> demo.getSkin().drawScreen(surface, DemoSkin.MENU_BACKGROUND));
         replays.setPlayerNames(DemoClient::getSlotName);
+
         demo.getClient().getScenes().replace(replays);
     }
 
@@ -209,15 +211,15 @@ public final class MainMenuScene extends DemoMenuScene implements GameFileListSc
     }
 
     /**
-     * Closes the scene: releases what it holds. A switcher closes a scene it opened when the scene is left or the switcher closes, and the
-     * retained scene ({@link SceneSwitcher#setRetainedScene}) only when the switcher closes, also if it never opened it. It closes no other
-     * scene it never opened, such as a requested scene it never switched to or a scene that failed to open.
+     * Closes the scene and releases what it holds. A switcher closes a scene it opened when the scene is left or the switcher closes, and the
+     * retained scene only when the switcher closes, also if it never opened it. It closes no other scene it never opened.
      * <p>
      * The client closes the main menu when it ends; the demo's shared services close with it.
      */
     @Override
     public void close() {
         super.close();
+
         IgnoreException.execute(
                 this.getDemo()::close
         );

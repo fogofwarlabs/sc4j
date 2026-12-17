@@ -6,8 +6,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.Objects;
 
 /**
- * Holds two decimal numbers, the value of a {@link DecimalPairSetting}: for example the x and the y of a position with a fraction or the
- * horizontal and the vertical scale of a view.
+ * Holds two decimal numbers, the value of a {@link DecimalPairSetting}.
  */
 public final class DecimalPair {
     private final double first;

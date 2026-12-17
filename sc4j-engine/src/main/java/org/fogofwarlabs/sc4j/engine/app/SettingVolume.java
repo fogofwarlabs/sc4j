@@ -3,6 +3,8 @@ package org.fogofwarlabs.sc4j.engine.app;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.client.audio.MusicPlayer;
 import org.fogofwarlabs.sc4j.engine.client.audio.VolumeSource;
+import org.fogofwarlabs.sc4j.engine.mod.ModContext;
+import org.fogofwarlabs.sc4j.engine.mod.ModRun;
 import org.fogofwarlabs.sc4j.manifest.settings.SettingKey;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
 import org.jetbrains.annotations.NotNull;
@@ -12,13 +14,13 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Gives the volume of settings in one value set, for example the run's settings ({@link org.fogofwarlabs.sc4j.engine.mod.ModContext#getSettings})
- * or its in-game options ({@link org.fogofwarlabs.sc4j.engine.mod.ModRun#getOptions}): an {@code integer} volume setting in percent, full while it
+ * Gives the volume of settings in one value set, for example the run's settings ({@link ModContext#getSettings})
+ * or its in-game options ({@link ModRun#getOptions}): an {@code integer} volume setting in percent, full while it
  * has no value, and an optional on/off switch setting that silences the volume while it is off. A mixer bus ({@link SceneClient#bindVolume}) or a
  * {@link MusicPlayer} ({@link MusicPlayer#setVolumeSource}) follows it.
  * <p>
- * The volume hears its value set only while it has listeners: the first listener starts the hearing, the last one that leaves ends it, so a volume
- * nothing follows holds no listener of the values. A change of either setting that changes the gain reaches the listeners.
+ * The volume listens to its value set only while it has listeners: the first listener starts the listening, the last one that leaves ends it.
+ * A change of either setting that changes the gain reaches the listeners.
  */
 public final class SettingVolume implements VolumeSource {
     private static final float PERCENT = 100f;
@@ -112,8 +114,8 @@ public final class SettingVolume implements VolumeSource {
 
 
     /**
-     * Adds a listener of the gain's changes; it hears them after the listeners added before it. The first listener starts the hearing of the
-     * value set.
+     * Adds a listener of the gain's changes, called after the listeners added before it. The first listener starts the listening to the value
+     * set.
      *
      * @param listener the listener
      */
@@ -128,7 +130,7 @@ public final class SettingVolume implements VolumeSource {
     }
 
     /**
-     * Removes a listener of the gain's changes. The last listener that leaves ends the hearing of the value set.
+     * Removes a listener of the gain's changes. The last listener that leaves ends the listening to the value set.
      *
      * @param listener the listener
      */
@@ -140,8 +142,7 @@ public final class SettingVolume implements VolumeSource {
     }
 
     /**
-     * @return the key of the volume setting and, for a volume with switch, the key of its switch setting, for example
-     *         {@code "musicVolume (switch music)"}, for diagnostics
+     * @return the volume key and, for a volume with switch, its switch key, for example {@code "musicVolume (switch music)"}, for diagnostics
      */
     @Override
     public @NotNull String toString() {
@@ -150,6 +151,8 @@ public final class SettingVolume implements VolumeSource {
 
     /**
      * Tells the listeners of a change of the volume or the switch setting that changed the gain.
+     *
+     * @param key the key of the changed setting
      */
     private void hearSetting(@NotNull SettingKey<?> key) {
         if (!key.equals(this.volumeKey) && !key.equals(this.enabledKey)) {

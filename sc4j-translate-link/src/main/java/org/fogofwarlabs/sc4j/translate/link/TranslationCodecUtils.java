@@ -10,7 +10,7 @@ import java.util.Locale;
 
 /**
  * Encodes the requests and the translations of the {@value TranslationLinkService#SERVICE_NAME} service of the launcher link. Launcher and
- * runtime come from one install, so the form carries no version:
+ * runtime come from one install; the form carries no version:
  * {@snippet lang = "text":
  * request:     text, target language tag, priority name, int span count, (int start, int end) per span, boolean has context,
  *              [text kind, description, int entry count, (source term, target language tag, target term) per entry]

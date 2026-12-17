@@ -7,11 +7,10 @@ import java.nio.charset.StandardCharsets;
 import java.text.Normalizer;
 
 /**
- * Holds the rules of player names, the one place that defines them: the launcher's new account, the account store and every peer that checks
- * a registration or a record use them. A name is the normalized form of what the user typed: Unicode NFC, without white space around it and
- * with every run of white space inside it made one space. A valid name is 1 to {@value #MAXIMUM_LENGTH} UTF-8 bytes long, holds no tag
- * separator {@value #TAG_SEPARATOR} and no control, format, private-use, surrogate or unassigned character, and is its own normalized form.
- * The player stamp binds the name to the player key ({@link PlayerStamp}), so that an account's name never changes.
+ * Holds the rules of player names. A name is the normalized form of what the user typed: Unicode NFC, without white space around it and with
+ * every run of white space inside it made one space. A valid name is 1 to {@value #MAXIMUM_LENGTH} UTF-8 bytes long, holds no tag separator
+ * {@value #TAG_SEPARATOR} and no control, format, private-use, surrogate or unassigned character, and is its own normalized form. The player
+ * stamp binds the name to the player key ({@link PlayerStamp}).
  */
 public final class PlayerNameUtils {
     /**

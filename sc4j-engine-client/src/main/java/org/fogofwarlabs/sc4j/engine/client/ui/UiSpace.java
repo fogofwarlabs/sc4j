@@ -1,11 +1,10 @@
 package org.fogofwarlabs.sc4j.engine.client.ui;
 
 /**
- * Gives layers of a {@link UiLayerStack} a coordinate space of their own instead of the stack's surface ({@link UiLayer#setSpace}): the space
- * of a target that a scene's renderer draws them into, for example a fixed-size compose target that the renderer scales into the window
- * ({@link ScaledUiSpace}). The stack places such layers in the space's size, maps the pointer positions of the surface into the space before
- * it routes them, and leaves their drawing to the renderer
- * ({@link UiLayerStack#draw(org.fogofwarlabs.sc4j.engine.client.render.Canvas, UiSpace)}).
+ * Defines a coordinate space of layers of a {@link UiLayerStack} other than the stack's surface ({@link UiLayer#setSpace}).
+ * <p>
+ * The stack places such layers in the space's size and maps surface pointer positions into the space. The layers are drawn by
+ * {@link UiLayerStack#draw(org.fogofwarlabs.sc4j.engine.client.render.Canvas, UiSpace)}, not with the stack's other layers.
  */
 public interface UiSpace {
     /**

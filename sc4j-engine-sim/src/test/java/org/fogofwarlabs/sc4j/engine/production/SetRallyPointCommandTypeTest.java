@@ -22,13 +22,15 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 
 /**
- * Tests the engine rally point command: its payload reads back into an equal command, it sets the rally point of the issuing player's
- * producer only, and a rally point on a unit follows the unit and keeps its last point when the unit leaves the game.
+ * Tests the engine rally point command: its payload round trip, the rally point of the issuing player's producer only and a rally point on a
+ * unit.
  */
 final class SetRallyPointCommandTypeTest {
     private static final int RALLY_ID = 4;
+
     private static final int RALLY_X = 100;
     private static final int RALLY_Y = 220;
+
     private static final int UNIT_LIMIT = 4;
 
     private final @NotNull MotionProfile walker;
@@ -159,9 +161,10 @@ final class SetRallyPointCommandTypeTest {
                                                                                                 .add(UnitProperties.TAGS, UnitTag.STRUCTURE)
                                                                                                 .build());
 
-        GameSetup setup = new GameSetup.Builder(new MapReference("empty", new byte[0])).addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
-                                                                                       .addPlayer(new PlayerSlot(1, ControllerKind.HUMAN, 1, 1, null))
-                                                                                       .build();
+        GameSetup setup = new GameSetup.Builder(new MapReference("empty", 0L, new byte[0]))
+                .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
+                .addPlayer(new PlayerSlot(1, ControllerKind.HUMAN, 1, 1, null))
+                .build();
 
         return Game.create(builder.build(), setup);
     }

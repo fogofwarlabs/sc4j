@@ -24,7 +24,7 @@ public final class TestJarUtils {
     public static final @NotNull String MANIFEST_ENTRY = "sc4j-mod.json";
 
     /**
-     * The smallest PNG signature that the manifest reader accepts as an image.
+     * The contents of a test image: the PNG signature followed by four zero bytes, which the manifest reader accepts as a PNG file.
      */
     public static final byte @NotNull [] PNG_CONTENTS = {(byte) 0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n', 0, 0, 0, 0};
 

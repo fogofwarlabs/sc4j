@@ -1,8 +1,8 @@
 package org.fogofwarlabs.sc4j.engine.combat;
 
 /**
- * Answers a miss hook gives at the {@link org.fogofwarlabs.sc4j.engine.hook.HookComposition#FIRST_ANSWER} point
- * {@link StandardCombatSystem#MISS}: the hit misses, it hits, or the hook gives no answer and the next hook or the default (the hit hits) decides.
+ * Names the answers of a miss hook at the {@link org.fogofwarlabs.sc4j.engine.hook.HookComposition#FIRST_ANSWER} point
+ * {@link StandardCombatSystem#MISS}. Without an answer, the hit hits.
  */
 public enum MissAnswer {
     /**

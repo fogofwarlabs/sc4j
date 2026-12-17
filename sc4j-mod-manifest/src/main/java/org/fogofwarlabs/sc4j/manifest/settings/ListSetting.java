@@ -12,10 +12,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Defines a {@code list} setting, declared in code: a list of values of one element setting, for example the recent maps as {@link StringSetting}
- * values or the ignored players' names, with at least a minimum and at most a maximum count of elements. The JSON value is an array of the
- * element setting's JSON values; each element passes the element setting's checks, reported as {@code name[index]}. The value is an
- * unmodifiable list.
+ * Defines a {@code list} setting, declared in code: a list of values of one element setting, with at least a minimum and at most a maximum
+ * count of elements. The JSON value is an array of the element setting's JSON values; each element passes the element setting's checks,
+ * reported as {@code name[index]}. The value is an unmodifiable list.
  *
  * @param <E> the Java type of the elements
  */

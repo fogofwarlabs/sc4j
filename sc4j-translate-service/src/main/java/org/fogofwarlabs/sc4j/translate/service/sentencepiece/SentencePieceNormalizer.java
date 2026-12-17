@@ -22,6 +22,7 @@ final class SentencePieceNormalizer {
     static final byte @NotNull [] SPACE_SYMBOL = {(byte) 0xE2, (byte) 0x96, (byte) 0x81};
 
     private static final byte SPACE = ' ';
+
     private static final int TRIE_SIZE_LENGTH = 4;
     private static final int TRIE_UNIT_SIZE = 4;
     private static final int LEAF_BIT = 8;
@@ -30,12 +31,14 @@ final class SentencePieceNormalizer {
     private static final int OFFSET_SHIFT = 10;
     private static final int OFFSET_EXTENSION_BIT = 1 << 9;
     private static final int OFFSET_EXTENSION_SHIFT = 6;
+
     private static final int TWO_BYTE_LEAD = 0xE0;
     private static final int THREE_BYTE_LEAD = 0xF0;
     private static final int SINGLE_BYTE_LIMIT = 0x80;
     private static final int TWO_BYTES = 2;
     private static final int THREE_BYTES = 3;
     private static final int FOUR_BYTES = 4;
+
     /**
      * The first output capacity per input byte; a replacement is rarely longer than three times its input.
      */
@@ -63,10 +66,6 @@ final class SentencePieceNormalizer {
     }
 
 
-    private static int offset(int unit) {
-        return (unit >>> OFFSET_SHIFT) << ((unit & OFFSET_EXTENSION_BIT) >>> OFFSET_EXTENSION_SHIFT);
-    }
-
     /**
      * Returns the length of the UTF-8 character that starts with a byte.
      */
@@ -82,6 +81,10 @@ final class SentencePieceNormalizer {
         }
 
         return value < THREE_BYTE_LEAD ? THREE_BYTES : FOUR_BYTES;
+    }
+
+    private static int offset(int unit) {
+        return (unit >>> OFFSET_SHIFT) << ((unit & OFFSET_EXTENSION_BIT) >>> OFFSET_EXTENSION_SHIFT);
     }
 
     private static byte @NotNull [] ensureCapacity(byte @NotNull [] output, int required) {
@@ -105,8 +108,7 @@ final class SentencePieceNormalizer {
      * @param escapeWhitespaces      whether spaces become {@code U+2581}
      * @throws IOException if the character map is malformed
      */
-    SentencePieceNormalizer(byte @NotNull [] characterMap, boolean addDummyPrefix, boolean removeExtraWhitespaces,
-                            boolean escapeWhitespaces) throws IOException {
+    SentencePieceNormalizer(byte @NotNull [] characterMap, boolean addDummyPrefix, boolean removeExtraWhitespaces, boolean escapeWhitespaces) throws IOException {
         if (characterMap.length == 0) {
             this.trie = new int[0];
             this.pool = new byte[0];

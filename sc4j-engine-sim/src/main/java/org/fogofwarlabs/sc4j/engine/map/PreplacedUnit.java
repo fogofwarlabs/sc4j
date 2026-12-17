@@ -7,11 +7,8 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Describes a unit the map places before the game starts: its type, the map player slot that owns it, its position in world units and, for a
- * resource container such as a gold mine, the resources it holds. The mod's own unit properties (hit points, states) stay in its map data.
- * <p>
- * The resources are a kind with an amount, the amount {@code 0} for an emptied container; a unit without a kind holds what the game's harvest
- * system gives its type, which the map leaves untouched.
+ * Describes a unit the map places before the game starts: its type, its owner's map slot, its position in world units and, for a resource
+ * container, its resource kind and amount. A unit without a resource kind keeps the resources its type gets from the harvest system.
  */
 public final class PreplacedUnit {
     private final @NotNull UnitType type;
@@ -95,14 +92,14 @@ public final class PreplacedUnit {
     }
 
     /**
-     * @return the kind of the resources the unit holds, or {@code null} if the map names none and the unit holds what the game gives its type
+     * @return the kind of the resources the unit holds, or {@code null} if the map names none
      */
     public @Nullable ResourceKind getResourceKind() {
         return this.resourceKind;
     }
 
     /**
-     * @return the amount of the resources the unit holds, {@code 0} for an emptied container and without a kind
+     * @return the amount of the resources the unit holds, {@code 0} without a kind
      */
     public int getResourceAmount() {
         return this.resourceAmount;

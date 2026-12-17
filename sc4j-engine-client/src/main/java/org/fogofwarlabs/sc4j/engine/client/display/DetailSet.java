@@ -6,9 +6,8 @@ import org.jetbrains.annotations.NotNull;
 import java.util.List;
 
 /**
- * Holds a resource with its detail versions ({@link DetailUtils}): the same resource drawn at whole multiples of its size, smallest multiple
- * first. A drawer lays out and measures with the {@link #getResource resource} and draws from {@link #find}, the detail of the physical
- * pixels per resource pixel of the drawing; a set without details always draws the resource.
+ * Holds a resource with its detail versions ({@link DetailUtils}): the same resource at whole multiples of its size, smallest multiple
+ * first. A drawer measures with {@link #getResource} and draws from {@link #find}; a set without details always draws the resource.
  *
  * @param <T> the type of the resource, for example a picture, a sprite sheet or tile pictures
  */
@@ -16,8 +15,8 @@ public final class DetailSet<T> {
     /**
      * Creates a {@link DetailSet} instance of a resource without details.
      *
-     * @param resource the resource
      * @param <T>      the type of the resource
+     * @param resource the resource
      * @return the created {@link DetailSet} instance
      */
     public static <T> @NotNull DetailSet<T> of(@NotNull T resource) {

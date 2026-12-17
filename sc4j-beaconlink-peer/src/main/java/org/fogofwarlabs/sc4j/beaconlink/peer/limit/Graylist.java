@@ -20,7 +20,7 @@ import java.util.Map;
  * to its receiver). So the key alone and the address alone are graylisted only for a penalty whose source address is proved for its key (a
  * mesh neighbour, a routing contact, a registered client); otherwise only the pair is.
  * <p>
- * An address is graylisted by its IP address; on the loopback network, where every test peer shares one IP address, by its socket address.
+ * An address is graylisted by its IP address; on the loopback network, where the peers of one machine share one IP address, by its socket address.
  * Every table is bounded: when one is full, its oldest entry goes.
  */
 public final class Graylist {
@@ -87,8 +87,8 @@ public final class Graylist {
      *
      * @param capacity     the largest number of entries of each table
      * @param limit        the penalty points at which a peer is graylisted
-     * @param memoryMillis the time after a peer's last penalty after which its points are forgotten
-     * @param listedMillis the time a graylisted key, address or pair stays listed
+     * @param memoryMillis the time after a peer's last penalty after which its points are forgotten, in milliseconds
+     * @param listedMillis the time a graylisted key, address or pair stays listed, in milliseconds
      * @throws IllegalArgumentException if a value is not positive
      */
     public Graylist(int capacity, int limit, long memoryMillis, long listedMillis) {
@@ -152,7 +152,7 @@ public final class Graylist {
      * @param key       the sender key
      * @param address   the source address
      * @param points    the points of the misbehaviour
-     * @param proved    whether the source address is proved for the key, so that both belong to the misbehaving peer
+     * @param proved    whether the source address is proved for the key
      * @param nowMillis the current time
      * @return {@code true} if the key was graylisted by these points, {@code false} otherwise (also when only the pair was)
      */

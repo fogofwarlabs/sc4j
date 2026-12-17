@@ -4,6 +4,10 @@ import org.fogofwarlabs.sc4j.engine.content.type.ContentType;
 import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
 import org.fogofwarlabs.sc4j.engine.entity.Entity;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
+import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotBuffer;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.jetbrains.annotations.NotNull;
@@ -12,12 +16,12 @@ import org.jetbrains.annotations.Nullable;
 import java.io.IOException;
 
 /**
- * Holds one order of a unit's queue in the pool of queued orders of the {@link StandardOrderSystem}: its type, its target point and the slots of
- * its neighbours in the queue. The target unit and the operand are columns of the pool. Only the order system reads and links queued orders.
+ * Holds one order of a unit's queue in the pool of queued orders of the {@link StandardOrderSystem}: its type, its target point and the pool slots
+ * of its neighbours in the queue. The target unit and the operand are columns of the pool. Only the order system reads and links queued orders.
  */
 final class QueuedOrder extends Entity {
     /**
-     * The slot index of no queued order.
+     * The pool slot index of no queued order.
      */
     static final int NONE = 0;
 
@@ -31,7 +35,7 @@ final class QueuedOrder extends Entity {
     /**
      * Creates a {@link QueuedOrder} instance for one pool slot, without type, targeted at {@code (0, 0)}, not linked.
      *
-     * @param index the slot index, {@code 1} up to the pool capacity
+     * @param index the pool slot index, {@code 1} up to the pool capacity
      */
     QueuedOrder(int index) {
         super(index);
@@ -92,15 +96,34 @@ final class QueuedOrder extends Entity {
     /**
      * Mixes this part of the simulation state into the hash: the type ({@link ContentType#hashOf}), the target point and the neighbour slots.
      *
-     * @param hash the hash being computed
+     * @param hash  the hash being computed
+     * @param scope the scope of the pass, {@link StateScope#SHARED} for the shared state hash or {@link StateScope#MACHINE} for the full one
      */
     @Override
-    public void contributeStateHash(@NotNull StateHash hash) {
+    public void contributeStateHash(@NotNull StateHash hash, @NotNull StateScope scope) {
         hash.mix(ContentType.hashOf(this.type));
         hash.mix(this.targetX);
         hash.mix(this.targetY);
         hash.mix(this.previous);
         hash.mix(this.next);
+    }
+
+    /**
+     * Tests whether this part can write its state concurrently with the other parts of its game that answer {@code true}
+     * ({@link StateSnapshotBuffer#capture}). Such a part's {@link #writeSnapshot} only reads, or changes
+     * only state that no other part's {@link #writeSnapshot}, {@link StateHashContributor#contributeStateHash} or
+     * getter reads, and writes the same values on any thread. It never runs while the game runs a tick or while the same part writes its state for
+     * another capture. A part made of other contributors answers for them too
+     * ({@link SnapshotContributor#isConcurrentCaptureReady}). A part that answers {@code false} is
+     * written alone, after every part before it and before every part after it, as a single writer writes it.
+     * <p>
+     * Writing reads only the fields of this entity.
+     *
+     * @return {@code true}
+     */
+    @Override
+    public boolean canCaptureConcurrently() {
+        return true;
     }
 
     /**

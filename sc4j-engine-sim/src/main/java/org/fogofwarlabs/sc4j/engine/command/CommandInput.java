@@ -6,12 +6,11 @@ import org.jetbrains.annotations.NotNull;
 import java.io.IOException;
 
 /**
- * Reads the encoded payload of one command: little-endian values from a range of a byte array, from the start of the
- * range on. A {@link CommandType} reads its command with it; the bytes are what replays, the network and recorders
- * store, so a read must take exactly the bytes the matching write produced.
+ * Reads the encoded payload of one command: little-endian values from a range of a byte array. A {@link CommandType} reads exactly the
+ * bytes its write produced.
  * <p>
- * An input is reusable: {@link #reset} points it at the next payload, and a read allocates nothing except where it
- * returns an array. A read past the end of the range fails and leaves the position unchanged.
+ * An input is reusable through {@link #reset}. A read allocates nothing except where it returns an array. A read past the end of the range
+ * fails and leaves the position unchanged.
  */
 public final class CommandInput {
     private static final int BYTE_MASK = 0xFF;

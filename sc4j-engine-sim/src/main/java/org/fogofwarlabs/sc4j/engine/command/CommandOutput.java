@@ -6,8 +6,8 @@ import org.jetbrains.annotations.NotNull;
 import java.util.Arrays;
 
 /**
- * Collects the encoded payload of commands: little-endian values appended to a growing byte buffer. A {@link CommandType}
- * writes its command with it; {@link #toByteArray()} gives the bytes that replays, the network and recorders store.
+ * Collects the encoded payload of commands: little-endian values appended to a growing byte buffer. A {@link CommandType} writes its
+ * command with it.
  * <p>
  * An output is reusable: {@link #clear()} empties it and keeps the buffer.
  */

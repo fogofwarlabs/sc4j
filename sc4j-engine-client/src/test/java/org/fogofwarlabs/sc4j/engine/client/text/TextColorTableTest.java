@@ -4,7 +4,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
- * Tests the default colour code table: fixed colours, the restore and line colour codes, and characters that are not codes.
+ * Tests the fixed, restore and line colour codes of {@link TextColorTable}.
  */
 final class TextColorTableTest {
     private static final int RED_CODE = 0x03;

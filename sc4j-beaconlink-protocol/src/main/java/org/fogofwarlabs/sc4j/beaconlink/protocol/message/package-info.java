@@ -11,8 +11,8 @@
  * {@code FIND_PEERS} ({@code PEERS}). Peer to peer: {@code HELLO} (answered by the same kind with the reply flag), {@code FIND_PEERS}
  * ({@code PEERS}), {@code DIAL_BACK} and {@code PROBE} (the reachability self-test). Topic swarms: {@code GET_TOPIC} ({@code TOPIC_PEERS}),
  * {@code ANNOUNCE} and {@code GRAFT} ({@code RESULT}), {@code PRUNE}, {@code GOSSIP}, {@code IHAVE} and {@code IWANT}. Community, client to
- * home peer: {@code PUBLISH_RECORD} and {@code RECENT} ({@code RESULT}; the peer then pushes {@code GOSSIP} and {@code IHAVE}, the client
- * asks with {@code IWANT}); player to a target's home peer: {@code SEALED} ({@code RESULT}). Peers are placed by their
+ * home node: {@code PUBLISH_RECORD} and {@code RECENT} ({@code RESULT}; the node then pushes {@code GOSSIP} and {@code IHAVE}, the client
+ * asks with {@code IWANT}); player to a target's home node: {@code SEALED} ({@code RESULT}). Peers are placed by their
  * {@link org.fogofwarlabs.sc4j.beaconlink.protocol.identity.PeerId} and named by
  * {@link org.fogofwarlabs.sc4j.beaconlink.protocol.message.PeerContact} entries.
  */

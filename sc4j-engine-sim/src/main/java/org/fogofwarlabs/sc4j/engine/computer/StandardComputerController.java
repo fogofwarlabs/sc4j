@@ -5,7 +5,9 @@ import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotBuffer;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.jetbrains.annotations.NotNull;
@@ -13,26 +15,23 @@ import org.jetbrains.annotations.NotNull;
 import java.io.IOException;
 
 /**
- * Plays one computer player as a composition of four strategies: the engine default {@link ComputerController}. A mod registers the engine
- * computer player system with its factory ({@link #createFactory}), the settings of its orders and numbers and the interval of its decisions,
- * and may replace any strategy by one of its own.
+ * Plays one computer player as a composition of four strategies. A mod registers the computer player system with a factory of this
+ * controller ({@link #createFactory}) and may replace any strategy with its own.
  * {@snippet :
  * ComputerSettings settings = new ComputerSettings.Builder(gather, attackMove).build();
  * builder.useSystem(ComputerPlayerSystem.KEY, context -> new StandardComputerPlayerSystem(StandardComputerController.createFactory(settings), 8))
  *        .addTickPhase(ComputerPlayerSystem.KEY);
  *}
  * <p>
- * In every decision the controller refreshes its {@link ComputerContext} (the player's unit counts and base) and runs its strategies in this
- * order: economy ({@link EconomyStrategy}), buildings ({@link BuildStrategy}), research ({@link ResearchStrategy}) and army
- * ({@link ArmyStrategy}). The defaults are {@link StandardEconomyStrategy}, {@link StandardBuildStrategy}, {@link StandardResearchStrategy} and
- * {@link StandardArmyStrategy}. The strategies act through the game's player actions ({@link PlayerActions}), validated by the same rules as a
- * player's commands, and know what the player sees ({@link ComputerContext#isKnown}).
+ * In every decision the controller refreshes its {@link ComputerContext} and runs its strategies in this order: economy
+ * ({@link EconomyStrategy}), buildings ({@link BuildStrategy}), research ({@link ResearchStrategy}) and army ({@link ArmyStrategy}). The
+ * defaults are {@link StandardEconomyStrategy}, {@link StandardBuildStrategy}, {@link StandardResearchStrategy} and
+ * {@link StandardArmyStrategy}. The strategies act through the game's player actions ({@link PlayerActions}).
  * <p>
  * The state hash and the snapshot hold the strategies that are {@link StateHashContributor}s and {@link SnapshotContributor}s, in the order they
- * run.
+ * run. The controller can snapshot only if every strategy can ({@link SnapshotContributor#isSnapshotReady}).
  * <p>
- * Determinism contract: the controller decides in every tick its system's schedule runs it in; its strategies visit units in pool order, draw
- * no random value and allocate nothing after they are created.
+ * The default strategies visit units in pool order, draw no random value and allocate nothing after they are created.
  */
 public final class StandardComputerController implements ComputerController, StateHashContributor, SnapshotContributor {
     /**
@@ -99,7 +98,7 @@ public final class StandardComputerController implements ComputerController, Sta
     }
 
     /**
-     * @return the player the controller plays
+     * @return the player this controller plays
      */
     @Override
     public @NotNull Player getPlayer() {
@@ -143,10 +142,9 @@ public final class StandardComputerController implements ComputerController, Sta
 
 
     /**
-     * Runs the decisions of this computer player at the point of the tick where its system's schedule reaches it: the player issues its
-     * orders ({@link org.fogofwarlabs.sc4j.engine.order.OrderSystem}) and uses the other systems of the game.
+     * Runs the decisions of this computer player in its system's tick phase.
      * <p>
-     * Refreshes the context and runs the strategies in order, as the class description says.
+     * Refreshes the context and runs the strategies in order.
      *
      * @param game the game
      */
@@ -162,15 +160,76 @@ public final class StandardComputerController implements ComputerController, Sta
     /**
      * Mixes this part of the simulation state into the hash: every strategy that is a {@link StateHashContributor}, in the order they run.
      *
-     * @param hash the hash being computed
+     * @param hash  the hash being computed
+     * @param scope the scope of the pass, {@link StateScope#SHARED} for the shared state hash or {@link StateScope#MACHINE} for the full one
      */
     @Override
-    public void contributeStateHash(@NotNull StateHash hash) {
+    public void contributeStateHash(@NotNull StateHash hash, @NotNull StateScope scope) {
         for (ComputerStrategy strategy : this.strategies) {
             if (strategy instanceof StateHashContributor contributor) {
-                contributor.contributeStateHash(hash);
+                contributor.contributeStateHash(hash, scope);
             }
         }
+    }
+
+    /**
+     * Checks whether this part holds state its shared pass leaves out. The game asks its content, pools and systems once, after its systems are
+     * attached ({@link Game#hasMachineState()}). A part made of other contributors answers for them too.
+     * <p>
+     * Checks every strategy that is a {@link StateHashContributor}.
+     *
+     * @return {@code true} if this part holds state its shared pass leaves out, {@code false} otherwise
+     */
+    @Override
+    public boolean hasMachineState() {
+        for (ComputerStrategy strategy : this.strategies) {
+            if (strategy instanceof StateHashContributor contributor && contributor.hasMachineState()) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Tests whether this part can write and read its state in its game.
+     * <p>
+     * Every strategy must be ready for a snapshot ({@link SnapshotContributor#isSnapshotReady}).
+     *
+     * @return {@code true} if this part can write and read its state, {@code false} otherwise
+     */
+    @Override
+    public boolean canSnapshot() {
+        for (ComputerStrategy strategy : this.strategies) {
+            if (!SnapshotContributor.isSnapshotReady(strategy)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * Tests whether this part can write its state concurrently with the other parts of its game that answer {@code true}
+     * ({@link StateSnapshotBuffer#capture}). Such a part's {@link #writeSnapshot} only reads, or
+     * changes only state that no other part's {@link #writeSnapshot}, {@link StateHashContributor#contributeStateHash} or getter reads, and
+     * writes the same values on any thread. It never runs while the game runs a tick or while the same part writes its state for another
+     * capture. A part made of other contributors answers for them too ({@link SnapshotContributor#isConcurrentCaptureReady}). A part that
+     * answers {@code false} is written alone, after every part before it and before every part after it, as a single writer writes it.
+     * <p>
+     * Every strategy must be ready ({@link SnapshotContributor#isConcurrentCaptureReady}).
+     *
+     * @return {@code true} if this part can write its state concurrently with other parts, {@code false} otherwise
+     */
+    @Override
+    public boolean canCaptureConcurrently() {
+        for (ComputerStrategy strategy : this.strategies) {
+            if (!SnapshotContributor.isConcurrentCaptureReady(strategy)) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**
@@ -191,7 +250,7 @@ public final class StandardComputerController implements ComputerController, Sta
      * Reads this part of the simulation state back, replacing the current values.
      *
      * @param reader the reader of the snapshot
-     * @throws IOException if the snapshot ends early or its values do not fit this part (another size, an unknown reference or a part one side lacks)
+     * @throws IOException if the snapshot ends early or its values do not fit this part
      */
     @Override
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {

@@ -10,9 +10,8 @@ import org.jetbrains.annotations.Nullable;
 import java.net.InetSocketAddress;
 
 /**
- * Answers a registration with the source address the node observed, so that a client learns its outside address without an outside
- * service, and with the node's network coordinate, with which the client updates its own coordinate from the round trip time of the
- * registration.
+ * Answers a registration with the source address the node observed and with the node's network coordinate, with which the client updates
+ * its own coordinate from the round trip time of the registration.
  * <p>
  * Body: the status (one byte, {@link ObservedAddressStatus}), the observed address, the granted lifetime in seconds (two bytes, {@code 0}
  * unless registered), the address token (length byte, at most {@value RegisterMessage#MAXIMUM_TOKEN_LENGTH} bytes; present with

@@ -7,13 +7,10 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Holds one sound a tick raised, as a {@link SoundEffectListener} hands it to the {@link SoundPlayer}: the entity whose animation made it, its
- * sound type, the world position its source had and the values the game took when it raised it ({@link SoundEffects#getValues}), such as a voice
- * or a volume choice that depends on the state of that tick. A sound without a source has no entity, only the position the game played it at.
+ * Holds one sound a tick raised, as a {@link SoundEffectListener} hands it to the {@link SoundPlayer}: its source entity or none, its sound
+ * type, its world position and the values the game took in that tick ({@link SoundEffects#getValues}).
  * <p>
- * The player gets the sound at the play step of the tick effect journal, possibly after later ticks: the position and the values are those of
- * the sound's tick, while the source entity may by then be freed and its slot taken by another entity, whose state a player that reads the
- * source sees. The values are the object the game took, or none: the player reads them as the game's own type ({@link #findValues}).
+ * The position and the values are those of the sound's tick; the source entity may have been freed and its slot reused since.
  */
 public final class SoundEffect {
     private final @Nullable Entity source;
@@ -29,8 +26,8 @@ public final class SoundEffect {
      *
      * @param source the entity whose animation made the sound, or {@code null} for a sound without a source
      * @param sound  the sound type
-     * @param x      the world x of the sound in world units: where its source was or the game played it, {@code 0} for a source without position
-     * @param y      the world y of the sound in world units: where its source was or the game played it, {@code 0} for a source without position
+     * @param x      the world x of the sound in world units, {@code 0} for a source without position
+     * @param y      the world y of the sound in world units, {@code 0} for a source without position
      * @param values the values the game took when it raised the sound, or {@code null} for none
      */
     public SoundEffect(@Nullable Entity source, @NotNull SoundType sound, int x, int y, @Nullable Object values) {
@@ -58,24 +55,24 @@ public final class SoundEffect {
     }
 
     /**
-     * @return the world x of the sound in world units: where its source was or the game played it, {@code 0} for a source without position
+     * @return the world x of the sound in world units, {@code 0} for a source without position
      */
     public int getX() {
         return this.x;
     }
 
     /**
-     * @return the world y of the sound in world units: where its source was or the game played it, {@code 0} for a source without position
+     * @return the world y of the sound in world units, {@code 0} for a source without position
      */
     public int getY() {
         return this.y;
     }
 
     /**
-     * Finds the values the game took when it raised the sound as a type.
+     * Finds the values of the sound as a type.
      *
      * @param <V>  the values type
-     * @param type the type the game reads its values as
+     * @param type the values type
      * @return the values, or {@code null} if the sound has none or they are not of the type
      */
     public <V> @Nullable V findValues(@NotNull Class<V> type) {
@@ -83,10 +80,10 @@ public final class SoundEffect {
     }
 
     /**
-     * Returns the values the game took when it raised the sound as a type.
+     * Returns the values of the sound as a type.
      *
      * @param <V>  the values type
-     * @param type the type the game reads its values as
+     * @param type the values type
      * @return the values
      * @throws IllegalStateException if the sound has no values of the type
      */

@@ -7,16 +7,15 @@ import org.fogofwarlabs.sc4j.engine.order.OrderContext;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Watches for enemies and attacks the first one in acquisition range with the standard combat system: the engine default behavior of an idle
- * guard order. A mod registers it for the idle order of its fighting unit types, with the attack order the unit then gets.
+ * Watches for enemies and attacks the first one in acquisition range with the combat system: the engine default behavior of an idle guard
+ * order.
  * {@snippet :
  * CombatSystem combat = game.getSystem(CombatSystem.KEY);
  * behaviors.register(guard, new GuardBehavior(combat, attack));
  * behaviors.register(attack, new AttackBehavior(combat));
  *}
  * <p>
- * Each update asks the combat system for a target ({@link CombatSystem#findTarget}); when it finds one, the unit gets the attack order on
- * it, so after the attack ends the unit guards again.
+ * Each update asks the combat system for a target ({@link CombatSystem#findTarget}) and assigns the attack order on the target it finds.
  * <p>
  * Determinism contract: the behavior draws no random value and allocates nothing.
  */

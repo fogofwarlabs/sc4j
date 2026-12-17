@@ -10,14 +10,12 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Reads the state of one unit for the client, without a way to change it: the core every unit has (type, owner, position, bounds, current order
- * and its target, heading, motion, visual) and the facets of the game's systems ({@link #find}), present only while the unit has them: combat,
- * production queue, research, construction, rally point, resources ({@link UnitFacets}) and a game's own facets. A view reads the unit at each
- * call, so it stays current while the game runs. The engine default is the unit view of {@link StandardGameView}.
+ * Reads the state of one unit at each call: type, owner, position, bounds, order and its target, heading, motion, visual, and the facets of the
+ * game's systems ({@link #find}, {@link UnitFacets}). The engine default is the unit view of {@link StandardGameView}.
  */
 public interface UnitView {
     /**
-     * @return the unit, the identity commands name
+     * @return the unit
      */
     @NotNull Unit getUnit();
 
@@ -87,22 +85,21 @@ public interface UnitView {
     boolean isMoving();
 
     /**
-     * @return the visual type the unit shows, from the visual state of the animation system, or {@code null} for none (a unit drawn as its footprint)
+     * @return the visual type the unit shows, or {@code null} for none (a unit drawn as its footprint)
      */
     @Nullable VisualType getVisualType();
 
     /**
-     * @return the frame the unit's visual shows, from the visual state of the animation system; the picture's facing row comes from the heading
+     * @return the frame the unit's visual shows; the facing row comes from the heading
      */
     int getVisualFrame();
 
     /**
-     * Finds a facet of the unit: the reader of an aspect a system of the game keeps, given while the unit has the aspect. The default gives
-     * none, for a game whose unit state is its own and has no facets.
+     * Finds a facet of the unit. The default returns {@code null}.
      *
      * @param <T>   the facet interface
      * @param facet the facet
-     * @return the facet, or {@code null} if the game gives no such facet or the unit does not have the aspect now
+     * @return the facet, or {@code null} if the game gives no such facet or the unit does not have the aspect
      */
     default <T extends UnitFacet> @Nullable T find(@NotNull ViewFacet<T> facet) {
         return null;

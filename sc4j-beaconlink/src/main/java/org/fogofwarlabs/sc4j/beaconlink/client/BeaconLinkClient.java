@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.base.identity.SessionIdentity;
 import org.fogofwarlabs.sc4j.base.log.LogLevel;
 import org.fogofwarlabs.sc4j.base.log.Logger;
+import org.fogofwarlabs.sc4j.base.work.WorkScope;
 import org.fogofwarlabs.sc4j.beaconlink.api.*;
 import org.fogofwarlabs.sc4j.beaconlink.api.community.CommunitySession;
 import org.fogofwarlabs.sc4j.beaconlink.channel.ChannelDatagramUtils;
@@ -44,45 +45,43 @@ import java.util.List;
 import java.util.random.RandomGenerator;
 
 /**
- * Runs one Beacon.Link session of a client on one datagram endpoint: a {@link NodeSession} per seed of the run and per best learned peers
+ * Runs one Beacon.Link session of a client on one datagram endpoint: a {@link NodeSession} per configured node of the run and per best learned peer
  * ({@link NodeSessions}), rooms it publishes in its mod's topic ({@link TopicKey} of the run's mod id) and room searches in that topic (the
  * rooms of the run's {@link SessionIdentity}, by the fingerprint that is its wire form, and of the mod's other versions; {@link ClientRooms}),
  * and {@link PeerChannel}s to other participants ({@link ClientChannels}). The session is one connection of the player's account: its
- * participant is the player and the connection number of the session, which every registration, room, signal and channel names, so that
- * several sessions of one account (the launcher, a game, another computer) are registered, host rooms and hold channels side by side, even to
- * each other. The nodes carry only the signals that open a channel; the channel datagrams share the endpoint with the node messages and are
- * told apart by their magic ({@link ChannelDatagramUtils}).
+ * participant is the player and the connection number of the session, which every registration, room, signal and channel names. Several
+ * sessions of one account (the launcher, a game, another machine) are registered, host rooms and hold channels side by side, even to each
+ * other. The nodes carry only the signals that open a channel; the channel datagrams share the endpoint with the node messages and are told
+ * apart by their magic ({@link ChannelDatagramUtils}).
  * <p>
  * The session hands its requests to {@link NodeRequests}. A node datagram is accepted only as the reply to a waiting request or as a signal
  * another participant sent through one of the session's nodes ({@link ClientChannels}), a topic push or a whisper of a registered node. A
  * channel datagram is handed to the channel of its receive number. Anything else is counted and dropped. The nonces of node replies and of
- * signals are remembered apart, so other participants' signals can neither fill what the session remembers of its nodes' replies nor of each
- * other's.
+ * signals are remembered apart.
  * <p>
- * The session's home nodes are its first registered nodes, at most {@value HomePeerListUtils#MAXIMUM_COUNT}: its room advertisements and its
- * presence name them, so that a joiner registered at other nodes registers at the host's home nodes too and reaches the host with its
- * signals, and a whisper reaches the player through them. The community part ({@link #getCommunity()}, {@link ClientCommunity}) subscribes
- * to its topics at the home nodes, which push it the topics' records ({@code GOSSIP}, {@code IHAVE}) and relay whispers to it
- * ({@code SEALED}).
+ * The session's home nodes are its first registered nodes, at most {@value HomeNodeListUtils#MAXIMUM_COUNT}: its room advertisements and its
+ * presence name them, and a whisper reaches the player through them. A session that joins a room and shares no registered node with the
+ * room's host registers at the host's home nodes. The community part ({@link #getCommunity()}, {@link ClientCommunity}) subscribes to its
+ * topics at the home nodes, which push it the topics' records ({@code GOSSIP}, {@code IHAVE}) and relay whispers to it ({@code SEALED}).
  * <p>
- * A session may run an embedded peer on its socket ({@link #attachPeer}): one socket per process, so that the address the peer's partners
- * observe is the address the session's channels use. The session keeps the channel datagrams, the replies to its own waiting requests from
- * the requests' nodes (and to its whispers from the targets' home peers), the signals and whispers for its key from its registered nodes and
- * the topic pushes of its registered nodes for every topic the peer does not take part in; every other datagram goes to the peer, which
- * checks and counts it. The peer greets the session's nodes as seeds, and the session does not learn the peer's own key as a node.
+ * A session may run an embedded peer on its socket ({@link #attachPeer}); the peer's partners observe the address the session's channels
+ * use. The session keeps the channel datagrams, the replies to its own waiting requests from the requests' nodes (and to its whispers from
+ * the targets' home nodes), the signals and whispers for its key from its registered nodes and the topic pushes of its registered nodes for
+ * every topic the peer does not take part in; every other datagram goes to the peer, which checks and counts it. The peer greets the
+ * session's nodes as seeds, and the session does not learn the peer's own key as a node.
  * <p>
  * The session ends when the account signs out everywhere else from another connection after this one started: when the sign-out comes in
  * the account's own topic, or when a node refuses its registration for it ({@code SIGNED_OUT}). It then closes its channels, withdraws its
  * rooms, leaves its topics and unregisters, registers nowhere again and reports {@link LinkFailure#SIGNED_OUT}; the owner still closes it.
  * <p>
- * The session estimates the network coordinate of its host ({@link CoordinateEstimator}) from the round trip times of its requests to its
+ * The session estimates the network coordinate of this machine ({@link CoordinateEstimator}) from the round trip times of its requests to its
  * nodes, whose answers to registrations and lookup requests carry the node's coordinate; an embedded peer feeds the same estimator with its
  * own samples. Its room advertisements and presences carry the coordinate once it settled, and the rooms and presences of others give the
  * estimated round trip time to their hosts and players ({@link LatencyEstimate}).
  * <p>
  * The session settles what it knows of its network's direct connections ({@link #getConnectivity()}) from its port mapping and the public
  * addresses its registered nodes observed ({@link ClientReachability}). When the configuration names a firewall, the session checks on a
- * thread of its own whether the firewall lets other computers start connections to the process's executable, logs it and exposes it
+ * thread of its own whether the firewall lets other machines start connections to the process's executable, logs it and exposes it
  * ({@link #getFirewallState()}); the owner shows it and may ask the user to allow them ({@link #requestFirewallAllow()}).
  * <p>
  * The session is single-threaded: the owner calls {@link #poll()} from its loop.
@@ -140,6 +139,7 @@ public final class BeaconLinkClient implements BeaconLinkSession {
     private final @NotNull ByteBuffer receiveBuffer;
 
     private final @Nullable ClientSetup setup;
+    private final @NotNull WorkScope work;
 
     private final @NotNull CoordinateEstimator coordinates;
 
@@ -159,28 +159,31 @@ public final class BeaconLinkClient implements BeaconLinkSession {
     private boolean closed;
 
     /**
-     * Creates a {@link BeaconLinkClient} instance; the first {@link #poll()} starts the registrations. The session's nodes are the seeds of
+     * Creates a {@link BeaconLinkClient} instance; the first {@link #poll()} starts the registrations. The session's nodes are the configured nodes of
      * the known nodes and the best learned peers ({@link KnownNodes#selectPeers}, each counting one failed start until it registers the
      * session). Host names of the list are resolved here; a node listed twice at one address is contacted once. The session's connection
      * starts now: its registrations carry this time. When the configuration names a port mapping, the socket's port is mapped on the router
      * in the background ({@link PortMapper}); a socket on the loopback address only through gateways the mapping configuration names.
      *
-     * @param configuration the timings
+     * @param configuration the timings, the community values, the port mapping and the firewall
      * @param clock         the protocol clock of timestamps, resends and expiries
      * @param random        the source of nonces, request numbers and room numbers
      * @param keyPair       the player's key pair
      * @param stamp         the player's stamp of the key, whose name other participants see
      * @param connection    the session's connection number, random and kept for the session's life
      * @param identity      the run's participant identity
-     * @param knownNodes    the run's seeds and the shared learned peers, which the session records what it finds into
+     * @param knownNodes    the run's configured nodes and the shared learned peers, which the session records what it finds into
      * @param setup         the run's setup, which keeps the friends, or {@code null} to keep them in memory only
      * @param endpoint      the datagram endpoint; the session closes it
-     * @throws IllegalArgumentException if the display name is too long or the participant identity does not fit a fingerprint
+     * @param work          the work scope of the session's port mapping and firewall checks
+     * @throws IllegalArgumentException if the stamp is not of the key pair's public key or the participant identity does not fit a fingerprint
+     * @throws IllegalStateException    if the work scope is closed
      */
     public BeaconLinkClient(@NotNull ClientConfiguration configuration, @NotNull ProtocolClock clock, @NotNull RandomGenerator random,
-                            @NotNull IdentityKeyPair keyPair, @NotNull PlayerStamp stamp, long connection, @NotNull ParticipantIdentity identity,
+                            @NotNull IdentityKeyPair keyPair, @NotNull PlayerStamp stamp, long connection,
+                            @NotNull ParticipantIdentity identity,
                             @NotNull KnownNodes knownNodes, @Nullable ClientSetup setup,
-                            @NotNull DatagramEndpoint endpoint) {
+                            @NotNull DatagramEndpoint endpoint, @NotNull WorkScope work) {
         if (!stamp.getKey().equals(keyPair.getPublicKey())) {
             throw Exceptions.newIllegalArgumentException("The stamp {0} is not of the key {1}.", stamp, keyPair.getPublicKey());
         }
@@ -204,6 +207,7 @@ public final class BeaconLinkClient implements BeaconLinkSession {
         this.receiveBuffer = ByteBuffer.allocate(Envelope.MAXIMUM_DATAGRAM_LENGTH + 1);
 
         this.setup = setup;
+        this.work  = work;
 
         this.coordinates = new CoordinateEstimator(random);
 
@@ -234,7 +238,7 @@ public final class BeaconLinkClient implements BeaconLinkSession {
     }
 
     /**
-     * @return the session's nodes in list order: the run's seeds, then the nodes learned in earlier sessions
+     * @return the session's nodes in list order: the run's configured nodes, then the nodes learned in earlier sessions
      */
     @Override
     public @NotNull List<@NotNull LinkNode> getNodes() {
@@ -265,7 +269,7 @@ public final class BeaconLinkClient implements BeaconLinkSession {
      * everywhere else after this one started, {@link LinkFailure#TOO_MANY_CONNECTIONS} when no node registered the session and one of them
      * refused it because it holds the most connections of the account.
      *
-     * @return the failure, or {@code null} while a node is registered or still being contacted for the first time
+     * @return why the session cannot reach Beacon.Link, or {@code null} while a node is registered or still being contacted for the first time
      */
     @Override
     public @Nullable LinkFailure getFailure() {
@@ -280,7 +284,7 @@ public final class BeaconLinkClient implements BeaconLinkSession {
     }
 
     /**
-     * @return the run's seeds and the shared learned peers the session contacts and records into
+     * @return the run's configured nodes and the shared learned peers the session contacts and records into
      */
     public @NotNull KnownNodes getKnownNodes() {
         return this.nodes.getKnownNodes();
@@ -308,7 +312,7 @@ public final class BeaconLinkClient implements BeaconLinkSession {
     }
 
     /**
-     * Returns what the firewall does with connections that other computers start to this process's executable: {@link FirewallState#CHECKING}
+     * Returns what the firewall does with connections that other machines start to this process's executable: {@link FirewallState#CHECKING}
      * while the rules are read or an allow request runs. May be called from any thread.
      *
      * @return the firewall state of the process's executable
@@ -325,8 +329,9 @@ public final class BeaconLinkClient implements BeaconLinkSession {
     }
 
     /**
-     * @return {@code true} if {@link #close()} was called, {@code false} otherwise
+     * @return {@code true} if the session was closed ({@link #close()}) and carries nothing more, {@code false} otherwise
      */
+    @Override
     public boolean isClosed() {
         return this.closed;
     }
@@ -357,6 +362,13 @@ public final class BeaconLinkClient implements BeaconLinkSession {
      */
     @NotNull ClientConfiguration getConfiguration() {
         return this.configuration;
+    }
+
+    /**
+     * @return the work scope of the session's port mapping and firewall checks
+     */
+    @NotNull WorkScope getWork() {
+        return this.work;
     }
 
     /**
@@ -492,8 +504,10 @@ public final class BeaconLinkClient implements BeaconLinkSession {
 
     /**
      * Receives the waiting datagrams and carries out the due work: registrations and their refresh, resends and timeouts, room publication,
-     * refresh and withdrawal, room listings, and new channels to the overlay's kept participants. Returns without waiting. A datagram that a
-     * handler fails on is dropped and logged; nothing a received datagram causes is thrown into the owner's loop.
+     * refresh and withdrawal, room listings, the work of the channels, and new channels to the overlay's kept participants
+     * ({@link LinkOverlay#keepParticipant}). Returns without waiting.
+     * <p>
+     * A datagram that a handler fails on is dropped and logged; nothing a received datagram causes is thrown into the owner's loop.
      *
      * @throws IOException if the socket fails or the session is closed
      */
@@ -517,7 +531,7 @@ public final class BeaconLinkClient implements BeaconLinkSession {
             try {
                 this.handleDatagram(this.receiveBuffer.position(), source, nowMillis);
             } catch (RuntimeException exception) {
-                // A defect on one received datagram must not end the owner's loop: the datagram is lost and the defect logged.
+                // Drops and logs the datagram; nothing reaches the owner's loop.
                 this.countDropped(source);
                 LOGGER.exception(LogLevel.ERROR, exception, "Failed to handle a datagram from {0}.", source);
             }
@@ -564,11 +578,11 @@ public final class BeaconLinkClient implements BeaconLinkSession {
 
     /**
      * Starts publishing a room at every registered node; the session refreshes it until it is withdrawn or the session closes. A room with a
-     * password is private: its advertisement says so, and its host refuses a joiner that does not prove the password
-     * ({@link JoinRefusal#WRONG_PASSWORD}); the password itself is never sent.
+     * password is private: its advertisement says so, and its host refuses a room guest that does not prove the password
+     * ({@link JoinRefusal#WRONG_PASSWORD}); the password itself is never sent. The advertisement carries no host name.
      *
      * @param description the room's description; its privacy follows from the password
-     * @param password    the password a joiner must prove, empty for a public room
+     * @param password    the password a room guest must prove, empty for a public room
      * @return the published room
      * @throws IllegalArgumentException if a name is longer than the room advertisement allows
      */
@@ -578,7 +592,8 @@ public final class BeaconLinkClient implements BeaconLinkSession {
     }
 
     /**
-     * Starts a search for the rooms of the run's session identity at every registered node, and at the nodes that register while it runs.
+     * Starts a search for the rooms of the run's mod, of every version of it, at every registered node, and at the nodes that register while
+     * it runs; the rooms of the run's own session identity are the joinable ones.
      *
      * @return the search
      */
@@ -603,18 +618,20 @@ public final class BeaconLinkClient implements BeaconLinkSession {
     }
 
     /**
-     * Joins a room: opens a channel to the room's host and asks it to let this participant join. The host checks the engine version and the
-     * session identity against its own and refuses a joiner that differs ({@link ChannelFailure#JOIN_REFUSED} with
-     * {@link ParticipantChannel#getJoinRefusal()}), a joiner of a private room that does not prove its password
-     * ({@link JoinRefusal#WRONG_PASSWORD}), or a room it no longer holds ({@link ChannelFailure#ROOM_NOT_FOUND}). The join goes to the host's
-     * connection that holds the room, whatever other connections the host's account has. When the session shares no node with the host, it
-     * registers at the host's home nodes named by the room's advertisement, so that its signals reach the host.
+     * Joins a room: opens a channel to the room's host and asks it to let this participant join. The host checks the session identity
+     * against its own and refuses a room guest that differs ({@link ChannelFailure#JOIN_REFUSED} with {@link ParticipantChannel#getJoinRefusal()}),
+     * a guest of a private room that does not prove its password ({@link JoinRefusal#WRONG_PASSWORD}), a room guest while it holds the most
+     * channels it allows ({@link JoinRefusal#ROOM_FULL}), or a room it no longer holds ({@link ChannelFailure#ROOM_NOT_FOUND}). A channel the
+     * session already has to the host closes first (an open one tells the host), and the host replaces its own.
+     * <p>
+     * The join goes to the host's connection that holds the room, whatever other connections the host's account has. When the session shares
+     * no registered node with the host, it registers at the host's home nodes named by the room's advertisement.
      *
      * @param room     the room, found by a search
      * @param password the password of a private room, ignored for a public room
      * @return the channel to the host
      * @throws IllegalArgumentException if the room is the session's own
-     * @throws IllegalStateException    if the session already has a channel to the host or holds the most channels it allows
+     * @throws IllegalStateException    if the session holds the most channels it allows
      */
     @Override
     public @NotNull ParticipantChannel joinRoom(@NotNull FoundRoom<LinkParticipant> room, @NotNull String password) {
@@ -622,8 +639,11 @@ public final class BeaconLinkClient implements BeaconLinkSession {
     }
 
     /**
-     * Returns the session's community part: its presence, chat channels, whispers, friends and ignore list, signed with the player's stamp.
-     * It is created at the first call and closes with the session.
+     * Returns the session's community part: its presence, chat channels, whispers, friends and ignore list. It is created at the first call,
+     * which finds the account's player stamp (a proof of work, kept in the account's folder after the first time), and closes
+     * with the session.
+     * <p>
+     * The community part is signed with the player's stamp.
      *
      * @return the community part
      * @throws IllegalStateException if the session is closed
@@ -639,8 +659,8 @@ public final class BeaconLinkClient implements BeaconLinkSession {
         if (created == null) {
             ClientSetup state = this.setup;
 
-            created        = new ClientCommunity(this, this.stamp, this.keyRandom, state != null ? state.readFriends() : List.of(),
-                                                 state != null ? state.readIgnored() : List.of());
+            created        = new ClientCommunity(this, this.stamp, this.keyRandom,
+                                                 state != null ? state.readFriends() : List.of(), state != null ? state.readIgnored() : List.of());
             this.community = created;
         }
 
@@ -683,7 +703,7 @@ public final class BeaconLinkClient implements BeaconLinkSession {
     }
 
     /**
-     * Asks the user, on a thread of its own, to allow connections that other computers start to this process's executable
+     * Asks the user, on a thread of its own, to allow connections that other machines start to this process's executable
      * ({@link InboundFirewall#requestAllow}), then checks the firewall again. Does nothing unless the firewall has no rule for the executable or
      * blocks it. May be called from any thread.
      */
@@ -716,8 +736,7 @@ public final class BeaconLinkClient implements BeaconLinkSession {
 
     /**
      * Sends a datagram from the session's endpoint: a node request, a sealed channel datagram or a datagram of the embedded peer. A send that
-     * fails is a lost datagram; the resends, the channels' probes and the gossip handle it. The embedded peer records every target, so that
-     * its reachability self-test never takes an answer to the session for a stranger's datagram.
+     * fails is a lost datagram; the resends, the channels' probes and the gossip handle it. The embedded peer records every target.
      *
      * @param datagram the datagram
      * @param target   the receiver's address
@@ -786,6 +805,10 @@ public final class BeaconLinkClient implements BeaconLinkSession {
      * Tells an envelope of the session from one of its embedded peer: a reply to a waiting request of the session from that request's node or
      * to one of its whispers, a signal for the session's key and connection or a whisper for its key from one of its nodes, or a topic push of
      * one of its nodes for a topic the peer does not take part in.
+     *
+     * @param envelope the envelope
+     * @param source   the observed source address
+     * @return {@code true} if the envelope is the session's, {@code false} otherwise (it goes to the peer)
      */
     private boolean isSessionEnvelope(@NotNull Envelope envelope, @NotNull InetSocketAddress source) {
         if (envelope.isReply()) {
@@ -813,6 +836,10 @@ public final class BeaconLinkClient implements BeaconLinkSession {
      * Takes a push of a registered node: a topic's records or record IDs for the community part, or a whisper for the session's key. The push
      * must come from the node's address with the node's key (a whisper with its sender's key) inside the replay window and a valid signature;
      * a whisper's nonce is remembered under its sender. Pushes of topics the community part left are dropped quietly.
+     *
+     * @param envelope  the push's envelope
+     * @param source    the observed source address
+     * @param nowMillis the protocol clock time
      */
     private void handleCommunityPush(@NotNull Envelope envelope, @NotNull InetSocketAddress source, long nowMillis) {
         NodeSession node = this.nodes.find(source);

@@ -14,8 +14,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
- * Tests the engine default order validator through the order system of a skirmish game: the target kind of an order type decides which targets
- * it takes and what the order system keeps of them, a non-queueable order is not queued and a non-interruptible current order is not replaced.
+ * Tests that {@link StandardOrderValidator} checks the target kind, queueability and interruptibility of orders.
  */
 final class StandardOrderValidatorTest {
     private static final int MAP_TILES = 20;
@@ -81,7 +80,7 @@ final class StandardOrderValidatorTest {
     }
 
     private @NotNull Game createGame() {
-        GameSetup setup = new GameSetup.Builder(new MapReference("open", new byte[0]))
+        GameSetup setup = new GameSetup.Builder(new MapReference("open", 0L, new byte[0]))
                 .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, this.scenario.getWardens()))
                 .addPlayer(new PlayerSlot(1, ControllerKind.HUMAN, 1, 1, this.scenario.getRaiders()))
                 .build();

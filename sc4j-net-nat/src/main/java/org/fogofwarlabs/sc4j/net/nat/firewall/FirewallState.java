@@ -9,15 +9,17 @@ public enum FirewallState {
      */
     CHECKING,
     /**
-     * No check is needed: the operating system has no firewall that this check reads, or the firewall is off.
+     * No check is needed: the operating system has no firewall that this check reads, or the firewall is off on every active network profile.
      */
     NOT_NEEDED,
     /**
-     * An inbound rule allows the program on every active network profile, and none blocks it.
+     * Every active network profile with the firewall on allows the program, by an inbound rule or by its default inbound action, and no rule
+     * blocks it.
      */
     ALLOWED,
     /**
-     * No inbound rule names the program on an active network profile, so the firewall drops what other computers start.
+     * An active network profile with the firewall on has no inbound rule that allows the program and does not allow it by default, so the
+     * firewall drops what other computers start.
      */
     NO_RULE,
     /**

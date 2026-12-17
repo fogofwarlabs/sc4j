@@ -4,7 +4,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
- * Tests the view scroll model: the bounded offset, following the end of growing content, and the thumb's length, place and drag.
+ * Checks that {@link ViewScrollModel} bounds the offset, follows the end of growing content and maps the thumb onto the track.
  */
 final class ViewScrollModelTest {
     private static final float CONTENT = 400;

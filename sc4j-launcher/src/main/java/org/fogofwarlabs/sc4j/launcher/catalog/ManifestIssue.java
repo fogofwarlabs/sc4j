@@ -5,8 +5,8 @@ import org.fogofwarlabs.sc4j.manifest.validation.ValidationProblem;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Reports a problem of a mod jar or its manifest that the manifest module found: the jar cannot be read, the manifest is
- * missing, broken or invalid, an image is missing, or the engine version is not supported. The mod cannot be started.
+ * Reports a problem of a mod jar or its manifest found by the manifest module: the jar cannot be read, the manifest is missing, broken or
+ * invalid, an image is missing, or the engine version is not supported. The mod cannot be started.
  */
 public final class ManifestIssue implements ModIssue {
     private final @NotNull ValidationProblem problem;

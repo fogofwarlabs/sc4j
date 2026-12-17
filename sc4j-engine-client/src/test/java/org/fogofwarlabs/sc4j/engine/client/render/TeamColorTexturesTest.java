@@ -14,12 +14,14 @@ final class TeamColorTexturesTest {
     private static final int TEAM_COLOR = 0x2040E0;
     private static final int GRAY = 0xFF808080;
     private static final int TRANSLUCENT_ORANGE = 0x80FF8000;
+
     private static final int FULL_MASK = 255;
     private static final int HALF_MASK = 128;
+
     private static final int CHANNEL_MASK = 0xFF;
     private static final int CHANNEL_BITS = 8;
     /**
-     * The largest difference of a channel between the masked and the composed drawing: their rounding differs.
+     * The largest difference of a channel between the masked and the composed drawing, which round differently.
      */
     private static final int CHANNEL_TOLERANCE = 2;
 

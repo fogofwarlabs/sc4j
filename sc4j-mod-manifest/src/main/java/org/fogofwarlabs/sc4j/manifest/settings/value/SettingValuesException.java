@@ -9,8 +9,7 @@ import java.io.ObjectOutputStream;
 import java.io.Serial;
 
 /**
- * Signals that saved setting values cannot be used: the settings value file is broken, or a value is missing or fails
- * its setting's checks. The problems say which keys and why.
+ * Signals that saved setting values cannot be used: the settings value file is broken, or a value is missing or fails its setting's checks.
  * <p>
  * The exception is not serializable: writing it to an object stream throws {@link NotSerializableException}.
  */

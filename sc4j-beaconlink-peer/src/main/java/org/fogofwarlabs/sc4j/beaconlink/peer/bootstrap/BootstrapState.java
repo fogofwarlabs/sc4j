@@ -5,11 +5,11 @@ package org.fogofwarlabs.sc4j.beaconlink.peer.bootstrap;
  */
 public enum BootstrapState {
     /**
-     * The peer knows no seed and no learned peer: a first start of a release without a seed. The user can add a seed.
+     * The peer knows no configured node and no learned peer. The user can add a node.
      */
     NO_PEERS_KNOWN,
     /**
-     * The peer greets its seeds and learned peers and waits for the first answer.
+     * The peer greets its configured nodes and learned peers and waits for the first answer.
      */
     CONNECTING,
     /**
@@ -17,7 +17,7 @@ public enum BootstrapState {
      */
     CONNECTED,
     /**
-     * No seed and no learned peer answered in time, or every peer the peer knew went quiet. The peer keeps greeting them.
+     * No configured node and no learned peer answered in time, or every peer the peer knew went quiet. The peer keeps greeting them.
      */
     NO_PEER_REACHABLE
 }

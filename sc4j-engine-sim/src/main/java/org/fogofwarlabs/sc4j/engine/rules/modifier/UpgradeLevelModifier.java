@@ -6,8 +6,7 @@ import org.fogofwarlabs.sc4j.engine.content.type.UpgradeType;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Adds a fixed bonus per level of one upgrade the player has, for selected subjects: {@code value + level * bonus}. An upgrade that raises the
- * armor of some unit types, or the damage of some weapon types, is one such modifier of the stat.
+ * Adds a fixed bonus per level of one upgrade the player has, for selected subjects: {@code value + level * bonus}.
  *
  * @param <S> the subject identity type of the stat
  */

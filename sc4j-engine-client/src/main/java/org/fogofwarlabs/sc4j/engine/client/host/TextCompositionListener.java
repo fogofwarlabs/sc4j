@@ -22,7 +22,8 @@ public interface TextCompositionListener {
     void onCompositionChanged(@NotNull TextComposition composition);
 
     /**
-     * Handles a composition the platform could not report: the edit control forgets the composition it shows.
+     * Handles the end of a composition without text, for example when the platform cannot report the composition. The edit control forgets the
+     * composition it shows.
      */
     void onCompositionCanceled();
 }

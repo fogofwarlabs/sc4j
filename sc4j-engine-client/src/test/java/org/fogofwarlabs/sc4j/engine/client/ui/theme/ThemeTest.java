@@ -12,8 +12,7 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 
 /**
- * Tests the theme model: keys give their plain defaults, a theme overrides and derives values, a key without default needs a value, and a
- * theme table chooses the theme of a faction.
+ * Checks that {@link Theme} resolves style values against key defaults and that {@link ThemeTable} chooses the theme of a faction.
  */
 final class ThemeTest {
     private static final int TEXT_COLOR = 0x102030FF;

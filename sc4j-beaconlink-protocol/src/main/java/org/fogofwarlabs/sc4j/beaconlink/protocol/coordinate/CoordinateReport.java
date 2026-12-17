@@ -8,9 +8,8 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Tells another host where a host stands in the latency space: its {@link NetworkCoordinate} and the error of that coordinate (the moving
- * relative error of its estimates, {@code 0} to {@value #MAXIMUM_ERROR}), so that the receiver weighs a sample against it by how much each
- * side trusts its own coordinate. Peers carry it in their cards, in their answers to lookups and in their answers to registrations; the
- * receiver of an answer to its own request updates its coordinate from the measured round trip time.
+ * relative error of its estimates, {@code 0} to {@value #MAXIMUM_ERROR}). Peers carry it in their cards, in their answers to lookups and in
+ * their answers to registrations; the receiver of an answer to its own request updates its coordinate from the measured round trip time.
  * <p>
  * On the wire ({@value #LENGTH} bytes): the coordinate and the error in hundredths (one byte, at most {@code 150}).
  */

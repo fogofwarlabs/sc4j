@@ -36,10 +36,8 @@ import org.junit.jupiter.api.Test;
 import java.util.function.Function;
 
 /**
- * Tests the construction of the engine default construction system with the build behavior in an engine-only game: the placement check on the
- * terrain and the units, a builder that blocks its site only when it stays, the game's own placement rules and refusals, a worker that walks to
- * the site and places the building, the build order a construction asks for, the construction time with growing hit points and the completed
- * counts and supply, a cancelled construction refunding its share, units changing their owner, and a complete unit back under construction.
+ * Tests the engine default construction system with the build behavior: site checks, the worker build order, the construction time, cancel
+ * refunds and units that change owner or return to construction.
  */
 final class BuildBehaviorTest {
     private static final int UNIT_LIMIT = 8;
@@ -67,7 +65,7 @@ final class BuildBehaviorTest {
     private static final @NotNull PlacementVerdict TOO_CLOSE = PlacementVerdict.ofRefusal("test:too-close");
 
     /**
-     * Places buildings by the standard rules but refuses every site for a reason of the game's own.
+     * Places buildings by the engine default placement rules but refuses every site for a reason of the game's own.
      */
     private static final class RefusingRules implements PlacementRules {
         private final @NotNull PlacementRules standard;
@@ -499,9 +497,10 @@ final class BuildBehaviorTest {
                                           .set(UnitProperties.IDLE_ORDER, this.idle)
                                           .build());
 
-        GameSetup setup = new GameSetup.Builder(new MapReference("empty", new byte[0])).addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
-                                                                                       .addPlayer(new PlayerSlot(1, ControllerKind.HUMAN, 1, 1, null))
-                                                                                       .build();
+        GameSetup setup = new GameSetup.Builder(new MapReference("empty", 0L, new byte[0]))
+                .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
+                .addPlayer(new PlayerSlot(1, ControllerKind.HUMAN, 1, 1, null))
+                .build();
 
         return Game.create(builder.build(), setup);
     }

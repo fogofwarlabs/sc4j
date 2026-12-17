@@ -15,10 +15,9 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Trains a unit type at a selected producer: an action without a target that submits one {@link TrainUnitCommandType} command for the first
- * selected unit of the local player the game's rules let train the type now ({@link PlayerActions#checkTraining}). The game checks the command
- * again when it runs. The action is refused ({@link #findRefusal}) while no selected unit may train the type, with the verdict of the first
- * selected unit that could train it later, else of the first selected unit of the player.
+ * Trains a unit type at a selected producer. The action has no target and submits one {@link TrainUnitCommandType} command for the first
+ * selected unit of the local player the game's rules let train the type ({@link PlayerActions#checkTraining}). The game checks the command again
+ * when it runs.
  */
 public final class TrainAction implements CommandAction {
     private final @NotNull Game game;
@@ -60,7 +59,7 @@ public final class TrainAction implements CommandAction {
     }
 
     /**
-     * @return {@code true} if the action needs a target the player points at, {@code false} if it runs at once: training runs at once
+     * @return {@code true} if the action needs a target the player points at, {@code false} if it runs at once
      */
     @Override
     public boolean isTargeted() {
@@ -70,7 +69,7 @@ public final class TrainAction implements CommandAction {
     /**
      * Returns the resources the action spends.
      *
-     * @return the cost of the unit type in the game's production system
+     * @return the cost of the unit type in the production system
      */
     @Override
     public @NotNull ResourceCost getCost() {
@@ -80,7 +79,7 @@ public final class TrainAction implements CommandAction {
     /**
      * Returns the capacity of each kind the action's unit uses.
      *
-     * @return the capacity amounts of the unit type in the game's production system
+     * @return the capacity amounts of the unit type in the production system
      */
     @Override
     public @NotNull TypeAmounts<CapacityKind> getCapacityCost() {
@@ -89,16 +88,16 @@ public final class TrainAction implements CommandAction {
 
 
     /**
-     * Submits the action's commands. A targeted action is still the waiting action of the issuer's {@link TargetingMode} while it is
-     * issued; it may refuse the target (for example a place a building cannot stand on), and then it keeps waiting for another.
+     * Submits the action's commands. A targeted action stays the pending action of the issuer's {@link TargetingMode} while it is issued; if it
+     * refuses the target, it keeps waiting for another.
      * <p>
-     * Submits one training command for the first selected unit of the local player that may train the type now; training always joins the
+     * Submits one training command for the first selected unit of the local player that may train the type; training always joins the
      * producer's queue.
      *
-     * @param issuer the issuer: the local player, the selection and the command sink
+     * @param issuer the issuer with the local player, the selection and the command sink
      * @param target the target the player pointed at, or {@code null} for an action without a target
-     * @param queued whether the commands queue after the units' current orders (Shift held)
-     * @return {@code true} if the action took the target (or ran without one), {@code false} if it refused the target: here if no selected unit may train the type
+     * @param queued whether the commands queue after the units' current orders
+     * @return {@code true} if the action ran, {@code false} if no selected unit may train the type
      */
     @Override
     public boolean issue(@NotNull CommandIssuer issuer, @Nullable CommandTarget target, boolean queued) {
@@ -114,13 +113,12 @@ public final class TrainAction implements CommandAction {
     }
 
     /**
-     * Finds why the action cannot run now for the issuer's player and selection, for example a missing requirement or resource: the verdict
-     * of the game's rules.
+     * Finds why the action cannot run for the issuer's player and selection.
      * <p>
-     * Without a selected unit that may train the type now, the verdict of the first selected unit of the player that could train it later, else
-     * of the first selected unit of the player.
+     * Returns the verdict of the first selected unit of the player that may train the type later, else that of the first selected unit of the
+     * player.
      *
-     * @param issuer the issuer: the local player and the selection
+     * @param issuer the issuer with the local player and the selection
      * @return the refused verdict, or {@code null} if the action may run
      */
     @Override
@@ -129,13 +127,12 @@ public final class TrainAction implements CommandAction {
     }
 
     /**
-     * Finds why the result of the action, which may run now, will wait, for example the missing capacity of a unit that a production queues
-     * without holding the capacity first: the verdict of the game's rules. The command card shows it in the button's tooltip.
+     * Finds why the result of the action, which may run, will wait, for example a queued unit without the capacity it needs.
      * <p>
-     * Warns of the capacity the queued unit would wait for at the producer the action trains at ({@link ProductionSystem#checkWaiting}).
+     * Returns the wait verdict of the producer the action trains at ({@link ProductionSystem#checkWaiting}).
      *
-     * @param issuer the issuer: the local player and the selection
-     * @return the refused verdict of the wait, or {@code null} if the result will not wait
+     * @param issuer the issuer with the local player and the selection
+     * @return the verdict of the wait, or {@code null} if the result will not wait
      */
     @Override
     public @Nullable ActionVerdict findWarning(@NotNull CommandIssuer issuer) {
@@ -146,7 +143,7 @@ public final class TrainAction implements CommandAction {
     }
 
     /**
-     * Checks whether the game's rules let a player train the type at a unit now.
+     * Checks whether the game's rules let a player train the type at a unit.
      *
      * @param player the player
      * @param unit   the unit

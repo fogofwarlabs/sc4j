@@ -7,9 +7,10 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Groups sounds under one gain, for example music or sound effects; every bus of a mixer is under its master bus. A sound plays at its own gain
- * times its bus gain times the master gain (a sound on the master bus: its own gain times the master gain). Changing a gain updates the sounds
- * that play.
+ * Groups sounds under one gain. Every bus of a mixer is under its master bus.
+ * <p>
+ * A sound plays at its own gain times its bus gain times the master gain; a sound on the master bus plays at its own gain times the master gain.
+ * Changing a gain updates the playing sounds.
  */
 public final class AudioBus {
     private static final float SILENT = 0.0f;
@@ -25,7 +26,7 @@ public final class AudioBus {
         void refreshGain();
 
         /**
-         * Closes the member and releases its voices and owned buffers; never throws.
+         * Closes the member and releases its voices and owned buffers. Never throws.
          */
         void close();
     }
@@ -68,7 +69,7 @@ public final class AudioBus {
     }
 
     /**
-     * Sets the gain and applies it to the sounds of this bus (of every bus for the master bus); an unchanged gain changes nothing.
+     * Sets the gain and applies it to the sounds of this bus, or of every bus for the master bus.
      *
      * @param gain the linear gain, clamped to {@code 0} through {@code 1}
      * @throws IllegalStateException if a device operation fails

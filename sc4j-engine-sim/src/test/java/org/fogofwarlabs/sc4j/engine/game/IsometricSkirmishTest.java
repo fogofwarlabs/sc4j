@@ -48,7 +48,7 @@ final class IsometricSkirmishTest {
     void two_computer_players_play_an_isometric_map_until_one_wins() {
         MapModel map = this.createMap();
         GridTopology cells = map.getTopology();
-        GameSetup setup = new GameSetup.Builder(new MapReference(map.getName(), new byte[0]))
+        GameSetup setup = new GameSetup.Builder(new MapReference(map.getName(), 0L, new byte[0]))
                 .addPlayer(new PlayerSlot(0, ControllerKind.COMPUTER, 0, 0, this.scenario.getWardens()))
                 .addPlayer(new PlayerSlot(1, ControllerKind.COMPUTER, 1, 1, this.scenario.getRaiders()))
                 .addPlayer(new PlayerSlot(NEUTRAL_SLOT, ControllerKind.NEUTRAL, NEUTRAL_SLOT, NEUTRAL_SLOT, null))

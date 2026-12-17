@@ -20,10 +20,10 @@ import java.util.ArrayDeque;
 import java.util.Deque;
 
 /**
- * Represents the demo, a small real-time strategy game made only of the engine: its content comes from the engine standard data pack in the
- * demo's jar, its maps are files of the engine map format, its rules are the engine default systems with declarative requirements, and its
- * replays and saved games are the engine formats. It needs no external data and declares no pre-run settings of its own (the engine's
- * settings apply), only in-game options.
+ * Represents the demo, a small real-time strategy game made only of the engine: its content comes from a pack of the engine standard data
+ * pack format in the demo's jar, its maps are files of the engine map format, its rules are the engine default systems with declarative
+ * requirements, and its replays and saved games are the engine formats. It needs no external data and declares no pre-run settings of its own
+ * (the engine's settings apply), only in-game options.
  */
 public final class DemoMod implements Mod {
     /**
@@ -34,7 +34,7 @@ public final class DemoMod implements Mod {
     private final @NotNull Deque<IgnoreException.@NotNull Callback> releases;
 
     /**
-     * Creates a {@link DemoMod} instance; the mod host creates it through the manifest's entry.
+     * Creates a {@link DemoMod} instance; the mod host creates it as the manifest's entry class.
      */
     public DemoMod() {
         this.releases = new ArrayDeque<>();

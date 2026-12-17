@@ -13,7 +13,7 @@ import org.jetbrains.annotations.NotNull;
 /**
  * Shows a game's world without pictures, the engine default {@link GameWorld}: the world from above ({@link SquareProjection}), the terrain in
  * the default terrain colours ({@link TerrainLayer}) and the units as footprints ({@link UnitLayer}). It uploads nothing; closing it stops the
- * terrain layer hearing the game's terrain.
+ * terrain layer listening to the game's terrain.
  */
 public final class StandardGameWorld implements GameWorld {
     private final @NotNull WorldProjection projection;
@@ -71,7 +71,7 @@ public final class StandardGameWorld implements GameWorld {
     }
 
     /**
-     * Disposes resources: releases what the layers uploaded. The colour layers upload nothing; the terrain layer stops hearing the terrain.
+     * Disposes resources: releases what the layers uploaded. The colour layers upload nothing; the terrain layer stops listening to the terrain.
      */
     @Override
     public void close() {

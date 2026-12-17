@@ -17,8 +17,8 @@ import java.util.Map;
 
 /**
  * Binds the demo's visuals to their pictures: the engine {@link VisualSprites} of the content (the sheet of every visual in the pack, with its
- * detail sheets; the simulation plays the frames) and the impacts of the projectile visuals of the demo art, presentation effects of the
- * client: the arrow ends in a spark, the hurled stone in dust, each frame shown {@value #IMPACT_STEP_TICKS} ticks.
+ * detail sheets) and the impacts of the projectile visuals of the demo art (the arrow ends in a spark, the hurled stone in dust), each impact
+ * frame shown {@value #IMPACT_STEP_TICKS} ticks.
  */
 public final class DemoSprites {
     /**

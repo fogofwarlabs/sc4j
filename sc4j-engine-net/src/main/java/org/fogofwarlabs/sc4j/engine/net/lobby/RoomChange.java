@@ -5,19 +5,24 @@ import org.fogofwarlabs.sc4j.engine.game.GameOption;
 import org.fogofwarlabs.sc4j.engine.game.GameOptions;
 import org.fogofwarlabs.sc4j.engine.game.GameSetupCodec;
 import org.fogofwarlabs.sc4j.engine.game.MapReference;
+import org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer;
 import org.fogofwarlabs.sc4j.engine.session.SessionRules;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.DataOutput;
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
- * Asks to change a room ({@link RoomState}): a member takes a slot or observes, says it is ready, or chooses the faction, team or color of its
- * slot; the host also opens, closes or gives a slot to a computer player, sets the faction, team or color of a computer slot, and changes the
- * map, the game options and the session rules. A guest sends its change to the host; the host applies a change only if its
- * {@link RoomRules} allow it ({@link RoomRules#allows}), and the engine's default checks are {@link #isAllowed}. A change that affects a
- * member's slot clears the member's ready flag; a change of the map, the options or the rules clears every ready flag.
+ * Asks to change a room ({@link RoomState}): a member takes a slot or observes, says it is ready, or chooses the faction, team or colour of its
+ * slot; the host also opens, closes or gives a slot to a computer player, sets the faction, team or colour of a computer slot, swaps what holds
+ * two slots, and changes the map, the game options and the session rules.
+ * <p>
+ * The host applies a change only if its {@link RoomRules} allow it ({@link RoomRules#allows}), as the rules resolve it
+ * ({@link RoomRules#resolve}); the engine's default checks are {@link #isAllowed}. A change that affects a member's slot clears the member's
+ * ready flag; a change of the map, the options or the rules clears every ready flag.
  */
 public abstract sealed class RoomChange {
     static final int TAKE_SLOT_CODE = 1;
@@ -30,6 +35,7 @@ public abstract sealed class RoomChange {
     static final int MAP_CODE = 8;
     static final int OPTIONS_CODE = 9;
     static final int RULES_CODE = 10;
+    static final int SWAP_SLOTS_CODE = 11;
 
     /**
      * Asks for a member to play an open slot; its former slot opens.
@@ -374,7 +380,7 @@ public abstract sealed class RoomChange {
     }
 
     /**
-     * Chooses the color of a slot; by default no two slots share a color.
+     * Chooses the colour of a slot; by default no two slots share a colour.
      */
     public static final class SetColor extends SlotChange {
         private final int colorIndex;
@@ -386,7 +392,7 @@ public abstract sealed class RoomChange {
         }
 
         /**
-         * @return the index of the player color
+         * @return the index of the player colour
          */
         public int getColorIndex() {
             return this.colorIndex;
@@ -520,6 +526,114 @@ public abstract sealed class RoomChange {
     }
 
     /**
+     * Swaps what holds two slots: a member, a computer player, an open or a closed slot. Each slot keeps its team, colour and faction, and a
+     * moved member is not ready. Only the host.
+     */
+    public static final class SwapSlots extends RoomChange {
+        /**
+         * Returns a slot held as another slot is held: by its state and member.
+         */
+        private static @NotNull RoomSlot holdAs(@NotNull RoomSlot slot, @NotNull RoomSlot holder) {
+            return new RoomSlot(slot.getIndex(), holder.getState(), holder.getMember(), slot.getTeam(), slot.getColorIndex(), slot.getFaction());
+        }
+
+        /**
+         * Returns a room whose member of a peer is not ready.
+         */
+        private static @NotNull RoomState unready(@NotNull RoomState room, @Nullable LockstepPeer peer) {
+            RoomMember moved = peer == null ? null : room.findMember(peer);
+
+            return moved == null ? room : room.withMember(moved.withReady(false));
+        }
+
+
+        private final int firstSlotIndex;
+        private final int secondSlotIndex;
+
+        SwapSlots(int firstSlotIndex, int secondSlotIndex) {
+            this.firstSlotIndex  = firstSlotIndex;
+            this.secondSlotIndex = secondSlotIndex;
+        }
+
+        /**
+         * @return the index of the first slot
+         */
+        public int getFirstSlotIndex() {
+            return this.firstSlotIndex;
+        }
+
+        /**
+         * @return the index of the second slot
+         */
+        public int getSecondSlotIndex() {
+            return this.secondSlotIndex;
+        }
+
+        /**
+         * @return {@code true}: only the host makes the change
+         */
+        @Override
+        public boolean isHostChange() {
+            return true;
+        }
+
+        /**
+         * Checks the change by the engine's default rules.
+         *
+         * @param room   the room
+         * @param member the member that asks
+         * @return {@code true} if the change is allowed, {@code false} otherwise
+         */
+        @Override
+        public boolean isAllowed(@NotNull RoomState room, @NotNull RoomMember member) {
+            return this.firstSlotIndex != this.secondSlotIndex && room.findSlot(this.firstSlotIndex) != null &&
+                   room.findSlot(this.secondSlotIndex) != null;
+        }
+
+        /**
+         * Applies the change to a room without checking it.
+         *
+         * @param room   the room
+         * @param member the member that asks
+         * @return the changed room
+         */
+        @Override
+        public @NotNull RoomState apply(@NotNull RoomState room, @NotNull RoomMember member) {
+            RoomSlot first = room.findSlot(this.firstSlotIndex);
+            RoomSlot second = room.findSlot(this.secondSlotIndex);
+
+            if (first == null || second == null || first == second) {
+                return room;
+            }
+
+            List<RoomSlot> slots = new ArrayList<>(room.getSlots());
+
+            slots.replaceAll(slot -> slot == first ? holdAs(first, second) : slot == second ? holdAs(second, first) : slot);
+
+            RoomState swapped = new RoomState(room.getMap(), slots, room.getMembers(), room.getCapacity(), room.getOptions(), room.getRules());
+
+            return unready(unready(swapped, first.getMember()), second.getMember());
+        }
+
+        /**
+         * @return the change's code on the wire
+         */
+        @Override
+        int getCode() {
+            return SWAP_SLOTS_CODE;
+        }
+
+        /**
+         * Writes the change's body after its code.
+         */
+        @Override
+        void writeBody(@NotNull GameSetupCodec codec, @NotNull DataOutput output) throws IOException {
+            output.writeShort(this.firstSlotIndex);
+            output.writeShort(this.secondSlotIndex);
+        }
+    }
+
+    /**
      * Changes the room's map; only the host, with a map it has.
      */
     public static final class SetMap extends RoomChange {
@@ -577,6 +691,17 @@ public abstract sealed class RoomChange {
      * Sets game options of the room, keeping the others; only the host. The setup codec must know the options and their values.
      */
     public static final class SetOptions extends RoomChange {
+        private static void copy(@NotNull GameOptions options, @NotNull GameOptions.Builder builder) {
+            for (int index = 0; index < options.getCount(); index++) {
+                copyOption(options, options.getOption(index), builder);
+            }
+        }
+
+        private static <T> void copyOption(@NotNull GameOptions options, @NotNull GameOption<T> option, @NotNull GameOptions.Builder builder) {
+            builder.set(option, options.get(option));
+        }
+
+
         private final @NotNull GameOptions values;
 
         SetOptions(@NotNull GameOptions values) {
@@ -613,16 +738,6 @@ public abstract sealed class RoomChange {
             copy(this.values, builder);
 
             return room.withOptions(builder.build());
-        }
-
-        private static void copy(@NotNull GameOptions options, @NotNull GameOptions.Builder builder) {
-            for (int index = 0; index < options.getCount(); index++) {
-                copyOption(options, options.getOption(index), builder);
-            }
-        }
-
-        private static <T> void copyOption(@NotNull GameOptions options, @NotNull GameOption<T> option, @NotNull GameOptions.Builder builder) {
-            builder.set(option, options.get(option));
         }
 
         /**
@@ -760,10 +875,10 @@ public abstract sealed class RoomChange {
     }
 
     /**
-     * Creates a {@link RoomChange} instance of a slot's color.
+     * Creates a {@link RoomChange} instance of a slot's colour.
      *
      * @param slot       the slot, one of the room's
-     * @param colorIndex the index of the player color
+     * @param colorIndex the index of the player colour
      * @return the created {@link RoomChange} instance
      */
     public static @NotNull RoomChange color(@NotNull RoomSlot slot, int colorIndex) {
@@ -779,6 +894,17 @@ public abstract sealed class RoomChange {
      */
     public static @NotNull RoomChange slotState(@NotNull RoomSlot slot, @NotNull SlotState state) {
         return new SetSlotState(slot.getIndex(), state);
+    }
+
+    /**
+     * Creates a {@link RoomChange} instance that swaps what holds two slots.
+     *
+     * @param first  the first slot, one of the room's
+     * @param second the second slot, one of the room's
+     * @return the created {@link RoomChange} instance
+     */
+    public static @NotNull RoomChange swapSlots(@NotNull RoomSlot first, @NotNull RoomSlot second) {
+        return new SwapSlots(first.getIndex(), second.getIndex());
     }
 
     /**
@@ -836,8 +962,8 @@ public abstract sealed class RoomChange {
 
     /**
      * Checks the change by the engine's default rules: the slot exists and is open, the member owns the slot (the host also a slot no member
-     * plays), a ready member has the map, a color is free, a slot of a member is not opened, closed or given away, and the rules fit the room
-     * message. Who may make a host change is the lobby's check.
+     * plays), a ready member has the map, a colour is free, a slot of a member is not opened, closed or given away, two swapped slots exist and
+     * differ, and the rules fit the room message. Who may make a host change is the lobby's check.
      *
      * @param room   the room
      * @param member the member that asks

@@ -39,10 +39,10 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Holds the shared services of the demo's scenes on one client: the client, the demo's content, maps and games, the pack font, the visual sprites, the
- * notification sounds, the demo's look made of the pack's pictures ({@link DemoSkin}: screens, emblems, the menu theme, the HUD themes and the
- * cursors), the dialogs of the pack, the shown names of the content, the music of the menus and the games ({@link #playMusic}) and the options
- * ({@link DemoOptions}, over the run's settings and options). The main menu owns it and closes it when the client ends.
+ * Holds the shared services of the demo's scenes on one client: the client, the demo's content, maps and games, the pack font, the visual
+ * sprites, the notification sounds, the demo's look made of the pack's pictures ({@link DemoSkin}: screens, emblems, the menu theme, the HUD
+ * themes and the cursors), the dialogs of the pack, the shown names of the content, the music of the menus and the games ({@link #playMusic})
+ * and the options ({@link DemoOptions}, over the run's settings and options). The main menu owns it and closes it when the client ends.
  */
 public final class DemoClient implements AutoCloseable {
     /**
@@ -117,7 +117,7 @@ public final class DemoClient implements AutoCloseable {
      *
      * @param content     the demo content
      * @param game        the game, played on one of the demo's maps
-     * @param localPlayer the player of the person at this machine, or {@code null} for a replay or an observer
+     * @param localPlayer the local player, or {@code null} for a replay or an observer
      * @return the created {@link GameView} instance
      */
     public static @NotNull GameView createView(@NotNull DemoContent content, @NotNull Game game, @Nullable Player localPlayer) {
@@ -128,9 +128,9 @@ public final class DemoClient implements AutoCloseable {
     }
 
     /**
-     * Names a playing slot by its faction, for the replay list; a slot without faction is named by its number.
+     * Names a player slot by its faction, for the replay list; a player slot without faction is named by its number.
      *
-     * @param slot the slot
+     * @param slot the player slot
      * @return the shown name, for example {@code "Dawnhold"}
      */
     public static @NotNull String getSlotName(@NotNull PlayerSlot slot) {
@@ -224,7 +224,7 @@ public final class DemoClient implements AutoCloseable {
     }
 
     /**
-     * @return the demo's games of the launch's game definition
+     * @return the demo's games of the run's game definition
      */
     public @NotNull DemoGames getGames() {
         return this.games;
@@ -273,7 +273,7 @@ public final class DemoClient implements AutoCloseable {
     }
 
     /**
-     * @return the player's locale, the language of the texts the demo shows where it has them
+     * @return the user's locale, the language of the texts the demo shows where it has them
      */
     public @NotNull Locale getLocale() {
         return this.client.getRun().getContext().getLocale();
@@ -289,7 +289,7 @@ public final class DemoClient implements AutoCloseable {
     }
 
     /**
-     * @return the player's name in games, lobbies and Beacon.Link: the account's name, fixed when the account was made, or {@value BeaconLink#GUEST_NAME} for a guest
+     * @return the player's name in games, lobbies and Beacon.Link: the account's name, or {@value BeaconLink#GUEST_NAME} for a guest
      */
     public @NotNull String getPlayerName() {
         LinkAccount account = this.getAccount();
@@ -349,7 +349,7 @@ public final class DemoClient implements AutoCloseable {
     /**
      * Builds the widgets of a dialog of the pack into an empty layer, read in the format its file name chooses with the engine's control kinds,
      * and binds the button sounds first in the layer's controller: an activated button plays the click sound before the owner's handlers run,
-     * and an enabled button the pointer moves onto plays the hover sound. The owner binds its handlers afterwards.
+     * and an enabled, unselected button the pointer moves onto plays the hover sound. The owner binds its handlers afterwards.
      *
      * @param layer the empty layer
      * @param id    the dialog's id, its file {@code dialogs/id} among the pack's files

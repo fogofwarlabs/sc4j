@@ -11,24 +11,27 @@ import java.util.List;
 import java.util.SplittableRandom;
 
 /**
- * Tests the Vivaldi estimator: hosts that sample each other in a space of points and access links find coordinates whose estimates have a
- * small median relative error, a remote host gives one sample per sample interval, a coordinate settles only after samples of enough remote
- * hosts with a low error, samples out of range are ignored, and a settled coordinate rejects the samples of lying or delaying remotes.
+ * Tests that a {@link CoordinateEstimator} finds accurate coordinates, takes one sample per remote and interval, settles after enough remotes
+ * and rejects the samples of lying or delaying remotes.
  */
 final class CoordinateEstimatorTest {
     private static final long RANDOM_SEED = 20261110L;
+
     private static final int HOST_COUNT = 64;
     private static final int ROUNDS = 100;
     private static final int SAMPLES_PER_ROUND = 4;
     private static final double SPACE_MILLIS = 200.0;
     private static final double MINIMUM_ACCESS_MILLIS = 1.0;
     private static final double ACCESS_RANGE_MILLIS = 20.0;
+
     private static final double REQUIRED_MEDIAN_ERROR = 0.1;
     private static final double MEDIAN = 0.5;
+
     private static final long ROUND_TRIP_MILLIS = 80L;
     private static final double SETTLED_REMOTE_ERROR = 0.1;
     private static final int SETTLING_ROUNDS = 10;
     private static final double REQUIRED_ESTIMATE_ERROR = 0.05;
+
     private static final int LIAR_COUNT = 20;
     private static final long DELAYED_ROUND_TRIP_MILLIS = 4_000L;
 
@@ -101,6 +104,7 @@ final class CoordinateEstimatorTest {
         return errors.get((int) (errors.size() * MEDIAN));
     }
 
+
     @Test
     void update_should_find_coordinates_with_a_small_median_error_in_a_space_with_access_links() {
         SplittableRandom random = new SplittableRandom(RANDOM_SEED);
@@ -145,8 +149,8 @@ final class CoordinateEstimatorTest {
 
         Assertions.assertTrue(victim.isSettled());
 
-        // Liars with full confidence, each once, between the victim's honest samples: half claim to sit at the far corner and answer at
-        // once, half claim the victim's own place and answer late.
+        // Fully confident liars between honest samples: half claim the far corner and answer at once, half claim the victim's place and answer
+        // late.
         for (int round = 0; round < LIAR_COUNT; round++) {
             boolean farLiar = round % 2 == 0;
             int honest = 1 + round % (HOST_COUNT - 1);

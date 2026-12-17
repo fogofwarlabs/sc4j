@@ -6,13 +6,11 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Stores one small value per cell of a grid: a layer of a terrain, such as whether a cell is buildable ({@code 0} or {@code 1}), how high it
- * lies ({@code 0} up to {@value #MAXIMUM_VALUE}) or which tile it shows ({@code 0} up to {@value TerrainLayerKey#LARGEST_MAXIMUM_VALUE}). A new
- * layer is {@code 0} everywhere; a cell outside the grid reads as {@code 0}.
+ * Stores one value per cell of a grid, {@code 0} up to the layer's largest value. A new layer is {@code 0} everywhere; a cell outside the grid
+ * reads as {@code 0}.
  * <p>
- * A layer is filled while its map is loaded and sealed with the map's terrain ({@link TerrainGrid#seal()}); a sealed layer changes no more. The
- * layers of a running game are the game's own copies ({@link GameTerrain}), which change only through the game terrain, or read and write their
- * cells through storage the game supplies ({@link TerrainStorage}).
+ * A layer is filled while its map is loaded and sealed with the map's terrain ({@link TerrainGrid#seal()}). A game's layers are copies that
+ * change only through {@link GameTerrain}, or read and write their cells through a {@link TerrainStorage}.
  */
 public final class TerrainLayer {
     /**
@@ -64,8 +62,7 @@ public final class TerrainLayer {
     }
 
     /**
-     * Creates a {@link TerrainLayer} instance with the grid and values of another layer, sealed: a game terrain changes it through
-     * {@link #writeCell}.
+     * Creates a sealed {@link TerrainLayer} instance with the grid and values of another layer.
      *
      * @param source the layer whose grid and values the copy takes
      */
@@ -83,8 +80,7 @@ public final class TerrainLayer {
     }
 
     /**
-     * Creates a {@link TerrainLayer} instance with the grid of another layer whose cells are those of a game's storage, sealed: a game terrain
-     * changes it through {@link #writeCell}, and the game's own code through the storage.
+     * Creates a sealed {@link TerrainLayer} instance with the grid of another layer whose cells are held by a storage.
      *
      * @param source  the layer whose grid and largest value the layer takes
      * @param storage the storage of the cells
@@ -170,7 +166,7 @@ public final class TerrainLayer {
     }
 
     /**
-     * Seals the layer: later calls of {@link #set} fail. Sealing again has no effect.
+     * Seals the layer; {@link #set} fails from then on. Sealing again has no effect.
      */
     void seal() {
         this.sealed = true;

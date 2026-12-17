@@ -1,6 +1,8 @@
 package org.fogofwarlabs.sc4j.translate.link;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.work.WorkService;
+import org.fogofwarlabs.sc4j.base.work.WorkSettings;
 import org.fogofwarlabs.sc4j.runtime.link.LauncherLinkAddress;
 import org.fogofwarlabs.sc4j.runtime.link.LauncherLinkClient;
 import org.fogofwarlabs.sc4j.runtime.link.LauncherLinkServer;
@@ -11,7 +13,9 @@ import org.fogofwarlabs.sc4j.translate.service.TranslationService;
 import org.fogofwarlabs.sc4j.translate.service.model.TranslationInput;
 import org.fogofwarlabs.sc4j.translate.service.model.TranslationModelOptions;
 import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -62,6 +66,18 @@ final class LinkTranslatorTest {
     @TempDir(factory = SocketTempDirFactory.class)
     @NotNull Path folder;
 
+    private @NotNull WorkService work;
+
+    @BeforeEach
+    void createWork() {
+        this.work = WorkService.create(WorkSettings.createDefault());
+    }
+
+    @AfterEach
+    void closeWork() {
+        this.work.close();
+    }
+
     @Test
     void translate_should_answer_through_the_launcher_service() throws Exception {
         FakeTranslationPreset launcherPreset = this.createPreset();
@@ -69,7 +85,7 @@ final class LinkTranslatorTest {
 
         try (TranslationService launcherService = this.createService(launcherPreset);
              LauncherLinkServer server = this.openServer();
-             LauncherLinkClient client = LauncherLinkClient.connect(server.getAddress(), VERSION);
+             LauncherLinkClient client = LauncherLinkClient.connect(server.getAddress(), VERSION, this.work.getRoot());
              LinkTranslator translator = new LinkTranslator(client, () -> Assertions.fail("the link is open"))) {
             server.register(TranslationLinkService.SERVICE_NAME, new TranslationLinkService(launcherService));
 
@@ -92,7 +108,7 @@ final class LinkTranslatorTest {
 
         try (TranslationService launcherService = this.createService(launcherPreset);
              LauncherLinkServer server = this.openServer();
-             LauncherLinkClient client = LauncherLinkClient.connect(server.getAddress(), VERSION);
+             LauncherLinkClient client = LauncherLinkClient.connect(server.getAddress(), VERSION, this.work.getRoot());
              LinkTranslator translator = new LinkTranslator(client, null)) {
             server.register(TranslationLinkService.SERVICE_NAME, new TranslationLinkService(launcherService));
 
@@ -124,7 +140,7 @@ final class LinkTranslatorTest {
             return new CompletableFuture<>();
         });
 
-        try (LauncherLinkClient client = LauncherLinkClient.connect(server.getAddress(), VERSION);
+        try (LauncherLinkClient client = LauncherLinkClient.connect(server.getAddress(), VERSION, this.work.getRoot());
              LinkTranslator translator = new LinkTranslator(client, localFactory)) {
             CompletableFuture<Translation> pending = translator.translate(new TranslationRequest.Builder(KOREAN_TEXT, Locale.ENGLISH).build());
 
@@ -159,7 +175,7 @@ final class LinkTranslatorTest {
             return new CompletableFuture<>();
         });
 
-        try (LauncherLinkClient client = LauncherLinkClient.connect(server.getAddress(), VERSION);
+        try (LauncherLinkClient client = LauncherLinkClient.connect(server.getAddress(), VERSION, this.work.getRoot());
              LinkTranslator translator = new LinkTranslator(client, localFactory)) {
             CompletableFuture<Translation> pending = translator.translate(new TranslationRequest.Builder(KOREAN_TEXT, Locale.ENGLISH).build());
 
@@ -184,7 +200,7 @@ final class LinkTranslatorTest {
         };
         LauncherLinkServer server = this.openServer();
 
-        try (LauncherLinkClient client = LauncherLinkClient.connect(server.getAddress(), VERSION);
+        try (LauncherLinkClient client = LauncherLinkClient.connect(server.getAddress(), VERSION, this.work.getRoot());
              LinkTranslator translator = new LinkTranslator(client, localFactory)) {
             server.close();
             awaitClosed(client);
@@ -203,7 +219,7 @@ final class LinkTranslatorTest {
     void translate_should_answer_unavailable_after_the_link_closes_without_a_local_service() throws Exception {
         LauncherLinkServer server = this.openServer();
 
-        try (LauncherLinkClient client = LauncherLinkClient.connect(server.getAddress(), VERSION);
+        try (LauncherLinkClient client = LauncherLinkClient.connect(server.getAddress(), VERSION, this.work.getRoot());
              LinkTranslator translator = new LinkTranslator(client, null)) {
             server.close();
             awaitClosed(client);
@@ -220,7 +236,7 @@ final class LinkTranslatorTest {
     @Test
     void translate_should_answer_unavailable_when_the_launcher_fails_the_request() throws Exception {
         try (LauncherLinkServer server = this.openServer();
-             LauncherLinkClient client = LauncherLinkClient.connect(server.getAddress(), VERSION);
+             LauncherLinkClient client = LauncherLinkClient.connect(server.getAddress(), VERSION, this.work.getRoot());
              LinkTranslator translator = new LinkTranslator(client, () -> Assertions.fail("the link is open"))) {
             server.register(TranslationLinkService.SERVICE_NAME,
                             payload -> CompletableFuture.failedFuture(Exceptions.newIllegalStateException("no model")));
@@ -242,7 +258,7 @@ final class LinkTranslatorTest {
     }
 
     private @NotNull TranslationService createService(@NotNull FakeTranslationPreset preset) {
-        return new TranslationService(preset, TranslationModelOptions.DEFAULT, this.folder.resolve("presets"), null, IDLE_TIME);
+        return new TranslationService(preset, TranslationModelOptions.DEFAULT, this.folder.resolve("presets"), null, IDLE_TIME, this.work.getRoot());
     }
 
     private @NotNull LauncherLinkServer openServer() throws Exception {

@@ -24,19 +24,16 @@ import java.util.List;
 import java.util.function.Function;
 
 /**
- * Draws the projectiles in flight the local player sees as frames of their visuals' sprite sheets, and the impact effect where a flight ended:
- * the engine default projectile {@link WorldLayer} for a mod with sprite pictures, drawn over the units. The simulation gives every projectile
- * its visual and frame (the animation system); the layer draws the {@link VisualSprite} of the visual type at the frame's column and the row of
- * the projectile's heading turned to the screen through the projection, with the sheet's anchor placed on the screen position of the
- * projectile's ground position. A flight that is gone at a later tick (its pool slot is free or carries another flight) plays the
- * {@link ImpactSprite} of its visual type once at its last position, a presentation effect of the client. Frames are composed and uploaded like
- * the unit sprites ({@link TeamColorTextures}, without team colour) and drawn from the detail sheets like them; the layer keeps the textures
- * until it is closed. An observer without local player sees every projectile.
+ * Engine default projectile {@link WorldLayer} with sprites, drawn over the units: draws the projectiles the local player sees as frames of their
+ * visuals' {@link VisualSprite}s, by their heading turned to the screen and anchored at their ground position. When a flight is gone, the
+ * {@link ImpactSprite} of its visual type plays once at its last position. Frames are composed like the unit sprites ({@link TeamColorTextures},
+ * without team colour) and kept until the layer is closed. Without a local player every projectile is drawn.
  * <p>
  * The layer draws RGBA sheets; a projectile without sprite or with an indexed sheet is not drawn.
  */
 public final class ProjectileSpriteLayer implements WorldLayer, AutoCloseable {
     private static final int OPAQUE_WHITE = 0xFFFFFFFF;
+
     private static final int NO_FRAME = -1;
     private static final int NO_TICK = -1;
 
@@ -111,7 +108,7 @@ public final class ProjectileSpriteLayer implements WorldLayer, AutoCloseable {
     }
 
     /**
-     * @return the number of impact effects that play now
+     * @return the number of impact effects that play
      */
     public int getImpactCount() {
         int count = 0;
@@ -163,8 +160,7 @@ public final class ProjectileSpriteLayer implements WorldLayer, AutoCloseable {
     }
 
     /**
-     * Takes the projectiles of a new tick: a flight that is gone starts its impact at this tick, an impact that played is dropped, and a
-     * new flight is added.
+     * Takes the projectiles of a new tick: a gone flight starts its impact, a played impact is dropped and a new flight is added.
      */
     private void track(int tick) {
         List<ProjectileView> projectiles = this.view.getProjectiles();

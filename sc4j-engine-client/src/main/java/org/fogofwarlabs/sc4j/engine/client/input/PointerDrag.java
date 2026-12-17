@@ -3,7 +3,7 @@ package org.fogofwarlabs.sc4j.engine.client.input;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * A drag that owns the pointer from its press to its release while a {@link PointerCapture} holds it.
+ * Runs a drag that owns the pointer from its press to its release while a {@link PointerCapture} holds it.
  */
 public interface PointerDrag {
     /**

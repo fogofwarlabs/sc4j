@@ -6,6 +6,12 @@ import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.engine.simulation.TickRecorder;
+import org.fogofwarlabs.sc4j.engine.state.StateHash;
+import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -15,8 +21,7 @@ import java.util.List;
 import java.util.function.LongSupplier;
 
 /**
- * Tests the engine default computer player system without a mod: one controller per computer slot, run in slot order in its tick phase,
- * each running a small script, and no commands from computer players.
+ * Tests that {@link StandardComputerPlayerSystem} runs one controller per computer slot in slot order without submitting commands.
  */
 final class StandardComputerPlayerSystemTest {
     private static final int OPCODE_LOG = 0;
@@ -24,9 +29,18 @@ final class StandardComputerPlayerSystemTest {
     private static final int OPCODE_END = 2;
 
     /**
-     * The first value a player's script logs is its player index times this.
+     * The first value a player's script logs is its slot index times this.
      */
     private static final int VALUES_PER_PLAYER = 10;
+
+    /**
+     * The slot index of the second computer slot of {@link #createSetup()}, whose controller holds machine state in a machine game.
+     */
+    private static final int MACHINE_PLAYER_INDEX = 3;
+    /**
+     * The slot index that no slot has, for a machine game whose controllers all hold shared state only.
+     */
+    private static final int NO_MACHINE_PLAYER_INDEX = -1;
 
     /**
      * Runs the script of one computer player: waits, then the instructions up to the first that stops the script.
@@ -101,6 +115,75 @@ final class StandardComputerPlayerSystemTest {
     }
 
     /**
+     * Plays one player without decisions and writes nothing in the snapshot while its state has a snapshot form in the game.
+     */
+    private static final class SnapshotController implements ComputerController, SnapshotContributor {
+        private final @NotNull Player player;
+
+        private boolean snapshotForm;
+
+        private SnapshotController(@NotNull Player player) {
+            this.player = player;
+
+            this.snapshotForm = true;
+        }
+
+        @Override
+        public @NotNull Player getPlayer() {
+            return this.player;
+        }
+
+        @Override
+        public void update(@NotNull Game game) {
+        }
+
+        @Override
+        public boolean canSnapshot() {
+            return this.snapshotForm;
+        }
+
+        @Override
+        public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+        }
+
+        @Override
+        public void readSnapshot(@NotNull StateSnapshotReader reader) {
+        }
+    }
+
+    /**
+     * Plays one player without decisions and hashes its one value, which it may hold as machine state.
+     */
+    private static final class MachineController implements ComputerController, StateHashContributor {
+        private final @NotNull Player player;
+        private final boolean machineState;
+
+        private MachineController(@NotNull Player player, boolean machineState) {
+            this.player       = player;
+            this.machineState = machineState;
+        }
+
+        @Override
+        public @NotNull Player getPlayer() {
+            return this.player;
+        }
+
+        @Override
+        public void update(@NotNull Game game) {
+        }
+
+        @Override
+        public void contributeStateHash(@NotNull StateHash hash, @NotNull StateScope scope) {
+            hash.mix(this.player.getIndex());
+        }
+
+        @Override
+        public boolean hasMachineState() {
+            return this.machineState;
+        }
+    }
+
+    /**
      * Fails on every command the simulation runs: computer players submit none.
      */
     private static final class FailingRecorder implements TickRecorder {
@@ -152,6 +235,41 @@ final class StandardComputerPlayerSystemTest {
     }
 
     @Test
+    void can_snapshot_should_require_every_controller_to_write_its_state() {
+        List<SnapshotController> controllers = new ArrayList<>();
+        GameDefinition definition = new GameDefinition.Builder()
+                .useSystem(ComputerPlayerSystem.KEY, context -> new StandardComputerPlayerSystem((game, player) -> {
+                    SnapshotController controller = new SnapshotController(player);
+
+                    controllers.add(controller);
+
+                    return controller;
+                }))
+                .build();
+        Game game = Game.create(definition, createSetup());
+
+        Assertions.assertEquals(2, controllers.size());
+        Assertions.assertTrue(game.canSnapshot());
+
+        controllers.get(1).snapshotForm = false;
+
+        Assertions.assertFalse(game.canSnapshot());
+    }
+
+    @Test
+    void has_machine_state_should_answer_for_the_controllers_the_attach_created() {
+        Game shared = createMachineGame(NO_MACHINE_PLAYER_INDEX);
+        Game machine = createMachineGame(MACHINE_PLAYER_INDEX);
+        StandardComputerPlayerSystem sharedSystem = (StandardComputerPlayerSystem) shared.getSystem(ComputerPlayerSystem.KEY);
+        StandardComputerPlayerSystem machineSystem = (StandardComputerPlayerSystem) machine.getSystem(ComputerPlayerSystem.KEY);
+
+        Assertions.assertFalse(sharedSystem.hasMachineState());
+        Assertions.assertFalse(shared.hasMachineState());
+        Assertions.assertTrue(machineSystem.hasMachineState(), "one controller holds machine state");
+        Assertions.assertTrue(machine.hasMachineState(), "the game asks the system after the attach created its controllers");
+    }
+
+    @Test
     void get_system_should_fail_without_a_registered_computer_player_system() {
         Game game = Game.create(new GameDefinition.Builder().build(), createSetup());
 
@@ -173,11 +291,24 @@ final class StandardComputerPlayerSystemTest {
         return Game.create(definition, setup);
     }
 
+    /**
+     * Creates a game whose controllers hash their state, the controller of one slot with machine state.
+     */
+    private static @NotNull Game createMachineGame(int machinePlayer) {
+        GameDefinition definition = new GameDefinition.Builder()
+                .useSystem(ComputerPlayerSystem.KEY, context -> new StandardComputerPlayerSystem(
+                        (game, player) -> new MachineController(player, player.getIndex() == machinePlayer)
+                ))
+                .build();
+
+        return Game.create(definition, createSetup());
+    }
+
     private static @NotNull GameSetup createSetup() {
-        return new GameSetup.Builder(new MapReference("empty", new byte[0])).addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
-                                                                            .addPlayer(new PlayerSlot(1, ControllerKind.COMPUTER, 1, 1, null))
-                                                                            .addPlayer(new PlayerSlot(2, ControllerKind.NEUTRAL, 2, 2, null))
-                                                                            .addPlayer(new PlayerSlot(3, ControllerKind.COMPUTER, 3, 3, null))
-                                                                            .build();
+        return new GameSetup.Builder(new MapReference("empty", 0L, new byte[0])).addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
+                                                                                .addPlayer(new PlayerSlot(1, ControllerKind.COMPUTER, 1, 1, null))
+                                                                                .addPlayer(new PlayerSlot(2, ControllerKind.NEUTRAL, 2, 2, null))
+                                                                                .addPlayer(new PlayerSlot(3, ControllerKind.COMPUTER, 3, 3, null))
+                                                                                .build();
     }
 }

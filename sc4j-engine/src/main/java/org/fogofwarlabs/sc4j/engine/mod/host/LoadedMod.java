@@ -8,7 +8,7 @@ import java.util.List;
 
 /**
  * Holds a mod created from its source, the class loader of its classes, the identity data of the mods it requires and what releases its
- * class loaders. Closing it runs the releases in reverse order; the mod's own {@link Mod#close()} is the host's part of the shutdown sequence.
+ * class loaders. Closing it runs the releases in reverse order; the mod's own {@link Mod#close()} is the mod host's part of the shutdown sequence.
  */
 final class LoadedMod implements AutoCloseable {
     private final @NotNull Mod mod;

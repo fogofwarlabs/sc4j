@@ -16,35 +16,46 @@ import org.jetbrains.annotations.NotNull;
 import java.util.List;
 
 /**
- * Holds the order types of the demo, the standard order types its pack content declares ({@link StandardOrders}), and its command stream, the
- * standard commands ({@link StandardCommands}). The standard ruleset gives the order types their engine behaviors; the client gives orders and
- * sends commands through the getters.
+ * Holds the order types of the demo, the engine default order types its pack content declares ({@link StandardOrders}), and its command
+ * stream: the engine default commands ({@link StandardCommands}) and the tick rate command ({@link SetTickRateCommandType}, at
+ * {@value #TICK_RATE_COMMAND_ID}). The engine default ruleset gives the order types their behaviors; the client gives orders and sends
+ * commands through the getters.
  */
 public final class DemoOrders {
+    /**
+     * The id of the tick rate command in the demo's command stream.
+     */
+    public static final int TICK_RATE_COMMAND_ID = StandardCommands.FIRST_MOD_ID;
+
     private final @NotNull StandardOrders orders;
+
+    private final @NotNull SetTickRateCommandType tickRateCommand;
     private final @NotNull StandardCommands commands;
 
     /**
-     * Creates a {@link DemoOrders} instance with the order types of the demo's pack content and the standard commands.
+     * Creates a {@link DemoOrders} instance with the order types of the demo's pack content, the engine default commands and the tick rate
+     * command.
      *
      * @param schema    the content with the pack's types registered
      * @param namespace the namespace of the demo's pack
-     * @throws IllegalArgumentException if the pack content lacks a standard order type
+     * @throws IllegalArgumentException if the pack content lacks an engine default order type
      */
     public DemoOrders(@NotNull ContentSchema schema, @NotNull String namespace) {
-        this.orders   = StandardOrders.find(schema, namespace);
-        this.commands = new StandardCommands.Builder().build();
+        this.orders = StandardOrders.find(schema, namespace);
+
+        this.tickRateCommand = new SetTickRateCommandType(TICK_RATE_COMMAND_ID);
+        this.commands        = new StandardCommands.Builder().addCommand(this.tickRateCommand).build();
     }
 
     /**
-     * @return the standard order types of the pack content
+     * @return the engine default order types of the pack content
      */
     public @NotNull StandardOrders getStandardOrders() {
         return this.orders;
     }
 
     /**
-     * @return the standard commands of the demo's command stream
+     * @return the engine default commands of the demo's command stream
      */
     public @NotNull StandardCommands getStandardCommands() {
         return this.commands;
@@ -153,6 +164,13 @@ public final class DemoOrders {
      */
     public @NotNull CancelProductionCommandType getCancelCommand() {
         return this.commands.getCancelCommand();
+    }
+
+    /**
+     * @return the tick rate command type of the demo's command stream
+     */
+    public @NotNull SetTickRateCommandType getTickRateCommand() {
+        return this.tickRateCommand;
     }
 
     /**

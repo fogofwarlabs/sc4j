@@ -13,18 +13,17 @@ import java.io.IOException;
 import java.util.List;
 
 /**
- * Writes and reads a {@link GameSetup} in the engine's wire form, for the network lobby's start and the engine replay: the map reference, the
- * player slots and the player count, the seed, the options and the pool capacities. Factions cross by their content id, options by their position
- * in the codec's options, which every machine of a mod builds in the same order; option values are {@link Integer}, {@link Long},
- * {@link Boolean} or {@link String} objects. The map reference and the faction have their own wire forms ({@link #writeMap},
- * {@link #writeFaction}), for a lobby that names them before the start.
+ * Writes and reads a {@link GameSetup} in the engine's wire form: the map reference, the player slots and the player count, the seed, the
+ * options and the pool capacities. Factions are written by their content id, options by their position in the codec's options, which every
+ * machine of a mod builds in the same order; option values are {@link Integer}, {@link Long}, {@link Boolean} or {@link String} objects. The map
+ * reference and the faction also have their own wire forms ({@link #writeMap}, {@link #writeFaction}).
  * <p>
- * Wire format ({@link DataOutput}, big-endian): the map name (modified UTF-8), the map digest (its length in four bytes, then its bytes), the number
- * of slots (one byte) and per player its slot index, controller kind ({@link ControllerKind} position), team and color index (four bytes each) and
- * its faction ({@link #writeFaction}); the player count (four bytes); the seed (eight bytes); the option count (two bytes) and per option its
- * position (two bytes), its value kind (one byte: {@code 1} integer, {@code 2} long, {@code 3} boolean, {@code 4} string) and its value; then the
- * number of pool capacities the setup sets (two bytes) and per pool capacity its position in the codec's pool capacity keys (two bytes) and its
- * value (four bytes).
+ * Wire format ({@link DataOutput}, big-endian): the map name (modified UTF-8), the map size (eight bytes), the map digest (its length in four
+ * bytes, then its bytes), the number of slots (one byte) and per player its slot index (four bytes), controller kind ({@link ControllerKind}
+ * position, one byte), team and colour index (four bytes each) and its faction ({@link #writeFaction}); the player count (four bytes); the seed
+ * (eight bytes); the option count (two bytes) and per option its position (two bytes), its value kind (one byte: {@code 1} integer,
+ * {@code 2} long, {@code 3} boolean, {@code 4} string) and its value; then the number of pool capacities the setup sets (two bytes) and per
+ * pool capacity its position in the codec's pool capacity keys (two bytes) and its value (four bytes).
  */
 public final class GameSetupCodec {
     private static final int MAXIMUM_DIGEST_LENGTH = 1 << 24;
@@ -71,7 +70,8 @@ public final class GameSetupCodec {
     }
 
     /**
-     * Writes a map reference in the wire form: the map name (modified UTF-8), then the digest's length (four bytes) and bytes.
+     * Writes a map reference in the wire form: the map name (modified UTF-8), the map size (eight bytes), then the digest's length (four bytes)
+     * and bytes.
      *
      * @param map    the map reference
      * @param output the output
@@ -86,6 +86,7 @@ public final class GameSetupCodec {
         }
 
         output.writeUTF(map.getName());
+        output.writeLong(map.getSize());
         output.writeInt(digest.length);
         output.write(digest);
     }
@@ -95,10 +96,16 @@ public final class GameSetupCodec {
      *
      * @param input the input
      * @return the created {@link MapReference} instance
-     * @throws IOException if the input ends early or the digest length is invalid
+     * @throws IOException if the input ends early, the map size is negative or the digest length is invalid
      */
     public @NotNull MapReference readMap(@NotNull DataInput input) throws IOException {
         String mapName = input.readUTF();
+        long mapSize = input.readLong();
+
+        if (mapSize < 0L) {
+            throw Exceptions.newIOException("Invalid map size of the map {0}: {1}", mapName, mapSize);
+        }
+
         int digestLength = input.readInt();
 
         if (digestLength < 0 || digestLength > MAXIMUM_DIGEST_LENGTH) {
@@ -109,7 +116,7 @@ public final class GameSetupCodec {
 
         input.readFully(digest);
 
-        return new MapReference(mapName, digest);
+        return new MapReference(mapName, mapSize, digest);
     }
 
     /**
@@ -288,7 +295,7 @@ public final class GameSetupCodec {
 
     /**
      * Writes option values in the wire form: the option count (two bytes) and per option its position (two bytes), its value kind (one byte)
-     * and its value, for a lobby that negotiates the options before the start.
+     * and its value.
      *
      * @param options the option values
      * @param output  the output

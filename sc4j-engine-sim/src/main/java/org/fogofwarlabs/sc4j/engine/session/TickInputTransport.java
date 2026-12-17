@@ -9,16 +9,14 @@ import java.util.List;
 
 /**
  * Carries the tick-stamped inputs of a session between its participants: a {@link LockstepTransport} whose turn sequence number is the game
- * tick the turn runs on. Every participant sends one input per tick, in tick order without gap, so the {@code n}-th turn of a participant
- * is its input of tick {@code n}. The receive ({@link #receiveTurns()}) is the barrier of the confirmed ticks: it takes the next tick once the
- * input of every participant arrived, with the departures and the waiting state of {@link LockstepTransport}.
+ * tick. Every participant sends one input per tick without gap, so the {@code n}-th turn of a participant is its input of tick {@code n}.
+ * {@link #receiveTurns()} takes the next tick once the input of every participant has arrived.
  * <p>
- * A tick-stamped session also reads the inputs that arrived before their tick is confirmed ({@link #getHeldTurns}, {@link #peekTurn}) to
- * correct its predictions early. A transport that measures the other participants' timing offers it as {@link PeerTiming}
- * ({@link #getPeerTiming()}); without it a session never holds a tick to let the others catch up.
+ * {@link #getHeldTurns} and {@link #peekTurn} read inputs that arrived before their tick is confirmed. {@link #getPeerTiming()} reports the
+ * other participants' timing, if the transport measures it.
  * <p>
- * Determinism contract: the confirmed ticks are the same on every machine, with the same inputs in the same order (the transport's execution
- * order); the peeked inputs only steer when a machine runs a tick, never what a confirmed tick holds.
+ * Determinism contract: the confirmed ticks are the same on every machine, with the same inputs in the transport's execution order; peeked
+ * inputs only steer when a machine runs a tick, never what a confirmed tick holds.
  */
 public interface TickInputTransport extends LockstepTransport {
     /**
@@ -27,20 +25,20 @@ public interface TickInputTransport extends LockstepTransport {
     @NotNull List<@NotNull LockstepPeer> getPeers();
 
     /**
-     * Returns how many inputs of a participant the transport holds without gap from its first one: the participant's inputs of the ticks
-     * below the returned count arrived. A participant that departed holds no input past its last one.
+     * Returns how many inputs of a participant have arrived without gap from its first one. A departed participant holds no input past its
+     * last one.
      *
      * @param peer the participant
-     * @return the count of the participant's inputs held without gap, the local participant's sent inputs for itself
+     * @return the count of the participant's inputs held without gap; for the local participant its sent inputs
      */
     int getHeldTurns(@NotNull LockstepPeer peer);
 
     /**
-     * Returns a held input of a participant without taking it: the receive still takes it at its tick.
+     * Returns a held input of a participant without taking it.
      *
      * @param peer the participant
      * @param tick the tick of the input
-     * @return the input bytes, without copying, or {@code null} if the transport does not hold it (not arrived yet, or forgotten after its tick was confirmed)
+     * @return the input bytes, not copied, or {@code null} if the transport does not hold it
      */
     byte @Nullable [] peekTurn(@NotNull LockstepPeer peer, int tick);
 

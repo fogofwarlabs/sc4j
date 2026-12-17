@@ -13,9 +13,9 @@ import java.util.random.RandomGenerator;
  * Writes signed Beacon.Link datagrams of one sender ({@link Envelope} describes the layout): the timestamp comes from the protocol clock,
  * the nonce from the random generator, and the sender's key pair signs every byte before the signature.
  * <p>
- * A request that a peer answers before the sender has proved its address (a ping, a registration, a hello, a dial-back) is padded with zero
- * bytes to {@value #UNVALIDATED_REQUEST_LENGTH} bytes, so that the answer is never longer than the request; a request with a longer answer
- * (a {@link FindPeersMessage}, a {@link GetTopicMessage}) is padded to the length of its longest answer.
+ * {@link #encodePaddedRequest} pads a request that a peer answers before the sender has proved its address (a ping, a registration, a hello,
+ * a dial-back) with zero bytes to {@value #UNVALIDATED_REQUEST_LENGTH} bytes, at least the length of its answer. It pads a request with a
+ * longer answer (a {@link FindPeersMessage}, a {@link GetTopicMessage}) to the length of its longest answer.
  */
 public final class MessageEncoder {
     /**

@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.content.definition;
 
+import org.fogofwarlabs.sc4j.engine.action.PlayerActions;
 import org.fogofwarlabs.sc4j.engine.content.property.*;
 import org.fogofwarlabs.sc4j.engine.content.type.*;
 import org.fogofwarlabs.sc4j.engine.rules.combat.WeaponMount;
@@ -9,7 +10,7 @@ import java.util.List;
 
 /**
  * Declares the engine properties of the unit types ({@link UnitType#KIND}), which every content registers in the order of
- * {@link #getProperties()}. A data file names each property by its name; a mod adds its own properties to the kind through the content registry.
+ * {@link #getProperties()}.
  */
 public final class UnitProperties {
     /**
@@ -26,7 +27,7 @@ public final class UnitProperties {
     public static final @NotNull ReferenceProperty<MovementLayer> MOVEMENT_LAYER = new ReferenceProperty<>("movementLayer", MovementLayer.KIND,
                                                                                                            MovementLayer.GROUND);
     /**
-     * The maximum hit points, in the hit point unit of the mod.
+     * The maximum hit points.
      */
     public static final @NotNull IntProperty HIT_POINTS = new IntProperty("hitPoints");
     /**
@@ -34,7 +35,7 @@ public final class UnitProperties {
      */
     public static final @NotNull IntProperty ARMOR = new IntProperty("armor");
     /**
-     * The sight range, in the distance unit of the mod.
+     * The sight range, in world units.
      */
     public static final @NotNull IntProperty SIGHT_RANGE = new IntProperty("sightRange");
     /**
@@ -92,13 +93,12 @@ public final class UnitProperties {
      */
     public static final @NotNull ReferenceProperty<VisualType> VISUAL = new ReferenceProperty<>("visual", VisualType.KIND);
     /**
-     * The ticks a unit of the type that died stays dying, playing its death, before its slot is freed; {@code 0} by default, freed at once.
+     * The ticks a unit of the type that died stays dying, playing its death, before its pool slot is freed; {@code 0} by default, freed at once.
      */
     public static final @NotNull IntProperty DYING_TIME = new IntProperty("dyingTime");
     /**
-     * The unit types a unit of the type trains in its production queue, a constant list; none by default. The command card offers them
-     * ({@link org.fogofwarlabs.sc4j.engine.action.PlayerActions#getTrainingOffers}); the production system and the requirements decide whether a
-     * command is accepted.
+     * The unit types a unit of the type trains in its production queue, a constant list; none by default
+     * ({@link PlayerActions#getTrainingOffers}).
      */
     public static final @NotNull ReferenceListProperty<UnitType> TRAINS = new ReferenceListProperty<>("trains", UnitType.KIND);
     /**

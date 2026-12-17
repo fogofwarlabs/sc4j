@@ -11,14 +11,13 @@ import java.nio.ByteBuffer;
 import java.util.zip.CRC32;
 
 /**
- * Writes and checks the frame the engine file formats (the engine replay and save formats) share around their contents: the magic of the format (four
- * bytes), the format version (two bytes), the identity of the writing session ({@link SessionIdentity#write}), the format's body, and the CRC-32 of
- * everything before it (four bytes), big-endian ({@link DataOutputStream}). Reading checks the frame in this order: length and magic, format version,
- * checksum ("truncated or damaged"), then the identity, which another session identity fails with a {@link SessionIdentityException}.
+ * Writes and checks the frame of the engine file formats, big-endian: the magic (four bytes), the format version (two bytes), the writer's
+ * session identity ({@link SessionIdentity#write}), the body and the CRC-32 of everything before it (four bytes). Reading checks length and
+ * magic, format version, checksum and then the identity.
  */
 public final class IdentityFileFrame {
     /**
-     * The bytes of the magic, the format version and the checksum: the shortest file that can be framed.
+     * The length of the magic, the format version and the checksum: the shortest framed file.
      */
     private static final int MINIMUM_LENGTH = Integer.BYTES + Short.BYTES + Integer.BYTES;
     /**
@@ -61,7 +60,7 @@ public final class IdentityFileFrame {
      * @param magic         the first four bytes of the format's files
      * @param formatVersion the format version this engine writes and reads
      * @param formatName    the name of the format in the messages, such as {@code engine replay}
-     * @param fileKind      the kind of the file for people, which the identity refusal names, such as {@code replay}
+     * @param fileKind      the kind of the file in identity mismatch messages, such as {@code replay}
      */
     public IdentityFileFrame(int magic, int formatVersion, @NotNull String formatName, @NotNull String fileKind) {
         this.magic         = magic;
@@ -72,8 +71,7 @@ public final class IdentityFileFrame {
     }
 
     /**
-     * Tests whether file contents start like a file of the format: long enough for the frame and with its magic; the contents may still be
-     * damaged.
+     * Tests whether file contents are long enough for the frame and start with the magic; the contents may still be damaged.
      *
      * @param contents the file contents
      * @return {@code true} if the contents start like a file of the format, {@code false} otherwise
@@ -108,8 +106,7 @@ public final class IdentityFileFrame {
     }
 
     /**
-     * Checks the frame of a file (length, magic, format version, checksum) and the writer's identity against the loading one, and opens the
-     * body after the identity, up to the checksum.
+     * Checks the frame of a file and the writer's identity against the local one, and opens the body between the identity and the checksum.
      *
      * @param contents the file contents
      * @param local    the identity of the loading session

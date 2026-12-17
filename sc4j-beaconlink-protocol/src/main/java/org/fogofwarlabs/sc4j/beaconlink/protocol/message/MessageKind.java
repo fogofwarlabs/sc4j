@@ -50,7 +50,7 @@ public enum MessageKind {
     FIND_PEERS(10, true, false),
     /**
      * A peer answers a request with a status and a value (reply to the room, signal, announce, graft, record, subscription and whisper
-     * requests).
+     * requests, and to a refused room listing).
      */
     RESULT(12, false, true),
     /**
@@ -99,20 +99,20 @@ public enum MessageKind {
      */
     IHAVE(23, true, false),
     /**
-     * A member asks for records of a topic by their IDs (answered with {@link #GOSSIP} requests); a subscribed client asks its home peer the
+     * A member asks for records of a topic by their IDs (answered with {@link #GOSSIP} requests); a subscribed client asks its home node the
      * same way.
      */
     IWANT(24, true, false),
     /**
-     * A registered client publishes its own presence or chat line at its home peer (answered with {@link #RESULT}).
+     * A registered client publishes its own presence, chat line or sign-out at its home node (answered with {@link #RESULT}).
      */
     PUBLISH_RECORD(25, true, false),
     /**
-     * A registered client subscribes to a topic at its home peer, optionally with the topic's backlog (answered with {@link #RESULT}).
+     * A registered client subscribes to a topic at its home node, optionally with the topic's backlog (answered with {@link #RESULT}).
      */
     RECENT(26, true, false),
     /**
-     * A player sends a sealed whisper to another player's home peer, which relays it unchanged (answered with {@link #RESULT}).
+     * A player sends a sealed whisper to another player's home node, which relays it unchanged (answered with {@link #RESULT}).
      */
     SEALED(27, true, false);
 

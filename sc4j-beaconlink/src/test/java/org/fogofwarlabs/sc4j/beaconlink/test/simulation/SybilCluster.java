@@ -17,10 +17,10 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Runs an eclipse attacker on a {@link SimulatedNetwork}: many peer IDs with valid proofs at addresses of one IPv4 /16 network (one per /24,
- * so that only the /16 limit can stop them). Every Sybil says it is reachable, answers hellos, and answers every lookup request with the
- * Sybils closest to the target and one entry with a forged proof, never with an honest peer. {@link #attack} makes every Sybil greet a
- * victim and ask it for its own ID, so that the victim greets them back and takes them into its table if it can.
+ * Runs an eclipse attacker on a {@link SimulatedNetwork}: many peer IDs with valid proofs at addresses of one IPv4 /16 network (one per /24:
+ * only the /16 limit can stop them). Every Sybil says it is reachable, answers hellos, and answers every lookup request with the Sybils
+ * closest to the target and one entry with a forged proof, never with an honest peer. {@link #attack} makes every Sybil greet a victim and
+ * ask it for its own ID; the victim greets them back and takes them into its table if it can.
  */
 public final class SybilCluster {
     private static final @NotNull String SOFTWARE = "sybil";
@@ -137,6 +137,7 @@ public final class SybilCluster {
 
                 return created[0];
             });
+
             this.sybils.add(created[0]);
             this.keys.add(keyPair.getPublicKey());
         }

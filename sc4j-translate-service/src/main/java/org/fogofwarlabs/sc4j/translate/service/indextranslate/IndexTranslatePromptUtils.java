@@ -80,6 +80,43 @@ final class IndexTranslatePromptUtils {
     }
 
     /**
+     * Cleans a generated text: a thinking part that the model writes despite the prompt, up to its end, and the white space around the
+     * translation are removed.
+     *
+     * @param output the generated text
+     * @return the translation
+     */
+    static @NotNull String cleanOutput(@NotNull String output) {
+        int thinkEnd = output.indexOf(THINK_END);
+        String answer = (thinkEnd < 0 ? output : output.substring(thinkEnd + THINK_END.length())).strip();
+
+        return answer.startsWith(THINK_START) ? answer.substring(THINK_START.length()).strip() : answer;
+    }
+
+    private static @NotNull List<@NotNull String> createConstraints(@NotNull TranslationContext context, @NotNull String text, @NotNull Locale target) {
+        List<String> constraints = new ArrayList<>();
+        List<GlossaryEntry> entries = findGlossaryEntries(context, text, target);
+
+        if (!entries.isEmpty()) {
+            List<String> terms = new ArrayList<>(entries.size());
+
+            for (GlossaryEntry entry : entries) {
+                terms.add(entry.getSourceTerm() + TERM_ARROW + entry.getTargetTerm());
+            }
+
+            constraints.add(TERMINOLOGY_CONSTRAINT + String.join(TERM_SEPARATOR, terms));
+        }
+
+        for (String line : context.getDescription().split(String.valueOf(LINE))) {
+            if (!line.isBlank()) {
+                constraints.add(NOTE_CONSTRAINT + line.strip());
+            }
+        }
+
+        return constraints;
+    }
+
+    /**
      * Finds the glossary entries of a context for a text: the entries of the target language whose source term occurs in the text, ignoring
      * case.
      *
@@ -104,44 +141,6 @@ final class IndexTranslatePromptUtils {
         return entries;
     }
 
-    /**
-     * Cleans a generated text: a thinking part that the model writes despite the prompt, up to its end, and the white space around the
-     * translation are removed.
-     *
-     * @param output the generated text
-     * @return the translation
-     */
-    static @NotNull String cleanOutput(@NotNull String output) {
-        int thinkEnd = output.indexOf(THINK_END);
-        String answer = (thinkEnd < 0 ? output : output.substring(thinkEnd + THINK_END.length())).strip();
-
-        return answer.startsWith(THINK_START) ? answer.substring(THINK_START.length()).strip() : answer;
-    }
-
-    private static @NotNull List<@NotNull String> createConstraints(@NotNull TranslationContext context,
-                                                                    @NotNull String text, @NotNull Locale target) {
-        List<String> constraints = new ArrayList<>();
-        List<GlossaryEntry> entries = findGlossaryEntries(context, text, target);
-
-        if (!entries.isEmpty()) {
-            List<String> terms = new ArrayList<>(entries.size());
-
-            for (GlossaryEntry entry : entries) {
-                terms.add(entry.getSourceTerm() + TERM_ARROW + entry.getTargetTerm());
-            }
-
-            constraints.add(TERMINOLOGY_CONSTRAINT + String.join(TERM_SEPARATOR, terms));
-        }
-
-        for (String line : context.getDescription().split(String.valueOf(LINE))) {
-            if (!line.isBlank()) {
-                constraints.add(NOTE_CONSTRAINT + line.strip());
-            }
-        }
-
-        return constraints;
-    }
-
     private static @NotNull String requireName(@NotNull Locale language) {
         String name = IndexTranslateLanguages.findName(language);
 
@@ -151,6 +150,7 @@ final class IndexTranslatePromptUtils {
 
         return name;
     }
+
 
     private IndexTranslatePromptUtils() {
     }

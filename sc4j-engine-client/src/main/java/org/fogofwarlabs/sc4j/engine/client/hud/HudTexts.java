@@ -14,9 +14,8 @@ import java.util.Locale;
 import java.util.MissingResourceException;
 
 /**
- * Holds the engine HUD texts ({@link HudText}) of one locale, read from the HUD catalog once when it is created, so reading a text allocates
- * nothing. The locale is the run's ({@code ModContext.getLocale()}); a game screen creates the texts of its locale and hands them to its HUD
- * widgets. A language the catalog does not have reads the English texts.
+ * Holds the engine HUD texts ({@link HudText}) of one locale, read from the HUD catalog at creation. A language the catalog does not have reads
+ * the English texts.
  */
 public final class HudTexts {
     private static final @NotNull TextCatalog CATALOG = new TextCatalog("org.fogofwarlabs.sc4j.engine.client.hud.hud",
@@ -72,10 +71,11 @@ public final class HudTexts {
     }
 
     /**
-     * Describes a refused verdict of the game's rules in a short line without a final period, for example {@code Not enough Gold} or
-     * {@code Needs Barracks}: a missing completed unit names its type, a missing resource or capacity its kind; a site the game names the refusal
-     * of ({@link ContentNames#findSiteRefusalText}) its text; a full queue, a busy unit and a site that does not take the building have their own
-     * texts; every other refusal is not available yet.
+     * Describes a refused verdict of the game's rules in a short line without a final period, for example {@code Not enough Gold}.
+     * <p>
+     * A missing completed unit names its type, a missing resource or capacity its kind and a site refusal the game names
+     * ({@link ContentNames#findSiteRefusalText}) its text. A full queue, a busy unit and an invalid site have their own texts; every other refusal
+     * reads as not available.
      *
      * @param verdict the refused verdict
      * @param names   the shown names of the content and of the game's site refusals

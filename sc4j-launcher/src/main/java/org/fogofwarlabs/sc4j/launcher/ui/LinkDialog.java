@@ -10,8 +10,8 @@ import org.jetbrains.annotations.NotNull;
 import java.util.function.Consumer;
 
 /**
- * Shows the dialog that asks before a link from other players opens: the whole address, wrapped at any character, with Open and Cancel. Only
- * Open opens the address in the system browser; only {@code http} and {@code https} addresses ({@link TextLink#isWebAddress}) are taken.
+ * Shows the dialog that asks before a link from other players opens: the whole address, wrapped at any character, with Open and Cancel. Open
+ * opens the address in the system browser. Only {@code http} and {@code https} addresses ({@link TextLink#isWebAddress}) are taken.
  */
 public final class LinkDialog {
     private static final @NotNull String ADDRESS_STYLE_CLASS = "link-address";
@@ -22,7 +22,7 @@ public final class LinkDialog {
     /**
      * Creates a {@link LinkDialog} instance.
      *
-     * @param shell       shows the dialog
+     * @param shell       the shell that shows the dialog
      * @param texts       the launcher texts of the display language
      * @param address     the address to open
      * @param openWebsite opens a web address in the system browser

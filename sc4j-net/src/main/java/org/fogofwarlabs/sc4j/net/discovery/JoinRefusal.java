@@ -10,34 +10,34 @@ import java.util.Locale;
 import java.util.MissingResourceException;
 
 /**
- * Names why the host of a room refused a joiner (the join check of the engine's lobby, or the room check of a Beacon.Link host): another lobby
+ * Names why the host of a room refused a guest (the join check of the engine's lobby, or the room check of a Beacon.Link host): another lobby
  * protocol, a session identity that differs (by its first differing part, {@link SessionIdentityMismatch}), a full room, a started game or a
  * wrong password of a private room. The code is the reason's byte on the wire; the client shows the reason's text ({@link #get}) or its
  * translation key ({@link #getTranslationKey()}).
  */
 public enum JoinRefusal implements TranslatedText {
     /**
-     * The joiner speaks another lobby protocol version or sent an unreadable greeting.
+     * The guest speaks another lobby protocol version or sent an unreadable greeting.
      */
     PROTOCOL_VERSION(1),
     /**
-     * The joiner runs another engine API version.
+     * The guest runs another engine API version.
      */
     ENGINE_VERSION(2),
     /**
-     * The joiner runs another mod.
+     * The guest runs another mod.
      */
     MOD_ID(3),
     /**
-     * The joiner runs another version of the mod.
+     * The guest runs another version of the mod.
      */
     MOD_VERSION(4),
     /**
-     * The joiner's mod jar has other contents.
+     * The guest's mod jar has other contents.
      */
     MOD_CONTENT(5),
     /**
-     * The joiner's mod added other identity data, for example another version of external game data.
+     * The guest's mod added other identity data, for example another version of external game data.
      */
     IDENTITY_DATA(6),
     /**
@@ -49,7 +49,7 @@ public enum JoinRefusal implements TranslatedText {
      */
     GAME_STARTED(8),
     /**
-     * The joiner did not prove the private room's password.
+     * The guest did not prove the private room's password.
      */
     WRONG_PASSWORD(9);
 

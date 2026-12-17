@@ -4,8 +4,7 @@ import org.fogofwarlabs.sc4j.engine.resource.audio.SoundClip;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Plays sound that arrives while it plays, such as the audio track of a video: queued clips play one after the other on one
- * {@link StreamVoice} of a bus.
+ * Plays queued clips one after the other on one {@link StreamVoice} of a bus, such as the audio track of a video.
  * <p>
  * Created by {@link AudioMixer#createStream}.
  */
@@ -45,10 +44,10 @@ public final class AudioStream implements AudioBus.Member {
 
 
     /**
-     * Queues a clip at a gain and starts the stream if it does not play; a closed stream ignores the clip.
+     * Queues a clip and starts the stream if it is not playing. A closed stream ignores the call.
      *
-     * @param clip the samples, of the same format as the clips queued before
-     * @param gain the stream's own gain from now on
+     * @param clip the samples, in the format of the clips queued before
+     * @param gain the stream's own gain, applied from this call on
      * @throws IllegalStateException if a device operation fails
      */
     public void queue(@NotNull SoundClip clip, float gain) {
@@ -91,7 +90,7 @@ public final class AudioStream implements AudioBus.Member {
         try {
             this.voice.stop();
         } catch (RuntimeException exception) {
-            // The voice is released below; a failing device frees its buffers when it closes.
+            // Release the voice anyway; the device frees its buffers when it closes.
         }
 
         this.voice.release();

@@ -12,8 +12,7 @@ import java.util.List;
 /**
  * Lists the system factories of a game definition in registration order.
  * <p>
- * Registering a key that is already listed replaces its factory and keeps its position, so replacing an engine default
- * system does not change the creation and attach order.
+ * Registering a listed key again replaces its factory and keeps its position in the creation and attach order.
  */
 public final class SystemRegistry {
     private final @NotNull List<@NotNull SystemKey<?>> keys;

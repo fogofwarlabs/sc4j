@@ -33,11 +33,11 @@ import org.jetbrains.annotations.Nullable;
  */
 public final class DemoGames implements GameSource {
     /**
-     * The slot of the first player, at the first start location.
+     * The slot index of the first player, at the first start location.
      */
     public static final int FIRST_SLOT = 0;
     /**
-     * The slot of the second player, at the second start location.
+     * The slot index of the second player, at the second start location.
      */
     public static final int SECOND_SLOT = 1;
 
@@ -88,8 +88,8 @@ public final class DemoGames implements GameSource {
     }
 
     /**
-     * Creates the setup of a game of two computer players on a two-player map: Dawnhold in the first slot, Cindermaw in the second, and the
-     * map's neutral slot.
+     * Creates the setup of a game of two computer players on a two-player map: Dawnhold in the first player slot, Cindermaw in the second,
+     * and the map's neutral slot.
      *
      * @param map  the map reference, one of {@link DemoMaps#getReferences()}
      * @param seed the seed of the game's random generator
@@ -105,11 +105,11 @@ public final class DemoGames implements GameSource {
     }
 
     /**
-     * Creates the setup of a game of the person at this machine against a computer player on a two-player map: the person in the first slot,
-     * the computer in the second, and the map's neutral slot.
+     * Creates the setup of a game of the local player against a computer player on a two-player map: the local player in the first player
+     * slot, the computer player in the second, and the map's neutral slot.
      *
      * @param map             the map reference, one of {@link DemoMaps#getReferences()}
-     * @param faction         the person's faction
+     * @param faction         the local player's faction
      * @param opponentFaction the computer player's faction
      * @param seed            the seed of the game's random generator
      * @return the created {@link GameSetup} instance
@@ -124,16 +124,16 @@ public final class DemoGames implements GameSource {
     }
 
     /**
-     * Creates the setup of a network game on a two-player map from its room: the slot a member plays is a player of the given controller
-     * kind with the faction it chose (Dawnhold in the first slot and Cindermaw in the second if it chose none), a slot no member plays is a
-     * computer player of its slot's faction, and the map's neutral slot. The members' slots are {@link ControllerKind#HUMAN} for people, or
-     * {@link ControllerKind#COMPUTER} for computer players every machine runs.
+     * Creates the setup of a network game on a two-player map from its room: the room slot a member plays is a player of the given
+     * controller kind with the faction it chose (Dawnhold in the first player slot and Cindermaw in the second if it chose none), a room slot
+     * no member plays is a computer player of its slot's faction, and the map's neutral slot. The members' player slots are
+     * {@link ControllerKind#HUMAN} for human players, or {@link ControllerKind#COMPUTER} for computer players every machine runs.
      *
-     * @param room       the room, on one of {@link DemoMaps#getReferences()}, with the first and the second slot
-     * @param memberKind the controller kind of the members' slots
+     * @param room       the room, on one of {@link DemoMaps#getReferences()}, with the first and the second room slot
+     * @param memberKind the controller kind of the members' player slots
      * @param seed       the seed of the game's random generator
      * @return the created {@link GameSetup} instance
-     * @throws IllegalArgumentException if the demo has no such map, or the room lacks the first or the second slot
+     * @throws IllegalArgumentException if the demo has no such map, or the room lacks the first or the second room slot
      */
     public @NotNull GameSetup createNetworkSetup(@NotNull RoomState room, @NotNull ControllerKind memberKind, long seed) {
         MapReference map = room.getMap();
@@ -157,7 +157,7 @@ public final class DemoGames implements GameSource {
     }
 
     /**
-     * Adds a neutral player for every neutral slot of a map, with the slot as its team and colour.
+     * Adds a neutral player for every neutral slot of a map, with the slot index as its team and colour.
      */
     private @NotNull GameSetup.Builder addNeutralSlots(@NotNull GameSetup.Builder builder, @NotNull MapReference map) {
         for (int slotIndex : this.maps.require(map).getNeutralSlots()) {
@@ -168,8 +168,8 @@ public final class DemoGames implements GameSource {
     }
 
     /**
-     * Creates the order of a player to send its first worker, in unit slot order, to the first start location of the map that is not the
-     * player's: a person scouting. The move order replaces the worker's orders, so a game that runs it differs from one that does not.
+     * Creates the order of a player to send its first worker, in pool order, to the first start location of the map that is not the
+     * player's. The move order replaces the worker's orders.
      *
      * @param game   the game, whose map is one of the demo's maps
      * @param player the player

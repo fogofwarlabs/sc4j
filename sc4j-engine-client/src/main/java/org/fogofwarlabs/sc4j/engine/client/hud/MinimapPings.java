@@ -8,10 +8,9 @@ import org.jetbrains.annotations.Nullable;
 import java.util.Arrays;
 
 /**
- * Keeps the pings of a minimap in a fixed table of slots: the engine's minimap pings. A ping marks a world position for a number of animation
- * frames. Adding takes the first free slot and drops the ping when every slot is in use; each {@link #advance} moves the active pings one
- * frame on and frees those already on their last frame. Positions are world positions; a ping is of a {@link MinimapPingKind} or in a player's
- * colour, and a free slot holds neither.
+ * Keeps the pings of a minimap in a fixed table of slots. A ping marks a world position for a number of frames and is of a
+ * {@link MinimapPingKind} or in a player's colour. Adding takes the first free slot and drops the ping when every slot is in use;
+ * {@link #advance} moves the active pings one frame on and frees those on their last frame.
  */
 public final class MinimapPings {
     private final int frameCount;
@@ -163,7 +162,7 @@ public final class MinimapPings {
     /**
      * Moves every active ping one frame on; a ping on its last frame is freed.
      *
-     * @return {@code true} if any ping was active, so that the minimap needs a redraw, {@code false} otherwise
+     * @return {@code true} if any ping was active, {@code false} otherwise
      */
     public boolean advance() {
         boolean any = false;

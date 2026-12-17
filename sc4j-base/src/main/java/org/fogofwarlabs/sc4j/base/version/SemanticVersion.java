@@ -178,7 +178,7 @@ public final class SemanticVersion implements Comparable<SemanticVersion> {
     }
 
     /**
-     * @return {@code true} if the pre-release label ends with {@code SNAPSHOT}, a development build, {@code false} otherwise
+     * @return {@code true} if the pre-release label ends with {@code SNAPSHOT} in any letter case, a development build, {@code false} otherwise
      */
     public boolean isSnapshot() {
         return this.preRelease.toUpperCase(Locale.ROOT).endsWith(SNAPSHOT_LABEL);

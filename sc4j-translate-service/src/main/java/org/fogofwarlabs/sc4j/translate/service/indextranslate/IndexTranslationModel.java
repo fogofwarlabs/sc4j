@@ -46,6 +46,7 @@ public final class IndexTranslationModel implements TranslationModel {
         return MAXIMUM_INPUT_TOKENS;
     }
 
+
     /**
      * Counts the tokens of a text as {@link #translate} feeds it to the model, the prompt around it not included.
      *
@@ -111,6 +112,7 @@ public final class IndexTranslationModel implements TranslationModel {
 
         return translations;
     }
+
 
     /**
      * Releases the native resources.

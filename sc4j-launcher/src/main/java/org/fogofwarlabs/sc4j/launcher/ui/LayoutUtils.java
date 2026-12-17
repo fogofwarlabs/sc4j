@@ -17,7 +17,7 @@ public final class LayoutUtils {
     private static final double FULL_PERCENT = 100;
 
     /**
-     * Creates a row with the stylesheet's spacing, its children centred vertically.
+     * Creates a row with the stylesheet's spacing, its children centered vertically.
      *
      * @param spacing  the spacing between the children
      * @param children the children

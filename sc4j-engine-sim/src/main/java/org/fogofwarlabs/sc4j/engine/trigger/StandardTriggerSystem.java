@@ -11,9 +11,12 @@ import org.fogofwarlabs.sc4j.engine.map.WorldRegion;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotBuffer;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
+import org.fogofwarlabs.sc4j.engine.trigger.action.WaitAction;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -22,39 +25,28 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Runs the {@link Trigger}s of a game, the objects of their conditions and actions: the engine default {@link TriggerSystem}. A mod registers it
- * under {@link TriggerSystem#KEY} with its triggers (for example the map's, or {@link StandardTriggerUtils#createAnnihilation}) and lists it as a
- * tick phase.
+ * Runs the {@link Trigger}s of a game: the engine default {@link TriggerSystem}. A mod registers it under {@link TriggerSystem#KEY} and lists it
+ * as a tick phase.
  * {@snippet :
  * builder.useSystem(TriggerSystem.KEY, context -> new StandardTriggerSystem.Builder().addTriggers(StandardTriggerUtils.createAnnihilation()).build())
  *        .addTickPhase(TriggerSystem.KEY);
  *}
  * <p>
- * When the system is attached, every trigger gets one {@link RunningTrigger} per player it runs for: in ascending player slot order, the triggers of
- * a slot in definition order; a trigger for all players runs for every setup slot that is not {@link ControllerKind#NEUTRAL}. The running triggers
- * are {@link StandardRunningTrigger}s, or the game's own over the execution state in its memory ({@link Builder#setRunningTriggerFactory}). The
- * phase runs in the running ticks whose game time is a multiple of the interval ({@link #getSchedule()}): it counts the timers
- * ({@link TriggerTimers}: the standard timers of the builder's count, or the game's own ones, {@link Builder#setTimers}) down by the interval,
- * counts every wait of the running triggers ({@link RunningTrigger#getWait()}) down once by the time of the interval in the wait unit
- * ({@link TriggerContext#getWaitCountdown()}: ticks, or the game's own unit, {@link Builder#setWaitUnit}), a wait that several running triggers
- * share once for all of them, then runs every running trigger in that order whose player still plays in the outcome of the game
- * ({@link GameOutcome}, {@link PlayerOutcome#PLAYING}) and that is not done. A trigger whose actions do not run
- * ({@link RunningTrigger#isRunningActions()}) tests its conditions in list order up to the first that does not hold; once they all hold, its
- * actions run. A trigger whose actions run runs them from the action it resumes at, in list order, up to the first that does not finish, where
- * the next run resumes without testing the conditions, also at the first action. A trigger whose actions all finished starts over with its
- * conditions if it repeats, and is done otherwise. The conditions and actions are read from the trigger's records on every run
- * ({@link TriggerRecords}), so records the game changes while it runs take effect at once; the execution state is read from the running trigger
- * on every run, so a change the game writes into its own running triggers takes effect at once too.
+ * The attach creates one {@link RunningTrigger} per trigger and player it runs for: in ascending player slot order, the triggers of a slot in
+ * definition order. A trigger for all players runs for every setup slot that is not {@link ControllerKind#NEUTRAL}.
  * <p>
- * The context of the conditions and actions has all optional services: the timers ({@link TriggerContext#findTimers}), the messages
- * ({@link TriggerContext#findMessages}), whose {@link #MESSAGE} hooks receive the messages of the triggers in registration order, and the regions
- * ({@link TriggerContext#findRegions}: the standard regions over the builder's movable regions, none by default, or the game's own ones,
- * {@link Builder#setRegions}).
+ * The phase runs at the interval ({@link #getSchedule()}). It counts the {@link TriggerTimers} down by the interval and every distinct wait
+ * once by {@link TriggerContext#getWaitCountdown()}, then runs each running trigger that is not done and whose player is
+ * {@link PlayerOutcome#PLAYING} in the {@link GameOutcome}. A trigger whose actions do not run tests its conditions in list order and starts
+ * its actions once all hold. The actions run in list order from the resume index up to the first that does not finish. A trigger whose
+ * actions all finished starts over if it repeats and is done otherwise. Records and execution state are read on every run.
+ * <p>
+ * The context provides the timers, the regions and the messages, which go to the {@link #MESSAGE} hooks in registration order.
  * <p>
  * Determinism contract: the phase walks the running triggers in the order above, draws no random value itself and allocates nothing. The
- * timers, the regions and the running triggers in run order are mixed into the state hash when they are a {@link StateHashContributor}, and
- * snapshotted when they are a {@link SnapshotContributor} (the standard ones are all both, the running triggers with their own waits); the
- * game's own timers, regions, running triggers and waits are covered by the game's state.
+ * timers, the regions and the running triggers in run order are mixed into the state hash when they are a {@link StateHashContributor} and
+ * snapshotted when they are a {@link SnapshotContributor}; otherwise the game's simulation state covers them. One that cannot snapshot or
+ * that hashes state without a snapshot makes the system unable to snapshot.
  */
 public final class StandardTriggerSystem implements TriggerSystem, StateHashContributor, SnapshotContributor, TickPhase {
     /**
@@ -68,7 +60,7 @@ public final class StandardTriggerSystem implements TriggerSystem, StateHashCont
                                                                                       HookComposition.EVERY_IN_ORDER);
 
     /**
-     * Builds {@link StandardTriggerSystem} instances: the triggers, the interval, the timers, the regions, the wait unit and the running triggers.
+     * Builds {@link StandardTriggerSystem} instances.
      */
     public static final class Builder {
         private final @NotNull List<@NotNull Trigger> triggers;
@@ -83,8 +75,9 @@ public final class StandardTriggerSystem implements TriggerSystem, StateHashCont
         private @NotNull RunningTriggerFactory runningTriggerFactory;
 
         /**
-         * Creates a {@link Builder} instance without triggers that runs every tick with {@value #DEFAULT_TIMER_COUNT} standard timers, standard
-         * regions that move none, waits in ticks ({@link TriggerWaitUnit#TICKS}) and {@link StandardRunningTrigger}s.
+         * Creates a {@link Builder} instance without triggers that runs every tick with {@value #DEFAULT_TIMER_COUNT} timers
+         * ({@link StandardTriggerTimers}), regions that move none ({@link StandardTriggerRegions}), waits in ticks ({@link TriggerWaitUnit#TICKS})
+         * and {@link StandardRunningTrigger}s.
          */
         public Builder() {
             this.triggers = new ArrayList<>();
@@ -141,7 +134,7 @@ public final class StandardTriggerSystem implements TriggerSystem, StateHashCont
         }
 
         /**
-         * Sets the number of standard timers the conditions and actions read and set ({@link StandardTriggerTimers}).
+         * Sets the number of engine default timers the conditions and actions read and set ({@link StandardTriggerTimers}).
          *
          * @param timerCount the number of timers, at least {@code 0}
          * @return this instance for chaining
@@ -158,9 +151,8 @@ public final class StandardTriggerSystem implements TriggerSystem, StateHashCont
         }
 
         /**
-         * Sets the timers of the one game whose system this builder builds, in place of the standard timers: for example timers that live in the
-         * game's own memory. The system hashes and snapshots them only when they are a {@link StateHashContributor} or a
-         * {@link SnapshotContributor}; otherwise the state of the game they live in covers them.
+         * Sets the timers of the one game this builder builds a system for, in place of the engine default timers. The system hashes and snapshots
+         * them only when they are a {@link StateHashContributor} or a {@link SnapshotContributor}.
          *
          * @param timers the timers of the game
          * @return this instance for chaining
@@ -172,8 +164,7 @@ public final class StandardTriggerSystem implements TriggerSystem, StateHashCont
         }
 
         /**
-         * Sets the regions the standard regions of every built system move ({@link StandardTriggerRegions}), such as the locations of the map;
-         * the other regions never move.
+         * Sets the regions that the engine default regions of every built system move ({@link StandardTriggerRegions}); the other regions never move.
          *
          * @param movableRegions the regions, in a fixed order, each once
          * @return this instance for chaining
@@ -185,9 +176,8 @@ public final class StandardTriggerSystem implements TriggerSystem, StateHashCont
         }
 
         /**
-         * Sets the regions of the one game whose system this builder builds, in place of the standard regions: for example regions that live in
-         * the game's own memory. The system hashes and snapshots them only when they are a {@link StateHashContributor} or a
-         * {@link SnapshotContributor}; otherwise the state of the game they live in covers them.
+         * Sets the regions of the one game this builder builds a system for, in place of the engine default regions. The system hashes and snapshots
+         * them only when they are a {@link StateHashContributor} or a {@link SnapshotContributor}.
          *
          * @param regions the regions of the game
          * @return this instance for chaining
@@ -199,8 +189,8 @@ public final class StandardTriggerSystem implements TriggerSystem, StateHashCont
         }
 
         /**
-         * Sets the wait unit of the triggers: the time the system counts the waits down by in each update is the time of its interval in that
-         * unit ({@link TriggerContext#getWaitCountdown()}), and the wait actions' times and the remaining waits are in it.
+         * Sets the wait unit of the triggers. The waits count down by the interval converted to this unit
+         * ({@link TriggerContext#getWaitCountdown()}).
          *
          * @param waitUnit converts the ticks of the interval into the time of an update
          * @return this instance for chaining
@@ -212,10 +202,9 @@ public final class StandardTriggerSystem implements TriggerSystem, StateHashCont
         }
 
         /**
-         * Sets how the system of the one game whose system this builder builds creates the running trigger of each trigger and player, in place
-         * of {@link StandardRunningTrigger}s: for example running triggers over the execution flags, action cursor and wait that live in the
-         * game's own memory. The system reads and writes their state on every run and hashes and snapshots a running trigger only when it is a
-         * {@link StateHashContributor} or a {@link SnapshotContributor}; otherwise the state of the game it lives in covers it.
+         * Sets how the system of the one game this builder builds a system for creates its running triggers, in place of
+         * {@link StandardRunningTrigger}s. The system hashes and snapshots a running trigger only when it is a {@link StateHashContributor} or a
+         * {@link SnapshotContributor}.
          *
          * @param runningTriggerFactory creates the running trigger of a trigger and a player when the system is attached
          * @return this instance for chaining
@@ -237,8 +226,8 @@ public final class StandardTriggerSystem implements TriggerSystem, StateHashCont
     }
 
     /**
-     * Carries the game, the current player, the wait countdown, the timers, the regions and the message hooks to the conditions and actions; it
-     * is also the messages service of the context.
+     * Carries the game, the current player, the wait countdown, the timers, the regions and the message hooks to the conditions and actions,
+     * and is the messages service.
      */
     private static final class Context implements TriggerContext, TriggerMessages {
         private final @NotNull Game game;
@@ -285,13 +274,10 @@ public final class StandardTriggerSystem implements TriggerSystem, StateHashCont
         }
 
         /**
-         * Returns the time by which the trigger system counts the waits of its running triggers down in the update that runs ({@link TriggerWait}),
-         * in the wait unit of its triggers: the unit of the wait actions' times
-         * ({@link org.fogofwarlabs.sc4j.engine.trigger.action.WaitAction}) and of the remaining waits. A game whose waits count another unit than
-         * ticks gives the time of an update in its unit, which may change from one update to the next, such as the duration of a tick at the
-         * game speed.
+         * Returns the time by which the trigger system counts every {@link TriggerWait} down in the running update, in the wait unit of the
+         * triggers ({@link WaitAction}). The value may change from one update to the next.
          * <p>
-         * Returns the time of the system's interval in its wait unit ({@link Builder#setWaitUnit}), converted at every call.
+         * Returns the interval converted to the wait unit ({@link Builder#setWaitUnit}) at every call.
          *
          * @return the time of the update, in the wait unit
          */
@@ -304,7 +290,7 @@ public final class StandardTriggerSystem implements TriggerSystem, StateHashCont
         /**
          * Finds the timers of the trigger system.
          * <p>
-         * Always returns the timers of the standard trigger system.
+         * Returns the timers of the system.
          *
          * @return the timers
          */
@@ -314,9 +300,9 @@ public final class StandardTriggerSystem implements TriggerSystem, StateHashCont
         }
 
         /**
-         * Finds where the game moved the regions of its triggers.
+         * Finds the regions service of the trigger system.
          * <p>
-         * Always returns the regions of the standard trigger system.
+         * Returns the regions of the system.
          *
          * @return the regions
          */
@@ -326,9 +312,9 @@ public final class StandardTriggerSystem implements TriggerSystem, StateHashCont
         }
 
         /**
-         * Finds where the messages of triggers go.
+         * Finds the messages service of the trigger system.
          * <p>
-         * Always returns this context, which passes the messages to the {@link #MESSAGE} hooks.
+         * Returns this context, which passes the messages to the {@link #MESSAGE} hooks.
          *
          * @return this context
          */
@@ -392,7 +378,7 @@ public final class StandardTriggerSystem implements TriggerSystem, StateHashCont
     }
 
     /**
-     * @return the ticks the triggers run in: the running ticks at the interval of the settings ({@link Builder#setInterval})
+     * @return the running ticks at the interval ({@link Builder#setInterval})
      */
     @Override
     public @NotNull PhaseSchedule getSchedule() {
@@ -407,7 +393,7 @@ public final class StandardTriggerSystem implements TriggerSystem, StateHashCont
     }
 
     /**
-     * @return where the game moved the regions of its triggers, which the conditions and actions read and the actions move
+     * @return the regions the conditions and actions read and move
      */
     public @NotNull TriggerRegions getRegions() {
         return this.regions;
@@ -424,9 +410,8 @@ public final class StandardTriggerSystem implements TriggerSystem, StateHashCont
     /**
      * Resolves what this system uses from the game. Called once, after every system exists.
      * <p>
-     * Creates the context with the message hooks and the running triggers in run order, each with the builder's running trigger factory, and
-     * takes their waits, each wait once in the order of its first running trigger; a wait is told from the waits taken before by identity,
-     * searched from the last taken, so the waits that the triggers of one owner share next to each other are found at once.
+     * Creates the context and the running triggers in run order, and collects each distinct wait once, in the order of its first running
+     * trigger.
      *
      * @param game the game
      */
@@ -473,8 +458,7 @@ public final class StandardTriggerSystem implements TriggerSystem, StateHashCont
     /**
      * Runs this phase of the current tick.
      * <p>
-     * Counts the timers down by the interval and every wait once by the context's wait countdown and runs the triggers, as the class description
-     * says; the schedule runs it in the ticks of the interval ({@link #getSchedule()}).
+     * Counts the timers and waits down and runs the triggers.
      *
      * @param game the game
      * @throws IllegalStateException if the system is not attached
@@ -504,30 +488,107 @@ public final class StandardTriggerSystem implements TriggerSystem, StateHashCont
     }
 
     /**
-     * Mixes this part of the simulation state into the hash: the timers, the regions and, in run order, the running triggers that contribute to it.
+     * Mixes this part of the simulation state into the hash: the timers, the regions and the running triggers in run order, each if it
+     * contributes.
      *
-     * @param hash the hash being computed
+     * @param hash  the hash being computed
+     * @param scope the scope of the pass, {@link StateScope#SHARED} for the shared state hash or {@link StateScope#MACHINE} for the full one
      */
     @Override
-    public void contributeStateHash(@NotNull StateHash hash) {
+    public void contributeStateHash(@NotNull StateHash hash, @NotNull StateScope scope) {
         if (this.timers instanceof StateHashContributor contributor) {
-            contributor.contributeStateHash(hash);
+            contributor.contributeStateHash(hash, scope);
         }
 
         if (this.regions instanceof StateHashContributor contributor) {
-            contributor.contributeStateHash(hash);
+            contributor.contributeStateHash(hash, scope);
         }
 
         for (RunningTrigger trigger : this.running) {
             if (trigger instanceof StateHashContributor contributor) {
-                contributor.contributeStateHash(hash);
+                contributor.contributeStateHash(hash, scope);
             }
         }
     }
 
     /**
-     * Writes this part of the simulation state: the timers and the regions that are snapshot contributors, the number of running triggers and,
-     * in run order, the progress of the running triggers that are snapshot contributors.
+     * Checks whether this part holds state its shared pass leaves out. The game asks its content, pools and systems once, after its systems are
+     * attached ({@link Game#hasMachineState()}). A part made of other contributors answers for them too.
+     * <p>
+     * Checks the timers, the regions and the running triggers that contribute to the state hash.
+     *
+     * @return {@code true} if this part holds state its shared pass leaves out, {@code false} otherwise
+     */
+    @Override
+    public boolean hasMachineState() {
+        if (this.timers instanceof StateHashContributor contributor && contributor.hasMachineState()) {
+            return true;
+        }
+
+        if (this.regions instanceof StateHashContributor contributor && contributor.hasMachineState()) {
+            return true;
+        }
+
+        for (RunningTrigger trigger : this.running) {
+            if (trigger instanceof StateHashContributor contributor && contributor.hasMachineState()) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Tests whether this part can write and read its state in its game: the timers, the regions and every running trigger are ready to
+     * snapshot ({@link SnapshotContributor#isSnapshotReady}).
+     *
+     * @return {@code true} if this part can write and read its state, {@code false} otherwise
+     */
+    @Override
+    public boolean canSnapshot() {
+        if (!SnapshotContributor.isSnapshotReady(this.timers) || !SnapshotContributor.isSnapshotReady(this.regions)) {
+            return false;
+        }
+
+        for (RunningTrigger trigger : this.running) {
+            if (!SnapshotContributor.isSnapshotReady(trigger)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * Tests whether this part can write its state concurrently with the other parts of its game that answer {@code true}
+     * ({@link StateSnapshotBuffer#capture}). Such a part's {@link #writeSnapshot} only reads, or
+     * changes only state that no other part's {@link #writeSnapshot}, {@link StateHashContributor#contributeStateHash} or getter reads, and
+     * writes the same values on any thread. It never runs while the game runs a tick or while the same part writes its state for another
+     * capture. A part made of other contributors answers for them too ({@link SnapshotContributor#isConcurrentCaptureReady}). A part that
+     * answers {@code false} is written alone, after every part before it and before every part after it, as a single writer writes it.
+     * <p>
+     * The timers, the regions and every running trigger must be ready ({@link SnapshotContributor#isConcurrentCaptureReady}).
+     *
+     * @return {@code true} if this part can write its state concurrently with other parts, {@code false} otherwise
+     */
+    @Override
+    public boolean canCaptureConcurrently() {
+        if (!SnapshotContributor.isConcurrentCaptureReady(this.timers) || !SnapshotContributor.isConcurrentCaptureReady(this.regions)) {
+            return false;
+        }
+
+        for (RunningTrigger trigger : this.running) {
+            if (!SnapshotContributor.isConcurrentCaptureReady(trigger)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * Writes this part of the simulation state: the timers and regions that are snapshot contributors, the number of running triggers and the
+     * running triggers that are snapshot contributors in run order.
      *
      * @param writer the writer of the snapshot
      */

@@ -10,7 +10,8 @@ import java.util.Objects;
 /**
  * Holds the logged-in account's own state as the session last saw it: the session state, the status the user chose, the away text, the
  * number of the account's devices online, why the session has no connection, what the session knows of the network's direct connections and
- * what the firewall does with connections other computers start to the launcher. A view never changes; the session publishes a new one.
+ * what the firewall does with connections other computers start to the launcher and to the Java program it starts runs with. A view never
+ * changes; the session publishes a new one.
  */
 public final class SelfView {
     private final @NotNull SessionState state;
@@ -32,7 +33,7 @@ public final class SelfView {
      * @param deviceCount  the number of the account's devices the session sees online, this launcher included; {@code 0} while offline
      * @param failure      why the session has no connection, or {@code null} while it is connected or connecting
      * @param connectivity what the session knows of the network's direct connections
-     * @param firewall     what the firewall does with connections other computers start to the launcher
+     * @param firewall     what the firewall does with connections other computers start to the launcher and its runs, the worse of both
      */
     public SelfView(@NotNull SessionState state, @NotNull SelfStatus status, @NotNull String awayText, int deviceCount,
                     @Nullable SessionFailure failure, @NotNull LinkConnectivity connectivity, @NotNull FirewallState firewall) {
@@ -90,7 +91,7 @@ public final class SelfView {
     }
 
     /**
-     * @return what the firewall does with connections other computers start to the launcher; {@link FirewallState#CHECKING} before the first check
+     * @return what the firewall does with connections other computers start to the launcher and its runs, the worse of both; {@link FirewallState#CHECKING} before the first check
      */
     public @NotNull FirewallState getFirewall() {
         return this.firewall;

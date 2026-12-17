@@ -101,8 +101,9 @@ final class PlayReplayTaskTest {
 
         @Override
         public @NotNull GameSetup getSetup() {
-            return new GameSetup.Builder(new MapReference("driven", new byte[0])).addPlayer(new PlayerSlot(0, ControllerKind.COMPUTER, 0, 0, null))
-                                                                                 .build();
+            return new GameSetup.Builder(new MapReference("driven", 0L, new byte[0]))
+                    .addPlayer(new PlayerSlot(0, ControllerKind.COMPUTER, 0, 0, null))
+                    .build();
         }
 
         @Override

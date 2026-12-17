@@ -4,8 +4,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
- * Tests the sound positioning: the volume fades with the distance outside the screen down to the sound's minimum, and the pan follows the
- * place on the screen within the stereo width.
+ * Checks that the sound volume fades with the distance off screen down to the sound's minimum and the pan follows the place on screen.
  */
 final class SoundPositioningTest {
     private static final float DELTA = 1e-6f;

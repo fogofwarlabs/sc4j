@@ -4,7 +4,7 @@ import org.jetbrains.annotations.NotNull;
 
 /**
  * Names a sound the engine's scenes ask the look to play ({@link ClientLook#play}): an open key, compared by identity. The engine sounds are
- * the constants of this class; a game adds its own ({@link #of}). A look that has no sound of a key plays nothing.
+ * the constants of this class; a mod adds its own ({@link #of}). A look that has no sound of a key plays nothing.
  */
 public final class ClientSound {
     /**
@@ -45,7 +45,7 @@ public final class ClientSound {
     public static final @NotNull ClientSound UNDER_ATTACK = new ClientSound("under-attack");
 
     /**
-     * Creates a {@link ClientSound} instance of a game: a new key, distinct from every other sound, even one of the same name.
+     * Creates a {@link ClientSound} instance of a mod: a key distinct from every other sound, even one of the same name.
      *
      * @param name the name, for diagnostics
      * @return the created {@link ClientSound} instance

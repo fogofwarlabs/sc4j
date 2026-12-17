@@ -4,9 +4,8 @@ import org.fogofwarlabs.sc4j.engine.movement.Direction;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Shows the world plane from straight above: the engine default {@link WorldProjection} of a top-down game. The projected plane is the world
- * plane (one screen pixel per world unit at zoom {@code 1}), a facing shows as itself, and the depth is the world y, so things lower on the
- * screen draw over things above them. The bounds of a map are {@code 0} to its world size on both axes.
+ * Shows the world plane from straight above: the projected plane is the world plane, one screen pixel per world unit at zoom {@code 1}. A
+ * facing shows as itself and the depth is the world y.
  */
 public final class SquareProjection implements WorldProjection {
     /**
@@ -64,7 +63,7 @@ public final class SquareProjection implements WorldProjection {
     }
 
     /**
-     * Reads the depth of a world position: things standing on the plane draw in increasing depth, so a larger depth draws over a smaller one.
+     * Reads the depth of a world position; a larger depth draws over a smaller one.
      *
      * @param worldX the world x
      * @param worldY the world y
@@ -76,11 +75,10 @@ public final class SquareProjection implements WorldProjection {
     }
 
     /**
-     * Converts a world facing to the direction it shows on the screen, for example to pick the facing row of a sprite sheet: the nearest
-     * direction of the facing's own resolution, so the screen shows as many facings as the simulation's motion model has.
+     * Converts a world facing to the direction it shows on the screen, rounded to the nearest direction of the facing's own resolution.
      *
      * @param worldDirection the world direction, step {@code 0} facing up (world y decreasing), clockwise
-     * @return the world direction itself: the world plane shows as it is
+     * @return the world direction itself
      */
     @Override
     public @NotNull Direction toScreenDirection(@NotNull Direction worldDirection) {

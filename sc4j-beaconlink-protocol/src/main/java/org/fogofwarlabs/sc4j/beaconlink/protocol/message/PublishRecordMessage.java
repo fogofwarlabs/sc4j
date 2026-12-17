@@ -9,8 +9,8 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Publishes a client's own record at its home peer, which takes it into the record's topic (answered with {@link ResultMessage}): a presence,
- * a chat line or a sign-out. The sender must be registered at the peer and be the record's author; rooms have their own
+ * Publishes a client's own record at its home node, which takes it into the record's topic (answered with {@link ResultMessage}): a presence,
+ * a chat line or a sign-out. The sender must be registered at the node and be the record's author; rooms have their own
  * {@link PublishRoomMessage}.
  * <p>
  * Body: one record with its kind code ({@link RecordKind#PRESENCE}, {@link RecordKind#CHAT_LINE} or {@link RecordKind#SIGN_OUT}).

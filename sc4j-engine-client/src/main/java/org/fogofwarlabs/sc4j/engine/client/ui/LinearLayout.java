@@ -5,8 +5,8 @@ import org.jetbrains.annotations.NotNull;
 import java.util.List;
 
 /**
- * Places the shown children one after another in a row or a column, in child order: each keeps its own length along the line and fills the
- * container's inside less the padding across it, with a gap between children.
+ * Places the shown children in child order in a row or a column, with a gap between them. Each child keeps its length along the line and fills
+ * the container's inside less the padding across it.
  */
 public final class LinearLayout implements Layout {
     /**

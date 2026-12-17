@@ -13,7 +13,7 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * Plays a Beacon.Link by hand for the community screens: every session it opens is registered at one node, its community part is a given
+ * Fakes Beacon.Link for tests of the community screens: every session it opens is registered at one node, its community part is a given
  * session (for example a {@link RecordingCommunitySession}) and its room searches find a fixed list of rooms at once. Nothing is bound or
  * sent; publishing, joining and channels are refused.
  */
@@ -32,7 +32,7 @@ public final class RecordingBeaconLink implements BeaconLink {
     private static final @NotNull String ACCOUNT_ID = "5a5a5a5a5a5a5a5a";
 
     /**
-     * A node that registered the session.
+     * Holds a node that registered the session.
      */
     private static final class Node implements LinkNode {
         private final @Nullable InetSocketAddress observedAddress;
@@ -67,7 +67,7 @@ public final class RecordingBeaconLink implements BeaconLink {
     }
 
     /**
-     * A room search that finds the fixed rooms at once: those without a join refusal are this run's, the others another version's.
+     * Holds a room search that finds the fixed rooms at once: those without a join refusal are this run's, the others another version's.
      */
     private static final class FixedSearch implements LinkRoomSearch {
         private final @NotNull List<@NotNull FoundRoom<LinkParticipant>> rooms;
@@ -115,7 +115,7 @@ public final class RecordingBeaconLink implements BeaconLink {
     }
 
     /**
-     * A session registered at one node whose community part is the given one; its searches find the fixed rooms and it opens no channels.
+     * Holds a session registered at one node whose community part is the given one; its searches find the fixed rooms and it opens no channels.
      */
     private final class Session implements BeaconLinkSession {
         private final @NotNull CommunitySession community;
@@ -124,6 +124,8 @@ public final class RecordingBeaconLink implements BeaconLink {
 
         private final @NotNull LinkParticipant participant;
 
+        private boolean closed;
+
         private Session(@NotNull CommunitySession community, @NotNull List<@NotNull FoundRoom<LinkParticipant>> rooms,
                         @Nullable InetSocketAddress observedAddress) {
             this.community       = community;
@@ -131,6 +133,8 @@ public final class RecordingBeaconLink implements BeaconLink {
             this.observedAddress = observedAddress;
 
             this.participant = LinkParticipant.of(createPlayer(), SESSION_CONNECTION);
+
+            this.closed = false;
         }
 
         /**
@@ -176,6 +180,14 @@ public final class RecordingBeaconLink implements BeaconLink {
             return RecordingBeaconLink.this.failure;
         }
 
+        /**
+         * @return {@code true} if the session was closed ({@link #close()}) and carries nothing more, {@code false} otherwise
+         */
+        @Override
+        public boolean isClosed() {
+            return this.closed;
+        }
+
 
         /**
          * Receives the waiting datagrams and carries out the due work. The recorded session has none.
@@ -188,7 +200,7 @@ public final class RecordingBeaconLink implements BeaconLink {
          * Publishes a room; the recorded session publishes none.
          *
          * @param description the room's description
-         * @param password    the password a joiner must prove, empty for a public room
+         * @param password    the password a guest must prove, empty for a public room
          * @return never
          * @throws UnsupportedOperationException always
          */
@@ -266,6 +278,7 @@ public final class RecordingBeaconLink implements BeaconLink {
          */
         @Override
         public void close() {
+            this.closed = true;
         }
     }
 

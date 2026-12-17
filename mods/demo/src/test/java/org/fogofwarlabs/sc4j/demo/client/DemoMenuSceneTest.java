@@ -29,7 +29,7 @@ final class DemoMenuSceneTest {
      * The ticks of the shown outcome and their game time at normal speed.
      */
     private static final int OUTCOME_TICKS = 5667;
-    private static final @NotNull String OUTCOME_TIME = "Game time 3:58";
+    private static final @NotNull String OUTCOME_TIME = "Game time 4:43";
 
     private static <S extends ClientScene> @NotNull S show(@NotNull DemoClientScenario scenario, @NotNull S scene) throws IOException {
         scenario.getClient().getScenes().replace(scene);
@@ -40,6 +40,7 @@ final class DemoMenuSceneTest {
 
         return scene;
     }
+
 
     @ParameterizedTest
     @CsvSource({"1280, 720, 1.0", "1280, 720, 1.5", "1280, 720, 2.0", "1920, 1080, 1.5", "2560, 1440, 1.0"})
@@ -52,6 +53,7 @@ final class DemoMenuSceneTest {
 
             scenario.getClient().setDisplayScale(DisplayScale.of(scale, 1));
             scenario.runFrame();
+
             DemoDialogAssert.assertShownWhole(scenario.getClient(), menu.requireLayer(), "the main menu");
 
             GameSetupScene setup = show(scenario, new GameSetupScene(demo, menu));
@@ -70,6 +72,7 @@ final class DemoMenuSceneTest {
             });
 
             scenario.runFrame();
+
             DemoDialogAssert.assertShownWhole(scenario.getClient(), options.requireLayer(), "the options");
 
             options.close();

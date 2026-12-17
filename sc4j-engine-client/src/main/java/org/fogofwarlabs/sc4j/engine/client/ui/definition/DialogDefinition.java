@@ -8,8 +8,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.List;
 
 /**
- * Describes one dialog: its name, its bounds on the screen and its top-level controls in drawing order. A {@link DialogFormat} reads one from a
- * file; a {@link DialogBuilder} turns it into a {@link org.fogofwarlabs.sc4j.engine.client.ui.UiLayer} of widgets.
+ * Describes one dialog: its name, its bounds on the screen and its top-level controls in drawing order.
  */
 public final class DialogDefinition {
     private static @Nullable ControlDefinition findControl(@NotNull List<@NotNull ControlDefinition> controls, int id, @Nullable String name) {

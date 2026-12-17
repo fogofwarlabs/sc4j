@@ -11,7 +11,7 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Names one requirement check for its conditions: the action, the type and its index in the content, the player, the acting unit and the game
- * content. A requirement system keeps one context and sets it for every check ({@link #set}), so a check allocates nothing.
+ * content. A requirement system reuses one context for every check ({@link #set}).
  */
 public final class RequirementContext {
     private static <V> @NotNull V requireSet(@Nullable V value) {

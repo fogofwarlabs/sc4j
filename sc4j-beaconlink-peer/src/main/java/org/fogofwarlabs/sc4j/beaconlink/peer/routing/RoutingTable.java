@@ -17,10 +17,9 @@ import java.util.Map;
  * Holds the full peers a peer routes through: Kademlia k-buckets by the length of the prefix a peer's ID shares with the own ID, each with at
  * most {@link PeerConfiguration#getBucketSize()} peers and a small replacement cache of proved peers that found the bucket full.
  * <p>
- * A full bucket keeps the peers it has (long-lived peers stay; Kademlia's preference): a new peer waits in the replacement cache until a peer
- * of the bucket leaves, and the newest cached peer that keeps the limits takes its place. The table limits the share of one network, so that
- * many IDs at the addresses of one operator cannot fill it: per bucket and per table for an IPv4 /24 (IPv6 /48) network, and per table for an
- * IPv4 /16 (IPv6 /32) network. Loopback addresses (peers of one machine) are not limited.
+ * A full bucket keeps the peers it has: a new peer waits in the replacement cache until a peer of the bucket leaves, and the newest cached
+ * peer that keeps the limits takes its place. The table limits the share of one network: per bucket and per table for an IPv4 /24 (IPv6 /48)
+ * network, and per table for an IPv4 /16 (IPv6 /32) network. Loopback addresses (peers of one machine) are not limited.
  * <p>
  * The table only holds peers whose address and key are proved and whose proof was checked; {@link PeerRouting} decides who enters.
  */

@@ -32,7 +32,7 @@
     <filter id="soft" x="-30%" y="-30%" width="160%" height="160%">
       <feGaussianBlur stdDeviation="6"/>
     </filter>
-    <!-- 30 degree diamond grid on the regular hexagon: a lattice vertex at the centre, every frame edge on a lattice line
+    <!-- 30 degree diamond grid on the regular hexagon: a lattice vertex at the center, every frame edge on a lattice line
          (three tile heights to the slanted edges, three half widths to the vertical edges) -->
     <pattern id="tiles" width="62.3538" height="36" x="98.8231" y="130" patternUnits="userSpaceOnUse">
       <path d="M0 18 L31.1769 0 L62.3538 18 L31.1769 36 Z" fill="none" stroke="#3fd39a" stroke-width="1.4"/>

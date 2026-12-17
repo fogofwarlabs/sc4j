@@ -7,7 +7,7 @@ import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 
 /**
- * Resolves relative paths inside a folder, so that a path a mod or a manifest names can never leave the folder it belongs to.
+ * Resolves relative paths inside a folder; a resolved path never leaves the folder.
  */
 public final class FolderPathUtils {
     /**

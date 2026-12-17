@@ -7,16 +7,13 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Names what an order is aimed at: nothing, a point, a unit, or a point and a unit (a unit pointed at a position, such as a click on a unit).
- * Positions are world units. A target of a unit without a point stands at the unit's position.
+ * Names what an order is aimed at: nothing, a point, a unit, or a point and a unit. Positions are world units; a unit target without a point
+ * stands at the unit's position.
  * <p>
- * A target may carry a content operand of the order ({@link #getOperand()}): the content type the order works with, such as the building type of
- * a build order or the type a unit morphs into. The validator checks it, the order system keeps it with the order
- * ({@link OrderSystem#findOrderOperand}), and what an order does with it is the game's.
+ * A target may carry a content operand ({@link #getOperand()}), such as the building type of a build order or the type a unit morphs into. The
+ * order system keeps it with the order ({@link OrderSystem#findOrderOperand}).
  * <p>
- * The factories create read-only targets; a caller that gives orders in a hot path keeps one {@link MutableOrderTarget} and refills it for each
- * order, so giving an order allocates nothing. The order system copies what it keeps of a target, so a caller may change or reuse it after the
- * call.
+ * The factories create read-only targets; {@link MutableOrderTarget} is the reusable form. The order system copies what it keeps of a target.
  */
 public class OrderTarget {
     /**
@@ -105,7 +102,7 @@ public class OrderTarget {
     private @Nullable ContentType operand;
 
     /**
-     * Creates an {@link OrderTarget} instance aimed at nothing. Only the factories and {@link MutableOrderTarget} create targets.
+     * Creates an {@link OrderTarget} instance aimed at nothing.
      */
     OrderTarget() {
         this.point = false;
@@ -124,7 +121,7 @@ public class OrderTarget {
     }
 
     /**
-     * @return {@code true} if the target names a point of its own, {@code false} for nothing or a unit without a point
+     * @return {@code true} if the target names a point of its own, {@code false} otherwise
      */
     public boolean hasPoint() {
         return this.point;

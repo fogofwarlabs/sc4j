@@ -7,9 +7,7 @@ import org.jetbrains.annotations.Nullable;
  * Names the setting types of a settings schema, as the manifest's {@code type} field writes them, with what a value of each type is. The
  * conversion and the checks of a type's values belong to its {@link SettingDefinition} subclass.
  * <p>
- * The types of a manifest ({@link #isManifestType}) are the pre-run settings the launcher shows; the other types are for the schemas a mod
- * builds in code, such as its in-game options: an enumeration, a decimal number, key bindings, lists, pairs of integers and pairs of decimal
- * numbers.
+ * Only the manifest types ({@link #isManifestType}) can be declared in a manifest; the other types are declared in code.
  */
 public enum SettingType {
     /**
@@ -120,7 +118,7 @@ public enum SettingType {
     }
 
     /**
-     * @return {@code true} if a manifest may declare a setting of the type and the launcher shows it, {@code false} if only code may declare it
+     * @return {@code true} if a manifest may declare a setting of the type, {@code false} if only code may declare it
      */
     public boolean isManifestType() {
         return this.manifestType;

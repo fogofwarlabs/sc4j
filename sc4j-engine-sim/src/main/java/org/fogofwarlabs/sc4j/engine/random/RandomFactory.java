@@ -3,7 +3,7 @@ package org.fogofwarlabs.sc4j.engine.random;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Creates the random generator of a game. A mod registers one when it must reproduce a generator of its own.
+ * Creates the random generator of a game.
  * <p>
  * Determinism contract: the created generator depends only on the seed.
  */

@@ -4,6 +4,9 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.base.identity.SessionIdentity;
 import org.fogofwarlabs.sc4j.base.version.SemanticVersion;
+import org.fogofwarlabs.sc4j.base.work.WorkScope;
+import org.fogofwarlabs.sc4j.base.work.WorkService;
+import org.fogofwarlabs.sc4j.base.work.WorkSettings;
 import org.fogofwarlabs.sc4j.beaconlink.api.ParticipantIdentity;
 import org.fogofwarlabs.sc4j.beaconlink.client.BeaconLinkClient;
 import org.fogofwarlabs.sc4j.beaconlink.client.ClientConfiguration;
@@ -32,9 +35,9 @@ import java.util.function.BooleanSupplier;
 
 /**
  * Runs real nodes and Beacon.Link clients on 127.0.0.1 in the test thread, directly or behind emulated NATs: the protocol clock is manual,
- * the test polls every node and client itself, and every wait has a real-time deadline. Clock steps are followed by a short real-time slice
- * of polls, so that loopback datagrams arrive before the next step. The tests of the client and of the protocols over Beacon.Link (the
- * engine's lobby and lockstep transport, a mod's network game) share it; their own parts join the polls ({@link #addPollAction}).
+ * the test polls every node and client itself, and every wait has a real-time deadline. Each clock step is followed by a short real-time
+ * slice of polls in which loopback datagrams arrive. Parts of the protocols over Beacon.Link, such as a lobby, join the polls
+ * ({@link #addPollAction}).
  */
 public final class ClientScenario implements AutoCloseable {
     /**
@@ -50,8 +53,7 @@ public final class ClientScenario implements AutoCloseable {
      */
     public static final long STEP_MILLIS = 1_000L;
     /**
-     * The player stamp difficulty of the scenario's clients and of the nodes of {@link #createNodeBuilder()}: low, so that a client's stamp
-     * costs little time.
+     * The low player stamp difficulty of the scenario's clients and of the nodes of {@link #createNodeBuilder()}.
      */
     public static final int STAMP_DIFFICULTY = 16;
     /**
@@ -96,7 +98,7 @@ public final class ClientScenario implements AutoCloseable {
     }
 
     /**
-     * Creates a {@link SessionIdentity} instance of a test mod version on the scenario's engine version {@value #ENGINE_VERSION}.
+     * Creates a {@link SessionIdentity} instance of a test mod version on the scenario's engine API version {@value #ENGINE_VERSION}.
      *
      * @param version the mod version, such as {@code 1.0.0}
      * @return the created {@link SessionIdentity} instance
@@ -106,7 +108,7 @@ public final class ClientScenario implements AutoCloseable {
     }
 
     /**
-     * Creates a {@link SessionIdentity} instance of a test mod version on an engine version.
+     * Creates a {@link SessionIdentity} instance of a test mod version on an engine API version.
      *
      * @param engineVersion the engine API version of the run, such as {@code 0.1}
      * @param version       the mod version, such as {@code 1.0.0}
@@ -117,7 +119,7 @@ public final class ClientScenario implements AutoCloseable {
     }
 
     /**
-     * Creates a {@link SessionIdentity} instance of a version of a test mod with another id on an engine version.
+     * Creates a {@link SessionIdentity} instance of a version of a test mod with another id on an engine API version.
      *
      * @param engineVersion the engine API version of the run, such as {@code 0.1}
      * @param modId         the mod id, such as {@code other-test}
@@ -131,7 +133,7 @@ public final class ClientScenario implements AutoCloseable {
     }
 
     /**
-     * Creates a {@link ParticipantIdentity} instance of a run of a test mod version on the scenario's engine version {@value #ENGINE_VERSION}.
+     * Creates a {@link ParticipantIdentity} instance of a run of a test mod version on the scenario's engine API version {@value #ENGINE_VERSION}.
      *
      * @param version the mod version, such as {@code 1.0.0}
      * @return the created {@link ParticipantIdentity} instance
@@ -168,8 +170,10 @@ public final class ClientScenario implements AutoCloseable {
 
     private final @NotNull List<@NotNull PollAction> pollActions;
 
+    private final @NotNull WorkService workService;
+
     /**
-     * Creates a {@link ClientScenario} instance without nodes, clients and NATs.
+     * Creates a {@link ClientScenario} instance without nodes, clients and NATs, with a work service of its own.
      */
     public ClientScenario() {
         this.clock  = new ManualProtocolClock();
@@ -187,6 +191,8 @@ public final class ClientScenario implements AutoCloseable {
         this.nats = new ArrayList<>();
 
         this.pollActions = new ArrayList<>();
+
+        this.workService = WorkService.create(WorkSettings.createDefault());
     }
 
     /**
@@ -201,6 +207,13 @@ public final class ClientScenario implements AutoCloseable {
      */
     public @NotNull ClientConfiguration getConfiguration() {
         return this.configuration;
+    }
+
+    /**
+     * @return the root scope of the scenario's work service, which the scenario closes last
+     */
+    public @NotNull WorkScope getWork() {
+        return this.workService.getRoot();
     }
 
 
@@ -280,7 +293,7 @@ public final class ClientScenario implements AutoCloseable {
         SplittableRandom clientRandom = this.random.split();
         long connection = clientRandom.nextLong();
         BeaconLinkClient client = new BeaconLinkClient(this.configuration, clock, clientRandom, keyPair, stamp, connection, identity,
-                                                       KnownNodes.open(listed, null), null, endpoint);
+                                                       KnownNodes.open(listed, null), null, endpoint, this.workService.getRoot());
 
         this.clients.add(client);
         this.keyPairs.put(client, keyPair);
@@ -306,7 +319,7 @@ public final class ClientScenario implements AutoCloseable {
 
     /**
      * Opens another connection of a client's account on its own 127.0.0.1 socket with a clock of its own, for example one behind the
-     * scenario's clock, whose connection started earlier than the others' clocks tell.
+     * scenario's clock.
      *
      * @param account  a client of the scenario whose account the connection uses
      * @param identity the connection's participant identity
@@ -337,7 +350,7 @@ public final class ClientScenario implements AutoCloseable {
     }
 
     /**
-     * Removes a part added with {@link #addPollAction}; the scenario's polls no longer poll it.
+     * Removes a part added with {@link #addPollAction} from the scenario's polls.
      *
      * @param action the part's poll, as it was added
      */
@@ -442,7 +455,7 @@ public final class ClientScenario implements AutoCloseable {
     }
 
     /**
-     * Closes every client, NAT and node of the scenario.
+     * Closes every client, NAT and node of the scenario, then its work service.
      */
     @Override
     public void close() {
@@ -459,5 +472,7 @@ public final class ClientScenario implements AutoCloseable {
                     node::close
             );
         }
+
+        this.workService.close();
     }
 }

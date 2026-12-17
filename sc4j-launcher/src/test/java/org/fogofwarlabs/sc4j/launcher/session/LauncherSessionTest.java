@@ -1,5 +1,7 @@
 package org.fogofwarlabs.sc4j.launcher.session;
 
+import org.fogofwarlabs.sc4j.base.work.WorkService;
+import org.fogofwarlabs.sc4j.base.work.WorkSettings;
 import org.fogofwarlabs.sc4j.beaconlink.api.LinkFailure;
 import org.fogofwarlabs.sc4j.beaconlink.api.LinkNodeState;
 import org.fogofwarlabs.sc4j.beaconlink.api.ParticipantIdentity;
@@ -15,9 +17,7 @@ import org.fogofwarlabs.sc4j.beaconlink.test.client.ClientScenario;
 import org.fogofwarlabs.sc4j.install.InstallLayout;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
@@ -27,13 +27,8 @@ import java.util.Locale;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
- * Tests the launcher's Beacon.Link session as the launchers of two accounts run it against a node on 127.0.0.1 with the system clock:
- * friends added by friend code see each other in the launcher, with the status and away text each sets, and whisper both ways (an ignored
- * player's whispers are not shown); a game of the same account shows the account in a game on two devices and then back in the launcher,
- * never offline; sign out everywhere else ends the game while the launcher stays online; log out ends the connection, frees the account
- * and shows the friend offline; a session without nodes stays offline with its failure. The chats of both launchers join the shared channel
- * once connected, also when the chat runs from before the connection, exchange lines and a whisper typed as a command, keep a second channel
- * until they leave one, and list the channels of the launcher users.
+ * Tests {@link LauncherSession} with the launchers of two accounts against a node on 127.0.0.1: friends, status and whispers, a game of the
+ * same account, signing out other devices, log out, a session without nodes, and the launcher chat.
  */
 final class LauncherSessionTest {
     private static final long TEST_SECONDS = 180L;
@@ -146,6 +141,18 @@ final class LauncherSessionTest {
                                                                   whisper.getState() == state);
     }
 
+    private @NotNull WorkService service;
+
+    @BeforeEach
+    void createService() {
+        this.service = WorkService.create(WorkSettings.createDefault());
+    }
+
+    @AfterEach
+    void closeService() {
+        this.service.close();
+    }
+
     @Test
     @Timeout(TEST_SECONDS)
     void friends_see_each_other_in_the_launcher_with_their_status_and_whisper_both_ways(@TempDir @NotNull Path directory) throws IOException,
@@ -178,7 +185,7 @@ final class LauncherSessionTest {
             LauncherSessionScenario.await(() -> isShown(bob, aliceCode, FriendState.AWAY, 1) &&
                                                 AWAY_TEXT.equals(requireFriend(bob, aliceCode).getAwayText()),
                                           "Bob sees Alice away with her text");
-            // Alice's launcher publishes its own views after it sent her status, so Bob may see the status first.
+            // Alice's launcher publishes its own views after it sends her status.
             LauncherSessionScenario.await(() -> alice.getSelf().getStatus() == SelfStatus.AWAY, "Alice's launcher shows her away");
 
             Assertions.assertEquals(AWAY_TEXT, alice.getSelf().getAwayText());
@@ -206,8 +213,7 @@ final class LauncherSessionTest {
             alice.whisper(bobCode, "Still there?");
             LauncherSessionScenario.await(() -> hasWhisper(alice, bobCode, "Still there?", WhisperState.DELIVERED),
                                           "the whisper reaches Bob's launcher");
-            // The node relays the whisper to Bob before it answers Alice, so her status set after the answer reaches Bob after the whisper:
-            // once Bob sees it, his launcher has taken the whisper while it ignores her.
+            // The node relays the whisper to Bob before it answers Alice: once Bob sees her next status, his launcher has taken the whisper.
             alice.setStatus(SelfStatus.AWAY, AWAY_TEXT);
             LauncherSessionScenario.await(() -> isShown(bob, aliceCode, FriendState.AWAY, 1), "Bob's launcher takes the ignored whisper");
             bob.setIgnored(aliceCode, false);
@@ -317,8 +323,8 @@ final class LauncherSessionTest {
         Account account = LauncherSessionScenario.createAccount(directory, "Alone");
         // The account's install lists no node and has learned none.
         ClientSetup setup = ClientSetup.of(account, List.of(), null);
-        LauncherSession session = LauncherSession.start(account, ClientBeaconLink.createWithoutPeer(setup, LauncherSession.createIdentity("1.0.0")),
-                                                        RuntimeFirewall.UNCHECKED, Runnable::run);
+        ClientBeaconLink link = ClientBeaconLink.createWithoutPeer(setup, LauncherSession.createIdentity("1.0.0"), this.service.getRoot());
+        LauncherSession session = LauncherSession.start(account, link, RuntimeFirewall.UNCHECKED, Runnable::run);
 
         try {
             LauncherSessionScenario.await(() -> session.getSelf().getFailure() == SessionFailure.NO_NODES, "the session finds no node");
@@ -366,16 +372,16 @@ final class LauncherSessionTest {
                                                 hasLine(alice, ChannelChat.SHARED_CHANNEL, aliceName, "Hello channel"),
                                           "Alice's line reaches both chats");
 
-            // A whisper typed as a command reaches Alice and shows in Bob's whispers, the ones of the account menu.
+            // A whisper typed as a command reaches Alice and shows only in Bob's whispers.
             bob.submitChat(ChannelChat.SHARED_CHANNEL, "/w " + aliceName + " Psst");
             LauncherSessionScenario.await(() -> hasWhisper(alice, bobCode, "Psst", WhisperState.RECEIVED) &&
                                                 hasWhisper(bob, aliceCode, "Psst", WhisperState.DELIVERED),
                                           "Bob's whisper reaches Alice");
+
             Assertions.assertTrue(bob.getChatEntries().stream().noneMatch(entry -> entry.getKind() == ChatEntryKind.WHISPER),
                                   "the whisper shows in the whispers only");
 
-            // A second channel stays beside the shared one until the chat leaves one; Bob's channel list shows the channel Alice's presence
-            // names, her first one.
+            // A second channel stays beside the shared one until the chat leaves one; Bob's channel list shows Alice's first channel.
             alice.joinChannel(LADDER);
             LauncherSessionScenario.await(() -> listChannels(alice).equals(List.of(ChannelChat.SHARED_CHANNEL, LADDER)), "Alice joins Ladder");
             alice.leaveChannel(ChannelChat.SHARED_CHANNEL);

@@ -15,8 +15,8 @@ import java.util.TreeSet;
 import java.util.stream.Stream;
 
 /**
- * Holds the internal elements of compiled classes: the packages whose {@code package-info} and the classes that carry the JetBrains annotation
- * {@code ApiStatus.Internal}. They are public for the engine's own modules but are not API, so the API listing leaves them out.
+ * Holds the internal elements of compiled classes: the packages whose {@code package-info} carries the JetBrains annotation
+ * {@code ApiStatus.Internal} and the classes that carry it. The API listing leaves them out.
  * <p>
  * An internal package covers its own classes, not its subpackages; an internal class covers its nested classes.
  */

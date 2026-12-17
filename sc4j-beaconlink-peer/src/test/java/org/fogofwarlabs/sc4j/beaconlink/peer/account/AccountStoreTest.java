@@ -17,10 +17,7 @@ import java.security.SecureRandom;
 import java.util.List;
 
 /**
- * Tests the accounts of an install: nothing exists before an account is created, an account keeps its key, name, stamp and friends in its own
- * folder named by its id, the list shows the most recently used first, the name is fixed by the stamp (a changed name makes the folder no
- * account), a key is added once, a name is checked, an account folder is read wherever it lies, and any number of users may use an account
- * at once while it cannot be deleted.
+ * Tests that an {@link AccountStore} creates, lists, finds, reads, locks and deletes the account folders of an install.
  */
 final class AccountStoreTest {
     private static final int STAMP_DIFFICULTY = 16;
@@ -31,6 +28,7 @@ final class AccountStoreTest {
     private static @NotNull Account create(@NotNull AccountStore store, @NotNull IdentityKeyPair keyPair, @NotNull String name, long nowMillis) throws IOException {
         return store.create(keyPair, PlayerStamp.solve(keyPair.getPublicKey(), name, STAMP_DIFFICULTY), STAMP_DIFFICULTY, nowMillis);
     }
+
 
     @Test
     void create_should_write_one_folder_per_account_named_by_its_id(@TempDir @NotNull Path directory) throws IOException {

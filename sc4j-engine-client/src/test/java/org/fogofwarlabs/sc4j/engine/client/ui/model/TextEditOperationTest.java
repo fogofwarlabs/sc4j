@@ -6,7 +6,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
- * Tests the key mapping of the edit operations.
+ * Checks that {@link TextEditOperation#ofKey} maps the accelerator keys of the edit operations.
  */
 final class TextEditOperationTest {
     @Test

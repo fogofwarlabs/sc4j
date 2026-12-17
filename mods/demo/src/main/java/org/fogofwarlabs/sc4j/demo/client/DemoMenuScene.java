@@ -15,23 +15,24 @@ import org.jetbrains.annotations.Nullable;
 import java.io.IOException;
 
 /**
- * Shows one dialog of the demo's pack as a screen: the dialog is built from the pack each time the scene opens, drawn centred over a screen picture
+ * Shows one dialog of the demo's pack as a screen: the dialog is built from the pack each time the scene opens, drawn centered over a screen picture
  * of the demo's skin (by default the menu background), and takes the input; the pointer shows the arrow cursor and the menu music plays. A subclass
  * fills the dialog's controls and binds their handlers in the dialog's controller when it opens, and may draw over the screen, for example the
  * factions' emblems. The scene needs the dialog's size with a margin ({@link #getMinimumWidth}, {@link #getMinimumHeight}), so the client draws a
- * smaller window at a lower scale instead of cutting the dialog.
+ * smaller window at a lower scale and does not cut the dialog.
  */
 public abstract class DemoMenuScene implements ClientScene {
     /**
-     * The largest side of an emblem drawn beside the dialog.
+     * The largest side of an emblem drawn beside the dialog, in pixels.
      */
     protected static final float EMBLEM_SIZE = 160;
-
     private static final float EMBLEM_MARGIN = 16;
+
     /**
      * The logical margin the client keeps around the dialog on each side.
      */
     private static final int DIALOG_MARGIN = 16;
+
     private static final int HALF = 2;
 
     private final @NotNull DemoClient demo;
@@ -110,8 +111,8 @@ public abstract class DemoMenuScene implements ClientScene {
     }
 
     /**
-     * Opens the scene: loads what it shows. Called each time a switcher switches to the scene or covers a scene with it, before its next
-     * {@link #update}, also while the scene is open: the retained scene that comes back or the current scene switched to again.
+     * Opens the scene and loads what it shows. A switcher calls it before the next {@link #update} each time it switches to the scene or covers a
+     * scene with it, also when the scene is already open.
      * <p>
      * Builds the dialog from the pack, lets the subclass fill it and bind its handlers, shows the arrow cursor and plays the menu music.
      *
@@ -121,6 +122,7 @@ public abstract class DemoMenuScene implements ClientScene {
     @Override
     public final void open(@NotNull SceneClient context) throws IOException {
         this.dialog = this.demo.createDialog(this.dialogId);
+
         this.onOpened();
         this.demo.getSkin().getCursor().show(CursorContext.NORMAL, null);
         this.demo.playMusic(DemoClient.MENU_MUSIC);
@@ -143,7 +145,7 @@ public abstract class DemoMenuScene implements ClientScene {
     }
 
     /**
-     * Draws the scene: the screen picture, the dialog, centred, and what the subclass draws over them.
+     * Draws the scene: the screen picture, the dialog, centered, and what the subclass draws over them.
      *
      * @param surface the surface
      * @throws IOException if a picture cannot be read
@@ -185,7 +187,7 @@ public abstract class DemoMenuScene implements ClientScene {
     }
 
     /**
-     * Draws two emblems beside the dialog, each centred in the free space between the dialog and the screen edge, at most
+     * Draws two emblems beside the dialog, each centered in the free space between the dialog and the screen edge, at most
      * {@value #EMBLEM_SIZE} pixels and smaller where the space is narrower.
      *
      * @param surface      the surface
@@ -218,10 +220,8 @@ public abstract class DemoMenuScene implements ClientScene {
     }
 
     /**
-     * Closes the scene: releases what it holds. A switcher closes a scene it opened when the scene is left or the switcher closes, and the
-     * retained scene ({@link org.fogofwarlabs.sc4j.engine.client.scene.SceneSwitcher#setRetainedScene}) only when the switcher closes,
-     * also if it never opened it. It closes no other scene it never opened, such as a requested scene it never switched to or a scene that
-     * failed to open.
+     * Closes the scene and releases what it holds. A switcher closes a scene it opened when the scene is left or the switcher closes, and the
+     * retained scene only when the switcher closes, also if it never opened it. It closes no other scene it never opened.
      * <p>
      * The dialog holds nothing to release.
      */

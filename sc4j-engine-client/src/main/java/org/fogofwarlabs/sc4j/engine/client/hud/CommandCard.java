@@ -24,28 +24,21 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Shows the command buttons of the selection in a HUD rectangle: the engine default command display ({@link CommandDisplay}). The buttons are toolkit
- * {@link Button}s in the cells of a {@link GridLayout} of a column and row count ({@link #setGrid}, from the HUD layout): a button that names
- * its cell ({@link CommandButton#hasCell}) shows there, the others take the free cells row by row, and the cells left stay empty; in the theme's
- * {@link HudStyles#BUTTON} boxes on the card's {@link HudStyles#COMMAND_CARD} box; each shows its icon from the theme's {@link IconCatalog}
- * ({@link HudStyles#ICONS}, {@link CommandButton#findIcon}), else its label. The hovered button shows a {@link Tooltip} over the card's top edge,
- * above the button: its label, the cost of its action ({@link CommandAction#getCost}, {@link CommandAction#getCapacityCost}) and, while the action is
- * refused ({@link CommandAction#findRefusal}), why, or else what its result will wait for ({@link CommandAction#findWarning}), in the engine texts of
- * the run's locale ({@link HudTexts}).
+ * Shows command buttons in a HUD rectangle: the engine default {@link CommandDisplay}. The buttons are toolkit {@link Button}s in the theme's
+ * {@link HudStyles#BUTTON} boxes, placed in the cells of a {@link GridLayout} by {@link CommandDisplay#findCells}; each shows its icon
+ * ({@link CommandButton#findIcon}) or else its label. The hovered button shows a {@link Tooltip} with its label, the cost of its action and the
+ * action's refusal or warning.
  * <p>
- * A left press on a button runs its action through the {@link CommandIssuer} (Shift held queues it), the same as its {@link Hotkey}, which
- * {@link #setButtons} binds in the issuer's key bindings; the issuer refuses a refused action, and a disabled button
- * ({@link CommandButton#isEnabled}) neither runs nor binds its hotkey. The card binds the activation of its buttons through the
- * {@link org.fogofwarlabs.sc4j.engine.client.ui.LayerController} of each layer it joins, so the layer's other bindings hear the presses too. The
- * pending targeted action's button is latched (drawn pressed), a disabled button, a refused action's button and every button while nothing is
- * selected are unavailable (drawn disabled). Hotkeys work but are not shown.
+ * A left press on an enabled button or its {@link Hotkey} runs the button's action through the {@link CommandIssuer}, queued while Shift is held.
+ * The pending targeted action's button is drawn latched; a disabled button, a refused action's button and every button while nothing is selected
+ * are drawn unavailable.
  */
 public final class CommandCard extends Container implements CommandDisplay {
     private static final float PADDING = 6;
     private static final float BUTTON_GAP = 4;
 
     /**
-     * Places each button's widget in its cell of the card's grid; a widget without a cell of the grid, while the buttons change, gets no room.
+     * Places each button's widget in its cell of the card's grid; a widget without a cell gets no room.
      */
     private final class CellLayout implements Layout {
         /**
@@ -131,9 +124,10 @@ public final class CommandCard extends Container implements CommandDisplay {
     }
 
     /**
-     * Sets the buttons: a button that names its cell shows there, the others take the free cells row by row ({@link CommandDisplay#findCells}).
-     * Removes the hotkey bindings of the replaced buttons that still bind their actions, binds the hotkey of each enabled new button to its
-     * action in the issuer's key bindings, and builds a toolkit button for each, bound through the card's layer while the card is in one.
+     * Sets the shown buttons: a button that names its cell shows there, the others take the free cells row by row
+     * ({@link CommandDisplay#findCells}).
+     * <p>
+     * Replaces the hotkey bindings of the replaced buttons with those of the enabled new buttons in the issuer's key bindings.
      *
      * @param buttons the buttons; the ones without a cell in the order they take the free cells
      * @throws IllegalArgumentException if the buttons do not fit the grid ({@link CommandDisplay#findCells} returns {@code null})
@@ -228,7 +222,7 @@ public final class CommandCard extends Container implements CommandDisplay {
 
 
     /**
-     * Returns the button under a position of the layer.
+     * Finds the button under a position of the layer.
      *
      * @param x the x relative to the layer
      * @param y the y relative to the layer
@@ -326,6 +320,8 @@ public final class CommandCard extends Container implements CommandDisplay {
 
     /**
      * Binds the activation of the buttons through the controller of the card's layer.
+     *
+     * @param layer the card's layer
      */
     private void bindButtons(@NotNull UiLayer layer) {
         for (Widget widget : this.getChildren()) {
@@ -351,6 +347,9 @@ public final class CommandCard extends Container implements CommandDisplay {
 
     /**
      * Writes the cost of an action, for example {@code 150 Gold, 2 Supply}, into the cost text; an action without cost writes nothing.
+     *
+     * @param action the action
+     * @return the cost text
      */
     private @NotNull StringBuilder writeCost(@NotNull CommandAction action) {
         ResourceCost cost = action.getCost();

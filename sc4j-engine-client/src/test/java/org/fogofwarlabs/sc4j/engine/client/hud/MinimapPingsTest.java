@@ -5,8 +5,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
- * Tests the minimap ping table: a ping's lifetime, a full table that drops new pings, the reuse of the first free slot, and pings of a kind or a
- * player.
+ * Tests the minimap ping table: ping lifetimes, a full table, slot reuse and pings of a kind or a player.
  */
 final class MinimapPingsTest {
     private static final int SLOTS = 16;
@@ -38,7 +37,7 @@ final class MinimapPingsTest {
             Assertions.assertEquals(tick, pings.getFrame(0));
         }
 
-        // The tick on the last frame frees the slot and still reports activity, so that the minimap redraws once more.
+        // The advance on the last frame frees the slot and still reports activity.
         Assertions.assertTrue(pings.advance());
         Assertions.assertFalse(pings.isAnyActive());
         Assertions.assertNull(pings.findKind(0), "a free slot holds no kind");

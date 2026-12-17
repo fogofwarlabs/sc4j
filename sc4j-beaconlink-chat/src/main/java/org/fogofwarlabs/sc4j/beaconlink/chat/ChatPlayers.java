@@ -11,7 +11,7 @@ import java.util.*;
 
 /**
  * Names and finds the players a {@link ChannelChat} sees: a player's tagged name from the presence the session holds or the last one the chat
- * saw, a player by tagged name or by name, a channel's members in the user list's order, and a player's mod and status texts.
+ * saw, a player by tagged name or by name, a channel's members in the member list's order, and a player's mod and status texts.
  */
 final class ChatPlayers {
     private final @NotNull CommunitySession community;
@@ -117,7 +117,7 @@ final class ChatPlayers {
     }
 
     /**
-     * Returns a channel's members in the user list's order: this player first, then friends, then players of this mod who can play with this
+     * Returns a channel's members in the member list's order: this player first, then friends, then players of this mod who can play with this
      * player, then the others, each group by tagged name.
      *
      * @param chatChannel the channel
@@ -138,7 +138,7 @@ final class ChatPlayers {
     }
 
     /**
-     * Returns a player's mod as the user list shows it: the mod id and version, with the mark of another version.
+     * Returns a player's mod as the member list shows it: the mod id and version, with the mark of another version.
      *
      * @param player the player
      * @return the mod text

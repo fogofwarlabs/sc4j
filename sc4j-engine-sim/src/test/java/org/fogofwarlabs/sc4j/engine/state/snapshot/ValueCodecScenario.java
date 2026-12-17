@@ -15,7 +15,7 @@ import java.util.function.Consumer;
  */
 public final class ValueCodecScenario {
     /**
-     * Writes a value and reads it back: the read takes every written byte and gives a value with the state hash of the written one.
+     * Writes a value, reads it back and checks that the read takes every written byte and gives a value with the same state hash.
      *
      * @param <V>   the value type
      * @param codec the codec of the value
@@ -40,7 +40,7 @@ public final class ValueCodecScenario {
     }
 
     /**
-     * Reads a value from the bytes a test writes as they are, such as a count the rest of the bytes cannot hold.
+     * Reads a value from bytes that a test writes directly.
      *
      * @param <V>    the value type
      * @param codec  the codec of the value

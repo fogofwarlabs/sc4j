@@ -54,6 +54,7 @@ final class LlamaTextGenerator implements TextGenerator {
         return this.context.getSequenceContextSize();
     }
 
+
     /**
      * Counts the tokens of a plain text, special tokens written in it read as text.
      *
@@ -79,8 +80,7 @@ final class LlamaTextGenerator implements TextGenerator {
     /**
      * Generates a text from each prompt; a sequence stops at an end-of-generation token, at the maximum number of tokens or when it is full.
      *
-     * @param prompts       the prompts, at most {@link #getSequenceCount()}, with the special tokens of the model's chat format written as
-     *                      text
+     * @param prompts       the prompts, at most {@link #getSequenceCount()}, with the special tokens of the model's chat format written as text
      * @param maximumTokens the largest number of generated tokens of each sequence
      * @return the generated texts without the end-of-generation token, in the order of the prompts
      * @throws ModelException if the generation fails or a prompt does not fit a sequence
@@ -103,6 +103,7 @@ final class LlamaTextGenerator implements TextGenerator {
 
         return texts;
     }
+
 
     /**
      * Releases the native resources.

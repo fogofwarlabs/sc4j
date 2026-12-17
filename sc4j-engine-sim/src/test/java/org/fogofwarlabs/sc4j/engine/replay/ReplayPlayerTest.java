@@ -9,6 +9,7 @@ import org.fogofwarlabs.sc4j.engine.save.EngineSave;
 import org.fogofwarlabs.sc4j.engine.save.EngineSaveFormat;
 import org.fogofwarlabs.sc4j.engine.session.ReplayPlayer;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshot;
 import org.fogofwarlabs.sc4j.engine.timeline.Timeline;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
@@ -19,11 +20,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Tests replay playback through the engine replay format and the engine replay player: a recorded skirmish game played back from its file reaches the
- * recorded state hash every tick without checkpoint mismatch, a seek forward, back and to the end reaches the recorded state hash of its tick, also
- * through the nearest kept snapshot of a thinned timeline, a game that differs from the recording is reported at every checkpoint, the replay one
- * peer of a two-peer lockstep game recorded reaches both peers' state hashes every tick, and a game resumed from a saved game records a replay that
- * starts from the saved state and plays back to the uninterrupted game's state hashes.
+ * Tests that engine replays played back by a {@link ReplayPlayer} reach the recorded state hashes, also after seeks and from a saved game.
  */
 final class ReplayPlayerTest {
     private static final int TICK_COUNT = 1500;
@@ -31,7 +28,7 @@ final class ReplayPlayerTest {
     private static final int PATROL_TICK = 40;
     private static final int MOVE_TICK = 600;
     /**
-     * The tick of the forward seek: just after the person queued the scout's third order.
+     * The tick of the forward seek, just after the scout's third order.
      */
     private static final int SEEK_TICK = 302;
     /**
@@ -101,7 +98,7 @@ final class ReplayPlayerTest {
         Timeline timeline = player.findTimeline();
 
         Assertions.assertNotNull(timeline, "the game can snapshot");
-        Assertions.assertEquals(1, timeline.getRestoreCount(), "a seek back restores the snapshot before it");
+        Assertions.assertEquals(1, timeline.getCosts().getRestoreCount(), "a seek back restores the snapshot before it");
         Assertions.assertTrue(player.runTick());
         Assertions.assertEquals(getRecordedHash(live, SEEK_BACK_TICK + 1), game.computeStateHash(), "the playback goes on after a seek back");
 
@@ -144,7 +141,7 @@ final class ReplayPlayerTest {
         player.seek(SEEK_BACK_TICK);
 
         Assertions.assertEquals(getRecordedHash(live, SEEK_BACK_TICK), game.computeStateHash());
-        Assertions.assertEquals(SEEK_BACK_TICK - restoredTick, timeline.getResimulatedTicks(), "the seek runs on from the kept snapshot");
+        Assertions.assertEquals(SEEK_BACK_TICK - restoredTick, timeline.getCosts().getResimulatedTicks(), "the seek runs on from the kept snapshot");
         Assertions.assertEquals(0, inputs.getMismatchCount());
     }
 
@@ -238,8 +235,12 @@ final class ReplayPlayerTest {
         Game replayed = this.scenario.createGame(replay.getSetup());
         ReplayInputs inputs = this.scenario.play(replay, replayed, null, played);
 
+        StateSnapshot start = replay.getStartSnapshot();
+
         Assertions.assertEquals(SAVE_TICK, replay.getStartTick());
-        Assertions.assertNotNull(replay.getStartSnapshot());
+        Assertions.assertNotNull(start);
+        Assertions.assertEquals(0, start.getLocalSize(), "the start snapshot leaves the recording machine's local section out");
+        Assertions.assertTrue(save.getSnapshot().getLocalSize() > 0, "a save keeps the local section");
         Assertions.assertEquals(TICK_COUNT, replay.getEndTick());
         Assertions.assertEquals(TICK_COUNT, this.format.readSummary(this.format.write(replay)).getTick());
         Assertions.assertEquals(uninterrupted.subList(SAVE_TICK, TICK_COUNT), resumed, "the resumed game plays on as the saved one would have");

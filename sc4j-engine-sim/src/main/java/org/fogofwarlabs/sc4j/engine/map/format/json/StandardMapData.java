@@ -9,10 +9,8 @@ import org.jetbrains.annotations.Nullable;
 import java.util.List;
 
 /**
- * Holds the data of the engine map format beyond the engine map model, the map's extension under {@link #KEY}: the name of the tileset graphics,
- * the named locations and the triggers of the map, the victory rule's first. The tile codes of the terrain are the values of its tile layer
- * ({@link org.fogofwarlabs.sc4j.engine.terrain.TerrainLayerKey#TILE}). The slot of the neutral player that owns the resources is a neutral slot of
- * the map model ({@link org.fogofwarlabs.sc4j.engine.map.MapModel#getNeutralSlots()}).
+ * Holds the data of the engine map format beyond the engine map model, stored under {@link #KEY}: the tileset name, the named locations and
+ * the triggers. Tile codes are the values of the terrain's tile layer ({@link org.fogofwarlabs.sc4j.engine.terrain.TerrainLayerKey#TILE}).
  */
 public final class StandardMapData {
     /**
@@ -27,7 +25,7 @@ public final class StandardMapData {
     /**
      * Creates a {@link StandardMapData} instance.
      *
-     * @param tilesetName the name of the tileset graphics, which the mod's data pack resolves
+     * @param tilesetName the name of the tileset graphics
      * @param locations   the named locations in map order, copied
      * @param triggers    the triggers in map order, copied
      */
@@ -38,7 +36,7 @@ public final class StandardMapData {
     }
 
     /**
-     * @return the name of the tileset graphics, which the mod's data pack resolves
+     * @return the name of the tileset graphics
      */
     public @NotNull String getTilesetName() {
         return this.tilesetName;

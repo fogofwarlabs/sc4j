@@ -20,8 +20,7 @@ import java.io.IOException;
 import java.util.Set;
 
 /**
- * Tests the selection of a {@link TargetFilter} resolved against a content: the movement layers, the required tags and the excluded tags of the
- * target types; and the state snapshot form of a filter.
+ * Tests the selection of a resolved {@link TargetFilter} and its state snapshot form.
  */
 final class TargetFilterTest {
     /**

@@ -6,11 +6,16 @@ import org.jetbrains.annotations.NotNull;
  * Tells whether the peers of a {@link GameNetwork} can be reached and holds the connections to them. On a network of plain sockets every
  * peer is reachable at once and the connection calls do nothing ({@link #direct()}); a network over connections (Beacon.Link channels) opens
  * a connection to a peer it connects ({@link #connect}), opens it again while the peer is kept ({@link #keep}), and closes it when the peer is
- * disconnected.
+ * disconnected. A network that measures its connections tells the round trip time to a peer ({@link #getRoundTripMillis}).
  *
  * @param <A> the type of the network's addresses
  */
 public interface PeerReachability<A> {
+    /**
+     * The round trip time of a peer whose round trip was not measured.
+     */
+    long UNKNOWN_ROUND_TRIP = -1L;
+
     /**
      * Returns the reachability of a network of plain sockets: every peer is reachable directly, and the connection calls do nothing.
      *
@@ -35,6 +40,17 @@ public interface PeerReachability<A> {
      */
     boolean isRelayed(@NotNull A peer);
 
+    /**
+     * Returns the round trip time last measured on the connection to a peer.
+     *
+     * @param peer the peer's address
+     * @return the round trip time in milliseconds, or {@link #UNKNOWN_ROUND_TRIP} if the network measured none to the peer
+     * @implSpec {@link #UNKNOWN_ROUND_TRIP}.
+     */
+    default long getRoundTripMillis(@NotNull A peer) {
+        return UNKNOWN_ROUND_TRIP;
+    }
+
 
     /**
      * Connects a peer: the network opens what it needs to reach it. Connecting a peer again does nothing more while its connection is open or
@@ -56,7 +72,7 @@ public interface PeerReachability<A> {
     void keep(@NotNull A peer);
 
     /**
-     * Releases a kept peer: the network no longer opens its connection again. Releasing a peer that is not kept does nothing.
+     * Releases a kept peer: the network stops opening its connection again. Releasing a peer that is not kept does nothing.
      *
      * @param peer the peer's address
      */

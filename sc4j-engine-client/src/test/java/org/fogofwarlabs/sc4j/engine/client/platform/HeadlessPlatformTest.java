@@ -3,10 +3,7 @@ package org.fogofwarlabs.sc4j.engine.client.platform;
 import org.fogofwarlabs.sc4j.engine.client.audio.AudioDevice;
 import org.fogofwarlabs.sc4j.engine.client.audio.SilentAudioDevice;
 import org.fogofwarlabs.sc4j.engine.client.audio.SoundDecoder;
-import org.fogofwarlabs.sc4j.engine.client.host.FrameResult;
-import org.fogofwarlabs.sc4j.engine.client.host.HostApplication;
-import org.fogofwarlabs.sc4j.engine.client.host.VsyncMode;
-import org.fogofwarlabs.sc4j.engine.client.host.WindowSettings;
+import org.fogofwarlabs.sc4j.engine.client.host.*;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.engine.client.render.*;
@@ -21,8 +18,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Tests the headless platform: a window that runs frames without a screen, takes posted input and draws through its software device, silent
- * audio on the given clock, the decoders and no extras.
+ * Tests that the headless platform runs frames without a screen, takes posted input, draws through its software device and has silent audio,
+ * the WAVE decoder, no video and no extras.
  */
 final class HeadlessPlatformTest {
     private static final @NotNull String TITLE = "headless test";
@@ -40,11 +37,13 @@ final class HeadlessPlatformTest {
      */
     private static final class CountingApplication implements HostApplication {
         private final @NotNull HeadlessHostWindow window;
+        private final @NotNull HostProfile profile;
 
         private int frames;
 
         private CountingApplication(@NotNull HeadlessHostWindow window) {
-            this.window = window;
+            this.window  = window;
+            this.profile = HostProfile.createDetached();
 
             this.frames = 0;
         }
@@ -52,7 +51,7 @@ final class HeadlessPlatformTest {
         /**
          * Runs one frame: input, simulation, drawing and presenting.
          *
-         * @return what the frame did
+         * @return the outcome of the frame
          */
         @Override
         public @NotNull FrameResult runFrame() {
@@ -63,13 +62,25 @@ final class HeadlessPlatformTest {
         }
 
         /**
-         * Returns the frame rate limit of the frame just run. It is read after {@link #runFrame} returned a presented frame.
+         * Returns the frame rate limit of the frame just run; the host reads it after a presented frame.
          *
-         * @return the frames per second the host paces to, or {@code 0} to present without waiting (for example while vertical sync paces the frames)
+         * @return the frames per second the host paces to, or {@code 0} to present without waiting
          */
         @Override
         public int getFrameRateLimit() {
             return 0;
+        }
+
+        /**
+         * Returns the profile of the application's frames, in which the host measures each pass of its loop as a frame with the
+         * {@value ClientHost#EVENTS_SECTION} and {@value ClientHost#PACE_SECTION} sections ({@link ClientHost#run}). The host reads it once per
+         * run. An application that reads no profile holds a detached one ({@link HostProfile#createDetached()}).
+         *
+         * @return the detached profile of the test
+         */
+        @Override
+        public @NotNull HostProfile getProfile() {
+            return this.profile;
         }
     }
 

@@ -4,8 +4,8 @@ import org.fogofwarlabs.sc4j.engine.content.type.ContentType;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Reads the research of one unit for the client ({@link UnitFacets#RESEARCH}): the tech or upgrade it researches and how far. The facet is
- * present while the unit researches.
+ * Reads the research of one unit ({@link UnitFacets#RESEARCH}): the tech or upgrade it researches and the progress. The facet is present while the
+ * unit researches.
  */
 public interface ResearchView extends UnitFacet {
     /**

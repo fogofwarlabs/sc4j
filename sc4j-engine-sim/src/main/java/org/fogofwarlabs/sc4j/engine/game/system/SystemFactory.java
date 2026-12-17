@@ -5,8 +5,8 @@ import org.jetbrains.annotations.NotNull;
 /**
  * Creates one game system for a new game.
  * <p>
- * Determinism contract: the created system depends only on the setup and the systems created before it; the factory draws no
- * random value and calls nothing on another system (that happens in {@link GameSystem#attach}), it may only pass the systems of
+ * Determinism contract: the created system depends only on the setup, the map and the systems created before it. The factory draws no
+ * random value and calls nothing on another system (that happens in {@link GameSystem#attach}); it may only pass the systems of
  * {@link SystemContext#require} to the new system.
  *
  * @param <S> the system type

@@ -7,9 +7,9 @@ import org.jetbrains.annotations.Nullable;
 import java.util.Arrays;
 
 /**
- * Describes a hosted game room as a room directory lists it: the room name, the host's name, the map name, how many members it has and can
- * take, whether its game started, whether it is private (joining it takes its password) and the mod's own data about the room (for example its
- * game type and speed), which the engine carries unread. The same description travels on every network ({@link RoomDirectory}).
+ * Describes a room as a room directory lists it: the room name, the host's name, the map name, how many members it has and can take,
+ * whether its game started, whether it is private (joining it takes its password) and the mod's own data about the room (for example its game
+ * type and speed), which the engine carries unread. The same description travels on every network ({@link RoomDirectory}).
  */
 public final class RoomDescription {
     /**

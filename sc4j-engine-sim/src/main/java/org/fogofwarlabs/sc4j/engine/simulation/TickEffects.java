@@ -1,47 +1,40 @@
 package org.fogofwarlabs.sc4j.engine.simulation;
 
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.*;
 
 /**
- * Keeps the effects of the ticks that a simulation may still run again, so that a rollback neither plays an effect twice nor keeps one its
- * new run no longer has, and plays them outside the simulation's ticks. Every effect carries a key: its tick, its source (for example a unit)
- * and its kind (for example a sound name). The producer submits each effect of a tick after the tick ran ({@link #submit}), usually from a
- * {@link TickListener}; the journal keeps it until the client's play step ({@link #play}), which the client calls after its driver's ticks
- * returned, so that no effect plays, and no effect fails, inside a tick. The {@link Simulation} that owns the journal drives the rest:
+ * Keeps the effects of the ticks that a {@link Simulation} may run again and plays them outside the ticks ({@link #play}). An effect has a
+ * key: its tick, its source and its kind. The {@link Simulation} that owns the journal drives it:
  * <ul>
- *     <li>an effect submitted for the first time plays at the next play step, even while its tick is not confirmed yet;</li>
- *     <li>a restore of the game to an earlier tick ({@link Simulation#restore}) marks the effects of the ticks that run again; an effect
- *     submitted again with the same key is a duplicate and is skipped;</li>
- *     <li>once a tick ran again, its marked effects that were not submitted again vanished: those that played are cancelled at the next play
- *     step ({@link TickEffect#cancel}), those that did not play yet never play; both are forgotten;</li>
- *     <li>once a tick is confirmed ({@link Simulation#confirm}), no restore reaches it, and its effects are forgotten; those that did not play
- *     yet still play at the next play step.</li>
+ *     <li>an effect submitted for the first time plays at the next play step, also before its tick is confirmed;</li>
+ *     <li>after a restore ({@link Simulation#restore}), an effect submitted again with the same key is a duplicate and is skipped;</li>
+ *     <li>an effect that a run again of its tick does not submit vanishes: a played effect is cancelled at the next play step
+ *     ({@link TickEffect#cancel}), an unplayed one never plays;</li>
+ *     <li>the effects of a confirmed tick ({@link Simulation#confirm}) are forgotten; unplayed ones still play at the next play step.</li>
  * </ul>
- * A driver that never rolls back (a local game, a turn-based network game) confirms each tick after it ran, so every effect simply plays at
- * the next play step. The effects of a setup tick, which runs once before the first tick ({@link TickListener#onSetupTick}), are submitted
- * with the tick {@link #SETUP_TICK}: the journal never keeps them and plays them at the next play step. Presentation that is rebuilt from
- * the game state every tick needs no journal. A journal whose effects no play step plays keeps them, so a client that submits effects calls
- * {@link #play} once per frame.
+ * The effects of a setup tick use the tick {@link #SETUP_TICK} and are never kept. The client calls {@link #play} once per frame.
  * <p>
- * A client that runs ticks without presenting them, such as the ticks of a seek or of a fast forward, switches the journal off for them
- * ({@link #setPresenting}): the effects of those ticks are neither queued nor played, so presenting resumes without a burst of them. While a
- * restore may still reach such a tick, the journal keeps only the key of each of its effects: a run again of the tick skips the effect as a
- * duplicate, presented or not, and forgets it without a cancel if its new run no longer has it. A client that skips the effects queued so far
- * drops those that did not play yet ({@link #dropQueued}); the journal then keeps them as effects of ticks that were not presented.
+ * A confirmed-only effect ({@link #submitConfirmed}) is queued only once its tick is confirmed. A vanished effect with a match window
+ * ({@link #submit(int, Object, Object, TickEffect, int)}) waits until the ticks that run again reach the frontier
+ * ({@link Simulation#getFrontierTick()}) and the end of its window; a submit of the same source and kind at a later tick within the window takes
+ * it over, and it goes on as it is.
  * <p>
- * The journal is not thread-safe; the simulation, the producer and the play step use it on the game's thread.
+ * While the journal does not present ({@link #setPresenting}), submitted effects are neither queued nor played; the journal keeps only their
+ * keys while a restore may reach their tick. {@link #dropQueued} drops the queued effects that did not play.
+ * <p>
+ * The journal is not thread-safe.
  */
 public final class TickEffects {
     /**
-     * The tick of the effects of a setup tick ({@link Simulation#setupTick}): below every tick, so that the journal plays them at the next play
-     * step and never keeps them for a restore.
+     * The tick of the effects of a setup tick ({@link Simulation#setupTick}), below every tick.
      */
     public static final int SETUP_TICK = -1;
 
     /**
-     * The effect an entry of a tick that was not presented holds in place of its own, so that the journal keeps only its key: it plays nothing.
+     * The effect held by an entry of a tick that was not presented; it plays nothing.
      */
     private static final @NotNull TickEffect NOT_PRESENTED_EFFECT = () -> {
     };
@@ -50,23 +43,31 @@ public final class TickEffects {
      * Holds one submitted effect with its key.
      */
     private static final class Entry {
-        private final int tick;
+        private int tick;
         private final @NotNull Object source;
         private final @NotNull Object kind;
 
+        private final boolean confirmedOnly;
+
         private @NotNull TickEffect effect;
         private boolean presented;
+        private int matchWindow;
 
         private boolean current;
         private boolean played;
 
-        private Entry(int tick, @NotNull Object source, @NotNull Object kind, @NotNull TickEffect effect, boolean presented) {
+        private Entry(int tick, @NotNull Object source, @NotNull Object kind,
+                      boolean confirmedOnly,
+                      @NotNull TickEffect effect, boolean presented, int matchWindow) {
             this.tick   = tick;
             this.source = source;
             this.kind   = kind;
 
-            this.effect    = effect;
-            this.presented = presented;
+            this.confirmedOnly = confirmedOnly;
+
+            this.effect      = effect;
+            this.presented   = presented;
+            this.matchWindow = matchWindow;
 
             this.current = true;
             this.played  = false;
@@ -77,7 +78,19 @@ public final class TickEffects {
         }
 
         /**
-         * Keeps the entry as one of a tick that was not presented: its key without its effect.
+         * Tests whether a submit of a later tick takes this vanished effect over: the same source, kind and presenting state, at a tick within
+         * the match window after the effect's own.
+         */
+        private boolean isMatchedBy(int tick, @NotNull Object source, @NotNull Object kind, boolean presenting) {
+            return tick > this.tick &&
+                   tick - this.tick <= this.matchWindow &&
+                   this.presented == presenting &&
+                   Objects.equals(this.source, source) &&
+                   Objects.equals(this.kind, kind);
+        }
+
+        /**
+         * Replaces the effect of the entry with {@link #NOT_PRESENTED_EFFECT}.
          */
         private void dropEffect() {
             this.effect    = NOT_PRESENTED_EFFECT;
@@ -86,6 +99,7 @@ public final class TickEffects {
     }
 
     private final @NotNull List<@NotNull Entry> entries;
+    private final @NotNull List<@NotNull Entry> waiting;
     private final @NotNull ArrayDeque<@NotNull Entry> queue;
 
     private boolean presenting;
@@ -96,13 +110,14 @@ public final class TickEffects {
     private int skippedCount;
     private int cancelledCount;
     private int droppedCount;
+    private int takenOverCount;
 
     /**
-     * Creates a {@link TickEffects} instance without effects, before the first tick, that presents the ticks. The simulation creates its
-     * journal.
+     * Creates a {@link TickEffects} instance without effects that presents the ticks.
      */
     TickEffects() {
         this.entries = new ArrayList<>();
+        this.waiting = new ArrayList<>();
         this.queue   = new ArrayDeque<>();
 
         this.presenting = true;
@@ -113,113 +128,138 @@ public final class TickEffects {
         this.skippedCount   = 0;
         this.cancelledCount = 0;
         this.droppedCount   = 0;
+        this.takenOverCount = 0;
     }
 
     /**
-     * @return {@code true} if the ticks that run now are presented, so that their effects play at the play step, {@code false} otherwise
+     * @return {@code true} if the ticks that run are presented, {@code false} otherwise
      */
     public boolean isPresenting() {
         return this.presenting;
     }
 
     /**
-     * Sets whether the client presents the ticks that run from now on, as the class description says: an effect submitted while the journal
-     * does not present is neither queued nor played, and only its key is kept while a restore may reach its tick. The effects queued before
-     * stay queued and play at the next play step, unless the client drops them ({@link #dropQueued}).
+     * Sets whether the following ticks are presented. An effect submitted while the journal does not present is neither queued nor played.
+     * The effects queued before stay queued ({@link #dropQueued}).
      *
-     * @param presenting whether the ticks that run from now on are presented
+     * @param presenting whether the following ticks are presented
      */
     public void setPresenting(boolean presenting) {
         this.presenting = presenting;
     }
 
     /**
-     * @return the ticks confirmed so far: the effects of the ticks below this count are final
+     * @return the count of confirmed ticks
      */
     public int getConfirmedTicks() {
         return this.confirmedTicks;
     }
 
     /**
-     * @return the effects kept for a rollback: submitted, of ticks not confirmed yet, those of ticks that were not presented included
+     * @return the number of effects kept for a rollback, including those of ticks that were not presented
      */
     public int getPendingCount() {
         return this.entries.size();
     }
 
     /**
-     * @return the effects the next play step plays or cancels
+     * @return the number of vanished effects with a match window that wait to be taken over
+     */
+    public int getWaitingCount() {
+        return this.waiting.size();
+    }
+
+    /**
+     * @return the number of effects the next play step plays or cancels
      */
     public int getQueuedCount() {
         return this.queue.size();
     }
 
     /**
-     * @return the effects played so far
+     * @return the number of effects played so far
      */
     public int getPlayedCount() {
         return this.playedCount;
     }
 
     /**
-     * @return the effects skipped so far as duplicates of a tick that ran again
+     * @return the number of effects skipped so far as duplicates of a tick that ran again
      */
     public int getSkippedCount() {
         return this.skippedCount;
     }
 
     /**
-     * @return the played effects cancelled so far because a tick that ran again no longer had them
+     * @return the number of played effects cancelled so far
      */
     public int getCancelledCount() {
         return this.cancelledCount;
     }
 
     /**
-     * @return the effects dropped so far before they played: because a tick that ran again no longer had them, or by {@link #dropQueued}
+     * @return the number of effects dropped so far before they played, by a run again of their tick or by {@link #dropQueued}
      */
     public int getDroppedCount() {
         return this.droppedCount;
     }
 
+    /**
+     * @return the number of vanished effects with a match window that a submit of a later tick took over so far
+     */
+    public int getTakenOverCount() {
+        return this.takenOverCount;
+    }
+
 
     /**
-     * Submits an effect of a tick: queues it for the next play step unless the journal holds an effect of the same key, which a run of the
-     * tick before the rollback submitted. Within one run of a tick, a second effect of the same key is skipped too. The journal holds no effect
-     * of a confirmed tick or of a setup tick, so each of their effects is queued. The effect does not play here: it plays at the next play step,
-     * possibly after later ticks, so it takes the values it shows now ({@link TickEffect}). While the journal does not present the ticks
-     * ({@link #setPresenting}), an effect that is not a duplicate is neither queued nor played; the journal keeps only its key, for a tick a
-     * restore may reach.
+     * Submits an effect of a tick without a match window ({@link #submit(int, Object, Object, TickEffect, int)}).
      *
      * @param tick   the tick of the effect, {@link #SETUP_TICK} for an effect of a setup tick
      * @param source the source of the effect, compared by {@link Object#equals}
      * @param kind   the kind of the effect, compared by {@link Object#equals}
      * @param effect the effect
-     * @return {@code true} if the effect was queued, {@code false} if it was skipped or its tick is not presented
+     * @return {@code true} if the effect was queued, {@code false} if it was skipped, taken over or its tick is not presented
      */
     public boolean submit(int tick, @NotNull Object source, @NotNull Object kind, @NotNull TickEffect effect) {
+        return this.submit(tick, source, kind, effect, 0);
+    }
+
+    /**
+     * Submits an effect of a tick and queues it for the next play step, unless the journal holds an effect of the same key. Effects of a
+     * confirmed tick or a setup tick are always queued. While the journal does not present ({@link #setPresenting}), only the key is kept.
+     * <p>
+     * A submit takes over a waiting effect ({@link #getWaitingCount()}) with the same source, kind and presenting state whose match window
+     * covers the tick: the waiting effect moves to this tick and window and goes on as it is; the given effect is not used.
+     *
+     * @param tick        the tick of the effect, {@link #SETUP_TICK} for an effect of a setup tick
+     * @param source      the source of the effect, compared by {@link Object#equals}
+     * @param kind        the kind of the effect, compared by {@link Object#equals}
+     * @param effect      the effect
+     * @param matchWindow the ticks after its own within which a later submit takes the vanished effect over, {@code 0} for none
+     * @return {@code true} if the effect was queued, {@code false} if it was skipped, taken over or its tick is not presented
+     * @throws IllegalArgumentException if the match window is negative
+     */
+    public boolean submit(int tick, @NotNull Object source, @NotNull Object kind, @NotNull TickEffect effect, int matchWindow) {
+        if (matchWindow < 0) {
+            throw Exceptions.newIllegalArgumentException("Invalid match window: {0}", matchWindow);
+        }
+
         boolean kept = tick >= this.confirmedTicks;
 
-        if (kept) {
-            for (Entry entry : this.entries) {
-                if (entry.hasKey(tick, source, kind)) {
-                    entry.current = true;
-                    this.skippedCount++;
-
-                    return false;
-                }
-            }
+        if (kept && (this.skipDuplicate(tick, source, kind) || this.takeOver(tick, source, kind, matchWindow))) {
+            return false;
         }
 
         if (!this.presenting) {
             if (kept) {
-                this.entries.add(new Entry(tick, source, kind, NOT_PRESENTED_EFFECT, false));
+                this.entries.add(new Entry(tick, source, kind, false, NOT_PRESENTED_EFFECT, false, matchWindow));
             }
 
             return false;
         }
 
-        Entry submitted = new Entry(tick, source, kind, effect, true);
+        Entry submitted = new Entry(tick, source, kind, false, effect, true, matchWindow);
 
         if (kept) {
             this.entries.add(submitted);
@@ -231,11 +271,88 @@ public final class TickEffects {
     }
 
     /**
-     * Plays the effects submitted since the last play step and cancels the played effects that a tick run again no longer has, in the order the
-     * ticks gave them. The client calls it after its driver's ticks returned, outside every tick. An effect leaves the queue before it plays or
-     * is cancelled, so an exception of one reaches the caller and the next play step goes on with the effects after it.
+     * Submits a confirmed-only effect of a tick as {@link #submit(int, Object, Object, TickEffect)} does, but queues it only once its tick is
+     * confirmed ({@link Simulation#confirm}). An effect of a confirmed tick or a setup tick is queued at once.
      *
-     * @return the effects that played
+     * @param tick   the tick of the effect, {@link #SETUP_TICK} for an effect of a setup tick
+     * @param source the source of the effect, compared by {@link Object#equals}
+     * @param kind   the kind of the effect, compared by {@link Object#equals}
+     * @param effect the effect
+     * @return {@code true} if the effect was queued or waits for its tick's confirmation, {@code false} otherwise
+     */
+    public boolean submitConfirmed(int tick, @NotNull Object source, @NotNull Object kind, @NotNull TickEffect effect) {
+        boolean kept = tick >= this.confirmedTicks;
+
+        if (kept && this.skipDuplicate(tick, source, kind)) {
+            return false;
+        }
+
+        if (!this.presenting) {
+            if (kept) {
+                this.entries.add(new Entry(tick, source, kind, true, NOT_PRESENTED_EFFECT, false, 0));
+            }
+
+            return false;
+        }
+
+        Entry submitted = new Entry(tick, source, kind, kept, effect, true, 0);
+
+        if (kept) {
+            this.entries.add(submitted);
+        } else {
+            this.queue.addLast(submitted);
+        }
+
+        return true;
+    }
+
+    /**
+     * Marks the kept effect of a key current again and counts the skip.
+     */
+    private boolean skipDuplicate(int tick, @NotNull Object source, @NotNull Object kind) {
+        for (Entry entry : this.entries) {
+            if (entry.hasKey(tick, source, kind)) {
+                entry.current = true;
+                this.skippedCount++;
+
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Moves the first waiting effect that the submit matches to the submit's tick.
+     */
+    private boolean takeOver(int tick, @NotNull Object source, @NotNull Object kind, int matchWindow) {
+        for (int index = 0; index < this.waiting.size(); index++) {
+            Entry entry = this.waiting.get(index);
+
+            if (!entry.isMatchedBy(tick, source, kind, this.presenting)) {
+                continue;
+            }
+
+            this.waiting.remove(index);
+
+            entry.tick        = tick;
+            entry.matchWindow = matchWindow;
+            entry.current     = true;
+
+            this.entries.add(entry);
+            this.takenOverCount++;
+
+            return true;
+        }
+
+        return false;
+    }
+
+    /**
+     * Plays the queued effects and cancels the vanished played ones, in queue order. Call it outside the ticks. An effect leaves the queue
+     * before it plays, so after an exception the next play step goes on with the following effects.
+     *
+     * @return the number of effects that played
      */
     public int play() {
         int played = 0;
@@ -260,11 +377,10 @@ public final class TickEffects {
     }
 
     /**
-     * Drops the effects queued for the next play step that did not play yet, for a client that skips the effects submitted so far, such as
-     * those of setup ticks it does not present: they never play, and while a restore may still reach their tick the journal keeps only their
-     * keys, as effects of a tick that was not presented. The cancels of played effects stay queued.
+     * Drops the queued effects that did not play and the confirmed-only effects that wait for their tick's confirmation. The journal keeps
+     * their keys as effects of ticks that were not presented. Queued cancels stay.
      *
-     * @return the effects dropped
+     * @return the number of effects dropped
      */
     public int dropQueued() {
         int dropped = 0;
@@ -281,14 +397,21 @@ public final class TickEffects {
             dropped++;
         }
 
+        for (Entry entry : this.entries) {
+            if (entry.confirmedOnly && entry.presented && !entry.played) {
+                entry.dropEffect();
+                dropped++;
+            }
+        }
+
         this.droppedCount += dropped;
 
         return dropped;
     }
 
     /**
-     * Marks the effects of the ticks from a tick on, which run again after a rollback: an effect that their new run submits again is a
-     * duplicate, one that it does not submit is dropped at the end of its tick.
+     * Marks the effects of the ticks from a tick on as not current. A marked effect that the run again does not submit vanishes at the end of
+     * its tick.
      *
      * @param tick the first tick that runs again
      */
@@ -301,13 +424,13 @@ public final class TickEffects {
     }
 
     /**
-     * Ends a run of a tick: forgets the effects of the tick that a rollback marked and its new run did not submit again, queues the cancel of
-     * those that played in the order they were submitted and takes those that did not play yet off the queue. Those submitted while the journal
-     * did not present, and those dropped unplayed ({@link #dropQueued}), are forgotten without a cancel.
+     * Ends a run of a tick. The marked effects of the tick that were not submitted again vanish; those with a match window wait instead. Once
+     * the run reaches the frontier, the waiting effects whose window ends at the tick or before vanish.
      *
-     * @param tick the tick that ran
+     * @param tick         the tick that ran
+     * @param frontierTick the frontier after the run ({@link Simulation#getFrontierTick()})
      */
-    void endTick(int tick) {
+    void endTick(int tick, int frontierTick) {
         for (Iterator<Entry> iterator = this.entries.iterator(); iterator.hasNext(); ) {
             Entry entry = iterator.next();
 
@@ -317,24 +440,23 @@ public final class TickEffects {
 
             iterator.remove();
 
-            if (!entry.presented) {
-                continue;
-            }
-
-            if (entry.played) {
-                this.queue.addLast(entry);
+            if (entry.matchWindow > 0) {
+                this.waiting.add(entry);
             } else {
-                this.queue.remove(entry);
-                this.droppedCount++;
+                this.vanish(entry);
             }
+        }
+
+        if (tick + 1 >= frontierTick) {
+            this.resolveWaiting(tick);
         }
     }
 
     /**
-     * Confirms the ticks below a count: no rollback reaches them any more, so their effects are final and forgotten; those that did not play
-     * yet still play at the next play step.
+     * Confirms the ticks below a count and forgets their effects. Their confirmed-only effects are queued in tick order, in submission order
+     * within a tick. Waiting effects keep waiting.
      *
-     * @param ticks the ticks confirmed so far
+     * @param ticks the number of ticks confirmed so far
      */
     void confirm(int ticks) {
         if (ticks <= this.confirmedTicks) {
@@ -342,6 +464,74 @@ public final class TickEffects {
         }
 
         this.confirmedTicks = ticks;
-        this.entries.removeIf(entry -> entry.tick < ticks);
+
+        List<Entry> released = null;
+
+        for (Iterator<Entry> iterator = this.entries.iterator(); iterator.hasNext(); ) {
+            Entry entry = iterator.next();
+
+            if (entry.tick >= ticks) {
+                continue;
+            }
+
+            iterator.remove();
+
+            if (entry.confirmedOnly && entry.presented && !entry.played) {
+                if (released == null) {
+                    released = new ArrayList<>();
+                }
+
+                released.add(entry);
+            }
+        }
+
+        if (released != null) {
+            released.sort(Comparator.comparingInt(entry -> entry.tick));
+            this.queue.addAll(released);
+        }
+    }
+
+    /**
+     * Drops the course after the game's tick: the waiting effects vanish.
+     */
+    void dropCourse() {
+        for (Entry entry : this.waiting) {
+            this.vanish(entry);
+        }
+
+        this.waiting.clear();
+    }
+
+    /**
+     * Lets every waiting effect whose match window ends at a tick or before vanish, in waiting order.
+     */
+    private void resolveWaiting(int tick) {
+        for (Iterator<Entry> iterator = this.waiting.iterator(); iterator.hasNext(); ) {
+            Entry entry = iterator.next();
+
+            if (entry.tick + entry.matchWindow > tick) {
+                continue;
+            }
+
+            iterator.remove();
+            this.vanish(entry);
+        }
+    }
+
+    /**
+     * Lets an effect vanish: queues the cancel of a played effect or takes an unplayed one off the queue. An effect that was not presented is
+     * forgotten.
+     */
+    private void vanish(@NotNull Entry entry) {
+        if (!entry.presented) {
+            return;
+        }
+
+        if (entry.played) {
+            this.queue.addLast(entry);
+        } else {
+            this.queue.remove(entry);
+            this.droppedCount++;
+        }
     }
 }

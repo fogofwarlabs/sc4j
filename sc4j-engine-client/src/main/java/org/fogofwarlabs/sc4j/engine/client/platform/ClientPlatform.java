@@ -7,14 +7,12 @@ import org.fogofwarlabs.sc4j.engine.client.video.VideoDecoder;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Chooses every device of a client: the window system ({@link #createHost}) whose windows bring their input, pointer, input method and
- * {@link org.fogofwarlabs.sc4j.engine.client.render.GraphicsDevice}, the audio device, the sound and video decoders and the optional
- * operating system extras. The application selects one platform per process: the desktop platform on a window, the
- * {@link HeadlessPlatform} for tests and tools.
+ * Chooses every device of a client: the window system ({@link #createHost}), the audio device, the sound and video decoders and the optional
+ * operating system extras. An application selects one platform per process.
  */
 public interface ClientPlatform {
     /**
-     * @return the platform's name for logs
+     * @return the platform's name
      */
     @NotNull String getName();
 
@@ -35,7 +33,7 @@ public interface ClientPlatform {
 
 
     /**
-     * Creates a {@link ClientHost} instance: initializes the window system for the calling thread.
+     * Creates a {@link ClientHost} instance that initializes the window system for the calling thread.
      *
      * @return the created {@link ClientHost} instance, closed by the caller
      * @throws IllegalStateException if the window system cannot be initialized

@@ -24,8 +24,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 /**
- * Tests that the trigger types of the engine map format build the engine condition and action objects with their fields, and that a game adds a
- * condition type of its own by name.
+ * Tests that {@link JsonTriggerTypes} builds the engine conditions and actions from their fields and takes a game's own types.
  */
 final class JsonTriggerTypesTest {
     private static final int SWITCH = 3;

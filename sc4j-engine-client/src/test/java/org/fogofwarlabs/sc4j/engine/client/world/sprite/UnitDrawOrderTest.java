@@ -15,7 +15,7 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Tests the draw order of the units: the units and the dying units of a game view, in increasing depth of their positions.
+ * Tests that {@link UnitDrawOrder} sorts the units and dying units of a game view by increasing depth.
  */
 final class UnitDrawOrderTest {
     private static final int DYING_TIME = 4;

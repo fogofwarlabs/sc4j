@@ -5,7 +5,8 @@ import org.jetbrains.annotations.NotNull;
 
 /**
  * Receives the outcome of the requests it sent through the client: a node session (registrations, node lists), a hosted room (publications,
- * withdrawals) or a room search (listings).
+ * withdrawals), a room search (listings), a channel handshake (offers and answers) or the community part's topic requests (subscriptions,
+ * presences, chat lines, sign-outs).
  */
 interface RequestOwner {
     /**

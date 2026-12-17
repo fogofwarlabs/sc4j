@@ -40,11 +40,7 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Tests the engine default game view on the skirmish map: players with their factions and colours, units by object with their read-only state,
- * unit search by point and rectangle, visibility and resources of the local player, the units of a game with only the default systems, which
- * show none of the facets of the missing systems, the facets a game adds or replaces, a rally point on an enemy unit that shows only what the
- * owner sees, dying units apart from the units and the unit search, and the views of unit and projectile pools that grow after the view was
- * built.
+ * Tests that {@link StandardGameView} shows the players, units, facets, visibility and resources of a game, also for dying units and growing pools.
  */
 final class StandardGameViewTest {
     private static final int SCOUT_X = 400;
@@ -153,8 +149,9 @@ final class StandardGameViewTest {
 
         builder.getContent().register(post, new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.HIT_POINTS, 10).build());
 
-        GameSetup setup = new GameSetup.Builder(new MapReference("empty", new byte[0])).addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
-                                                                                       .build();
+        GameSetup setup = new GameSetup.Builder(new MapReference("empty", 0L, new byte[0]))
+                .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
+                .build();
 
         return Game.create(builder.build(), setup);
     }
@@ -178,9 +175,10 @@ final class StandardGameViewTest {
         builder.getContent().register(bow, new TypeDefinition.Builder<>(WeaponType.KIND).set(WeaponProperties.PROJECTILE, arrowFlight).build());
         builder.getContent().register(post, new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.HIT_POINTS, 10).build());
 
-        GameSetup setup = new GameSetup.Builder(new MapReference("empty", new byte[0])).addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
-                                                                                       .addPlayer(new PlayerSlot(1, ControllerKind.HUMAN, 1, 1, null))
-                                                                                       .build();
+        GameSetup setup = new GameSetup.Builder(new MapReference("empty", 0L, new byte[0]))
+                .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
+                .addPlayer(new PlayerSlot(1, ControllerKind.HUMAN, 1, 1, null))
+                .build();
 
         return Game.create(builder.build(), setup);
     }

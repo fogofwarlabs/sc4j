@@ -9,8 +9,8 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 
 /**
- * Tests that a Beacon.Link game network reads its session's overlay only when it carries datagrams, so that a session without an overlay backs
- * a network and its room directory.
+ * Tests that a Beacon.Link game network reads its session's overlay only when it carries datagrams: a session without an overlay backs a
+ * network and its room directory.
  */
 final class LinkNetworkTest {
     private static final int SELF_KEY = 7;

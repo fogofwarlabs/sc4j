@@ -5,8 +5,8 @@ import org.junit.jupiter.api.Tag;
 import java.lang.annotation.*;
 
 /**
- * Marks a test of the built user package ({@link RuntimeTestResources#getDistribution()}): the package holds every mod, so the test runs only
- * in the Gradle task {@code distributionTest} of this module, which builds the package first, never in {@code test} or {@code check}.
+ * Marks a test of the built user package ({@link RuntimeTestResources#getDistribution()}). The test runs only in the Gradle task
+ * {@code distributionTest} of this module, which builds the package first, never in {@code test} or {@code check}.
  */
 @Documented
 @Retention(RetentionPolicy.RUNTIME)

@@ -7,8 +7,8 @@ import org.fogofwarlabs.sc4j.engine.trigger.TriggerTimers;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Holds when the time a timer of the trigger system still counts down ({@link TriggerTimers#get}) compares with a time in the time unit of the
- * timers, through the timers of the context ({@link TriggerContext#requireTimers}). It does not hold for a timer the trigger system does not have.
+ * Holds when the remaining time of a timer ({@link TriggerTimers#get}) compares with a time in the time unit of the timers
+ * ({@link TriggerContext#requireTimers}). It does not hold for a timer the trigger system does not have.
  */
 public final class TimerCondition implements TriggerCondition {
     private final int timer;

@@ -7,7 +7,7 @@ import org.fogofwarlabs.sc4j.beaconlink.peer.MeshPeer;
 import org.fogofwarlabs.sc4j.beaconlink.peer.bootstrap.KnownNodes;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.file.ConfiguredNode;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.identity.IdentityKey;
-import org.fogofwarlabs.sc4j.beaconlink.protocol.message.HomePeerListUtils;
+import org.fogofwarlabs.sc4j.beaconlink.protocol.message.HomeNodeListUtils;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.message.NodeEndpoint;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.room.RoomKey;
 import org.jetbrains.annotations.NotNull;
@@ -27,7 +27,7 @@ import java.util.List;
  * first and are never replaced by learned ones. While the session knows fewer than {@value #FEW_LEARNED_NODES} learned peers, its listed nodes
  * are asked for their node lists again ({@link NodeSession}).
  * <p>
- * The session's home nodes are its first registered nodes, at most {@value HomePeerListUtils#MAXIMUM_COUNT}.
+ * The session's home nodes are its first registered nodes, at most {@value HomeNodeListUtils#MAXIMUM_COUNT}.
  */
 final class NodeSessions {
     private static final @NotNull Logger LOGGER = Logger.of(NodeSessions.class);
@@ -60,12 +60,12 @@ final class NodeSessions {
     private final @NotNull List<@NotNull NodeSession> nodes;
 
     /**
-     * Creates a {@link NodeSessions} instance with the seeds of the known nodes and the best learned peers ({@link KnownNodes#selectPeers},
+     * Creates a {@link NodeSessions} instance with the configured nodes of the known nodes and the best learned peers ({@link KnownNodes#selectPeers},
      * each counting one failed start until it registers the session). Host names of the list are resolved here; a node listed twice at one
      * address is contacted once.
      *
      * @param client     the client whose session contacts the nodes
-     * @param knownNodes the run's seeds and the shared learned peers, which the session records what it finds into
+     * @param knownNodes the run's configured nodes and the shared learned peers, which the session records what it finds into
      * @param nowMillis  the protocol clock time
      */
     NodeSessions(@NotNull BeaconLinkClient client, @NotNull KnownNodes knownNodes, long nowMillis) {
@@ -74,10 +74,10 @@ final class NodeSessions {
 
         this.nodes = new ArrayList<>();
 
-        List<ConfiguredNode> seeds = knownNodes.getSeeds();
-        int learnedLimit = Math.clamp(MAXIMUM_NODES - seeds.size(), 0, MAXIMUM_LEARNED_NODES);
+        List<ConfiguredNode> configuredNodes = knownNodes.getConfiguredNodes();
+        int learnedLimit = Math.clamp(MAXIMUM_NODES - configuredNodes.size(), 0, MAXIMUM_LEARNED_NODES);
 
-        for (ConfiguredNode node : seeds) {
+        for (ConfiguredNode node : configuredNodes) {
             this.add(node, false, nowMillis);
         }
 
@@ -95,7 +95,7 @@ final class NodeSessions {
     }
 
     /**
-     * @return the run's seeds and the shared learned peers the session contacts and records into
+     * @return the run's configured nodes and the shared learned peers the session contacts and records into
      */
     @NotNull KnownNodes getKnownNodes() {
         return this.knownNodes;
@@ -109,13 +109,13 @@ final class NodeSessions {
     }
 
     /**
-     * @return the session's home nodes: its first registered nodes whose key is known, in list order, at most {@value HomePeerListUtils#MAXIMUM_COUNT}
+     * @return the session's home nodes: its first registered nodes whose key is known, in list order, at most {@value HomeNodeListUtils#MAXIMUM_COUNT}
      */
     @NotNull List<@NotNull NodeSession> getHomeNodes() {
-        List<NodeSession> homeNodes = new ArrayList<>(HomePeerListUtils.MAXIMUM_COUNT);
+        List<NodeSession> homeNodes = new ArrayList<>(HomeNodeListUtils.MAXIMUM_COUNT);
 
         for (NodeSession node : this.nodes) {
-            if (homeNodes.size() < HomePeerListUtils.MAXIMUM_COUNT && node.isRegistered() && node.getEndpoint() != null) {
+            if (homeNodes.size() < HomeNodeListUtils.MAXIMUM_COUNT && node.isRegistered() && node.getEndpoint() != null) {
                 homeNodes.add(node);
             }
         }
@@ -127,7 +127,7 @@ final class NodeSessions {
      * @return the keys and addresses of the session's home nodes, for the records that name them
      */
     @NotNull List<@NotNull NodeEndpoint> getHomeEndpoints() {
-        List<NodeEndpoint> endpoints = new ArrayList<>(HomePeerListUtils.MAXIMUM_COUNT);
+        List<NodeEndpoint> endpoints = new ArrayList<>(HomeNodeListUtils.MAXIMUM_COUNT);
 
         for (NodeSession node : this.getHomeNodes()) {
             NodeEndpoint endpoint = node.getEndpoint();

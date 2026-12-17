@@ -37,7 +37,7 @@ import java.util.Locale;
 
 /**
  * Tests the engine scene of stored games: it lists the replays of a storage folder that the mod's replay format reads (newest first,
- * unreadable and foreign files left out) as table rows of map, players, game time, date and file name, gives its dialog a centred title and
+ * unreadable and foreign files left out) as table rows of map, players, game time, date and file name, gives its dialog a centered title and
  * buttons, opens the selected entry with Enter and goes back with Escape; two playing slots read as {@code A vs B} in the mod's names.
  */
 final class GameFileListSceneTest {
@@ -45,7 +45,7 @@ final class GameFileListSceneTest {
 
     private static final @NotNull String MAGIC = "TESTREP ";
     /**
-     * The client time of one tick of the test replays: one second, so that a file of 14 bytes runs {@code 0:14}.
+     * The tick rate of the test replays: one second per tick; a file of 14 bytes runs {@code 0:14}.
      */
     private static final @NotNull TickRate TICK_RATE = TickRate.ofMilliseconds(1000);
     /**
@@ -117,6 +117,7 @@ final class GameFileListSceneTest {
         return DATE_FORMAT.format(Instant.ofEpochMilli(time).atZone(ZoneId.systemDefault()));
     }
 
+
     @Test
     void game_file_list_scene_lists_the_readable_replays_and_reports_the_choice(@TempDir @NotNull Path storage) throws IOException,
                                                                                                                        ManifestException,
@@ -149,7 +150,7 @@ final class GameFileListSceneTest {
             for (int id : new int[]{GameFileListScene.TITLE_ID, GameFileListScene.OPEN_ID, GameFileListScene.BACK_ID}) {
                 TextWidget widget = scene.getLayer().getController().get(id, TextWidget.class);
 
-                Assertions.assertEquals(TextAlignment.CENTER, widget.getTextAlignment(), "widget " + id + " is centred");
+                Assertions.assertEquals(TextAlignment.CENTER, widget.getTextAlignment(), "widget " + id + " is centered");
             }
 
             press(client, Key.ENTER);

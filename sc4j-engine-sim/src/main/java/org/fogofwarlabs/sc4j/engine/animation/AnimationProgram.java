@@ -11,15 +11,14 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * Holds one flattened animation program: its instructions in position order and its labels. Several animation sets and kinds may enter the same
- * program at different positions, so code that animations share exists once.
+ * Holds one flattened animation program: its instructions in position order and its labels. Several animation sets and kinds may enter the
+ * same program at different positions.
  * <p>
- * After an instruction the program goes on at the next position, which is the following position unless the program has a successor table: then the
- * table names the next position of each position, so that instructions of different lengths in a binary script format can keep their byte addresses
- * as positions ({@link #getNextPosition}).
+ * After an instruction the program goes on at the following position, or at the position its successor table names
+ * ({@link #getNextPosition}).
  * <p>
- * A program is checked when it is created: every label, every branch target ({@link BranchInstruction}) and every successor lies inside the program
- * (a successor may also be the program length, the end), and label names are unique. The library that registers a program owns its index.
+ * Every label, branch target ({@link BranchInstruction}) and successor must lie inside the program (a successor may also be the program length,
+ * the end), and label names must be unique.
  */
 public final class AnimationProgram extends ContentType {
     /**
@@ -45,8 +44,7 @@ public final class AnimationProgram extends ContentType {
     }
 
     /**
-     * Creates an {@link AnimationProgram} instance with an optional successor table. The program is checked as the class description says,
-     * successors included.
+     * Creates an {@link AnimationProgram} instance with an optional successor table.
      *
      * @param id           the content id
      * @param instructions the instructions in position order, at least one, copied

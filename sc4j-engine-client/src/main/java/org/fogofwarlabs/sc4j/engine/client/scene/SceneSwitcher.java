@@ -9,19 +9,14 @@ import org.jetbrains.annotations.Nullable;
 import java.io.IOException;
 
 /**
- * Switches the scenes of a client: it holds the current scene and the scene requested next. Popups, dialogs and overlays over the scene are
- * layers of the client's {@link org.fogofwarlabs.sc4j.engine.client.ui.UiLayerStack}, not scenes.
+ * Switches the scenes of a client: it holds the current scene and the scene requested next.
  * <p>
- * A switch opens the next scene first: if it fails to open, the current scene stays and the listener hears of the failure;
- * otherwise the left scene is closed (unless it is the retained scene, which its owner keeps for later) and the next one
- * becomes current, and the running drag of the client's {@link PointerCapture} is cancelled. A requested scene ({@link #replace}) is switched to
- * when the client applies it ({@link #applyPendingScene}), after its transition when it has one.
+ * A switch opens the next scene first. If it fails to open, the current scene stays and the listener hears of the failure; otherwise the left
+ * scene is closed unless it is the retained scene, the next one becomes current and the running drag of the {@link PointerCapture} is cancelled.
+ * A requested scene ({@link #replace}) is switched to when the client applies it ({@link #applyPendingScene}), after its transition if it has one.
  * <p>
- * A scene covers the current scene for a while ({@link #cover}), for example a loading screen, until it is taken off ({@link #uncover}). The
- * covering scene is the current scene: the switcher updates and draws it and hands it the input. The covered scene stays open and keeps the
- * running pointer drag, and the switcher neither updates nor draws it. While the cover is up, the switches ({@link #switchTo},
- * {@link #replace}, {@link #applyPendingScene}, {@link #clearPendingScene}) act on the covered scene with the same open, close, drag and
- * listener rules, and the covered scene they leave is current again when the cover is taken off.
+ * A covering scene ({@link #cover}) is the current scene until it is taken off ({@link #uncover}). The covered scene stays open, keeps the running
+ * pointer drag and is neither updated nor drawn; the switches act on it with the same rules.
  * <p>
  * Each frame the client calls {@link #applyPendingScene}, {@link #update} and {@link #draw}, in that order.
  *
@@ -37,9 +32,8 @@ public final class SceneSwitcher<C, S, T extends Scene<C, S>> {
      */
     public interface Listener<T> {
         /**
-         * Called after a scene became current: the switcher opened it and closed the left scene unless it stays open. A scene that covers the
-         * current scene ({@link SceneSwitcher#cover}) becomes current with the covered scene as the left scene, which stays open; when it is
-         * taken off ({@link SceneSwitcher#uncover}), the covered scene, which is open, becomes current again.
+         * Called after a scene became current. A covering scene ({@link SceneSwitcher#cover}) becomes current with the covered scene as the left
+         * scene; when it is taken off ({@link SceneSwitcher#uncover}), the covered scene becomes current again.
          *
          * @param previous the left scene, or {@code null} for the first scene
          * @param next     the new current scene
@@ -47,8 +41,7 @@ public final class SceneSwitcher<C, S, T extends Scene<C, S>> {
         void onSwitched(@Nullable T previous, @NotNull T next);
 
         /**
-         * Called after a switch while a scene covers the current scene: the switcher opened the next covered scene and closed the left one
-         * unless it stays open. The covering scene stays current. The default does nothing.
+         * Called after a switch of the covered scene while a scene covers it. The covering scene stays current. The default does nothing.
          *
          * @param previous the left covered scene
          * @param next     the new covered scene
@@ -81,7 +74,7 @@ public final class SceneSwitcher<C, S, T extends Scene<C, S>> {
      * Creates a {@link SceneSwitcher} instance without scenes.
      *
      * @param context        the context the scenes open with
-     * @param listener       hears the switches
+     * @param listener       the listener of the switches
      * @param pointerCapture the client's pointer capture, whose drag a switch cancels
      */
     public SceneSwitcher(@NotNull C context, @NotNull Listener<T> listener, @NotNull PointerCapture pointerCapture) {
@@ -99,7 +92,7 @@ public final class SceneSwitcher<C, S, T extends Scene<C, S>> {
     }
 
     /**
-     * @return the current scene (the covering scene while a scene covers another, {@link #cover}), or {@code null} before the first
+     * @return the current scene, the covering scene while there is one, or {@code null} before the first
      */
     public @Nullable T getScene() {
         T covering = this.coveringScene;
@@ -110,7 +103,7 @@ public final class SceneSwitcher<C, S, T extends Scene<C, S>> {
     /**
      * Returns the current scene of a started switcher.
      *
-     * @return the current scene (the covering scene while a scene covers another, {@link #cover})
+     * @return the current scene, the covering scene while there is one
      * @throws IllegalStateException if no scene was started
      */
     public @NotNull T requireScene() {
@@ -124,14 +117,14 @@ public final class SceneSwitcher<C, S, T extends Scene<C, S>> {
     }
 
     /**
-     * @return the scene a covering scene covers ({@link #cover}), or {@code null} while no scene covers the current scene
+     * @return the covered scene, or {@code null} if no scene covers the current scene
      */
     public @Nullable T getCoveredScene() {
         return this.coveringScene != null ? this.scene : null;
     }
 
     /**
-     * Returns the scene requested next; while a scene covers the current scene, the request is for the covered scene.
+     * Returns the scene requested next; while there is a covering scene, the request is for the covered scene.
      *
      * @return the scene requested next, or {@code null} if none is pending
      */
@@ -140,8 +133,8 @@ public final class SceneSwitcher<C, S, T extends Scene<C, S>> {
     }
 
     /**
-     * Sets the scene the switcher keeps open when it is left (for example a title screen that comes back): by a switch, also of the covered
-     * scene, or as the covering scene that is taken off. Its owner closes it, or {@link #close} does.
+     * Sets the scene the switcher keeps open when it is left by a switch or taken off as covering scene. Its owner closes it, or {@link #close}
+     * does.
      *
      * @param scene the retained scene, or {@code null} for none
      */
@@ -169,14 +162,13 @@ public final class SceneSwitcher<C, S, T extends Scene<C, S>> {
     }
 
     /**
-     * Switches to a scene at once: opens it, cancels the running pointer drag when the scene is another one, closes the left scene unless it
-     * is retained or the same, and makes it current. A scene that fails to open leaves the current scene, and the listener hears of the failure.
+     * Switches to a scene at once: opens it, cancels the running pointer drag if the scene is another one, closes the left scene unless it is
+     * retained or the same, and makes it current. If the scene fails to open, the current scene stays and the listener hears of the failure.
      * <p>
-     * While a scene covers the current scene, the switch replaces the covered scene in the same way and the covering scene stays current; the
-     * listener hears it as a switch of the covered scene ({@link Listener#onCoveredSwitched}).
+     * While there is a covering scene, the switch replaces the covered scene and the listener hears {@link Listener#onCoveredSwitched}.
      *
      * @param next the next scene
-     * @return {@code true} if the scene became the current scene, or the covered scene while a cover is up, {@code false} if it failed to open
+     * @return {@code true} if the scene became the current or covered scene, {@code false} if it failed to open
      */
     public boolean switchTo(@NotNull T next) {
         if (!this.openScene(next)) {
@@ -205,7 +197,7 @@ public final class SceneSwitcher<C, S, T extends Scene<C, S>> {
     }
 
     /**
-     * Requests a switch to a scene the next time the client applies the pending scene. It replaces an earlier request.
+     * Requests a switch to a scene at the next {@link #applyPendingScene}, replacing an earlier request.
      *
      * @param next the next scene, not opened yet
      */
@@ -216,8 +208,8 @@ public final class SceneSwitcher<C, S, T extends Scene<C, S>> {
     }
 
     /**
-     * Requests a switch to a scene through a transition: the transition starts the next time the client applies the pending
-     * scene, and the switch happens when it completes. It replaces an earlier request.
+     * Requests a switch to a scene through a transition, replacing an earlier request. The transition starts at the next
+     * {@link #applyPendingScene} and the switch happens when it completes.
      *
      * @param next       the next scene, not opened yet
      * @param transition the transition
@@ -238,8 +230,8 @@ public final class SceneSwitcher<C, S, T extends Scene<C, S>> {
     }
 
     /**
-     * Applies the requested switch: advances its transition, and once the transition completes (or without one) switches to
-     * the requested scene ({@link #switchTo}).
+     * Applies the requested switch: advances its transition and, once it completes or if there is none, switches to the requested scene
+     * ({@link #switchTo}).
      *
      * @param time the client time in milliseconds
      */
@@ -268,13 +260,12 @@ public final class SceneSwitcher<C, S, T extends Scene<C, S>> {
     }
 
     /**
-     * Covers the current scene with a scene for a while, for example a loading screen: opens the covering scene and makes it current. The
-     * covered scene stays open and keeps the running pointer drag; the switcher neither updates nor draws it, and the switches act on it until
-     * the cover is taken off ({@link #uncover}). The covering scene takes the input and hands an event on to the covered scene itself
-     * ({@link #getCoveredScene}, {@link Scene#handleInput}). A scene that fails to open leaves the current scene uncovered, and the listener
-     * hears of the failure.
+     * Covers the current scene with a scene until {@link #uncover}: opens the covering scene and makes it current. The covered scene stays open
+     * and keeps the running pointer drag; it is neither updated nor drawn, and the switches act on it. The covering scene takes the input and
+     * hands events on to the covered scene itself. If the scene fails to open, the current scene stays uncovered and the listener hears of the
+     * failure.
      * <p>
-     * While the covering scene opens, the scene it covers is still current ({@link #getScene}) and {@link #getCoveredScene} is {@code null}.
+     * While the covering scene opens, the covered scene is still current ({@link #getScene}) and {@link #getCoveredScene} returns {@code null}.
      *
      * @param covering the covering scene
      * @return {@code true} if the scene covers the current scene, {@code false} if it failed to open
@@ -302,8 +293,8 @@ public final class SceneSwitcher<C, S, T extends Scene<C, S>> {
     }
 
     /**
-     * Takes the covering scene off ({@link #cover}): closes it unless it is retained, and makes the covered scene current again. The running
-     * pointer drag goes on.
+     * Takes the covering scene off: closes it unless it is retained and makes the covered scene current again. The running pointer drag goes
+     * on.
      *
      * @throws IllegalStateException if no scene covers the current scene
      */
@@ -335,10 +326,10 @@ public final class SceneSwitcher<C, S, T extends Scene<C, S>> {
     }
 
     /**
-     * Hands an input event to the current scene; a covering scene hands it on to the covered scene itself ({@link #cover}).
+     * Hands an input event to the current scene.
      *
      * @param event the event
-     * @return {@code true} if the scene used the event, {@code false} otherwise or without a scene
+     * @return {@code true} if the scene used the event, {@code false} otherwise
      */
     public boolean handleInput(@NotNull InputEvent event) {
         T current = this.getScene();
@@ -347,7 +338,7 @@ public final class SceneSwitcher<C, S, T extends Scene<C, S>> {
     }
 
     /**
-     * Draws the current scene, then the running transition while no scene covers the scene it leaves.
+     * Draws the current scene, then the running transition if there is no covering scene.
      *
      * @param surface the surface
      * @throws IOException if a scene or the transition cannot read a resource it draws
@@ -367,7 +358,7 @@ public final class SceneSwitcher<C, S, T extends Scene<C, S>> {
     }
 
     /**
-     * Opens a scene the switcher switches to; the listener hears of a scene that fails to open.
+     * Opens a scene; the listener hears of a failure.
      *
      * @param next the scene
      * @return {@code true} if the scene opened, {@code false} if it failed to open
@@ -385,7 +376,7 @@ public final class SceneSwitcher<C, S, T extends Scene<C, S>> {
     }
 
     /**
-     * Closes a scene the switcher leaves for another unless it is the retained scene or the same scene.
+     * Closes a left scene unless it is the retained scene or the same scene.
      *
      * @param previous the left scene
      * @param next     the scene that takes its place
@@ -398,8 +389,8 @@ public final class SceneSwitcher<C, S, T extends Scene<C, S>> {
 
 
     /**
-     * Closes every scene: cancels the running pointer drag, closes the current scene, then the covered scene when a scene covers it, then the
-     * retained scene when it is neither. A requested scene was never opened and is dropped.
+     * Closes every scene: cancels the running pointer drag and closes the current scene, the covered scene and the retained scene. A requested
+     * scene is dropped without closing.
      */
     public void close() {
         this.pointerCapture.cancel();

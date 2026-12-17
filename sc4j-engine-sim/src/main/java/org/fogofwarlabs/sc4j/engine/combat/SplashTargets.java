@@ -1,12 +1,14 @@
 package org.fogofwarlabs.sc4j.engine.combat;
 
+import org.fogofwarlabs.sc4j.engine.game.PlayerRelations;
+
 /**
- * Names which units around a hit the splash damage of the standard combat system reaches ({@link StandardCombatSystem.Builder#setSplashTargets}).
+ * Names which units around a hit the splash damage of {@link StandardCombatSystem} reaches ({@link StandardCombatSystem.Builder#setSplashTargets}).
  * The primary target of the hit always takes its share; the attacking unit never does.
  */
 public enum SplashTargets {
     /**
-     * Only the enemies of the attacker ({@link org.fogofwarlabs.sc4j.engine.game.PlayerRelations#isEnemy}); without an attacker, every unit.
+     * Only the enemies of the attacker ({@link PlayerRelations#isEnemy}); without an attacker, every unit.
      */
     ENEMIES,
     /**

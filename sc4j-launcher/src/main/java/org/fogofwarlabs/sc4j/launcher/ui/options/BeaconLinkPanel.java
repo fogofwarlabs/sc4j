@@ -29,9 +29,9 @@ import java.util.List;
 /**
  * Shows the Beacon.Link panel of the Settings screen: the node setting ("Help other players connect", the automatic role, with a short help
  * text), the port mapping setting (the router opens the ports of the node and of the games) and the node's UDP port, applied with Apply,
- * which restarts the launcher's node, and the node's status, refreshed every second while the panel is shown: how far it
- * joined the network and its peer counts, in the automatic role also its reachability from the Internet and its local and external
- * addresses, or that another launcher runs the node. Keys are automatic and never shown; the Peers button shows and hides the peer list.
+ * which restarts the launcher's node, and the node's status, refreshed every second while the panel is shown: how far it joined the network
+ * and its peer counts, in the automatic role also its reachability from the Internet and its local and external addresses, or that another
+ * launcher runs the node. Keys are automatic and never shown; the Peers button shows and hides the node list.
  */
 final class BeaconLinkPanel {
     private static final @NotNull Duration REFRESH_INTERVAL = Duration.seconds(1);
@@ -90,7 +90,7 @@ final class BeaconLinkPanel {
      *
      * @param texts    the launcher texts of the display language
      * @param runner   the launcher's node
-     * @param advanced the seed list view that the Peers button shows and hides; hidden at first
+     * @param advanced the node list panel that the Peers button shows and hides; hidden at first
      */
     BeaconLinkPanel(@NotNull LauncherTexts texts, @NotNull LauncherNodeRunner runner, @NotNull Node advanced) {
         NodeSettings saved = runner.getSettings();

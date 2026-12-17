@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.client.command;
 
+import org.fogofwarlabs.sc4j.base.work.DirectWorkService;
 import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
 import org.fogofwarlabs.sc4j.engine.client.SkirmishSessionScenario;
 import org.fogofwarlabs.sc4j.engine.client.input.*;
@@ -30,12 +31,8 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 
 /**
- * Tests the engine command issuer, the input to command step: bound keys run actions, targeted actions wait for a left press on the map, right
- * presses cancel or issue the default action, Shift queues, nothing runs without a selection, a shared targeting mode keeps an action that
- * refuses its target, and an issuer of a player supplier issues for the player it gives at each use. On the skirmish map the translated commands
- * reach the session's game: a local session's at the next tick through the local inputs, a network session's over the engine lockstep session
- * after the latency, and a session of the mod's own command path's only through its inputs; a replay session gives the issuer no local player and
- * no command sink.
+ * Checks that {@link StandardCommandIssuer} turns key and pointer input into actions and that local, network and mod-owned sessions apply the
+ * translated commands.
  */
 final class StandardCommandIssuerTest {
     private static final int CAPACITY = 4;
@@ -84,7 +81,7 @@ final class StandardCommandIssuerTest {
     }
 
     /**
-     * Fails if the issuer submits a command itself: the recording actions submit nothing.
+     * Fails on every submitted command.
      */
     private static final class FailingSink implements CommandSink {
         @Override
@@ -285,7 +282,7 @@ final class StandardCommandIssuerTest {
     void replay_session_gives_the_issuer_no_local_player_and_no_sink() throws IOException {
         SkirmishSessionScenario skirmish = new SkirmishSessionScenario();
         ReplayPlayer player = new ReplayPlayer(skirmish.getSession().getGame(), TickInputs.NONE, REPLAY_END_TICK);
-        GameSession replay = SessionFactory.createReplay(player, skirmish.getCommands());
+        GameSession replay = SessionFactory.createReplay(new DirectWorkService().getRoot(), player, skirmish.getCommands());
 
         Assertions.assertEquals(GameSession.Kind.REPLAY, replay.getKind());
         Assertions.assertSame(skirmish.getCommands(), replay.getCommands());
@@ -309,7 +306,7 @@ final class StandardCommandIssuerTest {
         SessionRoster roster = SessionRoster.of(List.of(peer), List.of(local), peer);
         LockstepSession lockstep = new LockstepSession(game, network.getTransport(peer), commands, roster, new TurnSchedule(1, LATENCY_TURNS),
                                                        null, null);
-        GameSession session = SessionFactory.createNetwork(lockstep, commands, local);
+        GameSession session = SessionFactory.createNetwork(new DirectWorkService().getRoot(), lockstep, commands, local);
         CommandSink sink = session.getCommandSink();
 
         for (int tick = 0; tick < TICKS; tick++) {
@@ -321,7 +318,7 @@ final class StandardCommandIssuerTest {
         OrderAction move = new OrderAction(game, skirmish.getOrders(), skirmish.getScenario().getMove(), true);
 
         Assertions.assertEquals(GameSession.Kind.NETWORK, session.getKind());
-        Assertions.assertSame(lockstep, session.getNetworkSession());
+        Assertions.assertSame(lockstep, session.getNetworkStatus());
         Assertions.assertSame(lockstep.getOutgoingSink(), sink);
         Assertions.assertNotNull(sink);
         Assertions.assertNotNull(scout);
@@ -349,7 +346,7 @@ final class StandardCommandIssuerTest {
         Player local = game.getPlayer(SkirmishSessionScenario.LOCAL_SLOT);
         LocalInputs turns = new LocalInputs();
         LocalInputs outgoing = new LocalInputs();
-        GameSession session = SessionFactory.createLocal(game, skirmish.getCommands(), local, outgoing, turns);
+        GameSession session = SessionFactory.createLocal(new DirectWorkService().getRoot(), game, skirmish.getCommands(), local, outgoing, turns);
         Unit scout = view.findUnitAt(SCOUT_X, SCOUT_Y);
         OrderedSelection selection = new OrderedSelection(CAPACITY);
         OrderAction move = new OrderAction(game, skirmish.getOrders(), skirmish.getScenario().getMove(), true);

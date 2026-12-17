@@ -19,9 +19,9 @@ import java.nio.ByteBuffer;
 import java.util.*;
 
 /**
- * Lists the game rooms of a local network on the discovery port of its {@link GameNetwork} ({@link GameNetwork#DISCOVERY_PORT}): the engine's
+ * Lists the rooms of a local network on the discovery port of its {@link GameNetwork} ({@link GameNetwork#DISCOVERY_PORT}): the engine's
  * {@link RoomDirectory} of a {@link LanNetwork}. A search sends a query to the directory's query targets (by default the loopback address and
- * the broadcast address of every IPv4 interface, at the network's port {@value LanNetwork#DEFAULT_PORT}, {@link #findBroadcastTargets}) every
+ * the broadcast address of every IPv4 interface, at the default port {@value LanNetwork#DEFAULT_PORT}, {@link #findBroadcastTargets}) every
  * {@value #QUERY_INTERVAL_MILLIS} ms and is complete {@value #SEARCH_MILLIS} ms after it started; every host there answers with its published
  * room. A found room's host is the answer's sender, where the room's lobby is reached. The directory publishes one room at a time; a join is
  * the host's address, since a local network checks no join itself.
@@ -306,7 +306,7 @@ public final class LanRoomDirectory implements RoomDirectory<InetSocketAddress> 
      * Starts answering the queries with a room: the room this directory publishes until it is withdrawn.
      *
      * @param description the room's description; its privacy follows from the password
-     * @param password    the password a joiner must give, empty for a public room
+     * @param password    the password a guest must give, empty for a public room
      * @return the published room
      * @throws IllegalArgumentException if the description does not fit one discovery datagram
      * @throws IllegalStateException    if the directory publishes a room already or is closed

@@ -11,6 +11,7 @@ import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.session.ReplayPlayer;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -20,9 +21,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Tests the playback of a replay format that gives only its setup, end tick and inputs: each game of the playback starts from a setup of its
- * own, one playback plays several games, the player of a game that cannot snapshot seeks back by a restart on a new game and reports it and
- * every tick of the seek, and a forward-only player restarts no game.
+ * Tests the default playback of a replay format that supplies only its setup, end tick and inputs.
  */
 final class GamePlaybackTest {
     private static final int END_TICK = 9;
@@ -33,7 +32,7 @@ final class GamePlaybackTest {
     private static final @NotNull SystemKey<TotalSystem> KEY = SystemKey.of("total", TotalSystem.class);
 
     /**
-     * Adds up the commands of its game; it contributes to the state hash but writes no snapshot, so that its game cannot snapshot.
+     * Adds up the commands of its game; a state hash contributor without snapshot support.
      */
     private static final class TotalSystem implements GameSystem, StateHashContributor {
         private int total;
@@ -47,7 +46,7 @@ final class GamePlaybackTest {
         }
 
         @Override
-        public void contributeStateHash(@NotNull StateHash hash) {
+        public void contributeStateHash(@NotNull StateHash hash, @NotNull StateScope scope) {
             hash.mix(this.total);
         }
     }
@@ -99,7 +98,7 @@ final class GamePlaybackTest {
     }
 
     /**
-     * Gives its setup, end tick and inputs only, and a new setup for every game.
+     * Supplies its setup, end tick and inputs only, with a new setup for every game.
      */
     private static final class AddingPlayback implements GamePlayback {
         private final @NotNull List<@NotNull GameSetup> createdSetups;
@@ -110,8 +109,8 @@ final class GamePlaybackTest {
 
         @Override
         public @NotNull GameSetup getSetup() {
-            return new GameSetup.Builder(new MapReference("empty", new byte[0])).addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
-                                                                                .build();
+            return new GameSetup.Builder(new MapReference("empty", 0L, new byte[0])).addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
+                                                                                    .build();
         }
 
         @Override
@@ -163,6 +162,7 @@ final class GamePlaybackTest {
 
         return setup -> Game.create(definition, setup);
     }
+
 
     @Test
     void one_playback_plays_several_games_each_from_a_setup_of_its_own() throws IOException {

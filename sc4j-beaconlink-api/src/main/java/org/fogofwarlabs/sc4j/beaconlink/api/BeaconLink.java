@@ -6,10 +6,10 @@ import org.jetbrains.annotations.Nullable;
 import java.io.IOException;
 
 /**
- * Opens Beacon.Link sessions for the run's participant identity ({@link ParticipantIdentity}) and the account the player chose for the run. Nothing
- * is read and no socket is opened before {@link #open} is called, so a mod that never asks for Beacon.Link opens no network. Every session shows the
- * account's name, which is fixed when the account is made: the network refuses any other name for the account's key. A run without an account plays
- * as a guest named {@value #GUEST_NAME}: its key lives only as long as the run, and nothing of it is kept.
+ * Opens Beacon.Link sessions for the run's participant identity ({@link ParticipantIdentity}) and the account the player chose for the run.
+ * Nothing is read and no socket is opened before {@link #open} is called. Every session shows the account's name, which is fixed when the
+ * account is made: the network refuses any other name for the account's key. A run without an account plays as the guest account named
+ * {@value #GUEST_NAME}: its key lives only as long as the run, and nothing of it is kept.
  */
 public interface BeaconLink {
     /**
@@ -24,10 +24,10 @@ public interface BeaconLink {
 
 
     /**
-     * Opens a session: reads the account's key, opens one UDP socket and starts registering at the nodes the run's command line names. Other
-     * participants see the account's name ({@value #GUEST_NAME} for a run without an account). Every session is a connection of the account of
-     * its own ({@link BeaconLinkSession#getParticipant()}), beside the account's other connections. The session belongs to the caller, who
-     * polls and closes it.
+     * Opens a session: reads the account's key, opens one UDP socket and starts registering at the run's seeds and at the nodes learned in
+     * earlier sessions. Other participants see the account's name ({@value #GUEST_NAME} for a run without an account). Every session is a
+     * connection of the account of its own ({@link BeaconLinkSession#getParticipant()}), beside the account's other connections. The session
+     * belongs to the caller, who polls and closes it.
      *
      * @return the opened session
      * @throws IOException              if the key cannot be read or the socket cannot be opened

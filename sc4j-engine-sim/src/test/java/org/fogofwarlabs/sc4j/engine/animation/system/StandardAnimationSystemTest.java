@@ -41,9 +41,8 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * Tests the standard animation system: the engine-only smoke run of a standard pack written by the test, with one sprite sheet, one animation
- * set, one visual and one unit type, whose JSON idle animation with waits, a random wait, a random jump loop, a call and a weapon effect plays
- * on one unit for a fixed number of ticks without any mod; and playing, stopping and updating one entity through the system.
+ * Tests the engine default animation system: an engine-only run of a JSON animation pack written by the test, and playing, stopping and updating
+ * one entity through the system.
  */
 final class StandardAnimationSystemTest {
     private static final long SEED = 0x5eed_0e4aL;
@@ -183,9 +182,9 @@ final class StandardAnimationSystemTest {
     }
 
     /**
-     * Creates the game of one run: the pack's content with its animations, the standard animation system with the unit binding and the recording
-     * weapon effects as its tick phase, and one complete soldier, which the phase gives its visual and the idle animation on the first tick. Every
-     * game reads the pack's content again into its own content.
+     * Creates the game of one run: the pack's content with its animations, the engine default animation system with the unit binding and the
+     * recording weapon effects as its tick phase, and one complete soldier, which the phase gives its visual and the idle animation on the first
+     * tick. Every game reads the pack's content again into its own content.
      */
     private static @NotNull Game createGame(@NotNull PackAssets pack, @NotNull RecordingWeaponEffects effects) throws IOException {
         AnimationServices services = new AnimationServices.Builder().add(WeaponEffects.class, effects).build();
@@ -200,9 +199,10 @@ final class StandardAnimationSystemTest {
         PackContentReader.read(pack, builder.getContent()).register(builder.getContent());
 
         GameDefinition definition = builder.build();
-        GameSetup setup = new GameSetup.Builder(new MapReference("empty", new byte[0])).addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
-                                                                                       .setSeed(SEED)
-                                                                                       .build();
+        GameSetup setup = new GameSetup.Builder(new MapReference("empty", 0L, new byte[0]))
+                .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
+                .setSeed(SEED)
+                .build();
         Game game = Game.create(definition, setup);
         UnitType soldierType = game.getContent().getDefinition().getTypes(UnitType.KIND).get(ContentId.of("test", "soldier"));
         Unit unit = game.getUnitLifecycle().spawn(game.getPlayer(0), soldierType, 0, 0);

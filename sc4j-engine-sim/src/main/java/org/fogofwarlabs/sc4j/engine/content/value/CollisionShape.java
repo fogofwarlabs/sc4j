@@ -10,8 +10,7 @@ import java.io.IOException;
 
 /**
  * Describes the space a unit takes in the world: a box around the unit's position, given by its extent in world units to the left, up, right
- * and down. The bounds of a unit, its collisions and the range of its weapons are measured from it. The empty shape ({@link #POINT}) is the
- * position alone. A data file writes {@code {"left": 6, "up": 6, "right": 6, "down": 6}}.
+ * and down. The empty shape ({@link #POINT}) is the position alone. A data file writes {@code {"left": 6, "up": 6, "right": 6, "down": 6}}.
  */
 public final class CollisionShape {
     /**

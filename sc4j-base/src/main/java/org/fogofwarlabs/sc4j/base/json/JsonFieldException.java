@@ -9,7 +9,7 @@ import java.io.Serial;
 
 /**
  * Reports a field of a JSON object that {@link JsonObjectReader} cannot read: what is wrong, the field path and a description. The message
- * is the path, a colon and the description, such as {@code units.json.marine.hitPoints: expected an integer, found ten.}.
+ * is the path, a colon and the description, such as {@code units.json.worker.hitPoints: expected an integer, found ten.}.
  */
 public final class JsonFieldException extends IOException {
     @Serial

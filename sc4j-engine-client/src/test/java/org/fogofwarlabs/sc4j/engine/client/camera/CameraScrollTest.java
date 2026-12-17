@@ -12,10 +12,7 @@ import org.junit.jupiter.api.Test;
 import java.util.Set;
 
 /**
- * Tests camera scrolling with both rates of the one scroll component: stepped key scrolling accelerates by the step table and stops at the
- * camera's range, the pointer at an edge scrolls toward a side the camera can still move and reports its direction, a resting pointer does not
- * scroll right after a key scroll, a continuous rate moves by speed and time in screen pixels, and turned-off edge or key scrolling does not
- * move the camera.
+ * Tests camera scrolling by keys and screen edges at stepped and continuous rates.
  */
 final class CameraScrollTest {
     private static final int EDGE_WIDTH = 2;

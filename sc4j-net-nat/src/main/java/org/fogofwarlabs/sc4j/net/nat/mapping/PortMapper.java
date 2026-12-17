@@ -1,34 +1,44 @@
 package org.fogofwarlabs.sc4j.net.nat.mapping;
 
 import org.fogofwarlabs.sc4j.base.log.Logger;
+import org.fogofwarlabs.sc4j.base.work.ServiceThread;
+import org.fogofwarlabs.sc4j.base.work.TaskGroup;
+import org.fogofwarlabs.sc4j.base.work.ThreadSpec;
+import org.fogofwarlabs.sc4j.base.work.WorkScope;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.Closeable;
 import java.net.*;
+import java.time.Duration;
 import java.util.*;
-import java.util.concurrent.*;
+import java.util.concurrent.CancellationException;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 /**
- * Maps a local UDP port on the routers of the local networks, on a daemon thread of its own, so that strangers reach the socket on that port.
+ * Maps a local UDP port on the routers of the local networks, on a dedicated thread of its work scope, so that machines outside the local
+ * networks reach the socket on that port.
  * <p>
- * The mapper looks for routers with PCP, NAT-PMP and UPnP at once. PCP and NAT-PMP requests go to the configured gateways, by default the first
- * address of each local IPv4 subnet asked from the local address of that subnet, and a UPnP search goes out from each local IPv4 address. Every
- * router that answered maps the port with the first protocol, in the order of {@link MappingProtocol}, that it speaks and that grants a
- * mapping, so a router that speaks several protocols holds one mapping. The mapper asks for the same external port and takes another one if
- * the router gives it, asks for the configured lease, renews each mapping after half its granted lease and releases them when it is closed; a
- * mapping left by a process that ended expires with its lease.
+ * The mapper looks for routers with PCP, NAT-PMP and UPnP at once, each search a task of the scope's blocking lane. PCP and NAT-PMP requests go to
+ * the configured gateways, by default the first address of each local IPv4 subnet asked from the local address of that subnet, and a UPnP search goes
+ * out from each local IPv4 address. Every router that answered maps the port with the first protocol, in the order of {@link MappingProtocol}, that
+ * it speaks and that grants a mapping, so a router that speaks several protocols holds one mapping. The mapper asks for the same external port and
+ * takes another one if the router gives it, asks for the configured lease, renews each mapping after half its granted lease and releases them when it
+ * is closed; a mapping left by a process that ended expires with its lease.
  * <p>
- * Only the router on the route of the traffic, with no other NAT outside it, maps to the public address a node observes. So no mapping is
- * offered before the owner reports that address ({@link #checkObservedAddress}): then the mapper keeps the mapping whose external address
- * equals it, of the preferred protocol if several do, and releases the others; it keeps none if no mapped address equals it. A mapped external
- * address that is not public (a private network or carrier-grade NAT address) is skipped and released at once.
+ * No mapping is offered before the owner reports the public address a node observes ({@link #checkObservedAddress}): then the mapper keeps
+ * the mapping whose external address equals it, of the preferred protocol if several do, and releases the others; it keeps none if no mapped
+ * address equals it. A mapped external address that is not public (a private network or carrier-grade NAT address) is skipped and released
+ * at once.
  * <p>
  * Each step is logged with the protocol, the router and the mapping, or the problem of each protocol when none maps.
  */
 public final class PortMapper implements Closeable {
     private static final @NotNull Logger LOGGER = Logger.of(PortMapper.class);
-    private static final @NotNull String THREAD_NAME = "sc4j-port-mapping";
+    private static final @NotNull String THREAD_NAME = "port-mapping";
+    private static final @NotNull String SEARCH_LABEL = "port-mapping-search";
     /**
      * The longest time {@link #close()} waits for the release, in milliseconds.
      */
@@ -74,14 +84,12 @@ public final class PortMapper implements Closeable {
      *
      * @param internalPort  the local UDP port
      * @param configuration where and how the routers are asked
+     * @param work          the work scope of the mapper's thread and searches
      * @return the started mapper
+     * @throws IllegalStateException if the work scope is closed
      */
-    public static @NotNull PortMapper start(int internalPort, @NotNull PortMappingConfiguration configuration) {
-        PortMapper mapper = new PortMapper(internalPort, configuration);
-
-        mapper.thread.start();
-
-        return mapper;
+    public static @NotNull PortMapper start(int internalPort, @NotNull PortMappingConfiguration configuration, @NotNull WorkScope work) {
+        return new PortMapper(internalPort, configuration, work);
     }
 
     /**
@@ -107,6 +115,8 @@ public final class PortMapper implements Closeable {
     /**
      * Lists the first address of each IPv4 subnet of the local interfaces that are up, without the loopback ones, at the PCP and NAT-PMP port:
      * the usual router addresses, each asked from the local address of its subnet.
+     *
+     * @return the routes to the subnet gateways, empty if the interface addresses are not available
      */
     private static @NotNull List<@NotNull GatewayRoute> findSubnetGateways() {
         List<GatewayRoute> gateways = new ArrayList<>();
@@ -152,6 +162,9 @@ public final class PortMapper implements Closeable {
      * Groups the clients whose routers answered by router, each group in the preferred order of the protocols. PCP and NAT-PMP clients ask one
      * router when they share the local address, the router's address and port; a UPnP client asks the router of a PCP or NAT-PMP client with
      * the same local address and router address.
+     *
+     * @param found the clients whose routers answered
+     * @return the clients grouped by router
      */
     private static @NotNull List<@NotNull List<@NotNull MappingClient>> groupRouters(@NotNull List<@NotNull MappingClient> found) {
         List<List<MappingClient>> routers = new ArrayList<>();
@@ -203,8 +216,7 @@ public final class PortMapper implements Closeable {
 
     private final int internalPort;
     private final @NotNull PortMappingConfiguration configuration;
-
-    private final @NotNull Thread thread;
+    private final @NotNull WorkScope work;
 
     private final @NotNull List<@NotNull HeldMapping> held;
     private final @NotNull List<@NotNull HeldMapping> unused;
@@ -220,11 +232,12 @@ public final class PortMapper implements Closeable {
 
     private boolean closed;
 
-    private PortMapper(int internalPort, @NotNull PortMappingConfiguration configuration) {
+    private final @NotNull ServiceThread thread;
+
+    private PortMapper(int internalPort, @NotNull PortMappingConfiguration configuration, @NotNull WorkScope work) {
         this.internalPort  = internalPort;
         this.configuration = configuration;
-
-        this.thread = Thread.ofPlatform().name(THREAD_NAME).daemon().unstarted(this::run);
+        this.work          = work;
 
         this.held   = new ArrayList<>();
         this.unused = new ArrayList<>();
@@ -239,6 +252,8 @@ public final class PortMapper implements Closeable {
         this.established     = false;
 
         this.closed = false;
+
+        this.thread = work.startThread(ThreadSpec.named(THREAD_NAME), this::run);
     }
 
     /**
@@ -322,6 +337,8 @@ public final class PortMapper implements Closeable {
     /**
      * Keeps the held mapping whose external address equals the observed address, the preferred protocol first, and moves the others to the
      * release. Called with the mapper's lock held.
+     *
+     * @param observed the observed public address
      */
     private void choose(@NotNull InetAddress observed) {
         HeldMapping matching = this.held.stream()
@@ -433,10 +450,8 @@ public final class PortMapper implements Closeable {
             problems.put(protocol, new LinkedHashSet<>());
         }
 
-        ExecutorService searches = Executors.newVirtualThreadPerTaskExecutor();
-
-        try {
-            Future<List<UpnpClient>> search = searches.submit(() -> UpnpClient.search(this.configuration));
+        try (TaskGroup searches = this.work.getBlocking().openGroup(SEARCH_LABEL)) {
+            Future<List<UpnpClient>> search = searches.fork(() -> UpnpClient.search(this.configuration, this.work.getBlocking()));
             List<Future<Boolean>> answers = new ArrayList<>();
 
             for (GatewayRoute gateway : gateways) {
@@ -445,14 +460,14 @@ public final class PortMapper implements Closeable {
             }
 
             for (MappingClient client : clients) {
-                answers.add(searches.submit(client::find));
+                answers.add(searches.fork(client::find));
             }
 
             List<UpnpClient> devices = this.awaitAnswer(search, List.of());
 
             for (UpnpClient device : devices) {
                 clients.add(device);
-                answers.add(searches.submit(device::find));
+                answers.add(searches.fork(device::find));
             }
 
             for (int index = 0; index < clients.size(); index++) {
@@ -473,8 +488,6 @@ public final class PortMapper implements Closeable {
             if (devices.isEmpty()) {
                 problems.get(MappingProtocol.UPNP).add("no device");
             }
-        } finally {
-            searches.shutdownNow();
         }
 
         for (List<MappingClient> router : groupRouters(found)) {
@@ -543,7 +556,7 @@ public final class PortMapper implements Closeable {
     private <T> @NotNull T awaitAnswer(@NotNull Future<@NotNull T> answer, @NotNull T missing) {
         try {
             return answer.get();
-        } catch (ExecutionException exception) {
+        } catch (ExecutionException | CancellationException exception) {
             return missing;
         } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();
@@ -558,8 +571,8 @@ public final class PortMapper implements Closeable {
     }
 
     /**
-     * Renews each held mapping after half its granted lease and releases the mappings that are no longer used, until no mapping is held or
-     * the mapper is closed, which releases every held mapping.
+     * Renews each held mapping after half its granted lease and releases the unused mappings, until no mapping is held or the mapper is
+     * closed, which releases every held mapping.
      */
     private void keep() {
         while (true) {
@@ -619,7 +632,9 @@ public final class PortMapper implements Closeable {
     }
 
     /**
-     * Renews a held mapping; a mapping the router no longer renews is dropped, and the mapper has no mapping when it was the kept one.
+     * Renews a held mapping. A mapping the router does not renew is dropped; if it is the kept one, the mapper has no mapping.
+     *
+     * @param due the mapping to renew
      */
     private void renew(@NotNull HeldMapping due) {
         PortMapping renewed = due.client.renew(due.mapping);
@@ -671,7 +686,7 @@ public final class PortMapper implements Closeable {
         }
 
         try {
-            this.thread.join(CLOSE_WAIT_MILLIS);
+            this.thread.join(Duration.ofMillis(CLOSE_WAIT_MILLIS));
         } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();
         }

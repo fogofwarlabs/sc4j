@@ -19,11 +19,9 @@ import java.util.*;
  * sets of its {@code animationSets} section, each set with the JSON animations of its sprite sheet.
  * <p>
  * A set with animations is also one program of the same id: the sheet's animations in file order, each a label at its first instruction. An
- * animation whose name is the name of a kind of the file or of an engine kind ({@link AnimationKind#getEngineKinds()}) is that kind's animation
- * of the set; others are blocks to jump to or call. A bare name of an engine kind in {@code animationKinds} names the engine kind. An object
- * {@code {"label": name}} in an animation labels the next instruction and is no instruction itself. Labels are resolved in a first pass, so an
- * instruction may name a label that comes later; content ids that an instruction names, such as sound and visual types, resolve through the
- * content reader.
+ * animation named by a kind of the file or an engine kind ({@link AnimationKind#getEngineKinds()}) is that kind's animation of the set;
+ * others are blocks to jump to or call. An object {@code {"label": name}} labels the next instruction. Labels are resolved in a first pass,
+ * so an instruction may name a later label; content ids resolve through the content reader.
  */
 final class PackAnimationReader {
     /**
@@ -40,7 +38,7 @@ final class PackAnimationReader {
      */
     private static final @NotNull String SPRITE_SHEET_FIELD = "spriteSheet";
     /**
-     * The field of the frame columns of a sprite sheet definition: the number of frame numbers of its animations.
+     * The field of the frame columns of a sprite sheet definition, the number of frames of its animations.
      */
     private static final @NotNull String COLUMNS_FIELD = "columns";
 
@@ -91,7 +89,7 @@ final class PackAnimationReader {
     /**
      * Creates a {@link PackAnimationReader} instance.
      *
-     * @param content          the content reader, which resolves the declared names and the content ids of the instructions
+     * @param content          the content reader that resolves declared names and content ids
      * @param pack             the pack whose sprite sheets hold the animations
      * @param instructionTypes the instruction types by keyword
      */
@@ -310,8 +308,8 @@ final class PackAnimationReader {
 
             if (named != null) {
                 if (type != null) {
-                    throw Exceptions.newIOException("{0}: an instruction has one keyword, found {1} and {2}.", element.getLocation(), type.getKeyword(),
-                                                    named.getKeyword());
+                    throw Exceptions.newIOException("{0}: an instruction has one keyword, found {1} and {2}.", element.getLocation(),
+                                                    type.getKeyword(), named.getKeyword());
                 }
 
                 type = named;

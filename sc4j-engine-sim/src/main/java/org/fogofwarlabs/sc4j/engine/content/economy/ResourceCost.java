@@ -7,8 +7,8 @@ import org.jetbrains.annotations.NotNull;
 import java.util.Arrays;
 
 /**
- * Holds an immutable amount per resource kind, the cost of a definition. Kinds without an amount cost {@code 0}; the
- * entries keep the order they were added in.
+ * Holds an immutable amount per resource kind, the cost of a definition. Kinds without an amount cost {@code 0}; the entries keep the order
+ * they were added in.
  */
 public final class ResourceCost {
     /**

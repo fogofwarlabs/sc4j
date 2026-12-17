@@ -7,8 +7,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
- * Tests the engine world projections: world to screen to world round trips, the isometric diamond of a cell, depth order, map bounds and
- * facing directions, and the identity of the top-down square projection.
+ * Tests that the square and isometric projections round-trip positions and give the expected outlines, depth order, map bounds and facings.
  */
 final class WorldProjectionTest {
     private static final int CELL_SIZE = 32;

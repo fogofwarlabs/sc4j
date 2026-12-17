@@ -24,8 +24,7 @@ public final class KeyStrokeUtils {
      * Converts a key stroke to a hotkey.
      *
      * @param stroke the key stroke
-     * @return the hotkey of the named key or of the character with the stroke's modifiers, or {@code null} if the stroke names a key the client
-     *         does not know
+     * @return the hotkey of the named key or character with the stroke's modifiers, or {@code null} if the client does not know the key
      */
     public static @Nullable Hotkey toHotkey(@NotNull KeyStroke stroke) {
         if (stroke.isCharacter()) {
@@ -57,7 +56,7 @@ public final class KeyStrokeUtils {
      * Finds the hotkey bound to an action of a mod's key bindings.
      *
      * @param bindings the key bindings
-     * @param action   the action's name, as the game names it
+     * @param action   the action's name, as the mod names it
      * @return the hotkey, or {@code null} if the action is not bound or its key is unknown to the client
      */
     public static @Nullable Hotkey findHotkey(@NotNull KeyBindings bindings, @NotNull String action) {

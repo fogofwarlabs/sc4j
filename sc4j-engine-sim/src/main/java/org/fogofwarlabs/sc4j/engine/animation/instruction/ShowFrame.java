@@ -1,13 +1,14 @@
 package org.fogofwarlabs.sc4j.engine.animation.instruction;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.animation.Animated;
 import org.fogofwarlabs.sc4j.engine.animation.AnimationContext;
 import org.fogofwarlabs.sc4j.engine.animation.AnimationInstruction;
 import org.fogofwarlabs.sc4j.engine.animation.AnimationStep;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Shows a frame on the visual of the animated entity ({@link org.fogofwarlabs.sc4j.engine.animation.Animated#showFrame}) and goes on.
+ * Shows a frame on the visual of the animated entity ({@link Animated#showFrame}) and goes on.
  */
 public final class ShowFrame extends AnimationInstruction {
     private final int frame;
@@ -35,11 +36,11 @@ public final class ShowFrame extends AnimationInstruction {
 
 
     /**
-     * Runs this instruction for the animated object of the context.
+     * Runs this instruction for the animated entity of the context.
      * <p>
      * Shows the frame and continues at the next position.
      *
-     * @param context the running animation of one object
+     * @param context the running animation of one entity
      * @return how the program continues
      */
     @Override

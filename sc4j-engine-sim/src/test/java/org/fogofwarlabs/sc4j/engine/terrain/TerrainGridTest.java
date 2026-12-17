@@ -10,8 +10,7 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 
 /**
- * Tests the terrain layers: passability per movement layer over the walk cells, buildability over the tiles, elevations, cells outside the map
- * and the grids of the terrain.
+ * Tests the layers of a {@link TerrainGrid}.
  */
 final class TerrainGridTest {
     private static final int TILE_SIZE = 32;

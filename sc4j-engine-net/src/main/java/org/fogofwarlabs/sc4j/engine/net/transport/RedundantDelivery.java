@@ -13,12 +13,12 @@ import java.util.Arrays;
 /**
  * Delivers the tick-stamped inputs of a rollback session, one turn per tick, and measures the participants' timing ({@link PeerTiming}):
  * every inputs datagram repeats the oldest unacknowledged turns up to {@value #REDUNDANCY_WINDOW} (as many as fit), with the sender's tick,
- * its advantage, the times of the round trip measurement and its acknowledgement of the receiver's turns, so a lost datagram costs no resend
- * wait. A new turn sends the datagram at once; only while no new turn goes out is it sent again after the resend interval, also to
- * acknowledge the receiver's turns. A turn too long for an inputs datagram goes out in fragments with resends as in the {@link ResendDelivery}.
+ * its advantage, the times of the round trip measurement and its acknowledgement of the receiver's turns. A new turn sends the datagram at
+ * once; only while no new turn goes out is it sent again after the resend interval, also to acknowledge the receiver's turns. A turn too long
+ * for an inputs datagram goes out in fragments with resends as in the {@link ResendDelivery}.
  * <p>
- * The round trip is measured from the echo of the receiver's send time: the time between receiving the echo's datagram and sending it, less
- * the time the receiver held the echo.
+ * The round trip time is measured from the echo of this machine's send time: the time from sending a datagram to receiving the echo of its
+ * send time, less the time the other participant held the echo.
  */
 public final class RedundantDelivery extends TurnDelivery implements PeerTiming {
     /**
@@ -168,8 +168,8 @@ public final class RedundantDelivery extends TurnDelivery implements PeerTiming 
     }
 
     /**
-     * Takes an inputs datagram of a participant: its timing, its acknowledgement of the local turns and the turns it carries. A participant that
-     * departed gets an acknowledgement of its turns, as it gets no more inputs datagrams.
+     * Takes an inputs datagram of a participant: its timing, its acknowledgement of the local turns and the turns it carries. A departing
+     * participant gets an acknowledgement of its turns, as it gets no more inputs datagrams. A dropped participant's datagram is ignored.
      *
      * @param sender   the index of the sending participant
      * @param datagram the datagram after the sender's peer number
@@ -226,7 +226,7 @@ public final class RedundantDelivery extends TurnDelivery implements PeerTiming 
             }
         }
 
-        // A participant that left gets no inputs datagrams any more; it waits for the acknowledgement of its last turns.
+        // A departing participant gets no inputs datagrams; it waits for the acknowledgement of its last turns.
         if (barrier.isDeparting(sender)) {
             transport.sendAcknowledgement(sender, sender);
         }
@@ -290,6 +290,7 @@ public final class RedundantDelivery extends TurnDelivery implements PeerTiming 
         }
 
         transport.send(datagram.flip(), receiver);
+
         this.inputsSentTimes[receiver]      = now;
         this.acknowledgementsSent[receiver] = heldTurns;
     }

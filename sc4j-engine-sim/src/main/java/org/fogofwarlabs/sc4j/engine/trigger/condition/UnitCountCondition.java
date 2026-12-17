@@ -7,9 +7,8 @@ import org.fogofwarlabs.sc4j.engine.trigger.TriggerUnitFilter;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Holds when the number of a player's units of a unit type and tag (any if absent) in a region (the whole map if absent) compares with an
- * amount ({@link TriggerUnitFilter#count}). With a region and {@link Comparison#AT_LEAST} it tells whether a player brought units into the region.
- * It does not hold when the player selector names no player of the game.
+ * Holds when the number of units a filter names ({@link TriggerUnitFilter#count}) compares with an amount. It does not hold when the player
+ * selector names no player of the game.
  */
 public final class UnitCountCondition implements TriggerCondition {
     private final @NotNull TriggerUnitFilter units;

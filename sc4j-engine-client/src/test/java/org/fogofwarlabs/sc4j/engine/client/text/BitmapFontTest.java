@@ -19,8 +19,7 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * Tests the default bitmap font: glyph advances, colour codes (with the default {@link TextColorTable}), the style's kerning, scale
- * and pixel snapping, and the detail face picked for a scaled canvas.
+ * Tests how {@link BitmapFont} measures and draws advances, colour codes, kerning, scale, pixel snapping and detail faces.
  */
 final class BitmapFontTest {
     private static final int LINE_HEIGHT = 8;
@@ -49,7 +48,7 @@ final class BitmapFontTest {
     private static final @NotNull TextColorHook GREEN_CODE_HOOK = new TextColorHook() {
         /**
          * @param codePoint the character
-         * @return {@code true} if the character is a colour code that changes the pen colour and is not drawn, {@code false} otherwise
+         * @return {@code true} if the character is a colour code, {@code false} otherwise
          */
         @Override
         public boolean isColorCode(int codePoint) {
@@ -60,9 +59,9 @@ final class BitmapFontTest {
          * Finds the pen colour after a colour code.
          *
          * @param codePoint     the colour code, one {@link #isColorCode} accepts
-         * @param lineColor     the packed {@code 0xRRGGBBAA} colour the line started in, for codes that restore it
+         * @param lineColor     the packed {@code 0xRRGGBBAA} colour the line started in
          * @param currentColor  the packed colour of the pen before the code
-         * @param previousColor the packed colour of the pen before the code that set the current colour (the line's colour before the first code), for codes that switch back
+         * @param previousColor the packed colour of the pen before the last code, the line's colour before the first code
          * @return the packed colour of the following characters
          */
         @Override
@@ -77,6 +76,7 @@ final class BitmapFontTest {
     private static final class RecordingCanvas {
         private final @NotNull List<float[]> quads;
         private final @NotNull List<Integer> colors;
+
         private final @NotNull Canvas canvas;
 
         private RecordingCanvas() {

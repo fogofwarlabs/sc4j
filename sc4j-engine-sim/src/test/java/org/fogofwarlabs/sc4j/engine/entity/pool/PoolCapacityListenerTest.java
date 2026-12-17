@@ -38,9 +38,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Tests that a pool notifies its capacity listeners in registration order after a growth and after a restore that changed its capacity, and that
- * the standard spatial index, path finding, visibility and combat splash follow a unit pool that grows in the middle of a game and shrinks and
- * grows again through snapshot restores.
+ * Tests that a pool notifies its capacity listeners after a growth and a capacity-changing restore, and that the engine default systems follow the
+ * changed capacity.
  */
 final class PoolCapacityListenerTest {
     private static final int UNIT_CAPACITY = 4;
@@ -115,7 +114,7 @@ final class PoolCapacityListenerTest {
         GameDefinition definition = new GameDefinition.Builder().setPoolCapacity(Unit.KIND, UNIT_CAPACITY)
                                                                 .setPoolLayout(Unit.KIND, new SteppedGrowth<>(Unit::new))
                                                                 .build();
-        Game game = Game.create(definition, new GameSetup.Builder(new MapReference("empty", new byte[0])).build());
+        Game game = Game.create(definition, new GameSetup.Builder(new MapReference("empty", 0L, new byte[0])).build());
         EntityPool<Unit> units = game.getPool(Unit.KIND);
         List<String> heard = new ArrayList<>();
         PoolCapacityListener first = (pool, previousCapacity) -> heard.add("first " + previousCapacity + " " + pool.getCapacity());
@@ -201,7 +200,7 @@ final class PoolCapacityListenerTest {
 
     /**
      * Checks that the spatial index finds the units of the grown slots, that the cloaked structure of the highest slot is hidden from the other
-     * player, and that a path past it bends around it.
+     * player, and that a path bends around it.
      */
     private void assertSystemsHoldGrownSlots(@NotNull Game game, int walkerIndex, int towerIndex, @NotNull List<Integer> cluster) {
         EntityPool<Unit> units = game.getPool(Unit.KIND);
@@ -275,9 +274,10 @@ final class PoolCapacityListenerTest {
                                                                                              .set(UnitProperties.COLLISION, towerShape)
                                                                                              .build());
 
-        GameSetup setup = new GameSetup.Builder(new MapReference("empty", new byte[0])).addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
-                                                                                       .addPlayer(new PlayerSlot(1, ControllerKind.HUMAN, 1, 1, null))
-                                                                                       .build();
+        GameSetup setup = new GameSetup.Builder(new MapReference("empty", 0L, new byte[0]))
+                .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
+                .addPlayer(new PlayerSlot(1, ControllerKind.HUMAN, 1, 1, null))
+                .build();
 
         return Game.create(builder.build(), setup);
     }

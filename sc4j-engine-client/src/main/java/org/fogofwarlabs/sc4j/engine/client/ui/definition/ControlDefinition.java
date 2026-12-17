@@ -9,9 +9,8 @@ import org.jetbrains.annotations.Nullable;
 import java.util.*;
 
 /**
- * Describes one control of a dialog: its id and name, its {@link ControlKind}, bounds relative to its parent, text and alignment, the values of
- * its typed properties (kept in their given order) and its child controls. A definition holds only properties its kind declares
- * ({@link ControlKind#declares}). A dialog format creates definitions with a {@link Builder}; the {@link DialogBuilder} turns them into widgets.
+ * Describes one dialog control: id, name, {@link ControlKind}, bounds relative to the parent, text, text alignment, property values in their set
+ * order and child controls. A definition holds only properties its kind declares ({@link ControlKind#declares}).
  */
 public final class ControlDefinition {
     /**
@@ -121,7 +120,7 @@ public final class ControlDefinition {
         }
 
         /**
-         * Sets the value of a property, after the properties set before; a value set again keeps its place.
+         * Sets the value of a property. A property set again keeps its position in the order.
          *
          * @param <T>      the value type
          * @param property the property, one the kind declares
@@ -140,7 +139,7 @@ public final class ControlDefinition {
         }
 
         /**
-         * Adds a child control after the children added before.
+         * Adds a child control after the existing children.
          *
          * @param child the child
          * @return this instance for chaining
@@ -163,8 +162,8 @@ public final class ControlDefinition {
     }
 
     /**
-     * Creates a {@link Builder} instance of a control of a kind: without id, name and text, at the origin with no size, left aligned, without
-     * properties and children.
+     * Creates a {@link Builder} instance for a control of a kind, with no id, name, text, properties and children, zero bounds and left
+     * alignment.
      *
      * @param kind the control kind
      * @return the created {@link Builder} instance
@@ -306,11 +305,11 @@ public final class ControlDefinition {
     }
 
     /**
-     * Returns the value of a property, or a fallback when the definition does not set it.
+     * Returns the value of a property, or a fallback if the definition does not set it.
      *
      * @param <T>      the value type
      * @param property the property
-     * @param fallback the value of a property the definition does not set
+     * @param fallback the value returned if the definition does not set the property
      * @return the value
      */
     public <T> @NotNull T get(@NotNull ControlProperty<T> property, @NotNull T fallback) {
@@ -320,8 +319,7 @@ public final class ControlDefinition {
     }
 
     /**
-     * Creates a {@link Builder} instance holding the values of this definition, for a format that changes a definition, for example an overlay
-     * of a game's dialog.
+     * Creates a {@link Builder} instance holding the values of this definition.
      *
      * @return the created {@link Builder} instance
      */

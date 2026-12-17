@@ -5,13 +5,13 @@ import org.fogofwarlabs.sc4j.engine.animation.AnimationContext;
 import org.fogofwarlabs.sc4j.engine.animation.AnimationInstruction;
 import org.fogofwarlabs.sc4j.engine.animation.AnimationStep;
 import org.fogofwarlabs.sc4j.engine.animation.BranchInstruction;
+import org.fogofwarlabs.sc4j.engine.random.DeterministicRandom;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Continues the program at a fixed position with a chance of {@code chance} in {@value #CHANCE_RANGE}, otherwise at the
- * next position. It draws exactly one value from {@code 0} up to {@value #CHANCE_RANGE} minus one with
- * {@link org.fogofwarlabs.sc4j.engine.random.DeterministicRandom#nextRange} from the game generator, also when the
- * chance is {@code 0} or {@value #CHANCE_RANGE}, and jumps when the value is below the chance.
+ * Continues the program at a fixed position with a chance of {@code chance} in {@value #CHANCE_RANGE}, otherwise at the next position. It
+ * always draws exactly one value from {@code 0} up to {@value #CHANCE_RANGE} minus one
+ * ({@link DeterministicRandom#nextRange}) and jumps when the value is below the chance.
  */
 public final class RandomJump extends AnimationInstruction implements BranchInstruction {
     /**
@@ -55,11 +55,11 @@ public final class RandomJump extends AnimationInstruction implements BranchInst
 
 
     /**
-     * Runs this instruction for the animated object of the context.
+     * Runs this instruction for the animated entity of the context.
      * <p>
      * Draws one value and continues at the target position if it is below the chance.
      *
-     * @param context the running animation of one object
+     * @param context the running animation of one entity
      * @return how the program continues
      */
     @Override

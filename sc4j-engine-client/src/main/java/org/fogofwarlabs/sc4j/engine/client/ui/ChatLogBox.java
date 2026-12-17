@@ -11,9 +11,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Shows a chat log in a dialog: lines of text, each in its own colour, wrapped to the widget's width, the newest at the bottom. The wheel scrolls
- * back; a new line scrolls to the bottom again. It draws on the theme's field box ({@link Widget#FIELD}). The log keeps its newest lines up to a
- * limit. A screen builds it in code or puts it in the place of a built widget of its layer ({@link UiLayer#replaceWidget}).
+ * Shows a chat log: lines of text, each in its own colour, wrapped to the widget's width, the newest at the bottom, on the theme's field box. The
+ * wheel scrolls back; a new line scrolls to the bottom. The log keeps its newest lines up to a limit.
  */
 public final class ChatLogBox extends Widget {
     private static final float TEXT_INSET = 3;
@@ -88,7 +87,7 @@ public final class ChatLogBox extends Widget {
     }
 
     /**
-     * @return {@code true} always: the log takes presses, so the wheel reaches it
+     * @return {@code true} always: the log takes presses
      */
     @Override
     public boolean isPressable() {
@@ -123,7 +122,7 @@ public final class ChatLogBox extends Widget {
     }
 
     /**
-     * Activates the widget: the log reports no activation, so Enter reaches the layer's default widget.
+     * Activates the widget: the log reports no activation.
      *
      * @return {@code false} always
      */

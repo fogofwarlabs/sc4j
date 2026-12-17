@@ -5,9 +5,9 @@
 Fog of War Labs와 SC4J의 로고, 그리고 데모 모드의 런처 그림(아이콘과 배너)입니다.
 
 <p align="center">
-  <img src="sc4j-logo-512.png" alt="SC4J logo" width="160">
+  <img src="sc4j-logo-512.png" alt="SC4J 로고" width="160">
   &nbsp;&nbsp;
-  <img src="fogofwarlabs-logo-512.png" alt="Fog of War Labs logo" width="160">
+  <img src="fogofwarlabs-logo-512.png" alt="Fog of War Labs 로고" width="160">
 </p>
 
 ## 파일
@@ -17,7 +17,7 @@ Fog of War Labs와 SC4J의 로고, 그리고 데모 모드의 런처 그림(아�
 | `fogofwarlabs-logo.svg` | Fog of War Labs 로고, 원본 |
 | `fogofwarlabs-logo-512.png`, `fogofwarlabs-logo-1024.png` | Fog of War Labs 로고, 512와 1024픽셀 정사각형(조직 아바타) |
 | `sc4j-logo.svg` | SC4J 로고, 원본 |
-| `sc4j-logo-512.png`, `sc4j-logo-1024.png` | SC4J 로고, 512와 1024픽셀 정사각형(저장소 소셜 미리보기, README) |
+| `sc4j-logo-512.png`, `sc4j-logo-1024.png` | SC4J 로고, 512와 1024픽셀 정사각형(저장소 소셜 미리보기) |
 | `sc4j-banner.svg` | SC4J 배너, 원본(950 x 150) |
 | `sc4j-banner-950x150.png`, `sc4j-banner-1900x300.png` | SC4J 배너, 950 x 150과 1900 x 300픽셀(저장소와 소셜 배너) |
 | `demo-mod/icon.svg`, `demo-mod/banner.svg` | 데모 모드(Dawnhold and Cindermaw)의 런처 아이콘과 배너 |
@@ -26,7 +26,7 @@ Fog of War Labs와 SC4J의 로고, 그리고 데모 모드의 런처 그림(아�
 
 | 복사본 | 원본 |
 |---|---|
-| `sc4j-launcher/src/main/resources/.../ui/theme/images/sc4j-logo-512.png`와 `fogofwarlabs-logo-512.png` | 여기 있는 512픽셀 PNG 파일과 같은 이미지 |
+| `sc4j-launcher/src/main/resources/.../ui/theme/images/sc4j-logo-512.png`와 `fogofwarlabs-logo-512.png` | 여기 있는 512픽셀 PNG 파일 그대로 |
 | `mods/demo/src/main/resources/meta/icon.png`와 `banner.png` | `demo-mod/icon.svg`와 `demo-mod/banner.svg` |
 
 ## 색
@@ -41,7 +41,11 @@ Fog of War Labs와 SC4J의 로고, 그리고 데모 모드의 런처 그림(아�
 
 ## 모드 그림
 
-런처는 모드 목록과 배너 카드에 모드의 아이콘을 보여 주고, 배너는 높이 128 단위의 카드를 덮도록 크기를 맞춥니다(양옆이나 위아래가 잘림). 배너 왼쪽 아래에는 런처가 모드 이름과 버전을 그리므로 그 부분은 어둡게 둡니다.
+런처는 모드 목록과 모드의 배너 카드에 모드 아이콘을 보여 줍니다.
+
+배너 카드의 높이는 128픽셀입니다. 런처는 배너를 카드를 덮도록 키우거나 줄여 가운데에 두고, 양옆이나 위아래를 잘라 냅니다.
+
+런처는 배너 왼쪽 아래에 어두운 그라데이션을 깔고 아이콘, 모드 이름, 버전 줄을 그립니다. 그 부분은 어둡게 둡니다.
 
 ## PNG 내보내기
 
@@ -60,7 +64,7 @@ SVG는 마스크와 필터를 씁니다. ImageMagick의 내장 SVG 렌더러가 
    <!doctype html><html><body style="margin:0;background:transparent"><img src="<image>.svg" width="W" height="H" style="display:block"></body></html>
    ```
 
-2. Chromium 기반 브라우저(Chrome, Chromium, Edge)를 헤드리스 모드로 실행해 투명 스크린숏을 찍습니다.
+2. Chromium 기반 브라우저(Chrome, Chromium, Edge)를 헤드리스 모드로 실행해 그 페이지의 투명 스크린숏을 찍습니다.
 
    ```text
    <browser> --headless=new --disable-gpu --hide-scrollbars --allow-file-access-from-files --default-background-color=00000000 --window-size=W,H --screenshot=<out>.png <page>.html

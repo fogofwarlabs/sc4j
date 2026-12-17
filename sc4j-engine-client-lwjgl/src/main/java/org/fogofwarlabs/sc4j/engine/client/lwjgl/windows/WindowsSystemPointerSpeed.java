@@ -11,8 +11,8 @@ import java.lang.invoke.MethodHandle;
 import java.util.Locale;
 
 /**
- * Reads and sets the Windows system pointer speed for the current session through {@code SystemParametersInfoW}: the engine default
- * {@link SystemPointerSpeed} on Windows. Changes are not saved to the user profile.
+ * Reads and sets the Windows system pointer speed for the running session through {@code SystemParametersInfoW} of {@code user32.dll};
+ * a speed set this way is not saved to the user's settings.
  */
 @ApiStatus.Internal
 public final class WindowsSystemPointerSpeed implements SystemPointerSpeed {
@@ -27,10 +27,9 @@ public final class WindowsSystemPointerSpeed implements SystemPointerSpeed {
     private static final int NOT_SAVED = 0;
 
     /**
-     * Creates a {@link WindowsSystemPointerSpeed} instance on Windows. The client starts with native access enabled for the platform library
-     * lookup and downcall binding.
+     * Creates a {@link WindowsSystemPointerSpeed} instance on Windows.
      *
-     * @return the created {@link WindowsSystemPointerSpeed} instance, or {@code null} on another platform or without {@code user32.dll}
+     * @return the created {@link WindowsSystemPointerSpeed} instance, or {@code null} on another platform, without the function or without native access
      */
     @SuppressWarnings("restricted")
     public static @Nullable WindowsSystemPointerSpeed create() {
@@ -60,7 +59,7 @@ public final class WindowsSystemPointerSpeed implements SystemPointerSpeed {
     /**
      * Creates a {@link WindowsSystemPointerSpeed} instance.
      *
-     * @param systemParametersInfo the bound system pointer-speed function
+     * @param systemParametersInfo the bound {@code SystemParametersInfoW} function
      */
     private WindowsSystemPointerSpeed(@NotNull MethodHandle systemParametersInfo) {
         this.systemParametersInfo = systemParametersInfo;

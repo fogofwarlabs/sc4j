@@ -7,12 +7,13 @@ import org.fogofwarlabs.sc4j.engine.rules.requirement.*;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Requires the player to own a number of completed units of a unit type, as the player table of the unit types counts them
- * ({@link PlayerProperties#COMPLETED_UNIT_COUNT}). A failed test returns the condition's own {@link MissingUnitResult}, which names the unit type.
+ * Requires the player to own a number of completed units of a unit type ({@link PlayerProperties#COMPLETED_UNIT_COUNT}). A failed test returns
+ * the condition's own {@link MissingUnitResult}.
  */
 public final class CompletedUnitCondition implements RequirementCondition {
     private final @NotNull UnitType unitType;
     private final int count;
+
     private final @NotNull MissingUnitResult missing;
 
     /**
@@ -38,7 +39,8 @@ public final class CompletedUnitCondition implements RequirementCondition {
 
         this.unitType = unitType;
         this.count    = count;
-        this.missing  = new MissingUnitResult(unitType, count);
+
+        this.missing = new MissingUnitResult(unitType, count);
     }
 
     /**

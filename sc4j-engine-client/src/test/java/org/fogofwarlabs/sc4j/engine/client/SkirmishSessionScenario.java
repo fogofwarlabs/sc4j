@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.client;
 
+import org.fogofwarlabs.sc4j.base.work.DirectWorkService;
 import org.fogofwarlabs.sc4j.engine.client.command.OrderedSelection;
 import org.fogofwarlabs.sc4j.engine.client.game.GameScreen;
 import org.fogofwarlabs.sc4j.engine.client.projection.SquareProjection;
@@ -26,13 +27,14 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Starts an engine-only client session of the skirmish map without installed game data: two engine default computer players (wardens and raiders), a
- * neutral player and the person of {@link #LOCAL_SLOT}, whose commands go through the session's local command queue. The game's command types
- * are the order command type of {@link #ORDER_COMMAND_ID} ({@link #getOrders()}).
+ * Starts an engine-only local game session of the skirmish map without installed game data.
+ * <p>
+ * The players are two computer players (wardens and raiders), a neutral player and the local human player at {@link #LOCAL_SLOT}. The game's only
+ * command type is the order command type of {@link #ORDER_COMMAND_ID}.
  */
 public final class SkirmishSessionScenario {
     /**
-     * The slot of the local player, a person on the wardens' team.
+     * The slot index of the local player, a human player on the wardens' team.
      */
     public static final int LOCAL_SLOT = 3;
     /**
@@ -47,8 +49,7 @@ public final class SkirmishSessionScenario {
     private static final long SEED = 0x5C4A_2026_1105L;
 
     /**
-     * Creates the engine game screen of a session with the engine parts, in the square projection, with the content's ids as names and the
-     * English texts.
+     * Creates the engine game screen of a session with the engine parts, the square projection, the content ids as names and English texts.
      *
      * @param session the session the screen shows
      * @param view    the view of the session's game
@@ -64,7 +65,7 @@ public final class SkirmishSessionScenario {
     }
 
     /**
-     * Returns the engine selection of a screen with the engine selection part, which the tests change.
+     * Returns the selection of a screen with the engine selection part.
      *
      * @param screen the screen
      * @return the selection
@@ -72,6 +73,7 @@ public final class SkirmishSessionScenario {
     public static @NotNull OrderedSelection getOrderedSelection(@NotNull GameScreen screen) {
         return Assertions.assertInstanceOf(OrderedSelection.class, screen.getSelection());
     }
+
 
     private final @NotNull SkirmishScenario scenario;
     private final @NotNull MapModel map;
@@ -83,8 +85,7 @@ public final class SkirmishSessionScenario {
     private final @NotNull GameView view;
 
     /**
-     * Creates a {@link SkirmishSessionScenario} instance: loads the map, creates the game, places the map's units and opens a local session
-     * with the engine default view of the local player.
+     * Creates a {@link SkirmishSessionScenario} instance with a local session of the loaded map and the local player's engine default view.
      *
      * @throws IOException if the map cannot be read
      */
@@ -100,7 +101,7 @@ public final class SkirmishSessionScenario {
         this.commands.register(this.orders);
         this.commands.freeze();
 
-        GameSetup setup = new GameSetup.Builder(new MapReference(this.map.getName(), contents))
+        GameSetup setup = new GameSetup.Builder(new MapReference(this.map.getName(), contents.length, contents))
                 .addPlayer(new PlayerSlot(0, ControllerKind.COMPUTER, 0, 0, this.scenario.getWardens()))
                 .addPlayer(new PlayerSlot(1, ControllerKind.COMPUTER, 1, 1, this.scenario.getRaiders()))
                 .addPlayer(new PlayerSlot(2, ControllerKind.NEUTRAL, 2, 2, null))
@@ -110,7 +111,7 @@ public final class SkirmishSessionScenario {
         Game game = Game.create(this.scenario.createDefinition(this.map).build(), setup);
         Player localPlayer = game.getPlayer(LOCAL_SLOT);
 
-        this.session = SessionFactory.createLocal(game, this.commands, localPlayer);
+        this.session = SessionFactory.createLocal(new DirectWorkService().getRoot(), game, this.commands, localPlayer);
         this.view    = new StandardGameView.Builder(game).setLocalPlayer(localPlayer)
                                                          .setResourceKinds(this.scenario.getResourceKinds())
                                                          .setTeamColors(TEAM_COLORS)

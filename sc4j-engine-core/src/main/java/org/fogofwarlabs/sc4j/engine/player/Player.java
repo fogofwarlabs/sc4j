@@ -15,14 +15,14 @@ public final class Player {
     /**
      * Creates a {@link Player} instance. The game creates its players; a test may create its own.
      *
-     * @param index the player slot index, {@code 0} up to the player count minus one
+     * @param index the slot index, {@code 0} up to the player count minus one
      */
     public Player(int index) {
         this.index = index;
     }
 
     /**
-     * @return the player slot index, the position of this player in the arrays of the game's tables
+     * @return the slot index, the position of this player in the arrays of the game's tables
      */
     public int getIndex() {
         return this.index;
@@ -30,7 +30,7 @@ public final class Player {
 
 
     /**
-     * @return the player slot index, for diagnostics
+     * @return {@code Player} and the slot index, for diagnostics
      */
     @Override
     public @NotNull String toString() {

@@ -69,6 +69,7 @@ final class OptionsPopupTest {
         return Assertions.assertInstanceOf(ContinuousScrollRate.class, driver.getScrollRate()).getKeySpeed();
     }
 
+
     @Test
     void options_apply_on_ok_are_stored_per_mod_and_read_back_by_the_next_run(@TempDir @NotNull Path storage) throws IOException,
                                                                                                                      ManifestException,

@@ -10,10 +10,9 @@ import java.util.List;
 
 /**
  * Loads GGUF models with llama.cpp: on the GPU with every layer on every GPU device, on the CPU without any. A context holds
- * {@value #CONTEXT_SIZE} tokens that up to {@value #SEQUENCE_COUNT} parallel sequences share, so that one long sequence may use most of
- * them, and runs on
- * {@code min(4, max(1, processors / 4))} threads, so that the generation leaves most processors to the game; it decodes batches of every
- * shape once after it is created, so that the first request does not wait for the GPU kernels.
+ * {@value #CONTEXT_SIZE} tokens that up to {@value #SEQUENCE_COUNT} parallel sequences share (one long sequence may use most of them) and
+ * runs on {@code min(4, max(1, processors / 4))} threads. A created context decodes batches of every shape once, which loads the GPU kernels
+ * before the first request.
  * <p>
  * The native libraries are found as llama-java finds them, through the system property {@code org.fogofwarlabs.llama.librarypath} or its
  * native jar.
@@ -28,7 +27,6 @@ public final class LlamaTextGeneratorFactory implements TextGeneratorFactory {
      * The number of tokens of a context, which its sequences share.
      */
     public static final int CONTEXT_SIZE = 2048;
-
     /**
      * The number of sequences a context generates in parallel.
      */
@@ -57,11 +55,11 @@ public final class LlamaTextGeneratorFactory implements TextGeneratorFactory {
     }
 
     /**
-     * Loads a model and prepares it for generation.
+     * Creates a {@link TextGenerator} instance that loads a model file and prepares it for generation.
      *
      * @param file the model file
      * @param gpu  whether the model runs on the GPU, else on the CPU
-     * @return the loaded text generator, which the caller closes
+     * @return the created {@link TextGenerator} instance, which the caller closes
      * @throws ModelException if the model cannot be loaded or prepared on the device
      */
     @Override

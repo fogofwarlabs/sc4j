@@ -10,7 +10,7 @@ import java.security.spec.NamedParameterSpec;
 import java.util.Arrays;
 
 /**
- * Holds the Ed25519 key pair of one install or one node: the private key that signs its messages and advertisements, and its public
+ * Holds the Ed25519 key pair of one account or one node: the private key that signs its messages and records, and its public
  * {@link IdentityKey}. The private key never leaves the pair except into its key file ({@link IdentityKeyFileUtils}).
  */
 public final class IdentityKeyPair {

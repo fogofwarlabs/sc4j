@@ -11,28 +11,25 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Runs an input script: window input events fed on client frames, so that menus, dialogs and in-game input can be exercised without a person at
- * the keyboard, for example by an automated map test. The client hands its input entry points to the script as a {@link Sink}, so the scripted
- * events take the same paths as real input. Any client loop can run a script: it loads it once ({@link #load(Path)}) and calls
- * {@link #advance(long, Sink)} once per frame; the engine's client runs the script of the runtime option {@code --input-script <file>}.
+ * Runs an input script: window input events fed on client frames. The client hands its input entry points to the script as a {@link Sink}, so the
+ * scripted events take the same paths as real input. A client loop loads the script once ({@link #load(Path)}) and calls
+ * {@link #advance(long, Sink)} once per frame.
  * <p>
  * One step per line; blank lines and lines starting with {@code #} are ignored:
  * <ul>
  * <li>{@code wait N}: the next steps run {@code N} client frames later;</li>
- * <li>{@code pause MS}: the next steps run {@code MS} milliseconds later (screens that animate on the clock, such as an animated menu, take the same
- * time however fast a hidden client draws);</li>
- * <li>{@code key NAME [mods]}: press and release a key, named as its engine {@link Key} (for example {@code F5}, {@code ENTER}, {@code ESCAPE},
- * {@code A}); a digit names its main keyboard key ({@code 0} is {@link Key#DIGIT_0}) and {@code KP_} stands for {@code KEYPAD_}; {@code mods} is a
- * {@code +}-separated list of {@code shift}, {@code ctrl} and {@code alt}. A letter or digit without Ctrl or Alt also types its character
- * between the press and the release, as the window's character callback does for a real key;</li>
- * <li>{@code keydown NAME [mods]}, {@code keyup NAME [mods]}: only the press or only the release of a key, to hold it (for example camera
- * scroll keys);</li>
- * <li>{@code keyrepeat NAME [mods]}: one key repeat of a held key, as the window sends while a key stays down;</li>
+ * <li>{@code pause MS}: the next steps run {@code MS} milliseconds later;</li>
+ * <li>{@code key NAME [mods]}: press and release a key, named as its {@link Key} (for example {@code F5}, {@code ENTER}); a digit names its main
+ * keyboard key ({@code 0} is {@link Key#DIGIT_0}) and {@code KP_} stands for {@code KEYPAD_}; {@code mods} is a {@code +}-separated list of
+ * {@code shift}, {@code ctrl} and {@code alt}. A letter or digit without Ctrl or Alt also types its character between the press and the
+ * release;</li>
+ * <li>{@code keydown NAME [mods]}, {@code keyup NAME [mods]}: only the press or only the release of a key;</li>
+ * <li>{@code keyrepeat NAME [mods]}: one key repeat of a held key;</li>
  * <li>{@code type TEXT}: the characters of the rest of the line;</li>
  * <li>{@code move X,Y}: the pointer moves to a point given as fractions ({@code 0..1}) of the framebuffer;</li>
- * <li>{@code click X,Y [left|right|middle] [mods]}, {@code press X,Y [button] [mods]}, {@code release X,Y [button] [mods]}: a button at a point (a
- * click is a press and a release on the same frame), with the modifiers as for {@code key};</li>
- * <li>{@code scroll N}: the mouse wheel turns by {@code N} steps (positive away from the user) at the pointer;</li>
+ * <li>{@code click X,Y [left|right|middle] [mods]}, {@code press X,Y [button] [mods]}, {@code release X,Y [button] [mods]}: a button at a point
+ * with the modifiers as for {@code key}; a click is a press and a release on the same frame;</li>
+ * <li>{@code scroll N}: the mouse wheel turns by {@code N} steps, positive away from the user, at the pointer;</li>
  * <li>{@code shot FILE}: the next frame is saved as a PNG;</li>
  * <li>{@code exit}: the client closes as when its window is closed.</li>
  * </ul>
@@ -76,7 +73,7 @@ public final class InputScript {
     private static final @NotNull String MIDDLE_BUTTON = "middle";
 
     /**
-     * Receives the scripted events, in the window input's terms.
+     * Receives the scripted events in the window input's terms.
      */
     public interface Sink {
         /**
@@ -321,7 +318,7 @@ public final class InputScript {
     }
 
     /**
-     * Runs the steps due at a client frame: steps run in order until a {@code wait} holds the rest.
+     * Runs the steps due at a client frame, in order until a {@code wait} or {@code pause} holds the rest.
      *
      * @param frame the client frame counter
      * @param sink  the receiver of the events

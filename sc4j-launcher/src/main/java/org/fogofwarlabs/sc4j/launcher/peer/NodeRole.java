@@ -4,16 +4,15 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Lists the roles of the launcher's node ({@link LauncherNode}), the setting "Help other players connect".
+ * Lists the roles of the launcher's node ({@link LauncherNode}).
  */
 public enum NodeRole {
     /**
-     * The default: the node listens on its port and becomes a full peer when its reachability self-test proves that strangers reach it; it
-     * stays a leaf otherwise.
+     * The default: the node listens on its port and becomes a full peer if its reachability self-test passes; it stays a leaf otherwise.
      */
     AUTOMATIC("automatic"),
     /**
-     * The node is a leaf only, on a free port: it joins the network and keeps the shared peers file up to date, but never serves strangers.
+     * The node is a leaf only, on a free port: it joins the network and keeps the shared peers file up to date, but serves no other peers.
      */
     OFF("off");
 

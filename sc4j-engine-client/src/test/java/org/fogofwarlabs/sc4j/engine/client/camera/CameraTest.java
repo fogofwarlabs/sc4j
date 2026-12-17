@@ -6,9 +6,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
- * Tests the engine camera: it stays inside the map and centres a small map, keeps the centre of the shown area over an isometric map's
- * diamond, zooms within its limits around the centre, gives the range of its top-left corner to the camera scrolls, keeps the free part of
- * the screen area inside its view insets in the map, and places it at the top-left edge of a smaller map with the start alignment.
+ * Tests that the camera clamps its position, zoom and shown area to the map, the zoom limits, the view insets and the map alignment.
  */
 final class CameraTest {
     private static final int MAP_WIDTH = 2000;
@@ -26,7 +24,7 @@ final class CameraTest {
     private static final float SIDE_INSET = 50;
 
     @Test
-    void camera_stays_inside_the_map_and_centres_a_smaller_map() {
+    void camera_stays_inside_the_map_and_centers_a_smaller_map() {
         Camera camera = new Camera(new SquareProjection(), MAP_WIDTH, MAP_HEIGHT);
 
         camera.setScreenSize(SCREEN_WIDTH, SCREEN_HEIGHT);
@@ -43,7 +41,7 @@ final class CameraTest {
         camera.setZoom(0.5f);
 
         Assertions.assertEquals(MAP_WIDTH - 2 * SCREEN_WIDTH, camera.getX(), DELTA, "a zoom out keeps the shown area inside");
-        Assertions.assertEquals((MAP_HEIGHT - 2 * SCREEN_HEIGHT) / 2f, camera.getY(), DELTA, "a map lower than the shown area is centred");
+        Assertions.assertEquals((MAP_HEIGHT - 2 * SCREEN_HEIGHT) / 2f, camera.getY(), DELTA, "a map lower than the shown area is centered");
 
         ViewTransform viewport = camera.getTransform();
 
@@ -71,12 +69,12 @@ final class CameraTest {
 
         Assertions.assertTrue(camera.getX() >= -MAP_WIDTH && camera.getY() >= 0, "the shown area stays inside the bounds");
         Assertions.assertTrue(centerX >= -DELTA && centerX <= MAP_WIDTH + DELTA && centerY >= -DELTA && centerY <= MAP_WIDTH + DELTA,
-                              "the centre of the shown area stays over the diamond at the corner of its box");
+                              "the center of the shown area stays over the diamond at the corner of its box");
         Assertions.assertTrue(camera.getX() > -MAP_WIDTH, "which moves the camera in from the box's corner");
 
         camera.centerOn(MAP_WIDTH / 2f, MAP_WIDTH / 2f);
 
-        Assertions.assertEquals(0, camera.getX() + camera.getViewWidth() / 2, DELTA, "the map centre is below the top corner");
+        Assertions.assertEquals(0, camera.getX() + camera.getViewWidth() / 2, DELTA, "the map center is below the top corner");
         Assertions.assertEquals(MAP_WIDTH / 2f, camera.getY() + camera.getViewHeight() / 2, DELTA);
         Assertions.assertEquals(MAP_WIDTH / 2f, camera.toWorldX(SCREEN_WIDTH / 2f, SCREEN_HEIGHT / 2f), DELTA);
         Assertions.assertEquals(MAP_WIDTH / 2f, camera.toWorldY(SCREEN_WIDTH / 2f, SCREEN_HEIGHT / 2f), DELTA);
@@ -88,7 +86,7 @@ final class CameraTest {
     }
 
     @Test
-    void zoom_stays_within_limits_and_keeps_the_centre() {
+    void zoom_stays_within_limits_and_keeps_the_center() {
         Camera camera = new Camera(new SquareProjection(), MAP_WIDTH, MAP_WIDTH);
 
         camera.setScreenSize(SCREEN_WIDTH, SCREEN_HEIGHT);
@@ -120,7 +118,7 @@ final class CameraTest {
         camera.setZoom(0.5f);
 
         Assertions.assertEquals(MAP_WIDTH - 2 * SCREEN_WIDTH, camera.getMaximumX(), DELTA, "the range follows the zoom");
-        Assertions.assertEquals((MAP_HEIGHT - 2 * SCREEN_HEIGHT) / 2f, camera.getMinimumY(), DELTA, "a map lower than the shown area is centred");
+        Assertions.assertEquals((MAP_HEIGHT - 2 * SCREEN_HEIGHT) / 2f, camera.getMinimumY(), DELTA, "a map lower than the shown area is centered");
         Assertions.assertEquals(camera.getMinimumY(), camera.getMaximumY(), DELTA);
 
         camera.moveTo(camera.getMaximumX() + 1, 0);
@@ -151,11 +149,11 @@ final class CameraTest {
 
         camera.centerOn(MAP_WIDTH / 2f, MAP_HEIGHT / 2f);
 
-        Assertions.assertEquals(MAP_HEIGHT / 2f, camera.getShownY() + camera.getShownHeight() / 2, DELTA, "the free part is centred");
+        Assertions.assertEquals(MAP_HEIGHT / 2f, camera.getShownY() + camera.getShownHeight() / 2, DELTA, "the free part is centered");
 
         camera.setZoom(2);
 
-        Assertions.assertEquals(MAP_HEIGHT / 2f, camera.getShownY() + camera.getShownHeight() / 2, DELTA, "a zoom keeps the free part's centre");
+        Assertions.assertEquals(MAP_HEIGHT / 2f, camera.getShownY() + camera.getShownHeight() / 2, DELTA, "a zoom keeps the free part's center");
         Assertions.assertEquals(MAP_WIDTH / 2f, camera.getShownX() + camera.getShownWidth() / 2, DELTA);
 
         camera.setZoom(1);
@@ -169,7 +167,7 @@ final class CameraTest {
     }
 
     @Test
-    void view_insets_centre_the_free_part_over_a_smaller_map() {
+    void view_insets_center_the_free_part_over_a_smaller_map() {
         Camera camera = new Camera(new SquareProjection(), MAP_WIDTH, SCREEN_HEIGHT / 2);
 
         camera.setScreenSize(SCREEN_WIDTH, SCREEN_HEIGHT);
@@ -188,7 +186,7 @@ final class CameraTest {
         camera.setScreenSize(SCREEN_WIDTH, SCREEN_HEIGHT);
         camera.setViewInsets(0, TOP_INSET, 0, BOTTOM_INSET);
 
-        Assertions.assertSame(MapAlignment.CENTER, camera.getMapAlignment(), "a camera centres a smaller map by default");
+        Assertions.assertSame(MapAlignment.CENTER, camera.getMapAlignment(), "a camera centers a smaller map by default");
 
         camera.setMapAlignment(MapAlignment.START);
 
@@ -204,6 +202,6 @@ final class CameraTest {
 
         camera.setMapAlignment(MapAlignment.CENTER);
 
-        Assertions.assertEquals((SCREEN_WIDTH / 2f - SCREEN_WIDTH) / 2, camera.getShownX(), DELTA, "the centre alignment centres it again");
+        Assertions.assertEquals((SCREEN_WIDTH / 2f - SCREEN_WIDTH) / 2, camera.getShownX(), DELTA, "the center alignment centers it again");
     }
 }

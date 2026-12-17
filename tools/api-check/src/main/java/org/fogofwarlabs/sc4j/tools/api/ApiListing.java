@@ -20,8 +20,8 @@ import java.util.stream.Stream;
  * elements.
  * <p>
  * The text form is one block per class, sorted by class name: the class declaration with {@code " {"}, one line per member indented by two
- * spaces, sorted, and {@code "}"}, with an empty line between blocks. Sorting makes the listing independent of the order of declarations in
- * the sources, so only a change of the API changes it.
+ * spaces, sorted, and {@code "}"}, with an empty line between blocks. The listing does not depend on the order of declarations in the
+ * sources.
  */
 public final class ApiListing {
     private static final @NotNull String JAVAP = "javap";

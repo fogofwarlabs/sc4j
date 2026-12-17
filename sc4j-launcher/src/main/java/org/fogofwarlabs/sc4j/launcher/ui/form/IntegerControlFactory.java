@@ -13,8 +13,8 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Creates the control of an {@code integer} setting: an editable spinner whose arrows stay within the setting's {@code min}
- * and {@code max}. The typed text goes to the field as it is, so text that is not a whole number or lies outside the
- * range fails validation and shows its message.
+ * and {@code max}. The typed text goes to the field as it is; text that is not a whole number or lies outside the range
+ * fails validation and shows its message.
  */
 public final class IntegerControlFactory implements FieldControlFactory {
     /**

@@ -30,10 +30,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Tests that a pool layout gives every game its own unit factory, slot policy and growth, that a raw write of the policy's free list steers which
- * slot the unit lifecycle takes, that the lifecycle listeners hear the units of such a pool, also those the game allocates itself, that a growing
- * zero-based pool takes the capacity of a restored snapshot, and that a game grows its pool by a count it computes while its policy follows the
- * links that game memory writes change in a declared column.
+ * Tests that a pool layout gives every game its own unit factory, slot policy and growth, and that the unit lifecycle, its listeners and
+ * snapshots work over such a pool.
  */
 final class PoolLayoutTest {
     private static final @NotNull SystemKey<NativeUnits> NATIVE_UNITS = SystemKey.of("native-units", NativeUnits.class);
@@ -49,7 +47,7 @@ final class PoolLayoutTest {
     private static final int CHAIN_LENGTH = 2;
 
     /**
-     * Keeps the per-game state of the native unit layout and hears the unit lifecycle.
+     * Keeps the per-game state of the game's own unit layout and hears the unit lifecycle.
      */
     private static final class NativeUnits implements GameSystem, UnitLifecycleListener {
         private final @NotNull List<@NotNull Integer> spawnedSlots;
@@ -107,8 +105,8 @@ final class PoolLayoutTest {
     }
 
     /**
-     * Keeps the free list of a zero-based pool as a native list does: the next free entity of every free entity in a column, by entity index; the
-     * head of the free list follows the link of the unlinked head, and a grown chain goes in front.
+     * Keeps the free list of a zero-based pool in a column: the next free entity of every free entity, by entity index. The head of the free list
+     * follows the link of the unlinked head, and a grown chain goes in front.
      */
     private static final class ChainPolicy implements SlotPolicy {
         private @Nullable IntColumn nextFree;
@@ -174,7 +172,7 @@ final class PoolLayoutTest {
     }
 
     /**
-     * A unit that knows the native unit state of its game.
+     * A unit that knows the {@link NativeUnits} system of its game.
      */
     private static final class NativeUnit extends Unit {
         private final @NotNull NativeUnits owner;
@@ -187,7 +185,7 @@ final class PoolLayoutTest {
     }
 
     /**
-     * Creates the native unit factory and policy of every game and hands them and the allocator to the game's native unit system.
+     * Creates the unit factory and policy of every game and hands them and the allocator to the game's {@link NativeUnits} system.
      */
     private static final class NativeLayout implements PoolLayout<Unit> {
         private final int indexBase;
@@ -233,8 +231,8 @@ final class PoolLayoutTest {
     }
 
     /**
-     * Lays out a zero-based pool whose free list is a native chain: the growth of every game adds the chain length its native unit system holds
-     * plus one slot.
+     * Lays out a zero-based pool whose free list is a chain in a column: the growth of every game adds the chain length its {@link NativeUnits}
+     * system holds plus one slot.
      */
     private static final class ChainLayout implements PoolLayout<Unit> {
         private ChainLayout() {
@@ -478,8 +476,8 @@ final class PoolLayoutTest {
     }
 
     private static @NotNull GameSetup createSetup() {
-        return new GameSetup.Builder(new MapReference("empty", new byte[0])).addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
-                                                                            .build();
+        return new GameSetup.Builder(new MapReference("empty", 0L, new byte[0])).addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
+                                                                                .build();
     }
 
     private static void runTicks(@NotNull Game game, int count) {

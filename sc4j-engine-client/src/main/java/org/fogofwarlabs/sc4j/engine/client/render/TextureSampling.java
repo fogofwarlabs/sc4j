@@ -9,15 +9,15 @@ import org.jetbrains.annotations.Nullable;
  */
 public final class TextureSampling {
     /**
-     * Nearest texels, clamped: indexed images, lookup tables and pixel-exact targets.
+     * Nearest texels, clamped.
      */
     public static final @NotNull TextureSampling NEAREST = new TextureSampling(TextureFilter.NEAREST, TextureFilter.NEAREST, TextureWrap.CLAMP);
     /**
-     * Linear blends, clamped: distance fields and scaled targets.
+     * Linear blends, clamped.
      */
     public static final @NotNull TextureSampling LINEAR = new TextureSampling(TextureFilter.LINEAR, TextureFilter.LINEAR, TextureWrap.CLAMP);
     /**
-     * Linear when drawn smaller, nearest when drawn larger, clamped: the pictures of the interface ({@link Canvas#uploadTexture}).
+     * Linear when drawn smaller, nearest when drawn larger, clamped; the sampling of {@link Canvas#uploadTexture}.
      */
     public static final @NotNull TextureSampling PICTURE = new TextureSampling(TextureFilter.LINEAR, TextureFilter.NEAREST, TextureWrap.CLAMP);
 

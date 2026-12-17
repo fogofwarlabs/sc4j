@@ -15,7 +15,7 @@ import java.util.List;
 /**
  * Describes a mod as its manifest {@code sc4j-mod.json} declares it: identity ({@code id}, {@code version}), the engine API version it is built
  * for, the mods it builds on, the entry class, the texts, legal notices and images the launcher shows, the pre-run settings schema, the mod's
- * defaults of the engine's settings, the engine settings the launcher's form shows, the command line tools and the storage folders the launcher
+ * defaults of the engine's settings, the engine settings the launcher's form shows, the mod tools and the storage folders the launcher
  * offers to open.
  * <p>
  * {@link ModManifestReader} creates instances from a mod jar or from manifest bytes; every field is already validated.
@@ -60,16 +60,16 @@ public final class ModManifest {
      * @param requirements        the mods the mod builds on, in listed order
      * @param entry               the binary name of the class that implements the engine's mod interface
      * @param name                the display name
-     * @param description         the display description, or {@code null}
+     * @param description         the display description, or {@code null} for none
      * @param authors             the authors, in listed order
-     * @param license             the license text or name, or {@code null}
+     * @param license             the licence text or name, or {@code null} for none
      * @param notices             the legal notices, in listed order
-     * @param website             the website address, or {@code null}
+     * @param website             the website address, or {@code null} for none
      * @param images              the launcher images
      * @param settings            the pre-run settings schema
      * @param engineSettings      the engine's settings with the defaults the mod gives them
      * @param shownEngineSettings the engine settings the launcher's form shows, with the mod's defaults, in listed order
-     * @param tools               the command line tools, in listed order
+     * @param tools               the mod tools, in listed order
      * @param folders             the storage folders the launcher offers to open, in listed order
      */
     ModManifest(int format, @NotNull String id, @NotNull SemanticVersion version, @NotNull EngineVersion engine,
@@ -172,7 +172,7 @@ public final class ModManifest {
     }
 
     /**
-     * @return the license ({@code license}), or {@code null} when there is none
+     * @return the licence ({@code license}), or {@code null} when there is none
      */
     public @Nullable String getLicense() {
         return this.license;
@@ -207,8 +207,7 @@ public final class ModManifest {
     }
 
     /**
-     * Returns the engine's settings ({@link EngineSettings#SCHEMA}) with the defaults the mod gives them ({@code engineDefaults}), for example its
-     * own frame limits or volumes. The launcher's form starts an unsaved field at them and the runtime uses them while nothing is saved.
+     * Returns the engine's settings ({@link EngineSettings#SCHEMA}) with the defaults the mod gives them ({@code engineDefaults}).
      *
      * @return the engine's settings with the mod's defaults
      */
@@ -227,7 +226,7 @@ public final class ModManifest {
 
     /**
      * Returns the settings of the mod's runs: the pre-run settings schema ({@code settings}) followed by every engine setting with the mod's
-     * defaults ({@link #getEngineSettings()}), which the runtime reads, the in-game forms show and the settings value file keeps.
+     * defaults ({@link #getEngineSettings()}).
      *
      * @return the pre-run settings followed by every engine setting
      */
@@ -246,7 +245,7 @@ public final class ModManifest {
     }
 
     /**
-     * @return the command line tools ({@code tools}), in listed order; empty when there are none
+     * @return the mod tools ({@code tools}), in listed order; empty when there are none
      */
     public @NotNull List<@NotNull ModToolEntry> getTools() {
         return this.tools;
@@ -260,7 +259,7 @@ public final class ModManifest {
     }
 
     /**
-     * Finds a command line tool by its id.
+     * Finds a mod tool by its id.
      *
      * @param toolId the tool id
      * @return the tool, or {@code null} when the mod has no such tool
@@ -276,10 +275,10 @@ public final class ModManifest {
     }
 
     /**
-     * Checks the mod's engine version against the engine version of a runtime ({@link EngineVersion#supports}).
+     * Checks the mod's engine API version against the engine API version a runtime provides ({@link EngineVersion#supports}).
      *
      * @param runtimeVersion the engine API version the runtime provides, normally {@link EngineVersion#CURRENT}
-     * @return a {@link ProblemCode#ENGINE_UNSUPPORTED} problem when the runtime does not support the mod, valid otherwise
+     * @return a {@link ProblemCode#ENGINE_UNSUPPORTED} problem when the runtime does not support the mod, {@link ValidationResult#VALID} otherwise
      */
     public @NotNull ValidationResult checkEngine(@NotNull EngineVersion runtimeVersion) {
         if (runtimeVersion.supports(this.engine)) {

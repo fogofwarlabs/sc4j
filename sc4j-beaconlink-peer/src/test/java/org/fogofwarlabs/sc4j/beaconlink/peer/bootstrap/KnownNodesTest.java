@@ -26,28 +26,28 @@ final class KnownNodesTest {
     private static final int LIMIT = 16;
 
     @Test
-    void read_seeds_should_use_the_shipped_seeds_until_the_user_saves_a_node_list(@TempDir @NotNull Path directory) throws IOException {
+    void read_configured_nodes_should_use_the_shipped_seeds_until_the_user_saves_a_node_list(@TempDir @NotNull Path directory) throws IOException {
         Path nodesFile = directory.resolve("userdata").resolve(NodeListFile.FILE_NAME);
         Path seedsFile = directory.resolve("launcher").resolve("seeds.json");
         ConfiguredNode shipped = ConfiguredNode.of("seed.example.org", PORT, null);
         ConfiguredNode own = ConfiguredNode.of("node.example.org", PORT, null);
 
-        Assertions.assertEquals(List.of(), KnownNodes.readSeeds(nodesFile, seedsFile), "no list holds no seed");
+        Assertions.assertEquals(List.of(), KnownNodes.readConfiguredNodes(nodesFile, seedsFile), "no list holds no node");
 
         Files.createDirectories(seedsFile.getParent());
         new NodeListFile(seedsFile).write(List.of(shipped));
 
-        Assertions.assertEquals(List.of(shipped), KnownNodes.readSeeds(nodesFile, seedsFile));
-        Assertions.assertEquals(List.of(), KnownNodes.readSeeds(nodesFile, null));
+        Assertions.assertEquals(List.of(shipped), KnownNodes.readConfiguredNodes(nodesFile, seedsFile));
+        Assertions.assertEquals(List.of(), KnownNodes.readConfiguredNodes(nodesFile, null));
 
         Files.createDirectories(nodesFile.getParent());
         new NodeListFile(nodesFile).write(List.of(own));
 
-        Assertions.assertEquals(List.of(own), KnownNodes.readSeeds(nodesFile, seedsFile), "the user's list replaces the shipped seeds");
+        Assertions.assertEquals(List.of(own), KnownNodes.readConfiguredNodes(nodesFile, seedsFile), "the user's list replaces the shipped seeds");
 
         new NodeListFile(nodesFile).write(List.of());
 
-        Assertions.assertEquals(List.of(), KnownNodes.readSeeds(nodesFile, seedsFile), "a saved empty list means no node");
+        Assertions.assertEquals(List.of(), KnownNodes.readConfiguredNodes(nodesFile, seedsFile), "a saved empty list means no node");
     }
 
     @Test

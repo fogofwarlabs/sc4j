@@ -16,11 +16,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Lays out and draws the cells of a {@link SelectionPanel}: the selected units or the overview's unit types. When the panel holds every unit as
- * a card, a portrait at least as large as a cell with a column of texts beside it at least {@value #CARD_TEXT_WIDTH} logical units wide, each
- * unit shows as a card in the fewest rows that fit; otherwise as a square cell of the theme's slot size, smaller when the units need more cells
- * than the panel holds at that size. It arranges the selected units by unit type, finds the cell under a position and draws the tooltip of a
- * hovered square cell.
+ * Lays out and draws the cells of a {@link SelectionPanel}: the selected units or the overview's unit types. When every unit fits as a card, a
+ * portrait with texts at least {@value #CARD_TEXT_WIDTH} logical units wide beside it, the units show as cards in the fewest rows that fit;
+ * otherwise as square cells of the theme's slot size, smaller when the units need more cells than fit at that size.
  */
 final class SelectionGrid {
     /**
@@ -99,11 +97,11 @@ final class SelectionGrid {
     }
 
     /**
-     * Returns the unit of the cell under a position among cells laid out for their number.
+     * Finds the unit of the cell under a position among cells laid out for their number.
      *
      * @param units    the units of the cells in their order
-     * @param pointerX the column of the panel's layer
-     * @param pointerY the row of the panel's layer
+     * @param pointerX the x relative to the panel's layer
+     * @param pointerY the y relative to the panel's layer
      * @return the unit, or {@code null} if the position shows no cell
      */
     @Nullable Unit findCellAt(@NotNull List<@NotNull Unit> units, float pointerX, float pointerY) {
@@ -213,9 +211,17 @@ final class SelectionGrid {
     }
 
     /**
-     * Draws the texts of a card beside its portrait from the top down, as many as fit above the card's bottom: the unit type's name, then for an
-     * overview's unit type the number of the player's units of it, else the hit point bar, the hit points and the current order, each text cut
-     * at the card's edge.
+     * Draws the texts of a card beside its portrait from the top down, as many as fit above the card's bottom: the unit type's name, then the
+     * overview's unit count or else the hit point bar, the hit points and the current order, each text cut at the card's edge.
+     *
+     * @param canvas   the canvas that draws
+     * @param theme    the theme
+     * @param unitView the card's unit view
+     * @param count    the overview's unit count, or {@link #NO_COUNT} for a selected unit
+     * @param x        the left edge of the texts on the canvas
+     * @param y        the top edge of the texts on the canvas
+     * @param width    the width of the texts
+     * @param bottom   the bottom edge of the card on the canvas
      */
     private void drawCardTexts(@NotNull Canvas canvas, @NotNull Theme theme, @NotNull UnitView unitView, int count,
                                float x, float y, float width, float bottom) {
@@ -269,6 +275,8 @@ final class SelectionGrid {
     /**
      * Lays the cells out for a number of units: cards in the fewest rows in which every unit gets a card whose portrait is at least the cell
      * size and whose texts get at least {@value #CARD_TEXT_WIDTH} logical units, else square cells of {@link #getCellSize}.
+     *
+     * @param count the number of units
      */
     private void layOutCells(int count) {
         SelectionPanel shown = this.panel;
@@ -301,8 +309,11 @@ final class SelectionGrid {
     }
 
     /**
-     * Returns the side of a cell for a number of units: the theme's slot size if the panel holds that many cells of it, else the largest size,
-     * at least {@value #SMALLEST_CELL}, at which it holds them.
+     * Returns the side of a square cell for a number of units: the theme's slot size if the panel holds that many cells of it, else the largest
+     * size at which it holds them, at least {@value #SMALLEST_CELL}.
+     *
+     * @param count the number of units
+     * @return the side of a cell
      */
     private float getCellSize(int count) {
         float size = this.panel.getTheme().getSize(HudStyles.SLOT_SIZE);

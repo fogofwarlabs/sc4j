@@ -3,9 +3,8 @@ package org.fogofwarlabs.sc4j.engine.client.host;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 
 /**
- * Describes a logical screen of a fixed height whose width follows the window's aspect ratio within a range: a window
- * narrower than the minimum ratio or wider than the maximum ratio gets the logical width of that bound. The logical
- * screen is fitted into the window with one uniform scale ({@link org.fogofwarlabs.sc4j.engine.client.display.LetterboxFit}).
+ * Describes a logical screen of a fixed height whose width follows the window's aspect ratio, clamped to a ratio range.
+ * The logical screen is fitted into the window with one uniform scale ({@link org.fogofwarlabs.sc4j.engine.client.display.LetterboxFit}).
  */
 public final class AspectRange {
     private final int logicalHeight;
@@ -53,8 +52,8 @@ public final class AspectRange {
     }
 
     /**
-     * Calculates the logical width of a window: the window's aspect ratio clamped to the range times the logical height,
-     * truncated to an integer. A window without height gets the width of the narrowest ratio.
+     * Returns the logical width of a window: its aspect ratio clamped to the range times the logical height, truncated.
+     * A window without height gets the width of the narrowest ratio.
      *
      * @param width  the window width
      * @param height the window height

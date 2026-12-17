@@ -5,7 +5,7 @@ import org.fogofwarlabs.sc4j.engine.trigger.TriggerContext;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Holds or does not hold, whatever the game: the condition of a trigger that runs at once ({@link #ALWAYS}) or never ({@link #NEVER}).
+ * Holds always ({@link #ALWAYS}) or never ({@link #NEVER}), whatever the game.
  */
 public final class ConstantCondition implements TriggerCondition {
     /**

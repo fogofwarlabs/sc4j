@@ -11,7 +11,7 @@ import java.awt.image.BufferedImage;
 import java.util.Arrays;
 
 /**
- * Tests the distance field glyph atlas on the software graphics device: the shelf placement, the page texture and drawing a placed glyph.
+ * Tests the shelf placement of {@link GlyphAtlas} and drawing a placed glyph on the software graphics device.
  */
 final class GlyphAtlasTest {
     private static final int TALL = 10;

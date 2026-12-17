@@ -5,7 +5,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
- * Tests the scroll model: the parts under the pointer, steps, pages, the thumb's place and drag, and the repeat of a held part.
+ * Checks that {@link ScrollModel} finds parts, steps, pages, places and drags the thumb and repeats a held part.
  */
 final class ScrollModelTest {
     private static final int LENGTH = 100;

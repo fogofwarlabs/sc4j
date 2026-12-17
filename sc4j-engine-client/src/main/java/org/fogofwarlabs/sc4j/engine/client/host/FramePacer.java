@@ -5,11 +5,9 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import java.util.concurrent.locks.LockSupport;
 
 /**
- * Paces presented frames to a frame rate limit with a running deadline: each frame's deadline is one period after the
- * previous one, so short frames do not drift; a frame that is late by more than a period starts a new deadline at once
- * instead of catching up. The wait parks the thread while the deadline is far and spins for the last part.
- * <p>
- * Only presentation is paced; a client's simulation advances on its own clock.
+ * Paces presented frames to a frame rate limit with a running deadline one period after the previous one.
+ * A frame that ends after its deadline does not wait; the next period starts at its end and missed periods are not caught up. The wait parks the
+ * thread, then spins for the last part.
  */
 public final class FramePacer {
     /**
@@ -17,18 +15,18 @@ public final class FramePacer {
      */
     private static final long NANOSECONDS_PER_SECOND = 1_000_000_000L;
     /**
-     * The remaining wait above which the thread parks instead of spinning.
+     * The remaining wait above which the thread parks before it spins.
      */
     private static final int PARK_THRESHOLD_NANOSECONDS = 1_500_000;
     /**
-     * The part of a parked wait left to the final spin, so a late wake-up does not miss the deadline.
+     * The part of a parked wait left to the final spin.
      */
     private static final int SPIN_ALLOWANCE_NANOSECONDS = 1_000_000;
 
     private long nextDeadline;
 
     /**
-     * Creates a {@link FramePacer} instance without a deadline: the first paced frame starts one.
+     * Creates a {@link FramePacer} instance; the first paced frame starts the deadline.
      */
     public FramePacer() {
         this.nextDeadline = 0;
@@ -37,7 +35,7 @@ public final class FramePacer {
     /**
      * Waits until the next frame is due under a frame rate limit.
      *
-     * @param framesPerSecond the frame rate limit
+     * @param framesPerSecond the frame rate limit in frames per second
      * @throws IllegalArgumentException if the limit is not positive
      */
     public void waitForNextFrame(int framesPerSecond) {
@@ -48,8 +46,14 @@ public final class FramePacer {
         long period = NANOSECONDS_PER_SECOND / framesPerSecond;
         long now = System.nanoTime();
 
-        if (this.nextDeadline == 0 || now - this.nextDeadline > period) {
+        if (this.nextDeadline == 0) {
             this.nextDeadline = now;
+        }
+
+        if (now - this.nextDeadline > period) {
+            this.nextDeadline = now;
+
+            return;
         }
 
         this.nextDeadline += period;

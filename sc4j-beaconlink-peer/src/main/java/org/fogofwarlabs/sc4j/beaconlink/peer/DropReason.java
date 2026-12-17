@@ -1,7 +1,8 @@
 package org.fogofwarlabs.sc4j.beaconlink.peer;
 
 /**
- * Lists why a peer dropped a datagram without handling it. A dropped datagram is never answered.
+ * Lists why a peer dropped a datagram without handling it, or dropped one entry, record or sample of a handled datagram. A dropped datagram
+ * is never answered.
  */
 public enum DropReason {
     /**

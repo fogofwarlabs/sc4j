@@ -6,13 +6,11 @@ import org.fogofwarlabs.sc4j.engine.movement.DirectionResolution;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Shows the world plane turned by an eighth turn and flattened, so that a square world cell shows as a diamond: the engine default isometric
- * {@link WorldProjection}. A cell of the configured world size shows as a diamond of the configured screen width and height ({@code 64} by
- * {@code 32} for the usual 2:1 tiles). The world x axis runs down to the right on the screen, the world y axis down to the left; the world
- * origin, the map's top corner, sits at the projected origin, so the bounds of a map start left of it.
+ * Shows the world plane turned by an eighth turn and flattened: a square world cell shows as a diamond of the configured screen width and
+ * height. The world x axis runs down to the right on the screen, the world y axis down to the left; the world origin, the map's top corner, is
+ * at the projected origin.
  * <p>
- * The depth is the sum of the world coordinates, which grows down the screen: of two things standing on the plane, the lower one on the screen
- * draws over the other. A facing shows turned and flattened the same way, rounded to the nearest direction.
+ * The depth is the sum of the world coordinates. A facing is turned and flattened the same way and rounded to the nearest direction.
  */
 public final class IsometricProjection implements WorldProjection {
     private static final int HALF_DIVISOR = 2;
@@ -118,7 +116,7 @@ public final class IsometricProjection implements WorldProjection {
     }
 
     /**
-     * Reads the depth of a world position: things standing on the plane draw in increasing depth, so a larger depth draws over a smaller one.
+     * Reads the depth of a world position; a larger depth draws over a smaller one.
      *
      * @param worldX the world x
      * @param worldY the world y
@@ -130,8 +128,7 @@ public final class IsometricProjection implements WorldProjection {
     }
 
     /**
-     * Converts a world facing to the direction it shows on the screen, for example to pick the facing row of a sprite sheet: the nearest
-     * direction of the facing's own resolution, so the screen shows as many facings as the simulation's motion model has.
+     * Converts a world facing to the direction it shows on the screen, rounded to the nearest direction of the facing's own resolution.
      *
      * @param worldDirection the world direction, step {@code 0} facing up (world y decreasing), clockwise
      * @return the world direction turned and flattened as the plane shows, rounded to the nearest direction of its resolution

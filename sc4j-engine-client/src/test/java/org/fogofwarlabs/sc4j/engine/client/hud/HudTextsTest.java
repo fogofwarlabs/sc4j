@@ -14,8 +14,7 @@ import org.junit.jupiter.api.Test;
 import java.util.Locale;
 
 /**
- * Tests the engine HUD texts of a locale: every key has an English and a Korean text, another language reads English, and a refused verdict of
- * the game's rules reads as the line of its reason with the content's shown name filled in, or as the game's own text of a site refusal.
+ * Tests the engine HUD texts of a locale and the lines that describe refused verdicts.
  */
 final class HudTextsTest {
     private static final @NotNull ContentNames NAMES = type -> type.getId().getName();

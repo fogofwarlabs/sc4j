@@ -5,11 +5,8 @@ import org.jetbrains.annotations.NotNull;
 import java.util.List;
 
 /**
- * Identifies one named animation of the animation sets, such as idle, walk or death. An animation library registers its kinds and owns
- * their indices; a mod declares its kinds once, as constants, or takes them from the library it loaded.
- * <p>
- * The engine kinds ({@link #getEngineKinds()}) are the animations the engine default animation system plays by what a unit does; every
- * animation library holds them first, so a set names their animations without declaring them.
+ * Identifies one named animation of the animation sets, such as idle, walk or death. An animation library registers its kinds and owns their
+ * indices. Every library holds the engine kinds ({@link #getEngineKinds()}) first.
  */
 public final class AnimationKind extends ContentType {
     /**

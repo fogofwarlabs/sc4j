@@ -6,9 +6,8 @@ import org.jetbrains.annotations.NotNull;
 import java.util.regex.Pattern;
 
 /**
- * Names why a unit leaves the game ({@link UnitLifecycle#remove}): an open key the owner declares once, as a constant. The engine causes are
- * {@link #DEATH}, {@link #CANCELLED}, {@link #DEPLETED} and {@link #REMOVED}; a game declares its own causes the same way. Causes compare by
- * identity.
+ * Names why a unit leaves the game ({@link UnitLifecycle#remove}), declared once as a constant. The engine causes are {@link #DEATH},
+ * {@link #CANCELLED}, {@link #DEPLETED} and {@link #REMOVED}; a game declares its own causes the same way. Causes compare by identity.
  */
 public final class RemovalCause {
     /**

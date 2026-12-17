@@ -13,8 +13,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 /**
- * Checks that the engine's JSON dialog files read into definitions with kinds, ids, names, alignments, typed properties and children, and that
- * invalid files fail.
+ * Checks that {@link JsonDialogFormat} reads dialog files into definitions and rejects invalid files.
  */
 final class JsonDialogFormatTest {
     private static final @NotNull String LOCATION = "dialogs/menu.json";

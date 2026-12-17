@@ -4,9 +4,8 @@ import org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Reports the timing of the other participants of a tick-stamped session, for balancing the machines' speed and choosing the input delay: a
- * transport carries the local tick ({@link #setLocalTick}) to the others and reports theirs ({@link #getRemoteTick},
- * {@link #getRemoteAdvantage}) with the round trip time ({@link #getRoundTripMillis}).
+ * Reports the timing of the other participants of a tick-stamped session: their ticks ({@link #getRemoteTick}, {@link #getRemoteAdvantage})
+ * and round trip times ({@link #getRoundTripMillis}). The transport sends the local tick ({@link #setLocalTick}) to the others.
  * <p>
  * Determinism contract: the timing values depend on the network and only steer when a machine runs a tick, never what a tick holds.
  */
@@ -36,8 +35,7 @@ public interface PeerTiming {
     int getRemoteTick(@NotNull LockstepPeer peer);
 
     /**
-     * Returns how many ticks a participant reported to run ahead of the local participant, as it saw the local tick: its own tick less the
-     * latest local tick it received.
+     * Returns how many ticks a participant reported to run ahead of the local participant: its own tick less the latest local tick it received.
      *
      * @param peer the participant
      * @return the participant's reported advantage in ticks, negative if it runs behind, {@code 0} before its first report

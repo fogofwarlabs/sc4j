@@ -7,7 +7,7 @@ import org.jetbrains.annotations.NotNull;
 import java.nio.file.Path;
 
 /**
- * A test mod that refuses every run in {@link #load}, as a mod does for an unsupported installation.
+ * A test mod that refuses every run in {@link #load}, as a mod does for unsupported external data.
  */
 public final class RefusingMod implements Mod {
     /**
@@ -25,11 +25,11 @@ public final class RefusingMod implements Mod {
      *
      * @param context      the manifest, settings, files, logger, translator, locale and arguments of the run
      * @param registration receives the mod's registrations
-     * @throws ModException if the mod refuses the run, which this test mod always does for its unsupported installation
+     * @throws ModException if the mod refuses the run; this test mod always does
      */
     @Override
     public void load(@NotNull ModContext context, @NotNull ModRegistration registration) throws ModException {
-        throw ModException.create("The installation {0} is not supported.", context.getSettings().get(SettingKey.of("dataDirectory", Path.class)));
+        throw ModException.create("The data folder {0} is not supported.", context.getSettings().get(SettingKey.of("dataDirectory", Path.class)));
     }
 
     /**

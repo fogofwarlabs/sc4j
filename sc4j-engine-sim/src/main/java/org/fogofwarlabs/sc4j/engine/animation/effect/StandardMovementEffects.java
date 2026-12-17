@@ -14,12 +14,12 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Moves animated entities forward, the engine default {@link MovementEffects}: a unit through the movement system ({@link MovementSystem#place}),
- * which keeps its place in the spatial index and its exact position, and a projectile by the motion state of the projectile system. The step is
- * the vector of the entity's heading scaled by the distance ({@link MotionModel#getVectorX}); the entity's position and its exact position move
- * by it, its speed and destination stay. An entity of another kind, a unit of a game without movement system, a unit that is no longer in the
- * game (a dying unit), or a projectile of a projectile system that keeps its own motion model and gives no engine motion state
- * ({@link ProjectileSystem#getMotionState()}) does not move.
+ * Moves animated entities forward, the engine default {@link MovementEffects}: a unit through the movement system
+ * ({@link MovementSystem#place}), a projectile through the motion state of the projectile system. The step is the entity's heading vector
+ * scaled by the distance ({@link MotionModel#getVectorX}); speed and destination stay.
+ * <p>
+ * Moves nothing for an entity of another kind, a unit that is not in the game or of a game without movement system, or a projectile whose
+ * projectile system has no motion state ({@link ProjectileSystem#getMotionState()}).
  */
 public final class StandardMovementEffects implements MovementEffects {
     private final @NotNull MotionModel motionModel;
@@ -41,7 +41,7 @@ public final class StandardMovementEffects implements MovementEffects {
 
 
     /**
-     * Resolves what the service uses from the game. The animation system calls it once, when it is attached.
+     * Resolves what the service uses from the game. Called once when the animation system is attached.
      * <p>
      * Takes the projectile system and the movement system if the game has one.
      *
@@ -56,7 +56,7 @@ public final class StandardMovementEffects implements MovementEffects {
     /**
      * Moves an animated entity forward, in the direction it faces.
      * <p>
-     * Moves a unit or a projectile by its heading's vector as the class description says.
+     * Moves a unit or a projectile by its heading vector.
      *
      * @param animated the animated entity
      * @param distance the distance in world units

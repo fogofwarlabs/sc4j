@@ -7,8 +7,8 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 
 /**
- * Tests the ordered selection and the control groups that store it: units are kept once, in order and within the selection capacity, which a
- * game sets or leaves unbounded; both take lists of a game's own unit class.
+ * Checks that {@link OrderedSelection} and {@link ControlGroups} keep units once, in order and within the selection capacity, and take lists of a
+ * game's own unit class.
  */
 final class OrderedSelectionTest {
     private static final int GROUPS = 10;

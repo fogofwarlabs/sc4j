@@ -16,11 +16,11 @@ import java.nio.file.Path;
 /**
  * Synthesizes the demo's sound effects at build time as 16-bit mono PCM WAV files {@code sounds/<id>.wav} of its pack, and its music
  * ({@link DemoMusicSynthesis}): simple sine, triangle and noise voices under decaying envelopes. The noise comes from a fixed linear congruential
- * sequence, so every run writes the same bytes. Every recipe value (length, frequency, envelope rate, level) is a named constant of its sound.
+ * sequence; every run writes the same bytes. Every recipe value (length, frequency, envelope rate, level) is a named constant of its sound.
  */
 public final class DemoSoundSynthesis {
     /**
-     * The sample rate of every sound.
+     * The sample rate of every sound, in hertz.
      */
     static final int SAMPLE_RATE = 22050;
     /**
@@ -28,13 +28,14 @@ public final class DemoSoundSynthesis {
      */
     private static final double PEAK = 0.8 * Short.MAX_VALUE;
     /**
-     * The length of the fade in and out that keeps a sound free of clicks, in seconds.
+     * The length of the fade in and out of a faded sound, in seconds.
      */
     private static final double FADE_SECONDS = 0.004;
     /**
      * The number of channels of every sound: mono.
      */
     private static final int CHANNELS = 1;
+
     /**
      * The multiplier of the noise sequence.
      */
@@ -55,6 +56,7 @@ public final class DemoSoundSynthesis {
      * The first state of the noise sequence.
      */
     private static final long NOISE_SEED = 0x5C4A_D3E0L;
+
     /**
      * The angle of one full cycle of a voice.
      */
@@ -203,10 +205,11 @@ public final class DemoSoundSynthesis {
     private static final int THIRD_HARMONIC = 3;
 
     /**
-     * Writes every sound of the demo.
+     * Writes every sound effect and every music piece of the demo.
      *
      * @param arguments the output pack folder
-     * @throws IOException if a file cannot be written
+     * @throws IllegalArgumentException if the argument count is not {@code 1}
+     * @throws IOException              if a file cannot be written
      */
     public static void main(@NotNull String @NotNull [] arguments) throws IOException {
         if (arguments.length != 1) {
@@ -463,7 +466,7 @@ public final class DemoSoundSynthesis {
      *
      * @param file    the file
      * @param samples the samples, from {@code -1} to {@code 1}
-     * @param faded   whether the first and last milliseconds fade in and out, so a sound starts and ends without a click; a piece that repeats is not faded
+     * @param faded   whether the first and last milliseconds fade in and out
      * @throws IOException if the file cannot be written
      */
     static void writeWave(@NotNull Path file, double @NotNull [] samples, boolean faded) throws IOException {

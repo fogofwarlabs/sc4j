@@ -12,11 +12,10 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * Reads and saves the values of one mod's settings where the install keeps them: the value of a setting without {@code shared} in the
- * mod's settings value file ({@code userdata/mods/<modId>/settings.json}) under its key, the value of a setting with {@code shared} in the
- * shared settings value file ({@code userdata/shared-settings.json}) under its shared name, so every mod that declares the same shared name
- * reads and saves one value. Both files have the settings value file format ({@link SettingValuesFile}); the shared one is read and written
- * only for a mod with shared settings.
+ * Reads and saves the values of one mod's settings: the value of a non-shared setting in the mod's settings value file
+ * ({@code userdata/mods/<modId>/settings.json}) under its key, the value of a shared setting in the shared settings value file
+ * ({@code userdata/shared-settings.json}) under its shared name. Both files have the {@link SettingValuesFile} format; the shared file is read
+ * and written only if the schema has shared settings.
  */
 public final class SettingValueStore {
     private final @NotNull SettingsSchema schema;
@@ -82,8 +81,7 @@ public final class SettingValueStore {
 
     /**
      * Reads the saved values of the mod's settings and fills each {@code directory} setting without a saved value that declares
-     * {@code detect} with the directory the computer's records give ({@link DirectorySetting#detect}). A detected directory is saved, so a
-     * first start finds it and the user can still choose another.
+     * {@code detect} with the directory the computer's records give ({@link DirectorySetting#detect}). A detected directory is saved to its file.
      *
      * @param records the computer's installation records
      * @return the parsed values by setting key, in schema order; a setting without a saved or detected value has no entry
@@ -142,9 +140,9 @@ public final class SettingValueStore {
     }
 
     /**
-     * Saves the values of some of the store's settings, for example the ones a form shows: each setting of the written schema is saved as
-     * {@link #write(Map)} saves it, and every other setting keeps the value its settings value file holds. A mod settings value file that holds
-     * no settings values (not valid JSON or not in the settings value format) keeps no value and is replaced.
+     * Saves the values of some of the store's settings: each setting of the written schema is saved as {@link #write(Map)} saves it, and every
+     * other setting keeps the value its settings value file holds. A mod settings value file that is not valid JSON or not in the settings value
+     * format keeps no value and is replaced.
      *
      * @param written     the settings whose values are saved; a setting the store does not hold is not saved
      * @param savedValues the JSON values by setting key, as the settings value file stores them

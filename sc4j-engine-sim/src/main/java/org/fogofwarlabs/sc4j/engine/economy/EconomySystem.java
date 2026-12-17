@@ -12,18 +12,16 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Holds what each player owns and may spend: the amount of every resource kind of the content, and the capacity of every capacity kind
- * ({@link CapacityKind}: supply, power, population ...) the player's units provide and use. Production, harvesting, triggers and computer players
- * read and change it here.
+ * Holds the amount of every resource kind of each player, and the capacity of every capacity kind ({@link CapacityKind}) that the player's
+ * units provide and use.
  * <p>
- * Resource kinds, capacity kinds and factions are the identities registered in the game content. A capacity kind that counts per faction
- * ({@code CapacityKindProperties.PER_FACTION}) has one capacity per faction: the units of a faction provide and use only it, and units without
- * faction none; any other capacity kind has one capacity per player, whatever the faction.
+ * A capacity kind that counts per faction ({@code CapacityKindProperties.PER_FACTION}) has one capacity per faction, used and provided only by
+ * the units of that faction; any other capacity kind has one capacity per player.
  * <p>
  * Determinism contract: every operation changes only the named player's values, draws no random value and allocates nothing; {@link #spend}
- * changes all amounts of a cost or none. An implementation that holds the values mixes them into the state hash in player order, then kind order.
+ * changes all amounts of a cost or none. An implementation mixes its values into the state hash in player order, then kind order.
  * <p>
- * A game without economy system gets {@link UnlimitedEconomy}, under which everything is free.
+ * A game without economy system gets {@link UnlimitedEconomy}.
  */
 public interface EconomySystem extends GameSystem {
     /**
@@ -140,7 +138,7 @@ public interface EconomySystem extends GameSystem {
      *
      * @param player the player
      * @param type   the unit type
-     * @return {@code true} if the used capacity of every kind the type uses stays within the provided capacity with one more unit, {@code false} otherwise
+     * @return {@code true} if one more unit stays within the provided capacity of every kind, {@code false} otherwise
      */
     boolean hasCapacityFor(@NotNull Player player, @NotNull UnitType type);
 }

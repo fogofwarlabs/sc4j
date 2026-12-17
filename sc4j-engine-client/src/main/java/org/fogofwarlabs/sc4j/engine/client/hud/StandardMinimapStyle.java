@@ -7,9 +7,8 @@ import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Draws the minimap in the engine default look: the default {@link MinimapStyle}. Unit dots are in their owner's team colour, the fog is the
- * world view's fog ({@link FogLayer}), the camera outline is white, and a ping is a square that shrinks from {@link #PING_START_SIZE} to
- * {@link #PING_END_SIZE} pixels over its frames.
+ * Draws the minimap in the engine default look: unit dots in their owner's team colour, the world view's fog colours ({@link FogLayer}), a white
+ * camera outline and pings that shrink from {@link #PING_START_SIZE} to {@link #PING_END_SIZE} pixels.
  */
 public final class StandardMinimapStyle implements MinimapStyle {
     /**
@@ -49,7 +48,7 @@ public final class StandardMinimapStyle implements MinimapStyle {
     /**
      * Reads the colour of a tile the local player does not see: the world view's fog or unexplored colour.
      *
-     * @param explored whether the player has seen the tile before
+     * @param explored whether the player has explored the tile
      * @return the packed colour
      */
     @Override

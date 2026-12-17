@@ -7,8 +7,9 @@ import java.io.IOException;
 import java.io.Serial;
 
 /**
- * Signals that reading a release or one of its files failed, with the reason ({@link ReleaseProblem}) for a short message; failures of local
- * files are plain {@link IOException}s.
+ * Signals that reading a release or one of its files failed, with the reason as a {@link ReleaseProblem}.
+ * <p>
+ * Failures of local files are plain {@link IOException}s.
  */
 public final class ReleaseException extends IOException {
     @Serial

@@ -18,11 +18,10 @@ import java.io.EOFException;
 import java.io.IOException;
 
 /**
- * Writes and reads the engine save format, the default saved-game {@link GameFileFormat} of a mod without its own: the identity of the saving
- * mod, the game setup ({@link GameSetupCodec}) and the state snapshot of the game ({@link StateSnapshot}). A mod creates one format with its
- * identity and its setup codec; {@link #createSave} saves a running game, {@link #write} writes the file, {@link #read} reads it back and
- * refuses a saved game of another identity ({@link SessionIdentityException}) or a damaged one; the mod then creates a game from the saved
- * setup and restores the snapshot into it ({@link EngineSave#restore}).
+ * Writes and reads the engine save format, the default saved-game {@link GameFileFormat} of a mod without its own: the session identity of
+ * the saving mod, the game setup ({@link GameSetupCodec}) and the state snapshot of the game ({@link StateSnapshot}). {@link #createSave}
+ * saves a running game, {@link #write} writes the file and {@link #read} reads it back; a saved game of another session identity is refused
+ * ({@link SessionIdentityException}).
  * <p>
  * File layout ({@link DataOutputStream}, big-endian), inside the frame of the engine file formats ({@link IdentityFileFrame}): the magic
  * {@code SC4S} (four bytes), the format version (two bytes), the session identity ({@link SessionIdentity#write}), the setup
@@ -56,7 +55,7 @@ public final class EngineSaveFormat implements GameFileFormat<GameFileSummary> {
      */
     private static final int FORMAT_VERSION = 1;
     /**
-     * The frame of engine saved games: magic, format version, identity and checksum.
+     * The frame of engine saved games: magic, format version, session identity and checksum.
      */
     private static final @NotNull IdentityFileFrame FRAME = new IdentityFileFrame(MAGIC, FORMAT_VERSION, FORMAT_DESCRIPTION, FILE_KIND);
 
@@ -66,7 +65,7 @@ public final class EngineSaveFormat implements GameFileFormat<GameFileSummary> {
     /**
      * Creates an {@link EngineSaveFormat} instance.
      *
-     * @param identity   the identity of the running mod: the saved games record it, a saved game of another identity is refused
+     * @param identity   the session identity of the running mod, recorded in saved games and required when reading
      * @param setupCodec the codec of the mod's game setups
      */
     public EngineSaveFormat(@NotNull SessionIdentity identity, @NotNull GameSetupCodec setupCodec) {
@@ -75,7 +74,7 @@ public final class EngineSaveFormat implements GameFileFormat<GameFileSummary> {
     }
 
     /**
-     * @return the identity of the running mod, which the saved games record and the reader requires
+     * @return the identity of the running mod, recorded in saved games and required when reading
      */
     public @NotNull SessionIdentity getIdentity() {
         return this.identity;
@@ -99,18 +98,20 @@ public final class EngineSaveFormat implements GameFileFormat<GameFileSummary> {
 
 
     /**
-     * Saves a game between two ticks: the running mod's identity, the game's setup and its state snapshot.
+     * Saves a game between two ticks: the running mod's session identity, the game's setup and its state snapshot.
      *
      * @param game the game
      * @return the created {@link EngineSave} instance
-     * @throws IllegalStateException if a system of the game contributes to the state hash but writes no snapshot, or the scratch slot of a pool is held ({@link org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool#acquireScratch()})
+     * @throws IllegalStateException if the game cannot be snapshotted ({@link StateSnapshot#capture})
      */
     public @NotNull EngineSave createSave(@NotNull Game game) {
         return new EngineSave(this.identity, game.getSetup(), StateSnapshot.capture(game));
     }
 
     /**
-     * Tests whether file contents start like a saved game of this format: with the magic {@code SC4S}; the contents may still be damaged.
+     * Tests whether file contents start like a file of this format; the contents may still be damaged.
+     * <p>
+     * The file starts with the magic {@code SC4S}.
      *
      * @param contents the file contents
      * @return {@code true} if the contents start like a saved game of this format, {@code false} otherwise
@@ -135,7 +136,7 @@ public final class EngineSaveFormat implements GameFileFormat<GameFileSummary> {
     }
 
     /**
-     * Reads a saved game of the engine save format saved by the running mod's identity.
+     * Reads a saved game of the engine save format saved by the running mod's session identity.
      *
      * @param contents the file contents
      * @return the created {@link EngineSave} instance
@@ -160,8 +161,9 @@ public final class EngineSaveFormat implements GameFileFormat<GameFileSummary> {
     }
 
     /**
-     * Reads what a load list shows of a saved game: its map, the tick it was saved at and the slots of the players who played (not the
-     * neutral slot). The summary of a saved game of another session identity is refused like the saved game.
+     * Reads the summary of a file: its map, its tick and its players.
+     * <p>
+     * The tick is the tick the game was saved at; the players are those of the playing slots, not the neutral slot.
      *
      * @param contents the file contents
      * @return the created {@link GameFileSummary} instance

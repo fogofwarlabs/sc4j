@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.column;
 
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.jetbrains.annotations.NotNull;
@@ -9,9 +10,8 @@ import java.io.IOException;
 import java.util.Arrays;
 
 /**
- * Holds one immutable value object per entity, or per row of a content table ({@link ColumnKey#ofValue}). A changed value is a new value object
- * set in place of the old one; the column never changes a value object itself. The codec of the column mixes the values into the state hash and
- * writes them to the state snapshot ({@link ValueCodec}).
+ * Holds one immutable value object per entity or per row of a content table ({@link ColumnKey#ofValue}). A changed value is set as a new value
+ * object. The column's {@link ValueCodec} mixes the values into the state hash and writes them to the state snapshot.
  *
  * @param <V> the value type, immutable
  */
@@ -27,7 +27,7 @@ public final class ValueColumn<V> extends Column {
      * @param key          the key the column is created for
      * @param defaultValue the default value
      * @param codec        mixes, writes and reads the values
-     * @param length       the number of values, the pool capacity plus one, or the row count of a content table column
+     * @param length       the number of values, the highest entity index of the pool plus one, or the row count of a content table column
      */
     ValueColumn(@NotNull ColumnKey<ValueColumn<V>> key, @NotNull V defaultValue, @NotNull ValueCodec<V> codec, int length) {
         super(key);
@@ -41,7 +41,7 @@ public final class ValueColumn<V> extends Column {
     }
 
     /**
-     * @return the number of values, the pool capacity plus one, or the row count of a content table column
+     * @return the number of values, the highest entity index of the pool plus one, or the value count of a content table column
      */
     @Override
     public int getLength() {
@@ -93,8 +93,8 @@ public final class ValueColumn<V> extends Column {
     }
 
     /**
-     * Changes the number of entries of a pool column when its pool changes its capacity (a growable pool grows, or reads a snapshot of another
-     * capacity): the entries both lengths have keep their values, the added entries get the column default; counts one write.
+     * Changes the number of entries of a pool column to a new pool capacity. Entries within both lengths keep their values; added entries get
+     * the column default. Counts one write.
      *
      * @param length the number of entries, the highest entity index of the pool plus one
      */
@@ -120,6 +120,20 @@ public final class ValueColumn<V> extends Column {
     @Override
     public void contributeStateHash(@NotNull StateHash hash, int index) {
         this.codec.contributeStateHash(hash, this.get(index));
+    }
+
+    /**
+     * Tests whether this column can be written concurrently with other parts of its game ({@link StateSnapshotWriter}): its
+     * {@link #writeSnapshot} reads only the column's own values. A pool or a table whose columns all answer {@code true} can be written
+     * concurrently ({@link SnapshotContributor#canCaptureConcurrently()}).
+     * <p>
+     * The codec of the values answers ({@link ValueCodec#canCaptureConcurrently()}).
+     *
+     * @return {@code true} if the column can be written concurrently with other parts, {@code false} otherwise
+     */
+    @Override
+    public boolean canCaptureConcurrently() {
+        return this.codec.canCaptureConcurrently();
     }
 
     /**

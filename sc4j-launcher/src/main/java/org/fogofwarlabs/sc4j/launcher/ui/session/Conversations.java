@@ -183,7 +183,7 @@ public final class Conversations {
         WhisperView read = this.lastReadWhispers.get(player);
         int unread = 0;
 
-        // A read whisper the session no longer keeps is older than every whisper it keeps.
+        // If the session dropped the read whisper, every kept whisper counts as unread.
         for (int index = read == null ? 0 : whispers.lastIndexOf(read) + 1; index < whispers.size(); index++) {
             WhisperView whisper = whispers.get(index);
 
@@ -196,7 +196,7 @@ public final class Conversations {
     }
 
     /**
-     * Reads a player's whispers: the user has seen all of them.
+     * Marks a player's whispers as read and calls the read listener if that changes what is read.
      *
      * @param player the player's friend code
      */
@@ -229,7 +229,7 @@ public final class Conversations {
     }
 
     /**
-     * Reads a channel: the user has seen all of its lines.
+     * Marks the lines of a channel as read and calls the read listener if that changes what is read.
      *
      * @param channel the channel's name, as the chat joined it
      */

@@ -6,8 +6,7 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Describes the rectangle of a window's content area that a captured pointer stays in ({@link HostWindow#setPointerClip}), in framebuffer
- * pixels from the content area's top left corner; the right and bottom edges are exclusive. The window rounds it to whole window coordinates
- * and keeps it inside the content area.
+ * pixels from the content area's top left corner; the right and bottom edges are exclusive.
  */
 public final class PointerClip {
     /**
@@ -48,15 +47,14 @@ public final class PointerClip {
     }
 
     /**
-     * Tests whether a clip holds the pointer: only the captured pointer of a focused window that is not minimized or closed is clipped; otherwise
-     * the clip is released and the pointer moves freely (or within the window, as {@link PointerMode#CAPTURED} keeps it).
+     * Tests whether a clip holds the pointer: only the captured pointer of a focused window that is not minimized or closed is clipped.
      *
      * @param clip      the window's clip, or {@code null} for none
      * @param mode      the window's pointer mode
      * @param focused   whether the window has the input focus
      * @param minimized whether the window is minimized
      * @param closed    whether the window is closed
-     * @return {@code true} if the clip applies, {@code false} if it is released
+     * @return {@code true} if the clip applies, {@code false} otherwise
      */
     public static boolean isApplied(@Nullable PointerClip clip, @NotNull PointerMode mode, boolean focused, boolean minimized, boolean closed) {
         return clip != null && mode == PointerMode.CAPTURED && focused && !minimized && !closed;
@@ -116,8 +114,8 @@ public final class PointerClip {
 
 
     /**
-     * Converts the clip to whole window coordinates: each edge scaled from the framebuffer to the window, rounded and kept inside the content
-     * area. The bounds are indexed by {@link #LEFT_INDEX}, {@link #TOP_INDEX}, {@link #RIGHT_INDEX} and {@link #BOTTOM_INDEX}.
+     * Converts the clip to whole window coordinates, each edge scaled to the window, rounded and kept inside the content area.
+     * The bounds are indexed by {@link #LEFT_INDEX}, {@link #TOP_INDEX}, {@link #RIGHT_INDEX} and {@link #BOTTOM_INDEX}.
      *
      * @param windowWidth       the content area's width in window coordinates
      * @param windowHeight      the content area's height in window coordinates
@@ -156,7 +154,7 @@ public final class PointerClip {
     }
 
     /**
-     * @return the edges, for logs
+     * @return the edges as text
      */
     @Override
     public @NotNull String toString() {

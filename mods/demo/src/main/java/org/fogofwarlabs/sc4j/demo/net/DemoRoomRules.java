@@ -13,7 +13,7 @@ import org.jetbrains.annotations.NotNull;
 /**
  * Holds the rules of a demo room at its host: the engine's default checks, the setup of the room's two-player map with its neutral slot and
  * the default factions ({@link DemoGames#createNetworkSetup}), and the room's turn rate as the mod data of its published description (one
- * byte), which a room list shows before a joiner is in the room.
+ * byte), which a room list shows before a guest joins the room.
  */
 public final class DemoRoomRules extends StandardRoomRules {
     /**
@@ -54,7 +54,7 @@ public final class DemoRoomRules extends StandardRoomRules {
     private @NotNull ControllerKind memberKind;
 
     /**
-     * Creates a {@link DemoRoomRules} instance whose members play as people.
+     * Creates a {@link DemoRoomRules} instance whose members play as human players.
      *
      * @param games the demo's games, which make the setup
      */
@@ -65,15 +65,15 @@ public final class DemoRoomRules extends StandardRoomRules {
     }
 
     /**
-     * @return the controller kind of the members' slots in the setup
+     * @return the controller kind of the members' player slots in the setup
      */
     public @NotNull ControllerKind getMemberKind() {
         return this.memberKind;
     }
 
     /**
-     * Sets the controller kind of the members' slots in the setup: {@link ControllerKind#HUMAN} for people, {@link ControllerKind#COMPUTER} for
-     * computer players every machine runs (the headless runs).
+     * Sets the controller kind of the members' player slots in the setup: {@link ControllerKind#HUMAN} for human players,
+     * {@link ControllerKind#COMPUTER} for computer players every machine runs (the headless task).
      *
      * @param memberKind the controller kind
      */
@@ -95,7 +95,7 @@ public final class DemoRoomRules extends StandardRoomRules {
     }
 
     /**
-     * Creates the mod data of the room's published description: its turn rate (one byte).
+     * Creates the mod's data of the room's published description: its turn rate (one byte).
      *
      * @param room the room
      * @return the turn rate as one byte

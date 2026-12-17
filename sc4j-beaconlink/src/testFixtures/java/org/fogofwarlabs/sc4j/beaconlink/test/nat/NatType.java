@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.beaconlink.test.nat;
 
 /**
- * Lists the NAT behaviours the loopback emulator models: how mappings are created for outgoing datagrams and which incoming datagrams a
+ * Lists the NAT behaviors the loopback emulator models: how mappings are created for outgoing datagrams and which incoming datagrams a
  * mapping lets through.
  */
 public enum NatType {
@@ -41,7 +41,7 @@ public enum NatType {
     }
 
     /**
-     * @return {@code true} if every destination address and port gets its own mapping, {@code false} otherwise (one mapping serves every destination)
+     * @return {@code true} if every destination address and port gets its own mapping, {@code false} otherwise
      */
     public boolean isMappingPerDestination() {
         return this.mappingPerDestination;

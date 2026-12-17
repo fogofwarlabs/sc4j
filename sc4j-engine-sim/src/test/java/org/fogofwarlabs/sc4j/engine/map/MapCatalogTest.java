@@ -13,8 +13,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 /**
- * Tests the map catalog: maps under the name and digest of their files with their contents, the lookup of a setup's map, the refusal of a
- * missing, renamed or changed map, and two versions of one map name.
+ * Tests that {@link MapCatalog} finds maps by the name and digest of their files.
  */
 final class MapCatalogTest {
     private static final @NotNull String MAP = """
@@ -46,7 +45,7 @@ final class MapCatalogTest {
         Assertions.assertFalse(firstReference.isSameMap(secondReference));
         Assertions.assertNull(catalog.find(MapReference.create("first", secondContents)));
         Assertions.assertNull(catalog.find(MapReference.create("renamed", firstContents)));
-        Assertions.assertThrows(IllegalArgumentException.class, () -> catalog.require(new MapReference("first", new byte[0])));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> catalog.require(new MapReference("first", 0L, new byte[0])));
         Assertions.assertThrows(IllegalArgumentException.class, () -> catalog.add("first", firstContents, first));
         Assertions.assertArrayEquals(secondContents, catalog.findContents(setup.getMap()));
         Assertions.assertNull(catalog.findContents(MapReference.create("first", secondContents)));

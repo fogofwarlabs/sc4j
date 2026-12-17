@@ -55,8 +55,8 @@ public final class TopicKey {
     }
 
     /**
-     * Creates a {@link TopicKey} instance of a chat channel: the topic of its cleaned name ({@link #cleanChannelName}) in lower case, so that
-     * names that differ in case or in white space only name one channel.
+     * Creates a {@link TopicKey} instance of a chat channel: the topic of its cleaned name ({@link #cleanChannelName}) in lower case. Names
+     * that differ in case or in white space only name one channel.
      *
      * @param name the channel name
      * @return the created {@link TopicKey} instance

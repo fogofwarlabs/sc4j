@@ -16,7 +16,7 @@ public enum ControlWidth {
      */
     M(240),
     /**
-     * 360 pixels, such as a text, a path or a repository.
+     * 360 pixels, such as a text or a repository.
      */
     L(360);
 

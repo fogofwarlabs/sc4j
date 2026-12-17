@@ -9,6 +9,10 @@ public enum TransferFailure {
      */
     REFUSED,
     /**
+     * The announced payload is larger than the sink takes ({@link TransferSink#getMaximumLength()}).
+     */
+    TOO_LARGE,
+    /**
      * Nothing of the download arrived from the peer for the idle time.
      */
     TIMED_OUT,
@@ -21,7 +25,7 @@ public enum TransferFailure {
      */
     STORAGE_FAILED,
     /**
-     * The peer canceled the upload, or withdrew the payload.
+     * The peer cancelled the upload, or withdrew the payload.
      */
     CANCELED_BY_PEER,
     /**

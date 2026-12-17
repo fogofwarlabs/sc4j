@@ -4,17 +4,23 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
- * Tests that the present throttle lets every pass present while inactive and only one pass per draw interval while active, lengthened by a
- * frame rate limit whose period is longer.
+ * Tests that the present throttle presents every pass while inactive and one pass per present interval while active.
  */
 final class PresentThrottleTest {
     private static final int DRAW_INTERVAL = 16;
     private static final long START = 1000;
+
     /**
-     * A frame rate limit with a period longer than the draw interval ({@code 33.3} ms, presented every {@code 34}) and one with a shorter period.
+     * A frame rate limit whose period is longer than the draw interval.
      */
     private static final int LOW_FRAME_RATE_LIMIT = 30;
+    /**
+     * The present interval of {@link #LOW_FRAME_RATE_LIMIT} in whole milliseconds.
+     */
     private static final int LOW_LIMIT_INTERVAL = 34;
+    /**
+     * A frame rate limit whose period is shorter than the draw interval.
+     */
     private static final int HIGH_FRAME_RATE_LIMIT = 144;
 
     @Test

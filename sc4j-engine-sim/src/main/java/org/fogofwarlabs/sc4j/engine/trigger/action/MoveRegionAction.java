@@ -6,10 +6,9 @@ import org.fogofwarlabs.sc4j.engine.trigger.*;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Centres a region the game moves on a unit: on the position of the first unit in pool order that a unit filter names
- * ({@link TriggerUnitFilter#findFirst}), through the regions of the context ({@link TriggerContext#requireRegions}, {@link TriggerRegions#move}).
- * The filter's own region is read before the move, so a region may be moved onto a unit inside it. It does nothing when the filter names no
- * unit, and always finishes.
+ * Centers a movable region on the first unit in pool order that a filter names ({@link TriggerUnitFilter#findFirst},
+ * {@link TriggerRegions#move}). The filter's own region is read before the move. It does nothing when the filter names no unit, and always
+ * finishes.
  */
 public final class MoveRegionAction implements TriggerAction {
     private final @NotNull WorldRegion region;
@@ -19,7 +18,7 @@ public final class MoveRegionAction implements TriggerAction {
      * Creates a {@link MoveRegionAction} instance.
      *
      * @param region the region the action moves, one the game moves ({@link TriggerRegions#isMovable})
-     * @param units  the filter that names the unit the region is centred on
+     * @param units  the filter that names the unit the region is centered on
      */
     public MoveRegionAction(@NotNull WorldRegion region, @NotNull TriggerUnitFilter units) {
         this.region = region;
@@ -34,7 +33,7 @@ public final class MoveRegionAction implements TriggerAction {
     }
 
     /**
-     * @return the filter that names the unit the region is centred on
+     * @return the filter that names the unit the region is centered on
      */
     public @NotNull TriggerUnitFilter getUnits() {
         return this.units;
@@ -44,7 +43,7 @@ public final class MoveRegionAction implements TriggerAction {
     /**
      * Runs the action for the player whose triggers run.
      * <p>
-     * Moves the region as the class description says.
+     * Centers the region on the first unit the filter names.
      *
      * @param context the context of the evaluation
      * @param trigger the running trigger

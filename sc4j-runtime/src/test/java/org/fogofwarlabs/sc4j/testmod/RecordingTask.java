@@ -12,8 +12,8 @@ import java.io.IOException;
 import java.nio.file.Files;
 
 /**
- * The code of a test task that writes its launch request and the player's locale to {@value #LAUNCH_FILE} in the mod's storage, and fails when
- * asked to join {@value #FAILING_JOIN}.
+ * The code of a test task that writes its launch request, the run's arguments, mod id, unit pool capacity, number of save formats and
+ * locale to {@value #LAUNCH_FILE} in the mod's storage, and fails when asked to join {@value #FAILING_JOIN}.
  */
 public final class RecordingTask implements TestTask.Body {
     /**

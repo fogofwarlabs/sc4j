@@ -16,13 +16,11 @@ import org.jetbrains.annotations.Nullable;
 import java.util.List;
 
 /**
- * Shows the local player's resources in a HUD rectangle: the engine default resource display ({@link ResourceDisplay}). From the right edge leftwards
- * it draws each capacity kind as {@code used/provided} and then each resource kind as {@code name amount}, in the game's order of the kinds, in the
- * theme's {@link HudStyles#RESOURCE_BAR} box; the mod names the kinds. Where the theme's icon catalog ({@link HudStyles#ICONS}) has an icon of a
- * capacity kind or of a resource kind ({@link HudIcons#CAPACITY}, {@link HudIcons#RESOURCE}), the icon stands before the numbers instead of the name;
- * a faction's theme holds its faction's icons. A session without local player (a replay or an observer) shows the entries of the viewed player
- * ({@link #setViewedPlayer}), with that player's name in its team colour at the left edge; without one the bar is empty. The amounts are the game
- * economy's ({@link GameView#getCapacityUsed}, {@link GameView#getCapacityProvided}, {@link GameView#getResourceAmount}).
+ * Shows the resources and capacities of the local player in a HUD rectangle: the engine default {@link ResourceDisplay}. From the right edge
+ * leftwards it draws each capacity kind as {@code used/provided} and each resource kind as {@code name amount} in the theme's
+ * {@link HudStyles#RESOURCE_BAR} box; a kind's icon ({@link HudIcons#CAPACITY}, {@link HudIcons#RESOURCE}) stands in place of its name where the
+ * theme has one. A session without local player shows the viewed player's entries ({@link #setViewedPlayer}) with that player's name in its team
+ * colour at the left edge.
  * <p>
  * Its look is the theme's {@link #SKIN}; the plain skin draws what this description says.
  */
@@ -40,6 +38,12 @@ public final class ResourceBar extends Widget implements ResourceDisplay {
 
     /**
      * Draws a resource bar in the engine's plain look.
+     *
+     * @param canvas the canvas that draws
+     * @param theme  the theme
+     * @param bar    the resource bar
+     * @param x      the bar's left edge on the canvas
+     * @param y      the bar's top edge on the canvas
      */
     private static void drawPlain(@NotNull Canvas canvas, @NotNull Theme theme, @NotNull ResourceBar bar, float x, float y) {
         bar.drawContent(canvas, theme, x, y);
@@ -89,7 +93,7 @@ public final class ResourceBar extends Widget implements ResourceDisplay {
     }
 
     /**
-     * @return the player whose entries a session without local player shows, or {@code null} for none
+     * @return the player whose resources a session without local player shows, or {@code null} for none
      */
     @Override
     public @Nullable Player getViewedPlayer() {
@@ -97,7 +101,7 @@ public final class ResourceBar extends Widget implements ResourceDisplay {
     }
 
     /**
-     * Sets the player whose entries a session without local player shows, for example the player a replay's viewer follows.
+     * Sets the player whose resources a session without local player shows, for example the player a replay's viewer follows.
      *
      * @param player the player, or {@code null} for an empty bar
      * @param name   the player's shown name, drawn at the bar's left edge
@@ -132,6 +136,11 @@ public final class ResourceBar extends Widget implements ResourceDisplay {
 
     /**
      * Draws the plain look: the background and the entries of the local player, or of the viewed player with its name.
+     *
+     * @param canvas the canvas that draws
+     * @param theme  the theme
+     * @param x      the widget's left edge on the canvas
+     * @param y      the widget's top edge on the canvas
      */
     private void drawContent(@NotNull Canvas canvas, @NotNull Theme theme, float x, float y) {
         int color = theme.getColor(HudStyles.TEXT_COLOR);
@@ -189,7 +198,7 @@ public final class ResourceBar extends Widget implements ResourceDisplay {
     /**
      * Draws {@link #text} ending at a right edge, after its icon if it has one: a square of the bar's height less the inset at both sides.
      *
-     * @param canvas the canvas
+     * @param canvas the canvas that draws
      * @param right  the right edge of the entry
      * @param top    the top edge of the bar on the canvas
      * @param textY  the top of the text line

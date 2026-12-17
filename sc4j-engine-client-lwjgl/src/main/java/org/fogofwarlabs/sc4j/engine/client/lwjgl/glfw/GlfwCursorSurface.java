@@ -20,10 +20,9 @@ import java.util.IdentityHashMap;
 import java.util.Map;
 
 /**
- * Shows the pointer of a {@link HostWindow} as GLFW custom cursors ({@link HostWindow#createCursorSurface}): each picture becomes one
- * platform cursor at its first showing (its anchor the hot spot, kept inside the picture), built from the detail picture of the scale, and
- * is kept until {@link #close()}; {@link #hide} shows a blank one-pixel cursor. When the platform refuses a custom cursor, the platform's
- * own arrow is shown from then on. Must be used on the thread that owns the window.
+ * Shows the pointer of a window ({@link HostWindow#createCursorSurface}) as GLFW custom cursors. Each picture becomes one platform cursor at
+ * its first showing and is kept until {@link #close()}; once the platform refuses a custom cursor, its own arrow is shown.
+ * It is used on the thread that owns the window.
  */
 @ApiStatus.Internal
 public final class GlfwCursorSurface implements CursorSurface {
@@ -40,8 +39,7 @@ public final class GlfwCursorSurface implements CursorSurface {
     private static final @NotNull DetailSet<Picture> BLANK_PICTURE = DetailSet.of(new Picture(1, 1, PixelLayer.ofRgba(new int[1])));
 
     /**
-     * Creates the pixels of the platform cursor of a picture at a scale: {@code scale} platform pixels per picture pixel, sampled from the
-     * detail picture of the scale (a picture pixel of the detail of multiple {@code n} covers {@code scale / n} platform pixels).
+     * Creates the pixels of the platform cursor of a picture at a scale, sampled from the detail picture of the scale.
      *
      * @param pictures the picture with its detail pictures
      * @param scale    the platform pixels per picture pixel, at least {@code 1}
@@ -123,7 +121,7 @@ public final class GlfwCursorSurface implements CursorSurface {
     }
 
     /**
-     * @return {@code true} if the platform shows cursor pictures (it has not refused one), {@code false} otherwise
+     * @return {@code true} if the platform shows cursor pictures and has not refused one, {@code false} otherwise
      */
     @Override
     public boolean isAvailable() {
@@ -131,8 +129,7 @@ public final class GlfwCursorSurface implements CursorSurface {
     }
 
     /**
-     * Sets how many platform pixels each picture pixel covers, so that the pointer keeps its size on a scaled display; a picture shown already
-     * is shown again at the new scale.
+     * Sets how many platform pixels each picture pixel covers and shows a shown picture again at the new scale.
      *
      * @param scale the whole scale, at least {@code 1}
      * @throws IllegalArgumentException if the scale is less than {@code 1}
@@ -160,8 +157,8 @@ public final class GlfwCursorSurface implements CursorSurface {
 
 
     /**
-     * Shows a picture as the pointer, from the detail of the scale; the picture's anchor is the hot spot. Showing the same set again builds
-     * nothing new. A refused picture makes the surface unavailable ({@link #isAvailable}) and shows the platform's own arrow.
+     * Shows a picture as the pointer, built from the detail of the scale with the picture's anchor as hot spot. Showing the same set again
+     * builds nothing new. A refused picture makes the surface unavailable ({@link #isAvailable}) and shows the platform's own arrow.
      *
      * @param pictures the picture with its detail pictures
      */
@@ -205,8 +202,7 @@ public final class GlfwCursorSurface implements CursorSurface {
     }
 
     /**
-     * Shows no pointer over the window (a blank picture), for frames whose cursor the client draws itself or that show none. Nothing changes
-     * while the surface is unavailable.
+     * Shows a blank pointer over the window. Nothing changes while the surface is unavailable.
      */
     @Override
     public void hide() {

@@ -13,4 +13,6 @@ dependencies {
     testImplementation testFixtures(project(':sc4j-engine-sim'))
     // The manual network clock and the lossy datagram endpoint (org.fogofwarlabs.sc4j.net.test).
     testImplementation testFixtures(project(':sc4j-net'))
+    // The direct work service of the tests (org.fogofwarlabs.sc4j.base.work.DirectWorkService).
+    testImplementation testFixtures(project(':sc4j-base'))
 }

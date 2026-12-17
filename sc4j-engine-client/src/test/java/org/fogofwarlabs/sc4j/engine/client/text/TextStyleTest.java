@@ -4,7 +4,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
- * Tests the text style values: the defaults, deriving a style from another and the scale check.
+ * Tests the defaults, the derivation and the scale check of {@link TextStyle}.
  */
 final class TextStyleTest {
     private static final float SCALE = 1.5f;

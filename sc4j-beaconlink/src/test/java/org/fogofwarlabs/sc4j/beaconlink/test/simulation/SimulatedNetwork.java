@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.beaconlink.test.simulation;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.work.DirectWorkService;
 import org.fogofwarlabs.sc4j.beaconlink.api.ParticipantIdentity;
 import org.fogofwarlabs.sc4j.beaconlink.client.BeaconLinkClient;
 import org.fogofwarlabs.sc4j.beaconlink.client.ClientConfiguration;
@@ -24,10 +25,10 @@ import java.util.*;
 import java.util.function.Function;
 
 /**
- * Runs many Beacon.Link peers and clients in one JVM on an in-memory network with a virtual clock: no socket, no thread, no real time. Every host has
- * a public IPv4 address, a place of a {@link LatencyModel} (which gives the one-way latency of every datagram between two hosts: the regions of a
- * {@link RegionLatencyModel}, or the measured-style matrix of an {@link InternetLatencyModel}), and optionally a NAT of a {@link NatType} in front of
- * it; the network loses every datagram with a fixed probability.
+ * Runs many Beacon.Link peers and clients in one JVM on an in-memory network with a virtual clock: no socket, no thread, no real time.
+ * Every host has a public IPv4 address, a place of a {@link LatencyModel} (which gives the one-way latency of every datagram between two
+ * hosts: the regions of a {@link RegionLatencyModel}, or the measured-style matrix of an {@link InternetLatencyModel}), and optionally a NAT
+ * of a {@link NatType} in front of it; the network loses every datagram with a fixed probability.
  * <p>
  * A NAT keeps a mapping per destination it sent to for {@value #MAPPING_MILLIS} milliseconds: a full-cone NAT lets every source through, an
  * address-restricted one only hosts it sent to, a port-restricted one only addresses it sent to, and a symmetric one uses a public port per
@@ -163,6 +164,7 @@ public final class SimulatedNetwork {
 
             if (mapped == null) {
                 mapped = new InetSocketAddress(this.address.getAddress(), this.address.getPort() + this.mappings.size() + 1);
+
                 this.mappings.put(target, mapped);
                 SimulatedNetwork.this.hosts.put(mapped, this);
             }
@@ -427,6 +429,7 @@ public final class SimulatedNetwork {
         Host host = new Host(socketAddress, this.latency.placeHost(this.random), nat);
 
         host.endpoint = factory.apply(host);
+
         this.hosts.put(socketAddress, host);
         this.hostList.add(host);
 
@@ -495,13 +498,13 @@ public final class SimulatedNetwork {
             return created[0];
         });
         created[0].setClient(new BeaconLinkClient(configuration, this.clock, clientRandom, keyPair, stamp, 0L, identity,
-                                                  KnownNodes.open(listed, null), null, created[0]));
+                                                  KnownNodes.open(listed, null), null, created[0], new DirectWorkService().getRoot()));
 
         return created[0];
     }
 
     /**
-     * Stops a host without a word: it neither receives nor sends from now on, as a peer whose process ends or whose machine goes off.
+     * Stops a host without a word: it neither receives nor sends afterwards, as a peer whose process ends or whose machine goes off.
      *
      * @param address the host's public address
      */

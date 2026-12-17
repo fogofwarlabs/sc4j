@@ -6,13 +6,12 @@ import org.jetbrains.annotations.NotNull;
 
 /**
  * Fills the minimap role of a HUD: shows the whole map, moves the camera and, as a {@link TargetPicker}, gives the map position under a point of
- * its widget, so that commands issued on it target the map. The game screen moves its time on at every update and picks targets on it before the
- * world; the layout sizes it at the map's aspect. It marks world positions for a while with pings, each of a {@link MinimapPingKind} or in a
- * player's colour. The engine default is the {@link Minimap}, which outlines the camera's shown area, the part of the screen free of the HUD.
+ * its widget. It marks world positions for a while with pings of a {@link MinimapPingKind} or in a player's colour. The engine default is the
+ * {@link Minimap}.
  */
 public interface MinimapDisplay extends HudPart, TargetPicker {
     /**
-     * @return the width-to-height ratio of the map as the minimap shows it, positive, which the layout keeps
+     * @return the width-to-height ratio of the map as the minimap shows it, positive
      */
     float getMapAspect();
 

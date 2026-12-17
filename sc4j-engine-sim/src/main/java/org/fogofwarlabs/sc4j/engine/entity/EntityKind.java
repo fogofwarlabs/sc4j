@@ -8,12 +8,11 @@ import org.jetbrains.annotations.NotNull;
 import java.util.regex.Pattern;
 
 /**
- * Names one kind of entity of a game, such as the units or the projectiles: an open key the owner declares once, as a constant, and registers
- * in the game definition, where the mod sets its pool capacity, its slot policy and, for a subclass of its own, its factory. Every game creates one
- * pool per registered kind. The engine kinds are {@link Unit#KIND} and {@link Projectile#KIND}; a mod declares its own kinds the same way. Kinds
- * compare by identity.
+ * Names one kind of entity of a game, such as units or projectiles. A kind is declared once as a constant and registered in the game definition,
+ * which sets its pool capacity, slot policy and factory; a game creates one pool per registered kind. The engine kinds are {@link Unit#KIND} and
+ * {@link Projectile#KIND}. Kinds compare by identity.
  * <p>
- * The kind's pool capacity ({@link #getPoolCapacityKey()}) is named like the kind and goes up to {@link EntityPool#MAXIMUM_CAPACITY}.
+ * The kind's pool capacity ({@link #getPoolCapacityKey()}) has the kind's name and goes up to {@link EntityPool#MAXIMUM_CAPACITY}.
  *
  * @param <E> the entity type
  */

@@ -8,7 +8,7 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Tests the runtime command line: every option, the repeatable seeds, the mod arguments after {@code --}, the input script, writing and
+ * Tests the runtime command line: every option, the repeatable {@code --seed}, the mod arguments after {@code --}, the input script, writing and
  * reading back, the rejected forms and the exit codes.
  */
 final class RuntimeArgumentsTest {

@@ -14,7 +14,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Tests the frame grid of a visual sprite: the facing row by the screen direction, the frame column by the frame number and the standing frame.
+ * Tests the frame grid of {@link VisualSprite}: the facing row by the screen direction, the column by the frame number and the standing frame.
  */
 final class VisualSpriteTest {
     private static final int FRAME_COUNT = 8;
@@ -28,7 +28,7 @@ final class VisualSpriteTest {
     private static final @NotNull Direction UP = DIRECTIONS.get(0);
     private static final @NotNull Direction DOWN = DIRECTIONS.get(DIRECTION_COUNT / 2);
     /**
-     * The facings of a coarse motion model, which pick the rows as a fine one does.
+     * The directions of a coarse motion model.
      */
     private static final @NotNull DirectionResolution COARSE_DIRECTIONS = new DirectionResolution(8);
 

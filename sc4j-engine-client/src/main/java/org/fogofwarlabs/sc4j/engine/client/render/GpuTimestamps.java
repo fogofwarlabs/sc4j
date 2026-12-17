@@ -1,9 +1,8 @@
 package org.fogofwarlabs.sc4j.engine.client.render;
 
 /**
- * Holds a fixed number of GPU timestamp slots of a {@link GraphicsDevice}: a slot records the GPU time at which the commands submitted before
- * {@link #write(int)} completed, and its value is read later without waiting ({@link #isAvailable(int)}, {@link #read(int)}). Frame
- * diagnostics measure GPU phase times with them.
+ * Holds a fixed number of GPU timestamp slots of a {@link GraphicsDevice}. A slot records the GPU time at which the commands submitted before
+ * {@link #write(int)} complete; {@link #isAvailable(int)} and {@link #read(int)} read it later.
  */
 public interface GpuTimestamps extends AutoCloseable {
     /**

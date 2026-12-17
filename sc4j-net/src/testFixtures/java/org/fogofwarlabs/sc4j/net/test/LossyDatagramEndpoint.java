@@ -123,7 +123,7 @@ public final class LossyDatagramEndpoint implements DatagramEndpoint {
     /**
      * Sends one datagram through the lossy link: it is lost, sent twice, held for later or sent; a held datagram may go out after it.
      *
-     * @param datagram the datagram, read from its position to its limit
+     * @param datagram the datagram, read from its position to its limit, at most {@link #getMaximumDatagramLength()} bytes
      * @param target   the receiver's address
      * @throws IOException if the endpoint is closed or the datagram cannot be sent
      */

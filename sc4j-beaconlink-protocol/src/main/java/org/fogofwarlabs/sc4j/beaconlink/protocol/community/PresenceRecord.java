@@ -17,7 +17,7 @@ import java.nio.charset.StandardCharsets;
 /**
  * Tells the members of a topic that one connection of a player is online: a record of the topic, signed by the player key and carrying the
  * player's stamp ({@link PlayerStamp}), which binds the content's display name to the key. Every connection of a player (the launcher, a
- * game, another computer) signs a presence of its own into every topic it takes part in (its mod's topic, its channels, its player's own
+ * runtime run, another computer) signs a presence of its own into every topic it takes part in (its mod's topic, its channels, its player's own
  * topic), refreshes it before it expires and signs a new one when its content changes; of the presences of one connection of a player in one
  * topic, the higher sequence replaces the lower, and the presences of the player's other connections stand beside it.
  * <p>

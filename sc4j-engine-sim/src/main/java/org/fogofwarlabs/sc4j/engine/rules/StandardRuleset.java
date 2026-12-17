@@ -44,11 +44,9 @@ import java.util.List;
 import java.util.function.BiConsumer;
 
 /**
- * Defines a complete engine game on a game definition in one call: the standard systems in their canonical order with their default numbers, the
- * tick phases, the hooks, the pool capacities, the engine behaviors of the standard order types and the start resources; the settings give what
- * several parts share ({@link StandardRulesetSettings}). A mod calls it once and then replaces any part by key, since registering a system key
- * again replaces its factory at the same position, and the phases and hooks name keys; the numbers of one standard system are set the same way,
- * with the system's own constructor or builder:
+ * Defines a complete engine game on a game definition: the engine default systems in their canonical order with their default numbers, the
+ * tick phases, the hooks, the pool capacities, the engine behaviors of the order types of {@link StandardOrders} and the start resources,
+ * configured by {@link StandardRulesetSettings}. Registering a system key again after {@link #define} replaces the system at the same position:
  * {@snippet :
  * StandardRuleset ruleset = new StandardRuleset(new StandardRulesetSettings.Builder(StandardOrders.find(schema, "my-mod")).build());
  *
@@ -57,14 +55,14 @@ import java.util.function.BiConsumer;
  *        .useSystem(ProjectileSystem.KEY, context -> new MyProjectileSystem());
  *}
  * <p>
- * The systems, in registration order (which is also the order the unit lifecycle listeners hear in), each with its own default numbers:
+ * The systems in registration order, which is also the order of the unit lifecycle listeners:
  * {@link StandardSpatialIndex}, {@link StandardPathfindingSystem}, {@link StandardMovementSystem}, {@link StandardCollisionSystem},
  * {@link StandardVisibilitySystem}, {@link StandardEconomySystem}, the {@link DeclarativeRequirementSystem} of the settings' requirements,
  * {@link StandardCombatSystem}, {@link StandardProjectileSystem}, {@link StandardRallyPoints} (moves to the rally point),
  * {@link StandardProductionSystem}, {@link StandardResearchSystem}, {@link StandardConstructionSystem} (the build order),
  * {@link StandardHarvestSystem}, {@link StandardOrderSystem}, {@link StandardTriggerSystem} (the settings' triggers, then the map's, which move the
  * map's regions), {@link StandardComputerPlayerSystem} with {@link StandardComputerController}s and {@link StandardAnimationSystem} (unit and
- * projectile visuals, the standard sound, movement and weapon effects). The harvest system is the collision system's
+ * projectile visuals, the engine default sound, movement and weapon effects). The harvest system is the collision system's
  * {@link CollisionSystem#BLOCKING} hook.
  * <p>
  * The tick phases, in order ({@link #getTickPhases()}): computer players, orders, construction, production, research, movement, collision,
@@ -77,7 +75,7 @@ import java.util.function.BiConsumer;
  * construction system with build-order steps ({@link ConstructionSystem#findSteps()}); moves and attack-moves end for a unit that arrives with its
  * group ({@link GroupArrival}) when the settings give a group arrival distance. The settings' own registrations run after them.
  * <p>
- * The commands are the settings' {@link StandardCommands}; a mod returns their registry as the commands of its games ({@link #getCommands()}).
+ * The commands are the settings' {@link StandardCommands} ({@link #getCommands()}).
  */
 public final class StandardRuleset {
     /**
@@ -114,7 +112,7 @@ public final class StandardRuleset {
     }
 
     /**
-     * @return the command stream of the ruleset's games, the settings' commands
+     * @return the command stream of the ruleset's games
      */
     public @NotNull StandardCommands getCommands() {
         return this.settings.getCommands();
@@ -123,7 +121,7 @@ public final class StandardRuleset {
 
     /**
      * Defines the ruleset's games on an open game definition: the pool capacities, the systems, the hook, the tick phases and the initializer of
-     * the start resources, as the class description says. The mod registers its content, maps and tick rate itself, before or after.
+     * the start resources. Content, maps and the tick rate are not set.
      *
      * @param builder the open game definition builder
      * @throws IllegalStateException if the builder is closed
@@ -145,9 +143,13 @@ public final class StandardRuleset {
                .useSystem(EconomySystem.KEY, context -> new StandardEconomySystem())
                .useSystem(RequirementSystem.KEY, context -> new DeclarativeRequirementSystem(ownSettings.getRequirements()))
                .useSystem(CombatSystem.KEY, context -> new StandardCombatSystem())
-               .useSystem(ProjectileSystem.KEY, context -> new StandardProjectileSystem(StandardProjectileSystem.DEFAULT_MAXIMUM_FLIGHT_TIME, motionModel))
+               .useSystem(ProjectileSystem.KEY, context -> new StandardProjectileSystem(
+                       StandardProjectileSystem.DEFAULT_MAXIMUM_FLIGHT_TIME, motionModel
+               ))
                .useSystem(RallyPoints.KEY, context -> new StandardRallyPoints(orders.getMove()))
-               .useSystem(ProductionSystem.KEY, context -> new StandardProductionSystem.Builder(StandardProductionSystem.DEFAULT_QUEUE_CAPACITY).build())
+               .useSystem(ProductionSystem.KEY, context -> new StandardProductionSystem.Builder(
+                       StandardProductionSystem.DEFAULT_QUEUE_CAPACITY
+               ).build())
                .useSystem(ResearchSystem.KEY, context -> new StandardResearchSystem())
                .useSystem(ConstructionSystem.KEY, context -> new StandardConstructionSystem.Builder().setBuildOrder(orders.getBuild()).build())
                .useSystem(HarvestSystem.KEY, context -> new StandardHarvestSystem(StandardHarvestSystem.DEFAULT_REACH))
@@ -168,7 +170,7 @@ public final class StandardRuleset {
     }
 
     /**
-     * Registers the engine behavior of every standard order type, then the settings' registrations.
+     * Registers the engine behaviors of the order types of {@link StandardOrders}, then the settings' registrations.
      *
      * @param game      the game
      * @param behaviors the behavior registry of the game's order system
@@ -231,7 +233,7 @@ public final class StandardRuleset {
     }
 
     /**
-     * Sets the start resources of every player of a created game, before its map is put into it.
+     * Sets the start resources of every player of a created game.
      */
     private void prepare(@NotNull Game game) {
         ResourceCost startResources = this.settings.getStartResources();

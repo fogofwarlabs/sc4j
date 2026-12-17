@@ -1,11 +1,11 @@
 package org.fogofwarlabs.sc4j.net.nat.mapping;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.work.WorkService;
+import org.fogofwarlabs.sc4j.base.work.WorkSettings;
 import org.fogofwarlabs.sc4j.net.nat.test.GatewayScenario;
 import org.jetbrains.annotations.NotNull;
-import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.api.*;
 
 import java.io.IOException;
 import java.net.DatagramSocket;
@@ -79,11 +79,23 @@ final class PortMapperTest {
         return gateway;
     }
 
+    private @NotNull WorkService service;
+
+    @BeforeEach
+    void createService() {
+        this.service = WorkService.create(WorkSettings.createDefault());
+    }
+
+    @AfterEach
+    void closeService() {
+        this.service.close();
+    }
+
     @Test
     void a_close_right_after_the_mapping_still_releases_it() throws IOException, InterruptedException {
         for (int attempt = 0; attempt < CLOSE_ATTEMPTS; attempt++) {
             try (GatewayScenario gateway = GatewayScenario.open(EXTERNAL)) {
-                PortMapper mapper = PortMapper.start(DYNAMIC_PORT_MINIMUM, gateway.createConfiguration().build());
+                PortMapper mapper = PortMapper.start(DYNAMIC_PORT_MINIMUM, gateway.createConfiguration().build(), this.service.getRoot());
 
                 mapper.checkObservedAddress(EXTERNAL);
                 await(() -> mapper.getMapping() != null, "the port is mapped");
@@ -98,7 +110,7 @@ final class PortMapperTest {
     void pcp_maps_the_port_and_releases_it_at_close() throws IOException, InterruptedException {
         try (GatewayScenario gateway = GatewayScenario.open(EXTERNAL);
              DatagramSocket socket = new DatagramSocket(0)) {
-            PortMapper mapper = PortMapper.start(socket.getLocalPort(), gateway.createConfiguration().build());
+            PortMapper mapper = PortMapper.start(socket.getLocalPort(), gateway.createConfiguration().build(), this.service.getRoot());
             PortMapping mapping = awaitMapping(mapper);
 
             Assertions.assertEquals(MappingProtocol.PCP, mapping.getProtocol());
@@ -121,7 +133,7 @@ final class PortMapperTest {
         try (GatewayScenario gateway = GatewayScenario.open(EXTERNAL)) {
             gateway.setMaximumLifetimeSeconds(SHORT_LEASE_SECONDS);
 
-            try (PortMapper mapper = PortMapper.start(DYNAMIC_PORT_MINIMUM, gateway.createConfiguration().build())) {
+            try (PortMapper mapper = PortMapper.start(DYNAMIC_PORT_MINIMUM, gateway.createConfiguration().build(), this.service.getRoot())) {
                 Assertions.assertEquals(SHORT_LEASE_SECONDS, awaitMapping(mapper).getLeaseSeconds());
                 await(() -> gateway.getRequestedLifetimes(MappingProtocol.PCP).size() >= 3, "the mapping is renewed twice");
                 Assertions.assertEquals(PortMappingState.MAPPED, mapper.getState());
@@ -135,7 +147,7 @@ final class PortMapperTest {
             gateway.setPortOffset(PORT_OFFSET);
             gateway.setMaximumLifetimeSeconds(SHORT_LEASE_SECONDS);
 
-            try (PortMapper mapper = PortMapper.start(DYNAMIC_PORT_MINIMUM, gateway.createConfiguration().build())) {
+            try (PortMapper mapper = PortMapper.start(DYNAMIC_PORT_MINIMUM, gateway.createConfiguration().build(), this.service.getRoot())) {
                 Assertions.assertEquals(DYNAMIC_PORT_MINIMUM + PORT_OFFSET, awaitMapping(mapper).getExternalAddress().getPort());
                 await(() -> gateway.getRequestedLifetimes(MappingProtocol.PCP).size() >= 2, "the mapping is renewed");
                 Assertions.assertEquals(DYNAMIC_PORT_MINIMUM + PORT_OFFSET, awaitMapping(mapper).getExternalAddress().getPort(),
@@ -149,7 +161,7 @@ final class PortMapperTest {
         try (GatewayScenario gateway = GatewayScenario.open(EXTERNAL)) {
             gateway.setPcpAnswer(GatewayScenario.PcpAnswer.NAT_PMP_ONLY);
 
-            PortMapper mapper = PortMapper.start(DYNAMIC_PORT_MINIMUM, gateway.createConfiguration().build());
+            PortMapper mapper = PortMapper.start(DYNAMIC_PORT_MINIMUM, gateway.createConfiguration().build(), this.service.getRoot());
             PortMapping mapping = awaitMapping(mapper);
 
             Assertions.assertEquals(MappingProtocol.NAT_PMP, mapping.getProtocol());
@@ -167,7 +179,7 @@ final class PortMapperTest {
             gateway.setNatPmpAnswer(GatewayScenario.NatPmpAnswer.PCP_ONLY);
             gateway.setResultCode(NOT_AUTHORIZED);
 
-            try (PortMapper mapper = PortMapper.start(DYNAMIC_PORT_MINIMUM, gateway.createConfiguration().build())) {
+            try (PortMapper mapper = PortMapper.start(DYNAMIC_PORT_MINIMUM, gateway.createConfiguration().build(), this.service.getRoot())) {
                 await(() -> mapper.getState() != PortMappingState.STARTING, "the mapper settles");
 
                 Assertions.assertEquals(PortMappingState.NOT_AVAILABLE, mapper.getState());
@@ -176,7 +188,7 @@ final class PortMapperTest {
 
             gateway.setResultCode(0);
 
-            try (PortMapper mapper = PortMapper.start(DYNAMIC_PORT_MINIMUM, gateway.createConfiguration().build())) {
+            try (PortMapper mapper = PortMapper.start(DYNAMIC_PORT_MINIMUM, gateway.createConfiguration().build(), this.service.getRoot())) {
                 Assertions.assertEquals(MappingProtocol.PCP, awaitMapping(mapper).getProtocol());
             }
         }
@@ -188,7 +200,7 @@ final class PortMapperTest {
             gateway.setPcpAnswer(GatewayScenario.PcpAnswer.OLD_VERSION);
             gateway.setResultCode(NOT_AUTHORIZED);
 
-            try (PortMapper mapper = PortMapper.start(DYNAMIC_PORT_MINIMUM, gateway.createConfiguration().build())) {
+            try (PortMapper mapper = PortMapper.start(DYNAMIC_PORT_MINIMUM, gateway.createConfiguration().build(), this.service.getRoot())) {
                 await(() -> mapper.getState() != PortMappingState.STARTING, "the mapper settles");
 
                 Assertions.assertEquals(PortMappingState.NOT_AVAILABLE, mapper.getState());
@@ -201,7 +213,7 @@ final class PortMapperTest {
     @Test
     void a_gateway_that_does_not_answer_leaves_the_port_unmapped() throws IOException, InterruptedException {
         try (GatewayScenario gateway = openSilentGateway();
-             PortMapper mapper = PortMapper.start(DYNAMIC_PORT_MINIMUM, gateway.createConfiguration().build())) {
+             PortMapper mapper = PortMapper.start(DYNAMIC_PORT_MINIMUM, gateway.createConfiguration().build(), this.service.getRoot())) {
             await(() -> mapper.getState() != PortMappingState.STARTING, "the mapper settles");
 
             Assertions.assertEquals(PortMappingState.NOT_AVAILABLE, mapper.getState());
@@ -213,7 +225,7 @@ final class PortMapperTest {
     @Test
     void a_carrier_grade_nat_address_is_skipped_and_released() throws IOException, InterruptedException {
         try (GatewayScenario gateway = GatewayScenario.open(CARRIER_GRADE_EXTERNAL);
-             PortMapper mapper = PortMapper.start(DYNAMIC_PORT_MINIMUM, gateway.createConfiguration().build())) {
+             PortMapper mapper = PortMapper.start(DYNAMIC_PORT_MINIMUM, gateway.createConfiguration().build(), this.service.getRoot())) {
             await(() -> mapper.getState() != PortMappingState.STARTING, "the mapper settles");
 
             Assertions.assertEquals(PortMappingState.SKIPPED, mapper.getState());
@@ -227,7 +239,7 @@ final class PortMapperTest {
         try (GatewayScenario gateway = GatewayScenario.open(PRIVATE_EXTERNAL)) {
             gateway.setPcpAnswer(GatewayScenario.PcpAnswer.SILENT);
 
-            try (PortMapper mapper = PortMapper.start(DYNAMIC_PORT_MINIMUM, gateway.createConfiguration().build())) {
+            try (PortMapper mapper = PortMapper.start(DYNAMIC_PORT_MINIMUM, gateway.createConfiguration().build(), this.service.getRoot())) {
                 await(() -> mapper.getState() != PortMappingState.STARTING, "the mapper settles");
 
                 Assertions.assertEquals(PortMappingState.SKIPPED, mapper.getState());
@@ -239,7 +251,7 @@ final class PortMapperTest {
     @Test
     void a_later_observed_address_that_differs_skips_and_releases_the_kept_mapping() throws IOException, InterruptedException {
         try (GatewayScenario gateway = GatewayScenario.open(EXTERNAL);
-             PortMapper mapper = PortMapper.start(DYNAMIC_PORT_MINIMUM, gateway.createConfiguration().build())) {
+             PortMapper mapper = PortMapper.start(DYNAMIC_PORT_MINIMUM, gateway.createConfiguration().build(), this.service.getRoot())) {
             PortMapping mapping = awaitMapping(mapper);
 
             mapper.checkObservedAddress(OTHER_PRIVATE);
@@ -258,7 +270,7 @@ final class PortMapperTest {
     @Test
     void no_mapping_is_offered_before_a_node_observed_its_address() throws IOException, InterruptedException {
         try (GatewayScenario gateway = GatewayScenario.open(EXTERNAL);
-             PortMapper mapper = PortMapper.start(DYNAMIC_PORT_MINIMUM, gateway.createConfiguration().build())) {
+             PortMapper mapper = PortMapper.start(DYNAMIC_PORT_MINIMUM, gateway.createConfiguration().build(), this.service.getRoot())) {
             await(() -> gateway.getRequestedLifetimes(MappingProtocol.PCP).equals(List.of(LEASE_SECONDS)), "the router maps the port");
             Thread.sleep(QUIET_MILLIS);
 
@@ -283,7 +295,7 @@ final class PortMapperTest {
             List<InetSocketAddress> gateways = List.of(first.getAddress(), second.getAddress());
             PortMappingConfiguration configuration = first.createConfiguration().setGateways(gateways).build();
 
-            try (PortMapper mapper = PortMapper.start(DYNAMIC_PORT_MINIMUM, configuration)) {
+            try (PortMapper mapper = PortMapper.start(DYNAMIC_PORT_MINIMUM, configuration, this.service.getRoot())) {
                 await(() -> !first.getRequestedLifetimes(MappingProtocol.PCP).isEmpty() &&
                             !second.getRequestedLifetimes(MappingProtocol.PCP).isEmpty(), "both routers map the port");
                 mapper.checkObservedAddress(OTHER_PUBLIC);
@@ -313,7 +325,7 @@ final class PortMapperTest {
             first.setNatPmpAnswer(GatewayScenario.NatPmpAnswer.SILENT);
             second.setPcpAnswer(GatewayScenario.PcpAnswer.SILENT);
 
-            try (PortMapper mapper = PortMapper.start(DYNAMIC_PORT_MINIMUM, configuration)) {
+            try (PortMapper mapper = PortMapper.start(DYNAMIC_PORT_MINIMUM, configuration, this.service.getRoot())) {
                 Assertions.assertEquals(MappingProtocol.PCP, awaitMapping(mapper).getProtocol());
                 await(() -> second.getRequestedLifetimes(MappingProtocol.NAT_PMP).equals(List.of(LEASE_SECONDS, 0)),
                       "the NAT-PMP mapping at the other router is released");
@@ -324,7 +336,7 @@ final class PortMapperTest {
     @Test
     void no_mapping_is_kept_when_none_maps_the_observed_address() throws IOException, InterruptedException {
         try (GatewayScenario gateway = GatewayScenario.open(EXTERNAL);
-             PortMapper mapper = PortMapper.start(DYNAMIC_PORT_MINIMUM, gateway.createConfiguration().build())) {
+             PortMapper mapper = PortMapper.start(DYNAMIC_PORT_MINIMUM, gateway.createConfiguration().build(), this.service.getRoot())) {
             mapper.checkObservedAddress(OTHER_PUBLIC);
             await(() -> mapper.getState() != PortMappingState.STARTING, "the mapper chooses");
 
@@ -342,7 +354,7 @@ final class PortMapperTest {
                                                             .setSearchAddress(device.getSearchAddress())
                                                             .setLeaseSeconds(SHORT_LEASE_SECONDS)
                                                             .build();
-            PortMapper mapper = PortMapper.start(DYNAMIC_PORT_MINIMUM, configuration);
+            PortMapper mapper = PortMapper.start(DYNAMIC_PORT_MINIMUM, configuration, this.service.getRoot());
             PortMapping mapping = awaitMapping(mapper);
 
             Assertions.assertEquals(MappingProtocol.UPNP, mapping.getProtocol());
@@ -369,7 +381,8 @@ final class PortMapperTest {
             device.addConflictPort(DYNAMIC_PORT_MINIMUM);
 
             try (PortMapper mapper = PortMapper.start(DYNAMIC_PORT_MINIMUM,
-                                                      gateway.createConfiguration().setSearchAddress(device.getSearchAddress()).build())) {
+                                                      gateway.createConfiguration().setSearchAddress(device.getSearchAddress()).build(),
+                                                      this.service.getRoot())) {
                 int port = awaitMapping(mapper).getExternalAddress().getPort();
 
                 Assertions.assertNotEquals(DYNAMIC_PORT_MINIMUM, port);
@@ -387,7 +400,8 @@ final class PortMapperTest {
             device.setReservedPort(RESERVED_PORT);
 
             try (PortMapper mapper = PortMapper.start(DYNAMIC_PORT_MINIMUM,
-                                                      gateway.createConfiguration().setSearchAddress(device.getSearchAddress()).build())) {
+                                                      gateway.createConfiguration().setSearchAddress(device.getSearchAddress()).build(),
+                                                      this.service.getRoot())) {
                 Assertions.assertEquals(RESERVED_PORT, awaitMapping(mapper).getExternalAddress().getPort());
                 Assertions.assertEquals(1, device.getCalls("AddAnyPortMapping").size());
             }
@@ -403,7 +417,8 @@ final class PortMapperTest {
             device.setPermanentOnly(true);
 
             try (PortMapper mapper = PortMapper.start(DYNAMIC_PORT_MINIMUM,
-                                                      gateway.createConfiguration().setSearchAddress(device.getSearchAddress()).build())) {
+                                                      gateway.createConfiguration().setSearchAddress(device.getSearchAddress()).build(),
+                                                      this.service.getRoot())) {
                 Assertions.assertTrue(awaitMapping(mapper).isPermanent());
                 Thread.sleep(QUIET_MILLIS);
                 Assertions.assertEquals(2, device.getCalls("AddPortMapping").size(), "a permanent mapping is not renewed");
@@ -430,7 +445,8 @@ final class PortMapperTest {
             device.addEntry(freePort + 2, freePort + 2, "192.168.1.20", PortMappingConfiguration.DEFAULT_DESCRIPTION);
 
             try (PortMapper mapper = PortMapper.start(DYNAMIC_PORT_MINIMUM,
-                                                      gateway.createConfiguration().setSearchAddress(device.getSearchAddress()).build())) {
+                                                      gateway.createConfiguration().setSearchAddress(device.getSearchAddress()).build(),
+                                                      this.service.getRoot())) {
                 awaitMapping(mapper);
 
                 Assertions.assertEquals(List.of(held.getLocalPort(), freePort + 1, freePort + 2, DYNAMIC_PORT_MINIMUM), device.getExternalPorts(),
@@ -444,7 +460,8 @@ final class PortMapperTest {
         try (GatewayScenario gateway = GatewayScenario.open(EXTERNAL);
              UpnpDeviceScenario device = UpnpDeviceScenario.open(EXTERNAL, UpnpDeviceScenario.VERSION_1_SERVICE)) {
             try (PortMapper mapper = PortMapper.start(DYNAMIC_PORT_MINIMUM,
-                                                      gateway.createConfiguration().setSearchAddress(device.getSearchAddress()).build())) {
+                                                      gateway.createConfiguration().setSearchAddress(device.getSearchAddress()).build(),
+                                                      this.service.getRoot())) {
                 Assertions.assertEquals(MappingProtocol.PCP, awaitMapping(mapper).getProtocol());
             }
 

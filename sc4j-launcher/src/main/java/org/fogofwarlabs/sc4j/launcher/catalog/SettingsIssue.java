@@ -7,8 +7,8 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Reports a problem of a mod's saved pre-run settings ({@code userdata/mods/<modId>/settings.json}): a required value is missing, a value fails its
- * declarative checks, or the file cannot be read. The mod can be started once the settings form has fixed it.
+ * Reports a problem of a mod's saved pre-run settings ({@code userdata/mods/<modId>/settings.json}): a required value is missing, a value
+ * fails its declarative checks, or the file cannot be read. The mod can be started once the settings form has fixed it.
  */
 public final class SettingsIssue implements ModIssue {
     private final @NotNull ValidationProblem problem;

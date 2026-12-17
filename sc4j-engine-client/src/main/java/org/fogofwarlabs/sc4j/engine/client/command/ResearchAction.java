@@ -19,11 +19,9 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Researches a tech or the next level of an upgrade at a selected producer: an action without a target that submits one
+ * Researches a tech or the next level of an upgrade at a selected producer. The action has no target and submits one
  * {@link ResearchTechCommandType} or {@link ResearchUpgradeCommandType} command for the first selected unit of the local player the game's rules
- * let research it now ({@link PlayerActions#checkResearch}, {@link PlayerActions#checkUpgrade}). The action is refused ({@link #findRefusal})
- * while no selected unit may research it, with the verdict of the first selected unit that could research it later, else of the first selected
- * unit of the player.
+ * let research it ({@link PlayerActions#checkResearch}, {@link PlayerActions#checkUpgrade}).
  */
 public final class ResearchAction implements CommandAction {
     /**
@@ -100,7 +98,7 @@ public final class ResearchAction implements CommandAction {
     }
 
     /**
-     * @return {@code true} if the action needs a target the player points at, {@code false} if it runs at once: research runs at once
+     * @return {@code true} if the action needs a target the player points at, {@code false} if it runs at once
      */
     @Override
     public boolean isTargeted() {
@@ -110,7 +108,7 @@ public final class ResearchAction implements CommandAction {
     /**
      * Returns the resources the action spends.
      *
-     * @return the cost of the tech, or of the upgrade's next level for the action's player, in the game's research system
+     * @return the cost of the tech, or of the upgrade's next level for the action's player, in the research system
      */
     @Override
     public @NotNull ResourceCost getCost() {
@@ -133,15 +131,15 @@ public final class ResearchAction implements CommandAction {
 
 
     /**
-     * Submits the action's commands. A targeted action is still the waiting action of the issuer's {@link TargetingMode} while it is
-     * issued; it may refuse the target (for example a place a building cannot stand on), and then it keeps waiting for another.
+     * Submits the action's commands. A targeted action stays the pending action of the issuer's {@link TargetingMode} while it is issued; if it
+     * refuses the target, it keeps waiting for another.
      * <p>
-     * Submits one research command for the first selected unit of the local player that may research it now.
+     * Submits one research command for the first selected unit of the local player that may research the type.
      *
-     * @param issuer the issuer: the local player, the selection and the command sink
+     * @param issuer the issuer with the local player, the selection and the command sink
      * @param target the target the player pointed at, or {@code null} for an action without a target
-     * @param queued whether the commands queue after the units' current orders (Shift held)
-     * @return {@code true} if the action ran, {@code false} if no selected unit may research it
+     * @param queued whether the commands queue after the units' current orders
+     * @return {@code true} if the action ran, {@code false} if no selected unit may research the type
      */
     @Override
     public boolean issue(@NotNull CommandIssuer issuer, @Nullable CommandTarget target, boolean queued) {
@@ -166,13 +164,12 @@ public final class ResearchAction implements CommandAction {
     }
 
     /**
-     * Finds why the action cannot run now for the issuer's player and selection, for example a missing requirement or resource: the verdict
-     * of the game's rules.
+     * Finds why the action cannot run for the issuer's player and selection.
      * <p>
-     * Without a selected unit that may research it now, the verdict of the first selected unit of the player that could research it later, else
-     * of the first selected unit of the player.
+     * Returns the verdict of the first selected unit of the player that may research the type later, else that of the first selected unit of the
+     * player.
      *
-     * @param issuer the issuer: the local player and the selection
+     * @param issuer the issuer with the local player and the selection
      * @return the refused verdict, or {@code null} if the action may run
      */
     @Override
@@ -181,7 +178,7 @@ public final class ResearchAction implements CommandAction {
     }
 
     /**
-     * Checks whether the game's rules let a player research the tech or the upgrade's next level at a unit now.
+     * Checks whether the game's rules let a player research the tech or the upgrade's next level at a unit.
      *
      * @param player the player
      * @param unit   the unit

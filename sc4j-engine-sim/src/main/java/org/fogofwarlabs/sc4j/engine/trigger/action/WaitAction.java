@@ -7,11 +7,10 @@ import org.fogofwarlabs.sc4j.engine.trigger.TriggerWait;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Waits a time in the wait unit of the trigger system (ticks by default, {@link TriggerContext#getWaitCountdown()}): the trigger stops at the
- * action until the wait ends. The action starts the wait of its running trigger ({@link RunningTrigger#getWait()}) when a wait can start
- * ({@link RunningTrigger#canStartWait()}); while a wait that another trigger of the same owner started runs, the action waits without a wait of
- * its own and starts it once that wait ended. It finishes in the first run in which the wait it started no longer runs. A time of
- * {@link TriggerWait#WITHOUT_EXPIRY} waits until the game ends the wait ({@link TriggerWait#end()}); a time of {@code 0} or less finishes at once.
+ * Waits a time in the wait unit of the trigger system ({@link TriggerContext#getWaitCountdown()}). The action starts the wait of its running
+ * trigger ({@link RunningTrigger#getWait()}) once a wait can start ({@link RunningTrigger#canStartWait()}) and finishes in the first run in
+ * which that wait no longer runs. A time of {@link TriggerWait#WITHOUT_EXPIRY} waits until {@link TriggerWait#end()}; a time of {@code 0} or
+ * less finishes at once.
  */
 public final class WaitAction implements TriggerAction {
     private final int time;

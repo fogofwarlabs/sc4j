@@ -7,12 +7,11 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Scrolls a camera toward a target position in steps of a {@link ScrollStepTable}, one step per tick: the engine's scripted camera move (a
- * "center view" of a game's script). It moves the same {@link CameraControl} as {@link CameraScroll}, in whole steps so that a scripted move
- * takes the same ticks on every client. The target is aligned down to the scroll's alignment. Each axis accelerates like a stepped
- * {@link CameraScroll} up to the last step of the table and takes a smaller step where the full one would pass the target; the position stays
- * inside the camera's range. An arrival callback runs once, when the camera reaches the target or stops moving (it is held at the end of its
- * range); starting another scroll first runs a pending callback.
+ * Scrolls a {@link CameraControl} toward a target position in steps of a {@link ScrollStepTable}, one step per {@link #tick}. The target is aligned
+ * down to the alignment. Each axis accelerates like a stepped {@link CameraScroll} up to the last step of the table and takes a smaller step
+ * where the full one would pass the target; the position stays inside the camera's range. The arrival callback runs once, when the camera
+ * reaches the target or stops moving; starting another scroll first runs a pending callback. The scroll stays active after arrival until
+ * {@link #finish} or {@link #reset}.
  */
 public final class CameraTargetScroll {
     private final int alignmentMask;
@@ -35,7 +34,7 @@ public final class CameraTargetScroll {
      *
      * @param alignment the alignment of the target in pixels, a power of two
      * @param speed     the speed row of the step table
-     * @param steps     the step table, read at every tick
+     * @param steps     the step table, read at every {@link #tick}
      * @throws IllegalArgumentException if the alignment is not a positive power of two or the speed row is outside the table
      */
     public CameraTargetScroll(int alignment, int speed, @NotNull ScrollStepTable steps) {
@@ -76,7 +75,7 @@ public final class CameraTargetScroll {
      *
      * @param x        the target camera x
      * @param y        the target camera y
-     * @param callback what runs on arrival, once
+     * @param callback the action run once on arrival
      */
     public void start(int x, int y, @NotNull Runnable callback) {
         if (this.callback != null) {
@@ -100,7 +99,7 @@ public final class CameraTargetScroll {
      * Runs one scroll tick: moves the camera one step toward the target and runs the arrival callback once the camera is there or stops.
      *
      * @param camera the camera
-     * @return {@code true} if the active scroll applied a tick, {@code false} otherwise
+     * @return {@code true} if a scroll is active, {@code false} otherwise
      */
     public boolean tick(@NotNull CameraControl camera) {
         if (!this.active) {
@@ -165,7 +164,7 @@ public final class CameraTargetScroll {
     }
 
     /**
-     * Returns to the inactive state of a new game, dropping a pending callback of the previous game.
+     * Resets to the inactive state and drops a pending callback without running it.
      */
     public void reset() {
         this.active   = false;

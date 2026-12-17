@@ -30,12 +30,12 @@ public final class Move extends AnimationInstruction {
 
 
     /**
-     * Runs this instruction for the animated object of the context.
+     * Runs this instruction for the animated entity of the context.
      * <p>
      * Moves the entity through the game's {@link MovementEffects} and continues at the next position; a game without them fails with an
      * {@link IllegalStateException}.
      *
-     * @param context the running animation of one object
+     * @param context the running animation of one entity
      * @return how the program continues
      */
     @Override

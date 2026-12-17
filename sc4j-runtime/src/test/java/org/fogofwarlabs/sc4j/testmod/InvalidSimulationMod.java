@@ -11,7 +11,7 @@ import org.fogofwarlabs.sc4j.engine.mod.ModRun;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * A test mod whose simulation lists a tick phase of a system it never registers, so its game definition is invalid.
+ * A test mod whose game definition lists a tick phase of a system it never registers, so the definition is invalid.
  */
 public final class InvalidSimulationMod implements Mod {
     /**

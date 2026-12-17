@@ -4,7 +4,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
- * Tests the window clipboard without a window.
+ * Checks that {@link WindowClipboard} holds nothing without a window.
  */
 final class WindowClipboardTest {
     @Test

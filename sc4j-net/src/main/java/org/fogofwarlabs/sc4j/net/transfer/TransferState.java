@@ -21,7 +21,7 @@ public enum TransferState {
      */
     FAILED,
     /**
-     * The requesting side canceled the download.
+     * The requesting side cancelled the download.
      */
     CANCELED
 }

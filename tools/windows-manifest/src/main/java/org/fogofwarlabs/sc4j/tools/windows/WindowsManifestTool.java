@@ -19,10 +19,10 @@ import java.util.regex.Pattern;
 /**
  * Sets the active code page of Windows programs to UTF-8 in their application manifest: {@code WindowsManifestTool <program>...}.
  * <p>
- * A program with this setting, and the Java runtime it runs, reads file paths and arguments in UTF-8 instead of the system's ANSI code
- * page, so it also runs from a folder whose name has characters outside that code page. The manifest is the program's resource of type
- * {@code RT_MANIFEST} and id {@code 1}; a manifest that already names an active code page is left as it is. The resources are read and
- * written with the functions of {@code kernel32}, so the tool runs on Windows only, with native access enabled.
+ * A program with this setting, and the Java runtime it runs, reads file paths and arguments in UTF-8, not in the system's ANSI code page.
+ * The manifest is the program's resource of type {@code RT_MANIFEST} and id {@code 1}; a manifest that already names an active code page
+ * is left as it is. The tool reads and writes the resources with the functions of {@code kernel32} and runs on Windows only, with native
+ * access enabled.
  */
 public final class WindowsManifestTool {
     private static final @NotNull String UTF8_CODE_PAGE_SETTING = "<activeCodePage xmlns=\"http://schemas.microsoft.com/SMI/2019/WindowsSettings\">" +
@@ -79,9 +79,9 @@ public final class WindowsManifestTool {
         /**
          * Creates the callback of {@code EnumResourceLanguagesW} that adds each language to a list.
          *
-         * @param languages receives the languages
-         * @param arena     the lifetime of the callback
-         * @return the callback
+         * @param languages the list that receives each language
+         * @param arena     the arena that owns the callback
+         * @return the upcall stub of the callback
          * @throws ReflectiveOperationException if the collecting method cannot be found
          */
         @SuppressWarnings("restricted")
@@ -138,10 +138,10 @@ public final class WindowsManifestTool {
     }
 
     /**
-     * Sets the UTF-8 active code page in the manifest of each program.
+     * Sets the UTF-8 active code page in the manifest of each program, in order, and stops at the first program that fails.
      *
      * @param arguments the program files
-     * @param output    the stream of the programs changed
+     * @param output    the stream that names each changed program
      * @param errors    the stream of the failure messages
      * @return {@code 0} if every program has the setting, {@code 1} if a program failed, {@code 2} if no program is named
      */
@@ -283,7 +283,7 @@ public final class WindowsManifestTool {
 
                 return new ProgramManifest(new String(data.reinterpret(size).toArray(ValueLayout.JAVA_BYTE), StandardCharsets.UTF_8), language);
             } finally {
-                // The module only maps the file; a failed release leaves nothing to undo.
+                // Ignores a failed release: the module only maps the file.
                 int released = (int) ResourceFunctions.FREE_LIBRARY.invokeExact(module);
             }
         } catch (IOException | RuntimeException | Error exception) {

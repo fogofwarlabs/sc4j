@@ -50,6 +50,7 @@ public final class PeerSocket implements Closeable {
         try {
             channel.configureBlocking(false);
             channel.bind(bindAddress);
+
             selector = Selector.open();
             channel.register(selector, SelectionKey.OP_READ);
         } catch (IOException exception) {
@@ -62,7 +63,7 @@ public final class PeerSocket implements Closeable {
             throw exception;
         }
 
-        return new PeerSocket(configuration, keyPair, clock, random, channel, selector);
+        return new PeerSocket(channel, selector, configuration, keyPair, clock, random);
     }
 
 
@@ -74,8 +75,9 @@ public final class PeerSocket implements Closeable {
 
     private volatile boolean stopped;
 
-    private PeerSocket(@NotNull PeerConfiguration configuration, @NotNull IdentityKeyPair keyPair, @NotNull ProtocolClock clock,
-                       @NotNull RandomGenerator random, @NotNull DatagramChannel channel, @NotNull Selector selector) {
+    private PeerSocket(@NotNull DatagramChannel channel, @NotNull Selector selector,
+                       @NotNull PeerConfiguration configuration, @NotNull IdentityKeyPair keyPair,
+                       @NotNull ProtocolClock clock, @NotNull RandomGenerator random) {
         this.channel       = channel;
         this.selector      = selector;
         this.receiveBuffer = ByteBuffer.allocate(Envelope.MAXIMUM_DATAGRAM_LENGTH + 1);
@@ -168,6 +170,7 @@ public final class PeerSocket implements Closeable {
     @Override
     public void close() {
         LOGGER.info("Peer {0} stops: {1}", this.peer.getKey(), this.peer.getStatistics());
+
         IgnoreException.execute(
                 this.selector::close,
                 this.channel::close

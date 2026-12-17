@@ -1,12 +1,16 @@
 package org.fogofwarlabs.sc4j.engine.mod.host;
 
+import org.fogofwarlabs.sc4j.base.work.WorkScope;
 import org.fogofwarlabs.sc4j.beaconlink.api.BeaconLink;
 import org.fogofwarlabs.sc4j.catalog.ReleaseStatus;
 import org.fogofwarlabs.sc4j.engine.client.platform.ClientPlatform;
+import org.fogofwarlabs.sc4j.engine.mod.ModContext;
+import org.fogofwarlabs.sc4j.engine.mod.ModServices;
 import org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity;
 import org.fogofwarlabs.sc4j.install.InstallLayout;
 import org.fogofwarlabs.sc4j.install.ModFiles;
 import org.fogofwarlabs.sc4j.install.records.InstallationRecords;
+import org.fogofwarlabs.sc4j.manifest.ModManifest;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
 import org.fogofwarlabs.sc4j.translate.Translator;
 import org.jetbrains.annotations.NotNull;
@@ -17,14 +21,14 @@ import java.util.Locale;
 
 /**
  * Holds what a {@link ModHost} runs a mod with: the install (its shared settings and the mods a jar requires), the mod's files, its pre-run settings,
- * the computer's installation records that fill detected settings, the player's locale, the mod's own arguments, the translator, the parent class
- * loader of mod jars, the factory of the run's Beacon.Link, the run's release status and the client platform of a windowed launch. Every part but the
- * install and the client platform has a default, so a test or a tool sets only what it needs; a windowed launch needs the client platform the caller
- * chooses, for example the runtime's desktop platform.
+ * the computer's installation records that fill detected settings, the user's locale, the mod's own arguments, the translator, the work scope the
+ * run's scope opens in, the parent class loader of mod jars, the factory of the run's Beacon.Link, the run's release status and the client platform
+ * of a windowed launch. Every part but the install and the client platform has a default, so a test or a tool sets only what it needs; a windowed
+ * launch needs the client platform the caller chooses, for example the runtime's desktop platform.
  */
 public final class ModHostOptions {
     /**
-     * Creates the run's Beacon.Link once the run's identity is known. The caller closes what it creates after the host is closed.
+     * Creates the run's Beacon.Link once the run's mod identity is known. The caller closes what it creates after the mod host is closed.
      */
     @FunctionalInterface
     public interface BeaconLinkFactory {
@@ -50,6 +54,7 @@ public final class ModHostOptions {
         private @NotNull List<@NotNull String> arguments;
 
         private @NotNull Translator translator;
+        private @Nullable WorkScope work;
 
         private @NotNull ClassLoader parentClassLoader;
 
@@ -60,8 +65,8 @@ public final class ModHostOptions {
 
         /**
          * Creates a {@link Builder} instance with the defaults: the install's files of the mod and the settings saved there, filled from the
-         * computer's installation records, the operating system's locale, no arguments, the unavailable translator, the class loader of the
-         * engine as the parent of mod jars, no Beacon.Link, no release status and no client platform.
+         * computer's installation records, the operating system's locale, no arguments, the unavailable translator, a work service of the mod
+         * host's own, the class loader of the engine as the parent of mod jars, no Beacon.Link, no release status and no client platform.
          *
          * @param install the install
          */
@@ -75,6 +80,7 @@ public final class ModHostOptions {
             this.arguments = List.of();
 
             this.translator = Translator.unavailable();
+            this.work       = null;
 
             this.parentClassLoader = ModHost.class.getClassLoader();
 
@@ -87,7 +93,7 @@ public final class ModHostOptions {
         /**
          * Sets the mod's files, for a run that names its own settings file, storage or log folder.
          *
-         * @param files the files of the mod the host runs
+         * @param files the files of the mod the mod host runs
          * @return this instance for chaining
          */
         public @NotNull Builder setFiles(@NotNull ModFiles files) {
@@ -99,7 +105,7 @@ public final class ModHostOptions {
         /**
          * Sets the run's settings instead of the values saved in the mod's settings files.
          *
-         * @param settings the validated values of the manifest's run settings ({@link org.fogofwarlabs.sc4j.manifest.ModManifest#getRunSettings()})
+         * @param settings the validated values of the manifest's run settings ({@link ModManifest#getRunSettings()})
          * @return this instance for chaining
          */
         public @NotNull Builder setSettings(@NotNull SettingValues settings) {
@@ -121,7 +127,7 @@ public final class ModHostOptions {
         }
 
         /**
-         * Sets the player's locale.
+         * Sets the user's locale.
          *
          * @param locale the locale
          * @return this instance for chaining
@@ -145,7 +151,7 @@ public final class ModHostOptions {
         }
 
         /**
-         * Sets the translator of the run; the caller closes it after the host is closed.
+         * Sets the translator of the run; the caller closes it after the mod host is closed.
          *
          * @param translator the translator
          * @return this instance for chaining
@@ -181,8 +187,21 @@ public final class ModHostOptions {
         }
 
         /**
+         * Sets the work scope the run's scope opens in ({@link ModContext#getWork()}), for example the root of
+         * the process's work service; the caller closes it after the mod host is closed.
+         *
+         * @param work the parent scope, or {@code null} for a work service the mod host creates and closes itself
+         * @return this instance for chaining
+         */
+        public @NotNull Builder setWork(@Nullable WorkScope work) {
+            this.work = work;
+
+            return this;
+        }
+
+        /**
          * Sets the run's release status, which the mod finds in its services
-         * ({@link org.fogofwarlabs.sc4j.engine.mod.ModServices#findReleaseStatus()}).
+         * ({@link ModServices#findReleaseStatus()}).
          *
          * @param releaseStatus the release status, or {@code null} for a run without it
          * @return this instance for chaining
@@ -235,6 +254,7 @@ public final class ModHostOptions {
     private final @NotNull List<@NotNull String> arguments;
 
     private final @NotNull Translator translator;
+    private final @Nullable WorkScope work;
 
     private final @NotNull ClassLoader parentClassLoader;
 
@@ -258,6 +278,7 @@ public final class ModHostOptions {
         this.arguments = builder.arguments;
 
         this.translator = builder.translator;
+        this.work       = builder.work;
 
         this.parentClassLoader = builder.parentClassLoader;
 
@@ -296,7 +317,7 @@ public final class ModHostOptions {
     }
 
     /**
-     * @return the player's locale
+     * @return the user's locale
      */
     public @NotNull Locale getLocale() {
         return this.locale;
@@ -314,6 +335,13 @@ public final class ModHostOptions {
      */
     public @NotNull Translator getTranslator() {
         return this.translator;
+    }
+
+    /**
+     * @return the work scope the run's scope opens in, or {@code null} for a work service the mod host creates and closes itself
+     */
+    public @Nullable WorkScope getWork() {
+        return this.work;
     }
 
     /**

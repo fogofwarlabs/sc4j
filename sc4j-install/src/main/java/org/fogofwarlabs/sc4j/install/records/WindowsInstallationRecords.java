@@ -15,13 +15,11 @@ import java.util.Locale;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Reads the Windows records of installed programs: the {@code InstallLocation} of the uninstall entries in the registry (the
- * machine's 64-bit and 32-bit views and the user's), which installers write, and the program folders
- * ({@code ProgramFiles(x86)}, {@code ProgramFiles}).
+ * Reads the Windows records of installed programs: the {@code InstallLocation} of the uninstall entries in the registry (the machine's
+ * 64-bit and 32-bit views and the user's) and the program folders ({@code ProgramFiles(x86)}, {@code ProgramFiles}).
  * <p>
- * The registry is read with the system's {@code reg query} ({@code %SystemRoot%\System32\reg.exe}), read-only. Its output is in the
- * system's ANSI code page, so a location with characters outside that code page does not survive and fails the check of the directory
- * instead.
+ * The registry is read with the system's {@code reg query} ({@code %SystemRoot%\System32\reg.exe}), read-only. Its output is decoded with
+ * the system's ANSI code page; a location with characters outside that code page is not read correctly.
  */
 final class WindowsInstallationRecords implements InstallationRecords {
     private static final @NotNull List<@NotNull String> UNINSTALL_KEYS = List.of(
@@ -81,8 +79,9 @@ final class WindowsInstallationRecords implements InstallationRecords {
         Process process;
 
         try {
-            process = new ProcessBuilder(findRegistryCommand(), QUERY_ARGUMENT, key, VALUE_ARGUMENT, INSTALL_LOCATION_VALUE).redirectErrorStream(true)
-                                                                                                                            .start();
+            process = new ProcessBuilder(findRegistryCommand(), QUERY_ARGUMENT, key, VALUE_ARGUMENT, INSTALL_LOCATION_VALUE)
+                    .redirectErrorStream(true)
+                    .start();
         } catch (IOException exception) {
             return null;
         }
@@ -90,7 +89,7 @@ final class WindowsInstallationRecords implements InstallationRecords {
         try (InputStream output = process.getInputStream()) {
             process.getOutputStream().close();
 
-            // The query ends at once; its output is read to the end before the wait.
+            // Reads the output to the end before waiting for the query.
             byte[] contents = output.readAllBytes();
 
             if (!process.waitFor(QUERY_SECONDS, TimeUnit.SECONDS) || process.exitValue() != 0) {

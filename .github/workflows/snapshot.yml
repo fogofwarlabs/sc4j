@@ -47,12 +47,16 @@ jobs:
       matrix:
         include:
           - platform: windows-x64
+            classifier: windows-x86_64
             runner: windows-latest
           - platform: linux-x64
+            classifier: linux-x86_64
             runner: ubuntu-latest
           - platform: linux-arm64
+            classifier: linux-arm64
             runner: ubuntu-24.04-arm
           - platform: macos-arm64
+            classifier: macosx-arm64
             runner: macos-latest
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 120
@@ -77,6 +81,41 @@ jobs:
         with:
           cache-provider: basic
 
+      # lib/natives of the user package and the script host tests need the wasmtime C API library of the runner's system: the official
+      # release archive, checked against its pinned SHA-256.
+      - name: Fetch the wasmtime C API
+        run: |
+          case "$RUNNER_OS-$RUNNER_ARCH" in
+            Windows-X64)
+              folder=wasmtime-v50.0.3-x86_64-windows-c-api; archive=$folder.zip
+              sha256=b00badf321957e9f0031bbc91980c93a2fda1fc59da17b314f09dd71b5b095df ;;
+            Linux-X64)
+              folder=wasmtime-v50.0.3-x86_64-linux-c-api; archive=$folder.tar.xz
+              sha256=e46e022c3bf91494510199ed897639681cc02929636b8d690bc67612f52b344c ;;
+            Linux-ARM64)
+              folder=wasmtime-v50.0.3-aarch64-linux-c-api; archive=$folder.tar.xz
+              sha256=9e4c3efb75ffc85939bbe13bd2d901f278624d7dc25bce08d8ffd9ce73c497e4 ;;
+            macOS-ARM64)
+              folder=wasmtime-v50.0.3-aarch64-macos-c-api; archive=$folder.tar.xz
+              sha256=17d1bbcb9679cf22a5c948857e1b72e69da8b5360bf7dcbaffdc1e730f615226 ;;
+            *)
+              echo "::error::No pinned wasmtime C API archive for $RUNNER_OS-$RUNNER_ARCH."
+              exit 1 ;;
+          esac
+          cd "$RUNNER_TEMP"
+          url=https://github.com/bytecodealliance/wasmtime/releases/download/v50.0.3/$archive
+          curl --fail --location --silent --show-error --output "$archive" "$url"
+          actual=$( (sha256sum "$archive" 2>/dev/null || shasum -a 256 "$archive") | cut -d ' ' -f 1)
+          if [ "$actual" != "$sha256" ]; then
+            echo "::error::$archive has the SHA-256 $actual, not $sha256."
+            exit 1
+          fi
+          case "$archive" in
+            *.zip) 7z x -y "$archive" > /dev/null ;;
+            *) tar -xJf "$archive" ;;
+          esac
+          echo "SC4J_WASMTIME_DIR=$RUNNER_TEMP/$folder" >> "$GITHUB_ENV"
+
       # The runners have no GPU, so the OpenGL checks are off; Linux runs the JavaFX tests on a virtual display (Xvfb).
       - name: Test and build the user package
         env:
@@ -90,7 +129,7 @@ jobs:
               ./gradlew "$@"
             fi
           }
-          run_gradle test distributionTest -Psc4j.render.smoke=false
+          run_gradle test distributionTest :sc4j-engine-script:wasmtimeTest :sc4j-engine-script:precompiledTest -Psc4j.render.smoke=false
           if [ ! -f "build/distributions/SC4J-$VERSION-$PLATFORM.zip" ]; then
             echo "::error::The runner built no SC4J-$VERSION-$PLATFORM.zip."
             exit 1
@@ -101,6 +140,16 @@ jobs:
         with:
           name: package-${{ matrix.platform }}
           path: build/distributions/SC4J-${{ needs.version.outputs.version }}-${{ matrix.platform }}.zip
+          if-no-files-found: error
+          retention-days: 14
+
+      # The wasmtime library and the precompiled QuickJS build of this platform, for the natives jar of sc4j-engine-script with the classifier of
+      # the platform.
+      - name: Upload the script natives
+        uses: actions/upload-artifact@v7
+        with:
+          name: script-natives-${{ matrix.classifier }}
+          path: sc4j-engine-script/build/script-natives/
           if-no-files-found: error
           retention-days: 14
 
@@ -147,6 +196,24 @@ jobs:
         with:
           cache-provider: basic
 
+      - name: Download the script natives
+        uses: actions/download-artifact@v8
+        with:
+          pattern: script-natives-*
+          path: script-natives
+
+      # The Gradle property sc4j.scriptNatives.dir names a folder with one subfolder per platform, named by its classifier.
+      - name: Gather the script natives
+        run: |
+          cd script-natives
+          for classifier in windows-x86_64 linux-x86_64 linux-arm64 macosx-arm64; do
+            if [ ! -f "script-natives-$classifier/quickjs.cwasm" ]; then
+              echo "::error::The snapshot lacks the precompiled QuickJS build of $classifier."
+              exit 1
+            fi
+            mv "script-natives-$classifier" "$classifier"
+          done
+
       - name: Publish the snapshot
         env:
           ORG_GRADLE_PROJECT_mavenCentralUsername: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
@@ -159,4 +226,4 @@ jobs:
           if [ -z "$ORG_GRADLE_PROJECT_signingInMemoryKeyId" ]; then
             unset ORG_GRADLE_PROJECT_signingInMemoryKeyId
           fi
-          ./gradlew publishToMavenCentral
+          ./gradlew publishToMavenCentral -Psc4j.scriptNatives.dir="$GITHUB_WORKSPACE/script-natives"

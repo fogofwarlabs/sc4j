@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.file.GameFileFormat;
 import org.fogofwarlabs.sc4j.engine.file.GameRecording;
 import org.fogofwarlabs.sc4j.engine.game.GameDefinition;
+import org.fogofwarlabs.sc4j.engine.mod.host.ModHost;
 import org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceProvider;
 import org.fogofwarlabs.sc4j.install.ModFiles;
@@ -21,7 +22,7 @@ import java.nio.file.Path;
 import java.util.List;
 
 /**
- * Holds what a loaded mod's run is given: the mod's context, the identity computed for the run, the definition of the mod's games and the
+ * Holds what a loaded mod's run is given: the mod's context, the mod identity computed for the run, the definition of the mod's games and the
  * games the engine creates from it, the provider of its resources, the formats of its replays and saved games created with the run's
  * identity, the values of its in-game options, and the services of the run. The mod host creates it once the mod is loaded and hands it to the
  * mod's client, headless tasks and tools; what to start is the separate {@link LaunchRequest}. The first replay format is the one the mod
@@ -56,7 +57,7 @@ public final class ModRun {
     private long savedOptionsChanges;
 
     /**
-     * Creates a {@link ModRun} instance; only the mod host creates it ({@link org.fogofwarlabs.sc4j.engine.mod.host.ModHost}).
+     * Creates a {@link ModRun} instance; only the mod host creates it ({@link ModHost}).
      *
      * @param context          the mod's context
      * @param identity         the mod identity of the run
@@ -118,7 +119,7 @@ public final class ModRun {
     }
 
     /**
-     * @return the games the engine creates for the mod ({@link ModRegistration#registerGames}), or {@code null} if the mod registered none or only playback games
+     * @return the mod's games ({@link ModRegistration#registerGames}), or {@code null} if the mod registered none or only playback games
      */
     public @Nullable ModGames findGames() {
         return this.games instanceof ModGames registered ? registered : null;
@@ -141,7 +142,7 @@ public final class ModRun {
     }
 
     /**
-     * @return the games the engine creates for the playback of the mod's replays: its games ({@link ModRegistration#registerGames}) or its playback games ({@link ModRegistration#registerPlaybackGames}), or {@code null} if the mod registered neither
+     * @return the mod's games or playback games ({@link ModRegistration#registerPlaybackGames}) for its replays, or {@code null} if the mod registered neither
      */
     public @Nullable ModPlaybackGames findPlaybackGames() {
         return this.games;
@@ -171,21 +172,21 @@ public final class ModRun {
     }
 
     /**
-     * @return the formats of the mod's replays in registration order, created with the run's identity; the first is the one the mod records
+     * @return the formats of the mod's replays in registration order, created with the run's mod identity; the first is the one the mod records
      */
     public @NotNull List<@NotNull GameFileFormat<?>> getReplayFormats() {
         return this.replayFormats;
     }
 
     /**
-     * @return the format the mod records its replays in, the first of its replay formats ({@link #getReplayFormats()}), or {@code null} if the mod registered none
+     * @return the format the mod records its replays in, the first of {@link #getReplayFormats()}, or {@code null} if the mod registered none
      */
     public @Nullable GameFileFormat<?> findRecordingFormat() {
         return this.replayFormats.isEmpty() ? null : this.replayFormats.getFirst();
     }
 
     /**
-     * @return the formats of the mod's saved games in registration order, created with the run's identity
+     * @return the formats of the mod's saved games in registration order, created with the run's mod identity
      */
     public @NotNull List<@NotNull GameFileFormat<?>> getSaveFormats() {
         return this.saveFormats;
@@ -207,9 +208,8 @@ public final class ModRun {
 
 
     /**
-     * Writes a recorded replay to the mod's replay folder ({@link ModFiles#getReplaysDirectory()}), the folder created when missing, as the
-     * file of a base name with the file name extension of the format the mod records in ({@link #findRecordingFormat()}), which created the
-     * recording; a file of the name is replaced.
+     * Writes a recorded replay to the mod's replay folder ({@link ModFiles#getReplaysDirectory()}), created when missing. The file name is the
+     * base name with the file name extension of the format the mod records in ({@link #findRecordingFormat()}); a file of the name is replaced.
      *
      * @param recording the recording, created by the format the mod records in ({@link GameFileFormat#createRecording})
      * @param baseName  the file name without the extension, such as {@code game-1}

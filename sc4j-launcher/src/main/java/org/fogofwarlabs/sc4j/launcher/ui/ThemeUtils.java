@@ -18,15 +18,14 @@ import java.util.List;
  * Loads the launcher theme: the stylesheet {@code theme/sc4j-launcher.css} next to this class, the font fallback, Korean
  * and Chinese font stylesheets, and the branding images. The theme uses no game assets.
  * <p>
- * Sizes are JavaFX logical units; on a scaled display one unit covers several screen pixels. Raster images are therefore decoded at their
- * logical size times an image scale ({@link #getImageScale}) and shown at their logical size, so they stay sharp.
+ * Sizes are JavaFX logical units; on a scaled display one unit covers several screen pixels. Raster images are decoded at their logical size
+ * times an image scale ({@link #getImageScale}) and shown at their logical size.
  */
 public final class ThemeUtils {
     /**
      * The SC4J logo.
      */
     public static final @NotNull String SC4J_LOGO = "theme/images/sc4j-logo-512.png";
-
     /**
      * The Fog of War Labs logo, the publisher mark.
      */
@@ -50,8 +49,7 @@ public final class ThemeUtils {
     private static final @NotNull String CHINESE_FONT_FAMILY = "Microsoft YaHei";
 
     /**
-     * Returns the image scale for the current screens: the largest output scale of any screen, so that an image is sharp on every monitor
-     * the window can be moved to and is only reduced on the others.
+     * Returns the image scale for the current screens: the largest output scale of any screen.
      *
      * @return the screen pixels per logical unit, at least {@code 1}
      */
@@ -99,8 +97,7 @@ public final class ThemeUtils {
     }
 
     /**
-     * Loads a square theme image, resampled once to the target size times the image scale so that small logos stay sharp; an image view shows
-     * it at the target size.
+     * Loads a square theme image, resampled once to the target size times the image scale; an image view shows it at the target size.
      *
      * @param path       the image path relative to this class, such as {@link #SC4J_LOGO}
      * @param size       the target width and height in logical units

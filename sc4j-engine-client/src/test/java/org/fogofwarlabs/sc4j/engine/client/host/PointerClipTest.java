@@ -4,8 +4,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
- * Tests the pointer clip of a window ({@link PointerClip}): its conversion from framebuffer pixels to window coordinates and the rules that apply
- * or release it.
+ * Tests the conversion of a {@link PointerClip} to window coordinates and the rules that apply it.
  */
 final class PointerClipTest {
     private static final int WINDOW_WIDTH = 1920;
@@ -13,20 +12,18 @@ final class PointerClipTest {
 
     @Test
     void to_window_bounds_should_keep_a_pillarboxed_frame_at_one_pixel_per_unit() {
-        // A 4:3 frame in a 1920x1080 window: the bars of 240 columns are outside, the fractional edges of a fitted frame round.
+        // A 4:3 frame in a 1920x1080 window; fractional edges round.
         Assertions.assertArrayEquals(new int[]{240, 0, 1680, 1080},
                                      PointerClip.of(240, 0, 1680, 1080).toWindowBounds(WINDOW_WIDTH, WINDOW_HEIGHT, WINDOW_WIDTH, WINDOW_HEIGHT));
         Assertions.assertArrayEquals(new int[]{0, 0, 1920, 1080},
-                                     PointerClip.of(0.375f, 0, 1919.625f, 1080).toWindowBounds(WINDOW_WIDTH, WINDOW_HEIGHT, WINDOW_WIDTH,
-                                                                                               WINDOW_HEIGHT));
+                                     PointerClip.of(0.375f, 0, 1919.625f, 1080).toWindowBounds(WINDOW_WIDTH, WINDOW_HEIGHT, WINDOW_WIDTH, WINDOW_HEIGHT));
     }
 
     @Test
     void to_window_bounds_should_scale_framebuffer_pixels_to_window_coordinates() {
-        // A framebuffer of twice the window size (display scale 2 on a platform that counts window coordinates in points).
+        // A framebuffer of twice the window size.
         Assertions.assertArrayEquals(new int[]{120, 0, 840, 540},
-                                     PointerClip.of(240, 0, 1680, 1080).toWindowBounds(WINDOW_WIDTH / 2, WINDOW_HEIGHT / 2, WINDOW_WIDTH,
-                                                                                       WINDOW_HEIGHT));
+                                     PointerClip.of(240, 0, 1680, 1080).toWindowBounds(WINDOW_WIDTH / 2, WINDOW_HEIGHT / 2, WINDOW_WIDTH, WINDOW_HEIGHT));
     }
 
     @Test

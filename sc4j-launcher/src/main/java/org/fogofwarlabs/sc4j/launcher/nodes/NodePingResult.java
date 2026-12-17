@@ -7,12 +7,12 @@ import org.jetbrains.annotations.Nullable;
 import java.net.InetSocketAddress;
 
 /**
- * Holds the outcome of pinging one node: the status and, for an answer ({@link NodePingStatus#REACHABLE}), the round-trip delay, the
+ * Holds the outcome of pinging one node: the status and, for an answer ({@link NodePingStatus#REACHABLE}), the round trip time, the
  * address the node observed for the ping and the node software version.
  */
 public final class NodePingResult {
     /**
-     * The round-trip delay of a node that did not answer.
+     * The round trip time of a node that did not answer.
      */
     public static final long NO_ROUND_TRIP = -1L;
 
@@ -38,7 +38,7 @@ public final class NodePingResult {
      *
      * @param node            the pinged node
      * @param status          the outcome
-     * @param roundTripMillis the delay from the answered ping to its answer in milliseconds, or {@link #NO_ROUND_TRIP}
+     * @param roundTripMillis the round trip time of the answered ping in milliseconds, or {@link #NO_ROUND_TRIP}
      * @param observedAddress the address the node observed for the ping, or {@code null} without an answer
      * @param software        the node software version, or {@code null} without an answer
      */
@@ -67,7 +67,7 @@ public final class NodePingResult {
     }
 
     /**
-     * @return the delay from the answered ping to its answer in milliseconds, or {@link #NO_ROUND_TRIP} without an answer
+     * @return the round trip time of the answered ping in milliseconds, or {@link #NO_ROUND_TRIP} without an answer
      */
     public long getRoundTripMillis() {
         return this.roundTripMillis;

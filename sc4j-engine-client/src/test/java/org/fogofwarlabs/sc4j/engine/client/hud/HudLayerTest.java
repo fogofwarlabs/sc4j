@@ -31,9 +31,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Tests the HUD roles: a game fills roles with parts of its own, the game screen works them through their contracts (a part set later gets the
- * command buttons and the viewed player), the engine layout places whatever fills the roles in the roles' drawing order, and the HUD closes the
- * parts it replaces and holds.
+ * Tests that a game fills the HUD roles with parts of its own that the game screen works, the engine layout places and the HUD closes.
  */
 final class HudLayerTest {
     private static final int WIDTH = 800;
@@ -120,7 +118,7 @@ final class HudLayerTest {
         }
 
         /**
-         * @return the width-to-height ratio of the map as the minimap shows it, positive, which the layout keeps
+         * @return the width-to-height ratio of the map as the minimap shows it, positive
          */
         @Override
         public float getMapAspect() {

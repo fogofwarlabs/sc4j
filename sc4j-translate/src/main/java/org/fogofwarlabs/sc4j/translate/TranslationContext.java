@@ -20,7 +20,6 @@ import java.util.*;
  * occurs in the text.
  */
 public final class TranslationContext {
-
     /**
      * Builds {@link TranslationContext} instances.
      */
@@ -120,7 +119,7 @@ public final class TranslationContext {
 
 
     /**
-     * Computes the id of a context: the SHA-256 checksum, in lowercase hexadecimal, of its canonical form. The form is the text kind, the
+     * Computes the id of a context: the SHA-256 digest, in lowercase hexadecimal, of its canonical form. The form is the text kind, the
      * description and the number of glossary entries, followed by the source term, target language tag and target term of each entry in
      * canonical order; a text is an {@code int} byte length followed by its UTF-8 bytes, numbers are big-endian.
      */
@@ -167,7 +166,7 @@ public final class TranslationContext {
     }
 
     /**
-     * @return the SHA-256 checksum of the canonical form in lowercase hexadecimal, equal for contexts of equal contents
+     * @return the SHA-256 digest of the canonical form in lowercase hexadecimal, equal for contexts of equal contents
      */
     public @NotNull String getId() {
         return this.id;

@@ -12,8 +12,7 @@ import java.util.List;
 
 /**
  * Declares the engine properties of the weapon types ({@link WeaponType#KIND}), which every content registers in the order of
- * {@link #getProperties()}. A data file names each property by its name; a mod adds its own properties to the kind through the content registry.
- * What an upgrade adds to a weapon is a stat modifier ({@code Stat.WEAPON_DAMAGE}), not a property of the weapon.
+ * {@link #getProperties()}. An upgrade changes a weapon through a stat modifier ({@code Stat.WEAPON_DAMAGE}), not a property.
  */
 public final class WeaponProperties {
     /**
@@ -21,7 +20,7 @@ public final class WeaponProperties {
      */
     public static final @NotNull IntProperty DAMAGE = new IntProperty("damage");
     /**
-     * The number of times one hit applies the damage; {@code 1} by default.
+     * The factor one hit multiplies the damage by; {@code 1} by default.
      */
     public static final @NotNull IntProperty DAMAGE_FACTOR = new IntProperty("damageFactor", 1);
     /**

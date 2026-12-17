@@ -52,6 +52,7 @@ public final class ResourceTypes {
      */
     public static final @NotNull ResourceType<RawFile> FILE = new ResourceType<>("file", RawFile.class);
 
+
     private ResourceTypes() {
     }
 }

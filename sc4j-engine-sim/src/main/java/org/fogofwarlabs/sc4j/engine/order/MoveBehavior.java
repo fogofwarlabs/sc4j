@@ -7,18 +7,15 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Moves a unit to the target point of the current order: the engine default behavior of a move order. A mod registers it for its move order
- * type with the arrival distance and, for groups, a {@link GroupArrival}.
+ * Moves a unit to the target point of the current order: the engine default behavior of a move order.
  * {@snippet :
  * new StandardOrderSystem((game, behaviors) -> behaviors.register(move, new MoveBehavior(16)));
  *}
  * <p>
- * When the order starts, the target point becomes the unit's destination ({@link MovementSystem#setDestination}); the movement system finds the
- * way. The order ends when the unit is within the arrival distance of the target point (the unit stops there), when it arrived with its group
- * ({@link GroupArrival#hasArrived}: it touches a unit of its group that stands nearer to the point, or the structure the point lies on), so that
- * a group sent to one point does not push forever for the exact point, or when the unit stands still at its destination, which is also the
- * case when the movement stopped it because the point cannot be reached. The distance is the Euclidean distance between the unit position and
- * the point.
+ * When the order starts, the target point becomes the unit's destination ({@link MovementSystem#setDestination}). The order ends, and the unit
+ * stops, when the unit is within the arrival distance of the point, when it arrived with its group ({@link GroupArrival#hasArrived}), or when
+ * it stands still at its destination, also when the point cannot be reached. The distance is the Euclidean distance between the unit position
+ * and the point.
  * <p>
  * Determinism contract: the behavior draws no random value and allocates nothing.
  */

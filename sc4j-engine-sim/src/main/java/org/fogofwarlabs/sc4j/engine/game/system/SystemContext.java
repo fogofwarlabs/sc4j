@@ -6,11 +6,10 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Gives a system or hook factory of a new game its setup, its map and the systems the game created before: a factory passes those systems to the
- * constructor of what it creates, so that parts one game shares, such as its unit bounds, are created per game. A game definition can so
- * serve any number of games, also at the same time.
+ * Gives a system or hook factory of a new game its setup, its map and the systems the game created before, which the factory may pass to what
+ * it creates.
  * <p>
- * Determinism contract: a factory only passes the systems on; it calls nothing on them, since they are not attached yet.
+ * Determinism contract: a factory calls nothing on the systems; they are not attached yet.
  */
 public interface SystemContext {
     /**

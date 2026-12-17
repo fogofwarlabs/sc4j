@@ -4,9 +4,7 @@ import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Receives the commands of players: what the tick inputs of a simulation hand over each tick, and what an input layer, a network session or a
- * replay reader submits. A sink executes the commands, queues them for the next turn, encodes them for the network or records them; it receives
- * them in the order they were submitted and keeps that order.
+ * Receives the commands of players in submission order and keeps that order. A sink executes, queues, encodes or records them.
  * <p>
  * The submit method is generic, so a sink is a class, not a lambda.
  */

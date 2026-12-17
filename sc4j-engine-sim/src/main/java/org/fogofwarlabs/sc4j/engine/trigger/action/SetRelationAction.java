@@ -10,9 +10,8 @@ import org.fogofwarlabs.sc4j.engine.trigger.TriggerContext;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Sets how one player treats another ({@link PlayerRelations#setRelation}), such as an alliance a mission makes or breaks. The relation is
- * directed; a mutual alliance sets both directions. It does nothing when a player selector names no player of the game or both name the same
- * player, and always finishes.
+ * Sets the directed relation of one player towards another ({@link PlayerRelations#setRelation}). It does nothing when a player selector names
+ * no player of the game or both name the same player, and always finishes.
  */
 public final class SetRelationAction implements TriggerAction {
     private final @NotNull PlayerSelector player;

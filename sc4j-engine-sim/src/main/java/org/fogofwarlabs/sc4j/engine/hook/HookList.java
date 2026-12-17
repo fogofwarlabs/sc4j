@@ -5,20 +5,20 @@ import org.jetbrains.annotations.NotNull;
 import java.lang.reflect.Array;
 
 /**
- * Holds the hooks of one point of one game, in registration order. A system resolves its lists once, when it is
- * attached, keeps them in fields and calls the hooks by index:
+ * Holds the hooks of one point of one game in registration order. A system resolves its lists in its attach and calls the hooks by
+ * index:
  * {@snippet :
  * for (int index = 0; index < this.removedHooks.size(); index++) {
  *     this.removedHooks.get(index).onUnitRemoved(unit);
  * }
  *}
- * The list is immutable and its calls allocate nothing.
+ * The list is immutable and allocates nothing.
  *
  * @param <H> the hook interface
  */
 public final class HookList<H> {
     /**
-     * Creates a {@link HookList} instance without hooks: the list of a point that has none.
+     * Creates a {@link HookList} instance without hooks.
      *
      * @param <H>   the hook interface
      * @param point the point

@@ -9,7 +9,7 @@ import java.util.Locale;
 import java.util.MissingResourceException;
 
 /**
- * Holds why a {@link LobbyGuest} ended for a joiner before the start, as values the client formats or describes in a language
+ * Holds why a {@link LobbyGuest} ended before the start, as values the client formats or describes in a language
  * ({@link #describe}): the kind, the host's refusal with the identity the host runs, or the name of a member that could not be reached.
  */
 public final class LobbyFailure {

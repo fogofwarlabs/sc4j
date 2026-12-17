@@ -3,7 +3,7 @@ package org.fogofwarlabs.sc4j.net.reliable;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 
 /**
- * Estimates the round trip time to one peer and the retransmission timeout from it: the smoothed round trip and its variation take every
+ * Estimates the round trip time to one remote end and the retransmission timeout from it: the smoothed round trip and its variation take every
  * sample with the weights {@value #ROUND_TRIP_GAIN} and {@value #VARIATION_GAIN}, the timeout is the smoothed round trip plus
  * {@value #VARIATION_FACTOR} times the variation within the estimator's bounds, and a timeout that expires without progress grows by
  * {@value #BACK_OFF_FACTOR} up to the upper bound until the next sample or progress ({@link #resetBackOff()}). Before the first sample the
@@ -102,8 +102,8 @@ public final class RoundTripEstimator {
 
 
     /**
-     * Takes a round trip sample into the smoothed round trip, its variation and the timeout; the timeout no longer backs off. A negative
-     * sample is ignored.
+     * Takes a round trip sample into the smoothed round trip, its variation and the timeout, and resets the back-off. A negative sample is
+     * ignored.
      *
      * @param sampleMillis the time from a send to its answer, in milliseconds
      */

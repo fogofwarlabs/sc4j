@@ -13,14 +13,12 @@ import org.lwjgl.glfw.GLFW;
 import java.util.function.LongSupplier;
 
 /**
- * Feeds the GLFW input callbacks of a {@link HostWindow} to an {@link InputListener} as engine {@link InputEvent}s: the engine default
- * {@link WindowInput}. It reports keys, typed characters, pointer movements, button presses and releases, and wheel movements, in the order
- * GLFW reports them while the host polls events. A key event carries the character its key types on the keyboard layout, as GLFW names the key
- * ({@link InputEvent#getKeyCharacter}).
+ * Feeds the GLFW input callbacks of a {@link HostWindow} to an {@link InputListener} as engine {@link InputEvent}s, in the order GLFW reports
+ * them while the host polls events. A key event carries the character its key types on the keyboard layout ({@link InputEvent#getKeyCharacter}).
  * <p>
- * Pointer positions are converted from window coordinates to framebuffer pixels with the surface size last set ({@link #setSurfaceSize} or
- * {@link #refreshSurfaceSize}). A press of the left, right or middle button runs the {@link DoublePressDetector} at the floored window
- * coordinates of the cursor with the clock's time. The callbacks stay installed until the window closes, which frees them.
+ * Pointer positions are converted from window coordinates to framebuffer pixels with the surface size last set. A press of the left, right
+ * or middle button runs the {@link DoublePressDetector} at the floored window coordinates of the cursor with the clock's time. The callbacks
+ * stay installed until the window closes.
  */
 @ApiStatus.Internal
 public final class GlfwInput implements WindowInput {
@@ -119,7 +117,7 @@ public final class GlfwInput implements WindowInput {
 
 
     /**
-     * Reads the window's current window and framebuffer sizes as the surface size; a client calls it once per frame.
+     * Reads the window's current window and framebuffer sizes as the surface size.
      */
     @Override
     public void refreshSurfaceSize() {
@@ -162,7 +160,7 @@ public final class GlfwInput implements WindowInput {
         });
         GLFW.glfwSetCharCallback(handle, (targetWindow, codePoint) -> this.listener.onInput(InputEvent.createCharacterTyped(codePoint)));
         GLFW.glfwSetCursorPosCallback(handle, (targetWindow, horizontal, vertical) -> {
-            // A pointer outside the window's clip is moved inside; the window reports the new position.
+            // A pointer outside the window's clip is moved inside and reported again.
             if (this.window.confinePointer(horizontal, vertical)) {
                 return;
             }

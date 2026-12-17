@@ -17,9 +17,8 @@ import org.jetbrains.annotations.NotNull;
 import java.util.List;
 
 /**
- * Draws the selection in the world view: the engine default selection {@link WorldLayer}. Each selected unit that is placed gets an outline of
- * its bounds and its hit point (coloured by their share, {@link StatusBar#findHitPointColor}) and damage layer bars below them; the box of a
- * running {@link SelectionDrag} is drawn as an outline, both in the theme's {@link WorldStyles#SELECTION_COLOR} ({@link #setTheme}).
+ * Engine default selection {@link WorldLayer}: outlines the bounds of each placed selected unit with its hit point and damage layer bars below,
+ * and the box of a running {@link SelectionDrag}, in the theme's {@link WorldStyles#SELECTION_COLOR}.
  */
 public final class SelectionLayer implements WorldLayer {
     private static final float OUTLINE_THICKNESS = 1;

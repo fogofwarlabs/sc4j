@@ -7,17 +7,14 @@ import org.jetbrains.annotations.Nullable;
 import java.util.List;
 
 /**
- * Fills the command card role of a HUD: shows the command buttons of the selection in a grid of cells and runs the enabled ones. A button that
- * names its cell ({@link CommandButton#hasCell}) shows there, the others take the free cells row by row, and the cells left stay empty, so a
- * game keeps its buttons in fixed places with gaps between them; {@link #findCells} places buttons by this rule. The game screen sets the
- * buttons (its own or those its {@link CommandCardSource} creates for the cell count) and the layout sets the grid. The engine default is the
- * {@link CommandCard}.
+ * Fills the command card role of a HUD: shows command buttons in a grid of cells, placed by {@link #findCells}, and runs the enabled ones. The
+ * engine default is the {@link CommandCard}.
  */
 public interface CommandDisplay extends HudPart {
     /**
-     * Finds the cell of each button in a grid of columns and rows: a button that names its cell takes it, the others take the free cells row by
-     * row in their order, and the cells left stay empty. The buttons do not fit if there are more buttons than cells, a named cell lies outside
-     * the grid or two buttons name one cell.
+     * Finds the cell of each button in a grid: a button that names its cell ({@link CommandButton#hasCell}) takes it, the others take the free
+     * cells row by row in their order. The buttons do not fit if there are more buttons than cells, a named cell lies outside the grid or two
+     * buttons name one cell.
      *
      * @param buttons the buttons; the ones without a cell in the order they take the free cells
      * @param columns the number of button columns

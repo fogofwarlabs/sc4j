@@ -22,8 +22,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
- * Tests the projectiles that do not home of the engine default projectile system: such a projectile lands where its target stood at the launch,
- * hits a target still standing there, misses a target that moved away and splashes the units around the landing point.
+ * Tests that a projectile that does not home lands where its target stood at the launch and hits or splashes the units at the landing point.
  */
 final class ProjectileLandingTest {
     private static final int SPLASH_RADIUS = 20;
@@ -128,9 +127,10 @@ final class ProjectileLandingTest {
                                                                                               .set(UnitProperties.COLLISION, CollisionShape.box(4))
                                                                                               .build());
 
-        GameSetup setup = new GameSetup.Builder(new MapReference("empty", new byte[0])).addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
-                                                                                       .addPlayer(new PlayerSlot(1, ControllerKind.HUMAN, 1, 1, null))
-                                                                                       .build();
+        GameSetup setup = new GameSetup.Builder(new MapReference("empty", 0L, new byte[0]))
+                .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
+                .addPlayer(new PlayerSlot(1, ControllerKind.HUMAN, 1, 1, null))
+                .build();
 
         return Game.create(builder.build(), setup);
     }

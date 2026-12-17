@@ -23,15 +23,14 @@ import java.nio.file.Path;
 import java.util.List;
 
 /**
- * Tests the About dialog: SC4J's own notice and the Beacon.Link privacy statement, then the notices of the installed mods under their names in
- * the display language (Korean, and English when a notice has no text in it, as in Chinese), a mod without notices left out and a mod id
- * shown once; Close closes it.
+ * Tests the About dialog: the SC4J notice and privacy statement, then the notices of the installed mods under their names, and Close.
  */
 final class AboutDialogTest {
-    private static final @NotNull String VERSION = "1.0.0";
     private static final double SCENE_WIDTH = 1280;
     private static final double SCENE_HEIGHT = 800;
     private static final @NotNull String DIALOG_SELECTOR = ".modal-scrim";
+
+    private static final @NotNull String VERSION = "1.0.0";
     private static final @NotNull String NOTICE_MOD = """
                                                       {"format": 1, "id": "example-game", "name": {"en": "Example Game", "ko": "예제 게임"}, "version": "1.0.0", "engine": "%s",
                                                        "entry": "org.example.ExampleMod",
@@ -101,6 +100,7 @@ final class AboutDialogTest {
             Assertions.assertEquals(modTexts, shown.subList(sc4jTexts.size(), shown.size()));
 
             LauncherFxScenario.findButton(shell.getRoot(), texts.get("about.close")).fire();
+
             Assertions.assertNull(shell.getRoot().lookup(DIALOG_SELECTOR), "Close closes the dialog");
 
             return null;

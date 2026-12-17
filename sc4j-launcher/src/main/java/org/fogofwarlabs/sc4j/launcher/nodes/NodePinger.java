@@ -14,15 +14,13 @@ import java.security.SecureRandom;
 import java.util.*;
 
 /**
- * Pings Beacon.Link nodes with the protocol's {@code PING} request, without the engine and without a key file: every round uses a new key pair
- * and opens one UDP socket for the round only, closed before {@link #ping(List)} returns. The socket is bound to the loopback address when
- * every node is on it, so that pinging a node of this computer opens nothing on the network.
+ * Pings Beacon.Link nodes with the protocol's {@code PING} request, without the engine and without a key file. Every round uses a new key
+ * pair and one UDP socket, closed before {@link #ping(List)} returns. The socket is bound to the loopback address if every node is on it.
  * <p>
- * Every node is pinged at once; a node without an answer gets the ping again after each attempt time, with a new request number, until the
+ * Every node is pinged at once. A node without an answer gets the ping again after each attempt time, with a new request number, until the
  * attempts are used up. An answer counts only if it is a {@code PONG} reply to a ping of this round from the node's address, inside the
  * protocol's replay window, with a valid signature and an unseen nonce; anything else is dropped. A key pinned by a hand-written entry of the
- * node list file is ignored. {@link #ping(List)} blocks until every node answered or the last attempt timed out, so a user interface
- * calls it on its own thread.
+ * node list file is ignored. {@link #ping(List)} blocks until every node answered or the last attempt timed out.
  */
 public final class NodePinger {
     /**
@@ -96,9 +94,9 @@ public final class NodePinger {
     }
 
     /**
-     * Pings nodes and waits for their answers. Never throws for a node problem: every node gets a result.
+     * Pings nodes and waits for their answers. Every node gets a result; a node problem never throws.
      *
-     * @param nodes the nodes; host names are resolved first
+     * @param nodes the nodes, whose host names are resolved first
      * @return one result per node, in the order of the nodes
      */
     public @NotNull List<@NotNull NodePingResult> ping(@NotNull List<@NotNull ConfiguredNode> nodes) {
@@ -175,7 +173,7 @@ public final class NodePinger {
                     socket.receive(packet);
                     this.accept(packet, nodes, addresses, results, sentPings, replayGuard);
                 } catch (SocketTimeoutException | PortUnreachableException exception) {
-                    // No answer in time, or a node's port reported closed; the attempt goes on until its deadline.
+                    // No answer in time or a closed port: the attempt continues until its deadline.
                 }
 
                 remainingNanos = deadlineNanos - System.nanoTime();

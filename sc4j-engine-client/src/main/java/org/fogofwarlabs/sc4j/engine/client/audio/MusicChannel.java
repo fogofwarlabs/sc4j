@@ -4,8 +4,8 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Plays one track at a time on a bus, once or repeating; the channel owns the track's buffer and releases it when the track is replaced or
- * stopped. The voice is created by the first {@link #play}.
+ * Plays one track at a time on a bus, once or repeating. The channel owns the track's buffer and releases it when the track is replaced or
+ * stopped. The first {@link #play} creates the voice.
  * <p>
  * Created by {@link AudioMixer#createMusicChannel}.
  */
@@ -70,8 +70,7 @@ public final class MusicChannel implements AudioBus.Member {
 
 
     /**
-     * Replaces the current track: the channel stops and releases the previous buffer, then plays the new one at the bus-mixed gain. The channel
-     * takes the buffer; it is released if it cannot play.
+     * Replaces the current track and releases the previous buffer. The channel takes ownership of the buffer and releases it if it cannot play.
      *
      * @param track the track's samples
      * @param loop  whether the track repeats
@@ -157,7 +156,7 @@ public final class MusicChannel implements AudioBus.Member {
                 current.stop();
                 current.setBuffer(null);
             } catch (RuntimeException exception) {
-                // The voice is released below; a failing device frees it when it closes.
+                // Release the voice anyway; the device frees it when it closes.
             }
 
             current.release();

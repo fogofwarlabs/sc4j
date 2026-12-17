@@ -35,7 +35,7 @@ final class ModReleaseTest {
             server.addRelease(REPOSITORY.toString(), "v1.1.0", Map.of(JAR, JAR_CONTENTS));
             server.addCheckedRelease(REPOSITORY.toString(), "v1.2.0", Map.of(JAR, JAR_CONTENTS));
 
-            ReleaseClient client = new ReleaseClient(server.getApi());
+            ReleaseClient client = server.createClient();
             List<ModRelease> releases = ModRelease.findAll(client, REPOSITORY, JAR);
 
             Assertions.assertEquals(List.of("v1.2.0", "v1.0.0"), releases.stream().map(ModRelease::getTag).toList());
@@ -50,7 +50,7 @@ final class ModReleaseTest {
         try (ReleaseServerScenario server = ReleaseServerScenario.start()) {
             server.addRelease(REPOSITORY.toString(), "v1.0.0", Map.of(JAR, JAR_CONTENTS));
 
-            ReleaseClient client = new ReleaseClient(server.getApi());
+            ReleaseClient client = server.createClient();
             ReleaseException exception = Assertions.assertThrows(ReleaseException.class, () -> ModRelease.findAll(client, REPOSITORY, null));
 
             Assertions.assertEquals(ReleaseProblem.ASSET_MISSING, exception.getProblem());

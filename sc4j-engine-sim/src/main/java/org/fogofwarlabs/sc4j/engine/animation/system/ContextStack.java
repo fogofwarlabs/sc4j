@@ -9,13 +9,12 @@ import java.util.List;
 import java.util.function.Supplier;
 
 /**
- * Reuses the contexts of the nested updates of an interpreter ({@link AnimationInterpreter}): one context per nesting level, created the first
- * time the level is entered and entered again by every later update at that level, so updating allocates nothing once each level was reached.
+ * Reuses the contexts of the nested updates of an {@link AnimationInterpreter}: one context per nesting level, created the first time the
+ * level is entered. Once each level was reached, entering allocates nothing.
  * <p>
- * An update enters the next level when it starts to run instructions ({@link #enter()}) and leaves it when it returns, also when it fails
- * ({@link #exit()}, in a {@code finally} block). An update that an instruction starts while another one runs, of another entity or of the same
- * one, is the next level; the update that started it holds the current context until then ({@link #findCurrent()}), for example to share its
- * instruction budget. The engine {@link AnimationRunner} keeps its contexts in one; a game's own interpreter keeps its contexts in another.
+ * An update enters the next level before it runs instructions ({@link #enter()}) and leaves it when it returns or fails ({@link #exit()}). An
+ * update started by an instruction of another update runs one level deeper; {@link #findCurrent()} returns the context of the starting
+ * update.
  *
  * @param <C> the context type
  */
@@ -33,7 +32,7 @@ public final class ContextStack<C> {
     /**
      * Creates a {@link ContextStack} instance without entered levels.
      *
-     * @param factory creates the context of a level the first time the level is entered
+     * @param factory the factory of the context of a level, called the first time the level is entered
      */
     public ContextStack(@NotNull Supplier<? extends @NotNull C> factory) {
         this.factory = factory;
@@ -50,7 +49,7 @@ public final class ContextStack<C> {
     }
 
     /**
-     * Returns the context of the innermost entered level: the update that runs now, which starts a nested one.
+     * Returns the context of the innermost entered level.
      *
      * @return the context, or {@code null} if no level is entered
      */
@@ -60,7 +59,7 @@ public final class ContextStack<C> {
 
 
     /**
-     * Enters the next level: takes its context, creating it the first time the level is entered.
+     * Enters the next level, creating its context the first time.
      *
      * @return the context of the level, as the previous update at the level left it
      */
@@ -77,7 +76,7 @@ public final class ContextStack<C> {
     }
 
     /**
-     * Leaves the innermost entered level; its context stays for the next update at the level.
+     * Leaves the innermost entered level; its context is kept for reuse.
      *
      * @throws IllegalStateException if no level is entered
      */

@@ -3,9 +3,7 @@ package org.fogofwarlabs.sc4j.engine.content.type;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Identifies one visual type: what an entity shows, a sprite sheet with the animation set that plays its frames. A unit type and the motion
- * profile of a projectile name their visual type; the animation system gives every entity of an animated kind the visual of its type. Its
- * values are in the per-game visual type table.
+ * Identifies one visual type: a sprite sheet with the animation set that plays its frames. Its values are in the per-game visual type table.
  */
 public final class VisualType extends ContentType {
     /**

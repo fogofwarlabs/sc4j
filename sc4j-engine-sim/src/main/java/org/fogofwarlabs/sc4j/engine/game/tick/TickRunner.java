@@ -8,23 +8,20 @@ import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Runs the ticks of one game inside the engine tick skeleton (see the package description): random range, command application point, game
- * time, phases and tick number. The game creates its runner; the game's {@link org.fogofwarlabs.sc4j.engine.simulation.Simulation}, the one
- * driver of its ticks, runs them and fills the command point. Its construction and its tick runs are engine internals: no other caller runs a
- * game's ticks.
+ * Runs the ticks of one game in the engine tick order (see the package description): random range, command point, game time, phases and tick
+ * number. The game's {@link org.fogofwarlabs.sc4j.engine.simulation.Simulation} is the only driver of its ticks.
  * <p>
  * A tick whose command point or phase throws fails the game: the random generator becomes inactive, the exception propagates and every later
- * tick is refused, because the game state is then only partly updated. A restore of the game's state from a snapshot of the failed tick or of
- * an earlier one ends the failure ({@link #onRestore}): the restored game runs its ticks again from there, and the same commands fail the same
- * tick again. A restore to a later tick keeps the failure, and a failed setup tick stays failed, since no restore runs the setup ticks again.
+ * tick is refused. A restore to the failed tick or an earlier one clears the failure ({@link #onRestore}); a restore to a later tick keeps it,
+ * and a failed setup tick stays failed.
  */
 public final class TickRunner {
     /**
-     * The failed tick of a runner whose ticks did not fail: above every tick, so that a restore leaves it as it is.
+     * The failed tick of a runner whose ticks did not fail: above every tick.
      */
     private static final int NO_FAILED_TICK = Integer.MAX_VALUE;
     /**
-     * The failed tick of a runner whose setup tick failed: below every tick, so that no restore ends the failure.
+     * The failed tick of a runner whose setup tick failed: below every tick, so no restore clears it.
      */
     private static final int FAILED_SETUP_TICK = Integer.MIN_VALUE;
 
@@ -34,7 +31,7 @@ public final class TickRunner {
     private int failedTick;
 
     /**
-     * Creates a {@link TickRunner} instance. Only the game creates its runner.
+     * Creates a {@link TickRunner} instance.
      *
      * @param game   the game
      * @param phases the phases of the game's ticks
@@ -132,8 +129,8 @@ public final class TickRunner {
     }
 
     /**
-     * Called when a restore read the game's state from a snapshot ({@link Game#rebuildLocalState}): a failure of the restored tick or of a later
-     * one ends, so that the game runs its ticks again from there; a failure of an earlier tick or of a setup tick stays.
+     * Called when a restore read the game's state from a snapshot ({@link Game#rebuildLocalState}): clears a failure of the restored tick or of a
+     * later one; a failure of an earlier tick or of a setup tick stays.
      *
      * @param tick the tick of the restored state, the tick that runs next
      */

@@ -14,13 +14,13 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Builds nothing: the {@link ConstructionSystem} of a game without construction, which the game definition registers when the mod registers none.
- * No worker constructs, every construction is {@link ActionVerdict#UNSUPPORTED}, and its placement rules take no site. It keeps no state, carries
- * out no build-order steps, and its phase does nothing.
+ * Implements {@link ConstructionSystem} for a game without construction: no worker constructs, every construction is
+ * {@link ActionVerdict#UNSUPPORTED} and the placement rules take no site. Keeps no state, carries out no build-order steps; its phase does
+ * nothing.
  */
 public final class NoConstruction implements ConstructionSystem, TickPhase {
     /**
-     * Takes no building anywhere: the placement rules of a game without construction. A footprint is one world unit, and no unit blocks.
+     * Implements {@link PlacementRules} that take no building: a footprint is one world unit and no unit blocks.
      */
     private static final class NoSites implements PlacementRules {
         /**
@@ -46,8 +46,7 @@ public final class NoConstruction implements ConstructionSystem, TickPhase {
         }
 
         /**
-         * Returns the distance between two neighbouring sites of a building type that a search for a site tries, for example the computer
-         * players' search around their base.
+         * Returns the distance between two neighbouring sites of a building type that a site search tries.
          *
          * @param type the building type
          * @return {@code 1}: no building is placed
@@ -167,7 +166,7 @@ public final class NoConstruction implements ConstructionSystem, TickPhase {
     }
 
     /**
-     * Returns the ticks the construction of a building takes in all, so that its progress is the share of this time that has passed.
+     * Returns the total ticks of the construction of a building.
      *
      * @param building the building
      * @return {@code 0}: no building is under construction here
@@ -192,7 +191,7 @@ public final class NoConstruction implements ConstructionSystem, TickPhase {
     /**
      * Resolves what this system uses from the game. Called once, after every system exists.
      * <p>
-     * The system without construction uses nothing.
+     * Uses nothing.
      *
      * @param game the game
      */
@@ -201,8 +200,7 @@ public final class NoConstruction implements ConstructionSystem, TickPhase {
     }
 
     /**
-     * Checks whether a worker may construct a building type now, wherever its site will be, by the rules {@link #orderConstruction} applies. The
-     * owner of the worker is the player the check is for.
+     * Checks whether a worker may construct a building type for its owner, wherever its site is, by the rules {@link #orderConstruction} applies.
      *
      * @param worker the worker
      * @param type   the building type
@@ -214,8 +212,8 @@ public final class NoConstruction implements ConstructionSystem, TickPhase {
     }
 
     /**
-     * Checks whether a worker may construct a building type at a site now: {@link #checkConstruction(Unit, UnitType)}, then the site by the
-     * placement rules with the worker as the builder of the site, as the placement of the building checks it ({@link ConstructionSteps}).
+     * Checks whether a worker may construct a building type at a site: {@link #checkConstruction(Unit, UnitType)}, then the site by the placement
+     * rules with the worker as builder, as the placement of the building checks it ({@link ConstructionSteps}).
      *
      * @param worker the worker
      * @param type   the building type
@@ -244,13 +242,13 @@ public final class NoConstruction implements ConstructionSystem, TickPhase {
     }
 
     /**
-     * Orders a worker to construct a building at a site after checking it ({@link #checkConstruction(Unit, UnitType)}, with the site when the
-     * system checks it on order, {@link #isSiteCheckedOnOrder()}): the worker goes there and places the building; the cost is spent when the
-     * building is placed. The build order is issued with the request, its target carrying the building type as operand. A preview request
-     * ({@link ActionRequest#isPreview()}) is only checked and changes nothing.
+     * Orders a worker to construct a building at a site after checking it ({@link #checkConstruction(Unit, UnitType)}, with the site if
+     * {@link #isSiteCheckedOnOrder()}). The worker goes there and places the building; the cost is spent at the placement. The build order is
+     * issued with the request and the building type as target operand. A preview request ({@link ActionRequest#isPreview()}) is only checked and
+     * changes nothing.
      * <p>
-     * The build order is the order the request asks for, or without one the order the system chooses: a game whose commands build by different
-     * orders passes each command's order with its request, and the system gives the worker that order or refuses it.
+     * The build order is the order the request asks for or, without one, the order the system chooses. The system gives the worker that order
+     * or refuses it.
      *
      * @param request   the request of the order: the issuing player, the command that carries it and whether it is a preview
      * @param worker    the worker
@@ -279,10 +277,10 @@ public final class NoConstruction implements ConstructionSystem, TickPhase {
     }
 
     /**
-     * Cancels the construction of a building under construction for the request of an action: the cancel of the player actions
-     * ({@link org.fogofwarlabs.sc4j.engine.action.PlayerActions#cancel}) for a building under construction, which checked before that the
-     * request's player owns the building. A preview request ({@link ActionRequest#isPreview()}) is only checked and changes nothing. A game whose
-     * construction rules depend on the command that carries the request overrides this form.
+     * Cancels the construction of a building for the request of an action ({@link org.fogofwarlabs.sc4j.engine.action.PlayerActions#cancel} for
+     * a building under construction), which has checked that the request's player owns the building. A preview request
+     * ({@link ActionRequest#isPreview()}) is only checked and changes nothing. A game whose construction rules depend on the command that carries
+     * the request overrides this method.
      *
      * @param request  the request of the action: the issuing player, the command that carries it and whether it is a preview
      * @param building the building
@@ -296,7 +294,7 @@ public final class NoConstruction implements ConstructionSystem, TickPhase {
     /**
      * Runs this phase of the current tick.
      * <p>
-     * No construction advances.
+     * Does nothing.
      *
      * @param game the game
      */

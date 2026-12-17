@@ -1,13 +1,13 @@
 package org.fogofwarlabs.sc4j.engine.entity;
 
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * The entity of a test entity kind whose state is its columns: it has no fields of its own, so it adds nothing to the state hash and the state
- * snapshot.
+ * The entity of a test kind whose state is its columns; it adds nothing to the state hash and the snapshot.
  */
 public final class ColumnMarker extends Entity {
     /**
@@ -20,7 +20,7 @@ public final class ColumnMarker extends Entity {
     }
 
     @Override
-    public void contributeStateHash(@NotNull StateHash hash) {
+    public void contributeStateHash(@NotNull StateHash hash, @NotNull StateScope scope) {
     }
 
     @Override

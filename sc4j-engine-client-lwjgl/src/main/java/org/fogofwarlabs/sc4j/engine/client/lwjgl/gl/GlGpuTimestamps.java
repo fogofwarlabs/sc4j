@@ -7,7 +7,7 @@ import org.jetbrains.annotations.NotNull;
 import static org.lwjgl.opengl.GL33C.*;
 
 /**
- * Holds OpenGL timestamp queries ({@code glQueryCounter} with {@code GL_TIMESTAMP}): the {@link GpuTimestamps} of the OpenGL default device.
+ * Holds OpenGL timestamp queries ({@code glQueryCounter} with {@code GL_TIMESTAMP}): the {@link GpuTimestamps} of the OpenGL device.
  */
 final class GlGpuTimestamps implements GpuTimestamps {
     private final int @NotNull [] queries;

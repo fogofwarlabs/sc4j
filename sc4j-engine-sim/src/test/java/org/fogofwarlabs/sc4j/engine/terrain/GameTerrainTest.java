@@ -18,11 +18,7 @@ import java.util.List;
 import java.util.function.UnaryOperator;
 
 /**
- * Tests the terrain of a running game: the map's terrain is sealed, a game changes its own copy (engine and game layers, single cells and bulk),
- * which the state hash covers, a state snapshot restores and the listeners hear, another game of the same map keeps the map's terrain, and heavy
- * changes under rollback give the hashes of a straight run; a layer in the game's storage follows the game's own writes, which the game reports,
- * and keeps the hash, snapshot and listener contracts, or leaves its hash and snapshot to the game's own state; the passability keys are the
- * same on every map, and the passability and the elevations read through the game's storage.
+ * Tests the changes, state hash, snapshot, listeners and game storage of {@link GameTerrain}.
  */
 final class GameTerrainTest {
     private static final @NotNull MovementLayer NAVAL = new MovementLayer(ContentId.of("test", "naval"));
@@ -68,7 +64,7 @@ final class GameTerrainTest {
         }
 
         /**
-         * Writes a cell as the game's own code does, past the terrain.
+         * Writes a cell without the terrain, as the game's own code does.
          */
         private void writeDirectly(int column, int row, int value) {
             this.cells[row * this.grid.getColumnCount() + column] = value;
@@ -91,8 +87,8 @@ final class GameTerrainTest {
     }
 
     /**
-     * Changes much of the terrain in one step: a band of the tiles, a creep rectangle, single elevations and every buildable tile of a column,
-     * shifted by the step and the variant.
+     * Changes much of the terrain in one step: a row of the tile layer, a column of a test layer, one elevation and, every fifth step, the whole
+     * tile layer; the values shift with the step and the variant.
      */
     private static void changeTerrain(@NotNull GameTerrain terrain, int step, int variant) {
         int columnCount = terrain.getTileGrid().getColumnCount();
@@ -387,7 +383,7 @@ final class GameTerrainTest {
         byte[] contents = MapTestResources.read(MapTestResources.TWIN_ROCKS);
         MapModel map = new JsonMapLoader(this.scenario.createSchema()).read(contents, MapTestResources.TWIN_ROCKS);
         GameDefinition definition = layers.apply(this.scenario.createDefinition(map).addTerrainLayer(CREEP)).build();
-        GameSetup setup = new GameSetup.Builder(new MapReference(map.getName(), contents))
+        GameSetup setup = new GameSetup.Builder(new MapReference(map.getName(), contents.length, contents))
                 .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, this.scenario.getWardens()))
                 .addPlayer(new PlayerSlot(1, ControllerKind.HUMAN, 1, 1, this.scenario.getRaiders()))
                 .addPlayer(new PlayerSlot(2, ControllerKind.NEUTRAL, 2, 2, null))

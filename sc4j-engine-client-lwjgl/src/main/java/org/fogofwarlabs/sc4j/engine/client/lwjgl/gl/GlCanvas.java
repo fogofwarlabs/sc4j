@@ -14,9 +14,8 @@ import static org.lwjgl.opengl.GL33C.*;
 
 /**
  * Draws RGBA images, images with a team colour mask, solid rectangles, lines and signed distance field glyphs on an OpenGL 3.3 context: the
- * {@link DeviceCanvas} of the OpenGL device ({@link GraphicsDevice#createCanvas}). Coordinates use a top-left framebuffer origin and colors use
- * packed {@code 0xRRGGBBAA}. The quads are batched per texture (and mask and team colour) and submitted when the texture, the shader or the blend
- * mode changes, at a clip change, before a texture of the device changes, and at {@link #end}.
+ * {@link DeviceCanvas} of the OpenGL device ({@link GraphicsDevice#createCanvas}). Quads are batched per texture, mask and team colour and
+ * submitted when the texture, the shader, the blend mode or the clip changes, before a texture of the device changes, and at {@link #end}.
  */
 final class GlCanvas implements DeviceCanvas {
     /**
@@ -33,25 +32,25 @@ final class GlCanvas implements DeviceCanvas {
     private static final int RGBA_ALPHA = 3;
 
     /**
-     * The value of a full color channel, as a byte and as the float a channel is divided by.
+     * The value of a full colour channel, as a byte and as the float a channel is divided by.
      */
     private static final byte FULL_CHANNEL = (byte) 0xFF;
     private static final float CHANNEL_MAXIMUM = 255.0f;
 
     /**
-     * The bit shifts of the channels of a packed {@code 0xRRGGBBAA} color.
+     * The bit shifts of the channels of a packed {@code 0xRRGGBBAA} colour.
      */
     private static final int RGBA_RED_SHIFT = 24;
     private static final int RGBA_GREEN_SHIFT = 16;
     private static final int RGBA_BLUE_SHIFT = 8;
 
     /**
-     * The mask of one channel of a packed {@code 0xRRGGBBAA} color.
+     * The mask of one channel of a packed {@code 0xRRGGBBAA} colour.
      */
     private static final int CHANNEL_MASK = 0xFF;
 
     /**
-     * The bit shifts of the channels of a packed {@code 0xAARRGGBB} color.
+     * The bit shifts of the channels of a packed {@code 0xAARRGGBB} colour.
      */
     private static final int ARGB_ALPHA_SHIFT = 24;
     private static final int ARGB_RED_SHIFT = 16;
@@ -63,7 +62,7 @@ final class GlCanvas implements DeviceCanvas {
     private static final int HALF_DIVISOR = 2;
 
     /**
-     * The vertex layout: position, texture coordinates and color.
+     * The vertex layout: position, texture coordinates and colour.
      */
     private static final int POSITION_ATTRIBUTE = 0;
     private static final int COORDINATES_ATTRIBUTE = 1;
@@ -225,7 +224,7 @@ final class GlCanvas implements DeviceCanvas {
     GlCanvas(@NotNull GlGraphicsDevice device) {
         this.device = device;
 
-        // The vertex memory comes first: a failing step releases the canvas, which frees what the steps before it created and the memory.
+        // Allocated first; a failing later step releases the canvas, which frees it.
         this.vertices = MemoryUtil.memAllocFloat(MAXIMUM_QUADS * QUAD_FLOATS);
 
         try {
@@ -314,8 +313,7 @@ final class GlCanvas implements DeviceCanvas {
     }
 
     /**
-     * Returns the framebuffer pixels one drawing unit covers in the current drawing, so that a drawer can pick pictures of a matching
-     * resolution.
+     * Returns the framebuffer pixels one drawing unit covers in the current drawing.
      *
      * @return the pixels per drawing unit across
      */
@@ -328,7 +326,7 @@ final class GlCanvas implements DeviceCanvas {
      * Returns whether the canvas draws a texture with a team colour mask
      * ({@link #drawTexture(Texture, Texture, int, float, float, float, float, float, float, float, float, int)}).
      *
-     * @return {@code true}: the canvas draws masks with a shader
+     * @return {@code true}; the canvas draws masks with a shader
      */
     @Override
     public boolean supportsTeamColorMask() {
@@ -348,7 +346,7 @@ final class GlCanvas implements DeviceCanvas {
      *
      * @param width  the image width in pixels
      * @param height the image height in pixels
-     * @param colors the row-major pixels, top row first, packed {@code 0xAARRGGBB} with straight alpha as the resource model stores them
+     * @param colors the row-major pixels, top row first, packed {@code 0xAARRGGBB} with straight alpha
      * @return the created {@link Texture} instance, closed by the caller
      * @throws IllegalArgumentException if a dimension is not positive or the pixels do not match the dimensions
      */
@@ -390,8 +388,29 @@ final class GlCanvas implements DeviceCanvas {
     }
 
     /**
-     * Begins drawing over the whole window in the logical units of an interface surface: the surface's logical area maps onto the whole
-     * framebuffer, and {@link #getWidth} and {@link #getHeight} are its logical size.
+     * Begins drawing over the whole window as {@link #begin(int, int)} does, limited to a clip rectangle for the whole drawing.
+     * {@link #setClip} limits the drawing within that rectangle, and a lifted clip returns to it. No clip set before the drawing applies.
+     * <p>
+     * The clip is the scissor of the drawing, set when it begins.
+     *
+     * @param framebufferWidth  the window framebuffer width in pixels
+     * @param framebufferHeight the window framebuffer height in pixels
+     * @param clipX             the left coordinate of the drawing's clip
+     * @param clipY             the top coordinate of the drawing's clip
+     * @param clipWidth         the width of the drawing's clip, a negative width counting as none
+     * @param clipHeight        the height of the drawing's clip, a negative height counting as none
+     */
+    @Override
+    public void begin(int framebufferWidth, int framebufferHeight, int clipX, int clipY, int clipWidth, int clipHeight) {
+        this.begin(framebufferWidth, framebufferHeight);
+        this.setDrawingClip(clipX, clipY, clipWidth, clipHeight);
+    }
+
+    /**
+     * Begins drawing over the whole window in the logical units of an interface surface; {@link #getWidth} and {@link #getHeight} return its
+     * logical size.
+     * <p>
+     * The surface's logical area maps onto the whole framebuffer.
      *
      * @param surface the interface surface of the frame
      */
@@ -402,14 +421,13 @@ final class GlCanvas implements DeviceCanvas {
     }
 
     /**
-     * Begins drawing into a render target whose pixel grid may differ from the drawing coordinates: the coordinates of
-     * {@code coordinateWidth} by {@code coordinateHeight} map onto the whole target (for example a low resolution target that is scaled up to
-     * the window afterwards). Only color target {@code 0} is drawn.
+     * Begins drawing into colour target {@code 0} of a render target; drawing coordinates of {@code coordinateWidth} by
+     * {@code coordinateHeight} map onto the whole target.
      *
      * @param target           the target, of the canvas's device
      * @param coordinateWidth  the drawing coordinates' width
      * @param coordinateHeight the drawing coordinates' height
-     * @throws IllegalArgumentException if the target is not an OpenGL target or has no color target {@code 0}
+     * @throws IllegalArgumentException if the target is not an OpenGL target or has no colour target {@code 0}
      */
     @Override
     public void begin(@NotNull RenderTarget target, int coordinateWidth, int coordinateHeight) {
@@ -421,14 +439,10 @@ final class GlCanvas implements DeviceCanvas {
     }
 
     /**
-     * Begins drawing into a render target as {@link #begin(RenderTarget, int, int)} does, limited to a clip rectangle for the whole drawing:
-     * nothing is drawn outside it, {@link #setClip} limits the drawing within it, and a lifted clip returns to it. A renderer that lets other
-     * code draw into a part of its target (for example drawing over a world view) keeps that drawing inside the part this way, whatever clips
-     * the other code sets and lifts.
+     * Begins drawing into a render target as {@link #begin(RenderTarget, int, int)} does, limited to a clip rectangle for the whole drawing.
+     * {@link #setClip} limits the drawing within that rectangle, and a lifted clip returns to it. No clip set before the drawing applies.
      * <p>
-     * A canvas owns the clip of its drawing: a pass or another canvas drawing cannot run at the same time on a device, so no clip of a caller
-     * is in effect when the drawing begins; the clip rectangle of this method takes its place. The clip is the scissor of the drawing, set when
-     * it begins.
+     * The clip is the scissor of the drawing, set when it begins.
      *
      * @param target           the target, of the canvas's device
      * @param coordinateWidth  the drawing coordinates' width
@@ -437,19 +451,12 @@ final class GlCanvas implements DeviceCanvas {
      * @param clipY            the top coordinate of the drawing's clip
      * @param clipWidth        the width of the drawing's clip, a negative width counting as none
      * @param clipHeight       the height of the drawing's clip, a negative height counting as none
-     * @throws IllegalArgumentException if the target is not an OpenGL target or has no color target {@code 0}
+     * @throws IllegalArgumentException if the target is not an OpenGL target or has no colour target {@code 0}
      */
     @Override
     public void begin(@NotNull RenderTarget target, int coordinateWidth, int coordinateHeight, int clipX, int clipY, int clipWidth, int clipHeight) {
         this.begin(target, coordinateWidth, coordinateHeight);
-
-        this.drawingClipped    = true;
-        this.drawingClipLeft   = clipX;
-        this.drawingClipTop    = clipY;
-        this.drawingClipRight  = clipX + Math.max(0, clipWidth);
-        this.drawingClipBottom = clipY + Math.max(0, clipHeight);
-
-        this.applyScissor(this.drawingClipLeft, this.drawingClipTop, this.drawingClipRight, this.drawingClipBottom);
+        this.setDrawingClip(clipX, clipY, clipWidth, clipHeight);
     }
 
     private void begin(@NotNull GlRenderTarget target, int viewportWidth, int viewportHeight, int coordinateWidth, int coordinateHeight) {
@@ -490,12 +497,27 @@ final class GlCanvas implements DeviceCanvas {
     }
 
     /**
+     * Sets the clip of the current drawing to a rectangle of drawing coordinates, through the scissor; every clip set in the drawing is limited
+     * to it.
+     */
+    private void setDrawingClip(int clipX, int clipY, int clipWidth, int clipHeight) {
+        this.drawingClipped    = true;
+        this.drawingClipLeft   = clipX;
+        this.drawingClipTop    = clipY;
+        this.drawingClipRight  = clipX + Math.max(0, clipWidth);
+        this.drawingClipBottom = clipY + Math.max(0, clipHeight);
+
+        this.applyScissor(this.drawingClipLeft, this.drawingClipTop, this.drawingClipRight, this.drawingClipBottom);
+    }
+
+    /**
      * Sets the rectangle the following drawing is limited to, or lifts the limit. Within a drawing begun with a clip of its own
-     * ({@link #begin(RenderTarget, int, int, int, int, int, int)}) the rectangle is limited to that clip, and lifting the limit returns to it.
+     * ({@link #begin(int, int, int, int, int, int)}, {@link #begin(RenderTarget, int, int, int, int, int, int)}) the rectangle is limited to that
+     * clip, and lifting the limit returns to it.
      *
      * @param x      the left coordinate
      * @param y      the top coordinate
-     * @param width  the width, or a negative value to draw over the whole target, or the drawing's own clip, again
+     * @param width  the width, or a negative value to lift the limit
      * @param height the height
      */
     @Override
@@ -594,11 +616,9 @@ final class GlCanvas implements DeviceCanvas {
     }
 
     /**
-     * Draws part of a texture with a team colour added through a mask, for example a unit sprite in its player's colour. The mask is
-     * sampled at the texture coordinates of the texture; its red channel ({@code 0} to {@code 1}) weights the team colour. The drawn colour
-     * channels are {@code min(texture.rgb + mask.r * team.rgb, 1)}, the drawn alpha is the texture's, and the result is multiplied with the
-     * colour. The texture holds the picture with its team coloured parts black, so that one texture and one mask draw the picture in every team
-     * colour without a texture per colour.
+     * Draws part of a texture with a team colour added through a mask. The mask is sampled at the texture's coordinates and its red channel,
+     * {@code 0} to {@code 1}, weights the team colour: the drawn colour channels are {@code min(texture.rgb + mask.r * team.rgb, 1)}, the
+     * drawn alpha is the texture's, and the result is multiplied with the colour.
      * <p>
      * The quads of one texture, mask and team colour are batched and drawn by the mask shader ({@link #MASK_FRAGMENT_SHADER}).
      *
@@ -644,9 +664,8 @@ final class GlCanvas implements DeviceCanvas {
     }
 
     /**
-     * Draws part of a one-byte signed distance field page ({@link TextureFormat#R8}, for example of a
-     * {@link org.fogofwarlabs.sc4j.engine.client.text.GlyphAtlas}) as a glyph: the field's edge at {@value Canvas#DISTANCE_FIELD_EDGE} of
-     * {@code 255} is the outline, smoothed over the texels around it, filled with the color, with an optional drop shadow.
+     * Draws part of a one-byte signed distance field page ({@link TextureFormat#R8}) as a glyph filled with the colour, with an optional drop
+     * shadow. The field value {@value Canvas#DISTANCE_FIELD_EDGE} is the outline, smoothed over the texels around it.
      * <p>
      * The quads of one page and drop shadow are batched and drawn by the distance-field shader ({@link #SDF_FRAGMENT_SHADER}).
      *
@@ -758,7 +777,7 @@ final class GlCanvas implements DeviceCanvas {
     }
 
     /**
-     * Fills a convex quadrilateral, for example the screen outline of a diamond cell or of a footprint.
+     * Fills a convex quadrilateral.
      * <p>
      * An axis-aligned rectangle fills as {@link #fillRectangle}; other outlines fill as two triangles.
      *
@@ -860,7 +879,7 @@ final class GlCanvas implements DeviceCanvas {
     }
 
     /**
-     * Submits the pending quads, for example before a texture they draw changes.
+     * Submits the pending quads.
      */
     void flush() {
         GlTexture texture = this.batchTexture;

@@ -15,13 +15,12 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Reads how the units of a type take part in movement, from the content tables of a game: the movement layer of the type, whether its layer has
- * pathing and collision ({@link MovementLayerProperties}), and its tags. The movement, pathfinding, collision and production systems and the group
- * arrival share these rules: a unit on a layer with pathing follows paths; a unit on a layer with collision collides with the units of its own
- * layer; a structure ({@link UnitTag#STRUCTURE}) on a layer with collision is an obstacle that units path around and that no unit pushes.
+ * Reads how the units of a type take part in movement from the content tables of a game: the movement layer of the type, whether the layer has
+ * pathing and collision ({@link MovementLayerProperties}), and the type's tags. A unit on a layer with pathing follows paths; a unit on a layer
+ * with collision collides with the units of its layer; a structure ({@link UnitTag#STRUCTURE}) on a layer with collision is an obstacle.
  * <p>
- * A unit without type is a unit on the ground layer ({@link MovementLayer#GROUND}) without tags. The rules read the tables of the game at every
- * call, so a value a map or a trigger changes counts at once; a call allocates nothing.
+ * A unit without type is on the ground layer ({@link MovementLayer#GROUND}) and has no tags. Every call reads the current table values and
+ * allocates nothing.
  */
 public final class UnitLayerRules {
     private final @NotNull TypeRegistry<UnitType> unitTypes;

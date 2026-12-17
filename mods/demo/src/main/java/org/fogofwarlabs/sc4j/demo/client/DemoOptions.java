@@ -17,8 +17,8 @@ import java.util.Map;
 /**
  * Holds the options the demo's options screen changes: the sound volume, the music volume and the interface size, which are engine settings
  * of the run that the client applies itself ({@link EngineSettings}), and the demo's own in-game options ({@link #SCHEMA}): the game speed a
- * local game starts at and the camera's scroll speed. Every value is typed; {@link #save} keeps them in the demo's own settings and options
- * files, never shared with another mod. The game scenes read the game and scroll speed when a game starts.
+ * local game starts at and the camera's scroll speed. {@link #save} keeps them in the demo's own settings and options files. The game scenes
+ * read the game and scroll speed when a game starts.
  */
 public final class DemoOptions {
     /**
@@ -45,6 +45,7 @@ public final class DemoOptions {
     private static final int DEFAULT_SCROLL_SPEED = 100;
     private static final int SLOWEST_SCROLL_SPEED = 50;
     private static final int FASTEST_SCROLL_SPEED = 200;
+
     private static final float PERCENT = 100;
 
     private static final @NotNull IntegerSetting GAME_SPEED_SETTING = new IntegerSetting("gameSpeed", texts("Game speed", "게임 속도"),

@@ -11,8 +11,8 @@ import java.util.HexFormat;
 
 /**
  * Names a launcher link: the Unix domain socket of the server and the random token a client proves itself with. The launcher passes the socket
- * on the runtime's command line and the token in the environment variable {@value #TOKEN_ENVIRONMENT_VARIABLE}, which other processes cannot
- * read. The token never appears in {@link #toString()}.
+ * on the runtime's command line and the token in the environment variable {@value #TOKEN_ENVIRONMENT_VARIABLE}. {@link #toString()} leaves
+ * the token out.
  */
 public final class LauncherLinkAddress {
     /**
@@ -20,8 +20,8 @@ public final class LauncherLinkAddress {
      */
     public static final @NotNull String TOKEN_ENVIRONMENT_VARIABLE = "SC4J_LAUNCHER_LINK_TOKEN";
     /**
-     * The longest socket path a link uses, in UTF-8 bytes: below the platform limits of Unix domain socket paths (104 bytes on macOS, 108 on
-     * Linux and Windows, the terminating zero included).
+     * The longest socket path a link uses, in UTF-8 bytes. The platform limits of Unix domain socket paths are 104 bytes on macOS and 108 on
+     * Linux and Windows, the terminating zero included.
      */
     public static final int MAXIMUM_SOCKET_PATH_LENGTH = 100;
     /**
@@ -124,7 +124,7 @@ public final class LauncherLinkAddress {
     }
 
     /**
-     * Describes the address by its socket; the token is left out.
+     * Returns a string representation of the address: its socket path, without the token.
      *
      * @return the socket path
      */

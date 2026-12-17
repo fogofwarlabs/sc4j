@@ -14,8 +14,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Tests the tile cache of the terrain layers on the game terrain of a skirmish map and of an isometric map: a tile is computed once until a change
- * of a layer it is computed from marks it, a change of walk cells marks the tiles that hold them, and a closed cache no longer hears the terrain.
+ * Tests that {@link TerrainTileCache} computes a tile once until a change of its layer or walk cells marks it, on square and isometric terrain.
  */
 final class TerrainTileCacheTest {
     private static final int WALK_DIVISIONS = 4;

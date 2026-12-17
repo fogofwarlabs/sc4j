@@ -10,7 +10,7 @@ import org.jetbrains.annotations.NotNull;
  */
 public final class Return extends AnimationInstruction {
     /**
-     * The instruction; it has no operand, so every program shares it.
+     * The shared instance.
      */
     public static final @NotNull Return INSTANCE = new Return();
 
@@ -19,11 +19,11 @@ public final class Return extends AnimationInstruction {
 
 
     /**
-     * Runs this instruction for the animated object of the context.
+     * Runs this instruction for the animated entity of the context.
      * <p>
      * Continues at the popped return position; an empty call stack fails with an {@link IllegalStateException}.
      *
-     * @param context the running animation of one object
+     * @param context the running animation of one entity
      * @return how the program continues
      */
     @Override

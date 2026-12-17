@@ -17,6 +17,7 @@ public final class LogSelectionModel {
      * The line of an end without a selection.
      */
     private static final int NO_LINE = -1;
+
     private static final char LINE_SEPARATOR = '\n';
 
     private int anchorLine;

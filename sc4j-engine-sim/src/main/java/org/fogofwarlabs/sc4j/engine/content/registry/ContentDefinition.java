@@ -16,11 +16,9 @@ import java.util.List;
 
 /**
  * Holds the frozen content of a mod: every kind with its properties and per-player properties, its types in registration order and their
- * definitions, the animation library and the rule set (the modifiers of each stat and the damage layers of each unit type). Every game of a
- * session creates its per-game tables from the same content definition; the definition never changes.
+ * definitions, the animation library and the rule set. Every game creates its per-game tables from it; the definition never changes.
  * <p>
- * The definition owns the indices of its identities: each kind's registry gives an identity the index of its registration position, so the same
- * identity may have other indices in another definition. It resolves the registry of each kind ({@link TypeResolver}), the kinds, programs and
+ * The definition owns the indices of its identities. It resolves the registry of each kind ({@link TypeResolver}), the kinds, programs and
  * sets of the animation library included.
  */
 public final class ContentDefinition implements ContentSchema {

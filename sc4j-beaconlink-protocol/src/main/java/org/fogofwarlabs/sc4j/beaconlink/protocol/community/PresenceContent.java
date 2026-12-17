@@ -3,7 +3,7 @@ package org.fogofwarlabs.sc4j.beaconlink.protocol.community;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.coordinate.NetworkCoordinate;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.identity.PlayerNameUtils;
-import org.fogofwarlabs.sc4j.beaconlink.protocol.message.HomePeerListUtils;
+import org.fogofwarlabs.sc4j.beaconlink.protocol.message.HomeNodeListUtils;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.message.NodeEndpoint;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.topic.TopicKey;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.wire.WireReader;
@@ -17,16 +17,15 @@ import java.util.Objects;
 
 /**
  * Holds what a player's presence tells: the display name, the mod the player runs (its id, its version and a short digest of the whole mod
- * identity, so that others see whether they can play together), the status and the away text, the channel the player chats in, the X25519
- * key that whispers to the player are sealed with, the peers the player is registered at, through which whispers reach it, and the player's
- * settled network coordinate when it has one, from which the others estimate their round trip time to the player. One content is signed
- * into a presence record of every topic the player takes part in ({@link PresenceRecord}).
+ * identity), the status and the away text, the channel the player chats in, the X25519 key whispers to the player are sealed with, the home
+ * nodes the player is registered at and the player's settled network coordinate, if any. One content is signed into a presence record of
+ * every topic the player takes part in ({@link PresenceRecord}).
  * <p>
  * On the wire: the display name (at most {@value #MAXIMUM_NAME_LENGTH} UTF-8 bytes), the mod id (at most {@value #MAXIMUM_MOD_ID_LENGTH}),
  * the mod version (at most {@value #MAXIMUM_VERSION_LENGTH}), the identity digest ({@value #IDENTITY_DIGEST_LENGTH} bytes), the status
  * code (one byte), the away text (at most {@value #MAXIMUM_AWAY_TEXT_LENGTH} UTF-8 bytes, empty for none), the channel name (at most
  * {@value TopicKey#MAXIMUM_CHANNEL_NAME_LENGTH} UTF-8 bytes, empty for none), the whisper key ({@value #WHISPER_KEY_LENGTH} bytes), the home
- * peers ({@link HomePeerListUtils}) and the optional {@link NetworkCoordinate} (flag and coordinate).
+ * nodes ({@link HomeNodeListUtils}) and the optional {@link NetworkCoordinate} (flag and coordinate).
  */
 public final class PresenceContent {
     /**
@@ -59,7 +58,7 @@ public final class PresenceContent {
     public static final int MAXIMUM_ENCODED_LENGTH = 1 + MAXIMUM_NAME_LENGTH + 1 + MAXIMUM_MOD_ID_LENGTH + 1 + MAXIMUM_VERSION_LENGTH +
                                                      IDENTITY_DIGEST_LENGTH + 1 + 1 + MAXIMUM_AWAY_TEXT_LENGTH +
                                                      1 + TopicKey.MAXIMUM_CHANNEL_NAME_LENGTH + WHISPER_KEY_LENGTH +
-                                                     HomePeerListUtils.MAXIMUM_ENCODED_LENGTH + NetworkCoordinate.MAXIMUM_OPTIONAL_LENGTH;
+                                                     HomeNodeListUtils.MAXIMUM_ENCODED_LENGTH + NetworkCoordinate.MAXIMUM_OPTIONAL_LENGTH;
 
     /**
      * Reads a content from the wire.
@@ -76,16 +75,16 @@ public final class PresenceContent {
         String awayText = reader.readText(MAXIMUM_AWAY_TEXT_LENGTH);
         String channel = reader.readText(TopicKey.MAXIMUM_CHANNEL_NAME_LENGTH);
         byte[] whisperKey = reader.readBytes(WHISPER_KEY_LENGTH);
-        List<NodeEndpoint> homePeers = HomePeerListUtils.read(reader);
+        List<NodeEndpoint> homeNodes = HomeNodeListUtils.read(reader);
         NetworkCoordinate coordinate = NetworkCoordinate.readOptional(reader);
 
-        if (status == null || homePeers == null || reader.isFailed()) {
+        if (status == null || homeNodes == null || reader.isFailed()) {
             reader.fail();
 
             return null;
         }
 
-        return new PresenceContent(displayName, modId, modVersion, identityDigest, status, awayText, channel, whisperKey, homePeers, coordinate);
+        return new PresenceContent(displayName, modId, modVersion, identityDigest, status, awayText, channel, whisperKey, homeNodes, coordinate);
     }
 
 
@@ -100,7 +99,7 @@ public final class PresenceContent {
     private final @NotNull String channel;
 
     private final byte @NotNull [] whisperKey;
-    private final @NotNull List<@NotNull NodeEndpoint> homePeers;
+    private final @NotNull List<@NotNull NodeEndpoint> homeNodes;
     private final @Nullable NetworkCoordinate coordinate;
 
     /**
@@ -113,14 +112,14 @@ public final class PresenceContent {
      * @param status         the status
      * @param channel        the name of the channel the player chats in, empty for none
      * @param whisperKey     the X25519 public key whispers to the player are sealed with
-     * @param homePeers      the peers the player is registered at, at most {@value HomePeerListUtils#MAXIMUM_COUNT}
+     * @param homeNodes      the home nodes the player is registered at, at most {@value HomeNodeListUtils#MAXIMUM_COUNT}
      * @param coordinate     the player's settled network coordinate, or {@code null} if it has none yet
-     * @throws IllegalArgumentException if a text is too long, a byte field has the wrong length or there are too many home peers
+     * @throws IllegalArgumentException if a text is too long, a byte field has the wrong length or there are too many home nodes
      */
     public PresenceContent(@NotNull String displayName, @NotNull String modId, @NotNull String modVersion, byte @NotNull [] identityDigest,
                            @NotNull PresenceStatus status, @NotNull String channel, byte @NotNull [] whisperKey,
-                           @NotNull List<@NotNull NodeEndpoint> homePeers, @Nullable NetworkCoordinate coordinate) {
-        this(displayName, modId, modVersion, identityDigest, status, "", channel, whisperKey, homePeers, coordinate);
+                           @NotNull List<@NotNull NodeEndpoint> homeNodes, @Nullable NetworkCoordinate coordinate) {
+        this(displayName, modId, modVersion, identityDigest, status, "", channel, whisperKey, homeNodes, coordinate);
     }
 
     /**
@@ -134,13 +133,13 @@ public final class PresenceContent {
      * @param awayText       the text others see while the player is away, empty for none
      * @param channel        the name of the channel the player chats in, empty for none
      * @param whisperKey     the X25519 public key whispers to the player are sealed with
-     * @param homePeers      the peers the player is registered at, at most {@value HomePeerListUtils#MAXIMUM_COUNT}
+     * @param homeNodes      the home nodes the player is registered at, at most {@value HomeNodeListUtils#MAXIMUM_COUNT}
      * @param coordinate     the player's settled network coordinate, or {@code null} if it has none yet
-     * @throws IllegalArgumentException if a text is too long, a byte field has the wrong length or there are too many home peers
+     * @throws IllegalArgumentException if a text is too long, a byte field has the wrong length or there are too many home nodes
      */
     public PresenceContent(@NotNull String displayName, @NotNull String modId, @NotNull String modVersion, byte @NotNull [] identityDigest,
                            @NotNull PresenceStatus status, @NotNull String awayText, @NotNull String channel, byte @NotNull [] whisperKey,
-                           @NotNull List<@NotNull NodeEndpoint> homePeers, @Nullable NetworkCoordinate coordinate) {
+                           @NotNull List<@NotNull NodeEndpoint> homeNodes, @Nullable NetworkCoordinate coordinate) {
         if (WireWriter.getTextLength(displayName) > MAXIMUM_NAME_LENGTH || WireWriter.getTextLength(modId) > MAXIMUM_MOD_ID_LENGTH ||
             WireWriter.getTextLength(modVersion) > MAXIMUM_VERSION_LENGTH || WireWriter.getTextLength(awayText) > MAXIMUM_AWAY_TEXT_LENGTH ||
             WireWriter.getTextLength(channel) > TopicKey.MAXIMUM_CHANNEL_NAME_LENGTH) {
@@ -164,7 +163,7 @@ public final class PresenceContent {
         this.channel  = channel;
 
         this.whisperKey = whisperKey.clone();
-        this.homePeers  = HomePeerListUtils.copy(homePeers);
+        this.homeNodes  = HomeNodeListUtils.copy(homeNodes);
         this.coordinate = coordinate;
     }
 
@@ -225,10 +224,10 @@ public final class PresenceContent {
     }
 
     /**
-     * @return the peers the player is registered at, unmodifiable
+     * @return the home nodes the player is registered at, unmodifiable
      */
-    public @NotNull List<@NotNull NodeEndpoint> getHomePeers() {
-        return this.homePeers;
+    public @NotNull List<@NotNull NodeEndpoint> getHomeNodes() {
+        return this.homeNodes;
     }
 
     /**
@@ -253,7 +252,7 @@ public final class PresenceContent {
         writer.writeText(this.awayText, MAXIMUM_AWAY_TEXT_LENGTH);
         writer.writeText(this.channel, TopicKey.MAXIMUM_CHANNEL_NAME_LENGTH);
         writer.writeBytes(this.whisperKey);
-        HomePeerListUtils.write(writer, this.homePeers);
+        HomeNodeListUtils.write(writer, this.homeNodes);
         NetworkCoordinate.writeOptional(writer, this.coordinate);
     }
 
@@ -267,7 +266,7 @@ public final class PresenceContent {
                this.modVersion.equals(content.modVersion) && Arrays.equals(this.identityDigest, content.identityDigest) &&
                this.status == content.status && this.awayText.equals(content.awayText) && this.channel.equals(content.channel) &&
                Arrays.equals(this.whisperKey, content.whisperKey) &&
-               this.homePeers.equals(content.homePeers) && Objects.equals(this.coordinate, content.coordinate);
+               this.homeNodes.equals(content.homeNodes) && Objects.equals(this.coordinate, content.coordinate);
     }
 
     /**

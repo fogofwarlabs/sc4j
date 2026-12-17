@@ -25,20 +25,19 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.format.DateTimeParseException;
 import java.util.*;
+import java.util.concurrent.Executor;
 import java.util.function.DoubleConsumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Reads releases of GitHub repositories with the JDK's HTTP client: the latest release of a repository through the GitHub REST API
- * ({@code GET <api>/repos/<owner>/<name>/releases/latest}, which leaves out drafts and pre-releases) with its tag, publication time, notes
- * and files, the list of a repository's releases ({@code GET <api>/repos/<owner>/<name>/releases}), small files such as checksum files and
- * catalogs, and release files. A downloaded file is kept only when its SHA-256 checksum
- * equals the one in the release's checksum file ({@code <file>.sha256}, the {@code sha256sum} output or the bare checksum).
+ * Reads releases of GitHub repositories through the GitHub REST API with the JDK's HTTP client: the latest release of a repository
+ * ({@code GET <api>/repos/<owner>/<name>/releases/latest}, without drafts and pre-releases), the list of its releases
+ * ({@code GET <api>/repos/<owner>/<name>/releases}), small files such as checksum files and catalogs, and release files.
  * <p>
- * Redirects are followed, as GitHub serves release files from another host. Every answer is limited in size, and a download stops when
- * its thread is interrupted. The client keeps its last API answers with their entity tags and asks for them again on condition that they
- * changed, so a repeated look costs nothing of GitHub's request limit while nothing changed.
+ * A downloaded file is kept only when its SHA-256 checksum equals the one in the release's checksum file ({@code <file>.sha256}, holding
+ * the {@code sha256sum} output or the bare checksum). Redirects are followed, every answer is limited in size, and a download stops when
+ * its thread is interrupted. API answers are kept with their entity tags and requested again only on condition that they changed.
  */
 public final class ReleaseClient {
     /**
@@ -194,11 +193,16 @@ public final class ReleaseClient {
     /**
      * Creates a {@link ReleaseClient} instance.
      *
-     * @param api the address of the GitHub REST API, normally {@link #GITHUB_API}, ending with {@code /}
+     * @param api      the address of the GitHub REST API, normally {@link #GITHUB_API}, ending with {@code /}
+     * @param executor the executor of the HTTP client's tasks, such as a blocking {@link org.fogofwarlabs.sc4j.base.work.WorkLane}
      */
-    public ReleaseClient(@NotNull URI api) {
+    public ReleaseClient(@NotNull URI api, @NotNull Executor executor) {
         this.api         = api;
-        this.http        = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NORMAL).connectTimeout(CONNECT_TIMEOUT).build();
+        this.http        = HttpClient.newBuilder()
+                                     .executor(executor)
+                                     .followRedirects(HttpClient.Redirect.NORMAL)
+                                     .connectTimeout(CONNECT_TIMEOUT)
+                                     .build();
         this.keptAnswers = new LinkedHashMap<>(MAXIMUM_KEPT_ANSWERS, 0.75f, true) {
             @Override
             protected boolean removeEldestEntry(@NotNull Map.Entry<@NotNull URI, @NotNull KeptAnswer> eldest) {
@@ -226,8 +230,8 @@ public final class ReleaseClient {
     }
 
     /**
-     * Reads the releases of a repository, newest first as GitHub lists them, without drafts and pre-releases; the first one is the latest
-     * release ({@link #findLatestRelease}). Only the first page of the list is read, at most 100 releases.
+     * Reads the releases of a repository, newest first, without drafts and pre-releases; the first one is the latest release
+     * ({@link #findLatestRelease}). Only the first page of the list is read, at most 100 releases.
      *
      * @param repository the repository
      * @return the releases, newest first; empty when the repository has none
@@ -277,8 +281,9 @@ public final class ReleaseClient {
     }
 
     /**
-     * Downloads a release file and keeps it only when its SHA-256 checksum equals the one of its checksum file. The file is written next to
-     * the target first and replaces the target once it is checked; the folder is created when missing.
+     * Downloads a release file and keeps it only when its SHA-256 checksum equals the one of its checksum file.
+     * <p>
+     * The file is written next to the target and replaces the target once it is checked; the folder is created when missing.
      *
      * @param file        the release file
      * @param checksum    the release's checksum file of the file
@@ -348,8 +353,8 @@ public final class ReleaseClient {
     }
 
     /**
-     * Reads an answer; an API answer ({@code accept} given) is requested on condition that it changed since the kept one, which GitHub does
-     * not count against its request limit, and the kept contents are returned when it did not.
+     * Reads an answer. An API answer ({@code accept} given) is requested on condition that it changed since the kept one; the kept contents
+     * are returned when it did not.
      */
     private byte @NotNull [] read(@NotNull URI address, @Nullable String accept, int maximumSize) throws ReleaseException {
         KeptAnswer kept;

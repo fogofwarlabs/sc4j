@@ -4,7 +4,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
- * Tests the fill and outline of a colour box style.
+ * Checks that {@link ColorBoxStyle} keeps its fill and outline.
  */
 final class ColorBoxStyleTest {
     private static final int FILL_COLOR = 0x112233FF;

@@ -100,8 +100,8 @@ final class PackSpriteSheetUtils {
         JsonObjectReader anchor = definition.getObject(ANCHOR_FIELD);
 
         if (frameWidth < 1 || frameHeight < 1 || columns < 1 || rows < 1) {
-            throw Exceptions.newIOException("{0}: the frame grid must not be empty: {1}x{2} frames of {3}x{4}", definitionPath, columns, rows,
-                                            frameWidth, frameHeight);
+            throw Exceptions.newIOException("{0}: the frame grid must not be empty: {1}x{2} frames of {3}x{4}",
+                                            definitionPath, columns, rows, frameWidth, frameHeight);
         }
 
         BufferedImage color = readPicture(source, definitionPath, definition.getText(IMAGE_FIELD), columns * frameWidth, rows * frameHeight);
@@ -242,6 +242,7 @@ final class PackSpriteSheetUtils {
 
         return image;
     }
+
 
     private PackSpriteSheetUtils() {
     }

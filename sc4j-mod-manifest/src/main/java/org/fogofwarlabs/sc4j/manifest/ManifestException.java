@@ -9,8 +9,9 @@ import java.io.ObjectOutputStream;
 import java.io.Serial;
 
 /**
- * Signals that a mod jar cannot be used: it cannot be opened, it has no manifest, the manifest is broken or invalid, an
- * image it names is missing, or the runtime's engine version does not support it. The problems list every reason found.
+ * Signals that a mod jar cannot be used: it cannot be opened, it has no manifest, the manifest is broken or invalid, or an
+ * image it names is missing, too large or not a PNG file. The problems list every reason found. The engine API version check
+ * ({@link ModManifest#checkEngine}) reports its problem as a result, not with this exception.
  * <p>
  * The exception is not serializable: writing it to an object stream throws {@link NotSerializableException}.
  */

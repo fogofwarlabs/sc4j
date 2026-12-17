@@ -4,17 +4,14 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Draws a renderer's own geometry with its own shaders into a {@link RenderTarget}, from {@link GraphicsDevice#beginPass} to {@link #end}: the
- * render primitive below the {@link Canvas} for world renderers, lighting and effects.
+ * Draws a renderer's own geometry with its own shaders into a {@link RenderTarget}, from {@link GraphicsDevice#beginPass} to {@link #end}.
  * <p>
- * A pass starts with the viewport over the whole target, no scissor, {@link BlendMode#REPLACE}, every channel of every color target written,
+ * A pass starts with the viewport over the whole target, no scissor, {@link BlendMode#REPLACE}, every channel of every colour target written,
  * no program and no texture. State set on a pass stays until it is set again or the pass ends; the program, its uniforms and the textures apply
- * at each {@link #draw}. One pass or one canvas drawing runs at a time on a device (the class description of {@link GraphicsDevice} says why);
- * the device may hand out the same pass object every time.
+ * at each {@link #draw}. One pass or one canvas drawing runs at a time on a device; the device may return the same pass object every time.
  * <p>
- * A pass may stay open across a renderer's flushes: writing vertex buffers and textures, creating resources, changing the color targets of the
- * pass's own target ({@link RenderTarget#setColorTarget}) and reading targets do not end it, so a renderer sets its state once and only
- * draws per flush.
+ * Writing vertex buffers and textures, creating resources, changing the colour targets of the pass's own target
+ * ({@link RenderTarget#setColorTarget}) and reading targets do not end a pass.
  */
 public interface RenderPass {
     /**
@@ -48,18 +45,18 @@ public interface RenderPass {
     void clearScissor();
 
     /**
-     * Sets how the following draws combine with the present colors.
+     * Sets how the following draws combine with the present colours.
      *
      * @param mode the blend mode
      */
     void setBlendMode(@NotNull BlendMode mode);
 
     /**
-     * Sets which channels of a color target the following draws and clears write.
+     * Sets which channels of a colour target the following draws and clears write.
      *
-     * @param colorTarget the color target, {@code 0} for the window
+     * @param colorTarget the colour target, {@code 0} for the window
      * @param mask        the written channels ({@link ColorMask})
-     * @throws IndexOutOfBoundsException if the color target is outside {@link GraphicsDevice#MAXIMUM_COLOR_TARGETS}
+     * @throws IndexOutOfBoundsException if the colour target is outside {@link GraphicsDevice#MAXIMUM_COLOR_TARGETS}
      */
     void setColorMask(int colorTarget, int mask);
 
@@ -83,14 +80,14 @@ public interface RenderPass {
 
 
     /**
-     * Fills a color target with a color within the scissor and the color mask.
+     * Fills a colour target with a colour within the scissor and the colour mask.
      *
-     * @param colorTarget the color target, {@code 0} for the window
+     * @param colorTarget the colour target, {@code 0} for the window
      * @param red         the red component, {@code 0} to {@code 1}
      * @param green       the green component
      * @param blue        the blue component
      * @param alpha       the alpha component
-     * @throws IndexOutOfBoundsException if the color target is outside {@link GraphicsDevice#MAXIMUM_COLOR_TARGETS}
+     * @throws IndexOutOfBoundsException if the colour target is outside {@link GraphicsDevice#MAXIMUM_COLOR_TARGETS}
      */
     void clear(int colorTarget, float red, float green, float blue, float alpha);
 
@@ -107,10 +104,9 @@ public interface RenderPass {
     void draw(@NotNull VertexBuffer vertices, int firstVertex, int vertexCount);
 
     /**
-     * Copies a rectangle of a color target into a texture, for example to sample what was drawn so far in a later draw of the same pass. The
-     * copy keeps the target's row order.
+     * Copies a rectangle of a colour target into a texture, keeping the target's row order.
      *
-     * @param colorTarget  the color target read, {@code 0} for the window
+     * @param colorTarget  the colour target read, {@code 0} for the window
      * @param sourceX      the left pixel of the target
      * @param sourceY      the top pixel of the target
      * @param destination  the uncompressed texture of this device written

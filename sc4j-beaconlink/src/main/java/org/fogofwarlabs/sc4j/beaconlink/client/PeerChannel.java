@@ -35,7 +35,7 @@ import java.util.*;
  * <p>
  * Without a direct path after the punch time, the channel looks for a relay ({@link RelaySearch}). Through the relay it sends its sealed
  * datagrams inside relay frames of its own channel to the relay; the relay passes them on inside its channel to the other side and cannot open
- * them. Probes through the relay open the channel as before. Without any relay the channel fails with
+ * them. Probes through the relay open the channel like direct probes. Without any relay the channel fails with
  * {@link ChannelFailure#PAIR_CANNOT_CONNECT}; nodes never relay. When the relay's channel closes, the channel looks for another relay and fails
  * the same way if there is none; its state stays open meanwhile.
  * <p>
@@ -182,8 +182,8 @@ final class PeerChannel implements ParticipantChannel {
      * @param ephemeral     this side's ephemeral key pair of the channel
      * @param nowMillis     the protocol clock time
      */
-    PeerChannel(@NotNull BeaconLinkClient client, @NotNull LinkParticipant participant, boolean initiator, long receiveNumber,
-                @NotNull EphemeralKeyPair ephemeral, long nowMillis) {
+    PeerChannel(@NotNull BeaconLinkClient client, @NotNull LinkParticipant participant, boolean initiator,
+                long receiveNumber, @NotNull EphemeralKeyPair ephemeral, long nowMillis) {
         this.client         = client;
         this.peer           = IdentityKey.of(participant.getPlayer().getKey());
         this.peerConnection = participant.getConnection();
@@ -319,8 +319,8 @@ final class PeerChannel implements ParticipantChannel {
     }
 
     /**
-     * Tells whether a signal of the other participant was signed after the offer or answer the channel took from it, so that it may replace
-     * the channel; the signals of one participant carry its own clock's times, while their order of arrival may differ.
+     * Tells whether a signal of the other participant was signed after the offer or answer the channel took from it; both times are the
+     * other participant's clock times.
      *
      * @param signalMillis the signal's signed time
      * @return {@code true} if the signal is newer than the other participant's signal the channel took, or the channel took none, {@code false} otherwise
@@ -337,7 +337,7 @@ final class PeerChannel implements ParticipantChannel {
     }
 
     /**
-     * @return {@code true} if the channel is open on a direct path with a measured delay, so that it can relay for others, {@code false} otherwise
+     * @return {@code true} if the channel is open on a direct path with a measured delay, {@code false} otherwise
      */
     boolean isDirectlyOpen() {
         return this.phase == Phase.OPEN && this.directAddress != null && this.delayMillis != UNKNOWN_DELAY;
@@ -413,8 +413,10 @@ final class PeerChannel implements ParticipantChannel {
      * @return {@code true} if the offer was accepted, {@code false} otherwise (its ephemeral key is invalid)
      */
     boolean acceptOffer(@NotNull ChannelOffer offer, @NotNull NodeSession node, long signalMillis, long nowMillis) {
-        ChannelKeys keys = ChannelKeys.derive(this.ephemeral, offer.getEphemeralKey(), false, this.peer, this.peerConnection, this.client.getKey(),
-                                              this.client.getConnection(), offer.getReceiveNumber(), this.receiveNumber);
+        ChannelKeys keys = ChannelKeys.derive(this.ephemeral, offer.getEphemeralKey(), false,
+                                              this.peer, this.peerConnection,
+                                              this.client.getKey(), this.client.getConnection(),
+                                              offer.getReceiveNumber(), this.receiveNumber);
 
         if (keys == null) {
             this.fail(ChannelFailure.NO_ANSWER);
@@ -467,8 +469,10 @@ final class PeerChannel implements ParticipantChannel {
             return false;
         }
 
-        ChannelKeys keys = ChannelKeys.derive(this.ephemeral, answer.getEphemeralKey(), true, this.client.getKey(), this.client.getConnection(),
-                                              this.peer, this.peerConnection, this.receiveNumber, answer.getReceiveNumber());
+        ChannelKeys keys = ChannelKeys.derive(this.ephemeral, answer.getEphemeralKey(), true,
+                                              this.client.getKey(), this.client.getConnection(),
+                                              this.peer, this.peerConnection,
+                                              this.receiveNumber, answer.getReceiveNumber());
 
         if (keys == null) {
             return false;

@@ -7,10 +7,9 @@ import org.jetbrains.annotations.Nullable;
 import java.util.Objects;
 
 /**
- * Holds how many physical pixels one logical unit of a client's interface covers: the content scale the operating system gives the
- * window's monitor (for example {@code 1.5} at a display scale of 150%) times the user's own interface scale of the mod.
- * <p>
- * The user scale is the engine setting of the interface scale, in percent of the operating system's scale ({@link #toUserScale}).
+ * Holds how many physical pixels one logical unit of a client's interface covers: the operating system's content scale of the window's
+ * monitor times the user's interface scale of the mod. The user scale is the interface scale setting in percent of the operating system's
+ * scale ({@link #toUserScale}).
  */
 public final class DisplayScale {
     /**
@@ -82,7 +81,7 @@ public final class DisplayScale {
     }
 
     /**
-     * Returns the scale of pictures that the platform shows at whole pixels, such as the pointer: the whole number nearest the scale.
+     * Returns the whole number nearest the scale, for pictures the platform shows at whole pixels such as the pointer.
      *
      * @return the whole scale, at least {@code 1}
      */

@@ -5,10 +5,9 @@ import org.jetbrains.annotations.NotNull;
 
 /**
  * Identifies one participant of a lockstep session: a machine that sends a turn at every turn step and receives the turns of every other
- * participant. A participant may play a player of the game or only watch it (an observer); which player a peer plays is the session's
- * mapping ({@link LockstepSession}), because every machine has its own game and its own player objects.
+ * participant. A participant plays a player or observes; the session maps peers to players ({@link LockstepSession}).
  * <p>
- * The peer number is the participant's key on the wire. Instances compare by identity: a transport hands out the same instance for a
+ * The peer number is the participant's key on the wire. Instances compare by identity; a transport hands out the same instance for a
  * participant in every received turn.
  */
 public final class LockstepPeer {

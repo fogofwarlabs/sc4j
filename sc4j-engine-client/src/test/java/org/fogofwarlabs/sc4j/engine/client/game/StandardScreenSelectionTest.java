@@ -14,7 +14,7 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 
 /**
- * Tests the upkeep of the engine selection of a game screen: a selected unit that dies leaves the selection while it still plays its death.
+ * Tests that {@link StandardScreenSelection#update} drops a selected unit that dies.
  */
 final class StandardScreenSelectionTest {
     private static final int TICKS = 8;

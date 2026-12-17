@@ -143,8 +143,9 @@ final class NllbLanguageIdentifier implements LanguageIdentifier {
         return new IdentifiedLanguage(CHINESE_CODE, CERTAIN_PROBABILITY);
     }
 
+
     /**
-     * Closes the model.
+     * Releases the model file.
      */
     @Override
     public void close() {

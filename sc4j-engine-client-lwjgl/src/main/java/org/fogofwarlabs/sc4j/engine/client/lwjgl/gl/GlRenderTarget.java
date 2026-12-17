@@ -14,7 +14,7 @@ import static org.lwjgl.opengl.GL33C.*;
 
 /**
  * Holds an OpenGL framebuffer object, or the window's default framebuffer, of a {@link GlGraphicsDevice}: the {@link RenderTarget} of the
- * OpenGL device. Its draw buffers are its set color targets in index order, unset ones written nowhere. Pixel rectangles count rows from the top;
+ * OpenGL device. Its draw buffers are its set colour targets in index order, unset ones written nowhere. Pixel rectangles count rows from the top;
  * the OpenGL calls count them from the bottom of the framebuffer.
  */
 final class GlRenderTarget implements RenderTarget {
@@ -34,7 +34,7 @@ final class GlRenderTarget implements RenderTarget {
      * Creates a {@link GlRenderTarget} instance.
      *
      * @param device the device
-     * @param window whether it is the window's default framebuffer, else a new framebuffer object without color targets
+     * @param window whether it is the window's default framebuffer, else a new framebuffer object without colour targets
      */
     GlRenderTarget(@NotNull GlGraphicsDevice device, boolean window) {
         this.device      = device;
@@ -55,7 +55,7 @@ final class GlRenderTarget implements RenderTarget {
     }
 
     /**
-     * @return the width in pixels: the window's framebuffer width, or the width of color target {@code 0} ({@code 0} without one)
+     * @return the width in pixels: the window's framebuffer width, or the width of colour target {@code 0} ({@code 0} without one)
      */
     @Override
     public int getWidth() {
@@ -65,7 +65,7 @@ final class GlRenderTarget implements RenderTarget {
     }
 
     /**
-     * @return the height in pixels: the window's framebuffer height, or the height of color target {@code 0} ({@code 0} without one)
+     * @return the height in pixels: the window's framebuffer height, or the height of colour target {@code 0} ({@code 0} without one)
      */
     @Override
     public int getHeight() {
@@ -75,11 +75,11 @@ final class GlRenderTarget implements RenderTarget {
     }
 
     /**
-     * Returns a color target.
+     * Returns a colour target.
      *
-     * @param index the color target, from {@code 0} below {@link GraphicsDevice#MAXIMUM_COLOR_TARGETS}
+     * @param index the colour target, from {@code 0} below {@link GraphicsDevice#MAXIMUM_COLOR_TARGETS}
      * @return the texture, or {@code null} if none is set (always for the window)
-     * @throws IndexOutOfBoundsException if the index is outside the color targets
+     * @throws IndexOutOfBoundsException if the index is outside the colour targets
      */
     @Override
     public @Nullable Texture getColorTarget(int index) {
@@ -87,14 +87,14 @@ final class GlRenderTarget implements RenderTarget {
     }
 
     /**
-     * Sets a color target and attaches it to the framebuffer object. The color targets of one target have one size; a color target is an
-     * uncompressed texture of the same device. A pass that draws into the target draws into the new color targets from its next draw or clear,
+     * Sets a colour target and attaches it to the framebuffer object. The colour targets of one target have one size; a colour target is an
+     * uncompressed texture of the same device. A pass that draws into the target draws into the new colour targets from its next draw or clear,
      * with its viewport and other state unchanged; the framebuffer of a running pass or canvas drawing stays bound.
      *
-     * @param index   the color target, from {@code 0} below {@link GraphicsDevice#MAXIMUM_COLOR_TARGETS}
+     * @param index   the colour target, from {@code 0} below {@link GraphicsDevice#MAXIMUM_COLOR_TARGETS}
      * @param texture the texture, or {@code null} to write nothing there
-     * @throws IndexOutOfBoundsException     if the index is outside the color targets
-     * @throws IllegalArgumentException      if the texture is compressed, not an OpenGL texture or of another size than the other color targets
+     * @throws IndexOutOfBoundsException     if the index is outside the colour targets
+     * @throws IllegalArgumentException      if the texture is compressed, not an OpenGL texture or of another size than the other colour targets
      * @throws UnsupportedOperationException if this is the window's target
      * @throws IllegalStateException         if the target is closed
      */
@@ -151,7 +151,7 @@ final class GlRenderTarget implements RenderTarget {
     }
 
     /**
-     * Binds the framebuffer for drawing into every set color target.
+     * Binds the framebuffer for drawing into every set colour target.
      */
     void bind() {
         this.requireOpen();
@@ -164,7 +164,7 @@ final class GlRenderTarget implements RenderTarget {
     }
 
     /**
-     * Binds the framebuffer for drawing into color target {@code 0} only, as a canvas draws.
+     * Binds the framebuffer for drawing into colour target {@code 0} only, as a canvas draws.
      */
     void bindFirst() {
         this.requireOpen();
@@ -177,10 +177,10 @@ final class GlRenderTarget implements RenderTarget {
     }
 
     /**
-     * Selects a color target as the source of reads and copies of the bound framebuffer.
+     * Selects a colour target as the source of reads and copies of the bound framebuffer.
      *
-     * @param index the color target, {@code 0} for the window
-     * @throws IndexOutOfBoundsException if the color target is not set
+     * @param index the colour target, {@code 0} for the window
+     * @throws IndexOutOfBoundsException if the colour target is not set
      */
     void selectReadBuffer(int index) {
         if (this.isWindow()) {
@@ -202,17 +202,16 @@ final class GlRenderTarget implements RenderTarget {
 
 
     /**
-     * Reads a rectangle of a color target as {@link TextureFormat#RGBA8} pixels, for example for a screenshot. The read waits for the drawing
-     * before it.
+     * Reads a rectangle of a colour target as {@link TextureFormat#RGBA8} pixels. The read waits for the drawing before it.
      *
-     * @param index  the color target, {@code 0} for the window
+     * @param index  the colour target, {@code 0} for the window
      * @param x      the left pixel
      * @param y      the top pixel
      * @param width  the width in pixels
      * @param height the height in pixels
      * @param pixels the receiver of {@code width * height * 4} bytes, rows top first, from its position
      * @throws IllegalArgumentException  if the receiver has too little room
-     * @throws IndexOutOfBoundsException if the rectangle is outside the target or the color target is not set
+     * @throws IndexOutOfBoundsException if the rectangle is outside the target or the colour target is not set
      * @throws IllegalStateException     if the target is closed
      */
     @Override

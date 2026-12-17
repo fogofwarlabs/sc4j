@@ -5,8 +5,7 @@ import org.jetbrains.annotations.NotNull;
 import java.nio.file.Path;
 
 /**
- * Resolves the Beacon.Link files of an install ({@link InstallLayout#getBeaconLinkFiles()}), which the launcher and the runtimes it starts
- * share:
+ * Resolves the Beacon.Link files of an install ({@link InstallLayout#getBeaconLinkFiles()}):
  * {@snippet lang = "text":
  * <install>/launcher/seeds.json      the seed list the install ships, in the node list format
  * <userdata>/beaconlink/             the Beacon.Link folder, with the accounts in accounts/

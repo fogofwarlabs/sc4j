@@ -24,9 +24,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Tests that the unit lifecycle spawns, completes, returns to construction, removes (at once or after a dying time), transfers (also to and from
- * no player) and retypes units, keeps the unit counts of the players unless the game keeps them, and announces every place to the listening
- * systems in registration order.
+ * Tests that the {@link UnitLifecycle} changes units, keeps the players' unit counts and announces every change to the systems in registration
+ * order.
  */
 final class UnitLifecycleTest {
     private static final int UNIT_LIMIT = 4;
@@ -38,7 +37,7 @@ final class UnitLifecycleTest {
     private static final @NotNull SystemKey<Recorder> SECOND = SystemKey.of("second-recorder", Recorder.class);
 
     /**
-     * Records the places it hears, with its name.
+     * Records the lifecycle calls it receives, with its name.
      */
     private static final class Recorder implements GameSystem, UnitLifecycleListener {
         private final @NotNull String name;
@@ -418,9 +417,10 @@ final class UnitLifecycleTest {
         builder.getContent().register(this.soldier);
         builder.getContent().register(this.tower);
 
-        GameSetup setup = new GameSetup.Builder(new MapReference("empty", new byte[0])).addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
-                                                                                       .addPlayer(new PlayerSlot(1, ControllerKind.HUMAN, 1, 1, null))
-                                                                                       .build();
+        GameSetup setup = new GameSetup.Builder(new MapReference("empty", 0L, new byte[0]))
+                .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
+                .addPlayer(new PlayerSlot(1, ControllerKind.HUMAN, 1, 1, null))
+                .build();
 
         return Game.create(builder.build(), setup);
     }

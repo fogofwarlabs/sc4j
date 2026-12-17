@@ -17,10 +17,12 @@ final class ProtobufReader {
 
     private static final int WIRE_TYPE_BITS = 3;
     private static final int WIRE_TYPE_MASK = 0x7;
+
     private static final int VARINT_PAYLOAD_MASK = 0x7F;
     private static final int VARINT_CONTINUATION = 0x80;
     private static final int VARINT_SHIFT = 7;
     private static final int MAXIMUM_VARINT_SHIFT = 63;
+
     private static final int FIXED64_SIZE = 8;
     private static final int FIXED32_SIZE = 4;
 
@@ -46,11 +48,26 @@ final class ProtobufReader {
     }
 
     /**
+     * @return the index of the next byte
+     */
+    int getPosition() {
+        return this.position;
+    }
+
+    /**
+     * @return the wire type of the field read last
+     */
+    int getWireType() {
+        return this.wireType;
+    }
+
+    /**
      * @return {@code true} if the message has another field, {@code false} otherwise
      */
     boolean hasField() {
         return this.position < this.end;
     }
+
 
     /**
      * Reads the tag of the next field.
@@ -64,13 +81,6 @@ final class ProtobufReader {
         this.wireType = (int) (tag & WIRE_TYPE_MASK);
 
         return (int) (tag >>> WIRE_TYPE_BITS);
-    }
-
-    /**
-     * @return the wire type of the field read last
-     */
-    int getWireType() {
-        return this.wireType;
     }
 
     /**
@@ -133,13 +143,6 @@ final class ProtobufReader {
         this.position += (int) length;
 
         return start;
-    }
-
-    /**
-     * @return the index of the next byte
-     */
-    int getPosition() {
-        return this.position;
     }
 
     /**

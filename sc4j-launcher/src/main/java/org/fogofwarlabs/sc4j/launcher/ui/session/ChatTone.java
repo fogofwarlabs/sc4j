@@ -15,7 +15,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  */
 public final class ChatTone {
     /**
-     * The sample rate of the sound.
+     * The sample rate of the sound, in samples per second.
      */
     static final float SAMPLE_RATE = 44_100f;
     /**
@@ -29,11 +29,13 @@ public final class ChatTone {
 
     private static final @NotNull Logger LOGGER = Logger.of(ChatTone.class);
     private static final @NotNull String THREAD_NAME = "launcher-chat-tone";
+
     private static final int SAMPLE_BITS = 16;
     private static final int SAMPLE_BYTES = 2;
     private static final int CHANNELS = 1;
     private static final int BYTE_BITS = 8;
     private static final int BYTE_MASK = 0xFF;
+
     /**
      * The frequency of the first note, A5.
      */

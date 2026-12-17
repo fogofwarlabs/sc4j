@@ -11,12 +11,11 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Turns the player's input into commands: a key binding or a button of the command card runs an action, which submits commands for the
- * selected units through the issuer ({@link CommandIssuer#submit}). A targeted action first waits for the player to point at its target.
- * An action that costs something states its cost ({@link #getCost}, {@link #getCapacityCost}) and why it cannot run now ({@link #findRefusal}): the
- * verdict of the game's rules ({@link org.fogofwarlabs.sc4j.engine.action.PlayerActions}), never a check of its own; the issuer does not run a
- * refused action, and the command card shows it disabled. An action that may run but whose result will wait says why ({@link #findWarning}), for
- * example a unit queued without the capacity it needs.
+ * An action a key binding or a command card button runs; it submits commands for the selected units through {@link CommandIssuer#submit}.
+ * A targeted action first waits for the player to point at its target.
+ * <p>
+ * Refusals ({@link #findRefusal}) and warnings ({@link #findWarning}) are verdicts of the game's rules
+ * ({@link org.fogofwarlabs.sc4j.engine.action.PlayerActions}). The issuer does not run a refused action.
  */
 public interface CommandAction {
     /**
@@ -25,8 +24,7 @@ public interface CommandAction {
     boolean isTargeted();
 
     /**
-     * Finds the building whose site the action waits for, so that the screen shows its footprint under the pointer while the action waits. The
-     * default places nothing.
+     * Finds the building type the action places at its target. The default returns {@code null}.
      *
      * @return the building type, or {@code null} if the action places no building
      */
@@ -35,11 +33,10 @@ public interface CommandAction {
     }
 
     /**
-     * Finds the unit that would place the building whose site the action waits for, so that the screen checks the site with it as the builder
-     * ({@link org.fogofwarlabs.sc4j.engine.production.PlacementRules#checkSite}) and shows the footprint that comes with the site. The default
-     * names none.
+     * Finds the unit that places the action's building, the builder of the site check
+     * ({@link org.fogofwarlabs.sc4j.engine.production.PlacementRules#checkSite}). The default returns {@code null}.
      *
-     * @param issuer the issuer: the local player and the selection
+     * @param issuer the issuer with the local player and the selection
      * @return the builder, or {@code null} if the action names none
      */
     default @Nullable Unit findPlacementBuilder(@NotNull CommandIssuer issuer) {
@@ -47,8 +44,7 @@ public interface CommandAction {
     }
 
     /**
-     * Finds the order the action issues, so that the screen shows its cursor while the action waits for its target. The default issues no
-     * order.
+     * Finds the order type the action issues. The default returns {@code null}.
      *
      * @return the order type, or {@code null} if the action issues no order
      */
@@ -57,18 +53,18 @@ public interface CommandAction {
     }
 
     /**
-     * Submits the action's commands. A targeted action is still the waiting action of the issuer's {@link TargetingMode} while it is
-     * issued; it may refuse the target (for example a place a building cannot stand on), and then it keeps waiting for another.
+     * Submits the action's commands. A targeted action stays the pending action of the issuer's {@link TargetingMode} while it is issued; if it
+     * refuses the target, it keeps waiting for another.
      *
-     * @param issuer the issuer: the local player, the selection and the command sink
+     * @param issuer the issuer with the local player, the selection and the command sink
      * @param target the target the player pointed at, or {@code null} for an action without a target
-     * @param queued whether the commands queue after the units' current orders (Shift held)
-     * @return {@code true} if the action took the target (or ran without one), {@code false} if it refused the target
+     * @param queued whether the commands queue after the units' current orders
+     * @return {@code true} if the action took the target or ran without one, {@code false} if it refused the target
      */
     boolean issue(@NotNull CommandIssuer issuer, @Nullable CommandTarget target, boolean queued);
 
     /**
-     * Returns the resources the action spends. The default spends none.
+     * Returns the resources the action spends. The default returns {@link ResourceCost#NONE}.
      *
      * @return the cost
      */
@@ -77,7 +73,7 @@ public interface CommandAction {
     }
 
     /**
-     * Returns the capacity of each kind the action's unit uses. The default uses none.
+     * Returns the capacity of each kind the action's unit uses. The default returns empty amounts.
      *
      * @return the capacity amounts
      */
@@ -86,10 +82,9 @@ public interface CommandAction {
     }
 
     /**
-     * Finds why the action cannot run now for the issuer's player and selection, for example a missing requirement or resource: the verdict
-     * of the game's rules. The default is never refused.
+     * Finds why the action cannot run for the issuer's player and selection. The default returns {@code null}.
      *
-     * @param issuer the issuer: the local player and the selection
+     * @param issuer the issuer with the local player and the selection
      * @return the refused verdict, or {@code null} if the action may run
      */
     default @Nullable ActionVerdict findRefusal(@NotNull CommandIssuer issuer) {
@@ -97,12 +92,11 @@ public interface CommandAction {
     }
 
     /**
-     * Finds why the result of the action, which may run now, will wait, for example the missing capacity of a unit that a production queues
-     * without holding the capacity first: the verdict of the game's rules. The command card shows it in the button's tooltip. The default never
-     * warns.
+     * Finds why the result of the action, which may run, will wait, for example a queued unit without the capacity it needs. The default returns
+     * {@code null}.
      *
-     * @param issuer the issuer: the local player and the selection
-     * @return the refused verdict of the wait, or {@code null} if the result will not wait
+     * @param issuer the issuer with the local player and the selection
+     * @return the verdict of the wait, or {@code null} if the result will not wait
      */
     default @Nullable ActionVerdict findWarning(@NotNull CommandIssuer issuer) {
         return null;

@@ -9,6 +9,7 @@ import org.fogofwarlabs.sc4j.engine.app.SceneClient;
 import org.fogofwarlabs.sc4j.engine.client.camera.Camera;
 import org.fogofwarlabs.sc4j.engine.client.console.Console;
 import org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommandRegistry;
+import org.fogofwarlabs.sc4j.engine.client.console.ProfileCommands;
 import org.fogofwarlabs.sc4j.engine.client.game.GameScreen;
 import org.fogofwarlabs.sc4j.engine.client.game.SessionCommands;
 import org.fogofwarlabs.sc4j.engine.client.hud.MessageDisplay;
@@ -20,6 +21,9 @@ import org.fogofwarlabs.sc4j.engine.client.ui.UiLayer;
 import org.fogofwarlabs.sc4j.engine.client.view.GameView;
 import org.fogofwarlabs.sc4j.engine.client.view.StandardGameView;
 import org.fogofwarlabs.sc4j.engine.game.Game;
+import org.fogofwarlabs.sc4j.engine.profile.PacerProfile;
+import org.fogofwarlabs.sc4j.engine.profile.SessionProfileSource;
+import org.fogofwarlabs.sc4j.engine.profile.TimelineProfileSource;
 import org.fogofwarlabs.sc4j.engine.session.GameSession;
 import org.fogofwarlabs.sc4j.engine.session.SimulationPacer;
 import org.jetbrains.annotations.NotNull;
@@ -33,6 +37,12 @@ import java.util.List;
  * ({@link ClientLook#createWorld}) with the console of messages and typed lines and a status line at the top right in the HUD's message display
  * ({@link MessagePanel}), the screen's and the session's slash commands ({@link SessionCommands}), the elapsed time of each update and the game menu
  * (Escape or F10) with resume and leave. A line starting with {@code /} runs a command, any other line shows as a message.
+ * <p>
+ * The scene owns the session it shows and measures it in the client's profile ({@link SceneClient#getProfile()}) through a {@link SceneSession}:
+ * the first screen starts a session of the profile, the pacer's ticks run through a {@link PacerProfile} under the update section, a network
+ * session adds a {@link SessionProfileSource} and a session with a timeline a {@link TimelineProfileSource}, and {@code /perf} shows the last
+ * report ({@link ProfileCommands}). A replaced screen closes the session it showed unless it shows the same one. Leaving or closing the scene
+ * ends the profile's session; closing it also closes the session.
  */
 public abstract class SessionScene implements ClientScene {
     /**
@@ -46,9 +56,12 @@ public abstract class SessionScene implements ClientScene {
 
     private static final int PAGE_LINES = 8;
     private static final int MESSAGE_LINES = 8;
+
     private static final float HALF = 2;
 
     private final @NotNull StandardClient standard;
+
+    private final @NotNull SceneSession sceneSession;
 
     private @Nullable GameScreen screen;
     private @Nullable GameWorld world;
@@ -66,6 +79,8 @@ public abstract class SessionScene implements ClientScene {
      */
     protected SessionScene(@NotNull StandardClient standard) {
         this.standard = standard;
+
+        this.sceneSession = new SceneSession(standard.getClient());
 
         this.screen  = null;
         this.world   = null;
@@ -99,6 +114,20 @@ public abstract class SessionScene implements ClientScene {
     }
 
     /**
+     * @return the shown session
+     * @throws IllegalStateException if the scene is not open
+     */
+    public @NotNull GameSession getSession() {
+        GameSession current = this.sceneSession.getSession();
+
+        if (current == null) {
+            throw Exceptions.newIllegalStateException("The session scene is not open.");
+        }
+
+        return current;
+    }
+
+    /**
      * @return {@code true} once the session was left or ended, {@code false} otherwise
      */
     public boolean isLeft() {
@@ -107,7 +136,8 @@ public abstract class SessionScene implements ClientScene {
 
 
     /**
-     * Opens the screen of a session: the view, the look's world and command card, the console and the commands.
+     * Opens the screen of a session: the view, the look's world and command card, the console and the commands. The scene owns the session
+     * and measures it ({@link SceneSession#open}); the session it showed before, if another one, is closed.
      *
      * @param session the session
      * @param pacer   the pacer of the session's ticks
@@ -139,12 +169,15 @@ public abstract class SessionScene implements ClientScene {
 
         shown.registerCommands(commands);
         new SessionCommands(pacer, pause, this::leave).register(commands);
+        new ProfileCommands(client.getProfile()).register(commands);
         this.registerCommands(commands);
+
+        this.sceneSession.open(session, pacer);
     }
 
     /**
      * Replaces the open screen by one over the session's game, such as the new game of a replay restarted for a seek back: closes the screen
-     * and the world, opens them again ({@link #openScreen}) and keeps the camera's place and zoom.
+     * and the world, opens them again ({@link #openScreen}), which closes the session shown before, and keeps the camera's place and zoom.
      *
      * @param session the session
      * @param pacer   the pacer of the session's ticks
@@ -317,8 +350,8 @@ public abstract class SessionScene implements ClientScene {
     }
 
     /**
-     * Opens the game menu over the session: resume closes it, leave leaves the session. The press the screen's HUD holds ends as a cancel, since
-     * the menu takes its release.
+     * Opens the game menu over the session: resume closes it, leave leaves the session. The press the screen's HUD holds ends as a cancel; the
+     * menu takes its release.
      */
     private void openMenu() {
         StandardClient services = this.standard;
@@ -369,6 +402,7 @@ public abstract class SessionScene implements ClientScene {
         if (!this.left) {
             this.left = true;
 
+            this.sceneSession.endProfile();
             this.onLeft();
             this.standard.showMenu();
         }
@@ -383,6 +417,7 @@ public abstract class SessionScene implements ClientScene {
         if (!this.left) {
             this.left = true;
 
+            this.sceneSession.endProfile();
             this.onLeft();
         }
     }
@@ -394,17 +429,18 @@ public abstract class SessionScene implements ClientScene {
     }
 
     /**
-     * Closes the scene: releases what it holds. A switcher closes a scene it opened when the scene is left or the switcher closes, and the
-     * retained scene ({@link org.fogofwarlabs.sc4j.engine.client.scene.SceneSwitcher#setRetainedScene}) only when the switcher closes,
-     * also if it never opened it. It closes no other scene it never opened, such as a requested scene it never switched to or a scene that
-     * failed to open.
+     * Closes the scene and releases what it holds. A switcher closes a scene it opened when the scene is left or the switcher closes, and the
+     * retained scene only when the switcher closes, also if it never opened it. It closes no other scene it never opened.
      * <p>
-     * Releases the screen, the world and the game menu.
+     * Ends the profile's session, then releases the game menu, the screen and the world, then closes the session
+     * ({@link SceneSession#close()}).
      */
     @Override
     public void close() {
+        this.sceneSession.endProfile();
         this.closeMenu();
         this.closeScreen();
+        this.sceneSession.close();
     }
 
     private void closeScreen() {

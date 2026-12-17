@@ -4,10 +4,11 @@ import org.fogofwarlabs.sc4j.engine.resource.audio.SoundClip;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Plays clips that arrive while it plays, one after the other, at a gain and a stereo position ({@link AudioDevice#createStreamVoice}), for
- * example the audio track of a video. The voice keeps the samples of a queued clip until the clip finished playing.
+ * Plays queued clips one after the other at a gain and a stereo position, such as the audio track of a video. The voice keeps the samples of a
+ * queued clip until the clip finished playing.
  * <p>
- * Every operation except {@link #release()} throws an {@link IllegalStateException} if the device fails.
+ * Created by {@link AudioDevice#createStreamVoice}. Every operation except {@link #release()} throws an {@link IllegalStateException} if the
+ * device fails.
  */
 public interface StreamVoice {
     /**
@@ -30,7 +31,7 @@ public interface StreamVoice {
     /**
      * Sets the stereo position of mono clips; stereo clips keep their own channels.
      *
-     * @param pan the position from {@code -1} (left) through {@code 0} (centre) to {@code 1} (right)
+     * @param pan the position from {@code -1} (left) through {@code 0} (center) to {@code 1} (right)
      */
     void setPan(float pan);
 

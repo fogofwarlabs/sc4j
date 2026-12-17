@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.translate.service;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.io.DigestUtils;
+import org.fogofwarlabs.sc4j.base.work.WorkLane;
 import org.fogofwarlabs.sc4j.install.TranslationFiles;
 import org.fogofwarlabs.sc4j.translate.service.model.PresetFile;
 import org.fogofwarlabs.sc4j.translate.service.model.TranslationPreset;
@@ -25,14 +26,15 @@ import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.concurrent.CancellationException;
+import java.util.concurrent.Executor;
 
 /**
  * Installs the files of a preset into its folder and deletes them. A download goes to a {@code .part} file next to its target, is checked
  * against the preset's size and SHA-256 checksum, and only then takes the file's name, so a file of the folder is always complete; files
  * that are already there with their size are kept. A file that a preset folder next to this one holds with the same size and checksum,
  * under any name, such as a file that two presets share, is linked from there, or copied where links are not supported, instead of
- * downloaded, so that a shared file is downloaded once. The installation runs only when {@link #install} is called, on the caller's thread,
- * and stops when {@link #cancel()} is called or the thread is interrupted.
+ * downloaded. The installation runs only when {@link #install} is called, on the caller's thread, and stops when {@link #cancel()} is called
+ * or the thread is interrupted.
  */
 public final class PresetInstallation {
     private static final @NotNull String PARTIAL_SUFFIX = ".part";
@@ -49,7 +51,7 @@ public final class PresetInstallation {
     @FunctionalInterface
     public interface ProgressListener {
         /**
-         * Called on the installing thread after each part of a download.
+         * Called on the installing thread for each file that is already there and after each part a download or the check of a copy reads.
          *
          * @param installedBytes the bytes of the preset's files installed so far, the files that were already there included
          * @param totalBytes     the size of all files of the preset
@@ -67,13 +69,18 @@ public final class PresetInstallation {
     /**
      * Creates a {@link PresetInstallation} instance.
      *
-     * @param preset the preset
-     * @param folder the folder of the preset's files, such as {@link TranslationFiles#getPresetDirectory}
+     * @param preset   the preset
+     * @param folder   the folder of the preset's files, such as {@link TranslationFiles#getPresetDirectory}
+     * @param executor the executor of the HTTP client's tasks, such as a blocking {@link WorkLane}
      */
-    public PresetInstallation(@NotNull TranslationPreset preset, @NotNull Path folder) {
+    public PresetInstallation(@NotNull TranslationPreset preset, @NotNull Path folder, @NotNull Executor executor) {
         this.preset = preset;
         this.folder = folder;
-        this.http   = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NORMAL).connectTimeout(CONNECT_TIMEOUT).build();
+        this.http   = HttpClient.newBuilder()
+                                .executor(executor)
+                                .followRedirects(HttpClient.Redirect.NORMAL)
+                                .connectTimeout(CONNECT_TIMEOUT)
+                                .build();
 
         this.cancelled = false;
     }
@@ -118,8 +125,10 @@ public final class PresetInstallation {
         return total;
     }
 
+
     /**
-     * Downloads the files of the preset that are missing. A file that fails its size or checksum check is deleted.
+     * Installs the files of the preset that are missing: links or copies a matching file of a preset folder next to this one, else
+     * downloads it. A download that fails its size or checksum check is deleted.
      *
      * @param listener receives the progress on the calling thread
      * @throws IOException           if a file cannot be downloaded, does not match its size or checksum, or cannot be written
@@ -148,7 +157,7 @@ public final class PresetInstallation {
     }
 
     /**
-     * Stops a running {@link #install}; it throws {@link CancellationException} after the current part of its download.
+     * Stops a running {@link #install}; it throws {@link CancellationException} after the part of a file it is reading.
      */
     public void cancel() {
         this.cancelled = true;

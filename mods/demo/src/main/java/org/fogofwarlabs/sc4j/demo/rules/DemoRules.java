@@ -21,7 +21,7 @@ import org.fogofwarlabs.sc4j.engine.rules.StandardRulesetSettings;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Defines the rules of the demo's games with the engine's standard ruleset ({@link StandardRuleset}): every system is the engine default, the
+ * Defines the rules of the demo's games with the engine default ruleset ({@link StandardRuleset}): every system is the engine default, the
  * requirements are the declarative requirements of the pack content, the victory is the map's (annihilation on the built-in maps) and the
  * computer players are the engine default controller. One definition serves every game of the demo: a game is played on the demo map its setup
  * names ({@link DemoMaps}), and each player starts with {@value #START_GOLD} gold.
@@ -41,7 +41,7 @@ public final class DemoRules {
     /**
      * The nominal duration of one tick of the demo's games, in milliseconds.
      */
-    public static final int TICK_MILLISECONDS = 42;
+    public static final int TICK_MILLISECONDS = 50;
     /**
      * The tick rate of the demo's games.
      */
@@ -142,7 +142,7 @@ public final class DemoRules {
     }
 
     /**
-     * Defines the demo's games on an open game definition: the tick rate, the maps, the standard ruleset, the content and the demo's numbers of
+     * Defines the demo's games on an open game definition: the tick rate, the maps, the engine default ruleset, the content and the demo's numbers of
      * the combat, production, construction and harvest systems.
      *
      * @param builder the open game definition builder of the demo's games

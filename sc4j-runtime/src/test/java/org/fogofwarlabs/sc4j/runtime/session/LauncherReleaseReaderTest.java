@@ -1,6 +1,8 @@
 package org.fogofwarlabs.sc4j.runtime.session;
 
 import org.fogofwarlabs.sc4j.base.version.SemanticVersion;
+import org.fogofwarlabs.sc4j.base.work.WorkService;
+import org.fogofwarlabs.sc4j.base.work.WorkSettings;
 import org.fogofwarlabs.sc4j.catalog.ReleaseCodecUtils;
 import org.fogofwarlabs.sc4j.catalog.ReleaseReader;
 import org.fogofwarlabs.sc4j.catalog.github.ReleaseException;
@@ -10,7 +12,9 @@ import org.fogofwarlabs.sc4j.runtime.link.LauncherLinkClient;
 import org.fogofwarlabs.sc4j.runtime.link.LauncherLinkServer;
 import org.fogofwarlabs.sc4j.runtime.link.SocketTempDirFactory;
 import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -35,6 +39,18 @@ final class LauncherReleaseReaderTest {
         return LauncherLinkServer.open(LauncherLinkAddress.create(directory.resolve(SOCKET_NAME)), VERSION);
     }
 
+    private @NotNull WorkService service;
+
+    @BeforeEach
+    void createService() {
+        this.service = WorkService.create(WorkSettings.createDefault());
+    }
+
+    @AfterEach
+    void closeService() {
+        this.service.close();
+    }
+
     @Test
     void reader_takes_the_launchers_answer_and_reads_itself_only_when_the_launcher_fails_the_request(@TempDir(factory = SocketTempDirFactory.class) @NotNull Path directory) throws Exception {
         AtomicInteger fallbackReads = new AtomicInteger();
@@ -45,7 +61,7 @@ final class LauncherReleaseReaderTest {
         };
 
         try (LauncherLinkServer server = openServer(directory);
-             LauncherLinkClient client = LauncherLinkClient.connect(server.getAddress(), VERSION)) {
+             LauncherLinkClient client = LauncherLinkClient.connect(server.getAddress(), VERSION, this.service.getRoot())) {
             LauncherReleaseReader reader = new LauncherReleaseReader(client, fallback);
 
             Assertions.assertEquals(FALLBACK_LATEST, reader.readLatestVersion(), "the launcher has no release service");
@@ -65,7 +81,7 @@ final class LauncherReleaseReaderTest {
         AtomicInteger requests = new AtomicInteger();
 
         try (LauncherLinkServer server = openServer(directory);
-             LauncherLinkClient client = LauncherLinkClient.connect(server.getAddress(), VERSION)) {
+             LauncherLinkClient client = LauncherLinkClient.connect(server.getAddress(), VERSION, this.service.getRoot())) {
             LauncherReleaseReader reader = new LauncherReleaseReader(client, fallback, SHORT_TIMEOUT);
 
             server.register(ReleaseCodecUtils.SERVICE_NAME, payload -> {

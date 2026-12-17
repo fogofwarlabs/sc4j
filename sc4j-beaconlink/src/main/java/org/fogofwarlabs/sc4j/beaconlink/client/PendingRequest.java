@@ -5,8 +5,8 @@ import org.jetbrains.annotations.NotNull;
 
 /**
  * Holds one request that waits for its reply: the node, the body and whether it is padded, the owner of the outcome, the time it was sent,
- * whether it was resent, the sends left and the time of the next send. A resend is encoded again, with a new timestamp and nonce, so that the
- * node's replay guard accepts it; it keeps the request number, so the reply to a resent request gives no round trip time.
+ * whether it was resent, the sends left and the time of the next send. A resend is encoded again with a new timestamp and nonce and keeps
+ * the request number; the reply to a resent request gives no round trip time.
  */
 final class PendingRequest {
     private final long number;
@@ -27,14 +27,15 @@ final class PendingRequest {
      * @param number         the request number
      * @param node           the node
      * @param message        the body
-     * @param padded         whether the request is padded to the length of an unvalidated answer
+     * @param padded         whether the request is padded to the length of its longest answer
      * @param owner          the owner of the outcome
      * @param sentMillis     the protocol clock time of the send
      * @param sendsLeft      the resends left
      * @param nextSendMillis the protocol clock time of the next resend
      */
-    PendingRequest(long number, @NotNull NodeSession node, @NotNull Message message, boolean padded, @NotNull RequestOwner owner, long sentMillis,
-                   int sendsLeft, long nextSendMillis) {
+    PendingRequest(long number, @NotNull NodeSession node, @NotNull Message message, boolean padded,
+                   @NotNull RequestOwner owner,
+                   long sentMillis, int sendsLeft, long nextSendMillis) {
         this.number  = number;
         this.node    = node;
         this.message = message;
@@ -70,7 +71,7 @@ final class PendingRequest {
     }
 
     /**
-     * @return {@code true} if the request is padded to the length of an unvalidated answer, {@code false} otherwise
+     * @return {@code true} if the request is padded to the length of its longest answer, {@code false} otherwise
      */
     boolean isPadded() {
         return this.padded;
@@ -91,7 +92,7 @@ final class PendingRequest {
     }
 
     /**
-     * @return {@code true} if the request was sent again, so that its reply may answer either send, {@code false} otherwise
+     * @return {@code true} if the request was sent again (its reply may answer either send), {@code false} otherwise
      */
     boolean isResent() {
         return this.resent;

@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.engine.client.host.*;
 import org.fogofwarlabs.sc4j.engine.client.platform.ClientPlatform;
 import org.fogofwarlabs.sc4j.engine.client.platform.HeadlessPlatform;
+import org.fogofwarlabs.sc4j.engine.mod.ModRun;
 import org.fogofwarlabs.sc4j.manifest.settings.EngineSettings;
 import org.fogofwarlabs.sc4j.manifest.settings.SettingKey;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
@@ -15,9 +16,9 @@ import java.util.Locale;
 
 /**
  * Controls how a client's window occupies the screen: its display mode, its size in windowed mode, its vertical sync and the frame limits of
- * the client's main loop in menus and in games. The run's engine settings ({@link EngineSettings}) hold them: the display applies them to the
- * window when it is created and whenever they change, so a scene changes them through the setters here or through the settings, and the
- * changes are saved with the run's settings ({@link org.fogofwarlabs.sc4j.engine.mod.ModRun#saveChangedSettings}).
+ * the client's main loop in menus and in games. The run's engine settings ({@link EngineSettings}) hold them; the display applies them to the
+ * window when it is created and whenever they change. A scene changes them through the setters here or through the settings; the changes are
+ * saved with the run's settings ({@link ModRun#saveChangedSettings}).
  * <p>
  * The frame limit in effect is the one of the current scene's frame context ({@link #getFrameContext}, set by the client each frame from
  * {@link ClientScene#getFrameContext}). A scene may override the vertical sync and the frame limit for a while ({@link #setVsyncOverride},
@@ -32,8 +33,8 @@ public final class ClientDisplay implements AutoCloseable {
     private static final @NotNull String OFFSCREEN_TITLE = "offscreen";
 
     /**
-     * Creates a {@link ClientDisplay} instance of an offscreen client: a window of a fixed size of the platform's host, never shown, which the
-     * display closes with itself.
+     * Creates a {@link ClientDisplay} instance of an offscreen client: a window of a fixed size on a new host of the platform, never shown. The
+     * display closes that host with itself.
      *
      * @param platform the platform of the offscreen client, for example the {@link HeadlessPlatform}
      * @param settings the run's settings, the engine settings among them
@@ -188,7 +189,7 @@ public final class ClientDisplay implements AutoCloseable {
     }
 
     /**
-     * @return how the presented frames wait for the display now: the override, otherwise the saved vertical sync
+     * @return how the presented frames wait for the display in effect: the override, otherwise the saved vertical sync
      */
     public @NotNull VsyncMode getAppliedVsync() {
         VsyncMode override = this.vsyncOverride;
@@ -256,8 +257,7 @@ public final class ClientDisplay implements AutoCloseable {
     }
 
     /**
-     * @return the most frames per second the client's main loop draws now: the override, otherwise the saved limit of the frame context,
-     *         {@code 0} for no limit beyond the vertical sync
+     * @return the frame limit in effect: the override, otherwise the saved limit of the frame context; {@code 0} for no limit beyond the vertical sync
      */
     public int getAppliedFrameLimit() {
         Integer override = this.frameLimitOverride;
@@ -285,7 +285,7 @@ public final class ClientDisplay implements AutoCloseable {
     }
 
     /**
-     * Disposes resources: stops following the settings and, for an offscreen display, closes its window.
+     * Disposes resources: stops following the settings and, for an offscreen display, closes the host it created.
      */
     @Override
     public void close() {

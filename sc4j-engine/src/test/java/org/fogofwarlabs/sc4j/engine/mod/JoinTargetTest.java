@@ -4,7 +4,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
- * Tests the join target of a launch: an address on this computer or another, a port alone, or a Beacon.Link room.
+ * Tests the join target of a launch: an address on this machine or another, a port alone, or a Beacon.Link room.
  */
 final class JoinTargetTest {
     @Test

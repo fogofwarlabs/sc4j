@@ -32,7 +32,7 @@ final class ReleaseCheckTest {
     @Test
     void read_should_compare_the_latest_release_with_the_running_version() throws IOException {
         try (ReleaseServerScenario server = ReleaseServerScenario.start()) {
-            ReleaseClient client = new ReleaseClient(server.getApi());
+            ReleaseClient client = server.createClient();
             ReleaseCheck check;
 
             server.addRelease(REPOSITORY, "v1.2.0", Map.of());
@@ -51,7 +51,7 @@ final class ReleaseCheckTest {
     @Test
     void read_should_refuse_a_tag_that_is_not_a_version() throws IOException {
         try (ReleaseServerScenario server = ReleaseServerScenario.start()) {
-            ReleaseClient client = new ReleaseClient(server.getApi());
+            ReleaseClient client = server.createClient();
             ReleaseException exception;
 
             server.addRelease(REPOSITORY, "latest", Map.of());
@@ -65,7 +65,7 @@ final class ReleaseCheckTest {
     @Test
     void read_should_tell_a_repository_without_release() throws IOException {
         try (ReleaseServerScenario server = ReleaseServerScenario.start()) {
-            ReleaseClient client = new ReleaseClient(server.getApi());
+            ReleaseClient client = server.createClient();
             SemanticVersion running = SemanticVersion.parseTag(RUNNING);
             ReleaseException exception = Assertions.assertThrows(ReleaseException.class,
                                                                  () -> ReleaseCheck.read(client, requireRepository(), running));

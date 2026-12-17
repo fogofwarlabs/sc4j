@@ -8,7 +8,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Tests the console command registry, the declared commands and their generated help.
+ * Tests that the console command registry runs declared commands, generates their help and pages long replies.
  */
 final class ConsoleCommandRegistryTest {
     private static final int LONG_TEXT_WORD_COUNT = 40;

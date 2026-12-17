@@ -4,7 +4,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
- * Tests the declaration of a console command and its switch argument: {@code on} and {@code off} in any case, nothing else.
+ * Tests that a console command keeps its declaration and reads {@code on} and {@code off} switch arguments in any case.
  */
 final class ConsoleCommandTest {
     @Test

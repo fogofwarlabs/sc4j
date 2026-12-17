@@ -15,6 +15,7 @@ final class ImageRenderPass implements RenderPass {
     private static final int ARGB_ALPHA_SHIFT = 24;
     private static final int ARGB_RED_SHIFT = 16;
     private static final int ARGB_GREEN_SHIFT = 8;
+
     private static final float CHANNEL_MAXIMUM = 255.0f;
 
     private final @NotNull ImageGraphicsDevice device;
@@ -113,7 +114,7 @@ final class ImageRenderPass implements RenderPass {
     }
 
     /**
-     * Sets how the following draws combine with the present colors: a software pass draws no vertices.
+     * Sets how the following draws combine with the present colours: a software pass draws no vertices.
      *
      * @param mode the blend mode
      * @throws IllegalStateException if the pass has ended
@@ -124,11 +125,11 @@ final class ImageRenderPass implements RenderPass {
     }
 
     /**
-     * Sets which channels of a color target the following draws and clears write: a software pass clears every channel.
+     * Sets which channels of a colour target the following draws and clears write: a software pass clears every channel.
      *
-     * @param colorTarget the color target, {@code 0} for the window
+     * @param colorTarget the colour target, {@code 0} for the window
      * @param mask        the written channels ({@link ColorMask})
-     * @throws IndexOutOfBoundsException if the color target is outside {@link GraphicsDevice#MAXIMUM_COLOR_TARGETS}
+     * @throws IndexOutOfBoundsException if the colour target is outside {@link GraphicsDevice#MAXIMUM_COLOR_TARGETS}
      * @throws IllegalStateException     if the pass has ended
      */
     @Override
@@ -174,14 +175,14 @@ final class ImageRenderPass implements RenderPass {
 
 
     /**
-     * Fills a color target with a color within the scissor.
+     * Fills a colour target with a colour within the scissor.
      *
-     * @param colorTarget the color target, {@code 0} for the window
+     * @param colorTarget the colour target, {@code 0} for the window
      * @param red         the red component, {@code 0} to {@code 1}
      * @param green       the green component
      * @param blue        the blue component
      * @param alpha       the alpha component
-     * @throws IndexOutOfBoundsException if the color target is outside {@link GraphicsDevice#MAXIMUM_COLOR_TARGETS} or not set
+     * @throws IndexOutOfBoundsException if the colour target is outside {@link GraphicsDevice#MAXIMUM_COLOR_TARGETS} or not set
      * @throws IllegalStateException     if the pass has ended
      */
     @Override
@@ -229,10 +230,9 @@ final class ImageRenderPass implements RenderPass {
     }
 
     /**
-     * Copies a rectangle of a color target into a texture, for example to sample what was drawn so far in a later draw of the same pass. The
-     * copy keeps the target's row order.
+     * Copies a rectangle of a colour target into a texture, keeping the target's row order.
      *
-     * @param colorTarget  the color target read, {@code 0} for the window
+     * @param colorTarget  the colour target read, {@code 0} for the window
      * @param sourceX      the left pixel of the target
      * @param sourceY      the top pixel of the target
      * @param destination  the uncompressed texture of this device written

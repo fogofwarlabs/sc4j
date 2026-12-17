@@ -11,6 +11,7 @@ import org.fogofwarlabs.sc4j.engine.content.type.UnitTag;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
+import org.fogofwarlabs.sc4j.engine.entity.pool.PoolCapacityListener;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.PlayerRelations;
 import org.fogofwarlabs.sc4j.engine.game.system.ColumnRegistrar;
@@ -23,7 +24,9 @@ import org.fogofwarlabs.sc4j.engine.player.PlayerSet;
 import org.fogofwarlabs.sc4j.engine.rules.modifier.StatQuery;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotBuffer;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.engine.terrain.GameTerrain;
@@ -36,32 +39,28 @@ import java.io.IOException;
 import java.util.Arrays;
 
 /**
- * Decides what each player sees over the cells of the game's map: the engine default {@link VisibilitySystem}. A mod registers it under
- * {@link VisibilitySystem#KEY} and lists it as a tick phase; it works on the map's topology ({@link MapModel#getTopology()}), square or isometric,
- * and holds any number of players.
+ * Implements {@link VisibilitySystem} over the cells of the map's topology ({@link MapModel#getTopology()}), square or isometric, for any number
+ * of players. A mod registers it under {@link VisibilitySystem#KEY} and lists it as a tick phase.
  * {@snippet :
  * builder.useSystem(VisibilitySystem.KEY, context -> new StandardVisibilitySystem())
  *        .addTickPhase(VisibilitySystem.KEY);
  *}
  * <p>
- * The content's sight ranges are world units: a unit sees the unit type's sight range after the owner's {@link Stat#SIGHT_RANGE} modifiers.
- * Each running tick the phase hides every cell, then reveals the sight of every owned unit of the pool, in slot order, to its owner and the
- * players the owner shares its vision with ({@link PlayerRelations#getVisionRecipients}). A sight spreads from the unit's cell ring by ring
- * ({@link GridTopology#getRingColumn}): a cell is revealed when its centre lies within the sight range of the unit's position, it lies no higher
- * than the walk cell the unit stands on (the elevation of a cell is the highest elevation of the walk cells whose centres lie in it), and a
- * neighbour of it on an inner ring was revealed by the same sight. So higher ground is not seen from below and hides what lies behind it. A
- * change of the elevations recomputes the elevation of the cells over the rectangle of walk cells the system hears ({@link TerrainChangeListener}).
+ * A unit sees the sight range of its type, in world units, after the owner's {@link Stat#SIGHT_RANGE} modifiers. Each tick the phase hides every
+ * cell, then reveals the sight of every owned unit, in pool order, to the vision recipients of its owner
+ * ({@link PlayerRelations#getVisionRecipients}). A sight spreads from the unit's cell ring by ring ({@link GridTopology#getRingColumn}): a cell is
+ * revealed if its center lies within the sight range, it lies no higher than the walk cell the unit stands on, and a neighbour of it on an
+ * inner ring was revealed by the same sight. The elevation of a cell is the highest elevation of the walk cells whose centers lie in it; terrain
+ * changes update it ({@link TerrainChangeListener}).
  * <p>
- * A cloaked unit is detected by its owner, by the players its owner shares its vision with and, after each phase, by the players the owner of
- * every complete detector (a unit whose type has the tag {@link UnitTag#DETECTOR}) shares its vision with, when the detector's sight range
- * reaches the cloaked unit's position, the Euclidean distance between the positions. The relations are read when they are used, so a change
- * during the game counts at once.
+ * A cloaked unit is detected by its owner and the players its owner shares its vision with. After each phase it is also detected by the vision
+ * recipients of the owner of every complete detector (a unit whose type has the tag {@link UnitTag#DETECTOR}) whose sight range reaches the
+ * unit's position by Euclidean distance. The relations are read when used.
  * <p>
- * Determinism contract: the phase visits the units in slot order and the cells of a sight ring by ring in the topology's ring order; the queries
- * read the state of the last update. Nothing draws a random value or allocates. The cells each player sees and has seen and the players that
- * detect each unit, one bit per player in the words of a {@link PlayerSet}, are mixed into the state hash and written to the snapshot; the
- * detection words follow the capacity of the unit pool ({@link org.fogofwarlabs.sc4j.engine.entity.pool.PoolCapacityListener}). The cloaked flags
- * are a unit column this system declares, part of the unit pool's hash and snapshot.
+ * Determinism contract: the phase visits the units in pool order and the cells of a sight in the topology's ring order; the queries read the
+ * state of the last update. Nothing draws a random value or allocates. The visible, explored and detection bits, one bit per player in the
+ * words of a {@link PlayerSet}, are part of the state hash and the snapshot; the detection words follow the capacity of the unit pool
+ * ({@link PoolCapacityListener}). The cloaked flags are a unit column.
  */
 public final class StandardVisibilitySystem implements VisibilitySystem, StateHashContributor, SnapshotContributor, TickPhase, TerrainChangeListener {
     /**
@@ -107,7 +106,7 @@ public final class StandardVisibilitySystem implements VisibilitySystem, StateHa
     private int reachMark;
 
     /**
-     * Creates a {@link StandardVisibilitySystem} instance; it sees nothing until it is attached.
+     * Creates a {@link StandardVisibilitySystem} instance that sees nothing until it is attached.
      */
     public StandardVisibilitySystem() {
         this.units     = null;
@@ -137,9 +136,8 @@ public final class StandardVisibilitySystem implements VisibilitySystem, StateHa
     }
 
     /**
-     * Declares the columns this system keeps per entity, such as its per-unit state; the game creates them in its pools after the columns of
-     * the game definition, in system registration order. Called once per game, after every system is created and before the pools exist; the
-     * default declares nothing.
+     * Declares the columns this system keeps per entity; the game creates them in its pools after the columns of the game definition, in system
+     * registration order. Called once per game, after every system is created and before the pools exist.
      * <p>
      * Declares the unit column of the cloaked flag.
      *
@@ -153,9 +151,8 @@ public final class StandardVisibilitySystem implements VisibilitySystem, StateHa
     /**
      * Resolves what this system uses from the game. Called once, after every system exists.
      * <p>
-     * Binds the unit pool with the cloaked flag column, the content, the player relations and the map of the game, creates the words of the
-     * cells and the units for its player count, reads the elevation of every cell from the game's terrain and follows the capacity of the unit
-     * pool.
+     * Binds the unit pool, the content, the player relations and the map, creates the words for the player count, reads the elevation of every
+     * cell and follows the capacity of the unit pool.
      *
      * @param game the game
      * @throws IllegalStateException if the game has no map
@@ -204,8 +201,8 @@ public final class StandardVisibilitySystem implements VisibilitySystem, StateHa
     /**
      * Called when cells of a layer of the terrain changed.
      * <p>
-     * Recomputes the elevation of every cell that holds the centre of a walk cell of the rectangle when the elevations changed; a change before
-     * the system is attached reads nothing, since attaching reads every elevation.
+     * Recomputes the elevation of every cell that holds the center of a walk cell of the rectangle if the elevations changed. Does nothing before
+     * the system is attached.
      *
      * @param key         the key of the changed layer
      * @param firstColumn the first column of the rectangle that holds the changed cells
@@ -285,10 +282,9 @@ public final class StandardVisibilitySystem implements VisibilitySystem, StateHa
     }
 
     /**
-     * Checks whether a player detects a cloaked or burrowed unit.
+     * Checks whether a player detects a unit that may be hidden from it, such as a cloaked unit.
      * <p>
-     * The standard system detects a cloaked unit for its owner, the players its owner shares its vision with and the players the detectors of
-     * the last phase reached, as the class description says.
+     * Detects a cloaked unit for its owner, the players its owner shares its vision with and the players the detectors of the last phase reached.
      *
      * @param player the player
      * @param unit   the unit
@@ -312,8 +308,7 @@ public final class StandardVisibilitySystem implements VisibilitySystem, StateHa
     /**
      * Returns the current sight range of a unit, after its stat modifiers.
      * <p>
-     * The standard system reads the unit type's sight range after the owner's {@link Stat#SIGHT_RANGE} modifiers; a unit without a type sees
-     * nothing.
+     * Reads the unit type's sight range after the owner's {@link Stat#SIGHT_RANGE} modifiers; a unit without a type sees nothing.
      *
      * @param unit the unit
      * @return the sight range in world units
@@ -342,8 +337,7 @@ public final class StandardVisibilitySystem implements VisibilitySystem, StateHa
     /**
      * Updates the sight a unit gives its owner after it moved, changed type or changed its sight range.
      * <p>
-     * The standard system reveals the unit's sight to its owner and the players the owner shares its vision with now, ring by ring from the
-     * unit's cell as the class description says; a unit without an owner or sight, or outside the map, reveals nothing.
+     * Reveals the unit's sight to the vision recipients of its owner. A unit without an owner or sight, or outside the map, reveals nothing.
      *
      * @param unit the unit
      * @throws IllegalStateException if the system is not attached
@@ -411,8 +405,7 @@ public final class StandardVisibilitySystem implements VisibilitySystem, StateHa
     /**
      * Runs this phase of the current tick.
      * <p>
-     * Hides every cell, then reveals the sight of every unit of the pool in slot order, then detects every cloaked unit in slot order with the
-     * detectors in slot order.
+     * Hides every cell, reveals the sight of every unit in pool order, then detects every cloaked unit in pool order.
      *
      * @param game the game
      * @throws IllegalStateException if the system is not attached
@@ -439,13 +432,15 @@ public final class StandardVisibilitySystem implements VisibilitySystem, StateHa
     }
 
     /**
-     * Mixes this part of the simulation state into the hash: the visible words of every cell, the explored words of every cell, then the
-     * detection words of every unit slot.
+     * Mixes this part of the simulation state into the hash, as the pass of a scope holds it.
+     * <p>
+     * Mixes the visible words of every cell, the explored words of every cell, then the detection words of every pool slot of the unit pool.
      *
-     * @param hash the hash being computed
+     * @param hash  the hash being computed
+     * @param scope the scope of the pass, {@link StateScope#SHARED} for the shared state hash or {@link StateScope#MACHINE} for the full one
      */
     @Override
-    public void contributeStateHash(@NotNull StateHash hash) {
+    public void contributeStateHash(@NotNull StateHash hash, @NotNull StateScope scope) {
         for (long word : this.visible) {
             hash.mixLong(word);
         }
@@ -460,7 +455,26 @@ public final class StandardVisibilitySystem implements VisibilitySystem, StateHa
     }
 
     /**
-     * Writes this part of the simulation state: the visible and explored words of the cells and the detection words of the unit slots.
+     * Tests whether this part can write its state concurrently with the other parts of its game that answer {@code true}
+     * ({@link StateSnapshotBuffer#capture}). Such a part's {@link #writeSnapshot} only reads, or changes
+     * only state that no other part's {@link #writeSnapshot}, {@link StateHashContributor#contributeStateHash} or getter reads, and writes the same
+     * values on any thread. It never runs while the game runs a tick or while the same part writes its state for another capture. A part made of
+     * other contributors answers for them too ({@link SnapshotContributor#isConcurrentCaptureReady}). A part that answers {@code false} is written
+     * alone, after every part before it and before every part after it, as a single writer writes it.
+     * <p>
+     * Writing reads only this part's own state.
+     *
+     * @return {@code true}
+     */
+    @Override
+    public boolean canCaptureConcurrently() {
+        return true;
+    }
+
+    /**
+     * Writes this part of the simulation state.
+     * <p>
+     * Writes the visible and explored words of the cells and the detection words of the pool slots of the unit pool.
      *
      * @param writer the writer of the snapshot
      */
@@ -475,7 +489,7 @@ public final class StandardVisibilitySystem implements VisibilitySystem, StateHa
      * Reads this part of the simulation state back, replacing the current values.
      *
      * @param reader the reader of the snapshot
-     * @throws IOException if the snapshot ends early or holds another number of values
+     * @throws IOException if the snapshot ends early or its values do not fit this part
      */
     @Override
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
@@ -485,7 +499,7 @@ public final class StandardVisibilitySystem implements VisibilitySystem, StateHa
     }
 
     /**
-     * Links the walk cells whose centres lie in each cell of the topology, in walk cell order.
+     * Links the walk cells whose centers lie in each cell of the topology, in walk cell order.
      */
     private void linkWalkCells(@NotNull GridTopology walkCells, @NotNull GridTopology topology) {
         int walkColumnCount = walkCells.getColumnCount();
@@ -507,7 +521,7 @@ public final class StandardVisibilitySystem implements VisibilitySystem, StateHa
     }
 
     /**
-     * Returns the elevation of a cell of the topology: the highest elevation of the walk cells whose centres lie in it, {@code 0} without one.
+     * Returns the elevation of a cell of the topology: the highest elevation of the walk cells whose centers lie in it, {@code 0} without one.
      */
     private int findCellElevation(@NotNull GameTerrain attachedTerrain, int cell) {
         int walkColumnCount = attachedTerrain.getWalkGrid().getColumnCount();
@@ -532,8 +546,7 @@ public final class StandardVisibilitySystem implements VisibilitySystem, StateHa
     }
 
     /**
-     * Follows a change of the unit pool's capacity: the detection words of the slots above a smaller capacity are dropped, the added slots are
-     * detected by nobody.
+     * Resizes the detection words to the unit pool's capacity; the units of added pool slots are detected by nobody.
      */
     private void resizeDetections(@NotNull EntityPool<?> pool, int previousCapacity) {
         this.detections = Arrays.copyOf(this.detections, Math.multiplyExact(pool.getCapacity() + 1, this.wordCount));
@@ -588,8 +601,7 @@ public final class StandardVisibilitySystem implements VisibilitySystem, StateHa
     }
 
     /**
-     * Sets the detection words of a cloaked unit to the players that detect it through a detector: the players the owner of every complete
-     * detector whose sight range reaches the unit shares its vision with.
+     * Adds to the detection words of a cloaked unit the vision recipients of the owner of every complete detector whose sight range reaches it.
      */
     private void detect(@NotNull EntityPool<Unit> pool, @NotNull Unit unit) {
         GameContent attachedContent = requireAttached(this.content);

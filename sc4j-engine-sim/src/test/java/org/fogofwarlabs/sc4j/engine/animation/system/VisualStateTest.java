@@ -22,9 +22,8 @@ import java.io.IOException;
 import java.util.List;
 
 /**
- * Tests the visual state of an entity kind as columns of its pool: the visual type that resets or keeps the animation, starting with a cleared
- * or a kept call stack, typed or raw, stopping, the wait countdown, the writers of every animation value with raw values, the pool membership,
- * slot reuse, a state snapshot round trip of animated units and the visual state of a pool outside a game.
+ * Tests the visual state of an entity kind: visual type changes, typed and raw starts, stopping, the wait countdown, raw writers, pool
+ * membership, slot reuse, snapshots and a pool outside a game.
  */
 final class VisualStateTest {
     private static final int CALL_STACK_CAPACITY = 1;

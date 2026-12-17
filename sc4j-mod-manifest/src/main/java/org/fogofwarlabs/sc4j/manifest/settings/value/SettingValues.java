@@ -14,11 +14,9 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Holds the validated, typed values of a group of settings ({@link SettingsSchema}): the saved values with the defaults of the settings that
- * have none. A value is read and changed by its typed key ({@link SettingKey}); a change passes the setting's checks first and reaches the
- * listeners. {@link #toSavedValues} gives the values in the form of a settings value file, without the values equal to their defaults. Each
- * change of the values the file would keep counts ({@link #getChangeCount}), so whoever saves them knows whether they changed since. The
- * values are used on one thread.
+ * Holds the validated, typed values of a {@link SettingsSchema}: the saved values and the defaults of the settings without one. A value is read
+ * and set by its {@link SettingKey}; a set value passes the setting's checks first and is reported to the listeners. {@link #toSavedValues}
+ * returns the values in the settings value file's form, and {@link #getChangeCount} counts the changes. The values are not thread-safe.
  */
 public final class SettingValues {
     /**
@@ -63,7 +61,7 @@ public final class SettingValues {
     }
 
     /**
-     * Creates a {@link SettingValues} instance of the defaults of a schema, for settings nothing is saved for yet.
+     * Creates a {@link SettingValues} instance with the defaults of a schema.
      *
      * @param schema the settings schema
      * @return the created {@link SettingValues} instance
@@ -74,7 +72,7 @@ public final class SettingValues {
     }
 
     /**
-     * Creates a {@link SettingValues} instance of the schema without settings ({@link SettingsSchema#EMPTY}), for a group that holds no value.
+     * Creates a {@link SettingValues} instance of the schema without settings ({@link SettingsSchema#EMPTY}).
      *
      * @return the created {@link SettingValues} instance
      */
@@ -117,7 +115,7 @@ public final class SettingValues {
     }
 
     /**
-     * @return the number of changes of the values since they were created; a caller that saves them compares it with the count at its last save
+     * @return the number of value changes since creation
      */
     public long getChangeCount() {
         return this.changeCount;
@@ -171,7 +169,7 @@ public final class SettingValues {
     }
 
     /**
-     * Sets the value of a setting once it passes the setting's checks, and tells the listeners when it changed.
+     * Sets the value of a setting after checking it, and notifies the listeners if the value changed.
      *
      * @param <T>   the Java type of the value
      * @param key   the key of the setting
@@ -228,9 +226,8 @@ public final class SettingValues {
     }
 
     /**
-     * Returns the values as the settings value file stores them ({@link SettingValuesFile#write}). A value equal to its setting's default is
-     * left out, so the setting follows its default, also a default a later version gives it; the value of a shared setting
-     * ({@link SettingDefinition#getSharedName}) is kept, as other mods read it.
+     * Returns the values in the settings value file's form ({@link SettingValuesFile#write}). A value equal to its setting's default is left
+     * out, except for a shared setting ({@link SettingDefinition#getSharedName}).
      *
      * @return the JSON values by name, in schema order
      */

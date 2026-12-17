@@ -367,7 +367,7 @@
     -fx-effect: dropshadow(gaussian, #000000a0, 18, 0.15, 0, 4);
 }
 
-/* Every panel header has this one height, whether it holds controls or not; its controls are centred in it. The padding leaves the same
+/* Every panel header has this one height, whether it holds controls or not; its controls are centered in it. The padding leaves the same
    room above, below and right of a small button; the header widens the room right of a lower control to the room above and below it. */
 .panel-header {
     -fx-pref-height: 47;
@@ -914,7 +914,7 @@
     -fx-background-color: transparent;
 }
 
-/* Text of an empty list: centred, also when it wraps, with the room of a panel body around it. */
+/* Text of an empty list: centered, also when it wraps, with the room of a panel body around it. */
 .list-view .placeholder {
     -fx-padding: 16;
 }

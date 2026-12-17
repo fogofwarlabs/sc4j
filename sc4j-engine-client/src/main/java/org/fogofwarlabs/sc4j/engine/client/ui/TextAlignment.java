@@ -9,7 +9,7 @@ public enum TextAlignment {
      */
     LEFT,
     /**
-     * The text is centred.
+     * The text is centered.
      */
     CENTER,
     /**

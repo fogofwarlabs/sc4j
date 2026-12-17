@@ -58,14 +58,14 @@ public enum RecordOffer {
     /**
      * Creates a {@link RecordOffer} instance.
      *
-     * @param status the result status a node answers
+     * @param status the result status a peer answers
      */
     RecordOffer(@NotNull ResultStatus status) {
         this.status = status;
     }
 
     /**
-     * @return the result status a node answers for the outcome
+     * @return the result status a peer answers for the outcome
      */
     public @NotNull ResultStatus getStatus() {
         return this.status;

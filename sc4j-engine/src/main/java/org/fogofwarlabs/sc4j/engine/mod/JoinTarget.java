@@ -26,7 +26,7 @@ public final class JoinTarget {
 
     /**
      * Creates a {@link JoinTarget} instance from its text form: {@code beaconlink:<room id>} for a Beacon.Link room, else {@code host:port},
-     * {@code :port} or {@code port} for a network address, whose host is resolved now (it stays unresolved when the name is unknown).
+     * {@code :port} or {@code port} for a network address, whose host is resolved while parsing (it stays unresolved when the name is unknown).
      *
      * @param text the text form
      * @return the created {@link JoinTarget} instance
@@ -112,6 +112,7 @@ public final class JoinTarget {
     public @Nullable String findBeaconLinkRoom() {
         return this.beaconLinkRoom;
     }
+
 
     /**
      * @return the text form ({@link #parse})

@@ -22,9 +22,7 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 
 /**
- * Tests the minimap mapping between its rectangle and the map in both engine projections: the rectangle shows the map's projected bounds at their own
- * aspect, centred (a square from above, a diamond twice as wide as high in the isometric projection), a press moves the camera there, and pings
- * move on with the time.
+ * Tests the minimap's mapping between its rectangle and the map in both engine projections, its camera press and its pings.
  */
 final class MinimapTest {
     private static final float MINIMAP_LEFT = 10;
@@ -61,11 +59,11 @@ final class MinimapTest {
         GameView view = new SkirmishSessionScenario().getView();
         Camera camera = new Camera(new SquareProjection(), view.getMapWidth(), view.getMapHeight());
         Minimap minimap = createMinimap(view, camera);
-        CommandTarget centre = minimap.pick(MINIMAP_LEFT + MINIMAP_SIZE / 2, MINIMAP_TOP + MINIMAP_SIZE / 2);
+        CommandTarget center = minimap.pick(MINIMAP_LEFT + MINIMAP_SIZE / 2, MINIMAP_TOP + MINIMAP_SIZE / 2);
 
-        Assertions.assertNotNull(centre);
-        Assertions.assertEquals(view.getMapWidth() / 2f, centre.getX(), DELTA);
-        Assertions.assertEquals(view.getMapHeight() / 2f, centre.getY(), DELTA);
+        Assertions.assertNotNull(center);
+        Assertions.assertEquals(view.getMapWidth() / 2f, center.getX(), DELTA);
+        Assertions.assertEquals(view.getMapHeight() / 2f, center.getY(), DELTA);
         Assertions.assertEquals(0, minimap.toWorldX(MINIMAP_LEFT, MINIMAP_TOP));
         Assertions.assertEquals(view.getMapWidth() - 1, minimap.toWorldX(MINIMAP_LEFT + MINIMAP_SIZE, MINIMAP_TOP));
         Assertions.assertEquals(view.getTerrain().getTileGrid().getColumnCount(),
@@ -96,7 +94,7 @@ final class MinimapTest {
     }
 
     @Test
-    void minimap_fills_its_map_area_at_the_aspect_of_the_projected_map_centred_in_its_rectangle() throws IOException {
+    void minimap_fills_its_map_area_at_the_aspect_of_the_projected_map_centered_in_its_rectangle() throws IOException {
         GameView view = new SkirmishSessionScenario().getView();
         int tileSize = view.getTerrain().getTileGrid().getCellWidth();
         WorldProjection projection = new IsometricProjection(tileSize, ISOMETRIC_TILE_WIDTH, ISOMETRIC_TILE_HEIGHT);
@@ -107,7 +105,7 @@ final class MinimapTest {
         Assertions.assertTrue(aspect > 1, "the isometric map is wider than high");
         Assertions.assertEquals(MINIMAP_SIZE, minimap.getMapAreaWidth(), DELTA, "the map area takes the rectangle's width");
         Assertions.assertEquals(MINIMAP_SIZE / aspect, minimap.getMapAreaHeight(), DELTA);
-        Assertions.assertEquals(MINIMAP_TOP + (MINIMAP_SIZE - minimap.getMapAreaHeight()) / 2, minimap.getMapAreaTop(), DELTA, "the area is centred");
+        Assertions.assertEquals(MINIMAP_TOP + (MINIMAP_SIZE - minimap.getMapAreaHeight()) / 2, minimap.getMapAreaTop(), DELTA, "the area is centered");
     }
 
     @Test

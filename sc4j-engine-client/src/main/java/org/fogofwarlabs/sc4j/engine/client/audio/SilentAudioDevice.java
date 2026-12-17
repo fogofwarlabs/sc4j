@@ -10,8 +10,8 @@ import java.util.Deque;
 import java.util.function.LongSupplier;
 
 /**
- * Plays sound without output: a voice plays for the length of its samples on a supplied clock and then ends, exactly as an output device would
- * report it. For headless clients, servers and tests; nothing is audible.
+ * Plays sound without output on a supplied clock, for headless clients, servers and tests. A voice plays for the length of its samples and then
+ * ends.
  * <p>
  * A buffer plays for {@code frames * 1e9 / sampleRate} nanoseconds; a looping voice plays until it is stopped. A stream voice plays its
  * clips one after the other from the time it started; a clip queued after the queue ran dry waits for the next start.
@@ -64,7 +64,7 @@ public final class SilentAudioDevice implements AudioDevice {
 
 
         /**
-         * Releases the samples. A released buffer must not be used again; a voice must not hold it when it is released. Never throws.
+         * Releases the samples. No voice may hold the buffer when it is released, and a released buffer must not be used again. Never throws.
          */
         @Override
         public void release() {
@@ -150,7 +150,7 @@ public final class SilentAudioDevice implements AudioDevice {
         /**
          * Sets the stereo position of a mono buffer; stereo buffers keep their own channels.
          *
-         * @param pan the position from {@code -1} (left) through {@code 0} (centre) to {@code 1} (right)
+         * @param pan the position from {@code -1} (left) through {@code 0} (center) to {@code 1} (right)
          */
         @Override
         public void setPan(float pan) {
@@ -248,7 +248,7 @@ public final class SilentAudioDevice implements AudioDevice {
         /**
          * Sets the stereo position of mono clips; stereo clips keep their own channels.
          *
-         * @param pan the position from {@code -1} (left) through {@code 0} (centre) to {@code 1} (right)
+         * @param pan the position from {@code -1} (left) through {@code 0} (center) to {@code 1} (right)
          */
         @Override
         public void setPan(float pan) {
@@ -355,7 +355,7 @@ public final class SilentAudioDevice implements AudioDevice {
     /**
      * Creates a {@link SilentAudioDevice} instance.
      *
-     * @param clock the time base in nanoseconds, monotonic, for example {@link System#nanoTime()} or a simulated clock
+     * @param clock the monotonic playback clock in nanoseconds, such as {@link System#nanoTime()}
      */
     public SilentAudioDevice(@NotNull LongSupplier clock) {
         this.clock = clock;
@@ -364,7 +364,7 @@ public final class SilentAudioDevice implements AudioDevice {
     }
 
     /**
-     * @return the time base of playback in nanoseconds, monotonic: voices finish their buffers on it
+     * @return the monotonic playback time in nanoseconds, on which voices finish their buffers
      */
     @Override
     public long getTime() {
@@ -388,7 +388,7 @@ public final class SilentAudioDevice implements AudioDevice {
     }
 
     /**
-     * Creates a stopped voice without a buffer, at gain {@code 1} and centred.
+     * Creates a stopped voice without a buffer, at gain {@code 1} and centered.
      *
      * @return the created voice, which the caller releases
      * @throws IllegalStateException if the device is closed or cannot create a voice
@@ -401,7 +401,7 @@ public final class SilentAudioDevice implements AudioDevice {
     }
 
     /**
-     * Creates a stopped stream voice without clips, at gain {@code 1} and centred.
+     * Creates a stopped stream voice without clips, at gain {@code 1} and centered.
      *
      * @return the created voice, which the caller releases
      * @throws IllegalStateException if the device is closed or cannot create a voice
@@ -421,7 +421,7 @@ public final class SilentAudioDevice implements AudioDevice {
 
 
     /**
-     * Closes the device. Buffers and voices that were not released are released with it and must not be used again.
+     * Closes the device and releases the buffers and voices that were not released. They must not be used again.
      */
     @Override
     public void close() {

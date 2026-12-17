@@ -16,12 +16,10 @@ import org.jetbrains.annotations.NotNull;
 import java.util.List;
 
 /**
- * Decides what the game's rules let a unit make, now or later: the offers of a command card. A unit type, tech or upgrade is offered to a unit
- * whose type lists it ({@link PlayerActions#getConstructionOffers}, {@link PlayerActions#getTrainingOffers},
- * {@link PlayerActions#getResearchOffers}, {@link PlayerActions#getUpgradeOffers}) and whose requirement for it is attainable
- * ({@link org.fogofwarlabs.sc4j.engine.rules.requirement.RequirementResult#isAttainable}); training needs a production queue as well. A
- * producer is a unit that is offered the training of a unit type. The client decides no rule itself: the content, the requirement system and
- * the production system do.
+ * Decides what the game's rules offer a unit to make, now or later. A unit type, tech or upgrade is offered to a unit whose type lists it
+ * ({@link PlayerActions#getConstructionOffers}, {@link PlayerActions#getTrainingOffers}, {@link PlayerActions#getResearchOffers},
+ * {@link PlayerActions#getUpgradeOffers}) and whose requirement for it is attainable
+ * ({@link org.fogofwarlabs.sc4j.engine.rules.requirement.RequirementResult#isAttainable}); training also needs a production queue.
  */
 public final class ProductionOffers {
     private final @NotNull PlayerActions actions;
@@ -89,7 +87,7 @@ public final class ProductionOffers {
     }
 
     /**
-     * Checks whether a unit is a producer: it has an owner and is offered the training of a unit type.
+     * Checks whether a unit is a producer: it has an owner and a production queue and is offered the training of a unit type.
      *
      * @param unit the unit
      * @return {@code true} if the unit trains units, {@code false} otherwise
@@ -111,8 +109,7 @@ public final class ProductionOffers {
     }
 
     /**
-     * Checks whether a unit of a player is offered a content type: the offers of the unit's type list it and the requirement of the action is
-     * attainable for the unit.
+     * Checks whether a unit of a player is offered a content type.
      *
      * @param <T>    the class of the content type
      * @param action the requirement action of the offer

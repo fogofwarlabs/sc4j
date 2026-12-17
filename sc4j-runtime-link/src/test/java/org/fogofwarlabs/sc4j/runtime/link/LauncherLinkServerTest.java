@@ -1,8 +1,12 @@
 package org.fogofwarlabs.sc4j.runtime.link;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.work.WorkService;
+import org.fogofwarlabs.sc4j.base.work.WorkSettings;
 import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -41,12 +45,24 @@ final class LauncherLinkServerTest {
         return failure.getCause();
     }
 
+    private @NotNull WorkService service;
+
+    @BeforeEach
+    void createService() {
+        this.service = WorkService.create(WorkSettings.createDefault());
+    }
+
+    @AfterEach
+    void closeService() {
+        this.service.close();
+    }
+
     @Test
     void request_should_reach_the_handler_of_its_service_and_return_its_response(@TempDir(factory = SocketTempDirFactory.class) @NotNull Path directory) throws Exception {
         try (LauncherLinkServer server = LauncherLinkServer.open(LauncherLinkAddress.create(directory.resolve(SOCKET_NAME)), VERSION)) {
             server.register(ECHO_SERVICE, payload -> CompletableFuture.completedFuture(toBytes("echo " + new String(payload, StandardCharsets.UTF_8))));
 
-            try (LauncherLinkClient client = LauncherLinkClient.connect(server.getAddress(), VERSION)) {
+            try (LauncherLinkClient client = LauncherLinkClient.connect(server.getAddress(), VERSION, this.service.getRoot())) {
                 CompletableFuture<byte[]> first = client.request(ECHO_SERVICE, toBytes("one"));
                 CompletableFuture<byte[]> second = client.request(ECHO_SERVICE, toBytes("two"));
 
@@ -64,7 +80,7 @@ final class LauncherLinkServerTest {
                 throw Exceptions.newIllegalArgumentException("bad payload");
             });
 
-            try (LauncherLinkClient client = LauncherLinkClient.connect(server.getAddress(), VERSION)) {
+            try (LauncherLinkClient client = LauncherLinkClient.connect(server.getAddress(), VERSION, this.service.getRoot())) {
                 Throwable failed = awaitFailure(client.request(FAILING_SERVICE, new byte[0]));
                 Throwable thrown = awaitFailure(client.request(ECHO_SERVICE, new byte[0]));
                 Throwable unknown = awaitFailure(client.request("missing", new byte[0]));
@@ -91,8 +107,8 @@ final class LauncherLinkServerTest {
     @Test
     void publish_should_send_the_event_to_every_client(@TempDir(factory = SocketTempDirFactory.class) @NotNull Path directory) throws Exception {
         try (LauncherLinkServer server = LauncherLinkServer.open(LauncherLinkAddress.create(directory.resolve(SOCKET_NAME)), VERSION);
-             LauncherLinkClient first = LauncherLinkClient.connect(server.getAddress(), VERSION);
-             LauncherLinkClient second = LauncherLinkClient.connect(server.getAddress(), VERSION)) {
+             LauncherLinkClient first = LauncherLinkClient.connect(server.getAddress(), VERSION, this.service.getRoot());
+             LauncherLinkClient second = LauncherLinkClient.connect(server.getAddress(), VERSION, this.service.getRoot())) {
             CompletableFuture<String> firstEvent = new CompletableFuture<>();
             CompletableFuture<String> secondEvent = new CompletableFuture<>();
             CompletableFuture<String> otherService = new CompletableFuture<>();
@@ -115,10 +131,11 @@ final class LauncherLinkServerTest {
         try (LauncherLinkServer server = LauncherLinkServer.open(LauncherLinkAddress.create(socket), VERSION)) {
             LauncherLinkAddress wrongToken = LauncherLinkAddress.create(socket);
 
-            Assertions.assertThrows(LauncherLinkException.class, () -> LauncherLinkClient.connect(wrongToken, VERSION));
-            Assertions.assertThrows(LauncherLinkException.class, () -> LauncherLinkClient.connect(server.getAddress(), OTHER_VERSION));
+            Assertions.assertThrows(LauncherLinkException.class, () -> LauncherLinkClient.connect(wrongToken, VERSION, this.service.getRoot()));
+            Assertions.assertThrows(LauncherLinkException.class,
+                                    () -> LauncherLinkClient.connect(server.getAddress(), OTHER_VERSION, this.service.getRoot()));
 
-            try (LauncherLinkClient client = LauncherLinkClient.connect(server.getAddress(), VERSION)) {
+            try (LauncherLinkClient client = LauncherLinkClient.connect(server.getAddress(), VERSION, this.service.getRoot())) {
                 Assertions.assertFalse(client.isClosed(), "the right token and version are accepted");
             }
         }
@@ -155,7 +172,7 @@ final class LauncherLinkServerTest {
         try (LauncherLinkServer server = LauncherLinkServer.open(LauncherLinkAddress.create(directory.resolve(SOCKET_NAME)), VERSION)) {
             server.register(ECHO_SERVICE, payload -> CompletableFuture.completedFuture(oversized));
 
-            try (LauncherLinkClient client = LauncherLinkClient.connect(server.getAddress(), VERSION)) {
+            try (LauncherLinkClient client = LauncherLinkClient.connect(server.getAddress(), VERSION, this.service.getRoot())) {
                 Assertions.assertInstanceOf(LauncherLinkException.class, awaitFailure(client.request(ECHO_SERVICE, oversized)));
                 Assertions.assertInstanceOf(LauncherLinkException.class, awaitFailure(client.request(ECHO_SERVICE, new byte[0])));
                 Assertions.assertFalse(client.isClosed(), "an oversized request or response keeps the link open");

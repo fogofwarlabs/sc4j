@@ -10,15 +10,11 @@ import org.jetbrains.annotations.Nullable;
 import java.util.List;
 
 /**
- * Holds the {@link OrderBehavior} of every order type of one order system: one slot per type of a frozen order type registry, the index the
- * registry gives a type being its slot.
+ * Holds the {@link OrderBehavior} of every order type of one order system, one slot per type of an order type registry; the index of a type
+ * in the registry is its slot.
  * <p>
- * An order system creates its registry when the game is created, over the order types of the content (or a registry of the mod's own), registers the
- * behaviors before the first tick and then {@link #freeze freezes} it. Registering again before the freeze replaces the behavior of the type. A
- * lookup is an array read and allocates nothing.
- * <p>
- * The index form {@link #find(int)} is the fast path of a dispatcher whose unit stores its current order as the slot of the order type (the
- * content index), as a mod's own order byte does; every other caller names the type.
+ * Behaviors are registered before the first tick, then the registry is {@link #freeze frozen}. Registering again before the freeze replaces the
+ * behavior of the type. A lookup is an array read and allocates nothing; {@link #find(int)} looks a behavior up by slot.
  *
  * @param <B> the behavior type of the order system
  */
@@ -90,7 +86,7 @@ public final class OrderRegistry<B extends OrderBehavior<?>> {
     }
 
     /**
-     * Finds the behavior of the order type in a slot: the fast path of a dispatcher whose unit stores the slot.
+     * Finds the behavior of the order type in a slot.
      *
      * @param slot the slot of the order type, any value
      * @return the behavior, or {@code null} if the type has none or the slot is outside the registry

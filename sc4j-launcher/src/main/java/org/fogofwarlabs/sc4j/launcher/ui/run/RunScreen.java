@@ -22,9 +22,8 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Shows the Run screen: the state of the last run (running, ended, failed), the failure report with the last output lines
- * when the runtime ended with an error, and the whole output with the command line and the settings file in tabs. The
- * output grows while the runtime runs.
+ * Shows the Run screen: the state of the last run (running, ended, failed), the failure report with the last output lines when the runtime
+ * ended with an error, and the whole output with the command line and the settings file in tabs. The output grows while the runtime runs.
  */
 public final class RunScreen {
     private static final @NotNull DateTimeFormatter START_TIME_FORMAT = DateTimeFormatter.ofPattern("HH:mm:ss");
@@ -244,6 +243,7 @@ public final class RunScreen {
         VBox.setVgrow(tabs, Priority.ALWAYS);
 
         panel = PanelUtils.createPanel(this.texts.get("run.output"), PanelUtils.createPanelBody(tabs));
+
         VBox.setVgrow(panel, Priority.ALWAYS);
         HBox.setHgrow(panel, Priority.ALWAYS);
 

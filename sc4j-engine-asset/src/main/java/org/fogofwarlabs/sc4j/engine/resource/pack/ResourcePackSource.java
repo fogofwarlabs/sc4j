@@ -7,7 +7,7 @@ import java.io.IOException;
 import java.io.InputStream;
 
 /**
- * Reads the files of a standard pack from the resources of a class loader under a root path, such as a pack inside a mod's own jar.
+ * Reads the files of an engine standard data pack from the resources of a class loader under a root path, such as a pack inside a mod's own jar.
  */
 final class ResourcePackSource implements PackSource {
     private final @NotNull ClassLoader loader;
@@ -53,6 +53,7 @@ final class ResourcePackSource implements PackSource {
             return input.readAllBytes();
         }
     }
+
 
     /**
      * Closes the source; the class loader stays open.

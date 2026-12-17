@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.manifest.settings;
 
+import org.fogofwarlabs.sc4j.manifest.ModManifest;
 import org.fogofwarlabs.sc4j.manifest.text.LocalizedText;
 import org.jetbrains.annotations.NotNull;
 
@@ -8,13 +9,10 @@ import java.util.Map;
 
 /**
  * Defines the engine's own settings, which every mod has: the interface scale, the vertical sync, the window mode and size, the frame limits
- * of games and of menus, the double-press interval of the pointer buttons and the volumes. Their schema ({@link #SCHEMA}) follows the settings a
- * mod declares in its manifest ({@link org.fogofwarlabs.sc4j.manifest.ModManifest#getRunSettings()}), so they are saved with the mod's other
- * pre-run settings, per mod. The launcher's form shows only those the mod lists in its manifest ({@code engineSettings},
- * {@link org.fogofwarlabs.sc4j.manifest.ModManifest#getLauncherSettings()}), none by default. The engine's client reads them at the start of a
- * run and applies their changes while it runs; a mod's options screen may change them like its own options. A mod may not declare a setting of
- * the same key; it may give them defaults of its own in its manifest ({@code engineDefaults},
- * {@link org.fogofwarlabs.sc4j.manifest.ModManifest#getEngineSettings()}).
+ * of games and of menus, the double-press interval of the pointer buttons and the volumes. They are saved per mod with the mod's run settings
+ * ({@link ModManifest#getRunSettings()}). The launcher form shows only those the manifest lists ({@code engineSettings},
+ * {@link ModManifest#getLauncherSettings()}), none by default. A mod may not declare a setting of the same key, but may give them defaults of
+ * its own ({@code engineDefaults}, {@link ModManifest#getEngineSettings()}).
  */
 public final class EngineSettings {
     private static final @NotNull String ENGLISH = "en";

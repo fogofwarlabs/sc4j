@@ -58,8 +58,8 @@ final class ChannelHandshake implements RequestOwner {
      * @param ephemeral      this side's ephemeral key pair of the channel
      * @param nowMillis      the protocol clock time
      */
-    ChannelHandshake(@NotNull BeaconLinkClient client, @NotNull IdentityKey peer, long peerConnection, long receiveNumber,
-                     @NotNull EphemeralKeyPair ephemeral, long nowMillis) {
+    ChannelHandshake(@NotNull BeaconLinkClient client, @NotNull IdentityKey peer, long peerConnection,
+                     long receiveNumber, @NotNull EphemeralKeyPair ephemeral, long nowMillis) {
         this.client = client;
 
         this.peer           = peer;
@@ -177,8 +177,9 @@ final class ChannelHandshake implements RequestOwner {
      * @param nowMillis the protocol clock time
      */
     void sendOffers(long nowMillis) {
-        ChannelOffer offer = new ChannelOffer(this.client.getConnection(), this.receiveNumber, this.ephemeral.getPublicKey(), this.roomNumber,
-                                              this.joinIdentity, this.joinProof, this.listCandidates());
+        ChannelOffer offer = new ChannelOffer(this.client.getConnection(), this.receiveNumber, this.ephemeral.getPublicKey(),
+                                              this.roomNumber, this.joinIdentity, this.joinProof,
+                                              this.listCandidates());
         byte[] payload = offer.write();
 
         for (NodeSession node : this.client.getNodeSessions().getAll()) {
@@ -198,7 +199,8 @@ final class ChannelHandshake implements RequestOwner {
      * @param offerNumber the receive number of the other side, which its offer carried
      */
     void createAnswer(long offerNumber) {
-        this.answer = new ChannelAnswer(this.client.getConnection(), offerNumber, this.receiveNumber, this.ephemeral.getPublicKey(),
+        this.answer = new ChannelAnswer(this.client.getConnection(), offerNumber,
+                                        this.receiveNumber, this.ephemeral.getPublicKey(),
                                         this.listCandidates());
     }
 
@@ -217,6 +219,8 @@ final class ChannelHandshake implements RequestOwner {
 
     /**
      * Lists the session's address candidates for an offer or an answer, and notes whether they hold the session's mapped address.
+     *
+     * @return the candidates
      */
     private @NotNull List<@NotNull InetSocketAddress> listCandidates() {
         ClientReachability reachability = this.client.getReachability();

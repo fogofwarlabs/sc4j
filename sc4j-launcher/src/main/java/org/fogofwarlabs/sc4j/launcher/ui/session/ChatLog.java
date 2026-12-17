@@ -247,6 +247,8 @@ final class ChatLog {
         }
 
         /**
+         * @param sceneX the point's x in the scene
+         * @param sceneY the point's y in the scene
          * @return the UTF-16 index of the line's copied text nearest a point of the scene, on a line break of this part
          */
         private int findIndex(double sceneX, double sceneY) {
@@ -254,6 +256,8 @@ final class ChatLog {
         }
 
         /**
+         * @param sceneX the point's x in the scene
+         * @param sceneY the point's y in the scene
          * @return the link under a point of the scene, or {@code null} for none
          */
         private @Nullable TextLink findLink(double sceneX, double sceneY) {
@@ -280,7 +284,7 @@ final class ChatLog {
     }
 
     /**
-     * Shows one line of the log. The cell takes the pointer itself, its content never does, so that a drag goes on when lines come in.
+     * Shows one line of the log. The cell takes the pointer events; its content is transparent to the mouse.
      */
     private final class LineCell extends ListCell<Line> {
         private @Nullable LineFlow nameFlow;
@@ -372,6 +376,10 @@ final class ChatLog {
         /**
          * Finds the UTF-16 index of the line's copied text nearest a point of the scene: in the name left of the middle of the gap before the
          * text, else in the text.
+         *
+         * @param sceneX the point's x in the scene
+         * @param sceneY the point's y in the scene
+         * @return the found index, {@code 0} if the cell shows no line
          */
         private int findIndex(double sceneX, double sceneY) {
             LineFlow name = this.nameFlow;
@@ -410,6 +418,10 @@ final class ChatLog {
 
     /**
      * Counts the lines a log dropped at its start: the fewest previous lines after which the previous lines start the current ones.
+     *
+     * @param previous the lines shown before
+     * @param current  the lines to show
+     * @return the number of dropped lines
      */
     private static int countDroppedLines(@NotNull List<@NotNull Line> previous, @NotNull List<@NotNull Line> current) {
         for (int dropped = 0; dropped < previous.size(); dropped++) {
@@ -563,6 +575,9 @@ final class ChatLog {
 
     /**
      * Presses a cell: on a line the press starts a selection or selects a word on a double press, below the lines it ends the selection.
+     *
+     * @param cell  the pressed cell
+     * @param event the press
      */
     private void press(@NotNull LineCell cell, @NotNull MouseEvent event) {
         if (event.getButton() != MouseButton.PRIMARY) {
@@ -592,6 +607,8 @@ final class ChatLog {
     /**
      * Drags the end of the selection the press started, once the pointer left the press position; above or below the shown lines the end
      * goes to the start of the top line or the end of the bottom line.
+     *
+     * @param event the drag
      */
     private void drag(@NotNull MouseEvent event) {
         if (!event.isPrimaryButtonDown()) {
@@ -649,6 +666,8 @@ final class ChatLog {
     /**
      * Releases the press; the selection stays. A release without a move after a press on a link asks before the link opens; after a press
      * elsewhere on a translated line it switches the line between its translation and its original text.
+     *
+     * @param event the release
      */
     private void release(@NotNull MouseEvent event) {
         if (event.getButton() != MouseButton.PRIMARY) {
@@ -676,6 +695,9 @@ final class ChatLog {
 
     /**
      * Opens a menu at the pointer: the player's menu on a sender's name, else the log's menu with Copy and Select all.
+     *
+     * @param cell  the cell under the pointer
+     * @param event the menu request
      */
     private void openMenu(@NotNull LineCell cell, @NotNull ContextMenuEvent event) {
         Line line = cell.getItem();

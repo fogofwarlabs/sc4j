@@ -21,9 +21,10 @@ import java.util.Locale;
 import java.util.TreeSet;
 
 /**
- * Looks like the engine without pictures of a mod: the default {@link ClientLook}. Its font is the JDK's logical {@value #FONT_NAME} font
- * rasterized at {@value #FONT_SIZE} pixels for the printable ASCII and Latin-1 characters and every character of the engine's texts in the run's
- * locale; the menus are drawn in the toolkit's plain colours, the world without pictures ({@link StandardGameWorld}) and the scenes play no sound.
+ * Holds how the engine's default scenes look without pictures of a mod: the default {@link ClientLook}. Its font is the JDK's logical
+ * {@value #FONT_NAME} font rasterized at {@value #FONT_SIZE} pixels for the printable ASCII and Latin-1 characters and every character of the
+ * engine's texts in the run's locale; the menus are drawn in the toolkit's plain colours, the world without pictures ({@link StandardGameWorld})
+ * and the scenes play no sound.
  */
 public final class StandardLook implements ClientLook {
     /**
@@ -39,8 +40,10 @@ public final class StandardLook implements ClientLook {
     private static final int LAST_ASCII = 0x7E;
     private static final int FIRST_LATIN = 0xA0;
     private static final int LAST_LATIN = 0xFF;
+
     private static final int SHEET_COLUMNS = 32;
     private static final int CELL_MARGIN = 2;
+
     private static final int TEXT_COLOR = 0xFFFFFFFF;
     private static final int ALPHA_SHIFT = 24;
 

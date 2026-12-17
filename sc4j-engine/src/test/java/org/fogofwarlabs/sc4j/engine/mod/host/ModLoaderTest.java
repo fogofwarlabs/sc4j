@@ -34,12 +34,14 @@ final class ModLoaderTest {
     private static @NotNull LoadedMod load(@NotNull Path directory, @NotNull String entry) throws IOException, ManifestException, ModException {
         Path jar = directory.resolve(entry + ".jar");
 
-        TestJarUtils.write(jar, TestJarUtils.createEntries(MANIFEST.formatted(EngineVersion.CURRENT, entry), ExampleMod.class, NotAMod.class, ArgumentMod.class));
+        TestJarUtils.write(jar, TestJarUtils.createEntries(MANIFEST.formatted(EngineVersion.CURRENT, entry),
+                                                           ExampleMod.class, NotAMod.class, ArgumentMod.class));
 
         ModArchive archive = ModManifestReader.read(jar);
 
         return new ModLoader(ModLoaderTest.class.getClassLoader()).load(archive);
     }
+
 
     @Test
     void load_should_create_the_entry_from_the_mod_jar(@TempDir @NotNull Path directory) throws IOException, ManifestException, ModException {

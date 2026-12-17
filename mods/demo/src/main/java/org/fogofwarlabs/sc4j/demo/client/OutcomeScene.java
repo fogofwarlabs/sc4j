@@ -13,14 +13,15 @@ import org.jetbrains.annotations.Nullable;
 import java.io.IOException;
 
 /**
- * Shows how a game of the demo ended for the person over the victory or defeat backdrop, with the emblem of the person's faction above:
- * victory or defeat, the game, its game time and where its replay was stored. Continue returns to the main menu.
+ * Shows how a game of the demo ended for the local player over the victory or defeat backdrop, with the emblem of the local player's faction
+ * above: victory or defeat, the game, its game time and where its replay was stored. Continue returns to the main menu.
  */
 public final class OutcomeScene extends DemoMenuScene {
     /**
      * The pack id of the outcome's dialog.
      */
     public static final @NotNull String DIALOG = "outcome";
+
     /**
      * The id of the title.
      */
@@ -37,6 +38,7 @@ public final class OutcomeScene extends DemoMenuScene {
      * The id of the replay's file.
      */
     public static final int REPLAY_ID = 5;
+
     /**
      * The id of the continue button.
      */
@@ -60,8 +62,8 @@ public final class OutcomeScene extends DemoMenuScene {
      *
      * @param demo     the demo's shared services
      * @param menu     the main menu the continue button returns to
-     * @param outcome  the person's outcome
-     * @param faction  the person's faction, whose emblem shows, or {@code null} for none
+     * @param outcome  the local player's outcome
+     * @param faction  the local player's faction, whose emblem shows, or {@code null} for none
      * @param game     the game's description
      * @param gameTime the game time in ticks the game ran
      * @param replay   the stored replay's file name, or an empty text when none was stored
@@ -82,7 +84,7 @@ public final class OutcomeScene extends DemoMenuScene {
     }
 
     /**
-     * @return the person's outcome
+     * @return the local player's outcome
      */
     public @NotNull PlayerOutcome getOutcome() {
         return this.outcome;
@@ -126,7 +128,7 @@ public final class OutcomeScene extends DemoMenuScene {
     /**
      * Draws over the screen after the dialog.
      * <p>
-     * Draws the emblem of the person's faction centred above the dialog, at most {@value DemoMenuScene#EMBLEM_SIZE} pixels and smaller where
+     * Draws the emblem of the local player's faction centered above the dialog, at most {@value DemoMenuScene#EMBLEM_SIZE} pixels and smaller where
      * the space above is lower.
      *
      * @param surface the surface

@@ -41,6 +41,7 @@ public interface DatagramLink<A> extends Closeable {
      */
     @Nullable A receive(@NotNull ByteBuffer buffer) throws IOException;
 
+
     /**
      * Closes the link; it receives and sends nothing afterwards.
      *

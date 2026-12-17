@@ -31,41 +31,43 @@ import java.util.List;
 import java.util.SplittableRandom;
 
 /**
- * Tests one node on 127.0.0.1: registration with the address token and the observed address (every connection of a key up to the limit per key, a NAT
- * move of one connection), pings, publishing, listing (by mod topic, every fingerprint of the topic) and withdrawing rooms with their expiry, the
- * address tokens of the topic requests and the records taken only from mesh neighbours, signal relay to one connection, the rejection of unsigned,
- * forged, replayed, stale and oversize datagrams, the rate limits and the bounded stores; driven by hand: copies of a datagram spend no key rate, a
- * guessed answer for a seed is refused, no answer to an unproved source is longer than its request, and changed signed datagrams of every kind never
- * fail a handler.
+ * Tests a {@link MeshPeer} node: registration, pings, rooms, topic requests, relays, dropped datagrams, rate limits, bounded stores and the
+ * handling of copied, guessed and mutated datagrams.
  */
 final class MeshPeerTest {
     private static final @NotNull Logger LOGGER = Logger.of(MeshPeerTest.class);
+
     private static final @NotNull ModFingerprint FINGERPRINT = ModFingerprint.of(new byte[]{1, 1, 2, 3, 5, 8});
     private static final @NotNull ModFingerprint OTHER_FINGERPRINT = ModFingerprint.of(new byte[]{2, 7, 1, 8});
     private static final @NotNull TopicKey TOPIC = TopicKey.of(TopicKind.MOD, "fibonacci");
     private static final @NotNull TopicKey OTHER_TOPIC = TopicKey.of(TopicKind.MOD, "euler");
     private static final @NotNull TopicKey CHANNEL = TopicKey.ofChannel("General");
+
     private static final int CAPACITY = 4;
     private static final long ROOM_LIFETIME_MILLIS = 60_000L;
     private static final long SHORT_LIFETIME_MILLIS = 10_000L;
     private static final int REQUESTED_SECONDS = 1000;
+
     private static final long FIRST_CONNECTION = 1L;
     private static final long SECOND_CONNECTION = 2L;
     private static final long THIRD_CONNECTION = 3L;
+
     private static final long SIGN_OUT_DELAY_MILLIS = 1_000L;
     private static final long CLOCK_BEHIND_MILLIS = 60_000L;
     private static final int OVERSIZE_LENGTH = 1300;
     private static final int PROOF_DIFFICULTY = 8;
     private static final long ANNOUNCE_LIFETIME_SECONDS = 600L;
+
     private static final int COPIES = 10;
     private static final int GUESSES = 32;
     private static final int ROUNDS = 1;
+    private static final int LEAF_ROUNDS = 3;
     private static final long REQUEST_NUMBER_MASK = 0xffffffffL;
+
     private static final long FUZZ_SEED = 20261110L;
     private static final int FUZZ_ROUNDS = 1000;
     private static final int FUZZ_BURST = 1_000_000;
     private static final int FUZZ_SOURCES = 64;
-    private static final int LEAF_ROUNDS = 3;
     private static final int MAXIMUM_CHANGES = 3;
     private static final int MAINTENANCE_ROUNDS = 200;
     private static final int BYTE_MASK = 0xff;
@@ -90,14 +92,6 @@ final class MeshPeerTest {
         this.scenario.close();
     }
 
-    private @NotNull RoomAdvertisement createRoom(@NotNull IdentityKeyPair host, long number, long sequence, long lifetimeMillis,
-                                                  @NotNull ModFingerprint fingerprint) {
-        AdvertisedRoomBody description = new AdvertisedRoomBody(fingerprint, "Room " + number, "Ashen Ford", 1, CAPACITY);
-        long expiry = this.scenario.getClock().getEpochMillis() + lifetimeMillis;
-
-        return RoomAdvertisement.signPublication(host, PeerScenario.DEFAULT_CONNECTION, TOPIC, number, sequence, expiry,
-                                                 description, List.of(), null);
-    }
 
     @Test
     void register_should_require_the_address_token_then_register_at_the_observed_address() throws IOException {
@@ -236,8 +230,10 @@ final class MeshPeerTest {
         RoomAdvertisement room = this.createRoom(host.getKeyPair(), 1L, 1L, ROOM_LIFETIME_MILLIS, FINGERPRINT);
 
         Assertions.assertEquals(ResultStatus.NOT_REGISTERED, getStatus(host.request(new PublishRoomMessage(room), node, false)));
+
         host.register(node, FINGERPRINT);
         player.register(node, FINGERPRINT);
+
         Assertions.assertEquals(ResultStatus.ACCEPTED, getStatus(host.request(new PublishRoomMessage(room), node, false)));
         Assertions.assertEquals(ResultStatus.STALE, getStatus(host.request(new PublishRoomMessage(room), node, false)));
         Assertions.assertEquals(ResultStatus.INVALID, getStatus(player.request(new PublishRoomMessage(room), node, false)));
@@ -277,7 +273,9 @@ final class MeshPeerTest {
 
         Assertions.assertEquals(ResultStatus.ACCEPTED, getStatus(host.request(new PublishRoomMessage(shortRoom), node, false)));
         Assertions.assertEquals(2, list(player, node, TOPIC).getTotal());
+
         this.scenario.getClock().advance(SHORT_LIFETIME_MILLIS);
+
         Assertions.assertEquals(List.of(otherVersion), list(player, node, TOPIC).getAdvertisements());
     }
 
@@ -298,8 +296,10 @@ final class MeshPeerTest {
 
         Assertions.assertTrue(answer.isMember());
         Assertions.assertEquals(AddressTokens.TOKEN_LENGTH, answer.getToken().length);
-        Assertions.assertEquals(ResultStatus.INVALID, getStatus(member.request(new AnnounceMessage(TOPIC, card, new byte[AddressTokens.TOKEN_LENGTH]),
-                                                                               node, false)));
+
+        AnnounceMessage wrongToken = new AnnounceMessage(TOPIC, card, new byte[AddressTokens.TOKEN_LENGTH]);
+
+        Assertions.assertEquals(ResultStatus.INVALID, getStatus(member.request(wrongToken, node, false)));
 
         ResultMessage announced = (ResultMessage) member.request(new AnnounceMessage(TOPIC, card, answer.getToken()), node, false).getBody();
 
@@ -330,11 +330,13 @@ final class MeshPeerTest {
 
         sender.register(node, FINGERPRINT);
         target.register(node, FINGERPRINT);
+
         Assertions.assertEquals(ObservedAddressStatus.REGISTERED, otherDevice.register(node, FINGERPRINT, SECOND_CONNECTION).getStatus());
 
         SignalMessage toOtherDevice = new SignalMessage(target.getKey(), SECOND_CONNECTION, otherPayload);
 
         Assertions.assertEquals(ResultStatus.DELIVERED, getStatus(sender.request(toOtherDevice, node, false)));
+
         SignalMessage otherSignal = (SignalMessage) otherDevice.await(envelope -> envelope.getKind() == MessageKind.SIGNAL).getBody();
 
         Assertions.assertArrayEquals(otherPayload, otherSignal.getPayload());
@@ -354,7 +356,6 @@ final class MeshPeerTest {
         Assertions.assertEquals(ResultStatus.DELIVERED, getStatus(result));
 
         IdentityKey unknown = IdentityKeyPair.generate(new SecureRandom()).getPublicKey();
-
         SignalMessage toUnknownKey = new SignalMessage(unknown, PeerScenario.DEFAULT_CONNECTION, payload);
         SignalMessage toUnknownConnection = new SignalMessage(target.getKey(), FIRST_CONNECTION, payload);
 
@@ -372,11 +373,12 @@ final class MeshPeerTest {
         byte[] ephemeralKey = new byte[SealedMessage.EPHEMERAL_KEY_LENGTH];
 
         target.register(node, FINGERPRINT);
+
         Assertions.assertEquals(ObservedAddressStatus.REGISTERED, otherDevice.register(node, FINGERPRINT, SECOND_CONNECTION).getStatus());
 
         long request = sender.takeRequestNumber();
-        byte[] sealed = sender.getEncoder().encodeRequest(new SealedMessage(target.getKey(), SECOND_CONNECTION, ephemeralKey, new byte[]{7, 8}),
-                                                          request);
+        SealedMessage message = new SealedMessage(target.getKey(), SECOND_CONNECTION, ephemeralKey, new byte[]{7, 8});
+        byte[] sealed = sender.getEncoder().encodeRequest(message, request);
 
         sender.send(sealed, node);
 
@@ -478,6 +480,7 @@ final class MeshPeerTest {
 
         this.scenario.await(() -> statistics.getHandledCount(MessageKind.PING) + statistics.getDroppedCount(DropReason.KEY_RATE) == 6L,
                             "six pings");
+
         Assertions.assertEquals(4L, statistics.getHandledCount(MessageKind.PING));
         Assertions.assertEquals(2L, statistics.getDroppedCount(DropReason.KEY_RATE));
         Assertions.assertEquals(4, client.drain().size());
@@ -490,6 +493,7 @@ final class MeshPeerTest {
 
         this.scenario.await(() -> statistics.getHandledCount(MessageKind.PING) + statistics.getDroppedCount(DropReason.KEY_RATE) == 9L,
                             "three pings");
+
         Assertions.assertEquals(6L, statistics.getHandledCount(MessageKind.PING));
     }
 
@@ -502,7 +506,7 @@ final class MeshPeerTest {
         PeerStatistics statistics = node.getPeer().getStatistics();
         int forgeries = 8;
 
-        // The attacker claims the victim's key in pings it signs with its own key: the claim must not spend the victim's tokens.
+        // Pings signed by the attacker that claim the victim's key.
         for (int count = 0; count < forgeries; count++) {
             byte[] forged = attacker.getEncoder().encodePaddedRequest(new PingMessage(), attacker.takeRequestNumber());
 
@@ -535,6 +539,7 @@ final class MeshPeerTest {
 
         this.scenario.await(() -> statistics.getHandledCount(MessageKind.PING) + statistics.getDroppedCount(DropReason.ADDRESS_RATE) == 4L,
                             "four pings");
+
         Assertions.assertEquals(3L, statistics.getHandledCount(MessageKind.PING));
         Assertions.assertEquals(1L, statistics.getDroppedCount(DropReason.ADDRESS_RATE));
     }
@@ -578,7 +583,7 @@ final class MeshPeerTest {
         DirectPeerScenario.Sender copier = node.createSender();
         byte[] ping = victim.getEncoder().encodePaddedRequest(new PingMessage(), 1L);
 
-        // The copier got one of the victim's datagrams (sent to another peer) and resends it here from its own address.
+        // The copier resends a datagram of the victim from its own address.
         for (int copy = 0; copy < COPIES; copy++) {
             node.receive(ping, copier.getAddress());
         }
@@ -599,7 +604,7 @@ final class MeshPeerTest {
         DirectPeerScenario.Sender attacker = node.createSender();
         InetSocketAddress seed = node.createAddress();
 
-        // The attacker greets the peer, so that the peer greets it back with a request number next to the ones of its seed hellos.
+        // The peer greets the attacker back with a request number next to those of its seed hellos.
         node.getPeer().addSeed(seed);
         node.receive(attacker.getEncoder().encodePaddedRequest(new HelloMessage(attacker.getCard(), HelloMessage.ROUTING_CAPABILITY, "attacker"), 1L),
                      attacker.getAddress());
@@ -702,7 +707,7 @@ final class MeshPeerTest {
         List<byte[]> samples = new ArrayList<>();
         List<InetSocketAddress> sources = new ArrayList<>(List.of(sender.getAddress()));
 
-        // Many source addresses, so that the penalties of the changed datagrams (counted per key and address) leave most of them heard.
+        // Spreads the per-address penalties of the mutated datagrams over many sources.
         for (int index = 0; index < FUZZ_SOURCES; index++) {
             sources.add(node.createAddress());
         }
@@ -744,6 +749,15 @@ final class MeshPeerTest {
 
         Assertions.assertEquals(0L, statistics.getDroppedCount(DropReason.DEFECT), statistics.toString());
         Assertions.assertTrue(statistics.getDroppedCount(DropReason.MALFORMED) < FUZZ_ROUNDS, "some mutations decode and reach the handlers");
+    }
+
+
+    private @NotNull RoomAdvertisement createRoom(@NotNull IdentityKeyPair host, long number, long sequence, long lifetimeMillis,
+                                                  @NotNull ModFingerprint fingerprint) {
+        AdvertisedRoomBody description = new AdvertisedRoomBody(fingerprint, "Room " + number, "Ashen Ford", 1, CAPACITY);
+        long expiry = this.scenario.getClock().getEpochMillis() + lifetimeMillis;
+
+        return RoomAdvertisement.signPublication(host, PeerScenario.DEFAULT_CONNECTION, TOPIC, number, sequence, expiry, description, List.of(), null);
     }
 
     private @NotNull List<@NotNull Message> createRequests(@NotNull DirectPeerScenario node, @NotNull DirectPeerScenario.Sender sender) {

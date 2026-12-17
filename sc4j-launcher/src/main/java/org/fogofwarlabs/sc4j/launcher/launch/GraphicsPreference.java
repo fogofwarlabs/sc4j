@@ -16,12 +16,14 @@ import java.util.concurrent.TimeUnit;
 
 /**
  * Sets the Windows graphics preference of a program for the current user: the string value named by the program's path under
- * {@value #PREFERENCES_KEY}, whose entry {@value #HIGH_PERFORMANCE_ENTRY} runs the program on the high-performance GPU. The registry is read
- * and written with the system's {@code reg} ({@code %SystemRoot%\System32\reg.exe}), without elevation. Other operating systems have no such
- * preference: nothing is done there. A failure is logged and changes nothing.
+ * {@value #PREFERENCES_KEY}, whose entry {@value #HIGH_PERFORMANCE_ENTRY} runs the program on the high-performance GPU.
+ * <p>
+ * The registry is read and written with the system's {@code reg} ({@code %SystemRoot%\System32\reg.exe}), without elevation. On other
+ * operating systems nothing is done. A failure is logged and changes nothing.
  */
 public final class GraphicsPreference {
     private static final @NotNull Logger LOGGER = Logger.of(GraphicsPreference.class);
+
     private static final @NotNull String PREFERENCES_KEY = "HKCU\\Software\\Microsoft\\DirectX\\UserGpuPreferences";
     private static final @NotNull String GPU_PREFERENCE_PREFIX = "GpuPreference=";
     private static final @NotNull String HIGH_PERFORMANCE_ENTRY = "GpuPreference=2";
@@ -31,6 +33,7 @@ public final class GraphicsPreference {
     private static final @NotNull String HIGH_PERFORMANCE_DATA = "GpuPreference=2;";
     private static final @NotNull String ENTRY_SEPARATOR = ";";
     private static final @NotNull String STRING_TYPE = "REG_SZ";
+
     private static final @NotNull String SYSTEM_ROOT_VARIABLE = "SystemRoot";
     private static final @NotNull String REGISTRY_PROGRAM = "System32\\reg.exe";
     private static final @NotNull String REGISTRY_COMMAND = "reg";
@@ -41,6 +44,7 @@ public final class GraphicsPreference {
     private static final @NotNull String TYPE_ARGUMENT = "/t";
     private static final @NotNull String DATA_ARGUMENT = "/d";
     private static final @NotNull String FORCE_ARGUMENT = "/f";
+
     private static final @NotNull String NATIVE_ENCODING_PROPERTY = "native.encoding";
     private static final @NotNull String LINE_SEPARATOR_PATTERN = "\\R";
     private static final long COMMAND_TIMEOUT_SECONDS = 10L;
@@ -74,14 +78,15 @@ public final class GraphicsPreference {
         try (InputStream output = process.getInputStream()) {
             process.getOutputStream().close();
 
-            // The command ends at once; its output is read to the end before the wait.
+            // Reads the output to the end before the wait.
             byte[] contents = output.readAllBytes();
 
             if (!process.waitFor(COMMAND_TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
                 throw Exceptions.newIOException("The command {0} ran longer than {1} s.", command.getFirst(), COMMAND_TIMEOUT_SECONDS);
             }
 
-            Charset charset = Charset.forName(System.getProperty(NATIVE_ENCODING_PROPERTY, Charset.defaultCharset().name()), Charset.defaultCharset());
+            String encoding = System.getProperty(NATIVE_ENCODING_PROPERTY, Charset.defaultCharset().name());
+            Charset charset = Charset.forName(encoding, Charset.defaultCharset());
 
             return process.exitValue() == 0 ? new String(contents, charset) : null;
         } catch (InterruptedException exception) {
@@ -108,6 +113,7 @@ public final class GraphicsPreference {
     /**
      * Reads the data of the queried value from the output of {@code reg query}.
      *
+     * @param output the output of {@code reg query}
      * @return the data, or {@code null} if the output holds no string value
      */
     private static @Nullable String readData(@NotNull String output) {
@@ -159,7 +165,7 @@ public final class GraphicsPreference {
      * Creates a {@link GraphicsPreference} instance.
      *
      * @param supported whether the launcher runs on Windows, where the preference exists
-     * @param runner    runs {@code reg}
+     * @param runner    the runner of {@code reg}
      */
     GraphicsPreference(boolean supported, @NotNull CommandRunner runner) {
         this.supported       = supported;
@@ -175,7 +181,7 @@ public final class GraphicsPreference {
     }
 
     /**
-     * Sets a program to run on the high-performance GPU: writes {@value #HIGH_PERFORMANCE_ENTRY} into its preference value when the value is
+     * Sets a program to run on the high-performance GPU: writes {@value #HIGH_PERFORMANCE_ENTRY} into its preference value if the value is
      * missing or names another GPU, keeping the value's other entries. Blocks while {@code reg} runs.
      *
      * @param program the program's executable, an absolute path
@@ -205,8 +211,8 @@ public final class GraphicsPreference {
     }
 
     /**
-     * Removes the preference value of a program when its data is exactly {@value #HIGH_PERFORMANCE_DATA}, what {@link #addHighPerformance}
-     * writes for a missing value; a value that the user or another program changed stays. Blocks while {@code reg} runs.
+     * Removes the preference value of a program if its data is exactly {@value #HIGH_PERFORMANCE_DATA}, the data {@link #addHighPerformance}
+     * writes for a missing value. Any other value stays. Blocks while {@code reg} runs.
      *
      * @param program the program's executable, an absolute path
      */
@@ -236,7 +242,9 @@ public final class GraphicsPreference {
     /**
      * Reads the data of a program's preference value.
      *
+     * @param program the program's executable
      * @return the data, or {@code null} if the program has no preference value
+     * @throws IOException if {@code reg} cannot be started or runs too long
      */
     private @Nullable String queryData(@NotNull Path program) throws IOException {
         String output = this.runner.run(List.of(this.registryCommand, QUERY_ARGUMENT, PREFERENCES_KEY, VALUE_ARGUMENT, program.toString()));

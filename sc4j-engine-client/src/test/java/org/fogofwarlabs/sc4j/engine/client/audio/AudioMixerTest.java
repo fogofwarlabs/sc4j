@@ -10,8 +10,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Tests the engine mixer on a silent device: bus gains, the priority and oldest channel policies with their cues, owned buffers, music
- * channels, streams and closing.
+ * Checks the mixer's bus gains, channel policies, owned buffers, music channels, streams and closing on a silent device.
  */
 final class AudioMixerTest {
     private static final int SAMPLE_RATE = 1000;
@@ -40,7 +39,7 @@ final class AudioMixerTest {
         }
 
         /**
-         * @return the time base of playback in nanoseconds, monotonic: voices finish their buffers on it
+         * @return the monotonic playback time in nanoseconds, on which voices finish their buffers
          */
         @Override
         public long getTime() {
@@ -61,7 +60,7 @@ final class AudioMixerTest {
         }
 
         /**
-         * Creates a stopped voice without a buffer, at gain {@code 1} and centred.
+         * Creates a stopped voice without a buffer, at gain {@code 1} and centered.
          *
          * @return the created voice, which the caller releases
          * @throws IllegalStateException if the device is closed or cannot create a voice
@@ -76,7 +75,7 @@ final class AudioMixerTest {
         }
 
         /**
-         * Creates a stopped stream voice without clips, at gain {@code 1} and centred.
+         * Creates a stopped stream voice without clips, at gain {@code 1} and centered.
          *
          * @return the created voice, which the caller releases
          * @throws IllegalStateException if the device is closed or cannot create a voice
@@ -91,7 +90,7 @@ final class AudioMixerTest {
         }
 
         /**
-         * Closes the device. Buffers and voices that were not released are released with it and must not be used again.
+         * Closes the device and releases the buffers and voices that were not released. They must not be used again.
          */
         @Override
         public void close() {
@@ -136,7 +135,7 @@ final class AudioMixerTest {
         }
 
         /**
-         * Releases the samples. A released buffer must not be used again; a voice must not hold it when it is released. Never throws.
+         * Releases the samples. No voice may hold the buffer when it is released, and a released buffer must not be used again. Never throws.
          */
         @Override
         public void release() {
@@ -204,7 +203,7 @@ final class AudioMixerTest {
         /**
          * Sets the stereo position of a mono buffer; stereo buffers keep their own channels.
          *
-         * @param pan the position from {@code -1} (left) through {@code 0} (centre) to {@code 1} (right)
+         * @param pan the position from {@code -1} (left) through {@code 0} (center) to {@code 1} (right)
          */
         @Override
         public void setPan(float pan) {
@@ -280,7 +279,7 @@ final class AudioMixerTest {
         /**
          * Sets the stereo position of mono clips; stereo clips keep their own channels.
          *
-         * @param pan the position from {@code -1} (left) through {@code 0} (centre) to {@code 1} (right)
+         * @param pan the position from {@code -1} (left) through {@code 0} (center) to {@code 1} (right)
          */
         @Override
         public void setPan(float pan) {
@@ -324,7 +323,7 @@ final class AudioMixerTest {
     }
 
     /**
-     * A cue that no playing sound of the same name may share a channel time with.
+     * A cue that conflicts with playing cues of the same name.
      */
     private static final class NamedCue implements SoundCue {
         private final @NotNull String name;

@@ -3,7 +3,7 @@
  * ({@link org.fogofwarlabs.sc4j.beaconlink.api.community.PlayerPresence}), chat channels shared by every mod
  * ({@link org.fogofwarlabs.sc4j.beaconlink.api.community.ChatChannel}, {@link org.fogofwarlabs.sc4j.beaconlink.api.community.ChatLine},
  * {@link org.fogofwarlabs.sc4j.beaconlink.api.community.ChannelSummary}), whispers sealed end to end
- * ({@link org.fogofwarlabs.sc4j.beaconlink.api.community.Whisper}), friends and a local ignore list, all from
+ * ({@link org.fogofwarlabs.sc4j.beaconlink.api.community.Whisper}), friends and an ignore list kept off the network, all from
  * {@link org.fogofwarlabs.sc4j.beaconlink.api.community.CommunitySession}, which a session gives
  * ({@link org.fogofwarlabs.sc4j.beaconlink.api.BeaconLinkSession#getCommunity()}). Events come to
  * {@link org.fogofwarlabs.sc4j.beaconlink.api.community.CommunityListener}s on the session's thread. Players are objects

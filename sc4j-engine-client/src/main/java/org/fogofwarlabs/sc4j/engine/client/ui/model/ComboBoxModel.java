@@ -8,11 +8,8 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * Holds the items of a combo box, which of them can be chosen, the selected item and its open list: whether it is open, in which
- * direction and the item under the pointer. A combo box control draws the box and the list in its own look; the model holds no look.
- * <p>
- * The list opens only while the combo box takes input and has items. While it is open it takes the next press first, before every other
- * control: the press chooses the item under it ({@link #findItem}, {@link #chooseItem}) and closes the list, wherever it lands.
+ * Holds the items of a combo box, which items can be chosen, the selected item and the state of the open list: open, direction and the item
+ * under the pointer. The list opens only while the combo box takes input and has items.
  *
  * @param <T> the type of the items
  */
@@ -23,7 +20,7 @@ public final class ComboBoxModel<T> {
     public static final int NO_SELECTION = -1;
 
     /**
-     * Checks whether a list opens above its box: when it does not fit below the box and there is more room above.
+     * Checks whether a list opens above its box, which it does if it does not fit below the box and there is more room above.
      *
      * @param boxHeight  the height of the closed box
      * @param listHeight the height of the open list
@@ -87,7 +84,7 @@ public final class ComboBoxModel<T> {
     }
 
     /**
-     * Sets the items, each one that can be chosen; clears the selection and closes the list.
+     * Sets the items, all enabled, clears the selection and closes the list.
      *
      * @param items the items in order, copied
      */
@@ -100,7 +97,7 @@ public final class ComboBoxModel<T> {
     }
 
     /**
-     * Appends an item that can be chosen.
+     * Appends an enabled item.
      *
      * @param item the item
      */
@@ -136,7 +133,7 @@ public final class ComboBoxModel<T> {
      * Sets whether an item can be chosen from the open list.
      *
      * @param index   the item index
-     * @param enabled whether the item can be chosen
+     * @param enabled {@code true} if the item can be chosen
      * @throws IndexOutOfBoundsException if the index is not an item's
      */
     public void setItemEnabled(int index, boolean enabled) {
@@ -153,14 +150,14 @@ public final class ComboBoxModel<T> {
     /**
      * Selects an item.
      *
-     * @param index the item index; an index that is not an item's clears the selection
+     * @param index the item index, or any other value to clear the selection
      */
     public void select(int index) {
         this.selection = index < 0 || index >= this.items.size() ? NO_SELECTION : index;
     }
 
     /**
-     * Moves the selection by one item, stopping at the first and the last; without a selection the first item is selected.
+     * Moves the selection by one item within the items, or selects the first item if none is selected.
      *
      * @param down {@code true} for the next item, {@code false} for the previous one
      */
@@ -182,9 +179,9 @@ public final class ComboBoxModel<T> {
     }
 
     /**
-     * Sets whether the combo box takes input; one that does not closes its list.
+     * Sets whether the combo box takes input. Disabling input closes the list.
      *
-     * @param inputEnabled whether the combo box takes input
+     * @param inputEnabled {@code true} if the combo box takes input
      */
     public void setInputEnabled(boolean inputEnabled) {
         this.inputEnabled = inputEnabled;
@@ -202,26 +199,26 @@ public final class ComboBoxModel<T> {
     }
 
     /**
-     * @return {@code true} if the open list lies above the box, {@code false} below it or while closed
+     * @return {@code true} if the open list lies above the box, {@code false} otherwise
      */
     public boolean isUpward() {
         return this.upward;
     }
 
     /**
-     * Opens or closes the list below the box; no item is under the pointer yet.
+     * Opens or closes the list below the box and clears the item under the pointer.
      *
-     * @param open whether the list is open; it opens only while the combo box takes input and has items
+     * @param open {@code true} to open the list, which opens only while the combo box takes input and has items
      */
     public void setOpen(boolean open) {
         this.setOpen(open, false);
     }
 
     /**
-     * Opens or closes the list in a direction; no item is under the pointer yet.
+     * Opens or closes the list in a direction and clears the item under the pointer.
      *
-     * @param open   whether the list is open; it opens only while the combo box takes input and has items
-     * @param upward whether the open list lies above the box, for example {@link #isUpwardNeeded}
+     * @param open   {@code true} to open the list, which opens only while the combo box takes input and has items
+     * @param upward {@code true} to place the open list above the box ({@link #isUpwardNeeded})
      */
     public void setOpen(boolean open, boolean upward) {
         this.open        = open && this.inputEnabled && !this.items.isEmpty();
@@ -239,7 +236,7 @@ public final class ComboBoxModel<T> {
     /**
      * Sets the item under the pointer in the open list.
      *
-     * @param index the item index, usually from {@link #findItem}, or {@link #NO_SELECTION}
+     * @param index the item index ({@link #findItem}), or {@link #NO_SELECTION}
      */
     public void setHoveredItem(int index) {
         this.hoveredItem = index;
@@ -253,7 +250,7 @@ public final class ComboBoxModel<T> {
      * @param offsetY   the point's offset below the list's first row
      * @param width     the list's width
      * @param rowHeight the height of a row
-     * @return the item index, or {@link #NO_SELECTION} while the list is closed, outside its rows and on an item that cannot be chosen
+     * @return the item index, or {@link #NO_SELECTION} if the list is closed or the point is outside the rows or on a disabled item
      */
     public int findItem(float offsetX, float offsetY, float width, float rowHeight) {
         if (!this.open || offsetX < 0 || offsetX >= width || offsetY < 0) {
@@ -270,8 +267,8 @@ public final class ComboBoxModel<T> {
     }
 
     /**
-     * Chooses the item a press of the open list landed on: it becomes the selection when it is an item other than the selected one. The
-     * press also closes the list; the owner closes it when its press ends.
+     * Chooses the item a press on the open list landed on, which becomes the selection if it differs from the selected item. The owner closes
+     * the list.
      *
      * @param index the item index from {@link #findItem}, or {@link #NO_SELECTION} for a press outside the items
      * @return {@code true} if the selection changed, {@code false} otherwise

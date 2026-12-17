@@ -11,17 +11,15 @@ import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Draws the details of the one selected unit of a {@link SelectionPanel}: its type name across the top, its portrait below it at the left (at
- * most a third of the panel's width), and at its right, from the facets of its view, its hit points as text and a bar, each damage layer as its
- * name and points and a bar, its armour, its weapon damage with the unit's kill count and, while it stands under construction or researches,
- * the progress as text and a bar; a unit without hit points shows no stats. Beside the stats when the panel is wide enough, else under them,
- * follows what the unit does: its current order's text and the resources it carries or holds. The texts and bars take at most
- * {@value SelectionPanel#DETAILS_WIDTH} logical units across. The formatted stat texts are kept until their values change.
+ * Draws the details of the one selected unit of a {@link SelectionPanel}: its type name, its portrait at the left, at most a third of the
+ * panel's width, and beside it the hit points, damage layers, armour, weapon damage with kill count and the construction or research progress.
+ * A unit without hit points shows no stats. Its current order and the resources it carries or holds follow beside the stats when the panel is
+ * wide enough, else under them. The texts and bars take at most {@value SelectionPanel#DETAILS_WIDTH} logical units across.
  */
 final class UnitDetails {
     private static final float PORTRAIT_SHARE = 3;
     /**
-     * The least room right of the stats in logical units that takes the activity lines beside the stats instead of under them.
+     * The least room right of the stats, in logical units, for the activity lines to stand beside the stats.
      */
     private static final float ACTIVITY_WIDTH = 160;
     private static final float PERCENT = 100;
@@ -168,6 +166,12 @@ final class UnitDetails {
 
     /**
      * Draws what one unit does from a position down: its current order's text, then the resources it carries or holds.
+     *
+     * @param canvas   the canvas that draws
+     * @param theme    the theme
+     * @param unitView the unit's view
+     * @param x        the left edge of the lines on the canvas
+     * @param y        the top edge of the first line on the canvas
      */
     private void drawActivity(@NotNull Canvas canvas, @NotNull Theme theme, @NotNull UnitView unitView, float x, float y) {
         SelectionPanel shown = this.panel;

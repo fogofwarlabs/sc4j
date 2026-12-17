@@ -17,8 +17,7 @@ import java.util.function.BooleanSupplier;
 
 /**
  * Runs the community tests' network on a {@link SimulatedNetwork}: three seeds and further full peers (public hosts) that settle into one
- * routing network, and Beacon.Link clients that list some of them as their nodes. Proofs and player stamps use a low difficulty so that the
- * run spends its time on the protocol, not on the proofs.
+ * routing network, and Beacon.Link clients that list some of them as their nodes. Proofs and player stamps use a low difficulty.
  */
 public final class CommunityScenario {
     /**

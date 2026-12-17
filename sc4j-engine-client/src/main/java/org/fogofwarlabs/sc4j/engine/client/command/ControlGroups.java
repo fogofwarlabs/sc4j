@@ -11,9 +11,8 @@ import java.util.List;
 import java.util.function.Predicate;
 
 /**
- * Holds the numbered control groups of a local player: each group remembers units, for example the ones of a {@link Selection}
- * ({@link Selection#getUnits}), to recall into an {@link EditableSelection} later. A group number is a plain value, {@code 0} to {@link #getCount}
- * minus one (the digit keys of most clients). The groups take units of any unit class, so a game passes lists of its own units.
+ * Holds the numbered control groups of a local player. Each group keeps units to recall into an {@link EditableSelection}; group numbers run from
+ * {@code 0} to {@link #getCount} minus one.
  */
 public final class ControlGroups {
     private final @NotNull List<List<Unit>> groups;
@@ -54,11 +53,12 @@ public final class ControlGroups {
         return Collections.unmodifiableList(this.groups.get(group));
     }
 
+
     /**
-     * Makes a group hold units, in their order; a unit listed twice is held once.
+     * Makes a group hold the given units in their order; a unit listed twice is held once.
      *
      * @param group    the group number
-     * @param assigned the units, for example the selected ones
+     * @param assigned the units
      * @throws IndexOutOfBoundsException if the group number is outside the groups
      */
     public void assign(int group, @NotNull Collection<? extends Unit> assigned) {
@@ -72,7 +72,7 @@ public final class ControlGroups {
      * Adds the units a group does not hold yet, after its units.
      *
      * @param group the group number
-     * @param added the units, for example the selected ones
+     * @param added the units
      * @throws IndexOutOfBoundsException if the group number is outside the groups
      */
     public void add(int group, @NotNull Collection<? extends Unit> added) {
@@ -84,7 +84,7 @@ public final class ControlGroups {
      *
      * @param group     the group number
      * @param selection the selection
-     * @return {@code true} if the group holds a unit, {@code false} otherwise (the group is empty and the selection stays unchanged)
+     * @return {@code true} if the group holds a unit, {@code false} if it is empty and the selection stays unchanged
      * @throws IndexOutOfBoundsException if the group number is outside the groups
      */
     public boolean recall(int group, @NotNull EditableSelection selection) {
@@ -100,7 +100,7 @@ public final class ControlGroups {
     }
 
     /**
-     * Keeps only the units that pass a test in every group, for example the ones still alive.
+     * Keeps only the units that pass a test in every group.
      *
      * @param test the test
      */

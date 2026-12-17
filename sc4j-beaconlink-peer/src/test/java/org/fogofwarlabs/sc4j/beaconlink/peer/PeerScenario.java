@@ -42,8 +42,7 @@ final class PeerScenario implements AutoCloseable {
      */
     static final long DEFAULT_CONNECTION = 0L;
     /**
-     * The player stamp difficulty of the scenario's nodes and clients: low, so that a client's stamp costs little time, and high enough
-     * that another name with the same nonce practically never passes by chance.
+     * The player stamp difficulty of the scenario's nodes and clients; a stamp nonce practically never passes for another name.
      */
     static final int STAMP_DIFFICULTY = 16;
     /**
@@ -97,6 +96,7 @@ final class PeerScenario implements AutoCloseable {
         @NotNull InetSocketAddress getLocalAddress() throws IOException {
             return (InetSocketAddress) this.channel.getLocalAddress();
         }
+
 
         long takeRequestNumber() {
             return this.nextRequestNumber++;
@@ -240,6 +240,7 @@ final class PeerScenario implements AutoCloseable {
             return envelopes;
         }
 
+
         @Override
         public void close() throws IOException {
             this.channel.close();
@@ -278,6 +279,7 @@ final class PeerScenario implements AutoCloseable {
     @NotNull ManualProtocolClock getClock() {
         return this.clock;
     }
+
 
     @NotNull PeerSocket openNode(@NotNull PeerConfiguration configuration) throws IOException {
         IdentityKeyPair keyPair = IdentityKeyPair.generate(new SecureRandom());
@@ -352,6 +354,7 @@ final class PeerScenario implements AutoCloseable {
 
         Assertions.assertTrue(condition.getAsBoolean(), "Not reached in " + maximumRounds + " rounds: " + description);
     }
+
 
     @Override
     public void close() {

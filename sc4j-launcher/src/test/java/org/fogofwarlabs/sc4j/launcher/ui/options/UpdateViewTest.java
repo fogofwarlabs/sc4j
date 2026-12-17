@@ -7,6 +7,9 @@ import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextField;
 import javafx.scene.layout.GridPane;
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.work.DirectWorkService;
+import org.fogofwarlabs.sc4j.base.work.WorkService;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.file.ConfiguredNode;
 import org.fogofwarlabs.sc4j.install.InstallLayout;
 import org.fogofwarlabs.sc4j.launcher.i18n.LauncherTexts;
@@ -22,9 +25,7 @@ import org.fogofwarlabs.sc4j.translate.service.TranslationPresetUtils;
 import org.fogofwarlabs.sc4j.translate.service.model.TranslationDevice;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.BeforeAll;
-import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Path;
@@ -33,52 +34,95 @@ import java.util.List;
 import java.util.function.Consumer;
 
 /**
- * Tests the update parts of the Settings screen offscreen: Check now sits in the launcher panel's header, passes the typed source and waits
- * for its result; the Version field shows the running version and the result after it in one line, Update after them only while a newer
- * version is available, without changing the field's height; the update source field lines up with the language box.
+ * Tests the update part of the Settings screen offscreen: Check now, the Version field with its result and Update, and the update source
+ * field.
  */
 final class UpdateViewTest {
     private static final @NotNull String VERSION = "1.1.0";
+    private static final @NotNull String NEWER_VERSION = "1.2.0";
     private static final @NotNull String SOURCE = "owner/sc4j";
+    private static final @NotNull String PROBLEM = "timeout";
+
     private static final double SCENE_WIDTH = 1280;
     private static final double SCENE_HEIGHT = 800;
-    private static final @NotNull String NEWER_VERSION = "1.2.0";
-    private static final @NotNull String PROBLEM = "timeout";
     private static final double CENTER_TOLERANCE = 1;
 
     /**
-     * Receives no change; the test only lays the screen out.
+     * Ignores every change of the Settings screen.
      */
     private static final class NoActions implements OptionsScreen.Actions {
+        /**
+         * Called when the user chooses another UI language.
+         *
+         * @param language the chosen language, or {@code null} to follow the operating system
+         */
         @Override
         public void onLanguageChanged(@Nullable UiLanguage language) {
         }
 
+        /**
+         * Called when the user mutes the chat notification sound or turns it on again.
+         *
+         * @param muted whether the chat notification sound is muted
+         */
         @Override
         public void onChatSoundMutedChanged(boolean muted) {
         }
 
+        /**
+         * Called when the user turns the high-performance GPU of games on or off.
+         *
+         * @param highPerformanceGpu whether games run on the high-performance GPU
+         */
         @Override
         public void onHighPerformanceGpuChanged(boolean highPerformanceGpu) {
         }
 
+        /**
+         * Called when the user changes the node list; the launcher saves it.
+         *
+         * @param nodes the new node list
+         * @return the reason the list could not be saved, or {@code null} when it was saved
+         */
         @Override
         public @Nullable String onNodesChanged(@NotNull List<@NotNull ConfiguredNode> nodes) {
             return null;
         }
 
+        /**
+         * Called when the user pings the listed nodes; the launcher pings them away from the user interface thread and delivers the results
+         * on it.
+         *
+         * @param nodes   the nodes to ping
+         * @param results receives one result per node, in the order of the nodes, on the user interface thread
+         */
         @Override
         public void onPingNodes(@NotNull List<@NotNull ConfiguredNode> nodes, @NotNull Consumer<@NotNull List<@NotNull NodePingResult>> results) {
         }
 
+        /**
+         * Called when the user chooses the model the chat is translated with, and when the chosen model is deleted.
+         *
+         * @param presetId the id of the chosen preset, or {@code null} for Off
+         */
         @Override
         public void onTranslationPresetChanged(@Nullable String presetId) {
         }
 
+        /**
+         * Called when the user chooses the device the translation model runs on.
+         *
+         * @param device the chosen device
+         */
         @Override
         public void onTranslationDeviceChanged(@NotNull TranslationDevice device) {
         }
 
+        /**
+         * Called when the user opens a web address, such as the licence of a translation preset.
+         *
+         * @param address the {@code http} or {@code https} address
+         */
         @Override
         public void onOpenWebsite(@NotNull String address) {
         }
@@ -95,7 +139,7 @@ final class UpdateViewTest {
             }
         }
 
-        throw new AssertionError("No label " + text);
+        throw Exceptions.newAssertionError("No label {0}", text);
     }
 
     @BeforeAll
@@ -105,32 +149,53 @@ final class UpdateViewTest {
 
     private static @NotNull UpdateView createView(@NotNull LauncherTexts texts, @NotNull List<@NotNull String> checked) {
         return new UpdateView(texts, VERSION, SOURCE, new UpdateView.Actions() {
+            /**
+             * Called when the user checks for a newer version.
+             *
+             * @param source the update source as typed
+             */
             @Override
             public void onCheck(@NotNull String source) {
                 checked.add(source);
             }
 
+            /**
+             * Called when the user updates to the newer version.
+             */
             @Override
             public void onUpdate() {
             }
         });
     }
 
-    private static @NotNull GridPane createRoot(@NotNull LauncherTexts texts, @NotNull UpdateView view, @NotNull Path directory) {
+    private static void layOut(@NotNull GridPane root) {
+        root.applyCss();
+        root.layout();
+    }
+
+    private @NotNull WorkService service;
+
+    @BeforeEach
+    void createService() {
+        this.service = new DirectWorkService();
+    }
+
+    @AfterEach
+    void closeService() {
+        this.service.close();
+    }
+
+    private @NotNull GridPane createRoot(@NotNull LauncherTexts texts, @NotNull UpdateView view, @NotNull Path directory) {
         InstallLayout install = InstallLayout.of(directory);
         LauncherShell shell = new LauncherShell(texts, install, 1, section -> {
         }, () -> {
         }, () -> {
         });
-        LauncherTranslation translation = new LauncherTranslation(install.getTranslationFiles(), TranslationPresetUtils.getPresets());
+        LauncherTranslation translation = new LauncherTranslation(install.getTranslationFiles(), TranslationPresetUtils.getPresets(),
+                                                                  this.service.getRoot());
+        LauncherNodeRunner runner = new LauncherNodeRunner(install, this.service.getRoot());
 
-        return new OptionsScreen(shell, texts, null, false, true, false, view, List.of(), null, new LauncherNodeRunner(install), translation,
-                                 new NoActions()).getRoot();
-    }
-
-    private static void layOut(@NotNull GridPane root) {
-        root.applyCss();
-        root.layout();
+        return new OptionsScreen(shell, texts, null, false, true, false, view, List.of(), null, runner, translation, new NoActions()).getRoot();
     }
 
     @Test
@@ -140,7 +205,7 @@ final class UpdateViewTest {
 
         LauncherFxScenario.run(() -> {
             UpdateView view = createView(texts, checked);
-            GridPane root = createRoot(texts, view, directory);
+            GridPane root = this.createRoot(texts, view, directory);
             Button check = view.getCheckButton();
             String failed = texts.format("update.failed", PROBLEM);
             Button update;
@@ -187,7 +252,7 @@ final class UpdateViewTest {
 
         LauncherFxScenario.run(() -> {
             UpdateView view = createView(texts, new ArrayList<>());
-            GridPane root = createRoot(texts, view, directory);
+            GridPane root = this.createRoot(texts, view, directory);
             String available = texts.format("update.status", texts.format("update.available", NEWER_VERSION));
             Bounds version;
             Bounds result;

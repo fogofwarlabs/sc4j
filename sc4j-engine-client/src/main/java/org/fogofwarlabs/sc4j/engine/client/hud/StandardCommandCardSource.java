@@ -19,26 +19,19 @@ import org.jetbrains.annotations.Nullable;
 import java.util.*;
 
 /**
- * Creates the command card of a selection from the game's content and rules: the engine default {@link CommandCardSource}. It decides no rule
- * itself; what a unit is offered comes from the game's requirements and checks ({@link ProductionOffers},
- * {@link OrderAction#checkOrder}), and a refused offer shows disabled with the verdict in its tooltip. The buttons, in this order, up to the
- * card's cells:
+ * Creates the command card of a selection from the game's content and rules: the engine default {@link CommandCardSource}. Offers come from the
+ * game's requirements and checks ({@link ProductionOffers}, {@link OrderAction#checkOrder}). The buttons, in this order, up to the card's cells:
  * <ul>
- *     <li>the mod's {@link OrderButton}s that a selected unit of the local player may take now or later and whose tags it fits, each an
- *     {@link OrderAction} for every selected unit;</li>
- *     <li>for the first selected unit of the local player, in content order, every unit type the game's rules let it construct
- *     ({@link ConstructAction}) or train ({@link TrainAction}), then every tech and upgrade they let it research ({@link ResearchAction}), each
- *     with the commands the source has;</li>
- *     <li>a rally button ({@link #getRallyAction}) when the source has a rally command and that unit is a producer
- *     ({@link ProductionOffers#isProducer});</li>
- *     <li>a cancel button ({@link #getCancelAction}) when the game's rules let the player cancel what that unit makes
- *     ({@link CancelAction#canCancel}), in the last cell of a full card; a building under construction shows only the cancel button.</li>
+ *     <li>the mod's {@link OrderButton}s that a selected unit of the local player may take now or later and whose tags it fits;</li>
+ *     <li>for the first selected unit of the local player, in content order, every unit type it may construct ({@link ConstructAction}) or
+ *     train ({@link TrainAction}), then every tech and upgrade it may research ({@link ResearchAction});</li>
+ *     <li>a rally button ({@link #getRallyAction}) when the source has a rally command and that unit is a producer;</li>
+ *     <li>a cancel button ({@link #getCancelAction}) when the player may cancel what that unit makes ({@link CancelAction#canCancel}), in the
+ *     last cell of a full card; a building under construction shows only the cancel button.</li>
  * </ul>
- * An order button keeps its own hotkey; a content button, the rally and the cancel button take theirs from the {@link CommandHotkeys}
- * ({@link Builder#setHotkeys}, the game's key bindings). A button whose hotkey an earlier button of the card uses, as the game screen's command
- * bindings compare it (the modifiers of {@link StandardCommandIssuer#COMPARED_MODIFIERS}; a character as the key that types it on a US layout,
- * {@link Hotkey#findDefaultKey}), shows without hotkey. Labels are the content's shown names and the engine texts of the source's locale
- * ({@link HudText#COMMAND_RALLY}, {@link HudText#COMMAND_CANCEL}).
+ * Order buttons keep their own hotkeys; the other buttons take theirs from the {@link CommandHotkeys}. A button whose hotkey an earlier button
+ * uses shows without hotkey; hotkeys are compared with the modifiers of {@link StandardCommandIssuer#COMPARED_MODIFIERS} and a character as its
+ * {@link Hotkey#findDefaultKey}.
  */
 public final class StandardCommandCardSource implements CommandCardSource {
     /**
@@ -144,7 +137,7 @@ public final class StandardCommandCardSource implements CommandCardSource {
         }
 
         /**
-         * Sets the hotkeys of the content, rally and cancel buttons, for example from the game's key bindings.
+         * Sets the hotkeys of the content, rally and cancel buttons.
          *
          * @param hotkeys the hotkeys
          * @return this instance for chaining
@@ -183,8 +176,11 @@ public final class StandardCommandCardSource implements CommandCardSource {
     }
 
     /**
-     * Finds the hotkey as the game screen's command bindings compare it: its modifiers within {@link StandardCommandIssuer#COMPARED_MODIFIERS},
-     * and for a character the key that types it on a US layout, if one does.
+     * Converts a hotkey to its compared form: its modifiers within {@link StandardCommandIssuer#COMPARED_MODIFIERS}, and for a character the
+     * key that types it on a US layout, if one does.
+     *
+     * @param hotkey the hotkey
+     * @return the compared hotkey
      */
     private static @NotNull Hotkey toComparedHotkey(@NotNull Hotkey hotkey) {
         int modifiers = hotkey.getModifiers() & StandardCommandIssuer.COMPARED_MODIFIERS;
@@ -250,14 +246,14 @@ public final class StandardCommandCardSource implements CommandCardSource {
     }
 
     /**
-     * @return the action of the cancel button, which the queue panel cancels its slots with
+     * @return the action of the cancel button
      */
     public @NotNull CancelAction getCancelAction() {
         return this.cancelAction;
     }
 
     /**
-     * @return the action of the rally button, which a mod's right press on the map may share, or {@code null} without a rally command
+     * @return the action of the rally button, or {@code null} without a rally command
      */
     public @Nullable RallyAction getRallyAction() {
         return this.rallyAction;
@@ -276,8 +272,8 @@ public final class StandardCommandCardSource implements CommandCardSource {
      *
      * @param player    the local player
      * @param selection the selected units in selection order, not empty
-     * @param capacity  the number of cells of the command card, which the buttons must not exceed
-     * @return the buttons; a button that names its cell shows there, the others take the free cells row by row
+     * @param capacity  the number of cells of the command card, the maximum button count
+     * @return the buttons; a button without a cell takes the next free cell row by row
      */
     @Override
     public @NotNull List<@NotNull CommandButton> createButtons(@NotNull Player player, @NotNull List<@NotNull Unit> selection, int capacity) {
@@ -342,6 +338,12 @@ public final class StandardCommandCardSource implements CommandCardSource {
     /**
      * Checks whether a selection shows an order button: a selected unit of the player fits the button's tags and may take the order now or
      * later ({@link OrderAction#checkOrder}, {@link org.fogofwarlabs.sc4j.engine.action.ActionVerdict#isAttainable}).
+     *
+     * @param button    the order button
+     * @param action    the button's action
+     * @param player    the local player
+     * @param selection the selected units
+     * @return {@code true} if the selection shows the button, {@code false} otherwise
      */
     private boolean isShown(@NotNull OrderButton button, @NotNull OrderAction action,
                             @NotNull Player player, @NotNull List<@NotNull Unit> selection) {

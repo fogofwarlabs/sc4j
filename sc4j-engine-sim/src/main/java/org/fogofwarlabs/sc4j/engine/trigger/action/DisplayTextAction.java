@@ -5,8 +5,8 @@ import org.fogofwarlabs.sc4j.engine.trigger.*;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Displays a text to a player through the messages of the context ({@link TriggerContext#requireMessages}). It does nothing when the player
- * selector names no player of the game, and always finishes.
+ * Displays a text to a player ({@link TriggerContext#requireMessages}). It does nothing when the player selector names no player of the game,
+ * and always finishes.
  */
 public final class DisplayTextAction implements TriggerAction {
     private final @NotNull PlayerSelector player;

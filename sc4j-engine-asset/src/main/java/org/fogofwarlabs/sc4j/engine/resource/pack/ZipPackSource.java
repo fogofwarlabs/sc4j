@@ -10,7 +10,7 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
 /**
- * Reads the files of a standard pack from a zip archive whose root holds the pack root.
+ * Reads the files of an engine standard data pack from a zip archive whose root is the pack root.
  */
 final class ZipPackSource implements PackSource {
     private final @NotNull Path archive;
@@ -61,6 +61,7 @@ final class ZipPackSource implements PackSource {
             return contents;
         }
     }
+
 
     /**
      * Closes the archive.

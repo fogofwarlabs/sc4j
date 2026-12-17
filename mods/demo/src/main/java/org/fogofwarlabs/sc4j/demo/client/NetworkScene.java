@@ -21,7 +21,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Shows the demo's network screen on its tab of games on this computer: network games of two people on this computer, every socket on the
+ * Shows the demo's network screen on its tab of games on this computer: network games of two players on this computer, every socket on the
  * loopback address. Host opens a room with the first map, Join joins the room selected in the list of rooms or at the typed address, Refresh
  * searches the rooms again (the list shows the rooms of the last complete search, and a new search starts when one completes), the
  * Beacon.Link tab shows the games of the Beacon.Link nodes ({@link BeaconLinkScene}), and Back returns to the main menu. A room shows on
@@ -32,6 +32,7 @@ public final class NetworkScene extends DemoMenuScene {
      * The pack id of the network screen's dialog.
      */
     public static final @NotNull String DIALOG = "network";
+
     /**
      * The id of the label that names the player: the account's name with its tag.
      */
@@ -48,6 +49,7 @@ public final class NetworkScene extends DemoMenuScene {
      * The id of the status line.
      */
     public static final int STATUS_ID = 13;
+
     /**
      * The id of the host button.
      */
@@ -64,6 +66,7 @@ public final class NetworkScene extends DemoMenuScene {
      * The id of the back button.
      */
     public static final int BACK_ID = 23;
+
     /**
      * The id of the tab of the games on this computer, on this screen and on the Beacon.Link screen.
      */
@@ -144,6 +147,7 @@ public final class NetworkScene extends DemoMenuScene {
             this.discoveryNetwork = network;
             this.directory        = new LanRoomDirectory(network, NetworkClock.SYSTEM, this.getDemo().getClient().getRun().getIdentity(),
                                                          List.of(this.settings.getHostAddress()));
+
             this.refresh();
         } catch (IOException exception) {
             this.showStatus("The room list is not available: " + exception.getMessage());
@@ -181,6 +185,7 @@ public final class NetworkScene extends DemoMenuScene {
         List<FoundRoom<InetSocketAddress>> rooms = new ArrayList<>(running.getRooms());
 
         rooms.addAll(running.getOtherRooms());
+
         this.search = current.search();
 
         if (!rooms.equals(this.shownRooms)) {
@@ -206,7 +211,7 @@ public final class NetworkScene extends DemoMenuScene {
         try {
             DemoLobby<InetSocketAddress> lobby = DemoLobby.host(this.settings, demo.getClient().getRun().getIdentity(), demo.getGames(),
                                                                 demo.getTaggedPlayerName(), DemoLobby.createRoomName(demo.getPlayerName()), map,
-                                                                demo.getReplayFormat(), NetworkClock.SYSTEM);
+                                                                demo.getReplayFormat(), NetworkClock.SYSTEM, demo.getClient().getWork());
 
             demo.getClient().getScenes().replace(new NetworkRoomScene(demo, this.menu, this.settings, lobby));
         } catch (IOException | IllegalArgumentException exception) {
@@ -237,7 +242,8 @@ public final class NetworkScene extends DemoMenuScene {
 
         try {
             DemoLobby<InetSocketAddress> lobby = DemoLobby.join(this.settings, demo.getClient().getRun().getIdentity(), demo.getGames(),
-                                                                demo.getTaggedPlayerName(), address, demo.getReplayFormat(), NetworkClock.SYSTEM);
+                                                                demo.getTaggedPlayerName(), address, demo.getReplayFormat(), NetworkClock.SYSTEM,
+                                                                demo.getClient().getWork());
 
             demo.getClient().getScenes().replace(new NetworkRoomScene(demo, this.menu, this.settings, lobby));
         } catch (IOException exception) {
@@ -258,10 +264,8 @@ public final class NetworkScene extends DemoMenuScene {
     }
 
     /**
-     * Closes the scene: releases what it holds. A switcher closes a scene it opened when the scene is left or the switcher closes, and the
-     * retained scene ({@link org.fogofwarlabs.sc4j.engine.client.scene.SceneSwitcher#setRetainedScene}) only when the switcher closes,
-     * also if it never opened it. It closes no other scene it never opened, such as a requested scene it never switched to or a scene that
-     * failed to open.
+     * Closes the scene and releases what it holds. A switcher closes a scene it opened when the scene is left or the switcher closes, and the
+     * retained scene only when the switcher closes, also if it never opened it. It closes no other scene it never opened.
      * <p>
      * Releases the room directory and its socket.
      */

@@ -124,6 +124,19 @@ runtime, development install)
   On Linux it uses the GNU OpenMP runtime (libgomp.so.1) and the Vulkan loader (libvulkan.so.1) of the system, on macOS Accelerate and
   Metal of the operating system, and on Windows the Microsoft Visual C++ runtime of the JavaCPP natives above.
 
+QuickJS-ng 0.18.0 (sc4j-engine-script: the sources in src/main/c/quickjs-ng, changed by quickjs-ng.patch, and their WebAssembly
+build quickjs.wasm in the module's jar)
+  MIT License. Text: licenses/QuickJS-MIT.txt.
+  The WebAssembly build links parts of wasi-libc of wasi-sdk 34.0: its own code (Apache License 2.0 with LLVM Exceptions, Apache
+  License 2.0 or MIT License; used under the MIT License, text: licenses/wasi-libc-MIT.txt), musl libc (MIT License; text:
+  licenses/musl-MIT.txt), cloudlibc (BSD 2-Clause License; text: licenses/cloudlibc-BSD-2-Clause.txt) and dlmalloc (public domain),
+  and the compiler-rt builtins of LLVM 23.1.0 (Apache License 2.0 with LLVM Exceptions; text:
+  licenses/LLVM-OpenMP-Apache-2.0-WITH-LLVM-exception.txt).
+
+wasmtime 50.0.3 (the C API library of the official release archive, wasmtime.dll, libwasmtime.so or libwasmtime.dylib, and the
+QuickJS build that it precompiled, quickjs.cwasm, in lib/natives; runtime, development install)
+  Apache License 2.0 with LLVM Exceptions. Text: licenses/wasmtime-Apache-2.0-WITH-LLVM-exception.txt.
+
 JetBrains Java Annotations 23.0.0 (org.jetbrains:annotations; every distribution with a Java class path)
   Apache License 2.0 (LICENSE).
 

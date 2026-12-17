@@ -16,7 +16,7 @@ import java.nio.charset.StandardCharsets;
 /**
  * Signs a player out everywhere else: a record of the player's own topic, signed by the player key, that names the one connection of the
  * player that stays (the connection that signed it). Every other connection of the player that started before the record's timestamp ends
- * its session when it sees the record, and a node that holds the record refuses such a connection's registration and drops the ones it
+ * its Beacon.Link session when it sees the record, and a node that holds the record refuses such a connection's registration and drops the ones it
  * holds; a connection that starts later is not affected. Of the records of one player, the higher sequence replaces the lower.
  * <p>
  * On the wire: the flags (one byte, zero), the player's topic, the player key, the kept connection number (64-bit), the sequence (unsigned

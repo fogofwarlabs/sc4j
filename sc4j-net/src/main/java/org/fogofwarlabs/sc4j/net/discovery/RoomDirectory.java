@@ -6,13 +6,13 @@ import java.io.Closeable;
 import java.io.IOException;
 
 /**
- * Lists the game rooms of a network: a host publishes its room ({@link #publish}), a client searches the rooms of the run's mod
+ * Lists the rooms of a network: a host publishes its room ({@link #publish}), a client searches the rooms of the run's mod
  * ({@link #search()}) and joins one ({@link #join}). The engine has one directory per network on the same types: {@link LanRoomDirectory} on
  * the discovery port of a local network, and the Beacon.Link directory ({@code beaconlink.api.LinkRoomDirectory} of the module
  * {@code sc4j-beaconlink-api}) over the nodes of an overlay. A directory owns its timing: it repeats queries, refreshes publications and
  * expires answers itself.
  * <p>
- * A directory makes the joiners of its published rooms reachable on the network, so that the host's lobby receives their greetings; a
+ * A directory makes the guests of its published rooms reachable on the network, so that the host's lobby receives their greetings; a
  * guest's lobby reads the network's refusal of a join from the {@link RoomJoin}. A directory is not thread-safe: its owner polls it
  * ({@link #poll()}) on the thread that polls the network, and closes it.
  *
@@ -20,11 +20,11 @@ import java.io.IOException;
  */
 public interface RoomDirectory<A> extends Closeable {
     /**
-     * Starts publishing a room. A room with a password is private: its description says so, and the room's lobby refuses a joiner that does
+     * Starts publishing a room. A room with a password is private: its description says so, and the room's lobby refuses a guest that does
      * not give the password.
      *
      * @param description the room's description; its privacy follows from the password
-     * @param password    the password a joiner must give, empty for a public room
+     * @param password    the password a guest must give, empty for a public room
      * @return the published room
      * @throws IllegalArgumentException if the description does not fit the network's room listing
      * @throws IllegalStateException    if the directory cannot publish another room or is closed
@@ -52,7 +52,7 @@ public interface RoomDirectory<A> extends Closeable {
     @NotNull RoomJoin<A> join(@NotNull FoundRoom<A> room, @NotNull String password);
 
     /**
-     * Carries out the due work: answers, queries, refreshes and expiries, and makes the accepted joiners of the published rooms reachable.
+     * Carries out the due work: answers, queries, refreshes and expiries, and makes the accepted guests of the published rooms reachable.
      *
      * @throws IOException if the network fails
      */

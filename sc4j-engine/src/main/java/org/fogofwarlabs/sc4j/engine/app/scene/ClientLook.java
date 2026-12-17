@@ -9,6 +9,7 @@ import org.fogofwarlabs.sc4j.engine.client.view.ContentNames;
 import org.fogofwarlabs.sc4j.engine.client.view.GameView;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.mod.ModGames;
+import org.fogofwarlabs.sc4j.engine.rules.StandardRuleset;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -55,7 +56,8 @@ public interface ClientLook extends AutoCloseable {
     }
 
     /**
-     * Creates how a game screen commands. The default is the engine command card of a game of the standard ruleset ({@link CommandCardUtils}).
+     * Creates how a game screen commands. The default is the engine command card of a game of the
+     * {@link StandardRuleset} ({@link CommandCardUtils}).
      *
      * @param game   the game
      * @param games  the mod's games, with their command types

@@ -21,37 +21,26 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Carries out the life of the units of a game: spawning ({@link #spawn}), construction ({@link #beginConstruction}), completion ({@link #complete})
- * and the return of a complete unit to construction ({@link #restartConstruction}), removal ({@link #remove}) with an optional dying time, owner
- * changes ({@link #transfer}) and type changes ({@link #setType}). It is the only way a unit enters or leaves the game or changes owner, type or
- * lifecycle state ({@link Unit#setOwner}, {@link Unit#setType}, {@link Unit#setLifecycleState} and {@link Unit#setReleaseTime} are internal), so
- * every system that keeps per-unit state stays consistent. The game creates one and keeps it
- * ({@link org.fogofwarlabs.sc4j.engine.game.Game#getUnitLifecycle()}); it is not replaceable.
+ * Carries out the life of the units of a game: spawn ({@link #spawn}), construction ({@link #beginConstruction}), completion ({@link #complete}),
+ * return to construction ({@link #restartConstruction}), removal ({@link #remove}) with an optional dying time, owner change ({@link #transfer})
+ * and type change ({@link #setType}). It is the only way a unit's owner, type or lifecycle state changes; the {@link Unit} setters are internal.
+ * The game creates one ({@link org.fogofwarlabs.sc4j.engine.game.Game#getUnitLifecycle()}); it is not replaceable.
  * <p>
- * A unit that dies may stay a while to play its death: the {@link UnitProperties#DYING_TIME} of its type, or the dying time of the removal. It
- * leaves the game at once (every listener hears {@link UnitLifecycleListener#onRemoved}) and becomes {@link UnitLifecycleState#DYING} with its
- * owner, type and position kept; its slot is retired ({@link EntityAllocator#retire}), so no iteration of the used units and no reference sees it,
- * while the animation system and the presentation still find it ({@link EntityPool#getFirstRetired()}). Its slot is freed at the end of the
- * running tick in which its release time is reached ({@link #releaseDyingUnits}), or earlier by {@link #release}. A unit removed until released
- * ({@link #removeUntilReleased}) has no release time: it stays dying until the game releases it, for example when the death animation the game runs
- * ends.
+ * A dying unit stays for the {@link UnitProperties#DYING_TIME} of its type or the dying time of the removal. It leaves the game at once
+ * ({@link UnitLifecycleListener#onRemoved}), becomes {@link UnitLifecycleState#DYING} with owner, type and position kept, and its slot is retired
+ * ({@link EntityAllocator#retire}; {@link EntityPool#getFirstRetired()} still finds it). The slot is freed at the end of the tick that reaches
+ * the release time ({@link #releaseDyingUnits}) or by {@link #release}. A unit removed until released ({@link #removeUntilReleased}) stays dying
+ * until {@link #release}.
  * <p>
- * A game whose own sequence allocates its units in two steps (the allocator of the unit pool, {@link EntityAllocator#commit}, handed to it by a
- * pool layout) announces each unit it allocated ({@link #announceSpawn}) and then completes it or begins its construction as after a spawn; from
- * then on the unit is in the game like a spawned one.
+ * A unit allocated by the game itself ({@link EntityAllocator#commit}) is announced with {@link #announceSpawn} and is then in the game like a
+ * spawned unit. A unit may have no owner ({@link #transfer} with {@code null}); it then counts towards no player.
  * <p>
- * A unit in the game has an owner that is one of the game's players, or none: a game whose own rules give a unit an owner the game has no player
- * for, such as a neutral or raw owner slot, transfers it to no player ({@link #transfer} with {@code null}). A unit without owner counts towards
- * no player; the change to and from no owner is announced like any other owner change.
+ * Listeners ({@link UnitLifecycleListener}) are called in this order: the players' unit counts, unless turned off
+ * ({@link org.fogofwarlabs.sc4j.engine.game.GameDefinition.Builder#setCountingUnits}), then every system that implements the listener, in system
+ * registration order.
  * <p>
- * Each place is announced to the listeners ({@link UnitLifecycleListener}): first the unit counts of the players (the player table of the unit
- * types), then every system of the game that implements the listener, in system registration order. A system therefore keeps its own per-unit
- * state: the economy the capacity a unit uses and provides, the spatial index its entries, the orders and the movement their state, production
- * its queue. The unit counts are optional: a game that keeps them under its own rules turns them off
- * ({@link org.fogofwarlabs.sc4j.engine.game.GameDefinition.Builder#setCountingUnits}) and writes the count columns itself.
- * <p>
- * Determinism contract: the places run at the point of the tick their caller runs, call the listeners in the order above and allocate nothing;
- * the lifecycle draws no random value itself.
+ * Determinism contract: each operation runs at its caller's point of the tick, calls the listeners in the order above and allocates nothing;
+ * the lifecycle draws no random value.
  */
 public final class UnitLifecycle {
     /**
@@ -69,7 +58,7 @@ public final class UnitLifecycle {
     private final @NotNull MutablePoint freePosition;
 
     /**
-     * Creates a {@link UnitLifecycle} instance for a game. The game creates its unit lifecycle when it is created.
+     * Creates a {@link UnitLifecycle} instance for a game.
      *
      * @param units         the allocator of the unit pool of the game
      * @param content       the content of the game, whose player table of the unit types holds the unit counts
@@ -113,11 +102,10 @@ public final class UnitLifecycle {
     }
 
     /**
-     * Spawns a unit of a type for a player near a position: allocates a slot of the unit pool, gives the unit its owner, its type and the
-     * position, puts it down where the placement finds a free position (the position itself without placement), sets it
-     * {@link UnitLifecycleState#SPAWNED} and announces it ({@link UnitLifecycleListener#onSpawned}). A unit the placement finds no position for
-     * leaves its slot free again before any listener hears of it. The spawned unit is not complete: the caller completes it ({@link #complete})
-     * or begins its construction ({@link #beginConstruction}).
+     * Spawns a unit of a type for a player near a position: allocates a slot of the unit pool, sets owner and type, puts the unit at the free
+     * position the placement finds (the position itself without placement), sets it {@link UnitLifecycleState#SPAWNED} and announces it
+     * ({@link UnitLifecycleListener#onSpawned}). If the placement finds no position, the slot is freed and no listener is called. The caller then
+     * completes the unit ({@link #complete}) or begins its construction ({@link #beginConstruction}).
      *
      * @param owner     the owner
      * @param type      the unit type, registered in the game's content
@@ -160,13 +148,12 @@ public final class UnitLifecycle {
     }
 
     /**
-     * Announces a unit the game allocated itself in two steps ({@link EntityAllocator#commit}): gives the unit its owner and type, keeps the
-     * position the game gave it, sets it {@link UnitLifecycleState#SPAWNED} and announces it ({@link UnitLifecycleListener#onSpawned}). The unit is
-     * not complete: the caller completes it ({@link #complete}) or begins its construction ({@link #beginConstruction}). A unit whose owner the game
-     * has no player for is announced without owner and counts towards no player until it is transferred to one ({@link #transfer}).
+     * Announces a unit the game allocated itself ({@link EntityAllocator#commit}): sets owner and type, keeps the position, sets it
+     * {@link UnitLifecycleState#SPAWNED} and announces it ({@link UnitLifecycleListener#onSpawned}). The caller then completes the unit
+     * ({@link #complete}) or begins its construction ({@link #beginConstruction}).
      *
-     * @param unit  the allocated unit of the game's unit pool, not announced since its slot was allocated
-     * @param owner the owner, or {@code null} for an owner the game has no player for
+     * @param unit  the allocated, not yet announced unit of the game's unit pool
+     * @param owner the owner, or {@code null} for none
      * @param type  the unit type, registered in the game's content
      * @throws IllegalArgumentException if the type is not registered in the game's content or the unit is not of the game's unit pool
      * @throws IllegalStateException    if the unit is not allocated or already announced
@@ -230,9 +217,8 @@ public final class UnitLifecycle {
     }
 
     /**
-     * Returns a complete unit to construction, for example a unit that morphs into a building or a structure that is rebuilt: it becomes
-     * {@link UnitLifecycleState#UNDER_CONSTRUCTION} again and is announced ({@link UnitLifecycleListener#onConstructionRestarted}), so it no longer
-     * counts as completed nor provides its capacity until it is completed again ({@link #complete}).
+     * Returns a complete unit to construction: it becomes {@link UnitLifecycleState#UNDER_CONSTRUCTION} and is announced
+     * ({@link UnitLifecycleListener#onConstructionRestarted}). It does not count as completed until it is completed again ({@link #complete}).
      *
      * @param unit the complete unit
      * @throws IllegalStateException if the unit is not {@link UnitLifecycleState#COMPLETE}
@@ -250,8 +236,8 @@ public final class UnitLifecycle {
     }
 
     /**
-     * Removes a unit from the game: a unit that dies ({@link RemovalCause#isDeath()}) stays dying for the {@link UnitProperties#DYING_TIME} of
-     * its type, any other leaves at once ({@link #remove(Unit, RemovalCause, int)}).
+     * Removes a unit from the game. For a death ({@link RemovalCause#isDeath()}) the unit stays dying for the {@link UnitProperties#DYING_TIME}
+     * of its type; otherwise its slot is freed at once ({@link #remove(Unit, RemovalCause, int)}).
      *
      * @param unit  the unit, in the game
      * @param cause why the unit leaves the game
@@ -265,10 +251,10 @@ public final class UnitLifecycle {
     }
 
     /**
-     * Removes a unit from the game: announces the removal ({@link UnitLifecycleListener#onRemoved}) while the unit still has its owner, type and
-     * lifecycle state. With a dying time above {@code 0} the unit then becomes {@link UnitLifecycleState#DYING}, keeps its owner, type and
-     * position, gets the release time of the current game time plus the dying time and its slot is retired ({@link EntityAllocator#retire});
-     * otherwise it becomes {@link UnitLifecycleState#REMOVED} without owner and its slot is freed.
+     * Removes a unit from the game: announces the removal ({@link UnitLifecycleListener#onRemoved}) while the unit has its owner, type and
+     * lifecycle state. With a dying time above {@code 0} the unit becomes {@link UnitLifecycleState#DYING} with owner, type and position kept and
+     * the release time of the current game time plus the dying time, and its slot is retired ({@link EntityAllocator#retire}). Otherwise it
+     * becomes {@link UnitLifecycleState#REMOVED} without owner and its slot is freed.
      *
      * @param unit      the unit, in the game
      * @param cause     why the unit leaves the game
@@ -290,9 +276,9 @@ public final class UnitLifecycle {
     }
 
     /**
-     * Removes a unit from the game until the game releases it: announces the removal ({@link UnitLifecycleListener#onRemoved}) while the unit still
-     * has its owner, type and lifecycle state; the unit then becomes {@link UnitLifecycleState#DYING} with its owner, type and position kept and the
-     * release time {@link #NO_RELEASE_TIME}, and its slot is retired ({@link EntityAllocator#retire}) until the game calls {@link #release}.
+     * Removes a unit from the game until {@link #release}: announces the removal ({@link UnitLifecycleListener#onRemoved}), makes the unit
+     * {@link UnitLifecycleState#DYING} with owner, type and position kept and the release time {@link #NO_RELEASE_TIME}, and retires its slot
+     * ({@link EntityAllocator#retire}).
      *
      * @param unit  the unit, in the game
      * @param cause why the unit leaves the game
@@ -304,8 +290,8 @@ public final class UnitLifecycle {
     }
 
     /**
-     * Ends the dying of a unit before its release time, for example when its death animation ended: it becomes {@link UnitLifecycleState#REMOVED}
-     * without owner and its slot is freed ({@link EntityAllocator#release}). No listener is called; they heard the removal when the unit died.
+     * Ends the dying of a unit: it becomes {@link UnitLifecycleState#REMOVED} without owner and its slot is freed ({@link EntityAllocator#release}).
+     * No listener is called.
      *
      * @param unit the dying unit
      * @throws IllegalStateException if the unit is not {@link UnitLifecycleState#DYING}
@@ -321,8 +307,8 @@ public final class UnitLifecycle {
     }
 
     /**
-     * Frees the slots of the dying units whose release time the game time reached, in the order they died ({@link #release}); a unit removed until
-     * released stays. The tick runner calls this at the end of every running tick, after the tick phases.
+     * Frees the slots of the dying units whose release time the game time reached, in the order they died ({@link #release}); units removed until
+     * released stay. Called at the end of every running tick, after the tick phases.
      */
     @ApiStatus.Internal
     public void releaseDyingUnits() {
@@ -342,9 +328,8 @@ public final class UnitLifecycle {
     }
 
     /**
-     * Gives a unit to another owner and announces the change ({@link UnitLifecycleListener#onOwnerChanged}): a player of the game, or no player for
-     * an owner the game has no player for (a neutral or raw owner slot of the game's own rules). The unit's counts and capacities leave the previous
-     * owner and go to the new one; a unit without owner counts towards no player. Giving a unit to its owner does nothing.
+     * Gives a unit to another owner, a player of the game or none, and announces the change ({@link UnitLifecycleListener#onOwnerChanged}). A unit
+     * without owner counts towards no player. Giving a unit to its owner does nothing.
      *
      * @param unit     the unit, in the game
      * @param newOwner the new owner, or {@code null} for no player
@@ -370,9 +355,7 @@ public final class UnitLifecycle {
      * Changes the type of a unit in the game together with the type's index in the game's content ({@link Unit#getTypeIndex()}) and announces
      * the change ({@link UnitLifecycleListener#onTypeChanged}). Setting the unit's own type does nothing.
      * <p>
-     * A unit may be moved to no type ({@code null}, the index {@link TypeRegistry#NO_INDEX}) and back: a game whose own type value of a unit
-     * leaves its content keeps that value itself and moves the unit to no type, so the systems read a unit without type values. The listeners
-     * hear of every change, to and from no type.
+     * A unit may be moved to no type ({@code null}, the index {@link TypeRegistry#NO_INDEX}) and back; both changes are announced.
      *
      * @param unit the unit, in the game
      * @param type the new type, registered in the game's content, or {@code null} for no type

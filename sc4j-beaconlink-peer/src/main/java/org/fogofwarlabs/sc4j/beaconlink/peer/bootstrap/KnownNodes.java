@@ -18,12 +18,12 @@ import java.util.List;
 
 /**
  * Holds what a Beacon.Link process knows of the nodes it may contact, the same for the launcher's peer, a headless node and every game (its
- * session and its embedded peer): the seeds and the learned peers of the shared peers file ({@link PeerStore}).
+ * Beacon.Link session and its embedded peer): the configured nodes and the learned peers of the shared peers file ({@link PeerStore}).
  * <p>
- * The seeds of an install follow one rule ({@link #readSeeds}): the user's node list once the user saved one (even an empty one), otherwise
- * the seed list the install ships. A headless node takes its seeds from its command line.
+ * The configured nodes of an install follow one rule ({@link #readConfiguredNodes}): the user's node list once the user saved one (even an empty one),
+ * otherwise the seed list the install ships. A headless node takes its configured nodes from its command line.
  * <p>
- * A process takes its contacts at its start ({@link #getContacts}: the seeds, then the best learned peers), records the peers that answer
+ * A process takes its contacts at its start ({@link #getContacts}: the configured nodes, then the best learned peers), records the peers that answer
  * ({@link #recordSuccess}) and the peers others report ({@link #learn}), and merges what it learned into the peers file on a timer
  * ({@link #flushWhenDue}) and when it stops ({@link #flush}). Without a peers file the learned peers are neither read nor kept.
  */
@@ -34,14 +34,14 @@ public final class KnownNodes {
     public static final int BOOTSTRAP_PEERS = 32;
 
     /**
-     * Reads the seeds of an install: the user's node list once it exists, otherwise the seed list the install ships.
+     * Reads the configured nodes of an install: the user's node list once it exists, otherwise the seed list the install ships.
      *
      * @param nodesFile the user's node list, normally {@code <install>/userdata/beaconlink/nodes.json}
      * @param seedsFile the seed list the install ships, normally {@code <install>/launcher/seeds.json}, or {@code null} for none
-     * @return the seeds in list order, empty if neither file exists
+     * @return the configured nodes in list order, empty if neither file exists
      * @throws IOException if the file in use cannot be read, or it is not a format 1 node list with valid addresses and keys
      */
-    public static @NotNull List<@NotNull ConfiguredNode> readSeeds(@NotNull Path nodesFile, @Nullable Path seedsFile) throws IOException {
+    public static @NotNull List<@NotNull ConfiguredNode> readConfiguredNodes(@NotNull Path nodesFile, @Nullable Path seedsFile) throws IOException {
         NodeListFile userList = new NodeListFile(nodesFile);
         NodeListFile file = seedsFile == null ? userList : userList.selectExistingOr(new NodeListFile(seedsFile));
         NodeListReading reading = file.read();
@@ -57,28 +57,28 @@ public final class KnownNodes {
     /**
      * Opens the known nodes of a process, reading the peers file.
      *
-     * @param seeds     the seeds in list order
-     * @param peersFile the shared peers file, or {@code null} to neither read nor keep learned peers
+     * @param configuredNodes the configured nodes in list order
+     * @param peersFile       the shared peers file, or {@code null} to neither read nor keep learned peers
      * @return the known nodes
      */
-    public static @NotNull KnownNodes open(@NotNull List<@NotNull ConfiguredNode> seeds, @Nullable Path peersFile) {
-        return new KnownNodes(seeds, peersFile == null ? null : PeerStore.open(peersFile));
+    public static @NotNull KnownNodes open(@NotNull List<@NotNull ConfiguredNode> configuredNodes, @Nullable Path peersFile) {
+        return new KnownNodes(configuredNodes, peersFile == null ? null : PeerStore.open(peersFile));
     }
 
 
-    private final @NotNull List<@NotNull ConfiguredNode> seeds;
+    private final @NotNull List<@NotNull ConfiguredNode> configuredNodes;
     private final @Nullable PeerStore peers;
 
-    private KnownNodes(@NotNull List<@NotNull ConfiguredNode> seeds, @Nullable PeerStore peers) {
-        this.seeds = List.copyOf(seeds);
-        this.peers = peers;
+    private KnownNodes(@NotNull List<@NotNull ConfiguredNode> configuredNodes, @Nullable PeerStore peers) {
+        this.configuredNodes = List.copyOf(configuredNodes);
+        this.peers           = peers;
     }
 
     /**
-     * @return the seeds in list order
+     * @return the configured nodes in list order
      */
-    public @NotNull List<@NotNull ConfiguredNode> getSeeds() {
-        return this.seeds;
+    public @NotNull List<@NotNull ConfiguredNode> getConfiguredNodes() {
+        return this.configuredNodes;
     }
 
     /**
@@ -110,14 +110,14 @@ public final class KnownNodes {
 
 
     /**
-     * Returns the contacts of a start: the seeds in list order, then the best learned peers ({@link #selectPeers}) with their keys pinned.
+     * Returns the contacts of a start: the configured nodes in list order, then the best learned peers ({@link #selectPeers}) with their keys pinned.
      *
      * @param limit    the most learned peers
      * @param excluded the keys never chosen, such as the process's own keys
      * @return the contacts
      */
     public @NotNull List<@NotNull ConfiguredNode> getContacts(int limit, @NotNull Collection<@NotNull IdentityKey> excluded) {
-        List<ConfiguredNode> contacts = new ArrayList<>(this.seeds);
+        List<ConfiguredNode> contacts = new ArrayList<>(this.configuredNodes);
 
         for (NodeEndpoint peer : this.selectPeers(limit, excluded)) {
             contacts.add(ConfiguredNode.of(peer));

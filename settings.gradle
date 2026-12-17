@@ -23,6 +23,8 @@ include 'sc4j-engine-core'
 include 'sc4j-engine-asset'
 include 'sc4j-engine-sim'
 include 'sc4j-engine-net'
+// The script host: QuickJS compiled to WebAssembly (the own build of its src/main/c), run on wasmtime through the Java FFM API (no game).
+include 'sc4j-engine-script'
 include 'sc4j-engine-client'
 include 'sc4j-engine-client-lwjgl'
 include 'sc4j-engine-client-ffmpeg'

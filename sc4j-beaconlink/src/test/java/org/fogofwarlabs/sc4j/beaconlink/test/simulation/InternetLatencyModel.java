@@ -5,8 +5,8 @@ import org.jetbrains.annotations.NotNull;
 import java.util.*;
 
 /**
- * Gives the hosts of a {@link SimulatedNetwork} latencies with the shape of measured Internet round trip time matrices (as the King,
- * Meridian and PlanetLab data sets show it), synthesized from the run's seed since a test reads nothing from outside the repository:
+ * Gives the hosts of a {@link SimulatedNetwork} latencies with the shape of measured Internet round trip time matrices, synthesized from the
+ * run's seed:
  * <ul>
  *     <li>hosts cluster on six continents by a fixed share of users, spread around each continent's center;</li>
  *     <li>the propagation follows the great-circle distance at the speed of light in fiber ({@value #FIBER_KILOMETERS_PER_MILLI} km per

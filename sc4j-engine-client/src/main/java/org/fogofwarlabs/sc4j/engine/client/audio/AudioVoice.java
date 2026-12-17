@@ -38,7 +38,7 @@ public interface AudioVoice {
     /**
      * Sets the stereo position of a mono buffer; stereo buffers keep their own channels.
      *
-     * @param pan the position from {@code -1} (left) through {@code 0} (centre) to {@code 1} (right)
+     * @param pan the position from {@code -1} (left) through {@code 0} (center) to {@code 1} (right)
      */
     void setPan(float pan);
 

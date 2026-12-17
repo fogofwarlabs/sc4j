@@ -5,12 +5,9 @@ import org.fogofwarlabs.sc4j.engine.client.projection.WorldProjection;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Describes how the world is shown: the client's {@link WorldProjection}, the size of the screen area in pixels, the position of its top-left
- * corner on the projected plane (the camera) and the zoom (screen pixels per projected pixel), with both directions of the transform. A world
- * position reaches the screen through the projection, then the camera and the zoom ({@link #worldToScreenX}), and a screen position goes back
- * the other way ({@link #screenToWorldX}); with the top-down square projection the projected plane is the world plane. A {@link Camera} keeps
- * its view in one transform ({@link Camera#getTransform}) and the world layers draw through it, so drawing a frame allocates nothing; a
- * renderer without a camera sets one itself ({@link #set}).
+ * Holds a world view: a {@link WorldProjection}, the size of the screen area in pixels, the projected position of its top-left corner (the
+ * camera) and the zoom (screen pixels per projected pixel). A world position reaches the screen through the projection, the camera and the
+ * zoom ({@link #worldToScreenX}); {@link #screenToWorldX} converts back.
  */
 public final class ViewTransform {
     private final @NotNull WorldProjection projection;
@@ -79,7 +76,21 @@ public final class ViewTransform {
     }
 
     /**
-     * Sets the viewport of the next frame.
+     * @return the projected x shown at the right edge
+     */
+    public float getCameraRight() {
+        return this.cameraX + this.width / this.zoom;
+    }
+
+    /**
+     * @return the projected y shown at the bottom edge
+     */
+    public float getCameraBottom() {
+        return this.cameraY + this.height / this.zoom;
+    }
+
+    /**
+     * Sets the screen area, the camera position and the zoom.
      *
      * @param width   the width of the screen area in pixels
      * @param height  the height of the screen area in pixels
@@ -98,20 +109,6 @@ public final class ViewTransform {
         this.cameraX = cameraX;
         this.cameraY = cameraY;
         this.zoom    = zoom;
-    }
-
-    /**
-     * @return the projected x shown at the right edge
-     */
-    public float getCameraRight() {
-        return this.cameraX + this.width / this.zoom;
-    }
-
-    /**
-     * @return the projected y shown at the bottom edge
-     */
-    public float getCameraBottom() {
-        return this.cameraY + this.height / this.zoom;
     }
 
 
@@ -200,8 +197,8 @@ public final class ViewTransform {
     }
 
     /**
-     * Writes the screen outline of a world rectangle: the projected outline of {@link WorldProjection#outlineFootprint} moved and scaled to
-     * the viewport.
+     * Writes the screen outline of a world rectangle: the projected outline of {@link WorldProjection#outlineFootprint} converted to screen
+     * positions.
      *
      * @param left    the world x of the left edge
      * @param top     the world y of the top edge

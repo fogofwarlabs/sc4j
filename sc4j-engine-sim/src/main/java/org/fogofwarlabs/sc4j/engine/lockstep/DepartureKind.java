@@ -9,7 +9,7 @@ public enum DepartureKind {
      */
     LEFT,
     /**
-     * The other participants stopped waiting for the participant's turns: it was overdue past the drop timeout, or a person dropped it.
+     * The other participants stopped waiting for the participant's turns, after the drop timeout or by a person's choice.
      */
     DROPPED
 }

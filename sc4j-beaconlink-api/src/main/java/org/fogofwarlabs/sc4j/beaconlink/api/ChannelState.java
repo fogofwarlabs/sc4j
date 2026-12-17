@@ -13,7 +13,7 @@ public enum ChannelState {
      */
     OPEN,
     /**
-     * The channel was closed by its owner, or failed ({@link ParticipantChannel#getFailure()}); it carries nothing more.
+     * The owner closed the channel, or it failed ({@link ParticipantChannel#getFailure()}); it carries nothing more.
      */
     CLOSED
 }

@@ -44,7 +44,7 @@ final class ImageVertexBuffer implements VertexBuffer {
 
 
     /**
-     * Gives the buffer new storage for a number of vertices with undefined contents: keeps the count.
+     * Gives the buffer new storage of undefined contents for a number of vertices; a software buffer keeps only the count.
      *
      * @param vertexCount the number of vertices
      * @throws IllegalArgumentException if the count is negative

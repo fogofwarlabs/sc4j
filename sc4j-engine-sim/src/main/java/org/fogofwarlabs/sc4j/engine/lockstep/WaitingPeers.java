@@ -1,22 +1,22 @@
 package org.fogofwarlabs.sc4j.engine.lockstep;
 
-import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Function;
 
 /**
- * Tracks the participants a lockstep session waits for at its all-turns barrier: who is awaited and since when, which ones are overdue, the
- * time until the first overdue one is dropped, and the drops a person requested. The transport that owns the state updates it at every receive
- * that misses a turn, with the time of its clock in milliseconds, and drops the participants that are due ({@link #takeDueDrops()}). How a
- * client presents the wait (a dialog, its countdown) is the client's.
+ * Tracks the participants a lockstep session waits for at its all-turns barrier; the engine default {@link WaitingState}. The owning
+ * transport updates it at every receive that misses a turn, with its clock time in milliseconds, and drops the due participants
+ * ({@link #takeDueDrops()}).
  * <p>
- * The waiting state is not part of the simulation: a drop changes the game only through the transport's departure, which every machine takes
- * at the same turn step.
+ * The {@link WaitingTimes} give the times of each participant by its current connection state, counted from the time it was first awaited.
+ * While the {@link WaitPolicy} holds the countdowns, the time since the previous update does not count. A person's drop request
+ * ({@link #requestDrop}) does not depend on the policy.
  */
-public final class WaitingPeers {
+public final class WaitingPeers implements WaitingState {
     /**
      * Holds one awaited participant.
      */
@@ -24,59 +24,62 @@ public final class WaitingPeers {
         private final @NotNull LockstepPeer peer;
         private final long since;
 
+        private long heldMillis;
         private boolean dropRequested;
 
         private Waiting(@NotNull LockstepPeer peer, long since) {
             this.peer  = peer;
             this.since = since;
 
+            this.heldMillis    = 0L;
             this.dropRequested = false;
         }
     }
 
-    private final long overdueMillis;
-    private final long dropMillis;
+    private final @NotNull WaitingTimes times;
+    private final @NotNull Function<@NotNull LockstepPeer, @NotNull ConnectionState> connections;
+
+    private @NotNull WaitPolicy policy;
 
     private final @NotNull List<@NotNull Waiting> waiting;
     private long updateTime;
 
     /**
+     * Creates a {@link WaitingPeers} instance that awaits nobody, whose participants are all {@link ConnectionState#CONNECTED}.
+     *
+     * @param times the times of the wait
+     */
+    public WaitingPeers(@NotNull WaitingTimes times) {
+        this(times, peer -> ConnectionState.CONNECTED);
+    }
+
+    /**
      * Creates a {@link WaitingPeers} instance that awaits nobody.
      *
-     * @param overdueMillis the time after which an awaited participant is overdue, {@code 0} or more
-     * @param dropMillis    the time after which an awaited participant is dropped, at least the overdue time
-     * @throws IllegalArgumentException if a time is negative or the drop time is below the overdue time
+     * @param times       the times of the wait
+     * @param connections the state of the connection to each participant
      */
-    public WaitingPeers(long overdueMillis, long dropMillis) {
-        if (overdueMillis < 0L || dropMillis < overdueMillis) {
-            throw Exceptions.newIllegalArgumentException("Invalid waiting times: overdue after {0} ms, dropped after {1} ms.",
-                                                         overdueMillis, dropMillis);
-        }
+    public WaitingPeers(@NotNull WaitingTimes times, @NotNull Function<@NotNull LockstepPeer, @NotNull ConnectionState> connections) {
+        this.times       = times;
+        this.connections = connections;
 
-        this.overdueMillis = overdueMillis;
-        this.dropMillis    = dropMillis;
+        this.policy = WaitPolicy.NEVER_HOLDS;
 
         this.waiting    = new ArrayList<>();
         this.updateTime = 0L;
     }
 
     /**
-     * @return the time after which an awaited participant is overdue
+     * @return the times of the wait
      */
-    public long getOverdueMillis() {
-        return this.overdueMillis;
-    }
-
-    /**
-     * @return the time after which an awaited participant is dropped
-     */
-    public long getDropMillis() {
-        return this.dropMillis;
+    public @NotNull WaitingTimes getTimes() {
+        return this.times;
     }
 
     /**
      * @return {@code true} if the barrier awaits a participant, {@code false} otherwise
      */
+    @Override
     public boolean isWaiting() {
         return !this.waiting.isEmpty();
     }
@@ -84,6 +87,7 @@ public final class WaitingPeers {
     /**
      * @return the awaited participants in the order they were first awaited
      */
+    @Override
     public @NotNull List<@NotNull LockstepPeer> getAwaitedPeers() {
         List<LockstepPeer> peers = new ArrayList<>(this.waiting.size());
 
@@ -97,11 +101,12 @@ public final class WaitingPeers {
     /**
      * @return the awaited participants that were overdue at the latest update, in the order they were first awaited
      */
+    @Override
     public @NotNull List<@NotNull LockstepPeer> getOverduePeers() {
         List<LockstepPeer> peers = new ArrayList<>(this.waiting.size());
 
         for (Waiting entry : this.waiting) {
-            if (this.updateTime - entry.since >= this.overdueMillis) {
+            if (this.isOverdue(entry)) {
                 peers.add(entry.peer);
             }
         }
@@ -110,28 +115,71 @@ public final class WaitingPeers {
     }
 
     /**
-     * @return the time from the latest update until the first overdue participant is dropped, {@code 0} or more, or {@code -1} if no participant is overdue
+     * Returns the time from the latest update until a person may drop a participant, without the time its countdown held.
+     *
+     * @param peer an awaited participant
+     * @return the time in milliseconds, {@code 0} while a person may drop it, or {@link #NO_COUNTDOWN} while it is not overdue
      */
-    public long getCountdownMillis() {
-        long countdown = -1L;
+    @Override
+    public long getDropRequestCountdownMillis(@NotNull LockstepPeer peer) {
+        Waiting entry = this.find(peer);
 
-        for (Waiting entry : this.waiting) {
-            long elapsed = this.updateTime - entry.since;
-
-            if (elapsed >= this.overdueMillis) {
-                long remaining = Math.max(0L, this.dropMillis - elapsed);
-
-                countdown = countdown < 0L ? remaining : Math.min(countdown, remaining);
-            }
+        if (entry == null || !this.isOverdue(entry)) {
+            return NO_COUNTDOWN;
         }
 
-        return countdown;
+        return Math.max(this.times.getDropRequestMillis(this.connections.apply(peer)) - this.getCountedMillis(entry), 0L);
+    }
+
+    /**
+     * Returns the time from the latest update until a participant is dropped automatically, without the time its countdown held.
+     *
+     * @param peer an awaited participant
+     * @return the time in milliseconds, {@code 0} or more, or {@link #NO_COUNTDOWN} while it is not overdue or its drop time is {@link WaitingTimes#NEVER}
+     */
+    @Override
+    public long getDropCountdownMillis(@NotNull LockstepPeer peer) {
+        Waiting entry = this.find(peer);
+        long dropMillis = this.times.getDropMillis(this.connections.apply(peer));
+
+        if (entry == null || !this.isOverdue(entry) || dropMillis == WaitingTimes.NEVER) {
+            return NO_COUNTDOWN;
+        }
+
+        return Math.max(dropMillis - this.getCountedMillis(entry), 0L);
+    }
+
+    /**
+     * @param peer an awaited participant
+     * @return the state of the connection to the participant, {@link ConnectionState#CONNECTED} for a transport that cannot tell
+     */
+    @Override
+    public @NotNull ConnectionState getConnectionState(@NotNull LockstepPeer peer) {
+        return this.connections.apply(peer);
+    }
+
+    /**
+     * @return the policy that may hold the countdowns, by default {@link WaitPolicy#NEVER_HOLDS}
+     */
+    @Override
+    public @NotNull WaitPolicy getWaitPolicy() {
+        return this.policy;
+    }
+
+    /**
+     * Sets the policy that may hold the countdown, from the next update of the state on.
+     *
+     * @param policy the policy
+     */
+    @Override
+    public void setWaitPolicy(@NotNull WaitPolicy policy) {
+        this.policy = policy;
     }
 
 
     /**
-     * Updates the awaited participants after a receive that missed a turn: a participant awaited before keeps its start, a new one starts
-     * now, and one no longer missing is no longer awaited.
+     * Updates the awaited participants after a receive that missed a turn; a newly awaited participant starts now
+     * ({@link #update(List, long, long)}).
      *
      * @param awaited the participants the receive missed
      * @param now     the time of the transport's clock
@@ -141,15 +189,17 @@ public final class WaitingPeers {
     }
 
     /**
-     * Updates the awaited participants after a receive that missed a turn, for a transport that counts the wait of its barrier from an
-     * earlier time (for example its last receive that took every turn): a participant awaited before keeps its start, a new one starts at
-     * the wait's start, and one no longer missing is no longer awaited.
+     * Updates the awaited participants after a receive that missed a turn: a participant awaited before keeps its start, a new one starts at
+     * {@code waitStart}, and one the receive did not miss leaves the wait. While a participant is overdue, the policy decides whether the time
+     * since the previous update counts.
      *
      * @param awaited   the participants the receive missed
      * @param waitStart the time of the transport's clock from which a newly awaited participant counts, at most {@code now}
      * @param now       the time of the transport's clock
      */
     public void update(@NotNull List<@NotNull LockstepPeer> awaited, long waitStart, long now) {
+        long previous = this.updateTime;
+
         this.waiting.removeIf(entry -> !awaited.contains(entry.peer));
 
         for (LockstepPeer peer : awaited) {
@@ -159,6 +209,16 @@ public final class WaitingPeers {
         }
 
         this.updateTime = now;
+
+        if (!this.hasOverduePeer() || !this.policy.holdsCountdown(this, now - this.getWaitStart())) {
+            return;
+        }
+
+        for (Waiting entry : this.waiting) {
+            if (this.isOverdue(entry)) {
+                entry.heldMillis += now - Math.max(previous, entry.since + this.times.getOverdueMillis());
+            }
+        }
     }
 
     /**
@@ -169,15 +229,16 @@ public final class WaitingPeers {
     }
 
     /**
-     * Requests the drop of an overdue participant before its drop time, on a person's request; the transport drops it at its next receive.
+     * Requests the drop of an overdue participant; the transport drops it at its next receive.
      *
      * @param peer the participant
-     * @return {@code true} if the participant is overdue and will be dropped, {@code false} otherwise
+     * @return {@code true} if the participant will be dropped, {@code false} if a person may not drop it now ({@link #canRequestDrop})
      */
+    @Override
     public boolean requestDrop(@NotNull LockstepPeer peer) {
         Waiting entry = this.find(peer);
 
-        if (entry == null || this.updateTime - entry.since < this.overdueMillis) {
+        if (entry == null || !this.canRequestDrop(peer)) {
             return false;
         }
 
@@ -187,8 +248,8 @@ public final class WaitingPeers {
     }
 
     /**
-     * Takes the participants that are due to be dropped at the latest update: awaited for the drop time, or overdue with a requested drop.
-     * They are no longer awaited afterwards.
+     * Takes the participants due to be dropped at the latest update: those whose counted wait reached their drop time, and those with a
+     * requested drop. The taken participants leave the wait.
      *
      * @return the participants to drop, in the order they were first awaited
      */
@@ -196,7 +257,9 @@ public final class WaitingPeers {
         List<LockstepPeer> due = new ArrayList<>();
 
         for (Waiting entry : this.waiting) {
-            if (entry.dropRequested || this.updateTime - entry.since >= this.dropMillis) {
+            long dropMillis = this.times.getDropMillis(this.connections.apply(entry.peer));
+
+            if (entry.dropRequested || dropMillis != WaitingTimes.NEVER && this.getCountedMillis(entry) >= dropMillis) {
                 due.add(entry.peer);
             }
         }
@@ -204,6 +267,40 @@ public final class WaitingPeers {
         this.waiting.removeIf(entry -> due.contains(entry.peer));
 
         return due;
+    }
+
+    private boolean hasOverduePeer() {
+        for (Waiting entry : this.waiting) {
+            if (this.isOverdue(entry)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private boolean isOverdue(@NotNull Waiting entry) {
+        return this.updateTime - entry.since >= this.times.getOverdueMillis();
+    }
+
+    /**
+     * Returns the time an awaited participant waited at the latest update without the time its countdown held.
+     */
+    private long getCountedMillis(@NotNull Waiting entry) {
+        return this.updateTime - entry.since - entry.heldMillis;
+    }
+
+    /**
+     * Returns the start of the wait: the earliest start of an awaited participant.
+     */
+    private long getWaitStart() {
+        long start = this.updateTime;
+
+        for (Waiting entry : this.waiting) {
+            start = Math.min(start, entry.since);
+        }
+
+        return start;
     }
 
     private @Nullable Waiting find(@NotNull LockstepPeer peer) {

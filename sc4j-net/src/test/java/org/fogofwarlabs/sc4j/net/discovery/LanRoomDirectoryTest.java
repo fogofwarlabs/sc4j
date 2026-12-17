@@ -17,9 +17,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Tests the LAN room directory on in-memory local networks with a manual clock: a search queries its targets until its answer time passed and
- * finds the published rooms with the addresses of their hosts, the rooms of another mod version apart with their refusal, the published
- * description as it is now and the privacy of a room with a password; a withdrawn room is not found, a join is the host's address, a
+ * Tests {@link LanRoomDirectory} on in-memory local networks with a manual clock: a search queries its targets until its answer time passed and
+ * finds the published rooms with the addresses of their hosts, the rooms of another mod version apart with their refusal, the latest
+ * published description and the privacy of a room with a password; a withdrawn room is not found, a join is the host's address, a
  * description longer than a discovery datagram is refused, and the broadcast targets start with the loopback address.
  */
 final class LanRoomDirectoryTest {

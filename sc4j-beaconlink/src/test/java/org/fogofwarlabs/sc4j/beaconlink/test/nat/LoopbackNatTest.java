@@ -28,8 +28,11 @@ import java.util.concurrent.TimeUnit;
 final class LoopbackNatTest {
     private static final @NotNull InetAddress LOOPBACK = InetAddress.ofLiteral("127.0.0.1");
     private static final long RANDOM_SEED = 20261108L;
+    private static final int BUFFER_LENGTH = 64;
+
     private static final long WAIT_MILLIS = 5_000L;
     private static final long DELAY_MILLIS = 200L;
+
     private static final @NotNull String NAT_HOST = "nat";
     private static final @NotNull String SERVER_HOST = "server";
 
@@ -38,7 +41,7 @@ final class LoopbackNatTest {
      */
     private static @NotNull SocketAddress awaitReceive(@NotNull NatEndpoint endpoint, @NotNull String text) throws IOException {
         long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(WAIT_MILLIS);
-        ByteBuffer buffer = ByteBuffer.allocate(64);
+        ByteBuffer buffer = ByteBuffer.allocate(BUFFER_LENGTH);
 
         while (System.nanoTime() < deadline) {
             buffer.clear();
@@ -62,7 +65,7 @@ final class LoopbackNatTest {
         long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(DELAY_MILLIS);
 
         while (System.nanoTime() < deadline) {
-            Assertions.assertNull(endpoint.receive(ByteBuffer.allocate(64)));
+            Assertions.assertNull(endpoint.receive(ByteBuffer.allocate(BUFFER_LENGTH)));
         }
 
         nat.pump();
@@ -71,6 +74,7 @@ final class LoopbackNatTest {
     private static @NotNull ByteBuffer text(@NotNull String text) {
         return ByteBuffer.wrap(text.getBytes(StandardCharsets.US_ASCII));
     }
+
 
     private final @NotNull ManualProtocolClock clock;
     private final @NotNull LoopbackHosts hosts;
@@ -172,7 +176,7 @@ final class LoopbackNatTest {
             this.clock.advance(LoopbackNat.IDLE_MILLIS + 1L);
             server.send(text("late"), mapped);
 
-            Assertions.assertNull(inside.receive(ByteBuffer.allocate(64)));
+            Assertions.assertNull(inside.receive(ByteBuffer.allocate(BUFFER_LENGTH)));
             Assertions.assertEquals(List.of(), nat.getPublicAddresses());
             Assertions.assertNotEquals(mapped, this.sendOut(inside, server));
         }
@@ -189,7 +193,7 @@ final class LoopbackNatTest {
             server.send(text("delayed"), mapped);
             awaitPumped(nat, inside);
 
-            Assertions.assertNull(inside.receive(ByteBuffer.allocate(64)));
+            Assertions.assertNull(inside.receive(ByteBuffer.allocate(BUFFER_LENGTH)));
 
             this.clock.advance(DELAY_MILLIS);
 
@@ -200,7 +204,7 @@ final class LoopbackNatTest {
             server.send(text("lost"), mapped);
             awaitPumped(nat, inside);
 
-            Assertions.assertNull(server.receive(ByteBuffer.allocate(64)));
+            Assertions.assertNull(server.receive(ByteBuffer.allocate(BUFFER_LENGTH)));
             Assertions.assertEquals(2, nat.getLostCount());
         }
     }
@@ -227,7 +231,7 @@ final class LoopbackNatTest {
         inside.send(text("out"), (InetSocketAddress) outside.getLocalAddress());
 
         long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(WAIT_MILLIS);
-        ByteBuffer buffer = ByteBuffer.allocate(64);
+        ByteBuffer buffer = ByteBuffer.allocate(BUFFER_LENGTH);
 
         while (System.nanoTime() < deadline) {
             if (outside.receive(buffer) instanceof InetSocketAddress source) {

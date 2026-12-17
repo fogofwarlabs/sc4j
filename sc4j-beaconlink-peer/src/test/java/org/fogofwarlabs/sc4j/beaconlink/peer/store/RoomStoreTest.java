@@ -16,14 +16,16 @@ import java.security.SecureRandom;
 import java.util.List;
 
 /**
- * Tests the room store of a topic: newer sequences replace older ones and withdrawals block older advertisements, every stored advertisement
- * is found by its record ID, the store is bounded in total and per host, and expired rooms free their places.
+ * Tests that a {@link RoomStore} keeps the newest advertisements of a topic, finds them by record ID, bounds them in total and per host and
+ * frees the places of expired rooms.
  */
 final class RoomStoreTest {
     private static final long NOW_MILLIS = 1_800_000_000_000L;
     private static final long LIFETIME_MILLIS = 60_000L;
     private static final long MAXIMUM_LIFETIME_MILLIS = 600_000L;
+
     private static final int BUDGET = 4096;
+
     private static final @NotNull ModFingerprint FINGERPRINT = ModFingerprint.of(new byte[]{6});
     private static final @NotNull TopicKey TOPIC = TopicKey.of(TopicKind.MOD, "store-mod");
     private static final long CONNECTION = 7L;
@@ -38,11 +40,11 @@ final class RoomStoreTest {
         return publish(host, CONNECTION, number, sequence, lifetimeMillis);
     }
 
-    private static @NotNull RoomAdvertisement publish(@NotNull IdentityKeyPair host, long connection, long number, long sequence,
-                                                      long lifetimeMillis) {
+    private static @NotNull RoomAdvertisement publish(@NotNull IdentityKeyPair host, long connection, long number, long sequence, long lifetimeMillis) {
         return RoomAdvertisement.signPublication(host, connection, TOPIC, number, sequence, NOW_MILLIS + lifetimeMillis, createDescription(),
                                                  List.of(), null);
     }
+
 
     @Test
     void offer_should_keep_the_newest_sequence_and_block_older_ones_after_a_withdrawal() {

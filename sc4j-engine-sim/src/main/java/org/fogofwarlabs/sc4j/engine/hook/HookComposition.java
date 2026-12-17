@@ -1,27 +1,24 @@
 package org.fogofwarlabs.sc4j.engine.hook;
 
 /**
- * Says how the system that calls a hook point combines its hooks; every hook point declares one. With no hook, the
- * system runs its own default behavior at the point, whatever the composition.
+ * Defines how the system that calls a hook point combines its hooks. With no hook, the system runs its default behavior.
  */
 public enum HookComposition {
     /**
-     * Every hook runs, in registration order; a hook returns nothing the system reads. Used for notifications.
+     * Runs every hook in registration order; the system reads no result. Used for notifications.
      */
     EVERY_IN_ORDER,
     /**
-     * Every hook runs, in registration order; each receives the result of the hook before it, the first receives the
-     * system's default result, and the system uses the result of the last hook.
+     * Runs every hook in registration order; each receives the previous hook's result, the first the system's default result. The
+     * system uses the result of the last hook.
      */
     CHAINED,
     /**
-     * The hooks are asked in registration order until one gives an answer; the system uses that answer, or its default
-     * when no hook answers. The hooks after the answering one do not run.
+     * Asks the hooks in registration order until one answers; the system uses that answer, or its default when no hook answers.
      */
     FIRST_ANSWER,
     /**
-     * At most one hook may be registered; registering a second fails. The hook replaces the default behavior at the
-     * point.
+     * Allows at most one hook, which replaces the default behavior; registering a second fails.
      */
     AT_MOST_ONE
 }

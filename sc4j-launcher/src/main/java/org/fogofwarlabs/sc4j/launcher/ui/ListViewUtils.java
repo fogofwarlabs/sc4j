@@ -1,8 +1,11 @@
 package org.fogofwarlabs.sc4j.launcher.ui;
 
+import javafx.application.Platform;
 import javafx.beans.binding.Bindings;
 import javafx.css.PseudoClass;
+import javafx.geometry.Bounds;
 import javafx.scene.Scene;
+import javafx.scene.control.IndexedCell;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
 import javafx.scene.control.skin.VirtualFlow;
@@ -20,6 +23,53 @@ public final class ListViewUtils {
 
     private static final @NotNull String VIRTUAL_FLOW_SELECTOR = ".virtual-flow";
     private static final @NotNull PseudoClass FIRST_ROW = PseudoClass.getPseudoClass("first-row");
+
+    private static final int MAX_SCROLL_PASSES = 8;
+    private static final double BOTTOM_TOLERANCE = 1;
+
+    /**
+     * Scrolls a list view to its end after each layout pass of its scene until the pass shows the last item in full: a pass can measure the
+     * last items again, such as wrapped text, and move the end.
+     */
+    private static final class EndScroll implements Runnable {
+        private final @NotNull ListView<?> list;
+        private final @NotNull Scene scene;
+
+        private int passes;
+
+        private EndScroll(@NotNull ListView<?> list, @NotNull Scene scene) {
+            this.list  = list;
+            this.scene = scene;
+
+            this.passes = 0;
+        }
+
+        /**
+         * Runs after the next layout pass of the scene.
+         */
+        private void start() {
+            this.scene.addPostLayoutPulseListener(this);
+        }
+
+        /**
+         * Stops once the last item shows in full, the list left the scene or eight passes scrolled; else scrolls to the end and asks for
+         * another pass.
+         */
+        @Override
+        public void run() {
+            if (this.list.getScene() != this.scene || showsLastItem(this.list) || this.passes >= MAX_SCROLL_PASSES) {
+                this.scene.removePostLayoutPulseListener(this);
+
+                return;
+            }
+
+            scrollToEnd(this.list);
+
+            this.passes++;
+
+            Platform.requestNextPulse();
+        }
+    }
 
     /**
      * Creates a list view whose items have the given size.
@@ -55,8 +105,8 @@ public final class ListViewUtils {
 
     /**
      * Creates a list view of log lines that run edge to edge in a flush panel body ({@link PanelUtils#createFlushPanelBody}): the lines sit
-     * close together and are not selected, the first line ({@link #markFirstRow}) starts below the header by the room left of the lines, and
-     * the room below the last line is the same.
+     * close together and are not selected, and the room above the first line ({@link #markFirstRow}) and below the last line equals the room
+     * left of the lines.
      *
      * @param <T> the item type
      * @return the created list view
@@ -70,8 +120,8 @@ public final class ListViewUtils {
     }
 
     /**
-     * Scrolls a list view to its end, now and once more after the scene's next layout pass, in which the items' heights may change (for
-     * example when the scroll bar appears and narrows them).
+     * Scrolls a list view to its end, now and after the scene's next layout passes until a pass shows the last item in full, at most eight
+     * passes.
      *
      * @param list the list view
      */
@@ -88,22 +138,41 @@ public final class ListViewUtils {
             return;
         }
 
-        Runnable[] again = new Runnable[1];
-
-        again[0] = () -> {
-            scene.removePostLayoutPulseListener(again[0]);
-            scrollToEnd(list);
-        };
-        scene.addPostLayoutPulseListener(again[0]);
+        new EndScroll(list, scene).start();
     }
 
     private static void scrollToEnd(@NotNull ListView<?> list) {
+        if (list.getItems().isEmpty()) {
+            return;
+        }
+
         list.scrollTo(list.getItems().size() - 1);
 
-        // The list's flow estimates the positions of items it has not measured; scrolling by the rest of its length ends at its last pixel.
+        // Scrolls to the flow's last pixel; the flow only estimates the positions of unmeasured items.
         if (list.lookup(VIRTUAL_FLOW_SELECTOR) instanceof VirtualFlow<?> flow) {
             flow.scrollPixels(Double.MAX_VALUE);
         }
+    }
+
+    private static boolean showsLastItem(@NotNull ListView<?> list) {
+        if (list.getItems().isEmpty()) {
+            return true;
+        }
+
+        if (!(list.lookup(VIRTUAL_FLOW_SELECTOR) instanceof VirtualFlow<?> flow)) {
+            return false;
+        }
+
+        IndexedCell<?> cell = flow.getLastVisibleCell();
+
+        if (cell == null || cell.getIndex() != list.getItems().size() - 1) {
+            return false;
+        }
+
+        Bounds cellBounds = cell.localToScene(cell.getBoundsInLocal());
+        Bounds flowBounds = flow.localToScene(flow.getBoundsInLocal());
+
+        return cellBounds.getMaxY() <= flowBounds.getMaxY() + BOTTOM_TOLERANCE;
     }
 
     /**
@@ -116,7 +185,7 @@ public final class ListViewUtils {
     }
 
     /**
-     * Sets a rich cell graphic that spans the cell width (inside its border and padding), so trailing badges align.
+     * Sets a cell graphic that spans the cell width inside its border and padding.
      *
      * @param cell    the list cell
      * @param graphic the graphic

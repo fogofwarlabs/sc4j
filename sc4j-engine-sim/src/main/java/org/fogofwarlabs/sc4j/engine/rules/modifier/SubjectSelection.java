@@ -23,8 +23,7 @@ final class SubjectSelection<S extends ContentType> {
     }
 
     /**
-     * Checks whether a subject is selected. The subjects are compared by identity, so the selection can be created before the types are
-     * registered.
+     * Checks whether a subject is selected. Subjects are compared by identity.
      *
      * @param subject the subject, or {@code null} for a query without subject
      * @return {@code true} if the selection is empty or lists the subject, {@code false} otherwise

@@ -3,6 +3,10 @@ package org.fogofwarlabs.sc4j.base.io;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.jetbrains.annotations.NotNull;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
@@ -20,6 +24,11 @@ public final class DigestUtils {
      * The length in bytes of a SHA-256 digest.
      */
     public static final int SHA_256_LENGTH = 32;
+
+    /**
+     * The size of the blocks a file is read in for its digest.
+     */
+    private static final int READ_BLOCK_SIZE = 0x10000;
 
     /**
      * Creates a SHA-256 digest for incremental updates.
@@ -44,6 +53,27 @@ public final class DigestUtils {
      */
     public static byte @NotNull [] sha256(byte @NotNull [] contents) {
         return newSha256().digest(contents);
+    }
+
+    /**
+     * Computes the SHA-256 digest of a file's contents, read in blocks, so the file is never held in memory as a whole.
+     *
+     * @param file the file
+     * @return the {@value #SHA_256_LENGTH} digest bytes
+     * @throws IOException    if the file cannot be read
+     * @throws AssertionError if the Java runtime has no SHA-256 algorithm
+     */
+    public static byte @NotNull [] sha256(@NotNull Path file) throws IOException {
+        MessageDigest digest = newSha256();
+        byte[] block = new byte[READ_BLOCK_SIZE];
+
+        try (InputStream input = Files.newInputStream(file)) {
+            for (int read = input.read(block); read >= 0; read = input.read(block)) {
+                digest.update(block, 0, read);
+            }
+        }
+
+        return digest.digest();
     }
 
     /**

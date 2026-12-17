@@ -28,11 +28,10 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Shows the selected mod. A mod that can be started shows its banner, the details of its manifest, its screenshots and
- * the generated settings form with the Run button; a mod with an error shows the reasons and cannot be started. The
- * reasons of a warning are shown above the form. Either view offers Change version and Remove, and a newer release of a mod installed from a
- * release is shown with its Update button. A mod that can be started also offers one button for each folder its manifest declares, in
- * declared order.
+ * Shows the selected mod. A mod that can be started shows its banner, the details of its manifest, its screenshots and the generated
+ * settings form with the Run button; a mod with an error shows the reasons and cannot be started. A problem of the whole settings file is
+ * shown above the form. Either view offers Change version and Remove, and a newer release of a mod installed from a release is shown with its Update
+ * button. A mod that can be started also offers one button for each folder its manifest declares, in declared order.
  */
 public final class ModDetailView {
     private static final @NotNull BackgroundSize BANNER_COVER = new BackgroundSize(BackgroundSize.AUTO, BackgroundSize.AUTO, true, true, false, true);
@@ -209,7 +208,7 @@ public final class ModDetailView {
         if (bannerImage != null) {
             Region background = new Region();
 
-            // The banner covers the card at any width: scaled to cover, centred and cropped.
+            // The banner covers the card at any width: scaled to cover, centered and cropped.
             background.setBackground(new Background(new BackgroundImage(bannerImage, BackgroundRepeat.NO_REPEAT, BackgroundRepeat.NO_REPEAT,
                                                                         BackgroundPosition.CENTER, BANNER_COVER)));
             banner.getChildren().add(background);

@@ -12,9 +12,8 @@ import java.nio.FloatBuffer;
 import static org.lwjgl.opengl.GL33C.*;
 
 /**
- * Tests the OpenGL graphics device on a hidden window: shader programs with typed uniforms and their lifetime, render targets with their draw
- * buffers and color target changes while a pass draws, a pass that clears, draws and copies, texture writes, texture arrays and buffers, the
- * capabilities and reads of the window.
+ * Tests the OpenGL graphics device on a hidden window: shader programs, render targets, passes, texture writes, capabilities and the window
+ * target.
  */
 final class GlGraphicsDeviceTest {
     private static final @NotNull String NAME = "Test";

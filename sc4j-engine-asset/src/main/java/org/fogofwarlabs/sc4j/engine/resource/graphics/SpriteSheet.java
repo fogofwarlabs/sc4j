@@ -59,8 +59,8 @@ public final class SpriteSheet {
      * @param anchorY  the vertical position of the anchor in the frame box
      * @param frames   the frames, copied
      * @param color    the colour layer, indexed or RGBA
-     * @param teamMask the team colour mask, or {@code null}
-     * @param shadow   the shadow layer, or {@code null}
+     * @param teamMask the team colour mask, or {@code null} for none
+     * @param shadow   the shadow layer, or {@code null} for none
      * @throws IllegalArgumentException if the box is empty, a frame leaves the box or its layers, or a layer has the wrong format or another length than the colour layer
      */
     public SpriteSheet(int width, int height, int anchorX, int anchorY,

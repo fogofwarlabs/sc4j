@@ -6,7 +6,7 @@ import org.jetbrains.annotations.NotNull;
 
 /**
  * Holds the Beacon.Link settings of the launcher: the node's role, the UDP port it listens on in the {@link NodeRole#AUTOMATIC} role, and
- * whether the router is asked to map the ports of the node and of the games' sessions. Instances are immutable.
+ * whether the router is asked to map the ports of the node and of the runs' Beacon.Link sessions. Instances are immutable.
  */
 public final class NodeSettings {
     /**
@@ -14,7 +14,7 @@ public final class NodeSettings {
      */
     public static final int DEFAULT_PORT = 7455;
     /**
-     * The settings before anything is saved: the automatic role on the default port, with port mapping.
+     * The settings used if none are saved: the automatic role on the default port, with port mapping.
      */
     public static final @NotNull NodeSettings DEFAULT = new NodeSettings(NodeRole.AUTOMATIC, DEFAULT_PORT, true);
 
@@ -38,7 +38,7 @@ public final class NodeSettings {
      *
      * @param role        the node's role
      * @param port        the UDP port the node listens on in the automatic role
-     * @param portMapping whether the router is asked to map the ports of the node (in the automatic role) and of the games' sessions
+     * @param portMapping whether the router is asked to map the ports of the node (in the automatic role) and of the runs' Beacon.Link sessions
      * @throws IllegalArgumentException if the port is outside {@value ConfiguredNode#MINIMUM_PORT} to {@value ConfiguredNode#MAXIMUM_PORT}
      */
     public NodeSettings(@NotNull NodeRole role, int port, boolean portMapping) {
@@ -67,7 +67,7 @@ public final class NodeSettings {
     }
 
     /**
-     * @return {@code true} if the router is asked to map the ports of the node (in the automatic role) and of the games' sessions, {@code false} otherwise
+     * @return {@code true} if the router is asked to map the ports of the node (in the automatic role) and of the runs' Beacon.Link sessions, {@code false} otherwise
      */
     public boolean isPortMapping() {
         return this.portMapping;

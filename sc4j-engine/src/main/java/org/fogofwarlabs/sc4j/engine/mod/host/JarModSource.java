@@ -64,6 +64,10 @@ public final class JarModSource extends ModSource {
     /**
      * Reads the manifests of the jars of the mods folder by mod id; a jar that cannot be read is skipped, and an id of several jars maps to
      * {@code null}.
+     *
+     * @param modsDirectory the mods folder
+     * @return the mod jars by mod id, empty if the folder does not exist
+     * @throws ModException if the folder cannot be listed
      */
     private static @NotNull Map<@NotNull String, @Nullable ModArchive> readInstalledMods(@NotNull Path modsDirectory) throws ModException {
         Map<String, ModArchive> installed = new HashMap<>();
@@ -132,12 +136,12 @@ public final class JarModSource extends ModSource {
 
 
     /**
-     * Creates the mod with the class loaders it needs; the host closes the result when the run ends.
+     * Creates the mod with the class loaders it needs; the mod host closes the result when the run ends.
      * <p>
      * Resolves the required mods in the install's mods folder, creates their class loaders (each below the class loaders of its own
      * requirements) and the mod jar's class loader over them, and creates the entry class.
      *
-     * @param options the options of the host: the install with the mods a jar requires, and the parent class loader
+     * @param options the options of the mod host: the install with the mods a jar requires, and the parent class loader
      * @return the created mod with its class loader
      * @throws ModException if a required mod is missing or unusable, or the entry cannot be created
      */
@@ -175,6 +179,16 @@ public final class JarModSource extends ModSource {
     /**
      * Creates the class loaders of the mods a manifest requires, in the order of its requirements, each after the class loaders of its own
      * requirements; a mod required twice gets one class loader.
+     *
+     * @param manifest        the manifest whose requirements are resolved
+     * @param installed       the installed mod jars by mod id
+     * @param loader          the loader that creates the class loaders
+     * @param resolved        the class loaders created so far by mod id
+     * @param resolving       the ids of the mods being resolved, for cycle detection
+     * @param releases        receives what releases each created class loader
+     * @param requirementData receives the identity data of each required jar
+     * @return the class loaders of the required mods, in the order of the requirements
+     * @throws ModException if a required mod is missing or unusable, or the requirements form a cycle
      */
     private @NotNull List<@NotNull ModClassLoader> resolveRequirements(@NotNull ModManifest manifest, @NotNull Map<String, ModArchive> installed,
                                                                        @NotNull ModLoader loader,
@@ -247,6 +261,10 @@ public final class JarModSource extends ModSource {
 
     /**
      * Writes the identity of a required jar, without identity data, as identity data of the run.
+     *
+     * @param required the required mod jar
+     * @return the written identity
+     * @throws ModException if the jar cannot be read or the identity cannot be written
      */
     private byte @NotNull [] describeRequired(@NotNull ModArchive required) throws ModException {
         ModIdentity identity = ModIdentity.create(EngineVersion.CURRENT, required.getManifest(), computeDigest(required), List.of());
@@ -262,7 +280,7 @@ public final class JarModSource extends ModSource {
     }
 
     /**
-     * Computes the digest of the mod's content for the run's identity.
+     * Computes the digest of the mod's content for the run's mod identity.
      *
      * @return the SHA-256 digest of the jar's content
      * @throws ModException if the jar cannot be read

@@ -11,14 +11,20 @@ import java.util.Set;
 
 /**
  * Draws into pictures in memory without a GPU: the {@link GraphicsDevice} of the headless platform. The window target is a picture of a fixed
- * size ({@link #getWindowImage()}); textures are pictures ({@link TextureFormat#RGBA8}, {@link TextureFormat#RG8} and {@link TextureFormat#R8});
- * canvases are {@link ImageCanvas}es. Render passes clear and copy pictures but run no shader: their draws, texture arrays, texture buffers and
- * vertex buffers keep only their sizes, and its shader programs of {@link ShaderLanguage#GLSL_330} sources are not compiled. It has no shared
- * context and its timestamps are always {@code 0}.
+ * size ({@link #getWindowImage()}), textures are pictures ({@link TextureFormat#RGBA8}, {@link TextureFormat#RG8} and {@link TextureFormat#R8})
+ * and canvases are {@link ImageCanvas}es.
+ * <p>
+ * Render passes clear and copy pictures but run no shader. Texture arrays, texture buffers and vertex buffers keep only their sizes, and shader
+ * programs of {@link ShaderLanguage#GLSL_330} sources are not compiled. The device has no shared context, its timestamps read {@code 0} and it
+ * reports no video memory.
  */
 public final class ImageGraphicsDevice implements GraphicsDevice {
     private static final @NotNull String DESCRIPTION = "SC4J software device";
     private static final int MAXIMUM_TEXTURE_SIZE = 16384;
+    /**
+     * The video memory the device reports: none.
+     */
+    private static final long VIDEO_MEMORY = 0;
 
     private final @NotNull BufferedImage windowImage;
     private final @NotNull GraphicsCapabilities capabilities;
@@ -43,6 +49,7 @@ public final class ImageGraphicsDevice implements GraphicsDevice {
         this.windowImage  = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
         this.capabilities = new GraphicsCapabilities(DESCRIPTION,
                                                      MAXIMUM_TEXTURE_SIZE, MAXIMUM_TEXTURE_SIZE, MAXIMUM_TEXTURE_SIZE, MAXIMUM_COLOR_TARGETS,
+                                                     VIDEO_MEMORY,
                                                      EnumSet.of(TextureFormat.RGBA8, TextureFormat.R8, TextureFormat.RG8),
                                                      Set.of(ShaderLanguage.GLSL_330));
 
@@ -116,7 +123,7 @@ public final class ImageGraphicsDevice implements GraphicsDevice {
      * @param format     the texel format
      * @param sampling   the sampling
      * @return the created {@link TextureArray} instance, closed by the caller
-     * @throws IllegalArgumentException if a dimension or the layer count is not positive, or the device does not take the format
+     * @throws IllegalArgumentException if a dimension or the layer count is not positive, a dimension is above the device's limit, or the device does not take the format
      */
     @Override
     public @NotNull TextureArray createTextureArray(int width, int height, int layerCount,
@@ -147,7 +154,7 @@ public final class ImageGraphicsDevice implements GraphicsDevice {
     }
 
     /**
-     * Creates a {@link RenderTarget} instance without color targets.
+     * Creates a {@link RenderTarget} instance without colour targets.
      *
      * @return the created {@link RenderTarget} instance, closed by the caller
      */

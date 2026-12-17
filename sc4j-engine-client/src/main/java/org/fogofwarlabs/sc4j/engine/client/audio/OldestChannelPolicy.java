@@ -3,7 +3,7 @@ package org.fogofwarlabs.sc4j.engine.client.audio;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Plays a sound on the first free channel; when every channel plays, it replaces the sound that started first. Cues do not matter.
+ * Plays a sound on the first free channel, or replaces the sound that started first when every channel plays. Cues are ignored.
  */
 public final class OldestChannelPolicy implements ChannelPolicy {
     /**
@@ -15,7 +15,7 @@ public final class OldestChannelPolicy implements ChannelPolicy {
     /**
      * Chooses the channel of a new sound.
      *
-     * @param channels the channels, whose state ({@link SoundChannels#isPlaying}, {@link SoundChannels#getCue}, {@link SoundChannels#getStartSequence}) the policy reads
+     * @param channels the channels to choose from
      * @param cue      the new sound
      * @return the channel index, or {@link #NO_CHANNEL} if the sound does not play
      */

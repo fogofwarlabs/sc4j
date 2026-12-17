@@ -15,8 +15,8 @@ import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 
 /**
- * Creates the games of the research tests: the academies of two players research a tech and the levels of an upgrade with the engine default
- * research system, paid in ore.
+ * Creates the games of the research tests: two players with academies, a tech and an upgrade paid in ore, and the engine default research
+ * system.
  */
 final class ResearchScenario {
     /**
@@ -113,9 +113,10 @@ final class ResearchScenario {
                 .set(UpgradeProperties.MAXIMUM_LEVEL, UPGRADE_LEVELS)
                 .build());
 
-        GameSetup setup = new GameSetup.Builder(new MapReference("empty", new byte[0])).addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
-                                                                                       .addPlayer(new PlayerSlot(1, ControllerKind.HUMAN, 1, 1, null))
-                                                                                       .build();
+        GameSetup setup = new GameSetup.Builder(new MapReference("empty", 0L, new byte[0]))
+                .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
+                .addPlayer(new PlayerSlot(1, ControllerKind.HUMAN, 1, 1, null))
+                .build();
         Game game = Game.create(builder.build(), setup);
 
         for (int index = 0; index < game.getPlayerCount(); index++) {

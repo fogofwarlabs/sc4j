@@ -18,16 +18,15 @@ import java.util.List;
 import java.util.function.LongSupplier;
 
 /**
- * Holds a window without a screen: the {@link HostWindow} of the {@link HeadlessPlatform}. It keeps the size of its settings (window
- * coordinates are framebuffer pixels), draws into the picture of an {@link ImageGraphicsDevice}, is always focused, and receives its input from
- * the caller ({@link #post}, {@link #dropFiles}, and composed text through its input method, {@link #getTextInputMethod}). Display modes,
- * vertical sync, pointer modes and clips are recorded and change nothing.
+ * Holds a window without a screen. It keeps the size of its settings (window coordinates are framebuffer pixels), draws into the picture of
+ * an {@link ImageGraphicsDevice}, is always focused and receives its input from the caller ({@link #post}, {@link #dropFiles}).
+ * Display modes, vertical sync, pointer modes and clips are recorded and change nothing.
  */
 public final class HeadlessHostWindow implements HostWindow {
     private static final long NANOSECONDS_PER_MILLISECOND = 1_000_000L;
 
     /**
-     * Converts nothing: window coordinates are framebuffer pixels.
+     * Serves the input of a headless window, whose window coordinates are framebuffer pixels.
      */
     private static final class HeadlessWindowInput implements WindowInput {
         private final @NotNull DoublePressDetector doublePresses;
@@ -45,7 +44,9 @@ public final class HeadlessHostWindow implements HostWindow {
         }
 
         /**
-         * Sets the surface size the pointer positions convert with: a headless window converts nothing.
+         * Sets the surface size the pointer positions convert with.
+         * <p>
+         * A headless window converts nothing.
          *
          * @param windowWidth       the window width in window coordinates
          * @param windowHeight      the window height in window coordinates
@@ -58,7 +59,9 @@ public final class HeadlessHostWindow implements HostWindow {
 
 
         /**
-         * Reads the window's current window and framebuffer sizes as the surface size: a headless window converts nothing.
+         * Reads the window's current window and framebuffer sizes as the surface size.
+         * <p>
+         * A headless window converts nothing.
          */
         @Override
         public void refreshSurfaceSize() {
@@ -212,7 +215,7 @@ public final class HeadlessHostWindow implements HostWindow {
     }
 
     /**
-     * @return the vertical sync last set, or {@code null} before the first
+     * @return the vertical sync mode last set, or {@code null} before the first
      */
     public @Nullable VsyncMode getVsync() {
         return this.vsync;
@@ -221,7 +224,7 @@ public final class HeadlessHostWindow implements HostWindow {
     /**
      * Records how presented frames wait for the display; nothing waits.
      *
-     * @param mode the vertical sync
+     * @param mode the vertical sync mode
      */
     @Override
     public void setVsync(@NotNull VsyncMode mode) {
@@ -261,7 +264,7 @@ public final class HeadlessHostWindow implements HostWindow {
     }
 
     /**
-     * Returns the operating system's scale of the monitor the window is on.
+     * Returns the operating system's display scale of the monitor the window is on.
      *
      * @return {@code 1}: a headless window has no monitor
      */
@@ -455,14 +458,18 @@ public final class HeadlessHostWindow implements HostWindow {
     }
 
     /**
-     * Centers the window: a headless window has no place.
+     * Centers the window, frame included, in the primary monitor's work area.
+     * <p>
+     * A headless window has no monitor; nothing changes.
      */
     @Override
     public void center() {
     }
 
     /**
-     * Shows the window: it is marked shown.
+     * Shows the window.
+     * <p>
+     * Marks the window shown.
      */
     @Override
     public void show() {
@@ -470,7 +477,9 @@ public final class HeadlessHostWindow implements HostWindow {
     }
 
     /**
-     * Presents the frame drawn into the window's picture: it is counted.
+     * Presents the frame drawn into the window's target ({@link ImageGraphicsDevice#getWindowTarget}).
+     * <p>
+     * Counts the presented frame.
      */
     @Override
     public void present() {
@@ -498,15 +507,14 @@ public final class HeadlessHostWindow implements HostWindow {
      * @return the created {@link WindowInput} instance
      */
     @Override
-    public @NotNull WindowInput createInput(@NotNull InputListener listener,
-                                            @NotNull DoublePressDetector doublePresses, @NotNull LongSupplier clock) {
+    public @NotNull WindowInput createInput(@NotNull InputListener listener, @NotNull DoublePressDetector doublePresses, @NotNull LongSupplier clock) {
         this.listeners.add(listener);
 
         return new HeadlessWindowInput(doublePresses);
     }
 
     /**
-     * Returns the window's input method, created on the first call: a {@link HeadlessTextInputMethod} a test composes text through.
+     * Returns the window's input method, a {@link HeadlessTextInputMethod} created on the first call.
      *
      * @return the input method; one instance per window
      */
@@ -534,7 +542,9 @@ public final class HeadlessHostWindow implements HostWindow {
 
 
     /**
-     * Disposes resources: drops the input receivers. Closing again does nothing.
+     * Disposes resources.
+     * <p>
+     * Drops the input receivers; closing again does nothing.
      */
     @Override
     public void close() {

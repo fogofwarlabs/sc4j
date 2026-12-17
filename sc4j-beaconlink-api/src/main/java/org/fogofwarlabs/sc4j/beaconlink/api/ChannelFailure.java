@@ -8,8 +8,8 @@ import java.util.Locale;
 import java.util.MissingResourceException;
 
 /**
- * Lists why a {@link ParticipantChannel} closed without its owner closing it. The client shows its text ({@link #get}) or its translation
- * key ({@link #getTranslationKey()}).
+ * Lists why a {@link ParticipantChannel} closed without its owner closing it. The client shows its text ({@link #get}) or its text key
+ * ({@link #getTranslationKey()}).
  */
 public enum ChannelFailure implements TranslatedText {
     /**
@@ -43,7 +43,7 @@ public enum ChannelFailure implements TranslatedText {
 
 
     /**
-     * The prefix of the translation keys.
+     * The prefix of the text keys.
      */
     private static final @NotNull String KEY_PREFIX = "net.channel_failure.";
     private static final @NotNull TextCatalog CATALOG = new TextCatalog("org.fogofwarlabs.sc4j.beaconlink.api.beaconlink",

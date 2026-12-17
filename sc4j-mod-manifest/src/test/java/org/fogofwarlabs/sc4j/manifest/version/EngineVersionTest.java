@@ -6,8 +6,8 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
- * Tests the engine version syntax, its derivation from the SC4J version and the compatibility rule: same major version and, at major version
- * zero, the same minor version, from 1.0 on a required minor not above the runtime's.
+ * Tests the engine API version syntax, its derivation from the SC4J version and the compatibility rule: the same major version; at major
+ * version zero also the same minor version, from 1.0 on a required minor not above the runtime's.
  */
 final class EngineVersionTest {
     @Test

@@ -8,8 +8,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Tests the pointer capture: the running drag follows the moves without taking them, takes every release and ends on the release it accepts,
- * and a cancel or a new drag drops it without its release action.
+ * Checks that {@link PointerCapture} hands moves and releases to the running drag and drops it without its release action on a cancel or a new
+ * drag.
  */
 final class PointerCaptureTest {
     private static final float FIRST_X = 10;

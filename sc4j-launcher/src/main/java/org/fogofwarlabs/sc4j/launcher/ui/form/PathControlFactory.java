@@ -34,7 +34,6 @@ public final class PathControlFactory implements FieldControlFactory {
      * The factory of {@code directory} settings.
      */
     public static final @NotNull PathControlFactory DIRECTORY = new PathControlFactory(true);
-
     /**
      * The factory of {@code file} settings.
      */

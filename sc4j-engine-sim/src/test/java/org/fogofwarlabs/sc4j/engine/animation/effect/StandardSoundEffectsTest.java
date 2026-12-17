@@ -17,7 +17,7 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 
 /**
- * Tests the standard sound effects: the sounds the animations of the current tick play, each with its source entity, the source's position and
+ * Tests the engine default sound effects: the sounds the animations of the current tick play, each with its source entity, the source's position and
  * the values the value taker takes when the sound is raised.
  */
 final class StandardSoundEffectsTest {

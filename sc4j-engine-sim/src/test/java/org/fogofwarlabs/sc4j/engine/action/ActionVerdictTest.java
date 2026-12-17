@@ -10,8 +10,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
- * Tests whether a verdict leaves its action attainable: allowed or refused only for now, as a client offers it; and that the verdict of a site is
- * shared, also for a refusal the game defines.
+ * Tests which {@link ActionVerdict}s are attainable and that the verdict of a site is shared.
  */
 final class ActionVerdictTest {
     @Test

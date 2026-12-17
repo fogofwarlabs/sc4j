@@ -15,4 +15,6 @@ dependencies {
 
     // The skirmish and lockstep games of the session, view and replay tests.
     testImplementation testFixtures(project(':sc4j-engine-sim'))
+    // The direct work service of the tests (org.fogofwarlabs.sc4j.base.work.DirectWorkService).
+    testImplementation testFixtures(project(':sc4j-base'))
 }

@@ -42,6 +42,11 @@ public final class LevelCost {
         }
 
         @Override
+        public boolean canCaptureConcurrently() {
+            return true;
+        }
+
+        @Override
         public void writeValue(@NotNull StateSnapshotWriter writer, @NotNull LevelCost value) {
             writer.writeInt(value.kinds.size());
 

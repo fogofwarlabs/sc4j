@@ -16,8 +16,7 @@ import java.io.IOException;
 import java.util.Map;
 
 /**
- * Tests that the tileset layer selects the tile pictures by the tile layer of the game's terrain, the tile codes of the map before a change,
- * and selects the picture of a tile again when the game changes its code.
+ * Tests that {@link TilesetLayer} selects the tile pictures by the terrain's tile codes and selects a tile's picture again after its code changes.
  */
 final class TilesetLayerTest {
     private static final int TILE_SIZE = 2;

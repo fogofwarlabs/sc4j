@@ -14,16 +14,15 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 /**
- * Checks that a control kind a data module declares without a widget factory reads from dialog files, builds its widget once the client binds
- * a factory, fails clearly without one, and that the factory reads the builder's context.
+ * Checks that {@link WidgetFactoryRegistry} binds factories to control kinds with or without a declared factory.
  */
 final class WidgetFactoryRegistryTest {
     /**
-     * The caption a data-declared banner control shows.
+     * The caption a banner control shows.
      */
     private static final @NotNull ControlProperty<String> CAPTION = ControlProperty.ofText("caption");
     /**
-     * A data-declared banner control kind: name and properties only.
+     * A banner control kind without a widget factory.
      */
     private static final @NotNull ControlKind BANNER = new ControlKind("banner", List.of(CAPTION));
 
@@ -32,7 +31,7 @@ final class WidgetFactoryRegistryTest {
                                                   " \"properties\": {\"caption\": \"Ready\"}}]}";
 
     /**
-     * The client object a factory reads through the builder's context.
+     * The context object a factory reads through the builder.
      */
     private static final class GameClient {
         private final @NotNull String prefix;

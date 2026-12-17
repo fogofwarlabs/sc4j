@@ -1,4 +1,5 @@
 public final class org.fogofwarlabs.sc4j.beaconlink.test.client.ClientScenario implements java.lang.AutoCloseable {
+  public org.fogofwarlabs.sc4j.base.work.WorkScope getWork();
   public org.fogofwarlabs.sc4j.beaconlink.client.BeaconLinkClient openClient(org.fogofwarlabs.sc4j.beaconlink.api.ParticipantIdentity, java.util.List<org.fogofwarlabs.sc4j.beaconlink.protocol.file.ConfiguredNode>) throws java.io.IOException;
   public org.fogofwarlabs.sc4j.beaconlink.client.BeaconLinkClient openClient(org.fogofwarlabs.sc4j.beaconlink.api.ParticipantIdentity, java.util.List<org.fogofwarlabs.sc4j.beaconlink.protocol.file.ConfiguredNode>, org.fogofwarlabs.sc4j.net.udp.DatagramEndpoint);
   public org.fogofwarlabs.sc4j.beaconlink.client.BeaconLinkClient openConnection(org.fogofwarlabs.sc4j.beaconlink.client.BeaconLinkClient, org.fogofwarlabs.sc4j.beaconlink.api.ParticipantIdentity, java.util.List<org.fogofwarlabs.sc4j.beaconlink.protocol.file.ConfiguredNode>) throws java.io.IOException;

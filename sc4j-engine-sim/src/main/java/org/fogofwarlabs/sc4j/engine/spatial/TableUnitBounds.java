@@ -9,10 +9,9 @@ import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Reads the bounds of a unit from the collision shape of its type in the game's unit type table ({@link UnitProperties#COLLISION}): the engine
- * default {@link UnitBounds}, which every game creates over its content tables unless its definition sets other bounds. The rectangle reaches
- * the shape's left extent in world units left of the position, its up extent up, its right extent right and its down extent down, edges
- * inclusive; a unit without type is the single point of its position. A unit is placed while it has a type.
+ * Reads the bounds of a unit from the collision shape of its type ({@link UnitProperties#COLLISION}): the engine default {@link UnitBounds}. The
+ * rectangle extends from the position by the shape's left, up, right and down extents, edges inclusive; a unit without type is the point of
+ * its position. A unit is placed while it has a type.
  * <p>
  * Determinism contract: the bounds read the unit and the table only, change nothing and allocate nothing.
  */

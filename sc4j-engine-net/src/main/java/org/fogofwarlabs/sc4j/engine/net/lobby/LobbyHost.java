@@ -7,6 +7,7 @@ import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
 import org.fogofwarlabs.sc4j.engine.game.GameSetupCodec;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer;
+import org.fogofwarlabs.sc4j.engine.net.game.NetworkGame;
 import org.fogofwarlabs.sc4j.engine.net.transport.PeerRoute;
 import org.fogofwarlabs.sc4j.net.*;
 import org.fogofwarlabs.sc4j.net.discovery.JoinRefusal;
@@ -25,25 +26,25 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Hosts a room on a {@link GameNetwork}: the engine's lobby host, the same on every network. A guest whose first lobby message arrives on the
- * network's lobby port ({@link GameNetwork#LOBBY_PORT}) is checked ({@link JoinCheck}: protocol, session identity, started game, password, full
- * room) and refused with its {@link JoinRefusal}, or becomes a member with the next participant number and takes the first open slot (or
- * observes). The host keeps the room ({@link RoomState}): it applies the changes its {@link RoomRules} allow, from the guests and its own
- * ({@link #request}), and announces the room to every member after each change. It offers the room's map to the members that miss it
- * ({@link MapExchange}), relays chat lines, removes a member on request ({@link #kick}), tells every member the network addresses of the others
- * so that they connect each other, and starts the game only once the rules say the room is ready and every pair of members reach each other
- * ({@link MeshCheck}). The start sends every member the session id, the room key, the participants' addresses and the setup the rules build from
- * the room ({@link NetworkGameStart}).
+ * Hosts a room on a {@link GameNetwork}: the engine's lobby host.
  * <p>
- * The room key is {@value AuthenticatedDatagramLink#KEY_LENGTH} random bytes the host draws at the start on a network that does not
- * authenticate its datagrams itself ({@link GameNetwork#isAuthenticated()}, a local network); every game datagram then carries a tag of it
- * ({@link AuthenticatedDatagramLink}), so that only the room's members play on the game port. The lobby stream is not encrypted: the key keeps
- * out the machines that did not take part in the lobby, not those that see its traffic.
+ * A guest whose first lobby message arrives on the network's lobby port ({@link GameNetwork#LOBBY_PORT}) is checked ({@link JoinCheck}) and
+ * refused with its {@link JoinRefusal}, or becomes a member with the next peer number in the first open slot, or observes. The host
+ * keeps the room ({@link RoomState}): it applies the changes of the guests and its own ({@link #request}) that its {@link RoomRules} allow, as
+ * they resolve them, and announces the room to every member after each change. It offers the room's map to the members that miss it
+ * ({@link MapExchange}), relays chat lines, removes a member on request ({@link #kick}) and tells every member the network addresses of the
+ * others. The game starts only once the rules say the room is ready and every pair of members reach each other ({@link MeshCheck}); the
+ * start sends every member the session id, the room key, the participants' addresses and the setup ({@link NetworkGameStart}).
  * <p>
- * A host may publish its room in a {@link RoomDirectory} ({@link #publish}): the host keeps the published description up to date with the room
- * and withdraws it at the start, and polls the directory, which makes the joiners reachable. The host refuses a {@link RoomChange} that changes
- * the room's description to one the directory does not take ({@link PublishedRoom#update}); when a member joins or leaves and the directory does
- * not take the new description, it keeps listing the last one it took.
+ * On a network that does not authenticate its datagrams itself ({@link GameNetwork#isAuthenticated()}), the room key is
+ * {@value AuthenticatedDatagramLink#KEY_LENGTH} random bytes drawn at the start; every datagram of the game and message ports then carries a
+ * tag of it ({@link AuthenticatedDatagramLink}). The lobby stream is not encrypted: the key keeps out machines that did not take part in the
+ * lobby, not those that see its traffic.
+ * <p>
+ * A host may publish its room in a {@link RoomDirectory} ({@link #publish}). The host polls the directory, keeps the published description up
+ * to date with the room and withdraws it at the start. A {@link RoomChange} that gives the room a description the directory does not take
+ * ({@link PublishedRoom#update}) is refused; when a member joins or leaves and the directory does not take the new description, the last
+ * taken one stays listed.
  * <p>
  * Wire format, every message framed on a {@link ReliableStream} ({@link MessageFraming}), big-endian, starting with its type (one byte); rooms,
  * changes, maps, factions and options as {@link LobbyCodec} writes them:
@@ -54,7 +55,8 @@ import java.util.List;
  *     <li>refusal (3, host): the {@link JoinRefusal} code (one byte) and the host's {@link SessionIdentity}; the host closes the connection;</li>
  *     <li>room (4, host): the room;</li>
  *     <li>change (5, guest): a {@link RoomChange};</li>
- *     <li>map state (6, guest): the map it answers for and its {@link LobbyMapState} code (one byte);</li>
+ *     <li>map state (6, guest): the map it answers for, its {@link LobbyMapState} code (one byte) and its map progress (one byte, {@code 0} to
+ *     {@value RoomMember#COMPLETE_MAP_PROGRESS} percent);</li>
  *     <li>chat (7, guest): the text (modified UTF-8);</li>
  *     <li>chat line (8, host): the writer's peer number (two bytes), its name and the text (modified UTF-8);</li>
  *     <li>kick (9, host): no body; the host closes the connection;</li>
@@ -81,11 +83,24 @@ public final class LobbyHost<A> implements GameLobby<A> {
      */
     private static final class Guest<A> {
         private final @NotNull LobbyConnection<A> connection;
+
         private @Nullable LockstepPeer peer;
 
         private Guest(@NotNull LobbyConnection<A> connection) {
             this.connection = connection;
-            this.peer       = null;
+
+            this.peer = null;
+        }
+    }
+
+    /**
+     * Adds a chat line, dropping the oldest one beyond {@value #MAXIMUM_CHAT_LINES}.
+     */
+    static void addChatLine(@NotNull List<@NotNull LobbyChatLine> chat, @NotNull LobbyChatLine line) {
+        chat.add(line);
+
+        if (chat.size() > MAXIMUM_CHAT_LINES) {
+            chat.removeFirst();
         }
     }
 
@@ -197,18 +212,6 @@ public final class LobbyHost<A> implements GameLobby<A> {
         }
     }
 
-    private @NotNull MapExchange<A> openMapExchange(@NotNull NetworkClock clock) {
-        try {
-            return MapExchange.open(this.network, clock, this.maps);
-        } catch (RuntimeException exception) {
-            IgnoreException.execute(
-                    this.port::close
-            );
-
-            throw exception;
-        }
-    }
-
     /**
      * @return {@code true}: this machine hosts the room
      */
@@ -226,7 +229,7 @@ public final class LobbyHost<A> implements GameLobby<A> {
     }
 
     /**
-     * @return the room's state at this machine
+     * @return the state of the lobby at this machine
      */
     @Override
     public @NotNull LobbyState getLobbyState() {
@@ -256,7 +259,7 @@ public final class LobbyHost<A> implements GameLobby<A> {
     }
 
     /**
-     * @return the room's chat lines, the oldest first, at most {@value #MAXIMUM_CHAT_LINES}
+     * @return the room's chat lines this machine received, the oldest first, at most {@value #MAXIMUM_CHAT_LINES}
      */
     @Override
     public @NotNull List<@NotNull LobbyChatLine> getChat() {
@@ -272,7 +275,7 @@ public final class LobbyHost<A> implements GameLobby<A> {
     }
 
     /**
-     * @return the started game, or {@code null} before the start
+     * @return the started game, the same on every machine, or {@code null} before the start
      */
     @Override
     public @Nullable NetworkGameStart<A> getStart() {
@@ -301,7 +304,7 @@ public final class LobbyHost<A> implements GameLobby<A> {
     }
 
     /**
-     * Tells whether the game can start: the room is open, its rules say it is ready ({@link RoomRules#isReadyToStart}) and every pair of guests
+     * Checks whether the game can start: the room is open, its rules say it is ready ({@link RoomRules#isReadyToStart}) and every pair of guests
      * reach each other.
      *
      * @return {@code true} if the game can start, {@code false} otherwise
@@ -310,12 +313,28 @@ public final class LobbyHost<A> implements GameLobby<A> {
         return this.state == LobbyState.OPEN && this.rules.isReadyToStart(this.room) && this.mesh.isComplete(this.findGuestAddresses());
     }
 
+    /**
+     * Returns the round trip time to a member's machine: the one the network last measured ({@link PeerReachability#getRoundTripMillis}), or
+     * between the host and a guest on a network that measures none, the one their lobby connection measured.
+     * <p>
+     * Returns the round trip time to a guest at the address of its lobby connection.
+     *
+     * @param peer the member's participant
+     * @return the round trip time in milliseconds, or {@link PeerReachability#UNKNOWN_ROUND_TRIP} for the host's member, a peer that is no guest and before a measurement
+     */
+    @Override
+    public long getRoundTripMillis(@NotNull LockstepPeer peer) {
+        Guest<A> guest = this.findGuest(peer);
+
+        return guest == null ? PeerReachability.UNKNOWN_ROUND_TRIP : guest.connection.getRoundTripMillis(this.network.getReachability());
+    }
+
 
     /**
-     * Publishes the room in a directory under a name: the description follows the room (the host's name, the map, the member count, the
-     * capacity and the rules' mod data, {@link RoomRules#describe}) with every change and poll, the room's password makes it private, and the
-     * start withdraws it. The host polls the directory and closes it with itself. A directory that refuses the room stays the caller's, and the
-     * room stays unpublished.
+     * Publishes the room in a directory under a name. The description holds the host's name, the rules' map name
+     * ({@link RoomRules#describeMap}), the member count, the capacity and the rules' mod data ({@link RoomRules#describe}), and follows the room
+     * with every change and poll. The room's password makes it private, and the start withdraws it. The host polls the directory and closes it
+     * with itself; a directory that refuses the room stays the caller's.
      *
      * @param roomDirectory the directory, which the host owns once the room is published in it
      * @param name          the room name
@@ -338,9 +357,9 @@ public final class LobbyHost<A> implements GameLobby<A> {
     }
 
     /**
-     * Asks for a change of the room: the host applies it at once if its rules allow it and the directory of the published room takes the
-     * description the change gives the room, and announces the room. A new map must be one of this machine's maps; the host offers it to the
-     * members that miss it.
+     * Asks for a change of the room. The host applies the change its rules resolve it into ({@link RoomRules#resolve}) at once and announces
+     * the room, if the rules allow it and the directory of the published room takes the changed description. A new map must be one of this
+     * machine's maps; the host offers it to the members that miss it.
      *
      * @param change the change
      * @return {@code true} if the host applied the change, {@code false} if the rules or the directory of the published room refused it
@@ -351,23 +370,8 @@ public final class LobbyHost<A> implements GameLobby<A> {
     public boolean request(@NotNull RoomChange change) throws IOException {
         this.requireOpen();
 
-        RoomMember host = this.getLocalMember();
-
-        if (change instanceof RoomChange.SetMap setMap && !this.maps.hasMap(setMap.getMap())) {
+        if (!this.applyRequest(this.getLocalMember(), change)) {
             return false;
-        }
-
-        if (!this.rules.allows(this.room, host, change)) {
-            return false;
-        }
-
-        if (!this.applyChange(host, change)) {
-            return false;
-        }
-
-        if (change instanceof RoomChange.SetMap setMap) {
-            this.room = this.room.withMember(this.getLocalMember().withMapState(LobbyMapState.PRESENT));
-            this.mapExchange.offer(setMap.getMap());
         }
 
         this.sendRoom();
@@ -404,7 +408,9 @@ public final class LobbyHost<A> implements GameLobby<A> {
                 guest.connection.send(this.codec.createMessage(LobbyCodec.MessageType.KICK, output -> {
                 }));
                 guest.connection.closeAfterWrites();
+
                 guest.peer = null;
+
                 this.removeMember(guest, peer);
                 this.sendRoom();
 
@@ -474,7 +480,8 @@ public final class LobbyHost<A> implements GameLobby<A> {
     /**
      * Handles the waiting guests and messages: polls the directory of the published room, accepts guests and answers their greetings, applies
      * their changes, takes their map states and reach reports, relays their chat, removes the guests whose connection ended, announces a
-     * changed room and keeps the published description up to date.
+     * changed room and updates the published description. Before the start the network disconnects the address of a removed guest, unless
+     * the guest closed its connection itself or another open guest connection comes from the same address.
      *
      * @throws IOException if the lobby or transfer port fails
      */
@@ -516,7 +523,7 @@ public final class LobbyHost<A> implements GameLobby<A> {
             guest.connection.close();
             this.guests.remove(index);
 
-            if (this.state != LobbyState.STARTED) {
+            if (this.state != LobbyState.STARTED && this.isDisconnectable(guest.connection)) {
                 this.network.getReachability().disconnect(guest.connection.getRemote());
             }
 
@@ -537,6 +544,24 @@ public final class LobbyHost<A> implements GameLobby<A> {
      */
     private boolean isEnded(@NotNull LobbyConnection<A> connection) {
         return connection.isClosed() || this.network.getReachability().getReachability(connection.getRemote()) == Reachability.UNREACHABLE;
+    }
+
+    /**
+     * Tests whether the network may close the connection to the other end of an ended guest connection: the guest did not close the connection
+     * itself, and no other open guest connection comes from the address.
+     */
+    private boolean isDisconnectable(@NotNull LobbyConnection<A> ended) {
+        if (ended.isClosedByPeer()) {
+            return false;
+        }
+
+        for (Guest<A> guest : this.guests) {
+            if (!guest.connection.isClosed() && guest.connection.getRemote().equals(ended.getRemote())) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private void removeMember(@NotNull Guest<A> guest, @Nullable LockstepPeer peer) {
@@ -569,16 +594,18 @@ public final class LobbyHost<A> implements GameLobby<A> {
             case CHANGE -> {
                 RoomChange change = this.codec.readChange(input);
 
-                if (change != null && !change.isHostChange() && this.rules.allows(this.room, member, change)) {
-                    this.applyChange(member, change);
+                if (change != null && !change.isHostChange()) {
+                    this.applyRequest(member, change);
                 }
             }
             case MAP_STATE -> {
                 boolean current = this.codec.getSetupCodec().readMap(input).isSameMap(this.room.getMap());
                 LobbyMapState mapState = LobbyMapState.find(input.readUnsignedByte());
+                int progress = input.readUnsignedByte();
+                boolean valid = current && mapState != null && progress <= RoomMember.COMPLETE_MAP_PROGRESS;
 
-                if (current && mapState != null && mapState != member.getMapState()) {
-                    this.room        = this.room.withMember(member.withMapState(mapState));
+                if (valid && (mapState != member.getMapState() || progress != member.getMapProgress())) {
+                    this.room        = this.room.withMember(member.withMapState(mapState, progress));
                     this.roomChanged = true;
                 }
             }
@@ -588,6 +615,35 @@ public final class LobbyHost<A> implements GameLobby<A> {
                 // The host's own messages are ignored.
             }
         }
+    }
+
+    /**
+     * Applies the change a member asks for as the rules resolve it, if the rules allow it: a new map must be one of this machine's maps, and the
+     * host offers it to the members that miss it.
+     *
+     * @return {@code true} if the change was applied, {@code false} otherwise
+     */
+    private boolean applyRequest(@NotNull RoomMember member, @NotNull RoomChange change) throws IOException {
+        if (!this.rules.allows(this.room, member, change)) {
+            return false;
+        }
+
+        RoomChange resolved = this.rules.resolve(this.room, member, change);
+
+        if (resolved == null || resolved instanceof RoomChange.SetMap setMap && !this.maps.hasMap(setMap.getMap())) {
+            return false;
+        }
+
+        if (!this.applyChange(member, resolved)) {
+            return false;
+        }
+
+        if (resolved instanceof RoomChange.SetMap setMap) {
+            this.room = this.room.withMember(this.getLocalMember().withMapState(LobbyMapState.PRESENT));
+            this.mapExchange.offer(setMap.getMap());
+        }
+
+        return true;
     }
 
     /**
@@ -671,17 +727,6 @@ public final class LobbyHost<A> implements GameLobby<A> {
     }
 
     /**
-     * Adds a chat line, dropping the oldest one beyond {@value #MAXIMUM_CHAT_LINES}.
-     */
-    static void addChatLine(@NotNull List<@NotNull LobbyChatLine> chat, @NotNull LobbyChatLine line) {
-        chat.add(line);
-
-        if (chat.size() > MAXIMUM_CHAT_LINES) {
-            chat.removeFirst();
-        }
-    }
-
-    /**
      * Sends every member the network addresses of the room's members, then the room.
      */
     private void sendRoom() throws IOException {
@@ -738,12 +783,14 @@ public final class LobbyHost<A> implements GameLobby<A> {
     }
 
     private @NotNull RoomDescription createDescription(@NotNull String name, @NotNull RoomState listedRoom) {
-        return new RoomDescription(name, this.hostName, listedRoom.getMap().getName(), listedRoom.getMembers().size(), listedRoom.getCapacity(),
-                                   this.state != LobbyState.OPEN, false, this.rules.describe(listedRoom));
+        return new RoomDescription(name, this.hostName, this.rules.describeMap(listedRoom),
+                                   listedRoom.getMembers().size(), listedRoom.getCapacity(),
+                                   this.state != LobbyState.OPEN, false,
+                                   this.rules.describe(listedRoom));
     }
 
     /**
-     * Keeps the published description up to date with the room, and withdraws it once the room no longer takes joiners.
+     * Keeps the published description up to date with the room, and withdraws it once the room's game started or the lobby closed.
      */
     private void updatePublication() {
         PublishedRoom room = this.published;
@@ -797,6 +844,21 @@ public final class LobbyHost<A> implements GameLobby<A> {
         return true;
     }
 
+    /**
+     * Opens the map exchange, closing the lobby port when it cannot be opened.
+     */
+    private @NotNull MapExchange<A> openMapExchange(@NotNull NetworkClock clock) {
+        try {
+            return MapExchange.open(this.network, clock, this.maps);
+        } catch (RuntimeException exception) {
+            IgnoreException.execute(
+                    this.port::close
+            );
+
+            throw exception;
+        }
+    }
+
     private void requireOpen() {
         if (this.state != LobbyState.OPEN) {
             throw Exceptions.newIllegalStateException("The room {0} is not open.", this.room.getMap().getName());
@@ -804,8 +866,10 @@ public final class LobbyHost<A> implements GameLobby<A> {
     }
 
     /**
-     * Closes the lobby: every guest connection (the guests are told), the published room, the directory, the map exchange and the lobby port;
-     * before the start, the guests are disconnected. A port that cannot be closed is logged and ignored; calling it again does nothing.
+     * Closes the lobby: every guest connection (the guests are told), the directory, the map exchange and the lobby port. Before the start the
+     * guests are disconnected; after the start the network game disconnects them
+     * ({@link NetworkGame#close()}). A port that cannot be closed is logged and ignored; calling it again
+     * does nothing.
      */
     @Override
     public void close() {

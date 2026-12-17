@@ -98,6 +98,7 @@ final class SettingsFormPanelTest {
         layer.handleKey(UiKey.ENTER);
     }
 
+
     @Test
     void the_panel_shows_a_view_of_every_setting_type_and_applies_the_edits_of_the_user_to_the_values() throws SettingValuesException {
         SettingValues values = SettingValues.ofDefaults(createSchema());

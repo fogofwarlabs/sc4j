@@ -17,20 +17,18 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
 /**
- * A test mod on the engine-only path without a client: it registers a headless runner, which writes {@value #RUN_FILE} into its storage (the
- * launch's headless flag, identity, whether it offers Beacon.Link, which the runner does not open, and the value of its
- * {@value #GAME_FOLDER_SETTING} setting) and {@value #TRANSLATION_FILE} (the status of its translator's answer to {@value #TRANSLATED_TEXT})
- * when its {@value RecordingMod#HEADLESS_SETTING} setting is on, and nothing to run otherwise. It registers no first scene, so the runtime
- * tests open no window.
+ * A test mod without a client. When its {@value RecordingMod#HEADLESS_SETTING} setting is on, it registers a headless task that writes
+ * {@value #RUN_FILE} into its storage (the launch's headless flag, the identity's mod id, whether the run offers Beacon.Link and the value of
+ * its {@value #GAME_FOLDER_SETTING} setting) and {@value #TRANSLATION_FILE} (the status of the translator's answer to
+ * {@value #TRANSLATED_TEXT}). It registers no first scene.
  */
 public final class HeadlessMod implements Mod {
     /**
-     * The storage file the headless runner writes.
+     * The storage file the headless task writes.
      */
     public static final @NotNull String RUN_FILE = "headless-run.txt";
-
     /**
-     * The directory setting whose value the headless runner writes; {@code null} is written without a value.
+     * The directory setting whose value the headless task writes; {@code null} is written when the setting is missing or has no value.
      */
     public static final @NotNull String GAME_FOLDER_SETTING = "gameFolder";
 
@@ -38,9 +36,8 @@ public final class HeadlessMod implements Mod {
      * The storage file with the status of the translator's answer.
      */
     public static final @NotNull String TRANSLATION_FILE = "headless-translation.txt";
-
     /**
-     * The text the headless runner translates into Korean.
+     * The text the headless task translates into Korean.
      */
     public static final @NotNull String TRANSLATED_TEXT = "Hello";
 

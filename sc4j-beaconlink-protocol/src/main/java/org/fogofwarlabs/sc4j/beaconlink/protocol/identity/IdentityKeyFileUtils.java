@@ -11,9 +11,10 @@ import java.security.SecureRandom;
 import java.util.Arrays;
 
 /**
- * Reads and writes the key file of an install ({@code userdata/beaconlink/}) or a node (its state folder): the magic {@code BLKF}, the format
- * version {@value #VERSION}, the {@value IdentityKeyPair#PRIVATE_LENGTH} private key bytes and the {@value IdentityKey#LENGTH} public key
- * bytes. The file is the identity of its owner; it is written once and replaced only atomically.
+ * Reads and writes the key file of an account (its folder below {@code userdata/beaconlink/accounts/}), of the launcher's node
+ * ({@code userdata/beaconlink/peer.key}) or of a headless node (its state folder): the magic {@code BLKF}, the format version
+ * {@value #VERSION}, the {@value IdentityKeyPair#PRIVATE_LENGTH} private key bytes and the {@value IdentityKey#LENGTH} public key bytes. The
+ * file is the identity of its owner; it is written once and replaced only atomically.
  */
 public final class IdentityKeyFileUtils {
     /**
@@ -62,7 +63,7 @@ public final class IdentityKeyFileUtils {
     }
 
     /**
-     * Checks whether bytes start like a key file: the magic and the version, as a reader of several file kinds tells them apart.
+     * Checks whether bytes start like a key file: the magic and the version.
      *
      * @param contents the bytes
      * @return {@code true} if the bytes start with the key file magic and version, {@code false} otherwise
@@ -131,6 +132,7 @@ public final class IdentityKeyFileUtils {
         contents[MAGIC.length] = VERSION;
         System.arraycopy(privateBytes, 0, contents, privateOffset, IdentityKeyPair.PRIVATE_LENGTH);
         System.arraycopy(pair.getPublicKey().getBytes(), 0, contents, privateOffset + IdentityKeyPair.PRIVATE_LENGTH, IdentityKey.LENGTH);
+
         Arrays.fill(privateBytes, (byte) 0);
 
         return contents;

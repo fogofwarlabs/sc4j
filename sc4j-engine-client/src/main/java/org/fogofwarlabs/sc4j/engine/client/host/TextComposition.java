@@ -4,8 +4,8 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Holds the composition an input method shows while it composes text ({@link TextCompositionListener#onCompositionChanged}): the text, its
- * target clause (the part the next conversion changes) and the cursor, all in UTF-16 characters from the start of the text.
+ * Holds the composition an input method shows while it composes text: the text, its target clause and the cursor, in UTF-16 characters
+ * from the start of the text.
  * <p>
  * The target clause is the first clause of unconverted input, else the clause holding the cursor; {@code clauseStart == clauseEnd} when the
  * input method reports no clauses.

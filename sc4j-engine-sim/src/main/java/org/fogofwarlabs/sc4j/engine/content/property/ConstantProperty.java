@@ -9,10 +9,9 @@ import org.jetbrains.annotations.Nullable;
 import java.io.IOException;
 
 /**
- * Declares a constant property of an immutable value object, such as the weapon mounts of a unit type or the splash profile of a weapon type:
- * the value stays in the type definitions and has no column in the per-game table, so every game of a content has the same value. A system
- * resolves the values of every type once, when it is attached. A data file writes the value in the form its reader reads. A value a game may
- * change during the game is a {@link ValueProperty}.
+ * Declares a constant property of an immutable value object. The value stays in the type definitions and has no column in the per-game
+ * table, so every game of a content has the same value. A data file writes the value in the form its reader reads. A value a game may change
+ * is a {@link ValueProperty}.
  *
  * @param <V> the value type, immutable
  */

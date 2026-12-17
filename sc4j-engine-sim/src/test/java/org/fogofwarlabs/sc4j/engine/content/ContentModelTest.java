@@ -28,8 +28,8 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 
 /**
- * Tests the content model headless, without a mod: types of every kind registered through the game definition, per-game
- * tables changed by map settings and during the game, an upgrade modifier, a declarative requirement and the state hash.
+ * Tests the content model of a game: types of every kind, per-game tables changed before and during the game, an upgrade modifier, a
+ * declarative requirement and the state hash.
  */
 final class ContentModelTest {
     private static final int FRAME_COUNT = 120;
@@ -209,7 +209,7 @@ final class ContentModelTest {
             }
         });
 
-        GameSetup setup = new GameSetup.Builder(new MapReference("empty", new byte[0]))
+        GameSetup setup = new GameSetup.Builder(new MapReference("empty", 0L, new byte[0]))
                 .addPlayer(new PlayerSlot(HUMAN, ControllerKind.HUMAN, 0, 0, this.humans))
                 .addPlayer(new PlayerSlot(ORC, ControllerKind.COMPUTER, 1, 1, this.orcs))
                 .setPlayerCount(PLAYER_COUNT)

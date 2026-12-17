@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.net.transfer;
 
+import org.fogofwarlabs.sc4j.base.io.DigestUtils;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -9,13 +10,15 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
+import java.util.Objects;
 import java.util.Random;
 import java.util.function.BooleanSupplier;
 
 /**
  * Tests the transfer of payloads between two peers over a link in memory: a payload arrives byte for byte through loss, reordering and a
  * small receive buffer; a download resumes after the bytes its sink holds and checks the whole payload's digest; a request of an unknown key
- * is refused; a withdrawn offer, a cancel and a silent peer end the transfer on both sides.
+ * is refused; a payload larger than the sink takes fails before any byte is written, and a file takes one sink at a time; a withdrawn offer,
+ * a cancel and a silent peer end the transfer on both sides.
  */
 final class TransferServiceTest {
     private static final @NotNull String HOLDER = "holder";
@@ -30,6 +33,7 @@ final class TransferServiceTest {
     private static final int RESUMED_PAYLOAD = 500_000;
     private static final int HELD_BYTES = 200_000;
     private static final int STREAMED_PAYLOAD = 2_000_000;
+    private static final int SMALL_SINK_LENGTH = 100_000;
 
     private static final int LOSS_PERCENT = 3;
     private static final long DELAY_MILLIS = 20L;
@@ -50,6 +54,8 @@ final class TransferServiceTest {
     private static final long WITHDRAWN_NETWORK_SEED = 6L;
     private static final long CANCELED_PAYLOAD_SEED = 7L;
     private static final long CANCELED_NETWORK_SEED = 8L;
+    private static final long LIMITED_PAYLOAD_SEED = 11L;
+    private static final long LIMITED_NETWORK_SEED = 12L;
 
     /**
      * The payload, loss, seeds and longest time of the download through heavy loss and reordering.
@@ -182,6 +188,36 @@ final class TransferServiceTest {
             Assertions.assertEquals(TransferFailure.CANCELED_BY_PEER, download.getFailure());
             Assertions.assertEquals(0, holder.getUploadCount());
             Assertions.assertTrue(holder.getOffers().isEmpty());
+        }
+    }
+
+    @Test
+    void payload_larger_than_the_sink_takes_fails_before_any_byte_is_written(@TempDir @NotNull Path folder) throws IOException {
+        byte[] contents = createPayload(RESUMED_PAYLOAD, LIMITED_PAYLOAD_SEED);
+        Path target = folder.resolve("target");
+        MemoryTransferNetwork network = new MemoryTransferNetwork(LIMITED_NETWORK_SEED);
+
+        try (TransferService<String> holder = network.open(HOLDER, DATAGRAM_LENGTH);
+             TransferService<String> requester = network.open(REQUESTER, DATAGRAM_LENGTH);
+             TransferSource input = new ByteArrayTransferSource(contents);
+             FileTransferSink output = FileTransferSink.open(target, SMALL_SINK_LENGTH)) {
+            TransferOffer offer = holder.offer(KEY, TransferPayload.of(contents.length, DigestUtils.sha256(contents)), input);
+            TransferDownload<String> download = requester.request(HOLDER, KEY, output);
+
+            Assertions.assertThrows(IOException.class, () -> FileTransferSink.open(target), "the file takes one sink at a time");
+            Assertions.assertThrows(IllegalArgumentException.class,
+                                    () -> holder.offer(KEY, TransferPayload.of(SMALL_SINK_LENGTH, offer.getPayload().getDigest()), input));
+
+            run(network, download::isDone, holder, requester);
+            run(network, () -> holder.getUploadCount() == 0, holder, requester);
+
+            Assertions.assertEquals(TransferFailure.TOO_LARGE, download.getFailure());
+            Assertions.assertEquals(contents.length, Objects.requireNonNull(download.getPayload()).getSize());
+            Assertions.assertEquals(0, output.getLength());
+        }
+
+        try (FileTransferSink reopened = FileTransferSink.open(target)) {
+            Assertions.assertEquals(Long.MAX_VALUE, reopened.getMaximumLength(), "a closed sink releases its file");
         }
     }
 

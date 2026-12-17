@@ -9,29 +9,28 @@ import org.jetbrains.annotations.NotNull;
 import java.util.*;
 
 /**
- * Reads and writes the values of a settings schema as command line arguments, for example the launch options a mod's client declares: each
- * setting is the option {@code --<key>} followed by its value as text. A {@code boolean} setting is a flag: {@code --<key>} alone is
- * {@code true}, an explicit {@code true} or {@code false} after it is read as its value. A list setting is given once per element. Integers and
- * decimal numbers are read as numbers; every other type as its text, a pair of integers or of decimal numbers as its setting's text form
- * ({@code --window 640x480}, {@link org.fogofwarlabs.sc4j.manifest.settings.PairSetting}; {@code --camera 3850,3800.5},
- * {@link org.fogofwarlabs.sc4j.manifest.settings.DecimalPairSetting}). Key bindings have no command line form.
+ * Reads and writes the values of a settings schema as command line arguments: each setting is the option {@code --<key>} followed by its value
+ * as text. A {@code boolean} setting is a flag: {@code --<key>} alone is {@code true}, and an explicit {@code true} or {@code false} after it is
+ * its value. A list setting is given once per element. Integers and decimal numbers are read as numbers, every other type as its text form,
+ * such as {@code --window 640x480} for a {@link PairSetting} and {@code --camera 3850,3800.5} for a {@link DecimalPairSetting}. Key bindings
+ * have no command line form.
  * <p>
- * An option may also have aliases, short or alternative names that stand for it, such as {@code -h} for {@code --help}: arguments that start with
- * {@code -}, given to {@link #parse(SettingsSchema, Map, List)} with the setting key of the option they stand for ({@link #checkAliases}). Every
- * argument is an option or an alias, followed by its value; there are no positional arguments. Written arguments ({@link #toArguments}) use the
- * options' own names.
+ * An option may have aliases that start with {@code -}, such as {@code -h} for {@code --help} ({@link #checkAliases}). Every argument is an
+ * option or an alias followed by its value; there are no positional arguments. {@link #toArguments} writes the options' own names.
  */
 public final class SettingArgumentsUtils {
     private static final @NotNull String OPTION_PREFIX = "--";
     private static final @NotNull String ALIAS_PREFIX = "-";
+
     private static final @NotNull String TRUE_TEXT = "true";
     private static final @NotNull String FALSE_TEXT = "false";
     private static final @NotNull Set<@NotNull String> BOOLEAN_TEXTS = Set.of(TRUE_TEXT, FALSE_TEXT);
+
     private static final @NotNull String ARGUMENTS_SUBJECT = "arguments";
 
     /**
-     * Parses command line arguments into the values of a schema, in the form of a settings value file; {@link SettingValues#resolve} then checks
-     * and types them. The options have no aliases.
+     * Parses command line arguments without aliases into values in the settings value file's form; {@link SettingValues#resolve} checks and
+     * types them.
      * <p>
      * The arguments are invalid when an argument is no option of the schema, an option without a flag has no value, an option that is no list
      * repeats, or an option has no command line form.
@@ -46,8 +45,8 @@ public final class SettingArgumentsUtils {
     }
 
     /**
-     * Parses command line arguments into the values of a schema, in the form of a settings value file, where an alias stands for its option;
-     * {@link SettingValues#resolve} then checks and types them.
+     * Parses command line arguments into values in the settings value file's form, where an alias stands for its option;
+     * {@link SettingValues#resolve} checks and types them.
      * <p>
      * The arguments are invalid when an argument is no option or alias of the schema, an option without a flag has no value, an option that is
      * no list repeats, or an option has no command line form.
@@ -193,7 +192,7 @@ public final class SettingArgumentsUtils {
     }
 
     /**
-     * Adds a parsed value: an element to a list setting's values, else the setting's value, which may not repeat.
+     * Adds a parsed value: appends an element to a list setting's value, or sets the setting's value and reports a repeated option.
      */
     private static void addValue(@NotNull Map<@NotNull String, @NotNull Object> values, @NotNull SettingDefinition<?> definition,
                                  @NotNull Object value, @NotNull ValidationResult.Builder problems) {
@@ -219,9 +218,9 @@ public final class SettingArgumentsUtils {
     }
 
     /**
-     * Converts the text of an option's value to the form of a settings value file: a number for an integer setting, and for a decimal setting
-     * a number of its text form ({@link DecimalSetting#parse}), else the text itself, which the setting's check then refuses; the text for the
-     * other settings. A list setting converts with its element's type.
+     * Converts the text of an option's value to the settings value file's form: a {@link Long} for an integer setting, a {@link Double} for a
+     * decimal setting ({@link DecimalSetting#parse}), a {@link Boolean} for a boolean setting, and the text for other settings or text that does
+     * not parse. A list setting converts with its element type.
      */
     private static @NotNull Object toJson(@NotNull SettingDefinition<?> definition, @NotNull String text) {
         SettingDefinition<?> valueDefinition = definition instanceof ListSetting<?> list ? list.getElement() : definition;

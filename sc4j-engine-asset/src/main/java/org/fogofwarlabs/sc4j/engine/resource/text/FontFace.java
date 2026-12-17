@@ -13,9 +13,8 @@ import java.util.List;
  * code point.
  * <p>
  * The glyph image is one layer of {@code imageWidth} pixels per row, row-major: {@link PixelFormat#ALPHA_8} coverage, or
- * {@link PixelFormat#INDEXED_8} shades that the text renderer maps to the colours of the current text colour. Each glyph
- * names its rectangle in the image, so a renderer can upload the image as one atlas texture. A glyph of zero size draws
- * nothing and only advances the pen, for example a space.
+ * {@link PixelFormat#INDEXED_8} shades that the text renderer maps to shades of the current text colour. Each glyph
+ * names its rectangle in the image. A glyph of zero size draws nothing and only advances the pen, for example a space.
  */
 public final class FontFace {
     private final int lineHeight;
@@ -33,7 +32,7 @@ public final class FontFace {
      * @param imageWidth the width of the glyph image in pixels, at least {@code 1}
      * @param pixels     the glyph image, alpha or indexed, a whole number of rows
      * @param glyphs     the glyphs in ascending code point order without duplicates, copied
-     * @throws IllegalArgumentException if an argument does not meet its description or a glyph leaves the image
+     * @throws IllegalArgumentException if the line height or the image width is below {@code 1}, the image is not alpha or indexed or not whole rows, the glyphs are not strictly ascending or a glyph leaves the image
      */
     public FontFace(int lineHeight, int imageWidth, @NotNull PixelLayer pixels, @NotNull List<@NotNull FontGlyph> glyphs) {
         if (lineHeight < 1 || imageWidth < 1) {

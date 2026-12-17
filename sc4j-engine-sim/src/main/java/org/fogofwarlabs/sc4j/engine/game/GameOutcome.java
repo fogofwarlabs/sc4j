@@ -8,6 +8,7 @@ import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.player.PlayerSet;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
@@ -18,13 +19,12 @@ import java.io.IOException;
 import java.util.Arrays;
 
 /**
- * Holds where each player of a game stands ({@link PlayerOutcome}) and whether the game is over. The game owns one instance; triggers, the
- * surrender command and the mod's rules decide about players ({@link #decide}), and clients, computer players and sessions read it. A player's
- * outcome changes once, from {@link PlayerOutcome#PLAYING}; the {@link #PLAYER_DECIDED} hooks hear each decision. The participants are the
- * players whose setup slots are not neutral; the game is over when every participant is decided.
+ * Holds where each player of a game stands ({@link PlayerOutcome}) and whether the game is over. Rules decide about players ({@link #decide});
+ * a player's outcome changes once, from {@link PlayerOutcome#PLAYING}, and the {@link #PLAYER_DECIDED} hooks hear each decision. The game is
+ * over when every participant, a player of a non-neutral setup slot, is decided.
  * <p>
- * Determinism contract: a decision runs at the point of the tick its caller runs and calls the hooks in registration order; the queries read
- * the state only and allocate nothing. The outcome of every player is mixed into the state hash and written to the snapshot in player order.
+ * Determinism contract: a decision calls the hooks in registration order; the queries read the state only and allocate nothing. The outcome of
+ * every player is mixed into the state hash and written to the snapshot in player order.
  */
 public final class GameOutcome implements StateHashContributor, SnapshotContributor {
     /**
@@ -44,7 +44,7 @@ public final class GameOutcome implements StateHashContributor, SnapshotContribu
     private final int @NotNull [] outcomes;
 
     /**
-     * Creates a {@link GameOutcome} instance with every player playing. The game creates its outcome when it is created.
+     * Creates a {@link GameOutcome} instance with every player playing.
      *
      * @param participants the players whose outcome decides whether the game is over, sized to the player count of the game
      * @param hooks        the hooks of {@link #PLAYER_DECIDED}
@@ -125,11 +125,29 @@ public final class GameOutcome implements StateHashContributor, SnapshotContribu
     /**
      * Mixes this part of the simulation state into the hash: the outcome of every player in player order.
      *
-     * @param hash the hash being computed
+     * @param hash  the hash being computed
+     * @param scope the scope of the pass, {@link StateScope#SHARED} for the shared state hash or {@link StateScope#MACHINE} for the full one
      */
     @Override
-    public void contributeStateHash(@NotNull StateHash hash) {
+    public void contributeStateHash(@NotNull StateHash hash, @NotNull StateScope scope) {
         hash.mixArray(this.outcomes);
+    }
+
+    /**
+     * Tests whether this part can write its state concurrently with the other parts of its game that answer {@code true}
+     * ({@link org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotBuffer#capture}). Such a part's {@link #writeSnapshot} only reads, or changes
+     * only state that no other part's {@link #writeSnapshot}, {@link StateHashContributor#contributeStateHash} or getter reads, and writes the same
+     * values on any thread. It never runs while the game runs a tick or while the same part writes its state for another capture. A part made of
+     * other contributors answers for them too ({@link SnapshotContributor#isConcurrentCaptureReady}). A part that answers {@code false} is written
+     * alone, after every part before it and before every part after it, as a single writer writes it.
+     * <p>
+     * Writing reads only this part's own state.
+     *
+     * @return {@code true}
+     */
+    @Override
+    public boolean canCaptureConcurrently() {
+        return true;
     }
 
     /**

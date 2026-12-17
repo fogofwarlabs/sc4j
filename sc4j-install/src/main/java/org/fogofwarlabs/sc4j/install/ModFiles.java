@@ -6,7 +6,7 @@ import org.jetbrains.annotations.NotNull;
 import java.nio.file.Path;
 
 /**
- * Resolves the files of one mod in an install ({@link InstallLayout#getModFiles}). Every mod has its own files, so mods never share them:
+ * Resolves the files of one mod in an install ({@link InstallLayout#getModFiles}). Mods never share these files:
  * {@snippet lang = "text":
  * <userdata>/logs/<modId>/                     the runtime logs of the mod's runs
  * <userdata>/mods/<modId>/                     the mod's storage
@@ -156,7 +156,7 @@ public final class ModFiles {
 
 
     /**
-     * Creates a copy whose pre-run settings are another file, for a run that names its own.
+     * Creates a {@link ModFiles} instance that copies this one with another pre-run settings file.
      *
      * @param settingsFile the settings file, made absolute and normalized
      * @return the created {@link ModFiles} instance
@@ -166,7 +166,7 @@ public final class ModFiles {
     }
 
     /**
-     * Creates a copy whose logs go to another folder, for a run that names its own.
+     * Creates a {@link ModFiles} instance that copies this one with another log folder.
      *
      * @param logDirectory the log folder, made absolute and normalized
      * @return the created {@link ModFiles} instance
@@ -176,7 +176,7 @@ public final class ModFiles {
     }
 
     /**
-     * Creates a copy whose storage is another folder, for a run that names its own; the storage files and folders move with it.
+     * Creates a {@link ModFiles} instance that copies this one with another storage folder; the storage files and folders move with it.
      *
      * @param storageDirectory the storage folder, made absolute and normalized
      * @return the created {@link ModFiles} instance

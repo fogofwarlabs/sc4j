@@ -3,8 +3,7 @@ package org.fogofwarlabs.sc4j.engine.client.hud;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Fills the console and messages role of a HUD: shows the latest message lines over the world and a status line, for example the game time
- * and the speed. The game screen moves its time on at every update; the layout places it in the free part of the world. The engine default is the
+ * Fills the messages role of a HUD: shows the latest message lines and a status line, such as the game time and speed. The engine default is the
  * {@link MessagePanel}.
  */
 public interface MessageDisplay extends HudPart {

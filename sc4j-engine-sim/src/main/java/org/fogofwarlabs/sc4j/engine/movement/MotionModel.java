@@ -7,30 +7,24 @@ import org.fogofwarlabs.sc4j.engine.math.IntegerMathUtils;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Moves objects by their motion profiles: the engine's general motion model, whose constants are the data of its {@link Builder}. The standard
- * movement and projectile systems move their units and projectiles with the model the mod gives them, over the motion state of their pools
- * ({@link MotionState}); a mod with its own motion algorithm moves its objects over the same state and {@link MotionStep} instead.
+ * Moves entities by their motion profiles over a {@link MotionState} and a {@link MotionStep}, with the constants of its {@link Builder}. The
+ * engine default movement and projectile systems use it for their units and projectiles.
  * <p>
  * Directions have the steps of {@link #getDirectionResolution()} per full turn, growing clockwise from up; the direction toward a point is the
  * nearest step. Speeds, accelerations, exact positions and the components of a direction vector are fixed-point values of the engine's format
  * ({@link FixedPointUtils#FRACTION_BITS} fraction bits); positions are {@code int} world units, so an exact position reaches
  * {@code 2^(31 - FixedPointUtils.FRACTION_BITS)} world units on either side of {@code 0}. Distances are Euclidean, rounded toward zero.
  * <p>
- * One motion step ({@link #update}, the step's commit, then {@link #updateFacing}): the desired movement direction points at the waypoint, or at
- * the direction target when the object stands on its waypoint, and the movement direction turns toward it by the turn rate; the speed changes by
- * the movement control ({@link #updateSpeed}); an accelerating object moves by its velocity and stops on its waypoint when the step would pass it;
- * then the heading turns toward the desired direction by the turn rate, and the turn rate of a motion profile with an accelerating turn grows by
- * one.
- * <p>
- * The model is neutral: the speed follows the motion profile, or drops to {@code 0} at the destination with {@link MovementControl#INSTANT_STOP}.
- * A game whose speed follows rules of its own, such as a speed its animations give or a stop before a sharp turn, keeps them in its own motion
- * algorithm over {@link MotionState} and {@link MotionStep}.
+ * One motion step is {@link #update}, the step's commit, then {@link #updateFacing}. The desired movement direction points at the waypoint, or at
+ * the direction target when the entity stands on its waypoint, and the movement direction turns toward it by the turn rate. The speed changes by
+ * the movement control ({@link #updateSpeed}): it follows the motion profile, or drops to {@code 0} at the destination with
+ * {@link MovementControl#INSTANT_STOP}. An accelerating entity moves by its velocity and stops on its waypoint when the step would pass it. The
+ * heading then turns toward the desired direction by the turn rate, and the turn rate of a motion profile with an accelerating turn grows by one.
  * <p>
  * Determinism contract: the tables are computed once in integer arithmetic (a sine series in fixed point); every operation reads and writes
- * only the moved object and the step it is given, draws no random value and allocates nothing.
+ * only the moved entity and the step it is given, draws no random value and allocates nothing.
  */
 public final class MotionModel {
-
     /**
      * The number of half turns of a full turn.
      */
@@ -39,6 +33,7 @@ public final class MotionModel {
      * The number of quarter turns of a full turn.
      */
     private static final int QUARTERS = 4;
+
     /**
      * The fraction bits of the fixed-point angles and sines the tables are computed with.
      */
@@ -55,6 +50,7 @@ public final class MotionModel {
      * The fraction bits of the slopes the direction search compares.
      */
     private static final int SLOPE_BITS = 16;
+
     /**
      * The whole in percent.
      */
@@ -91,7 +87,7 @@ public final class MotionModel {
         }
 
         /**
-         * Sets the distance to its waypoint within which an object that must still turn brakes when the turn takes longer than the way left.
+         * Sets the distance to its waypoint within which an entity that must still turn brakes when the turn takes longer than the way left.
          *
          * @param brakingCheckDistance the distance in world units, at least {@code 0}; {@code 0} never brakes for a turn
          * @return this instance for chaining
@@ -104,7 +100,7 @@ public final class MotionModel {
         }
 
         /**
-         * Sets the share of the distance an object covers while it turns that the braking before a turn compares with the way left.
+         * Sets the share of the distance an entity covers while it turns that the braking before a turn compares with the way left.
          *
          * @param brakingMarginPercent the share in percent, at least {@code 0}
          * @return this instance for chaining
@@ -217,7 +213,7 @@ public final class MotionModel {
     }
 
     /**
-     * @return the distance in world units to its waypoint within which an object brakes for a turn
+     * @return the distance in world units to its waypoint within which an entity brakes for a turn
      */
     public int getBrakingCheckDistance() {
         return this.brakingCheckDistance;
@@ -288,13 +284,13 @@ public final class MotionModel {
     }
 
     /**
-     * Calculates the prospective motion of one movement step into a step: turns the object, updates its speed and computes the next position,
-     * then restores the movement flags the calculation changed.
+     * Calculates the prospective motion of one movement step into a step: turns the entity, updates its speed and computes the next position.
+     * The movement flags of the entity stay as they were; the step receives the flags after the step.
      *
      * @param step       receives the prospective values
-     * @param motion     the motion state of the object
-     * @param object     the moving object
-     * @param properties reads the motion profile values of the object
+     * @param motion     the motion state of the entity
+     * @param object     the moving entity
+     * @param properties reads the motion profile values of the entity
      */
     public void update(@NotNull MotionStep step, @NotNull MotionState motion, @NotNull PositionedEntity object,
                        @NotNull MotionProfileSource properties) {
@@ -310,21 +306,21 @@ public final class MotionModel {
     }
 
     /**
-     * @param motion the motion state of the object
-     * @param object the moving object
-     * @return {@code true} if the object stands on its movement destination, {@code false} otherwise
+     * @param motion the motion state of the entity
+     * @param object the moving entity
+     * @return {@code true} if the entity stands on its movement destination, {@code false} otherwise
      */
     public boolean isAtMovementDestination(@NotNull MotionState motion, @NotNull PositionedEntity object) {
         return motion.getMovementDestinationX(object) == object.getPositionX() && motion.getMovementDestinationY(object) == object.getPositionY();
     }
 
     /**
-     * Updates the accelerating flag and the animation requests of a step without moving the object: an object away from its destination starts
-     * to accelerate and starts its walking animation, an object at its destination stops accelerating and stops its walking animation.
+     * Updates the accelerating flag and the animation requests of a step without moving the entity: an entity away from its destination starts
+     * to accelerate and starts its walking animation, an entity at its destination stops accelerating and stops its walking animation.
      *
      * @param step   receives the animation requests
-     * @param motion the motion state of the object
-     * @param object the moving object
+     * @param motion the motion state of the entity
+     * @param object the moving entity
      */
     public void updateMovementFlags(@NotNull MotionStep step, @NotNull MotionState motion, @NotNull PositionedEntity object) {
         step.setStartingMovement(false);
@@ -381,11 +377,11 @@ public final class MotionModel {
     }
 
     /**
-     * Points the desired direction at the waypoint, or at the direction target when the object stands on its waypoint, and applies the turn of
+     * Points the desired direction at the waypoint, or at the direction target when the entity stands on its waypoint, and applies the turn of
      * one tick.
      *
-     * @param motion the motion state of the object
-     * @param object the moving object
+     * @param motion the motion state of the entity
+     * @param object the moving entity
      */
     public void updateDirection(@NotNull MotionState motion, @NotNull PositionedEntity object) {
         int targetX = motion.getMovementWaypointX(object);
@@ -406,8 +402,8 @@ public final class MotionModel {
     /**
      * Sets the desired movement direction and turns the movement direction toward it by the turn rate, refreshing the velocity when it changes.
      *
-     * @param motion    the motion state of the object
-     * @param object    the moving object
+     * @param motion    the motion state of the entity
+     * @param object    the moving entity
      * @param direction the desired direction
      */
     public void setDesiredDirection(@NotNull MotionState motion, @NotNull PositionedEntity object, int direction) {
@@ -428,11 +424,12 @@ public final class MotionModel {
 
     /**
      * Turns the heading toward the desired movement direction by the turn rate; the turn rate of a motion profile with an accelerating turn
-     * grows by one each tick, and the ordered flag clears once the object faces its direction.
+     * grows by one each tick, and the ordered flag clears once the entity faces its direction. An accelerating entity without the ordered flag
+     * keeps its heading.
      *
-     * @param motion     the motion state of the object
-     * @param object     the turning object
-     * @param properties reads the motion profile values of the object
+     * @param motion     the motion state of the entity
+     * @param object     the turning entity
+     * @param properties reads the motion profile values of the entity
      */
     public void updateFacing(@NotNull MotionState motion, @NotNull PositionedEntity object, @NotNull MotionProfileSource properties) {
         MovementFlags movementFlags = motion.getMovementFlags(object);
@@ -458,12 +455,13 @@ public final class MotionModel {
 
     /**
      * Updates the speed of one tick by the movement control: stops at once at the destination with {@link MovementControl#INSTANT_STOP}, else
-     * decelerates at the destination, when the object must turn first or when it reaches its stopping distance, and accelerates toward the top
-     * speed otherwise.
+     * decelerates at the destination, when the entity must turn first or, with {@link MovementControl#MOTION_PROFILE} and without the
+     * {@link MovementFlag#MOVING} flag, when its stopping distance reaches the way left to its waypoint, and accelerates toward the top speed
+     * otherwise. The speed stays between {@code 0} and the top speed.
      *
-     * @param motion     the motion state of the object
-     * @param object     the moving object
-     * @param properties reads the motion profile values of the object
+     * @param motion     the motion state of the entity
+     * @param object     the moving entity
+     * @param properties reads the motion profile values of the entity
      */
     public void updateSpeed(@NotNull MotionState motion, @NotNull PositionedEntity object, @NotNull MotionProfileSource properties) {
         MovementControl control = motion.getMovementControl(object);
@@ -496,7 +494,7 @@ public final class MotionModel {
     }
 
     /**
-     * Checks whether an object near its waypoint must brake because its turn toward the desired direction takes longer than the way left: the
+     * Checks whether an entity near its waypoint must brake because its turn toward the desired direction takes longer than the way left: the
      * ticks of the turn times the next speed, times the braking margin, against the distance to the waypoint.
      */
     private boolean mustBrakeForTurn(@NotNull MotionState motion, @NotNull PositionedEntity object) {
@@ -524,8 +522,8 @@ public final class MotionModel {
     /**
      * Sets the current speed and refreshes the velocity when the speed changes.
      *
-     * @param motion the motion state of the object
-     * @param object the moving object
+     * @param motion the motion state of the entity
+     * @param object the moving entity
      * @param speed  the new current speed, fixed-point
      */
     public void setSpeed(@NotNull MotionState motion, @NotNull PositionedEntity object, int speed) {
@@ -538,8 +536,8 @@ public final class MotionModel {
     /**
      * Sets the movement direction and refreshes the velocity when the direction changes.
      *
-     * @param motion    the motion state of the object
-     * @param object    the moving object
+     * @param motion    the motion state of the entity
+     * @param object    the moving entity
      * @param direction the new movement direction, read modulo the direction count
      */
     public void setDirection(@NotNull MotionState motion, @NotNull PositionedEntity object, int direction) {
@@ -552,13 +550,13 @@ public final class MotionModel {
     }
 
     /**
-     * Calculates the stopping distance of a moving object: {@code 0} at rest, without acceleration or with a movement control other than
+     * Calculates the stopping distance of a moving entity: {@code 0} at rest, without acceleration or with a movement control other than
      * {@link MovementControl#MOTION_PROFILE}, the motion profile's stopping distance at its top speed and acceleration, else the squared next speed
-     * divided by twice the acceleration. The motion profile values are read only as far as the rule needs them.
+     * divided by twice the acceleration.
      *
-     * @param properties reads the motion profile values of the object
-     * @param motion     the motion state of the object
-     * @param object     the moving object
+     * @param properties reads the motion profile values of the entity
+     * @param motion     the motion state of the entity
+     * @param object     the moving entity
      * @return the stopping distance, fixed-point
      */
     public int calculateStoppingDistance(@NotNull MotionProfileSource properties, @NotNull MotionState motion, @NotNull PositionedEntity object) {

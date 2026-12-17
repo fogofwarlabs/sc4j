@@ -11,21 +11,6 @@ import java.util.*;
  * the regional varieties of Arabic or traditional Chinese, which the model translates as the language.
  */
 final class IndexTranslateLanguages {
-    /**
-     * One language: its locale, its FLORES-200 codes, the first one its code, and its Chinese name.
-     */
-    private static final class Language {
-        private final @NotNull Locale locale;
-        private final @NotNull List<@NotNull String> codes;
-        private final @NotNull String name;
-
-        private Language(@NotNull String languageTag, @NotNull String name, @NotNull String @NotNull ... codes) {
-            this.locale = Locale.forLanguageTag(languageTag);
-            this.codes  = List.of(codes);
-            this.name   = name;
-        }
-    }
-
     private static final @NotNull List<@NotNull Language> LANGUAGES = List.of(
             new Language("en", "英语", "eng_Latn"),
             new Language("zh", "中文", "zho_Hans", "zho_Hant"),
@@ -70,6 +55,21 @@ final class IndexTranslateLanguages {
     private static final @NotNull List<@NotNull Locale> LOCALES;
     private static final @NotNull Map<@NotNull String, @NotNull Language> BY_LANGUAGE;
     private static final @NotNull Map<@NotNull String, @NotNull Language> BY_CODE;
+
+    /**
+     * One language: its locale, its FLORES-200 codes, the first one its code, and its Chinese name.
+     */
+    private static final class Language {
+        private final @NotNull Locale locale;
+        private final @NotNull List<@NotNull String> codes;
+        private final @NotNull String name;
+
+        private Language(@NotNull String languageTag, @NotNull String name, @NotNull String @NotNull ... codes) {
+            this.locale = Locale.forLanguageTag(languageTag);
+            this.codes  = List.of(codes);
+            this.name   = name;
+        }
+    }
 
     static {
         List<Locale> locales = new ArrayList<>(LANGUAGES.size());
@@ -138,6 +138,7 @@ final class IndexTranslateLanguages {
 
         return BY_LANGUAGE.get(LANGUAGE_ALIASES.getOrDefault(subtag, subtag));
     }
+
 
     private IndexTranslateLanguages() {
     }

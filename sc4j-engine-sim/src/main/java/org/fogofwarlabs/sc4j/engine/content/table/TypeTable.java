@@ -17,10 +17,7 @@ import java.util.Set;
 
 /**
  * Holds the per-game values of the types of one content kind: one column per stored property of the kind, one row per type at the type index.
- * A game creates the table from the content definition when it is created, so every game starts from the definitions and changes only its own
- * copy; the write, hash and snapshot rules of {@link PropertyTable} apply.
- * <p>
- * The typed accessors name the property and the type; an index form exists only through the column of a property ({@code getColumn}).
+ * Every game creates its own table from the definitions. The write, hash and snapshot rules of {@link PropertyTable} apply.
  *
  * @param <T> the identity type
  */
@@ -38,7 +35,7 @@ public final class TypeTable<T extends ContentType> extends PropertyTable<T> {
         for (int index = 0; index < this.getTypeCount(); index++) {
             TypeDefinition<T> definition = content.getDefinition(kind, index);
 
-            for (TypeProperty<?> property : this.getStoredProperties()) {
+            for (TypeProperty<?> property : this.getColumnProperties()) {
                 this.copyInitialValue(property, index, definition);
             }
         }
@@ -49,8 +46,7 @@ public final class TypeTable<T extends ContentType> extends PropertyTable<T> {
     }
 
     /**
-     * Sets the value of a stored property of any family, written through the property itself, such as a value a schema-driven reader read
-     * (map settings). Code that names an engine property uses the typed setters.
+     * Sets the value of a stored property of any family, written through the property itself.
      *
      * @param <V>      the value type
      * @param property the property
@@ -225,7 +221,7 @@ public final class TypeTable<T extends ContentType> extends PropertyTable<T> {
     /**
      * @param property the property
      * @param type     the type
-     * @return the footprint of the type, a new value
+     * @return the footprint of the type, a new value or {@link Footprint#NONE}
      * @throws IllegalArgumentException if the property is not a stored property of the table or the type is not registered in the content
      */
     public @NotNull Footprint get(@NotNull FootprintProperty property, @NotNull T type) {

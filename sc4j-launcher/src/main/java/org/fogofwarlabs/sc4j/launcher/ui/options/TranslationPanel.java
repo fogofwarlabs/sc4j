@@ -25,9 +25,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
 /**
  * Shows the chat translation panel of the Settings screen: the model the chat is translated with (Off or one of the presets), the device it
  * runs on (Automatic or CPU) and, for each preset, its name, download size, licence (a link) and state, with Download, Cancel while it
- * downloads, and Delete once installed. Download
- * first shows the preset's licence and size and starts only when the user confirms; Delete asks first. The states are refreshed twice a
- * second while the panel is shown; a download goes on when the panel is left.
+ * downloads, and Delete once installed. Download first shows the preset's licence and size and starts only when the user confirms; Delete
+ * asks first. The states are refreshed twice a second while the panel is shown; a download goes on when the panel is left.
  */
 final class TranslationPanel {
     private static final @NotNull Duration REFRESH_INTERVAL = Duration.millis(500);
@@ -52,9 +51,9 @@ final class TranslationPanel {
         }
 
         /**
-         * {@return a string representation of the object}
+         * Returns a string representation of the object.
          *
-         * @implSpec Returns the shown name.
+         * @return the shown name
          */
         @Override
         public @NotNull String toString() {
@@ -81,9 +80,9 @@ final class TranslationPanel {
         }
 
         /**
-         * {@return a string representation of the object}
+         * Returns a string representation of the object.
          *
-         * @implSpec Returns the shown name.
+         * @return the shown name
          */
         @Override
         public @NotNull String toString() {

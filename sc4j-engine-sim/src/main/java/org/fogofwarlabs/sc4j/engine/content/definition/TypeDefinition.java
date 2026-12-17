@@ -12,9 +12,9 @@ import org.jetbrains.annotations.Nullable;
 import java.util.*;
 
 /**
- * Holds the initial values of one type: the properties a definition sets, each a value of the property's type; every other registered property
- * of the kind has its default. Each game copies the values into the per-game table of the kind when it is created. A definition is immutable;
- * type references are identities that must be registered in the same content.
+ * Holds the initial values of one type: the properties the definition sets; every other property of the kind has its default. Each game
+ * copies the values into the per-game table of the kind. A definition is immutable; its type references must be registered in the same
+ * content.
  *
  * @param <T> the identity type
  */

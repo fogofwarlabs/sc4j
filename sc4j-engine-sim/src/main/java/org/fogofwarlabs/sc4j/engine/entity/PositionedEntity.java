@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.entity;
 
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.jetbrains.annotations.ApiStatus;
@@ -9,9 +10,8 @@ import org.jetbrains.annotations.NotNull;
 import java.io.IOException;
 
 /**
- * Holds the position of an entity that is on the map, in world units: the units and the projectiles. Everything a system keeps about how the entity
- * moves is in the columns the system declares for the entity's kind (the motion state of the movement and projectile systems,
- * {@link org.fogofwarlabs.sc4j.engine.movement.MotionState}).
+ * Holds the position of an entity on the map, in world units. Motion state lives in columns of the entity's kind
+ * ({@link org.fogofwarlabs.sc4j.engine.movement.MotionState}).
  */
 public abstract class PositionedEntity extends Entity {
     private int positionX;
@@ -20,7 +20,7 @@ public abstract class PositionedEntity extends Entity {
     /**
      * Creates a {@link PositionedEntity} instance for one pool slot at {@code (0, 0)}.
      *
-     * @param index the entity index in its pool, from the pool's index base up to the base plus the capacity minus one, or {@code 0} for a scratch entity
+     * @param index the entity index in its pool, within the pool's index range, or {@code 0} for a scratch entity
      */
     protected PositionedEntity(int index) {
         super(index);
@@ -44,8 +44,8 @@ public abstract class PositionedEntity extends Entity {
     }
 
     /**
-     * Sets the position. The system that owns the entity's motion calls it: a unit in the game is put elsewhere with
-     * {@link org.fogofwarlabs.sc4j.engine.movement.MovementSystem#place}, which keeps its spatial index entry and exact position with it.
+     * Sets the position. Only the system that owns the entity's motion calls this; a unit in the game is moved with
+     * {@link org.fogofwarlabs.sc4j.engine.movement.MovementSystem#place}, which also updates its spatial index entry and exact position.
      *
      * @param positionX the x coordinate in world units
      * @param positionY the y coordinate in world units
@@ -60,10 +60,11 @@ public abstract class PositionedEntity extends Entity {
     /**
      * Mixes this part of the simulation state into the hash: the position.
      *
-     * @param hash the hash being computed
+     * @param hash  the hash being computed
+     * @param scope the scope of the pass, {@link StateScope#SHARED} for the shared state hash or {@link StateScope#MACHINE} for the full one
      */
     @Override
-    public void contributeStateHash(@NotNull StateHash hash) {
+    public void contributeStateHash(@NotNull StateHash hash, @NotNull StateScope scope) {
         hash.mix(this.positionX);
         hash.mix(this.positionY);
     }

@@ -10,8 +10,8 @@ import org.fogofwarlabs.sc4j.engine.trigger.TriggerContext;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Decides a player's outcome in the outcome of the game ({@link GameOutcome#decide}), such as a victory, a defeat or a draw; a player decided
- * before keeps its outcome. It does nothing when the player selector names no player of the game, and always finishes.
+ * Decides a player's outcome ({@link GameOutcome#decide}); an already decided player keeps its outcome. It does nothing when the player
+ * selector names no player of the game, and always finishes.
  */
 public final class OutcomeAction implements TriggerAction {
     private final @NotNull PlayerSelector player;

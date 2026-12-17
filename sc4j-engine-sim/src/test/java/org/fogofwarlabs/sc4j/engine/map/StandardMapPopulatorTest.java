@@ -13,9 +13,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
- * Tests how a map is put into a new game: the engine default populator applies the map's content settings after the game's initializers, places
- * the resource containers with their resources (an emptied one with its kind and nothing in it) and the start units of every faction through
- * the unit lifecycle, and a game definition can set another populator or none.
+ * Tests that {@link StandardMapPopulator} applies the map's content settings and places resource containers and start units.
  */
 final class StandardMapPopulatorTest {
     private static final int MAP_TILES = 24;
@@ -26,6 +24,30 @@ final class StandardMapPopulatorTest {
     private static final int MINE_AMOUNT = 700;
 
     private static final int START_UNIT_COUNT = 1 + 4;
+
+    private static int countUnits(@NotNull Game game) {
+        EntityPool<Unit> units = game.getPool(Unit.KIND);
+        int count = 0;
+
+        for (Unit unit = units.getFirstUsed(); unit != null; unit = units.getNextUsed(unit)) {
+            count++;
+        }
+
+        return count;
+    }
+
+    private static @Nullable Unit findUnit(@NotNull Game game, @NotNull UnitType type) {
+        EntityPool<Unit> units = game.getPool(Unit.KIND);
+
+        for (Unit unit = units.getFirstUsed(); unit != null; unit = units.getNextUsed(unit)) {
+            if (unit.getType() == type) {
+                return unit;
+            }
+        }
+
+        return null;
+    }
+
 
     private final @NotNull SkirmishScenario scenario;
 
@@ -71,29 +93,6 @@ final class StandardMapPopulatorTest {
                                   .get(PlayerProperties.UNIT_AVAILABLE, game.getPlayer(0), this.scenario.getKeeper()));
     }
 
-    private static int countUnits(@NotNull Game game) {
-        EntityPool<Unit> units = game.getPool(Unit.KIND);
-        int count = 0;
-
-        for (Unit unit = units.getFirstUsed(); unit != null; unit = units.getNextUsed(unit)) {
-            count++;
-        }
-
-        return count;
-    }
-
-    private static @Nullable Unit findUnit(@NotNull Game game, @NotNull UnitType type) {
-        EntityPool<Unit> units = game.getPool(Unit.KIND);
-
-        for (Unit unit = units.getFirstUsed(); unit != null; unit = units.getNextUsed(unit)) {
-            if (unit.getType() == type) {
-                return unit;
-            }
-        }
-
-        return null;
-    }
-
     private @NotNull MapModel createMap(int mineAmount) {
         ContentSettings settings = new ContentSettings.Builder().setPlayer(0, this.scenario.getKeeper(), PlayerProperties.UNIT_AVAILABLE, false)
                                                                 .build();
@@ -106,7 +105,7 @@ final class StandardMapPopulatorTest {
     }
 
     private @NotNull GameSetup createSetup() {
-        return new GameSetup.Builder(new MapReference("populated", new byte[0]))
+        return new GameSetup.Builder(new MapReference("populated", 0L, new byte[0]))
                 .addPlayer(new PlayerSlot(0, ControllerKind.COMPUTER, 0, 0, this.scenario.getWardens()))
                 .addPlayer(new PlayerSlot(NEUTRAL_SLOT, ControllerKind.NEUTRAL, NEUTRAL_SLOT, NEUTRAL_SLOT, null))
                 .build();

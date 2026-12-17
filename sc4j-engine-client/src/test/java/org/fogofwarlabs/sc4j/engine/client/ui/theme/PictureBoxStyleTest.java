@@ -17,7 +17,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 /**
- * Tests the pictures and the slice fill a picture box style keeps.
+ * Checks that {@link PictureBoxStyle} keeps its pictures and slice fill.
  */
 final class PictureBoxStyleTest {
     @Test

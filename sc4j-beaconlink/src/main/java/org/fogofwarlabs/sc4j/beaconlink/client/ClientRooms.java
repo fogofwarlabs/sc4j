@@ -107,7 +107,7 @@ final class ClientRooms {
     }
 
     /**
-     * Compares another run's session identity, in its fingerprint form, with this run's: the refusal a host gives a joiner that differs, or this
+     * Compares another run's session identity, in its fingerprint form, with this run's: the refusal a host gives a guest that differs, or this
      * run's search a room that differs. A fingerprint that is no session identity gives {@link JoinRefusal#PROTOCOL_VERSION}; otherwise, when
      * this run is the launcher, the refusal is {@link JoinRefusal#MOD_ID}.
      *
@@ -147,11 +147,11 @@ final class ClientRooms {
 
     /**
      * Starts publishing a room at every registered node; the session refreshes it until it is withdrawn or the session closes. A room with a
-     * password is private: its advertisement says so, and its host refuses a joiner that does not prove the password; the password itself is
+     * password is private: its advertisement says so, and its host refuses a guest that does not prove the password; the password itself is
      * never sent.
      *
      * @param description the room's description; its privacy follows from the password
-     * @param password    the password a joiner must prove, empty for a public room
+     * @param password    the password a guest must prove, empty for a public room
      * @return the published room
      * @throws IllegalArgumentException if a name is longer than the room advertisement allows
      */
@@ -192,7 +192,7 @@ final class ClientRooms {
             this.roomContacts.remove(this.roomContacts.keySet().iterator().next());
         }
 
-        this.roomContacts.put(key, advertisement.getHomePeers());
+        this.roomContacts.put(key, advertisement.getHomeNodes());
     }
 
     /**

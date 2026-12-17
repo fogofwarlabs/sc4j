@@ -5,12 +5,18 @@ import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.demo.content.DemoContent;
 import org.fogofwarlabs.sc4j.demo.game.DemoGames;
+import org.fogofwarlabs.sc4j.demo.net.DemoChat;
 import org.fogofwarlabs.sc4j.demo.net.DemoLobby;
 import org.fogofwarlabs.sc4j.demo.order.DemoOrders;
+import org.fogofwarlabs.sc4j.demo.order.SetTickRateCommandType;
+import org.fogofwarlabs.sc4j.demo.rules.DemoRules;
 import org.fogofwarlabs.sc4j.engine.app.ClientScene;
 import org.fogofwarlabs.sc4j.engine.app.FrameContext;
 import org.fogofwarlabs.sc4j.engine.app.SceneClient;
+import org.fogofwarlabs.sc4j.engine.app.scene.SceneSession;
 import org.fogofwarlabs.sc4j.engine.client.command.RallyAction;
+import org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommand;
+import org.fogofwarlabs.sc4j.engine.client.console.ProfileCommands;
 import org.fogofwarlabs.sc4j.engine.client.game.SessionCommands;
 import org.fogofwarlabs.sc4j.engine.client.hud.CommandHotkeys;
 import org.fogofwarlabs.sc4j.engine.client.hud.OrderButton;
@@ -20,6 +26,7 @@ import org.fogofwarlabs.sc4j.engine.client.input.Hotkey;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
+import org.fogofwarlabs.sc4j.engine.command.CommandSink;
 import org.fogofwarlabs.sc4j.engine.content.type.Faction;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitTag;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
@@ -45,34 +52,45 @@ import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.function.BooleanSupplier;
 
 /**
- * Plays a demo game: the person against the computer in a local session, or the started network game of a room ({@link DemoLobby}) of the people at
- * two machines, shown on the {@link DemoGameScreen} with the engine command card of the selection ({@link StandardCommandCardSource}: move, stop,
- * attack (attack-move on the ground or the minimap), patrol, hold position, gather, what the requirements let the selected worker build or building
- * train, rally for a producer, and cancel) with the queue panel, whose slots cancel on a press, and the demo's right press ({@link DemoSmartAction}).
- * The game runs its ticks through the engine {@link SimulationPacer} at the tick rate of its definition times the game speed, a local game starting
- * at the speed of the options ({@link DemoOptions#getGameSpeed}); a network game runs a tick only once the other machine's turn for it arrived, and
- * while it waits for an overdue machine the screen's waiting dialog names the room's members ({@link WaitingDialog}). The person's notifications play
- * and show after each game tick through the session's effect journal ({@link DemoNotifications}). The replay is recorded in the demo's replay format
- * ({@link GameFileFormat#createRecording}) and stored in the replay folder of the mod storage when the game ends or is left, for a network game on
- * every machine with the same contents; then the outcome screen shows.
+ * Plays a demo game: the local player against a computer player in a local session, or the started network game of a room ({@link DemoLobby})
+ * of two machines, shown on the {@link DemoGameScreen} with the engine command card of the selection ({@link StandardCommandCardSource}: move,
+ * stop, attack (attack-move on the ground or the minimap), patrol, hold position, gather, what the requirements let the selected worker build
+ * or building train, rally for a producer, and cancel) with the queue panel, whose slots cancel on a press, and the demo's right press
+ * ({@link DemoSmartAction}).
+ * <p>
+ * The game runs its ticks through the engine {@link SimulationPacer} at the game's current tick rate (its clock's, which {@code /tickrate}
+ * changes for every player at a tick) times the game speed, a local game starting at the speed of the options
+ * ({@link DemoOptions#getGameSpeed}); a network game through the pacer of its network game ({@link NetworkGame#runDueTicks}), which keeps
+ * the time of the ticks that wait for a turn. A network game runs its first tick only once every machine opened its game
+ * ({@link DemoLobby#reportReady()}) and a tick only once the other machine's turn for it arrived; while it waits for an overdue machine the
+ * screen's waiting dialog names the room's members ({@link WaitingDialog}). A typed line of a network game is chat to every other machine
+ * ({@link DemoChat}). The local player's notifications play and show after each tick through the session's effect journal
+ * ({@link DemoNotifications}). The game is measured in the client's profile ({@link SceneSession}) until it ends, is left or the scene closes.
+ * <p>
+ * The replay is recorded in the demo's replay format ({@link GameFileFormat#createRecording}) and stored in the mod's replay folder when
+ * the game ends or is left, for a network game on every machine with the same contents; then the outcome screen shows.
  * <p>
  * Escape that cancels nothing, or F10, opens the game menu ({@value #MENU_DIALOG}) over the game, which pauses a local game while it is
  * open: Resume closes it, Options opens the options over it ({@link OptionsPopup}; a changed scroll speed applies to the game at once),
  * Leave game stores the replay and returns to the main menu.
  * <p>
  * Slash commands, besides the camera commands: the engine session commands ({@link SessionCommands}: {@code /speed} among {@link #SPEEDS},
- * {@code /pause}, {@code /resume} in a local game, and {@code /leave}, which stores the replay and returns to the main menu); {@code /help} lists
- * them all.
+ * {@code /pause}, {@code /resume} in a local game, and {@code /leave}, which stores the replay and returns to the main menu), the engine
+ * {@code /perf} ({@link ProfileCommands}), {@code /tickrate}, which shows the tick duration or sends the tick rate command
+ * ({@link SetTickRateCommandType}), and in a network game {@code /whisper}, which sends a chat line to one member; {@code /help} lists them all.
  */
 public final class DemoGameScene implements ClientScene {
     /**
      * The ticks between two state hash checkpoints of the recorded replay.
      */
     public static final int CHECKPOINT_INTERVAL = 100;
+
     /**
      * The game speeds {@code /speed} takes.
      */
@@ -82,6 +100,7 @@ public final class DemoGameScene implements ClientScene {
      * The pack id of the game menu's dialog.
      */
     public static final @NotNull String MENU_DIALOG = "game-menu";
+
     /**
      * The id of the game menu's resume button, which Escape activates.
      */
@@ -96,6 +115,7 @@ public final class DemoGameScene implements ClientScene {
     public static final int OPTIONS_ID = 12;
 
     private static final @NotNull Logger LOGGER = Logger.of(DemoGameScene.class);
+
     /**
      * The demo's key bindings of the train and build buttons by unit type content name: the characters the keys type, so they follow the
      * player's keyboard layout.
@@ -105,7 +125,9 @@ public final class DemoGameScene implements ClientScene {
             Map.entry("pikeward", 'p'), Map.entry("longeye", 'l'), Map.entry("grubber", 'g'), Map.entry("ember-lodge", 'e'),
             Map.entry("smokehouse", 'o'), Map.entry("brawl-pit", 'b'), Map.entry("cleaver", 'c'), Map.entry("stonehurler", 's')
     );
+
     private static final @NotNull String REPLAY_PREFIX = "game-";
+    private static final @NotNull String WAITING_FOR_PLAYERS = "Waiting for players";
 
     /**
      * Finds the name of the room member a participant is; a participant without member is named by its number.
@@ -118,6 +140,10 @@ public final class DemoGameScene implements ClientScene {
         }
 
         return peer.toString();
+    }
+
+    private static @NotNull String describeTickRate(@NotNull Game game) {
+        return "Tick rate: " + game.getClock().getTickRate().getMilliseconds() + " ms per tick.";
     }
 
 
@@ -182,14 +208,15 @@ public final class DemoGameScene implements ClientScene {
     private final @Nullable DemoLobby<?> room;
     private final @Nullable NetworkGame<?> network;
 
-    private final @NotNull SimulationPacer pacer;
+    private final @NotNull SceneSession sceneSession;
 
     private @Nullable Game game;
-    private @Nullable GameSession session;
     private @Nullable GameRecording recording;
+    private @Nullable SimulationPacer pacer;
 
     private @Nullable DemoGameScreen screen;
     private @Nullable DemoNotifications notifications;
+    private @Nullable DemoChat chat;
 
     private long lastTime;
     private boolean ended;
@@ -199,7 +226,7 @@ public final class DemoGameScene implements ClientScene {
      *
      * @param demo  the demo's shared services
      * @param menu  the main menu the game returns to
-     * @param setup the game's setup, the person in the first slot
+     * @param setup the game's setup, the local player in the first player slot
      */
     public DemoGameScene(@NotNull DemoClient demo, @NotNull MainMenuScene menu, @NotNull GameSetup setup) {
         this(demo, menu, setup, null);
@@ -227,19 +254,18 @@ public final class DemoGameScene implements ClientScene {
         this.room    = room;
         this.network = room == null ? null : room.getNetworkGame();
 
-        this.pacer = new SimulationPacer(demo.getGames().getDefinition().getTickRate());
+        this.sceneSession = new SceneSession(demo.getClient());
 
         this.game      = null;
-        this.session   = null;
         this.recording = null;
+        this.pacer     = null;
 
         this.screen        = null;
         this.notifications = null;
+        this.chat          = null;
 
         this.lastTime = -1;
         this.ended    = false;
-
-        this.pacer.setSpeedSteps(SPEEDS);
     }
 
     /**
@@ -271,10 +297,12 @@ public final class DemoGameScene implements ClientScene {
     }
 
     /**
-     * @return the game speed: ticks per nominal tick duration of the game
+     * @return the game speed: ticks per nominal tick duration of the game, {@link SimulationPacer#NORMAL_SPEED} before the scene opens
      */
     public int getSpeed() {
-        return this.pacer.getSpeed();
+        SimulationPacer current = this.pacer;
+
+        return current == null ? SimulationPacer.NORMAL_SPEED : current.getSpeed();
     }
 
     /**
@@ -288,11 +316,12 @@ public final class DemoGameScene implements ClientScene {
     }
 
     /**
-     * Opens the scene: loads what it shows. Called each time a switcher switches to the scene or covers a scene with it, before its next
-     * {@link #update}, also while the scene is open: the retained scene that comes back or the current scene switched to again.
+     * Opens the scene and loads what it shows. A switcher calls it before the next {@link #update} each time it switches to the scene or covers a
+     * scene with it, also when the scene is already open.
      * <p>
-     * Creates the game and its local session with the recording of the demo's replay format (a network game brings its own), and the screen with
-     * its command card and commands, and plays the game music.
+     * Creates the game and its local session with the recording of the demo's replay format and a pacer at the speed of the options (a network
+     * game brings its own), and the screen with its command card and commands, starts measuring the game in the client's profile and plays the
+     * game music; the local session of an earlier open is closed.
      *
      * @param context the client's shared services
      * @throws IOException if the map's tileset cannot be read
@@ -307,12 +336,14 @@ public final class DemoGameScene implements ClientScene {
         Player person;
         GameSession session;
         GameRecording startedRecording;
+        SimulationPacer startedPacer;
 
         if (networkRoom != null && networkGame != null) {
             Game startedGame = networkGame.getGame();
             GameSession startedSession = networkGame.getSession();
+            SimulationPacer networkPacer = networkGame.getPacer();
 
-            if (startedGame == null || startedSession == null) {
+            if (startedGame == null || startedSession == null || networkPacer == null) {
                 throw Exceptions.newIllegalStateException("The room's game has not started.");
             }
 
@@ -320,11 +351,16 @@ public final class DemoGameScene implements ClientScene {
             person           = networkGame.getLocalPlayer();
             session          = startedSession;
             startedRecording = networkRoom.getRecording();
+            startedPacer     = networkPacer;
         } else {
             created          = this.demo.getGames().createGame(this.setup);
             person           = created.getPlayer(DemoGames.FIRST_SLOT);
-            session          = SessionFactory.createLocal(created, this.demo.getGames().getCommands(), person);
+            session          = SessionFactory.createLocal(this.demo.getClient().getWork(), created, this.demo.getGames().getCommands(), person);
             startedRecording = this.demo.getReplayFormat().createRecording(RecordingStart.of(created), CHECKPOINT_INTERVAL);
+            startedPacer     = new SimulationPacer(created.getClock().getTickRate());
+
+            startedPacer.setGameClock(created.getClock());
+            startedPacer.setSpeed(this.demo.getOptions().getGameSpeed());
 
             if (startedRecording != null) {
                 session.getSimulation().setRecorder(startedRecording);
@@ -366,23 +402,52 @@ public final class DemoGameScene implements ClientScene {
             waitingDialog.setPeerNames(peer -> findMemberName(members, peer));
         }
 
-        new SessionCommands(this.pacer, this.network == null ? this.pacer::setPaused : null, this::leave).register(startedScreen.getCommands());
+        startedPacer.setSpeedSteps(SPEEDS);
+
+        String durations = SetTickRateCommandType.MINIMUM_MILLISECONDS + " to " + SetTickRateCommandType.MAXIMUM_MILLISECONDS;
+
+        new SessionCommands(startedPacer, this.network == null ? startedPacer::setPaused : null, this::leave).register(startedScreen.getCommands());
+        new ProfileCommands(context.getProfile()).register(startedScreen.getCommands());
+        startedScreen.getCommands().register(ConsoleCommand.of("/tickrate", "[<milliseconds>]", "show or set the tick duration")
+                                                           .describe("Sets how long a tick takes for every player, " + durations + " milliseconds.")
+                                                           .whenEmpty("show the tick duration", arguments -> describeTickRate(created))
+                                                           .otherwise("<milliseconds>", "set the tick duration", this::setTickRate)
+                                                           .availability("in a game.")
+                                                           .example("/tickrate " + 2 * DemoRules.TICK_MILLISECONDS));
+
         startedScreen.addMessage(this.demo.describe(this.setup) + ".");
 
+        DemoChat startedChat = networkRoom == null ? null : networkRoom.createChat();
+
+        if (startedChat != null) {
+            ConsoleCommand whisperCommand = ConsoleCommand.of("/whisper", "<name> <text>", "send a chat line to one player")
+                                                          .describe("Sends a chat line only to the member of the name.")
+                                                          .otherwise("<name> <text>", "send the line", this::whisper)
+                                                          .availability("in a network game.")
+                                                          .example("/whisper host gg");
+
+            startedScreen.setChat(line -> this.sendChat(startedChat, line));
+            startedScreen.getCommands().register(whisperCommand);
+        }
+
         this.game      = created;
-        this.session   = session;
         this.recording = startedRecording;
+        this.pacer     = startedPacer;
 
         this.screen        = startedScreen;
         this.notifications = person == null ? null : new DemoNotifications(this.demo, startedScreen, person, startedScreen.getView(),
                                                                            session.getSimulation().getEffects());
+        this.chat          = startedChat;
 
         if (this.notifications != null) {
             session.getSimulation().addTickListener(this.notifications);
         }
 
-        if (networkGame == null) {
-            this.pacer.setSpeed(this.demo.getOptions().getGameSpeed());
+        if (networkRoom != null) {
+            networkRoom.reportReady();
+            this.sceneSession.openShared(session, startedPacer);
+        } else {
+            this.sceneSession.open(session, startedPacer);
         }
 
         this.demo.playMusic(DemoClient.GAME_MUSIC);
@@ -391,8 +456,9 @@ public final class DemoGameScene implements ClientScene {
     /**
      * Updates the scene at the supplied time.
      * <p>
-     * Runs the ticks the time since the last update allows at the game speed through the pacer (a network game only those whose turns
-     * arrived), notifies the person, and stores the replay and shows the outcome once the game is decided.
+     * Runs the ticks the time since the last update allows at the game speed through the pacer (a network game through its network game,
+     * {@link NetworkGame#runDueTicks}, only those whose turns arrived), notifies the local player, and stores the replay and shows the outcome once
+     * the game is decided.
      *
      * @param time the client time in milliseconds
      */
@@ -416,11 +482,17 @@ public final class DemoGameScene implements ClientScene {
         }
 
         GameSession playing = this.requireSession();
-
-        this.pacer.update(elapsed, () -> !current.getOutcome().isGameOver() && this.runTick(playing));
-        shown.update(elapsed);
-
         NetworkGame<?> networkGame = this.network;
+        BooleanSupplier tick = () -> !current.getOutcome().isGameOver() && this.runTick(playing);
+
+        if (networkGame != null) {
+            networkGame.runDueTicks(elapsed, tick);
+        } else {
+            this.requirePacer().update(elapsed, tick);
+        }
+
+        this.showChat(shown);
+        shown.update(elapsed);
 
         // A tick-stamped game ends only once the ticks that decided it are confirmed.
         if (current.getOutcome().isGameOver() && (networkGame == null || networkGame.update()) && current.getOutcome().isGameOver()) {
@@ -440,8 +512,11 @@ public final class DemoGameScene implements ClientScene {
     public void draw(@NotNull Canvas surface) throws IOException {
         Game current = this.requireGame();
         String time = GameTimeUtils.format(current.getClock().getGameTime(), current.getDefinition().getTickRate());
-        int speed = this.pacer.getSpeed();
-        String status = time + (speed > SimulationPacer.NORMAL_SPEED ? "  x" + speed : "") + (this.pacer.isPaused() ? "  Paused" : "");
+        SimulationPacer runningPacer = this.requirePacer();
+        int speed = runningPacer.getSpeed();
+        DemoLobby<?> networkRoom = this.room;
+        String waiting = networkRoom != null && !networkRoom.isEveryoneReady() ? "  " + WAITING_FOR_PLAYERS : "";
+        String status = time + (speed > SimulationPacer.NORMAL_SPEED ? "  x" + speed : "") + (runningPacer.isPaused() ? "  Paused" : "") + waiting;
 
         this.requireScreen().draw(surface, status);
     }
@@ -471,7 +546,7 @@ public final class DemoGameScene implements ClientScene {
      * Opens the game menu over the game; a local game pauses while it is open, unless it was paused already.
      */
     private void openMenu() {
-        boolean pausing = this.network == null && !this.pacer.isPaused();
+        boolean pausing = this.network == null && !this.requirePacer().isPaused();
         DemoPopup menu;
 
         try {
@@ -490,7 +565,7 @@ public final class DemoGameScene implements ClientScene {
         });
 
         if (pausing) {
-            this.pacer.setPaused(true);
+            this.requirePacer().setPaused(true);
         }
     }
 
@@ -501,7 +576,7 @@ public final class DemoGameScene implements ClientScene {
         menu.close();
 
         if (pausing) {
-            this.pacer.setPaused(false);
+            this.requirePacer().setPaused(false);
         }
     }
 
@@ -517,14 +592,92 @@ public final class DemoGameScene implements ClientScene {
     }
 
     private boolean runTick(@NotNull GameSession playing) {
-        NetworkGame<?> networkGame = this.network;
+        DemoLobby<?> networkRoom = this.room;
 
-        return networkGame != null ? networkGame.runTick() : playing.runTick();
+        return networkRoom != null ? networkRoom.runTick() : playing.runTick();
+    }
+
+    /**
+     * Shows the chat lines the other machines sent.
+     */
+    private void showChat(@NotNull DemoGameScreen shown) {
+        DemoChat current = this.chat;
+
+        if (current == null) {
+            return;
+        }
+
+        for (String line = current.receive(); line != null; line = current.receive()) {
+            shown.addMessage(line);
+        }
+    }
+
+    /**
+     * Sends a typed line to every other machine and shows it.
+     */
+    private void sendChat(@NotNull DemoChat target, @NotNull String line) {
+        target.send(line);
+        this.requireScreen().addMessage(target.createLocalLine(line));
+    }
+
+    /**
+     * Sends a chat line of a network game to the member whose name is the first argument.
+     */
+    private @NotNull String whisper(@NotNull String @NotNull [] arguments) {
+        DemoChat target = this.chat;
+
+        if (target == null) {
+            return "Only a network game has chat.";
+        }
+
+        if (arguments.length < 2) {
+            return "Use /whisper with a name and a text.";
+        }
+
+        String text = String.join(" ", Arrays.copyOfRange(arguments, 1, arguments.length));
+
+        if (!target.sendTo(arguments[0], text)) {
+            return "No player is named " + arguments[0] + ".";
+        }
+
+        return "To " + arguments[0] + ": " + text;
+    }
+
+    /**
+     * Sends the tick rate command of a tick duration in milliseconds for the local player.
+     */
+    private @NotNull String setTickRate(@NotNull String @NotNull [] arguments) {
+        GameSession playing = this.requireSession();
+        Player person = playing.getLocalPlayer();
+        CommandSink sink = playing.getCommandSink();
+        SetTickRateCommandType command = this.demo.getContent().getOrders().getTickRateCommand();
+        int milliseconds;
+
+        try {
+            milliseconds = arguments.length == 1 ? Integer.parseInt(arguments[0]) : 0;
+        } catch (NumberFormatException exception) {
+            milliseconds = 0;
+        }
+
+        if (milliseconds < SetTickRateCommandType.MINIMUM_MILLISECONDS || milliseconds > SetTickRateCommandType.MAXIMUM_MILLISECONDS) {
+            return "Use /tickrate with " + SetTickRateCommandType.MINIMUM_MILLISECONDS + " to " + SetTickRateCommandType.MAXIMUM_MILLISECONDS + ".";
+        }
+
+        if (person == null || sink == null) {
+            return "Only a player sets the tick rate.";
+        }
+
+        sink.submit(person, command, command.create(milliseconds));
+
+        return "Tick rate changes to " + milliseconds + " ms per tick.";
     }
 
     private @NotNull String leave() {
         this.storeReplay();
+        this.sceneSession.endProfile();
+
         this.ended = true;
+
         this.menu.show();
 
         return "Left the game.";
@@ -536,13 +689,16 @@ public final class DemoGameScene implements ClientScene {
         Faction faction = this.requireScreen().getView().getPlayerView(person).getFaction();
         String replay = this.storeReplay();
 
+        this.sceneSession.endProfile();
+
         this.ended = true;
+
         this.demo.getClient().getScenes().replace(new OutcomeScene(this.demo, this.menu, outcome, faction, this.demo.describe(this.setup),
                                                                    current.getClock().getGameTime(), replay));
     }
 
     /**
-     * Stores the replay recorded so far in the replay folder of the mod storage, named with the file name extension of the demo's replay format
+     * Stores the replay recorded so far in the mod's replay folder, named with the file name extension of the demo's replay format
      * ({@link ModRun#writeReplay}).
      *
      * @return the replay's file name, or an empty text if it cannot be stored
@@ -576,7 +732,17 @@ public final class DemoGameScene implements ClientScene {
     }
 
     private @NotNull GameSession requireSession() {
-        GameSession current = this.session;
+        GameSession current = this.sceneSession.getSession();
+
+        if (current == null) {
+            throw Exceptions.newIllegalStateException("The game scene is not open.");
+        }
+
+        return current;
+    }
+
+    private @NotNull SimulationPacer requirePacer() {
+        SimulationPacer current = this.pacer;
 
         if (current == null) {
             throw Exceptions.newIllegalStateException("The game scene is not open.");
@@ -596,13 +762,12 @@ public final class DemoGameScene implements ClientScene {
     }
 
     /**
-     * Closes the scene: releases what it holds. A switcher closes a scene it opened when the scene is left or the switcher closes, and the
-     * retained scene ({@link org.fogofwarlabs.sc4j.engine.client.scene.SceneSwitcher#setRetainedScene}) only when the switcher closes,
-     * also if it never opened it. It closes no other scene it never opened, such as a requested scene it never switched to or a scene that
-     * failed to open.
+     * Closes the scene and releases what it holds. A switcher closes a scene it opened when the scene is left or the switcher closes, and the
+     * retained scene only when the switcher closes, also if it never opened it. It closes no other scene it never opened.
      * <p>
      * Releases the screen's pictures and a network game, which this machine leaves; it answers the other machine until the departure is
-     * complete ({@link NetworkGame#finish()}) before it closes the room.
+     * complete ({@link NetworkGame#finish()}) before it closes the room, which closes the game's session. The session of a local game is
+     * closed ({@link GameSession#close()}).
      */
     @Override
     public void close() {
@@ -610,6 +775,8 @@ public final class DemoGameScene implements ClientScene {
         DemoLobby<?> networkRoom = this.room;
 
         this.screen = null;
+
+        this.sceneSession.endProfile();
 
         if (networkRoom != null) {
             networkRoom.getNetworkGame().finish();
@@ -621,5 +788,7 @@ public final class DemoGameScene implements ClientScene {
                     shown::close
             );
         }
+
+        this.sceneSession.close();
     }
 }

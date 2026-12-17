@@ -37,13 +37,13 @@ import java.util.function.Consumer;
  * Shows the login step, the launcher's first view and the only place to manage accounts: the accounts of the install on the left
  * ({@code Name#tag}, last use, the accounts a running game uses), the most recently used one selected, and the selected account on the right
  * with Export, Delete and Log in. New account and Import add an account and select it; Log in (or a double click on the account) logs in to
- * the selected account. An account a running game uses can be logged in to but not deleted. An account's name is fixed when it is made (its
- * player stamp binds the name to the key): another name is another account.
+ * the selected account. An account a running game uses can be logged in to but not deleted. An account's name is fixed when it is made:
+ * another name is another account.
  * <p>
  * The work that takes time (the player stamp of a new key, about two to the power of its difficulty hashes, and the password key of a
  * protected backup) runs on a thread of its own; its dialog shows the progress and Cancel stops it. Its result (the new account, the imported
- * account, the saved backup) is written on the user interface thread only while the dialog is open, so Cancel always leaves the files as they
- * were. Problems are shown in one line.
+ * account, the saved backup) is written on the user interface thread only while the dialog is open; after Cancel the files stay as they were.
+ * Problems are shown in one line.
  */
 public final class LoginScreen {
     private static final double CONTENT_WIDTH = 960;
@@ -77,6 +77,7 @@ public final class LoginScreen {
          */
         @Nullable Path chooseExportFile(@NotNull String fileName);
     }
+
 
     private final @NotNull AccountStore store;
     private final @NotNull LauncherTexts texts;
@@ -420,8 +421,8 @@ public final class LoginScreen {
     }
 
     /**
-     * Logs in to an account and records its use, so that the next start selects it first. A use that cannot be recorded does not stop the
-     * login; the account keeps its place in the list.
+     * Logs in to an account and records its use. A use that cannot be recorded does not stop the login; the account keeps its place in the
+     * list.
      */
     private void logIn(@NotNull Account account) {
         Account used;
@@ -461,6 +462,7 @@ public final class LoginScreen {
             }
         } catch (IOException exception) {
             accounts = List.of();
+
             this.showNotice(Tone.DANGER, this.texts.format("accounts.failed", exception.getMessage()));
         }
 
@@ -515,7 +517,8 @@ public final class LoginScreen {
      */
     private @NotNull ListItem createAccountItem(@NotNull Account account) {
         boolean used = this.inUse.contains(account.getId());
-        ListItem item = new ListItem(account.getTaggedName()).setMarker(used ? Tone.WARNING : Tone.NEUTRAL).addCaption(this.describeLastUse(account));
+        ListItem item = new ListItem(account.getTaggedName()).setMarker(used ? Tone.WARNING : Tone.NEUTRAL)
+                                                             .addCaption(this.describeLastUse(account));
 
         if (used) {
             item.setBadge(LabelUtils.createBadge(this.texts.get("accounts.in.use"), Tone.WARNING));

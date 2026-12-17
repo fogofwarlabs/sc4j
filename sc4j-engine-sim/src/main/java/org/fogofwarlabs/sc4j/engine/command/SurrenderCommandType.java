@@ -9,16 +9,14 @@ import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Makes the issuing player lose: the engine default command of a person who surrenders. A mod registers it in its {@link CommandRegistry}
- * under the id of its command stream.
+ * Makes the issuing player lose. A mod registers it in its {@link CommandRegistry} under an id of its command stream.
  * {@snippet :
  * SurrenderCommandType surrender = new SurrenderCommandType(5);
  * sink.submit(player, surrender, SurrenderCommand.INSTANCE);
  *}
  * <p>
- * The payload is empty. Executing a command makes the issuing player lose through the game's player actions ({@link PlayerActions#surrender}):
- * a defeat in the outcome of the game ({@link GameOutcome#decide}); a player decided before keeps its outcome. Whether the other players win is
- * the game's rules, for example the triggers that decide a player whose opponents all lost.
+ * The payload is empty. Executing a command decides a defeat for the issuing player through {@link PlayerActions#surrender} and
+ * {@link GameOutcome#decide}; an already decided player keeps its outcome. The game's rules decide whether the other players win.
  * <p>
  * Determinism contract: executing a command changes only the issuing player's outcome and calls the {@link GameOutcome#PLAYER_DECIDED} hooks.
  */

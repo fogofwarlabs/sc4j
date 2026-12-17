@@ -1,11 +1,13 @@
 package org.fogofwarlabs.sc4j.engine.net.transport;
 
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer;
+import org.fogofwarlabs.sc4j.net.DatagramLink;
+import org.fogofwarlabs.sc4j.net.GameNetwork;
 import org.jetbrains.annotations.NotNull;
 
 /**
  * Names where one participant of a network session receives its datagrams: the participant and its address on the network
- * ({@link org.fogofwarlabs.sc4j.net.GameNetwork}, {@link org.fogofwarlabs.sc4j.net.DatagramLink}).
+ * ({@link GameNetwork}, {@link DatagramLink}).
  *
  * @param <A> the type of the network's addresses
  */

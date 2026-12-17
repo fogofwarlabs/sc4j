@@ -5,9 +5,9 @@ import org.jetbrains.annotations.NotNull;
 import java.util.List;
 
 /**
- * Identifies one tag of unit types: a role a system reads, such as a worker or a resource depot. A unit type holds any number of tags in its
- * tag set ({@code UnitProperties.TAGS}); a weapon's target filter names tags too. Every content registers the engine tags first, in the order of
- * {@link #getEngineTags()}; a mod registers its own tags after them, in code or in the {@code unitTags} section of its content file.
+ * Identifies one tag of unit types, a role such as a worker or a resource depot. A unit type holds any number of tags
+ * ({@code UnitProperties.TAGS}). Every content registers the engine tags first, in the order of {@link #getEngineTags()}, and the tags of a
+ * mod after them.
  */
 public final class UnitTag extends ContentType {
     /**

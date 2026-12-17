@@ -94,6 +94,7 @@ final class ChannelSignalTest {
             byte[] changed = payload.clone();
 
             changed[random.nextInt(changed.length)] = (byte) random.nextInt();
+
             ChannelSignal.read(changed);
         }
     }
@@ -134,6 +135,7 @@ final class ChannelSignalTest {
         byte[] unknownReason = new ChannelRefusal(SENDER_CONNECTION, 3L, null).write();
 
         unknownReason[unknownReason.length - 1] = (byte) 0x7f;
+
         Assertions.assertNull(ChannelSignal.read(unknownReason));
     }
 }

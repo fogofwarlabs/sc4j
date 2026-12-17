@@ -1,8 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.game;
 
 /**
- * Says who controls a player slot. Where its commands come from (this machine, the network, a replay) is the concern of the simulation's
- * {@link org.fogofwarlabs.sc4j.engine.simulation.TickInputs}, not the slot's.
+ * Names who controls a player slot.
  */
 public enum ControllerKind {
     /**

@@ -74,8 +74,8 @@ public final class CommunityStore {
      * @param presenceCapacity              the largest number of presences
      * @param connectionsPerPlayer          the largest number of presences of one player, one per connection
      * @param backlogCapacity               the largest number of chat lines
-     * @param maximumPresenceLifetimeMillis the longest time a presence or a sign-out may expire after the moment it is offered
-     * @param clockSkewMillis               the longest time a chat line or a sign-out may be dated after the moment it is offered
+     * @param maximumPresenceLifetimeMillis the longest time a presence or a sign-out may expire after the moment it is offered, in milliseconds
+     * @param clockSkewMillis               the longest time a chat line or a sign-out may be dated after the moment it is offered, in milliseconds
      * @param stampDifficulty               the number of leading zero bits an author's stamp hash needs
      * @throws IllegalArgumentException if a capacity or a time is not positive, or the difficulty is negative
      */
@@ -252,6 +252,9 @@ public final class CommunityStore {
      * Stores a presence in the place of the stored presence of its connection. A presence of a new connection takes the place of the
      * player's presence that expires first while the player has the most connections, else of the presence that expires first while the
      * store is full; in both cases only if that one expires before the new one.
+     *
+     * @param presence the presence
+     * @return the outcome
      */
     private @NotNull RecordOffer storePresence(@NotNull PresenceRecord presence) {
         ConnectionKey key = ConnectionKey.of(presence);

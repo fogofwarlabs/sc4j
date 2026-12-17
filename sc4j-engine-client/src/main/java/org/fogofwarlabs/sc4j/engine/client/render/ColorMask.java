@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.client.render;
 
 /**
- * Holds the channel bits of a color target's write mask ({@link RenderPass#setColorMask}): a combination of {@link #RED}, {@link #GREEN},
+ * Holds the channel bits of a colour target's write mask ({@link RenderPass#setColorMask}): a combination of {@link #RED}, {@link #GREEN},
  * {@link #BLUE} and {@link #ALPHA}, {@link #ALL} or {@link #NONE}.
  */
 public final class ColorMask {

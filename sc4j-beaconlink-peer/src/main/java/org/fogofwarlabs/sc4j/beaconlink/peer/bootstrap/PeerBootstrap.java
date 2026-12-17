@@ -15,15 +15,14 @@ import java.net.InetSocketAddress;
 import java.util.List;
 
 /**
- * Joins a peer to the Beacon.Link network at its start and keeps its learned peers ({@link KnownNodes}): the seeds and the
- * {@value KnownNodes#BOOTSTRAP_PEERS} best learned peers are greeted together, and whichever answers first connects the peer; a seed that is
- * down does not matter once the peers file holds other peers. A seed with a pinned key, and every learned peer, is greeted as a known peer,
- * so that only that key's answer counts.
+ * Joins a peer to the Beacon.Link network at its start and keeps its learned peers ({@link KnownNodes}): the configured nodes and the
+ * {@value KnownNodes#BOOTSTRAP_PEERS} best learned peers are greeted together, and whichever answers first connects the peer. A configured
+ * node with a pinned key, and every learned peer, is greeted as a known peer: only that key's answer counts.
  * <p>
- * The bootstrap runs on the peer's thread: {@link #start} once (it resolves the seeds' host names), {@link #update} from the peer's loop,
- * {@link #close(long)} when the peer stops; {@link #run} is that loop for a peer on a socket of its own. It records the full peers of the
- * peer's routing table (never leaves) as answering peers, merges them into the peers file every {@value PeerStore#MERGE_INTERVAL_MILLIS} ms
- * and at the close, and tells the user why no peer answers ({@link BootstrapState}).
+ * The bootstrap runs on the peer's thread: {@link #start} once (it resolves the host names of the configured nodes), {@link #update} from
+ * the peer's loop, {@link #close(long)} when the peer stops; {@link #run} is that loop for a peer on a socket of its own. It records the full
+ * peers of the peer's routing table (never leaves) as answering peers, merges them into the peers file every
+ * {@value PeerStore#MERGE_INTERVAL_MILLIS} ms and at the close, and tells the user why no peer answers ({@link BootstrapState}).
  */
 public final class PeerBootstrap {
     /**
@@ -50,7 +49,7 @@ public final class PeerBootstrap {
      * Creates a {@link PeerBootstrap} instance; nothing is greeted before {@link #start}.
      *
      * @param peer                 the peer
-     * @param knownNodes           the seeds and the learned peers to try and to keep
+     * @param knownNodes           the configured nodes and the learned peers to try and to keep
      * @param connectTimeoutMillis the time a start waits for the first answer, in milliseconds
      */
     public PeerBootstrap(@NotNull MeshPeer peer, @NotNull KnownNodes knownNodes, long connectTimeoutMillis) {
@@ -73,14 +72,14 @@ public final class PeerBootstrap {
     }
 
     /**
-     * @return the number of seeds and learned peers the start greets
+     * @return the number of configured nodes and learned peers the start greets
      */
     public int getKnownCount() {
         return this.knownCount;
     }
 
     /**
-     * @return the seeds and the learned peers the bootstrap tries and keeps
+     * @return the configured nodes and the learned peers the bootstrap tries and keeps
      */
     public @NotNull KnownNodes getKnownNodes() {
         return this.knownNodes;
@@ -89,7 +88,8 @@ public final class PeerBootstrap {
 
     /**
      * Starts joining: resolves the contacts ({@link KnownNodes#getContacts}; a host name that cannot be resolved is skipped and logged) and
-     * adds them to the peer, a seed without a pinned key as a seed, the others as known peers.
+     * adds them to the peer: a node without a pinned key as a seed address ({@link MeshPeer#addSeed}), the others as known peers
+     * ({@link MeshPeer#addKnownNode}).
      *
      * @param nowMillis the current time
      */
@@ -111,7 +111,9 @@ public final class PeerBootstrap {
 
         this.state          = this.knownCount == 0 ? BootstrapState.NO_PEERS_KNOWN : BootstrapState.CONNECTING;
         this.deadlineMillis = nowMillis + this.connectTimeoutMillis;
+
         this.knownNodes.flushWhenDue(nowMillis);
+
         LOGGER.info("Joining the network through {0} seeds and learned peers.", this.knownCount);
     }
 

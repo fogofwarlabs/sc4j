@@ -7,15 +7,14 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Names who asks for an action and how: the player who issues it, the kind of command that carries it into the simulation, and whether it is only
- * previewed. The player actions take it ({@link PlayerActions}) and the order system hands it to its validator ({@link OrderValidator}), so a
- * game's rules can tell one command from another, a computer player's action from a command, and a preview from an execution.
+ * Names who asks for an action and how: the player who issues it, the type of the command that carries it, if any, and whether it is only
+ * previewed. {@link PlayerActions} and the order validator ({@link OrderValidator}) receive it.
  * <p>
- * A request without command ({@link #of}) is an action the game takes for the player itself, such as a computer player's; a command type that
- * executes a command names itself ({@link #ofCommand}). A preview ({@link #getPreview()}) is checked by the same rules as the execution and changes
- * nothing: what the client shows on its buttons and what a computer player asks before it acts.
+ * A request without command ({@link #of}) is an action the game takes for the player, such as a computer player's; a command type that
+ * executes a command names itself ({@link #ofCommand}). A preview ({@link #getPreview()}) is checked by the same rules as the execution and
+ * changes nothing.
  * <p>
- * A request is immutable and holds its preview, so asking for the preview allocates nothing.
+ * A request is immutable and holds its preview; {@link #getPreview()} allocates nothing.
  */
 public final class ActionRequest {
     /**
@@ -95,7 +94,7 @@ public final class ActionRequest {
     }
 
     /**
-     * @return the preview of this request: the same player and command, checked only; this request if it is a preview
+     * @return the preview of this request with the same player and command, or this request if it is a preview
      */
     public @NotNull ActionRequest getPreview() {
         return this.previewRequest;

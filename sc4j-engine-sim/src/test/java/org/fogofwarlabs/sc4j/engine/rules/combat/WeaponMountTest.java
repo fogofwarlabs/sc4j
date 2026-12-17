@@ -14,8 +14,7 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Tests the state snapshot form of the weapon mounts of a unit type: the weapons with their optional mount filters, and the refusal of a mount
- * count that the bytes left cannot hold.
+ * Tests the state snapshot form of a list of {@link WeaponMount}s.
  */
 final class WeaponMountTest {
     private static final @NotNull WeaponType BOW = new WeaponType(ContentId.of("test", "bow"));

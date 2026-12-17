@@ -98,13 +98,14 @@ final class NatMapping {
     void recordSent(@NotNull InetSocketAddress target, @NotNull String host, long nowMillis) {
         this.contactedHosts.add(host);
         this.contactedAddresses.add(target);
+
         this.lastSentMillis = nowMillis;
     }
 
     /**
      * Checks whether the NAT lets an incoming datagram through the mapping.
      *
-     * @param type   the NAT behaviour
+     * @param type   the NAT behavior
      * @param source the datagram's source
      * @param host   the source's host
      * @return {@code true} if the datagram passes the filter, {@code false} otherwise

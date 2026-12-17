@@ -1,9 +1,8 @@
 package org.fogofwarlabs.sc4j.engine.animation;
 
 /**
- * Holds the return positions of the calls an animated entity is in: up to {@link #getCapacity()} positions, level {@code 0} the oldest. The
- * engine instructions {@code Call} and {@code Return} push and pop; an instruction with other call semantics, such as a single return
- * position that a new call replaces, combines {@link #clear} and {@link #push}. A change takes effect at once.
+ * Holds the return positions of the calls an animated entity is in: up to {@link #getCapacity()} positions, level {@code 0} the oldest. A
+ * change takes effect at once.
  */
 public interface CallStack {
     /**

@@ -12,7 +12,7 @@ import java.util.List;
 
 /**
  * Shows the engine default main menu, built in code: start a game against the computer ({@link SkirmishSetupScene}), watch a replay (the
- * engine's list of stored games, then the {@link StandardReplayScene}), options ({@link StandardOptionsPopup}) and quit. The client keeps it open
+ * engine's list of stored replays, then the {@link StandardReplayScene}), options ({@link StandardOptionsPopup}) and quit. The client keeps it open
  * while the other scenes show (its retained scene); it owns the shared services of the default scenes and closes them when the client closes it.
  */
 public final class StandardMenuScene implements ClientScene, GameFileListScene.Listener {
@@ -61,8 +61,8 @@ public final class StandardMenuScene implements ClientScene, GameFileListScene.L
 
 
     /**
-     * Opens the scene: loads what it shows. Called each time a switcher switches to the scene or covers a scene with it, before its next
-     * {@link #update}, also while the scene is open: the retained scene that comes back or the current scene switched to again.
+     * Opens the scene and loads what it shows. A switcher calls it before the next {@link #update} each time it switches to the scene or covers a
+     * scene with it, also when the scene is already open.
      * <p>
      * Binds each button to the scene it starts, the options popup or the end of the client.
      *
@@ -96,7 +96,7 @@ public final class StandardMenuScene implements ClientScene, GameFileListScene.L
     }
 
     /**
-     * Draws the scene: the menu, centred.
+     * Draws the scene: the menu, centered.
      *
      * @param surface the surface
      */
@@ -150,10 +150,8 @@ public final class StandardMenuScene implements ClientScene, GameFileListScene.L
     }
 
     /**
-     * Closes the scene: releases what it holds. A switcher closes a scene it opened when the scene is left or the switcher closes, and the
-     * retained scene ({@link org.fogofwarlabs.sc4j.engine.client.scene.SceneSwitcher#setRetainedScene}) only when the switcher closes,
-     * also if it never opened it. It closes no other scene it never opened, such as a requested scene it never switched to or a scene that
-     * failed to open.
+     * Closes the scene and releases what it holds. A switcher closes a scene it opened when the scene is left or the switcher closes, and the
+     * retained scene only when the switcher closes, also if it never opened it. It closes no other scene it never opened.
      * <p>
      * The client closes the main menu when it ends; the shared services close with it.
      */

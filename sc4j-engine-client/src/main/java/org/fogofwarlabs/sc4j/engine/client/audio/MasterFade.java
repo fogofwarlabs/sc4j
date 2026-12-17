@@ -1,10 +1,10 @@
 package org.fogofwarlabs.sc4j.engine.client.audio;
 
 /**
- * Fades the sound when the window loses or regains the focus: out in the background unless sound plays in the background, back in when the
- * window is active again. The level progresses linearly over {@link #FADE_MILLISECONDS} of host time and is squared into the fade factor, from
- * {@code 0} to {@code 1}, that a client sets as its audio fade (the scene client's {@code setAudioFade}); the client's master bus gain is the
- * sound volume times that factor, so the factor is not a master bus gain of its own.
+ * Fades the sound out when the window goes to the background, unless sound plays in the background, and back in when the window is active.
+ * <p>
+ * The level moves linearly over {@link #FADE_MILLISECONDS} of host time. The fade factor is the squared level, from {@code 0} to {@code 1}; a
+ * client multiplies the sound volume by it to get its master bus gain.
  */
 public final class MasterFade {
     /**
@@ -16,21 +16,23 @@ public final class MasterFade {
     private static final float SILENT_LEVEL = 0.0f;
 
     private float level;
+
+    private boolean fading;
     private float target;
     private long fadeStartMilliseconds;
 
-    private boolean fading;
     private boolean active;
 
     /**
      * Creates a {@link MasterFade} instance for an active window at full level.
      */
     public MasterFade() {
-        this.level                 = FULL_LEVEL;
+        this.level = FULL_LEVEL;
+
+        this.fading                = false;
         this.target                = FULL_LEVEL;
         this.fadeStartMilliseconds = 0;
 
-        this.fading = false;
         this.active = true;
     }
 
@@ -67,7 +69,7 @@ public final class MasterFade {
     }
 
     /**
-     * Starts a fade toward a target, timed so that it continues from the current level.
+     * Starts a fade toward a target, continuing from the current level.
      *
      * @param nowMilliseconds the host clock in milliseconds
      * @param fadeTarget      the target master level
@@ -75,7 +77,7 @@ public final class MasterFade {
     private void startFade(long nowMilliseconds, float fadeTarget) {
         this.target = fadeTarget;
 
-        // The level is t toward 1 and 1 - t toward 0: the fade start lies that share of the fade time back.
+        // Move the start back by the share of the fade the current level already covers.
         float completedFraction = fadeTarget == FULL_LEVEL ? this.level : FULL_LEVEL - this.level;
 
         this.fadeStartMilliseconds = nowMilliseconds - (long) (completedFraction * FADE_MILLISECONDS);

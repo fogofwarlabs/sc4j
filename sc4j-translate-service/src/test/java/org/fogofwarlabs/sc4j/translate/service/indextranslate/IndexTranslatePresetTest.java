@@ -46,6 +46,10 @@ final class IndexTranslatePresetTest {
             "If you have questions, please ask at the front desk or write to us by email."
     ));
 
+    private static void assertHangul(@NotNull String text) {
+        Assertions.assertTrue(text.codePoints().anyMatch(codePoint -> Character.UnicodeScript.of(codePoint) == Character.UnicodeScript.HANGUL), text);
+    }
+
     @Test
     void supported_languages_should_map_to_codes_and_back() {
         IndexTranslatePreset preset = IndexTranslatePreset.INDEX_TRANSLATE_2B;
@@ -125,9 +129,5 @@ final class IndexTranslatePresetTest {
                 Assertions.assertEquals(Locale.KOREAN, preset.findLanguage(identified.getCode()));
             }
         }
-    }
-
-    private static void assertHangul(@NotNull String text) {
-        Assertions.assertTrue(text.codePoints().anyMatch(codePoint -> Character.UnicodeScript.of(codePoint) == Character.UnicodeScript.HANGUL), text);
     }
 }

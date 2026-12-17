@@ -109,7 +109,8 @@ final class ClientContacts {
     }
 
     /**
-     * Adds a friend: the session follows the player's presence in its player topic. The install keeps its friends.
+     * Adds a friend: the session follows the player's presence in its player topic. The account keeps its friends (a guest's live in memory
+     * for the run).
      *
      * @param player the player
      * @throws IllegalArgumentException if the player is this session's own

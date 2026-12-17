@@ -8,23 +8,14 @@ import java.util.IdentityHashMap;
 import java.util.Map;
 
 /**
- * Binds control kinds to the widget factories of a client, which the {@link DialogBuilder} creates widgets with. A game's data module declares
- * its kinds without factories ({@link ControlKind#ControlKind(String, java.util.List)}); its client binds their factories at start. A kind
- * without a binding uses the factory it declares, as the engine kinds ({@link ControlKinds}) do; a binding replaces it. Kinds compare by
- * identity.
- * {@snippet :
- * WidgetFactoryRegistry factories = new WidgetFactoryRegistry();
- *
- * factories.bind(GameControlKinds.ANIMATION, (definition, builder) -> new AnimationWidget(builder.requireContext(GameClient.class)));
- *
- * DialogBuilder builder = new DialogBuilder(client, factories, pictures);
- *}
+ * Binds control kinds to the widget factories the {@link DialogBuilder} creates widgets with. A kind without a binding uses the factory it
+ * declares; a binding replaces it. Kinds compare by identity.
  */
 public final class WidgetFactoryRegistry {
     private final @NotNull Map<@NotNull ControlKind, @NotNull WidgetFactory> factories;
 
     /**
-     * Creates a {@link WidgetFactoryRegistry} instance without bindings: every kind uses the factory it declares.
+     * Creates a {@link WidgetFactoryRegistry} instance without bindings.
      */
     public WidgetFactoryRegistry() {
         this.factories = new IdentityHashMap<>();

@@ -17,9 +17,8 @@ import java.security.SecureRandom;
 import java.util.List;
 
 /**
- * Tests the account backup file: an export restores on another install with its name, key, stamp, friends and ignored players, with and
- * without a password; a protected backup needs its password and refuses a wrong one or a changed byte; a backup whose name was changed, a key
- * file alone and other files are refused.
+ * Tests that an {@link AccountBackup} restores an account with and without a password and refuses wrong passwords, changed bytes and other
+ * files.
  */
 final class AccountBackupTest {
     private static final @NotNull String PASSWORD = "correct horse";
@@ -72,6 +71,7 @@ final class AccountBackupTest {
 
         return -1;
     }
+
 
     @Test
     void create_and_read_should_carry_an_account_without_a_password(@TempDir @NotNull Path directory) throws IOException {

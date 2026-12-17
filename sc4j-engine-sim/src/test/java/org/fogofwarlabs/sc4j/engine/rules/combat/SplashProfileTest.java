@@ -8,8 +8,7 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 
 /**
- * Tests the rings of a {@link SplashProfile}: the share of the first ring that reaches a distance, nothing beyond the last ring, the ring order,
- * and the state snapshot form of a profile.
+ * Tests the rings of a {@link SplashProfile} and its state snapshot form.
  */
 final class SplashProfileTest {
     private static final int INNER_RADIUS = 6;

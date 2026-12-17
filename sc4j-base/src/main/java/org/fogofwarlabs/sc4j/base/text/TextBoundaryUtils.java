@@ -20,9 +20,6 @@ public final class TextBoundaryUtils {
         OTHER
     }
 
-    private TextBoundaryUtils() {
-    }
-
     /**
      * Finds the code point boundary of a drawn line nearest a horizontal position: a position left of a character's middle falls before the
      * character, a position right of it after.
@@ -125,5 +122,9 @@ public final class TextBoundaryUtils {
         }
 
         return Character.isWhitespace(codePoint) ? CharacterClass.SPACE : CharacterClass.OTHER;
+    }
+
+
+    private TextBoundaryUtils() {
     }
 }

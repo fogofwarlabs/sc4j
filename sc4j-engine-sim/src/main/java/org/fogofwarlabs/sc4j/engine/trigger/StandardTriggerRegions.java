@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.map.WorldRegion;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
@@ -14,17 +15,15 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Moves the regions of a fixed list, such as the locations of a map: the engine default {@link TriggerRegions}. A moved region keeps the shape of
- * its region of the list, offset so that its centre lies where the game moved it; it may lie partly off the map. Every other region never moves.
- * The regions are found by identity, in list order.
+ * Moves the regions of a fixed list by an offset: the engine default {@link TriggerRegions}. A moved region keeps its shape and may lie partly
+ * off the map. Every other region never moves. The regions are found by identity.
  * <p>
- * Determinism contract: the offsets change only through {@link #move} and {@link #readSnapshot}, which tell the listeners of every region whose
- * bounds changed, in list order once all offsets are read; queries and moves allocate nothing. The offsets are part of the state hash and
- * the snapshot of their trigger system, in list order; regions that never moved contribute their zero offsets, a list without regions nothing.
+ * Determinism contract: the offsets change only through {@link #move} and {@link #readSnapshot}; the latter notifies the listeners in list
+ * order after all offsets are read. Queries and moves allocate nothing. The state hash and the snapshot hold every offset in list order.
  */
 public final class StandardTriggerRegions implements TriggerRegions, StateHashContributor, SnapshotContributor {
     /**
-     * Reads a region of the list at its current offset: the region's shape moved by the offset.
+     * Reads a region of the list moved by its current offset.
      */
     private static final class MovedRegion implements WorldRegion {
         private final @NotNull WorldRegion region;
@@ -42,7 +41,7 @@ public final class StandardTriggerRegions implements TriggerRegions, StateHashCo
         }
 
         /**
-         * @return the x coordinate of the point units are created at in the region, usually its centre, moved by the offset
+         * @return the x coordinate of the point units are created at in the region, usually its center
          */
         @Override
         public int getCenterX() {
@@ -50,7 +49,7 @@ public final class StandardTriggerRegions implements TriggerRegions, StateHashCo
         }
 
         /**
-         * @return the y coordinate of the point units are created at in the region, usually its centre, moved by the offset
+         * @return the y coordinate of the point units are created at in the region, usually its center
          */
         @Override
         public int getCenterY() {
@@ -84,7 +83,7 @@ public final class StandardTriggerRegions implements TriggerRegions, StateHashCo
     private final @NotNull List<@NotNull RegionChangeListener> listeners;
 
     /**
-     * Creates a {@link StandardTriggerRegions} instance with every region where its list region lies.
+     * Creates a {@link StandardTriggerRegions} instance with every region at offset zero.
      *
      * @param regions the regions the game moves, in a fixed order, each once
      * @throws IllegalArgumentException if a region is listed twice
@@ -117,10 +116,10 @@ public final class StandardTriggerRegions implements TriggerRegions, StateHashCo
 
 
     /**
-     * Returns a region as the game has it now: for a region the game moves, the region with its current bounds, which reads them on every
-     * query; any other region itself.
+     * Returns a region with its current bounds: a view that reads them on every query for a region the game moves, the region itself
+     * otherwise.
      * <p>
-     * A region of the list comes back as one view of it, the same object for every call.
+     * Every call returns the same view for a region of the list.
      *
      * @param region the region as the map names it
      * @return the region with its current bounds
@@ -144,11 +143,11 @@ public final class StandardTriggerRegions implements TriggerRegions, StateHashCo
     }
 
     /**
-     * Moves a region so that its centre lies at a point, keeping its shape and extent, and tells the listeners if its bounds changed.
+     * Moves a region so that its center lies at a point, keeping its shape and extent, and tells the listeners if its bounds changed.
      *
      * @param region  the region as the map names it
-     * @param centerX the x coordinate of the new centre
-     * @param centerY the y coordinate of the new centre
+     * @param centerX the x coordinate of the new center
+     * @param centerY the y coordinate of the new center
      * @throws IllegalArgumentException if the region is not in the list
      */
     @Override
@@ -174,7 +173,7 @@ public final class StandardTriggerRegions implements TriggerRegions, StateHashCo
     }
 
     /**
-     * Adds a receiver of the moves; it hears each move after the receivers added before it.
+     * Adds a receiver of the moves, called after the receivers added before it.
      *
      * @param listener the receiver
      */
@@ -196,13 +195,31 @@ public final class StandardTriggerRegions implements TriggerRegions, StateHashCo
     /**
      * Mixes this part of the simulation state into the hash: the offsets of every region in list order.
      *
-     * @param hash the hash being computed
+     * @param hash  the hash being computed
+     * @param scope the scope of the pass, {@link StateScope#SHARED} for the shared state hash or {@link StateScope#MACHINE} for the full one
      */
     @Override
-    public void contributeStateHash(@NotNull StateHash hash) {
+    public void contributeStateHash(@NotNull StateHash hash, @NotNull StateScope scope) {
         for (MovedRegion moved : this.regions) {
             hash.mix(moved.offsetX).mix(moved.offsetY);
         }
+    }
+
+    /**
+     * Tests whether this part can write its state concurrently with the other parts of its game that answer {@code true}
+     * ({@link org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotBuffer#capture}). Such a part's {@link #writeSnapshot} only reads, or changes
+     * only state that no other part's {@link #writeSnapshot}, {@link StateHashContributor#contributeStateHash} or getter reads, and writes the same
+     * values on any thread. It never runs while the game runs a tick or while the same part writes its state for another capture. A part made of
+     * other contributors answers for them too ({@link SnapshotContributor#isConcurrentCaptureReady}). A part that answers {@code false} is written
+     * alone, after every part before it and before every part after it, as a single writer writes it.
+     * <p>
+     * Writing reads only this part's own state.
+     *
+     * @return {@code true}
+     */
+    @Override
+    public boolean canCaptureConcurrently() {
+        return true;
     }
 
     /**
@@ -219,7 +236,7 @@ public final class StandardTriggerRegions implements TriggerRegions, StateHashCo
     }
 
     /**
-     * Reads this part of the simulation state back, replacing the current offsets, then tells the listeners of every region whose bounds
+     * Reads this part of the simulation state back, replacing the current values, then notifies the listeners of every region whose bounds
      * changed, in list order.
      *
      * @param reader the reader of the snapshot

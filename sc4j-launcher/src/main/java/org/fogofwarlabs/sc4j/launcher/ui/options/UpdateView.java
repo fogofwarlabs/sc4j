@@ -15,7 +15,6 @@ import org.jetbrains.annotations.Nullable;
  * result of the last check after it and Update when a newer version is available) and the update source field.
  */
 public final class UpdateView {
-
     /**
      * Receives the actions of the update part.
      */
@@ -120,9 +119,10 @@ public final class UpdateView {
         if (tone != Tone.NEUTRAL && tone != Tone.ACCENT) {
             this.status.getStyleClass().add(OptionsScreen.getToneStyle(tone));
         }
+
         this.status.setVisible(text != null);
         this.status.setManaged(text != null);
-        // Update keeps its room while hidden, so the field keeps its height.
+        // A hidden Update button keeps its room in the field.
         this.update.setVisible(updatable);
     }
 }

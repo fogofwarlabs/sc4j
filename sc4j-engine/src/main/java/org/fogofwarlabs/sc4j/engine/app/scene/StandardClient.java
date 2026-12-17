@@ -27,6 +27,7 @@ public final class StandardClient implements AutoCloseable {
     public static final int CHECKPOINT_INTERVAL = 100;
 
     private static final @NotNull Logger LOGGER = Logger.of(StandardClient.class);
+
     private static final @NotNull String REPLAY_PREFIX = "game-";
 
     private final @NotNull SceneClient client;
@@ -112,7 +113,7 @@ public final class StandardClient implements AutoCloseable {
     /**
      * Opens a popup over the current scene: pushes its layer on the client's layer stack and plays the open sound.
      *
-     * @param popup the popup's layer, modal and centred
+     * @param popup the popup's layer, modal and centered
      */
     public void openPopup(@NotNull UiLayer popup) {
         this.client.getLayers().push(popup);

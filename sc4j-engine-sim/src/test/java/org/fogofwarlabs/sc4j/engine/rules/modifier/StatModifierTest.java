@@ -44,7 +44,7 @@ final class StatModifierTest {
     }
 
     private static @NotNull GameSetup createSetup() {
-        return new GameSetup.Builder(new MapReference("empty", new byte[0]))
+        return new GameSetup.Builder(new MapReference("empty", 0L, new byte[0]))
                 .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
                 .addPlayer(new PlayerSlot(1, ControllerKind.HUMAN, 1, 1, null))
                 .build();

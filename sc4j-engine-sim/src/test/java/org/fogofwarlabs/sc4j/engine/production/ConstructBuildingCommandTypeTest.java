@@ -21,8 +21,8 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 
 /**
- * Tests the engine construction command: its payload reads back into an equal command, and it refuses another player's worker and a type
- * that is no building and orders the construction otherwise.
+ * Tests the engine construction command: its payload round trip and the construction order for the issuing player's worker and building types
+ * only.
  */
 final class ConstructBuildingCommandTypeTest {
     private static final int CONSTRUCT_ID = 2;
@@ -109,9 +109,10 @@ final class ConstructBuildingCommandTypeTest {
                                                                                                 .add(UnitProperties.TAGS, UnitTag.STRUCTURE)
                                                                                                 .build());
 
-        GameSetup setup = new GameSetup.Builder(new MapReference("empty", new byte[0])).addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
-                                                                                       .addPlayer(new PlayerSlot(1, ControllerKind.HUMAN, 1, 1, null))
-                                                                                       .build();
+        GameSetup setup = new GameSetup.Builder(new MapReference("empty", 0L, new byte[0]))
+                .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
+                .addPlayer(new PlayerSlot(1, ControllerKind.HUMAN, 1, 1, null))
+                .build();
 
         return Game.create(builder.build(), setup);
     }

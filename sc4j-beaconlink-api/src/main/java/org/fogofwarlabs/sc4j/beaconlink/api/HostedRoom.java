@@ -39,8 +39,8 @@ public interface HostedRoom extends PublishedRoom {
     void update(@NotNull RoomDescription description);
 
     /**
-     * Takes the channel of the next participant that joined the room: it passed the join check (the engine version, the session identity and
-     * the password are the room's) and its channel opened. Returns at once when none waits.
+     * Takes the channel of the next participant that joined the room: it passed the join check (its session identity and the password match
+     * the room's) and its channel opened. Returns at once when none waits.
      *
      * @return the channel, or {@code null} if no joined participant waits
      */

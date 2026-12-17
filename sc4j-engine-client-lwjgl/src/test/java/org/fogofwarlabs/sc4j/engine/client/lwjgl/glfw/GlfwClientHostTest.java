@@ -21,9 +21,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Tests the GLFW host on a hidden window: window creation, the frame loop with its frame results, pacing and the close request, the vertical
- * sync of a window whose context is not current, the window's input and cursor surface, the window services and a shared context on a loader
- * thread.
+ * Tests that the GLFW host runs the frame loop on a hidden window and serves its vertical sync, input, cursor, window services and shared
+ * contexts.
  */
 final class GlfwClientHostTest {
     private static final @NotNull String RENDER_SMOKE_PROPERTY = "sc4j.render.smoke";
@@ -47,6 +46,7 @@ final class GlfwClientHostTest {
     private static final class CountingApplication implements HostApplication {
         private final @NotNull GlfwHostWindow window;
         private final boolean closeAfterSecondFrame;
+        private final @NotNull HostProfile profile;
 
         private int begunFrames;
         private int frames;
@@ -54,6 +54,7 @@ final class GlfwClientHostTest {
         private CountingApplication(@NotNull GlfwHostWindow window, boolean closeAfterSecondFrame) {
             this.window                = window;
             this.closeAfterSecondFrame = closeAfterSecondFrame;
+            this.profile               = HostProfile.createDetached();
 
             this.begunFrames = 0;
             this.frames      = 0;
@@ -70,7 +71,7 @@ final class GlfwClientHostTest {
         /**
          * Runs one frame: input, simulation, drawing and presenting.
          *
-         * @return what the frame did
+         * @return the outcome of the frame
          */
         @Override
         public @NotNull FrameResult runFrame() {
@@ -91,13 +92,25 @@ final class GlfwClientHostTest {
         }
 
         /**
-         * Returns the frame rate limit of the frame just run. It is read after {@link #runFrame} returned a presented frame.
+         * Returns the frame rate limit of the frame just run; the host reads it after a presented frame.
          *
-         * @return the frames per second the host paces to
+         * @return the frames per second the host paces to, or {@code 0} to present without waiting
          */
         @Override
         public int getFrameRateLimit() {
             return FRAMES_PER_SECOND;
+        }
+
+        /**
+         * Returns the profile of the application's frames, in which the host measures each pass of its loop as a frame with the
+         * {@value ClientHost#EVENTS_SECTION} and {@value ClientHost#PACE_SECTION} sections ({@link ClientHost#run}). The host reads it once per
+         * run. An application that reads no profile holds a detached one ({@link HostProfile#createDetached()}).
+         *
+         * @return the detached profile of the test
+         */
+        @Override
+        public @NotNull HostProfile getProfile() {
+            return this.profile;
         }
     }
 

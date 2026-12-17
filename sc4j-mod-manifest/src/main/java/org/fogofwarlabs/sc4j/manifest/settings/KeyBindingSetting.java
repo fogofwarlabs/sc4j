@@ -13,11 +13,10 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Defines a {@code keyBindings} setting, declared in code: the keys bound to a game's actions ({@link KeyBindings}). The JSON value is an object
- * of the bound actions' names and the text forms of their key strokes ({@link KeyStroke#toString()}), for example
+ * Defines a {@code keyBindings} setting, declared in code: the keys bound to actions ({@link KeyBindings}). The JSON value is an object of the
+ * bound actions' names and the text forms of their key strokes ({@link KeyStroke#toString()}), such as
  * {@code {"scrollLeft": "LEFT", "save": "control+S", "attack": "'a'"}}. Every bound action must be one the setting declares. Unless the setting
- * shares strokes ({@link #isSharingStrokes}), no key stroke may be bound to two actions; a game whose actions belong to different contexts, for
- * example the command cards of different units, shares them, so one key is bound to an action of each context.
+ * shares strokes ({@link #isSharingStrokes}), no key stroke may be bound to two actions.
  */
 public final class KeyBindingSetting extends SettingDefinition<KeyBindings> {
     private final @NotNull List<@NotNull String> actions;

@@ -4,8 +4,8 @@ import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Draws a box as a filled rectangle with an optional outline inside it, the engine default look: the fill first, then the outline. A fully
- * transparent fill or outline, or an outline without thickness, is not drawn.
+ * Draws a box as a filled rectangle with an optional outline inside it. A fully transparent fill or outline, or an outline without
+ * thickness, is not drawn.
  */
 public final class ColorBoxStyle implements BoxStyle {
     /**
@@ -64,7 +64,7 @@ public final class ColorBoxStyle implements BoxStyle {
 
 
     /**
-     * Draws the box: the fill and the outline inside the rectangle.
+     * Draws the box: the fill, then the outline inside the rectangle.
      *
      * @param canvas the canvas, between its begin and end
      * @param x      the left coordinate

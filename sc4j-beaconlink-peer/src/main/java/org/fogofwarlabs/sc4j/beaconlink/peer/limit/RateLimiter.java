@@ -8,10 +8,10 @@ import java.util.Iterator;
 
 /**
  * Limits the message rate per key (a source address or a sender key) with token buckets: each key may send a burst of messages, then the
- * refill rate. The table of buckets is bounded: when it is full, only buckets that have refilled completely are removed (such a bucket is
- * equal to a new one, so removing it changes nothing for its key); if none has, a new key is refused until one has.
+ * refill rate. The table of buckets is bounded: when it is full, only buckets that have refilled completely are removed; if none has, a new
+ * key is refused until one has.
  * <p>
- * A token is counted as many units as its refill period has milliseconds, so a refill rate in tokens per period is a whole number of units per
+ * A token counts as many units as its refill period has milliseconds, so a refill rate in tokens per period is a whole number of units per
  * millisecond.
  *
  * @param <K> the key type, with value equality

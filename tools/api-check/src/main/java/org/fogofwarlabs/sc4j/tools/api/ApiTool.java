@@ -107,7 +107,7 @@ public final class ApiTool {
      * @param arguments the command and its options
      * @param output    the stream of the messages of a passed command
      * @param errors    the stream of the failure messages
-     * @return {@code 0} if the command passed, {@code 1} if a check failed, {@code 2} if the command line is invalid
+     * @return {@code 0} if the command passed, {@code 1} if the check or the tool failed, {@code 2} if the command line is invalid or the API file is not a listing
      */
     public static int run(@NotNull String @NotNull [] arguments, @NotNull PrintStream output, @NotNull PrintStream errors) {
         try {

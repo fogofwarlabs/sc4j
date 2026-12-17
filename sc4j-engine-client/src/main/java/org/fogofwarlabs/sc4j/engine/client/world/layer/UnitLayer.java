@@ -14,16 +14,14 @@ import org.jetbrains.annotations.NotNull;
 import java.util.List;
 
 /**
- * Draws the units the local player sees as the footprints of their bounds in the owner's team colour, outlined darker: the engine default unit
- * {@link WorldLayer} for mods without sprites (a mod with sprite sheets draws them through a {@link UnitSpriteLayer} instead). The footprint is the
- * screen outline of the bounds through the projection, a box from above and a diamond in the isometric projection. Units and dying units
- * ({@link GameView#getDyingUnits()}) draw in the depth order of the projection ({@link UnitDrawOrder}); units whose footprint lies outside the shown
- * area are skipped. An observer without local player sees every unit.
+ * Engine default unit {@link WorldLayer} without sprites: draws the units and dying units the local player sees as the projected footprints of
+ * their bounds in the owner's team colour, outlined darker, in depth order ({@link UnitDrawOrder}). Without a local player every unit is drawn.
  */
 public final class UnitLayer implements WorldLayer {
     private static final int FILL_ALPHA = 0xC0;
     private static final int OUTLINE_ALPHA = 0xFF;
     private static final int OUTLINE_SHADE_MASK = 0x7F7F7F;
+
     private static final float OUTLINE_THICKNESS = 1;
 
     private final @NotNull Canvas canvas;
@@ -70,7 +68,7 @@ public final class UnitLayer implements WorldLayer {
     }
 
     /**
-     * Draws the footprint of one unit in a team colour, unless it lies outside the shown area.
+     * Draws the footprint of one unit in a team colour unless it lies outside the shown area.
      *
      * @param viewport  the frame's viewport
      * @param unitView  the unit's view

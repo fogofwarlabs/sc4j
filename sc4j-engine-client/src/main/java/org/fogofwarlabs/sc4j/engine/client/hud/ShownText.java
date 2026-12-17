@@ -4,8 +4,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Keeps one formatted HUD text that a widget shows every frame, for example the armour of the selected unit: the text is formatted again only
- * when its values changed since the last frame, so a frame that shows the same values allocates nothing.
+ * Keeps one formatted HUD text a widget shows every frame and formats it again only when its values change.
  */
 final class ShownText {
     private final @NotNull HudTexts texts;

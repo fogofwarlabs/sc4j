@@ -11,7 +11,7 @@ import org.jetbrains.annotations.Nullable;
  * Shows an image in the thin thumbnail frame, or the frame with a question mark when there is no image.
  * <p>
  * The frame always has its given size, with or without an image: the image is scaled to fit inside the frame's border, keeping its aspect
- * ratio, and centred.
+ * ratio, and centered.
  */
 public final class Thumbnail extends StackPane {
     private static final @NotNull String THUMBNAIL_STYLE_CLASS = "thumbnail";

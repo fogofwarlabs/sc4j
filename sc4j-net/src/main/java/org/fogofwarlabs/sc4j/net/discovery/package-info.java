@@ -1,5 +1,5 @@
 /**
- * Defines the room directory of a network: a host publishes its game room ({@link org.fogofwarlabs.sc4j.net.discovery.RoomDescription},
+ * Defines the room directory of a network: a host publishes its room ({@link org.fogofwarlabs.sc4j.net.discovery.RoomDescription},
  * {@link org.fogofwarlabs.sc4j.net.discovery.PublishedRoom}), a client searches the rooms of its mod
  * ({@link org.fogofwarlabs.sc4j.net.discovery.RoomSearch}, {@link org.fogofwarlabs.sc4j.net.discovery.FoundRoom}) and joins one
  * ({@link org.fogofwarlabs.sc4j.net.discovery.RoomJoin}; a refusal is a {@link org.fogofwarlabs.sc4j.net.discovery.JoinRefusal}), the same

@@ -3,9 +3,9 @@ package org.fogofwarlabs.sc4j.engine.session;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Holds what a {@link NetworkSession} counted and measured up to one moment: its ticks, its current input delay and mode, its rollbacks and
- * held ticks, and the measured costs of its timeline in nanoseconds ({@link #UNKNOWN} when not measured, always for a session without
- * timeline). A turn-based session reports its turn latency as its delay, {@link InputMode#DELAY} and no rollback.
+ * Holds what a {@link NetworkSession} counted and measured up to one moment: ticks, input delay and mode, rollbacks, held ticks and the
+ * timeline costs in nanoseconds ({@link #UNKNOWN} when not measured). A turn-based session reports its turn latency as its delay,
+ * {@link InputMode#DELAY} and no rollback.
  * <p>
  * Statistics are immutable.
  */
@@ -34,13 +34,13 @@ public final class SessionStatistics {
      * Creates a {@link SessionStatistics} instance.
      *
      * @param tick               the tick the session runs next
-     * @param confirmedTick      the ticks whose inputs are final
-     * @param inputDelay         the current input delay of the local inputs in ticks
-     * @param inputMode          the current input mode of the local machine
-     * @param rollbackCount      the rollbacks so far
-     * @param resimulatedTicks   the ticks run again after rollbacks so far
-     * @param mispredictionCount the remote inputs so far that arrived different from their prediction
-     * @param heldTicks          the ticks held so far to let the other participants catch up
+     * @param confirmedTick      the number of ticks whose inputs are final
+     * @param inputDelay         the current input delay of this machine's inputs in ticks
+     * @param inputMode          the current input mode of this machine
+     * @param rollbackCount      the number of rollbacks so far
+     * @param resimulatedTicks   the number of ticks run again after rollbacks so far
+     * @param mispredictionCount the number of remote inputs so far that arrived different from their prediction
+     * @param heldTicks          the number of ticks held so far to let the other participants catch up
      * @param captureNanos       the average time of a snapshot capture, or {@link #UNKNOWN}
      * @param restoreNanos       the average time of a snapshot restore, or {@link #UNKNOWN}
      * @param simulationNanos    the average simulation time of one tick, or {@link #UNKNOWN}
@@ -72,49 +72,49 @@ public final class SessionStatistics {
     }
 
     /**
-     * @return the ticks whose inputs are final
+     * @return the number of ticks whose inputs are final
      */
     public int getConfirmedTick() {
         return this.confirmedTick;
     }
 
     /**
-     * @return the current input delay of the local inputs in ticks
+     * @return the current input delay of this machine's inputs in ticks
      */
     public int getInputDelay() {
         return this.inputDelay;
     }
 
     /**
-     * @return the current input mode of the local machine
+     * @return the current input mode of this machine
      */
     public @NotNull InputMode getInputMode() {
         return this.inputMode;
     }
 
     /**
-     * @return the rollbacks so far
+     * @return the number of rollbacks so far
      */
     public int getRollbackCount() {
         return this.rollbackCount;
     }
 
     /**
-     * @return the ticks run again after rollbacks so far
+     * @return the number of ticks run again after rollbacks so far
      */
     public int getResimulatedTicks() {
         return this.resimulatedTicks;
     }
 
     /**
-     * @return the remote inputs so far that arrived different from their prediction
+     * @return the number of remote inputs so far that arrived different from their prediction
      */
     public int getMispredictionCount() {
         return this.mispredictionCount;
     }
 
     /**
-     * @return the ticks held so far to let the other participants catch up
+     * @return the number of ticks held so far to let the other participants catch up
      */
     public int getHeldTicks() {
         return this.heldTicks;

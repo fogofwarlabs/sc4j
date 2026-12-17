@@ -4,8 +4,8 @@ import org.fogofwarlabs.sc4j.engine.content.type.ResourceKind;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Reads the resources of one unit for the client ({@link UnitFacets#RESOURCES}): what a resource container holds and what a worker carries. The
- * facet is present while the unit holds or carries resources.
+ * Reads the resources of one unit ({@link UnitFacets#RESOURCES}): what a resource container holds and what a worker carries. The facet is present
+ * while the unit holds or carries resources.
  */
 public interface ResourceView extends UnitFacet {
     /**

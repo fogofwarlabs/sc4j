@@ -4,13 +4,10 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Holds how a {@link Font} lays out and places a line: the colour codes of the text, whether the font's kerning applies, the
- * canvas units per font unit and whether glyphs are placed on whole canvas pixels.
+ * Holds how a {@link Font} lays out and places a line: the colour codes, the kerning switch, the canvas units per font unit and the
+ * snapping of glyphs to whole canvas pixels.
  * <p>
- * The pen of a styled line is in canvas units: it starts at the given position and moves by each advance times the scale, so a
- * caller that knows the canvas pixels of its own coordinates (an interface drawn scaled into a window) positions the line in
- * those pixels and draws the font at the scale, with the same arithmetic for every glyph. A style is immutable and can be shared
- * by any number of lines and fonts.
+ * The pen of a styled line is in canvas units and moves by each advance times the scale. A style is immutable.
  */
 public final class TextStyle {
     /**
@@ -52,10 +49,9 @@ public final class TextStyle {
         }
 
         /**
-         * Sets whether the font adds its kerning between glyphs. What the kerning is belongs to the font; a font without
-         * kerning draws the same either way.
+         * Sets whether the font adds its kerning between glyphs.
          *
-         * @param kerning whether the kerning applies
+         * @param kerning {@code true} to add the font's kerning, {@code false} otherwise
          * @return this instance for chaining
          */
         public @NotNull Builder setKerning(boolean kerning) {
@@ -65,7 +61,7 @@ public final class TextStyle {
         }
 
         /**
-         * Sets the canvas units per font unit: glyph offsets, sizes and advances are multiplied by it.
+         * Sets the canvas units per font unit, which multiply glyph offsets, sizes and advances.
          *
          * @param scale the scale, greater than {@code 0}
          * @return this instance for chaining
@@ -77,10 +73,11 @@ public final class TextStyle {
         }
 
         /**
-         * Sets whether each glyph is placed on whole canvas pixels: its left and top edges are rounded to the nearest whole
-         * canvas unit. The pen keeps its exact position, so the rounding does not add up along a line.
+         * Sets whether the left and top edges of each glyph are rounded to the nearest whole canvas unit.
+         * <p>
+         * The pen keeps its exact position.
          *
-         * @param pixelSnapped whether glyphs are placed on whole canvas pixels
+         * @param pixelSnapped {@code true} to place glyphs on whole canvas pixels, {@code false} otherwise
          * @return this instance for chaining
          */
         public @NotNull Builder setPixelSnapped(boolean pixelSnapped) {
@@ -114,7 +111,7 @@ public final class TextStyle {
     }
 
     /**
-     * Creates a {@link Builder} instance with the values of a style, to derive a style that differs in some of them.
+     * Creates a {@link Builder} instance with the values of a style.
      *
      * @param style the style whose values the builder starts with
      * @return the created {@link Builder} instance

@@ -10,10 +10,9 @@ import org.jetbrains.annotations.Nullable;
 import java.util.List;
 
 /**
- * Decides when the chat notification sound plays: when a line another player says in a channel, or a whisper the account receives, arrives in
- * a conversation the user is not looking at. The user looks at a conversation while the Chat screen shows it in the focused launcher window.
- * The account's own lines and whispers never play the sound, a muted sound never plays, and a burst plays it once: the sound plays at most
- * once every {@value #SOUND_INTERVAL_MILLIS} ms.
+ * Decides when the chat notification sound plays: when a line of another player in a channel, or a received whisper, arrives in a
+ * conversation the user is not looking at. The user looks at a conversation while the Chat screen shows it in the focused launcher window.
+ * The account's own lines and whispers and a muted sound never play it, and it plays at most once every {@value #SOUND_INTERVAL_MILLIS} ms.
  */
 public final class ChatAlerts {
     /**
@@ -58,8 +57,8 @@ public final class ChatAlerts {
     }
 
     /**
-     * Takes the lines and whispers that arrived since the last call, or since the creation, and tells whether the notification sound plays
-     * for them.
+     * Takes the lines and whispers that arrived since the last call or the creation, and decides whether the notification sound plays for
+     * them.
      *
      * @param shownChannel the channel the user looks at, or {@code null} for none
      * @param shownPlayer  the player whose whisper conversation the user looks at, or {@code null} for none
@@ -75,7 +74,7 @@ public final class ChatAlerts {
         WhisperView readWhisper = this.lastWhisper;
         boolean arrived = false;
 
-        // A last entry or whisper the session no longer keeps is older than every one it keeps.
+        // If the session dropped the read entry or whisper, every kept one counts as arrived.
         for (int index = readEntry == null ? 0 : entries.lastIndexOf(readEntry) + 1; index < entries.size(); index++) {
             ChatEntryView entry = entries.get(index);
 

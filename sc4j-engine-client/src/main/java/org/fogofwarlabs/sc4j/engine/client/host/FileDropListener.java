@@ -6,8 +6,7 @@ import java.nio.file.Path;
 import java.util.List;
 
 /**
- * Receives the files dropped onto a {@link HostWindow} ({@link HostWindow#setFileDropListener}); it is called on the thread that polls the
- * window's events.
+ * Receives the files dropped onto a {@link HostWindow}, on the thread that polls the window's events.
  */
 public interface FileDropListener {
     /**

@@ -9,8 +9,7 @@ import java.util.Arrays;
 
 /**
  * Holds one decoded Beacon.Link datagram: the signed envelope around a {@link Message} body. {@link #decode} checks the structure and every
- * field without throwing; the signature ({@link #isSignatureValid()}) and the replay window ({@link ReplayGuard}) are checked separately so
- * that a receiver can drop cheap failures before the signature work.
+ * field without throwing; the signature ({@link #isSignatureValid()}) and the replay window ({@link ReplayGuard}) are checked separately.
  * <p>
  * Layout (big-endian): the magic {@code BLNK}, the protocol version {@value #PROTOCOL_VERSION} (one byte), the kind code (one byte), the
  * flags (one byte, bit 0 reply), the request number (unsigned 32-bit; a reply repeats it), the timestamp (sender wall clock, epoch
@@ -237,7 +236,7 @@ public final class Envelope {
     }
 
     /**
-     * @return a copy of the whole datagram, as received (a peer relays a signal unchanged)
+     * @return a copy of the whole datagram, as received (a node relays a signal or a whisper unchanged)
      */
     public byte @NotNull [] getDatagram() {
         return this.datagram.clone();

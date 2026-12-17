@@ -5,17 +5,14 @@ import org.fogofwarlabs.sc4j.base.version.SemanticVersion;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameSetupCodec;
-import org.fogofwarlabs.sc4j.engine.lockstep.LockstepGameScenario;
-import org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer;
-import org.fogofwarlabs.sc4j.engine.lockstep.PeerDeparture;
+import org.fogofwarlabs.sc4j.engine.lockstep.*;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.replay.EngineReplayFormat;
 import org.fogofwarlabs.sc4j.engine.replay.ReplayRecorder;
-import org.fogofwarlabs.sc4j.engine.session.InputMode;
-import org.fogofwarlabs.sc4j.engine.session.SessionRoster;
-import org.fogofwarlabs.sc4j.engine.session.SessionRules;
-import org.fogofwarlabs.sc4j.engine.session.TickInputTransport;
+import org.fogofwarlabs.sc4j.engine.session.*;
+import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.engine.simulation.TickRecorder;
+import org.fogofwarlabs.sc4j.engine.timeline.Timeline;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
@@ -25,13 +22,13 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.function.BiFunction;
 import java.util.function.LongSupplier;
 
 /**
- * Runs machines of a tick-stamped engine network game on the skirmish map of {@link LockstepGameScenario}: every machine has its own game and
- * {@link RollbackSession} over a {@link TickInputTransport}, every participant plays the scout's player, and the person at each machine orders
- * the scout at the machine's order ticks. A machine may leave at a tick, change its scout outside the commands at a tick, and record its replay; it
- * keeps the confirmed state hash after every tick (the rules' hash interval is {@code 1}) and the departures its session reported.
+ * Runs machines of a tick-stamped engine network game on the skirmish map of {@link LockstepGameScenario}. Every machine has its own game and
+ * {@link RollbackSession} over a {@link TickInputTransport}, every participant plays the scout's player, and each machine orders the scout at
+ * its order ticks and keeps the confirmed state hash after every tick and the reported departures.
  */
 public final class RollbackGameScenario {
     /**
@@ -112,10 +109,16 @@ public final class RollbackGameScenario {
                 this.recorder.submit(player, type, command);
             }
         }
+
+        @Override
+        public boolean isHashTick(int tick) {
+            return this.recorder.isHashTick(tick);
+        }
     }
 
     /**
-     * One machine: its game, its session and the person's scout orders it submits.
+     * One machine: its game, its session and the human player's scout orders it submits. The session keeps a snapshot before every tick
+     * ({@link Timeline#DEFAULT_SNAPSHOT_INTERVAL}) unless the test sets another interval, so that its run does not depend on measured times.
      */
     public final class Machine {
         private final @NotNull Game game;
@@ -128,13 +131,13 @@ public final class RollbackGameScenario {
         private final @NotNull List<@NotNull String> departures;
 
         private int leaveTick;
-        private int leaveReason;
+        private @NotNull DepartureReason leaveReason;
         private int alterTick;
         private int silentTick;
         private boolean left;
 
         private Machine(@NotNull Game game, @NotNull TickInputTransport transport, @NotNull LockstepPeer peer,
-                        @NotNull SessionRules rules, @NotNull DelayPolicy policy,
+                        @NotNull BiFunction<@NotNull SessionRoster, @NotNull PeerDepartureListener, @NotNull RollbackSession> sessionFactory,
                         int @NotNull [] orderTicks) {
             List<LockstepPeer> peers = transport.getPeers();
             SessionRoster roster = SessionRoster.of(peers, Collections.nCopies(peers.size(), RollbackGameScenario.this.lockstep.getScoutPlayer(game)),
@@ -142,10 +145,7 @@ public final class RollbackGameScenario {
             List<String> reported = new ArrayList<>();
 
             this.game    = game;
-            this.session = new RollbackSession(game, transport, RollbackGameScenario.this.lockstep.getCommands(),
-                                               roster, rules, game.getDefinition().getTickRate(),
-                                               policy, InputPrediction.NO_COMMANDS,
-                                               null, (departure, tick) -> reported.add(tick + " " + departure));
+            this.session = sessionFactory.apply(roster, (departure, tick) -> reported.add(tick + " " + departure));
 
             this.orderTicks = orderTicks.clone();
             this.ordered    = new boolean[orderTicks.length];
@@ -154,12 +154,13 @@ public final class RollbackGameScenario {
             this.departures      = reported;
 
             this.leaveTick   = NO_TICK;
-            this.leaveReason = PeerDeparture.NO_REASON;
+            this.leaveReason = DepartureReason.NONE;
             this.alterTick   = NO_TICK;
             this.silentTick  = NO_TICK;
             this.left        = false;
 
             this.session.getHashExchange().setHashListener((tick, hash) -> this.confirmedHashes.add(hash));
+            this.session.setSnapshotIntervalSetting(SnapshotIntervalSetting.fixed(Timeline.DEFAULT_SNAPSHOT_INTERVAL));
         }
 
         /**
@@ -218,7 +219,7 @@ public final class RollbackGameScenario {
          * @param tick   the tick it does not stamp any more
          * @param reason the departure reason
          */
-        public void setLeave(int tick, int reason) {
+        public void setLeave(int tick, @NotNull DepartureReason reason) {
             this.leaveTick   = tick;
             this.leaveReason = reason;
         }
@@ -231,7 +232,7 @@ public final class RollbackGameScenario {
         }
 
         /**
-         * Sets the tick before whose stamp the machine falls silent: it neither runs nor answers any more, as if its connection broke.
+         * Sets the tick before whose stamp the machine falls silent: it neither runs nor answers any more.
          *
          * @param tick the tick it does not stamp any more
          */
@@ -250,8 +251,7 @@ public final class RollbackGameScenario {
 
 
         /**
-         * Runs the session once: the person orders the scout first when the session stamps one of the machine's order ticks next, so that the
-         * order runs at that tick plus the machine's delay.
+         * Runs the session once, ordering the scout first when the session stamps one of the machine's order ticks next.
          *
          * @return {@code true} if a new tick ran, {@code false} otherwise
          */
@@ -362,8 +362,8 @@ public final class RollbackGameScenario {
 
 
     /**
-     * Creates a {@link ReplayRecorder} instance of a machine's game, which records the first ticks with a state hash checkpoint every
-     * {@value #CHECKPOINT_INTERVAL} ticks, so that the replays of machines that ran different numbers of ticks compare.
+     * Creates a {@link ReplayRecorder} instance of a machine's game that records the first ticks with a state hash checkpoint every
+     * {@value #CHECKPOINT_INTERVAL} ticks.
      *
      * @param machine   the machine
      * @param tickLimit the ticks recorded
@@ -394,7 +394,7 @@ public final class RollbackGameScenario {
      * @param transport  the machine's transport, whose participants all play the scout's player
      * @param rules      the session's rules
      * @param policy     the machine's delay policy
-     * @param orderTicks the ticks at which the person orders the scout
+     * @param orderTicks the ticks at which the human player orders the scout
      * @return the created {@link Machine} instance
      * @throws IOException if the map cannot be read
      */
@@ -403,6 +403,31 @@ public final class RollbackGameScenario {
                                           int @NotNull ... orderTicks) throws IOException {
         Game game = this.lockstep.createGame(this.lockstep.createSetup(LockstepGameScenario.SEED));
 
-        return new Machine(game, transport, peer, rules, policy, orderTicks);
+        return new Machine(game, transport, peer,
+                           (roster, departures) -> new RollbackSession(game, transport, this.lockstep.getCommands(), roster, rules,
+                                                                       policy, InputPrediction.NO_COMMANDS, null, departures),
+                           orderTicks);
+    }
+
+    /**
+     * Creates a {@link Machine} instance whose session runs on a simulation the test created, with a wrapper around the session's inputs.
+     *
+     * @param peer       the machine's participant
+     * @param transport  the machine's transport, whose participants all play the scout's player
+     * @param simulation the simulation of a skirmish game of the scenario's map, created without inputs
+     * @param wrapper    the wrapper around the session's inputs
+     * @param rules      the session's rules
+     * @param policy     the machine's delay policy
+     * @param orderTicks the ticks at which the human player orders the scout
+     * @return the created {@link Machine} instance
+     */
+    public @NotNull Machine createMachine(@NotNull LockstepPeer peer, @NotNull TickInputTransport transport,
+                                          @NotNull Simulation simulation, @NotNull SessionInputsWrapper wrapper,
+                                          @NotNull SessionRules rules, @NotNull DelayPolicy policy,
+                                          int @NotNull ... orderTicks) {
+        return new Machine(simulation.getGame(), transport, peer,
+                           (roster, departures) -> new RollbackSession(simulation, wrapper, transport, this.lockstep.getCommands(), roster, rules,
+                                                                       policy, InputPrediction.NO_COMMANDS, null, departures),
+                           orderTicks);
     }
 }

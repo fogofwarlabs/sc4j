@@ -13,7 +13,7 @@ import org.jetbrains.annotations.NotNull;
 import java.io.IOException;
 
 /**
- * Shows the loading picture of the person's faction while a local game starts: the picture over the whole screen, the faction's emblem and the
+ * Shows the loading picture of the local player's faction while a local game starts: the picture over the whole screen, the faction's emblem and the
  * game's description on a dark band near the bottom. Once it has been drawn, it hands over to the game scene, which creates the game when it
  * opens; the loading picture stays on the screen until the game's first frame.
  */
@@ -39,7 +39,7 @@ public final class LoadingScene implements ClientScene {
      * Creates a {@link LoadingScene} instance.
      *
      * @param demo        the demo's shared services
-     * @param faction     the person's faction, whose loading picture and emblem show
+     * @param faction     the local player's faction, whose loading picture and emblem show
      * @param description the game's description
      * @param game        the scene of the game, shown next
      */
@@ -63,8 +63,8 @@ public final class LoadingScene implements ClientScene {
     }
 
     /**
-     * Opens the scene: loads what it shows. Called each time a switcher switches to the scene or covers a scene with it, before its next
-     * {@link #update}, also while the scene is open: the retained scene that comes back or the current scene switched to again.
+     * Opens the scene and loads what it shows. A switcher calls it before the next {@link #update} each time it switches to the scene or covers a
+     * scene with it, also when the scene is already open.
      * <p>
      * Shows the arrow cursor; the pictures are read when they are drawn.
      *
@@ -86,6 +86,7 @@ public final class LoadingScene implements ClientScene {
     public void update(long time) {
         if (this.drawn && !this.handedOver) {
             this.handedOver = true;
+
             this.demo.getClient().getScenes().replace(this.game);
         }
     }
@@ -124,10 +125,8 @@ public final class LoadingScene implements ClientScene {
     }
 
     /**
-     * Closes the scene: releases what it holds. A switcher closes a scene it opened when the scene is left or the switcher closes, and the
-     * retained scene ({@link org.fogofwarlabs.sc4j.engine.client.scene.SceneSwitcher#setRetainedScene}) only when the switcher closes,
-     * also if it never opened it. It closes no other scene it never opened, such as a requested scene it never switched to or a scene that
-     * failed to open.
+     * Closes the scene and releases what it holds. A switcher closes a scene it opened when the scene is left or the switcher closes, and the
+     * retained scene only when the switcher closes, also if it never opened it. It closes no other scene it never opened.
      * <p>
      * The pictures belong to the demo's skin.
      */

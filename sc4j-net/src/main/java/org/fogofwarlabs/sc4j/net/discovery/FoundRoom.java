@@ -7,10 +7,10 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Holds a room a search found ({@link RoomSearch}): its host's address on the network, the room number the host chose (a host may hold
- * several rooms), its description, the session identity it runs when the network names it, for a private room the key a joiner proves the
- * password with when the network checks the password itself, for a room of another version or content of the mod the refusal its host gives
- * this machine, and the estimated round trip time to the host. A room can be joined while it runs this machine's session identity, has a free
- * place and its game has not started ({@link #isJoinable()}).
+ * several rooms), its description and the estimated round trip time to the host. It also holds the session identity the room runs when the
+ * network names it, and for a private room the key a guest proves the password with when the network checks the password itself. A room of
+ * another version or content of the mod holds the refusal its host gives this machine. A room can be joined while it runs this machine's
+ * session identity, has a free place and its game has not started ({@link #isJoinable()}).
  *
  * @param <A> the type of the network's addresses
  */
@@ -57,7 +57,7 @@ public final class FoundRoom<A> {
      * @param number      the room number the host chose
      * @param description the room's description
      * @param identity    the session identity the room runs, or {@code null} if the network does not name it
-     * @param joinKey     the key a joiner proves the private room's password with, copied, or {@code null}
+     * @param joinKey     the key a guest proves the private room's password with, copied, or {@code null}
      * @param joinRefusal the refusal the host gives this machine (its session identity differs from the room's), or {@code null} if this machine can join
      * @param latency     the estimated round trip time to the host
      */
@@ -111,7 +111,7 @@ public final class FoundRoom<A> {
     }
 
     /**
-     * @return a copy of the key a joiner proves the private room's password with, or {@code null} if the network checks no proof of it
+     * @return a copy of the key a guest proves the private room's password with, or {@code null} if the network checks no proof of it
      */
     public byte @Nullable [] getJoinKey() {
         return this.joinKey == null ? null : this.joinKey.clone();

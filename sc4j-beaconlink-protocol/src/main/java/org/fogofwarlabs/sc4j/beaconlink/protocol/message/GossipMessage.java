@@ -11,7 +11,7 @@ import java.util.List;
 
 /**
  * Carries records of a topic: pushed by a member to its mesh neighbours when they are new, sent to answer an {@link IWantMessage}, or pushed
- * by a home peer to its registered clients that subscribed to the topic ({@link RecentMessage}). The records are room advertisements,
+ * by a home node to its registered clients that subscribed to the topic ({@link RecentMessage}). The records are room advertisements,
  * presences, chat lines and sign-outs of the topic, each signed by its author; the receiver checks every one before it keeps or forwards it.
  * Never answered.
  * <p>

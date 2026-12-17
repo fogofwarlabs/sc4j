@@ -4,7 +4,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
- * Tests the estimated round trip time: its class, the filter limit and the list order.
+ * Tests the estimated round trip time: its latency class, the class limit it passes and its sort order.
  */
 final class LatencyEstimateTest {
     @Test

@@ -10,7 +10,7 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * Tests the locale options of a choice setting: the option of a locale and the default from the player's locale the setting is resolved for.
+ * Tests the locale options of a choice setting: the option of a locale, and the default from the locale the setting is resolved for.
  */
 final class ChoiceSettingTest {
     private static final @NotNull List<@NotNull String> LOCALES = List.of("en-US", "de_DE", "es-ES", "esMX", "ko-KR", "zh-TW");

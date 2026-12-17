@@ -17,8 +17,7 @@ import java.util.HexFormat;
 import java.util.List;
 
 /**
- * Tests a player list several processes share: a removal is kept while another process adds a player, the users follow each other's changes,
- * the oldest additions give way beyond the most players, and a removal leaves the file after its time.
+ * Tests that a {@link PlayerListStore} shared by several processes merges their changes, bounds its players and expires removals.
  */
 final class PlayerListStoreTest {
     private static final long NOW_MILLIS = 1_800_000_000_000L;
@@ -35,6 +34,7 @@ final class PlayerListStoreTest {
     private @NotNull IdentityKey createKey() {
         return IdentityKeyPair.generate(this.random).getPublicKey();
     }
+
 
     @Test
     void a_removal_stays_while_another_user_adds_a_player(@TempDir @NotNull Path directory) {

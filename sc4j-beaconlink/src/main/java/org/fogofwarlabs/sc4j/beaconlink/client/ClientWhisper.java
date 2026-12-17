@@ -11,19 +11,18 @@ import java.util.*;
 
 /**
  * Holds one whisper a client sends: one sealed copy for each live connection of the target (each sealed for that connection's whisper key and
- * sent to that connection's home peers, from its presence) and the state of the requests to them. Every home peer of a copy gets the copy
- * until one answers that it delivered it, every one answered that it holds no registration of the connection, or the attempts are used up.
- * The whisper is delivered as soon as one copy is; the other copies are still sent until each has its outcome, so that every connection of
- * the target gets the whisper.
+ * sent to that connection's home nodes, from its presence) and the state of the requests to them. Every home node of a copy gets the copy
+ * until one answers that it delivered it, every one refused it, or the attempts are used up.
+ * The whisper is delivered as soon as one copy is; the other copies are still sent until each has its outcome.
  */
 final class ClientWhisper {
     /**
-     * Holds one sealed copy of the whisper for one connection of the target: the message, the connection's home peers, the ones that
+     * Holds one sealed copy of the whisper for one connection of the target: the message, the connection's home nodes, the ones that
      * refused it, and whether it was delivered.
      */
     static final class Copy {
         private final @NotNull SealedMessage message;
-        private final @NotNull List<@NotNull NodeEndpoint> homePeers;
+        private final @NotNull List<@NotNull NodeEndpoint> homeNodes;
 
         private final @NotNull Set<@NotNull NodeEndpoint> refusals;
         private boolean delivered;
@@ -32,31 +31,31 @@ final class ClientWhisper {
          * Creates a {@link Copy} instance.
          *
          * @param message   the copy sealed for the connection
-         * @param homePeers the connection's home peers
+         * @param homeNodes the connection's home nodes
          */
-        Copy(@NotNull SealedMessage message, @NotNull List<@NotNull NodeEndpoint> homePeers) {
+        Copy(@NotNull SealedMessage message, @NotNull List<@NotNull NodeEndpoint> homeNodes) {
             this.message   = message;
-            this.homePeers = List.copyOf(homePeers);
+            this.homeNodes = List.copyOf(homeNodes);
 
             this.refusals  = new LinkedHashSet<>();
             this.delivered = false;
         }
 
         private boolean isRefused() {
-            return this.refusals.size() >= this.homePeers.size();
+            return this.refusals.size() >= this.homeNodes.size();
         }
     }
 
     /**
-     * Holds a request of the whisper: the copy it carried and the home peer it went to.
+     * Holds a request of the whisper: the copy it carried and the home node it went to.
      */
     private static final class Request {
         private final @NotNull Copy copy;
-        private final @NotNull NodeEndpoint homePeer;
+        private final @NotNull NodeEndpoint homeNode;
 
-        private Request(@NotNull Copy copy, @NotNull NodeEndpoint homePeer) {
+        private Request(@NotNull Copy copy, @NotNull NodeEndpoint homeNode) {
             this.copy     = copy;
-            this.homePeer = homePeer;
+            this.homeNode = homeNode;
         }
     }
 
@@ -78,7 +77,7 @@ final class ClientWhisper {
      *
      * @param whisper   the whisper as the session hands it out
      * @param copies    a copy for every live connection of the target; none if the target is not online
-     * @param attempts  how often each copy is sent to each of its home peers
+     * @param attempts  how often each copy is sent to each of its home nodes
      * @param nowMillis the protocol clock time
      */
     ClientWhisper(@NotNull Whisper whisper, @NotNull List<@NotNull Copy> copies, int attempts, long nowMillis) {
@@ -86,7 +85,7 @@ final class ClientWhisper {
         this.copies  = new ArrayList<>();
 
         for (Copy copy : copies) {
-            if (!copy.homePeers.isEmpty()) {
+            if (!copy.homeNodes.isEmpty()) {
                 this.copies.add(copy);
             }
         }
@@ -124,7 +123,7 @@ final class ClientWhisper {
     }
 
     /**
-     * Checks whether the whisper is finished. A copy has its outcome once it is delivered, refused by every home peer of its connection or out
+     * Checks whether the whisper is finished. A copy has its outcome once it is delivered, refused by every home node of its connection or out
      * of attempts.
      *
      * @return {@code true} if every copy has its outcome and the outcome was taken, {@code false} otherwise
@@ -134,20 +133,20 @@ final class ClientWhisper {
     }
 
     /**
-     * Finds the home peer a request went to.
+     * Finds the home node a request went to.
      *
      * @param requestNumber the request number of a reply
-     * @return the home peer, or {@code null} if no request of this whisper has the number
+     * @return the home node, or {@code null} if no request of this whisper has the number
      */
     @Nullable NodeEndpoint findRequest(long requestNumber) {
         Request request = this.requests.get(requestNumber);
 
-        return request == null ? null : request.homePeer;
+        return request == null ? null : request.homeNode;
     }
 
 
     /**
-     * Sends every copy without an outcome to each of its home peers that did not refuse it, when a send is due. When the attempts are used up,
+     * Sends every copy without an outcome to each of its home nodes that did not refuse it, when a send is due. When the attempts are used up,
      * the copies without an outcome have none: the whisper is not online unless a copy was delivered.
      *
      * @param client    the client that sends
@@ -176,11 +175,11 @@ final class ClientWhisper {
                 continue;
             }
 
-            for (NodeEndpoint homePeer : copy.homePeers) {
-                if (!copy.refusals.contains(homePeer)) {
-                    long number = client.getRequests().sendDirect(copy.message, homePeer.getAddress());
+            for (NodeEndpoint homeNode : copy.homeNodes) {
+                if (!copy.refusals.contains(homeNode)) {
+                    long number = client.getRequests().sendDirect(copy.message, homeNode.getAddress());
 
-                    this.requests.put(number, new Request(copy, homePeer));
+                    this.requests.put(number, new Request(copy, homeNode));
                 }
             }
         }
@@ -197,10 +196,10 @@ final class ClientWhisper {
     }
 
     /**
-     * Takes the answer of a home peer to a request of the whisper.
+     * Takes the answer of a home node to a request of the whisper.
      *
      * @param requestNumber the request number of the answer
-     * @param delivered     whether the home peer delivered the copy
+     * @param delivered     whether the home node delivered the copy
      */
     void handleAnswer(long requestNumber, boolean delivered) {
         Request request = this.requests.get(requestNumber);
@@ -219,7 +218,7 @@ final class ClientWhisper {
             return;
         }
 
-        request.copy.refusals.add(request.homePeer);
+        request.copy.refusals.add(request.homeNode);
 
         boolean refused = true;
 

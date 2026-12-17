@@ -12,22 +12,20 @@ import org.fogofwarlabs.sc4j.engine.path.PathfindingSystem;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Walks a worker to a building site and places the building there with a construction system that carries out the build-order steps
- * ({@link ConstructionSystem#requireSteps()}): the engine default behavior of a worker's build order. A mod registers it for each build order type
- * of its construction settings ({@link StandardConstructionSystem.Builder#setBuildOrder}, {@link StandardConstructionSystem.Builder#addBuildOrder})
- * with the reach of its workers and whether a worker stays at the building until it is complete; the construction system issues the order
- * ({@link ConstructionSystem#orderConstruction}).
+ * Walks a worker to a building site and places the building there: the engine behavior of a worker's build order. It needs a construction
+ * system with build-order steps ({@link ConstructionSystem#requireSteps()}). A mod registers it for each build order type of its construction
+ * settings ({@link StandardConstructionSystem.Builder#setBuildOrder}, {@link StandardConstructionSystem.Builder#addBuildOrder}); the
+ * construction system issues the order ({@link ConstructionSystem#orderConstruction}).
  * {@snippet :
  * behaviors.register(build, new BuildBehavior(game.getSystem(ConstructionSystem.KEY), 8, true));
  *}
  * <p>
- * The building type is the worker's construction type ({@link ConstructionSystem#getConstructionType}) and the site the order's target
- * point, the center of the building. Each update: a worker that constructs a building stays by it while it is under construction, when the
- * behavior keeps workers there, and ends the order otherwise or once the building is complete or gone; a worker without construction type ends
- * the order; a worker out of reach of the site ({@link ConstructionSystem#isNearSite}) walks to it and ends the order when the site cannot
- * be reached ({@link PathfindingSystem#isReachable}) or it stands still out of reach; a worker in reach stops and
- * places the building ({@link ConstructionSteps#placeBuilding}), and ends the order when the placement fails (the site is blocked or the
- * owner cannot pay) or when it does not stay. An ended order clears the worker's construction.
+ * The building type is the worker's construction type ({@link ConstructionSystem#getConstructionType}) and the site is the order's target
+ * point, the center of the building. A worker out of reach of the site ({@link ConstructionSystem#isNearSite}) walks to it; a worker in reach
+ * stops and places the building ({@link ConstructionSteps#placeBuilding}). The order ends when the worker has no construction type, the site is
+ * unreachable ({@link PathfindingSystem#isReachable}), the worker stands still out of reach or the placement fails. A worker that stays ends
+ * the order once its building is no longer under construction; one that does not stay ends it after the placement. An ended order clears the
+ * worker's construction.
  * <p>
  * Determinism contract: the behavior draws no random value and allocates nothing.
  */
@@ -41,9 +39,9 @@ public final class BuildBehavior implements OrderBehavior<OrderContext> {
     /**
      * Creates a {@link BuildBehavior} instance.
      *
-     * @param construction the construction system of the game, which carries out the build-order steps
+     * @param construction the construction system of the game
      * @param reach        the largest distance in world units between a worker and the building's footprint at which it places the building
-     * @param builderStays whether a worker stays by its building until it is complete, instead of leaving once it is placed
+     * @param builderStays whether a worker stays by its building until it is complete
      * @throws IllegalStateException if the construction system carries out no build-order steps
      */
     public BuildBehavior(@NotNull ConstructionSystem construction, int reach, boolean builderStays) {

@@ -21,8 +21,7 @@ import java.util.Map;
  * the lock only keeps the account from being deleted meanwhile ({@link AccountStore#delete}), which needs the exclusive lock. The operating
  * system releases the lock of a process that ends, so a crashed game never leaves its account in use.
  * <p>
- * A JVM refuses two overlapping locks of one file, so one JVM holds one shared lock per account and counts its users; the last user to close
- * releases it.
+ * One JVM holds one shared lock per account and counts its users; the last user to close releases it.
  */
 public final class AccountLock implements Closeable {
     private static final long WHOLE_FILE = Long.MAX_VALUE;

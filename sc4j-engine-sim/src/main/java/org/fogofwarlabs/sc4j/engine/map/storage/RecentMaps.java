@@ -13,9 +13,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Holds the maps a client hosted last, newest first, for the map choice of a create game screen. A map is named by the mod's own text, one line
- * each, for example its file path or its name. The list is kept in a text file of the client's own folder, written whole on every change; an
- * unreadable file starts an empty list and a failed write keeps the change for the run.
+ * Holds the maps a client hosted last, newest first, each as one line of the mod's own text, such as a file path. The list is kept in a text
+ * file, written whole on every change; an unreadable file gives an empty list and a failed write is logged.
  */
 public final class RecentMaps {
     /**
@@ -73,7 +72,7 @@ public final class RecentMaps {
 
 
     /**
-     * Puts a hosted map first, drops the oldest beyond {@value #MAXIMUM_COUNT} and writes the file.
+     * Puts a hosted map first, removes its earlier entry, drops the oldest beyond {@value #MAXIMUM_COUNT} and writes the file.
      *
      * @param map the hosted map, one line of text
      * @throws IllegalArgumentException if the map's text is empty or spans lines

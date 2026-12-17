@@ -28,12 +28,12 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * Shows the Mods screen: the mod list on the left and the selected mod's details on the right. The settings form of each mod is created once from its
- * saved values and kept while the screen lives, so edits survive switching between mods. Every change of a form, invalid values and a reset to the
- * defaults included, is saved at once to the mod's settings value file and the shared settings value file
- * ({@link ModCatalog#createSettingValueStore}); a failed save is logged and the form keeps the values. The field of a shared setting is created once
- * per shared name and used by the forms of every mod that declares it. The details show the newer release of a mod when the launcher has found one
- * ({@link #setUpdates}).
+ * Shows the Mods screen: the mod list on the left and the selected mod's details on the right. The settings form of each mod is created
+ * once from its saved values and kept while the screen lives, across switches between mods. Every change of a form, invalid values and a
+ * reset to the defaults included, is saved at once to the mod's settings value file and the shared settings value file
+ * ({@link ModCatalog#createSettingValueStore}); a failed save is logged and the form keeps the values. The field of a shared setting is
+ * created once per shared name and used by the forms of every mod that declares it. The details show the newer release of a mod when the
+ * launcher has found one ({@link #setUpdates}).
  */
 public final class ModsScreen {
     private static final @NotNull Logger LOGGER = Logger.of(ModsScreen.class);
@@ -152,9 +152,9 @@ public final class ModsScreen {
     }
 
     /**
-     * Returns the settings form of a mod, created from its saved values on first use: the mod's own settings and the engine settings its manifest
-     * lists ({@link ModManifest#getLauncherSettings()}), resolved for the display language ({@link SettingsSchema#withLocale}); a save keeps the
-     * saved values of the other engine settings.
+     * Returns the settings form of a mod, created from its saved values on first use: the mod's own settings and the engine settings its
+     * manifest lists ({@link ModManifest#getLauncherSettings()}), resolved for the display language ({@link SettingsSchema#withLocale}); a
+     * save keeps the saved values of the other engine settings.
      *
      * @param entry the mod
      * @return the form, or {@code null} for a mod without a valid manifest
@@ -204,6 +204,7 @@ public final class ModsScreen {
                                                () -> this.saveForm(entry), this.actions);
 
         this.shown = entry;
+
         this.detailArea.getChildren().setAll(view.getRoot());
         this.actions.onSelect(entry);
     }

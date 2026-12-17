@@ -26,21 +26,21 @@ import java.util.SplittableRandom;
 import java.util.stream.Collectors;
 
 /**
- * Tests the peer layer of the protocol on 127.0.0.1: peers prove each other with hellos, peers that join through one seed test their reachability
- * through each other and fill their routing tables with lookups, rooms published at one peer are listed (and withdrawn) at the others through the
- * swarm of their mod topic, lookup requests are answered with the full peers only when padded, hellos without a valid proof are dropped, and a peer
- * that stops answering is dropped.
+ * Tests that peers on 127.0.0.1 prove each other, fill their routing tables, share rooms through their topic and drop invalid or silent peers.
  */
 final class PeerRoutingTest {
     private static final @NotNull ModFingerprint FINGERPRINT = ModFingerprint.of(new byte[]{3, 1, 4, 1, 5});
     private static final @NotNull TopicKey TOPIC = TopicKey.of(TopicKind.MOD, "pi");
+
     private static final int PROOF_DIFFICULTY = 8;
     private static final long ROUND_MILLIS = 1_000L;
     private static final long DEAD_NODE_MILLIS = 4_000L;
     private static final long CONTACT_MEMORY_MILLIS = 2_000L;
     private static final int MAXIMUM_ROUNDS = 60;
+
     private static final long ROOM_LIFETIME_MILLIS = 300_000L;
     private static final int CAPACITY = 2;
+
     private static final int STRANGERS = 6;
     private static final int POLLS_PER_ROUND = 10;
     private static final long POLL_WAIT_MILLIS = 2L;
@@ -101,18 +101,6 @@ final class PeerRoutingTest {
         this.scenario.close();
     }
 
-    private @NotNull RoomAdvertisement publish(@NotNull PeerScenario.Client host, @NotNull PeerSocket node) throws IOException {
-        AdvertisedRoomBody description = new AdvertisedRoomBody(FINGERPRINT, "Mesh room", "Ashen Ford", 1, CAPACITY);
-        RoomAdvertisement room = RoomAdvertisement.signPublication(host.getKeyPair(), PeerScenario.DEFAULT_CONNECTION, TOPIC, 1L, 1L,
-                                                                   this.scenario.getClock().getEpochMillis() + ROOM_LIFETIME_MILLIS, description,
-                                                                   List.of(), null);
-
-        host.register(node, FINGERPRINT);
-        Assertions.assertEquals(ResultStatus.ACCEPTED,
-                                ((ResultMessage) host.request(new PublishRoomMessage(room), node, false).getBody()).getStatus());
-
-        return room;
-    }
 
     @Test
     void two_peers_prove_each_other_and_share_rooms_through_their_topic() throws IOException {
@@ -153,8 +141,7 @@ final class PeerRoutingTest {
         PeerScenario.Client player = this.scenario.openClient();
         List<PeerSocket> peers = List.of(seed, second, third);
 
-        // A joiner that probed another one for its test cannot take that one's probe as a proof until its contact memory forgot the probe;
-        // the short memory lets the three peers test each other.
+        // The short contact memory lets the three peers test each other.
         second.getPeer().addSeed(seed.getLocalAddress());
         third.getPeer().addSeed(seed.getLocalAddress());
         this.scenario.awaitRounds(() -> peers.stream().allMatch(peer -> getFullPeerKeys(peer).size() == 2), ROUND_MILLIS, MAXIMUM_ROUNDS,
@@ -210,6 +197,7 @@ final class PeerRoutingTest {
         this.scenario.await(() -> node.getPeer().getStatistics().getDroppedCount(DropReason.UNPADDED) == 1L, "the unpadded hello is dropped");
         stranger.send(stranger.getEncoder().encodePaddedRequest(forged, stranger.takeRequestNumber()), node);
         this.scenario.await(() -> node.getPeer().getStatistics().getDroppedCount(DropReason.INVALID_PROOF) == 1L, "the forged proof is dropped");
+
         Assertions.assertTrue(stranger.drain().isEmpty());
 
         HelloMessage answer = (HelloMessage) stranger.request(hello, node, true).getBody();
@@ -228,8 +216,7 @@ final class PeerRoutingTest {
 
         first.getPeer().addSeed(second.getLocalAddress());
 
-        // Hellos of fresh keys arrive between every hello of the first peer and the seed's answer, so a table shared with the candidates would
-        // always be full of them when the answer comes.
+        // Hellos of fresh keys arrive between every hello of the first peer and the seed's answer.
         for (int round = 0; round < MAXIMUM_ROUNDS && !knows(first, second); round++) {
             this.scenario.getClock().advance(ROUND_MILLIS);
 
@@ -241,20 +228,6 @@ final class PeerRoutingTest {
         }
 
         Assertions.assertTrue(knows(first, second), "the seed is proved");
-    }
-
-    private void sendStrangerHellos(@NotNull PeerScenario.Client stranger, @NotNull PeerSocket node) {
-        try {
-            for (int count = 0; count < STRANGERS; count++) {
-                IdentityKeyPair keyPair = IdentityKeyPair.generate(new SecureRandom());
-                MessageEncoder encoder = new MessageEncoder(keyPair, this.scenario.getClock(), new SplittableRandom(count));
-                PeerCard card = new PeerCard(PeerId.solveProof(keyPair.getPublicKey(), PROOF_DIFFICULTY), true, CoordinateReport.UNKNOWN);
-
-                stranger.send(encoder.encodePaddedRequest(new HelloMessage(card, 0, SOFTWARE), stranger.takeRequestNumber()), node);
-            }
-        } catch (IOException exception) {
-            throw Exceptions.newUncheckedIOException(exception);
-        }
     }
 
     @Test
@@ -269,5 +242,34 @@ final class PeerRoutingTest {
         this.scenario.awaitRounds(() -> first.getPeer().getLiveNodes().isEmpty(), ROUND_MILLIS, MAXIMUM_ROUNDS, "the closed peer is dropped");
 
         Assertions.assertTrue(first.getPeer().getLiveNodes().stream().noneMatch(endpoint -> endpoint.getKey().equals(secondKey)));
+    }
+
+
+    private @NotNull RoomAdvertisement publish(@NotNull PeerScenario.Client host, @NotNull PeerSocket node) throws IOException {
+        AdvertisedRoomBody description = new AdvertisedRoomBody(FINGERPRINT, "Mesh room", "Ashen Ford", 1, CAPACITY);
+        RoomAdvertisement room = RoomAdvertisement.signPublication(host.getKeyPair(), PeerScenario.DEFAULT_CONNECTION, TOPIC, 1L, 1L,
+                                                                   this.scenario.getClock().getEpochMillis() + ROOM_LIFETIME_MILLIS, description,
+                                                                   List.of(), null);
+
+        host.register(node, FINGERPRINT);
+
+        Assertions.assertEquals(ResultStatus.ACCEPTED,
+                                ((ResultMessage) host.request(new PublishRoomMessage(room), node, false).getBody()).getStatus());
+
+        return room;
+    }
+
+    private void sendStrangerHellos(@NotNull PeerScenario.Client stranger, @NotNull PeerSocket node) {
+        try {
+            for (int count = 0; count < STRANGERS; count++) {
+                IdentityKeyPair keyPair = IdentityKeyPair.generate(new SecureRandom());
+                MessageEncoder encoder = new MessageEncoder(keyPair, this.scenario.getClock(), new SplittableRandom(count));
+                PeerCard card = new PeerCard(PeerId.solveProof(keyPair.getPublicKey(), PROOF_DIFFICULTY), true, CoordinateReport.UNKNOWN);
+
+                stranger.send(encoder.encodePaddedRequest(new HelloMessage(card, 0, SOFTWARE), stranger.takeRequestNumber()), node);
+            }
+        } catch (IOException exception) {
+            throw Exceptions.newUncheckedIOException(exception);
+        }
     }
 }

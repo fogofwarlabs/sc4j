@@ -24,7 +24,7 @@ import java.util.List;
 
 /**
  * Sends and takes the whispers of a client's community part. A whisper goes as one copy to every live connection of the target, each sealed
- * for that connection's whisper key and sent to that connection's home peers from its presence (it never passes the client's own nodes); it is
+ * for that connection's whisper key and sent to that connection's home nodes from its presence (it never passes the client's own nodes); it is
  * delivered when one copy is. A whisper for this connection comes sealed for the whisper key its presence names, relayed by a home node; it
  * is handed to the listeners once, unless its sender is ignored.
  */
@@ -78,9 +78,9 @@ final class ClientWhispers {
      */
     boolean isWhisperReply(@NotNull Envelope reply, @NotNull InetSocketAddress source) {
         for (ClientWhisper whisper : this.whispers) {
-            NodeEndpoint homePeer = whisper.findRequest(reply.getRequestNumber());
+            NodeEndpoint homeNode = whisper.findRequest(reply.getRequestNumber());
 
-            if (homePeer != null && homePeer.getAddress().equals(source)) {
+            if (homeNode != null && homeNode.getAddress().equals(source)) {
                 return true;
             }
         }
@@ -120,7 +120,7 @@ final class ClientWhispers {
                                                          presence.getContent().getWhisperKey(), plaintext.toByteArray());
 
             if (sealed != null) {
-                copies.add(new ClientWhisper.Copy(sealed, presence.getContent().getHomePeers()));
+                copies.add(new ClientWhisper.Copy(sealed, presence.getContent().getHomeNodes()));
             }
         }
 
@@ -209,17 +209,17 @@ final class ClientWhispers {
     }
 
     /**
-     * Takes a reply to a whisper sent straight to a target's home peer.
+     * Takes a reply to a whisper sent straight to a target's home node.
      *
      * @param reply  the reply, inside the replay window
      * @param source the observed source address
-     * @return {@code true} if the reply answers a whisper's request from that home peer with that peer's key, {@code false} otherwise
+     * @return {@code true} if the reply answers a whisper's request from that home node with that node's key, {@code false} otherwise
      */
     boolean handleWhisperReply(@NotNull Envelope reply, @NotNull InetSocketAddress source) {
         for (ClientWhisper whisper : this.whispers) {
-            NodeEndpoint homePeer = whisper.findRequest(reply.getRequestNumber());
+            NodeEndpoint homeNode = whisper.findRequest(reply.getRequestNumber());
 
-            if (homePeer != null && homePeer.getAddress().equals(source) && homePeer.getKey().equals(reply.getSender()) &&
+            if (homeNode != null && homeNode.getAddress().equals(source) && homeNode.getKey().equals(reply.getSender()) &&
                 reply.getBody() instanceof ResultMessage result && reply.isSignatureValid()) {
                 whisper.handleAnswer(reply.getRequestNumber(), result.getStatus() == ResultStatus.DELIVERED);
 

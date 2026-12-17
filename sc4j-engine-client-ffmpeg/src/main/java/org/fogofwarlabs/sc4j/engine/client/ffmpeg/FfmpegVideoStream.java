@@ -28,8 +28,8 @@ import static org.bytedeco.ffmpeg.global.avutil.*;
 import static org.bytedeco.ffmpeg.global.swscale.*;
 
 /**
- * The {@link VideoStream} of the {@link FfmpegVideoDecoder}: decodes in-memory WebM clips with FFmpeg. The libvpx decoders read the alpha
- * plane of VP8 and VP9 clips. Shared read and seek callbacks locate each stream through its opaque ID.
+ * Decodes in-memory WebM clips with FFmpeg for the {@link FfmpegVideoDecoder}. VP8 and VP9 clips use the libvpx decoders, which read the alpha
+ * plane. Shared read and seek callbacks find each stream by its opaque ID.
  */
 final class FfmpegVideoStream implements VideoStream {
     private static final int INPUT_BUFFER_SIZE = 4096;
@@ -56,9 +56,8 @@ final class FfmpegVideoStream implements VideoStream {
     private static final int NO_RELATED_STREAM = -1;
 
     /**
-     * The row alignment of the RGBA image buffer in bytes: whole blocks of eight pixels. The scaler's fast YUV to RGB conversion converts a row
-     * in blocks of eight pixels and skips the last partial block when the destination row has no room for a whole block, which would leave
-     * the last pixels of a row whose width is not a multiple of eight unwritten.
+     * The row alignment of the RGBA image buffer in bytes: eight pixels. The scaler converts rows in blocks of eight pixels and writes a last
+     * partial block only if the row has room for a whole one.
      */
     private static final int IMAGE_ALIGNMENT = 32;
     /**
@@ -279,7 +278,7 @@ final class FfmpegVideoStream implements VideoStream {
 
         AVStream stream = opened.streams(this.streamIndex);
         int codecId = stream.codecpar().codec_id();
-        // The libvpx decoders read the alpha plane that WebM stores beside the color frames; the built-in ones drop it.
+        // Prefer libvpx, which reads the WebM alpha plane.
         AVCodec decoder = codecId == AV_CODEC_ID_VP8 ? avcodec_find_decoder_by_name("libvpx")
                                                      : codecId == AV_CODEC_ID_VP9 ? avcodec_find_decoder_by_name("libvpx-vp9") : null;
 
@@ -388,7 +387,7 @@ final class FfmpegVideoStream implements VideoStream {
     }
 
     /**
-     * @return the presentation time of the frame last returned by {@link #readNextFrame} or {@link #readNextLoopedFrame} in milliseconds, or {@code -1} if the frame has none
+     * @return the presentation time in milliseconds of the frame last read by {@link #readNextFrame} or {@link #readNextLoopedFrame}, {@code -1} if none
      */
     @Override
     public long getLastFrameMilliseconds() {
@@ -571,7 +570,7 @@ final class FfmpegVideoStream implements VideoStream {
     }
 
     /**
-     * Queues one video packet or immediately decodes an audio packet; marks input exhaustion on failure.
+     * Reads one packet: queues a video packet, decodes an audio packet and drops others. Marks the input as ended when no packet can be read.
      */
     private void readPacket() {
         AVFormatContext opened = this.format;
@@ -685,7 +684,7 @@ final class FfmpegVideoStream implements VideoStream {
     }
 
     /**
-     * Stores the frame presentation time before converting its pixels.
+     * Stores the presentation time of the received frame and converts its pixels.
      *
      * @param opened the open format context
      * @return the RGBA pixels
@@ -700,7 +699,7 @@ final class FfmpegVideoStream implements VideoStream {
     }
 
     /**
-     * Converts the received frame into a newly allocated visible RGBA byte array.
+     * Converts the visible part of the received frame into a new RGBA array.
      *
      * @return the RGBA pixels
      * @throws IllegalStateException if the stream is closed or FFmpeg cannot convert the frame's pixel format
@@ -756,8 +755,6 @@ final class FfmpegVideoStream implements VideoStream {
 
     /**
      * Closes the stream and releases its decoder resources. A stream is closed once.
-     * <p>
-     * Releases the scaler, buffers, packets, frames and contexts, then removes the callback registration.
      */
     @Override
     public void close() {

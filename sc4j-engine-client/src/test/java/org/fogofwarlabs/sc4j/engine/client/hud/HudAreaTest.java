@@ -23,9 +23,7 @@ import java.util.Locale;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * Tests the hit test of a HUD area: by default its whole rectangle, else its hit shape, which the HUD layer and the game screen's HUD step, cursor
- * resolver and target picker follow, also where the shape reaches past the area's bounds; and the left presses a pressable area runs through its
- * press handler, a solid area over it keeping them from it, and an area that is not solid still counting as HUD for the screen's cursor and picks.
+ * Tests the hit test of a HUD area and the left presses a pressable area runs through its press handler, in the HUD layer and the game screen.
  */
 final class HudAreaTest {
     private static final int WIDTH = 800;
@@ -112,7 +110,7 @@ final class HudAreaTest {
          * @param area the pressed area
          * @param x    the x relative to the area's left edge
          * @param y    the y relative to the area's top edge
-         * @return {@code true} if the press itself activates the area (the layer reports it), {@code false} otherwise
+         * @return {@code true} if the press itself activates the area, {@code false} otherwise
          */
         @Override
         public boolean onPressed(@NotNull HudArea area, float x, float y) {
@@ -122,14 +120,13 @@ final class HudAreaTest {
         }
 
         /**
-         * Called when the press of the area is released, on the area or elsewhere; the area no longer holds the press. Only a release on the area
-         * activates it: the layer reports no activation for a release elsewhere.
+         * Called when the press of the area is released, on the area or elsewhere. Only a release on the area can activate it.
          *
          * @param area   the released area
          * @param x      the x relative to the area's left edge
          * @param y      the y relative to the area's top edge
-         * @param inside {@code true} if the release lies on the area (a press there would go to it), {@code false} if it lies elsewhere
-         * @return {@code true} if a release on the area activates it (the layer reports it), {@code false} otherwise
+         * @param inside {@code true} if the release lies on the area, {@code false} otherwise
+         * @return {@code true} if a release on the area activates it, {@code false} otherwise
          */
         @Override
         public boolean onReleased(@NotNull HudArea area, float x, float y, boolean inside) {
@@ -139,8 +136,8 @@ final class HudAreaTest {
         }
 
         /**
-         * Called when the layer drops the press of the area without a release: a new press of the HUD, the area hidden or leaving the HUD, the HUD
-         * closing, a modal layer opening over the game screen. The area no longer holds the press, and nothing activates.
+         * Called when the layer drops the press of the area without a release, for example when the area is hidden or the HUD closes. Nothing
+         * activates.
          *
          * @param area the area whose press ended
          */

@@ -1,9 +1,8 @@
 package org.fogofwarlabs.sc4j.engine.client.host;
 
 /**
- * Counts milliseconds of the Java virtual machine's monotonic clock as a wrapping 32-bit tick counter: the {@link HostTickClock} of a client
- * whose platform reads no tick count of its own
- * ({@link org.fogofwarlabs.sc4j.engine.client.platform.PlatformExtras#findTickClock} finds none).
+ * Counts milliseconds of the Java virtual machine's monotonic clock as a wrapping 32-bit tick counter, for a platform without a tick clock of
+ * its own.
  */
 public final class MonotonicHostTickClock implements HostTickClock {
     private static final long NANOSECONDS_PER_MILLISECOND = 1_000_000L;

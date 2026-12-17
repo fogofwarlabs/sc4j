@@ -13,8 +13,8 @@ public enum CoordinateSample {
      */
     SKIPPED,
     /**
-     * The sample was not used: the coordinate is settled and the measured and the estimated time differ too much, as a lying or a delaying
-     * remote host makes them. The receiver counts it against the remote host.
+     * The sample was not used: the coordinate is settled and the measured and the estimated time differ too much. The receiver counts it
+     * against the remote host.
      */
     OUTLIER
 }

@@ -9,8 +9,7 @@ import java.lang.invoke.MethodHandle;
 import java.util.Locale;
 
 /**
- * Confines the system cursor to a screen rectangle through {@code ClipCursor} of {@code user32.dll}, for a
- * {@link org.fogofwarlabs.sc4j.engine.client.lwjgl.glfw.GlfwHostWindow}'s {@link org.fogofwarlabs.sc4j.engine.client.host.PointerClip} on Windows.
+ * Confines the system cursor to a screen rectangle through {@code ClipCursor} of {@code user32.dll}.
  */
 @ApiStatus.Internal
 public final class WindowsCursorClip {
@@ -20,7 +19,7 @@ public final class WindowsCursorClip {
     private static final @NotNull String FUNCTION_NAME = "ClipCursor";
 
     /**
-     * The edges of a {@code RECT}: left, top, right and bottom.
+     * The number of edges of a {@code RECT}.
      */
     private static final int RECTANGLE_EDGE_COUNT = 4;
     private static final int LEFT_INDEX = 0;
@@ -29,10 +28,9 @@ public final class WindowsCursorClip {
     private static final int BOTTOM_INDEX = 3;
 
     /**
-     * Creates a {@link WindowsCursorClip} instance on Windows. The client starts with native access enabled for the platform library lookup and
-     * downcall binding.
+     * Creates a {@link WindowsCursorClip} instance on Windows.
      *
-     * @return the created {@link WindowsCursorClip} instance, or {@code null} on another platform or without {@code ClipCursor}
+     * @return the created {@link WindowsCursorClip} instance, or {@code null} on another platform, without {@code ClipCursor} or without native access
      */
     @SuppressWarnings("restricted")
     public static @Nullable WindowsCursorClip create() {

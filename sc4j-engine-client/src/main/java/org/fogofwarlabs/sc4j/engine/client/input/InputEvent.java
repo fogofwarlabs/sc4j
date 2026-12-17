@@ -11,7 +11,7 @@ import java.util.List;
 /**
  * Describes one input event of a window: a key press, repeat or release, a typed character, a pointer movement, a pointer button press or
  * release, a wheel movement, an update of the input method's composition, or files dropped onto the window. Pointer positions are in
- * framebuffer pixels, the coordinates the client draws in; the source of the events converts window coordinates.
+ * framebuffer pixels; the source of the events converts window coordinates.
  * <p>
  * Each kind of event has its own factory; a getter that does not apply to the event's {@link Type} returns its neutral value
  * ({@link Key#UNKNOWN}, {@code null}, {@code 0}, {@code false}, an empty text or an empty list).
@@ -58,11 +58,11 @@ public final class InputEvent {
          */
         COMPOSITION_CHANGED,
         /**
-         * The input method's composed text is final ({@link #getText}): it takes the place of the composition as typed text.
+         * The input method's composed text is final ({@link #getText}) and replaces the composition as typed text.
          */
         COMPOSITION_COMMITTED,
         /**
-         * The input method dropped its composition: the shown composition goes away without text.
+         * The input method dropped its composition without text.
          */
         COMPOSITION_CANCELED,
         /**
@@ -310,8 +310,8 @@ public final class InputEvent {
     }
 
     /**
-     * Returns the character the key of a key event types on the keyboard layout without modifiers, for example {@code q} for the
-     * {@link Key#Q} key on a US layout and {@code a} for it on a French layout: what a character hotkey ({@link Hotkey#ofCharacter}) matches.
+     * Returns the character the key of a key event types on the keyboard layout without modifiers, for example {@code a} for {@link Key#Q} on a
+     * French layout. A character hotkey ({@link Hotkey#ofCharacter}) matches it.
      *
      * @return the Unicode code point, or {@code 0} for a key that types no character and for another event
      */
@@ -398,7 +398,7 @@ public final class InputEvent {
 
 
     /**
-     * Returns whether a modifier is held during a key or button event.
+     * Checks whether a modifier is held during a key or button event.
      *
      * @param modifier the modifier
      * @return {@code true} if the event's modifier mask holds the modifier, {@code false} otherwise
@@ -443,8 +443,7 @@ public final class InputEvent {
     }
 
     /**
-     * Creates a copy of the event at another pointer position, for a client that hands events on in its own coordinates (for example
-     * the coordinates of a scaled interface).
+     * Creates a copy of the event at another pointer position.
      *
      * @param x the column of the copy
      * @param y the row of the copy

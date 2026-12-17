@@ -26,16 +26,16 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Checks and pays what making something costs: the rules the production, research and construction systems share, so that a requirement, a
- * cost and a capacity are checked the same way wherever a player makes something. A standard system creates one for its game when it is
- * attached; a mod's own system may do the same.
+ * Checks and pays what making something costs: the requirement, cost and capacity rules that the production, research and construction systems
+ * share. An engine default system creates one for its game when it is attached; a mod's own system may do the same.
  * <p>
  * The costs are the content's: a unit type's {@link UnitProperties#COST}, a tech's {@link TechProperties#COST} and an upgrade level's
- * {@link UpgradeProperties#COST}, each as a {@link ResourceCost} of the kinds it costs anything of, made once for the game. A requirement is the
- * game's {@link RequirementSystem}, a payment and the capacity the game's {@link EconomySystem}.
+ * {@link UpgradeProperties#COST}, each as a {@link ResourceCost} of the kinds it costs anything of. Requirements are checked by the game's
+ * {@link RequirementSystem}, payments and capacity by the game's {@link EconomySystem}.
  * <p>
- * Determinism contract: the checks change nothing, draw no random value and allocate nothing, except that a requirement result that is not met
- * gets a new verdict when it differs from the previous one and an upgrade level above the content's maximum level gets its cost when asked.
+ * Determinism contract: the rules draw no random value. The checks change nothing and allocate nothing, except that a requirement result that
+ * is not met gets a new verdict when it differs from the previous one. {@link #getCost(UpgradeType, int)} creates the upgrade costs again after
+ * the game changed its upgrade table, and creates the cost of a level above the content's maximum level on each call.
  */
 public final class ProductionRules {
     /**
@@ -74,8 +74,8 @@ public final class ProductionRules {
     private @NotNull ActionVerdict lastRequirementVerdict;
 
     /**
-     * Creates a {@link ProductionRules} instance for a game whose systems exist: it makes the costs of every unit type, tech and upgrade level of
-     * the content and keeps the game's requirement and economy systems.
+     * Creates a {@link ProductionRules} instance for a game whose systems exist, with the costs of every unit type, tech and upgrade level of the
+     * content.
      *
      * @param game the game
      */

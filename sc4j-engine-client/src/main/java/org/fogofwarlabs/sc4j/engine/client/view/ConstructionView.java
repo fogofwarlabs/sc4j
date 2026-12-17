@@ -1,8 +1,8 @@
 package org.fogofwarlabs.sc4j.engine.client.view;
 
 /**
- * Reads the construction of one building for the client ({@link UnitFacets#CONSTRUCTION}): how far it is built. The facet is present while the
- * building is under construction.
+ * Reads the construction progress of one building ({@link UnitFacets#CONSTRUCTION}). The facet is present while the building is under
+ * construction.
  */
 public interface ConstructionView extends UnitFacet {
     /**

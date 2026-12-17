@@ -7,7 +7,7 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Holds one channel chat log entry: its kind, the sender's prefix (empty for an entry without a sender), the text, the channel it belongs to,
- * the player it names with that player's tagged name, and for a whisper whether the local player sent it.
+ * the player it names with that player's tagged name, and for a whisper whether this player sent it.
  */
 public final class ChatEntry {
     /**
@@ -17,7 +17,7 @@ public final class ChatEntry {
      * @param text      the text
      * @param other     the other player of the whisper
      * @param otherName the other player's tagged name ({@code Name#abcd12})
-     * @param sent      whether the local player sent the whisper
+     * @param sent      whether this player sent the whisper
      * @return the created {@link ChatEntry} instance
      */
     public static @NotNull ChatEntry createWhisper(@NotNull String prefix, @NotNull String text,
@@ -122,21 +122,14 @@ public final class ChatEntry {
     }
 
     /**
-     * @return {@code true} if the entry is a whisper the local player sent, {@code false} otherwise
+     * @return {@code true} if the entry is a whisper this player sent, {@code false} otherwise
      */
     public boolean isSent() {
         return this.sent;
     }
 
     /**
-     * {@return a string representation of the object}
-     * <p>
-     * Satisfying this method's contract implies a non-{@code null} result must be returned.
-     *
-     * @apiNote In general, the {@code toString} method returns a string that "textually represents" this object. The result should be a concise
-     *         but informative representation that is easy for a person to read. It is recommended that all subclasses override this method. The string
-     *         output is not necessarily stable over time or across JVM invocations.
-     * @implSpec Returns the kind, the prefix and the text.
+     * @return the kind, the prefix and the text, for logs
      */
     @Override
     public @NotNull String toString() {

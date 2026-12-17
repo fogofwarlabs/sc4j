@@ -1,22 +1,20 @@
 plugins {
     id 'java-library'
-    // Test jars for the tests of the manifest, engine and runtime modules (org.fogofwarlabs.sc4j.manifest.test.TestJarUtils).
+    // Test jar helpers (TestJarUtils).
     id 'java-test-fixtures'
     id 'org.fogofwarlabs.sc4j.java'
 }
 
-// The mod manifest (sc4j-mod.json), its settings schema and the settings value files. The launcher and the runtime share
-// it; it reads a mod jar as a zip and never loads mod classes, so it depends on the generic base and the installation records that directory
-// settings are detected in only (no engine, no LWJGL).
+// The mod manifest (sc4j-mod.json), its settings schema and the settings value files.
 dependencies {
     api project(':sc4j-base')
     api project(':sc4j-install')
 
-    // The stand-in for the computer's installation records (org.fogofwarlabs.sc4j.install.test.FakeInstallationRecords).
+    // Fake installation records (FakeInstallationRecords).
     testImplementation testFixtures(project(':sc4j-install'))
 }
 
-// The mod plugin (build-logic) takes the engine API version and the manifest format of this module; its tests run with this check.
+// Runs the mod plugin checks, which use the engine API version and manifest format of this module.
 tasks.named('check') {
     dependsOn gradle.includedBuild('build-logic').task(':sc4j-mod-plugin:check')
 }

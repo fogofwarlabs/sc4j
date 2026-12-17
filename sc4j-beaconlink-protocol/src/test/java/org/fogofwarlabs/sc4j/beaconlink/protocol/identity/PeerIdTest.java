@@ -7,8 +7,7 @@ import java.security.SecureRandom;
 import java.util.SplittableRandom;
 
 /**
- * Tests the peer ID: a key solves its smallest valid proof nonce, the ID follows from the key and the nonce, and the XOR distance, the
- * common prefix and the random IDs of a bucket behave as the k-buckets need.
+ * Tests the proof nonce, derivation, XOR distance, common prefix and random bucket IDs of {@link PeerId}.
  */
 final class PeerIdTest {
     private static final int DIFFICULTY = 12;

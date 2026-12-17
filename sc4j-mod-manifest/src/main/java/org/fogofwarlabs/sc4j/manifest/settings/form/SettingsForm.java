@@ -15,14 +15,12 @@ import java.io.IOException;
 import java.util.*;
 
 /**
- * Holds a settings form generated from a settings schema: one {@link FormField} per setting, in schema order. The launcher's pre-run form fills
- * it from the saved values ({@link SettingValueStore#read()}) and saves it ({@link #save}); an in-game options form fills it from the typed values
- * of a running mod ({@link #create(SettingValues)}) and sets them back ({@link #applyTo}). The views of either show the fields; the form holds no
- * view. The field of a shared setting ({@code shared}) can be one field for the forms of every mod that declares the same shared name, so a
- * change in one form is the value of all.
+ * Holds a settings form generated from a settings schema: one {@link FormField} per setting, in schema order. A form is filled from saved values
+ * ({@link #create(SettingsSchema, Map)}) or typed values ({@link #create(SettingValues)}) and is saved ({@link #save}) or applied
+ * ({@link #applyTo}). The forms of several mods can share one field per shared setting name.
  * <p>
- * Validation is the declarative validation of the settings only. A required setting without a value or a value that fails its checks makes the
- * form invalid ({@link #isValid()}), which blocks a start or an apply.
+ * Validation covers the declarative checks of the settings only. A required setting without a value or a value that fails its checks makes the
+ * form invalid ({@link #isValid()}).
  */
 public final class SettingsForm {
     /**
@@ -37,12 +35,12 @@ public final class SettingsForm {
     }
 
     /**
-     * Creates a {@link SettingsForm} instance for a schema and the saved values. A shared setting uses the field of its shared name when
-     * another form created one, otherwise its new field becomes the field of that name.
+     * Creates a {@link SettingsForm} instance for a schema and the saved values. A shared setting uses the field of its shared name if
+     * {@code sharedFields} holds one; otherwise its created field is added under that name.
      *
      * @param schema       the settings schema
      * @param savedValues  the saved values by key ({@link SettingValueStore#read()})
-     * @param sharedFields the fields of the shared settings by shared name, which the forms of every mod share; receives the new ones
+     * @param sharedFields the fields of the shared settings by shared name; receives the created ones
      * @return the created {@link SettingsForm} instance, every field validated
      */
     public static @NotNull SettingsForm create(@NotNull SettingsSchema schema, @NotNull Map<@NotNull String, ?> savedValues,
@@ -70,8 +68,7 @@ public final class SettingsForm {
     }
 
     /**
-     * Creates a {@link SettingsForm} instance for the typed values of a running mod, such as its in-game options: every field holds the current
-     * value of its setting.
+     * Creates a {@link SettingsForm} instance for typed values: every field holds the current value of its setting.
      *
      * @param values the values, whose schema gives the fields
      * @return the created {@link SettingsForm} instance, every field validated
@@ -87,8 +84,8 @@ public final class SettingsForm {
     }
 
     /**
-     * Creates a {@link SettingsForm} instance for some settings of the typed values of a running mod, such as the ones an options dialog shows:
-     * every field holds the current value of its setting, and applying the form sets these settings only.
+     * Creates a {@link SettingsForm} instance for some settings of typed values: every field holds the current value of its setting, and
+     * applying the form sets these settings only.
      *
      * @param values the values
      * @param keys   the keys of the settings the form holds, in the order of the fields
@@ -120,8 +117,8 @@ public final class SettingsForm {
     }
 
     /**
-     * Returns the value a field starts with when nothing is saved: the setting's default, and {@code false} for a {@code boolean} setting without
-     * a default (an unchecked box).
+     * Returns the value a field starts with if nothing is saved: the setting's default, or {@code false} for a {@code boolean} setting without
+     * a default.
      *
      * @param definition the setting
      * @return the value in the settings value file's form, or {@code null} for an empty field
@@ -219,14 +216,14 @@ public final class SettingsForm {
     }
 
     /**
-     * @return {@code true} if every field is valid, so the mod may start or the values may be applied, {@code false} otherwise
+     * @return {@code true} if every field is valid, {@code false} otherwise
      */
     public boolean isValid() {
         return this.getInvalidCount() == 0;
     }
 
     /**
-     * Validates every field again, for example after files changed on disk; {@link #isValid()} tells the result.
+     * Validates every field again.
      */
     public void validate() {
         for (FormField field : this.fields) {
@@ -235,7 +232,7 @@ public final class SettingsForm {
     }
 
     /**
-     * Sets every field of the mod's own settings back to its setting's default value; the shared settings, which other mods use too, stay.
+     * Sets every field of a non-shared setting to its setting's default value. Fields of shared settings keep their values.
      */
     public void resetToDefaults() {
         for (FormField field : this.fields) {
@@ -246,8 +243,8 @@ public final class SettingsForm {
     }
 
     /**
-     * Sets the values of the fields as typed values: each setting whose value differs from its field's gets the field's value
-     * ({@link FormField#resolveValue}), so the listeners of the values hear the changed settings only.
+     * Sets the field values on typed values. Only settings whose value differs from the field's resolved value ({@link FormField#resolveValue})
+     * are set.
      *
      * @param values the values of the form's schema
      * @throws IllegalStateException    if a field is not valid
@@ -264,9 +261,8 @@ public final class SettingsForm {
     }
 
     /**
-     * Returns the values as the settings are saved: every field that has a value, by setting key, in schema order, except a field of the mod's
-     * own settings that holds its setting's default ({@link FormField#isDefault}), so the setting follows its default, also one a later version
-     * of the mod gives it. A shared field keeps its value, as other mods read it.
+     * Returns the values to save by setting key, in schema order: every field that has a value, except a field of a non-shared setting that holds
+     * its setting's default ({@link FormField#isDefault}). A shared field always keeps its value.
      *
      * @return the JSON values by key
      */
@@ -286,9 +282,8 @@ public final class SettingsForm {
     }
 
     /**
-     * Saves the values: the mod's own settings to its settings value file and the shared settings to the shared settings value file. The settings
-     * of the store that the form holds no field of keep their saved values ({@link SettingValueStore#write(SettingsSchema, Map)}), for example
-     * the engine settings the launcher's form does not show.
+     * Saves the values: the mod's own settings to its settings value file and the shared settings to the shared settings value file. Saved
+     * settings without a field in the form keep their values ({@link SettingValueStore#write(SettingsSchema, Map)}).
      *
      * @param store the mod's setting value store
      * @throws IOException            if a file cannot be read or written

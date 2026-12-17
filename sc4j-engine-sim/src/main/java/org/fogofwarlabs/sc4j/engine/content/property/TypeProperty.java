@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.engine.content.property;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.column.Column;
 import org.fogofwarlabs.sc4j.engine.content.type.TypeResolver;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -13,18 +14,20 @@ import java.util.regex.Pattern;
 
 /**
  * Declares one property of the types of a content kind: its name in data files, its default value, how a per-game table stores it and how a
- * data file writes it. A mod declares each property once, as a constant, and registers it for a kind in the content registry; the engine
- * registers its own properties the same way. Properties compare by identity.
+ * data file writes it. A property is declared once, as a constant, and registered for one kind. Properties compare by identity.
  * <p>
- * A stored property has one column in the per-game table of its kind ({@link #createColumn}); {@link #getWidth} values per row, row-major. A
- * constant property ({@link #createColumn} returns {@code null}) has no column; its values stay in the type definitions.
+ * A stored property has one column in the per-game table of its kind ({@link #createColumn}), {@link #getWidth} values per row, row-major. A
+ * constant property has no column; its values stay in the type definitions.
  * <p>
- * The content registry gives a property its index when the property is registered: its position among the properties (or the per-player
- * properties) of its kind ({@link #getIndex}). A table finds the column of a property through that index, without a search. A property
- * therefore belongs to one kind and has the same position in every content it is registered in; the engine properties are registered first,
- * in a fixed order, and a mod registers its own properties in a fixed order too.
+ * The content registry gives a property its index, its position among the properties or the per-player properties of its kind
+ * ({@link #getIndex}). The index is the same in every content the property is registered in.
  * <p>
- * Determinism contract: a column and the values written to it depend only on the content definition and the values of the definitions.
+ * A column and the values written to it depend only on the content definition.
+ * <p>
+ * A property has a {@link StateScope}, the scope of its column. A {@link StateScope#SHARED} column, the default, is part of the shared state
+ * hash. A {@link StateScope#MACHINE} column holds state a machine may hold differently from the other machines without the simulation
+ * diverging; the shared state hash leaves it out, the full state hash holds it, and a snapshot captures and restores it. A column is
+ * never {@link StateScope#LOCAL}: a snapshot holds every column of a content table.
  *
  * @param <V> the value type
  */
@@ -61,21 +64,38 @@ public abstract class TypeProperty<V> {
 
 
     private final @NotNull String name;
+    private final @NotNull StateScope scope;
 
     private volatile int index;
 
     /**
-     * Creates a {@link TypeProperty} instance.
+     * Creates a {@link TypeProperty} instance whose column is {@link StateScope#SHARED}.
      *
      * @param name the field name in data files and the name in diagnostics
      * @throws IllegalArgumentException if the name is not a valid property name
      */
     protected TypeProperty(@NotNull String name) {
+        this(name, StateScope.SHARED);
+    }
+
+    /**
+     * Creates a {@link TypeProperty} instance.
+     *
+     * @param name  the field name in data files and the name in diagnostics
+     * @param scope the scope of the column, {@link StateScope#SHARED} or {@link StateScope#MACHINE}
+     * @throws IllegalArgumentException if the name is not a valid property name or the scope is {@link StateScope#LOCAL}
+     */
+    protected TypeProperty(@NotNull String name, @NotNull StateScope scope) {
         if (!NAME_PATTERN.matcher(name).matches()) {
             throw Exceptions.newIllegalArgumentException("Invalid property name: {0}", name);
         }
 
-        this.name = name;
+        if (scope == StateScope.LOCAL) {
+            throw Exceptions.newIllegalArgumentException("The property {0} has the local scope; a content table column is in the snapshot.", name);
+        }
+
+        this.name  = name;
+        this.scope = scope;
 
         this.index = NO_INDEX;
     }
@@ -88,17 +108,24 @@ public abstract class TypeProperty<V> {
     }
 
     /**
-     * @return the position of the property among the properties of its kind, which the content registry gave it, or {@link #NO_INDEX} before its first registration
+     * @return the scope of the property's column, {@link StateScope#SHARED} or {@link StateScope#MACHINE}
+     */
+    public final @NotNull StateScope getScope() {
+        return this.scope;
+    }
+
+    /**
+     * @return the position of the property among the properties of its kind, or {@link #NO_INDEX} before its first registration
      */
     public final int getIndex() {
         return this.index;
     }
 
     /**
-     * Gives the property its position among the properties of its kind. The content registry calls it when it registers the property.
+     * Sets the position of the property among the properties of its kind. The content registry calls it when it registers the property.
      *
      * @param index the position, at least {@code 0}
-     * @throws IllegalArgumentException if the property already has another position: it is registered for another kind, or at another position in another content
+     * @throws IllegalArgumentException if the property already has another position
      */
     @ApiStatus.Internal
     public final synchronized void bindIndex(int index) {

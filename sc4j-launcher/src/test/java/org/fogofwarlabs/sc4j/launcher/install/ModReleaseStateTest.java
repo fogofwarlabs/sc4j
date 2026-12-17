@@ -6,7 +6,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
- * Tests how an installed mod jar stands to the releases of its repository: the latest release, an older one, and a jar that is not a release.
+ * Tests {@link ModReleaseState#decide}: the state of an installed mod jar against the releases of its repository.
  */
 final class ModReleaseStateTest {
     private static final @NotNull SemanticVersion VERSION = SemanticVersion.parse("1.2.0");

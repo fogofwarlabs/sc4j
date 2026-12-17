@@ -8,8 +8,8 @@ import java.util.LinkedHashSet;
 import java.util.Set;
 
 /**
- * Holds the limits of a {@link GraphicsDevice}: the largest texture and viewport, the color targets a pass writes at once, the texture
- * formats it takes, the shader languages it compiles and a description of the device for logs.
+ * Holds the limits of a {@link GraphicsDevice}: the largest texture and viewport, the number of colour targets a pass writes at once, the video
+ * memory it reports, the texture formats it takes, the shader languages it compiles and a description of the device for logs.
  */
 public final class GraphicsCapabilities {
     private final @NotNull String description;
@@ -18,6 +18,8 @@ public final class GraphicsCapabilities {
     private final int maximumViewportWidth;
     private final int maximumViewportHeight;
     private final int maximumColorTargets;
+
+    private final long videoMemory;
 
     private final @NotNull Set<TextureFormat> formats;
     private final @NotNull Set<@NotNull ShaderLanguage> shaderLanguages;
@@ -29,12 +31,14 @@ public final class GraphicsCapabilities {
      * @param maximumTextureSize    the largest width and height of a texture in texels
      * @param maximumViewportWidth  the largest viewport width in pixels
      * @param maximumViewportHeight the largest viewport height in pixels
-     * @param maximumColorTargets   the color targets a pass writes at once
+     * @param maximumColorTargets   the number of colour targets a pass writes at once
+     * @param videoMemory           the video memory the device reports in bytes, {@code 0} if it reports none
      * @param formats               the formats textures may have, copied
      * @param shaderLanguages       the languages of the shader sources the device compiles, copied
      */
     public GraphicsCapabilities(@NotNull String description,
                                 int maximumTextureSize, int maximumViewportWidth, int maximumViewportHeight, int maximumColorTargets,
+                                long videoMemory,
                                 @NotNull Set<TextureFormat> formats, @NotNull Set<@NotNull ShaderLanguage> shaderLanguages) {
         this.description = description;
 
@@ -42,6 +46,8 @@ public final class GraphicsCapabilities {
         this.maximumViewportWidth  = maximumViewportWidth;
         this.maximumViewportHeight = maximumViewportHeight;
         this.maximumColorTargets   = maximumColorTargets;
+
+        this.videoMemory = videoMemory;
 
         this.formats         = formats.isEmpty() ? EnumSet.noneOf(TextureFormat.class) : EnumSet.copyOf(formats);
         this.shaderLanguages = Collections.unmodifiableSet(new LinkedHashSet<>(shaderLanguages));
@@ -76,10 +82,17 @@ public final class GraphicsCapabilities {
     }
 
     /**
-     * @return the color targets a pass writes at once, at most {@link GraphicsDevice#MAXIMUM_COLOR_TARGETS}
+     * @return the number of colour targets a pass writes at once, at most {@link GraphicsDevice#MAXIMUM_COLOR_TARGETS}
      */
     public int getMaximumColorTargets() {
         return this.maximumColorTargets;
+    }
+
+    /**
+     * @return the video memory the device reports in bytes, {@code 0} if it reports none
+     */
+    public long getVideoMemory() {
+        return this.videoMemory;
     }
 
     /**
@@ -90,7 +103,7 @@ public final class GraphicsCapabilities {
     }
 
     /**
-     * Returns whether textures may have a format, for example a block compressed one.
+     * Checks whether the device creates textures of a format.
      *
      * @param format the format
      * @return {@code true} if the device creates textures of the format, {@code false} otherwise

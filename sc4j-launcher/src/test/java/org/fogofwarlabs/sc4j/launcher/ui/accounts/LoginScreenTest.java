@@ -29,20 +29,18 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Tests the login step: the list with the last used account preselected and an account a running game uses (it can be logged in to but not
- * deleted), no way to rename an account, Log in, the New account dialog that says the name stays, with its progress and Cancel, the Export
- * dialog that checks the repeated password and saves a protected backup, the Import dialog that refuses a wrong password and adds the account
- * under its own name, and the Delete warning. Without accounts a full New account run creates and selects the account with the stamp of its
- * name, and Log in logs in to it.
+ * Tests the login screen: the account list, Log in, and the New account, Export, Import and Delete dialogs.
  */
 final class LoginScreenTest {
     private static final double SCENE_WIDTH = 1280;
     private static final double SCENE_HEIGHT = 800;
+
     private static final @NotNull String PASSWORD = "quiet harbor";
     private static final long ALICE_USE_MILLIS = Instant.parse("2026-11-10T18:30:00Z").toEpochMilli();
     private static final long RAYNOR_USE_MILLIS = Instant.parse("2026-11-08T20:00:00Z").toEpochMilli();
+
     /**
-     * The share of the stamp's work to wait for before Cancel, so that the bar shows progress.
+     * The share of the stamp's work to wait for before Cancel.
      */
     private static final double SHOWN_PROGRESS = 0.05;
 
@@ -54,29 +52,47 @@ final class LoginScreenTest {
     private static @NotNull PlayerStamp kerriganStamp;
 
     /**
-     * Records the window's side of the screen: the accounts logged in to and the files the user picks.
+     * Records the accounts logged in to and returns the files set as the user's picks.
      */
     private static final class RecordingActions implements LoginScreen.Actions {
         private final @NotNull List<@NotNull Account> loggedIn;
+
         private @Nullable Path importFile;
         private @Nullable Path exportFile;
 
         private RecordingActions() {
-            this.loggedIn   = new ArrayList<>();
+            this.loggedIn = new ArrayList<>();
+
             this.importFile = null;
             this.exportFile = null;
         }
 
+        /**
+         * Called when the user logs in to an account.
+         *
+         * @param account the account, with its use recorded
+         */
         @Override
         public void onLogIn(@NotNull Account account) {
             this.loggedIn.add(account);
         }
 
+        /**
+         * Asks the user for the file to import.
+         *
+         * @return the chosen file, or {@code null} if the user cancelled
+         */
         @Override
         public @Nullable Path chooseImportFile() {
             return this.importFile;
         }
 
+        /**
+         * Asks the user where to save a backup.
+         *
+         * @param fileName the suggested file name
+         * @return the chosen file, or {@code null} if the user cancelled
+         */
         @Override
         public @Nullable Path chooseExportFile(@NotNull String fileName) {
             return this.exportFile;
@@ -201,6 +217,7 @@ final class LoginScreenTest {
                 find(getTopDialog(screen), TextField.class).getFirst().setText("Zeratul");
 
                 Assertions.assertTrue(showsText(getTopDialog(screen), texts.get("accounts.name.fixed")), "the dialog says the name stays");
+
                 LauncherFxScenario.findButton(getTopDialog(screen), texts.get("accounts.create")).fire();
 
                 return null;
@@ -298,6 +315,7 @@ final class LoginScreenTest {
                 lay(shell);
 
                 Assertions.assertTrue(showsText(getTopDialog(screen), kerrigan.getTaggedName()));
+
                 LauncherFxScenario.findButton(getTopDialog(screen), texts.get("accounts.delete")).fire();
 
                 Assertions.assertFalse(hasDialog(screen));

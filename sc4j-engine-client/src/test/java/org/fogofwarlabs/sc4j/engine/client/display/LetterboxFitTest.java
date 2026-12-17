@@ -4,8 +4,8 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
- * Tests the fit of a fixed design area into a logical area: the aspect ratio is kept, the area is centred or aligned with bars, points map both
- * ways, and a fit on a scaled interface surface is the fit to its framebuffer.
+ * Tests that a letterbox fit keeps the aspect ratio, aligns the design area between bars, maps points both ways and converts to framebuffer
+ * pixels.
  */
 final class LetterboxFitTest {
     private static final float DESIGN_WIDTH = 640;
@@ -27,7 +27,7 @@ final class LetterboxFitTest {
     private static final int ODD_HEIGHT = 751;
 
     @Test
-    void fit_centres_the_design_area_between_side_bars_in_a_wide_area() {
+    void fit_centers_the_design_area_between_side_bars_in_a_wide_area() {
         LetterboxFit fit = LetterboxFit.of(WIDE_WIDTH, WIDE_HEIGHT, DESIGN_WIDTH, DESIGN_HEIGHT);
 
         Assertions.assertEquals(WIDE_SCALE, fit.getScale(), TOLERANCE);

@@ -6,13 +6,11 @@ import org.fogofwarlabs.sc4j.engine.client.input.InputListener;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Feeds the input of a {@link HostWindow} to an {@link InputListener} as engine {@link InputEvent}s: keys, typed characters, pointer
- * movements, button presses and releases, and wheel movements, in the order the windowing library reports them while the host polls events
- * ({@link HostWindow#createInput}).
+ * Feeds the input of a {@link HostWindow} to an {@link InputListener} as engine {@link InputEvent}s, in the order the platform reports them
+ * while the host polls events.
  * <p>
- * Pointer positions are converted from window coordinates to framebuffer pixels with the surface size last set ({@link #setSurfaceSize} or
- * {@link #refreshSurfaceSize}). A press of the left, right or middle button runs the {@link DoublePressDetector} at the floored window
- * coordinates of the cursor with the clock's time.
+ * Pointer positions are converted from window coordinates to framebuffer pixels with the surface size last set. A press of the left, right
+ * or middle button runs the {@link DoublePressDetector} at the floored window coordinates of the cursor with the clock's time.
  */
 public interface WindowInput {
     /**
@@ -32,7 +30,7 @@ public interface WindowInput {
 
 
     /**
-     * Reads the window's current window and framebuffer sizes as the surface size; a client calls it once per frame.
+     * Reads the window's current window and framebuffer sizes as the surface size.
      */
     void refreshSurfaceSize();
 

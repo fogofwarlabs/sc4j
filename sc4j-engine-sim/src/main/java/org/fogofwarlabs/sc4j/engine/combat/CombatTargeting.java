@@ -21,9 +21,8 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Decides what the units of the standard combat may attack, the targeting role of {@link StandardCombatSystem}: enemies by the player relations,
- * detection by the visibility system, the first mount whose filters select the target, the range between the unit bounds and the nearest
- * target through the spatial index. The rules are those of {@link StandardCombatSystem}.
+ * Decides what units may attack: the targeting role of {@link StandardCombatSystem}. It uses the player relations, detection by the visibility
+ * system, the first mount whose filters select the target, the range between the unit bounds and the nearest target in the spatial index.
  */
 final class CombatTargeting implements Targeting {
     private final @NotNull CombatTables tables;
@@ -63,8 +62,9 @@ final class CombatTargeting implements Targeting {
     /**
      * Checks whether a unit can attack a target at all: it has a weapon for the target and the target can be attacked.
      * <p>
-     * The standard rule needs another living unit of an owner the owner detects ({@link VisibilitySystem#isDetected}) and a mount of the unit whose
-     * filters select the target and its owner's relation (an enemy unless a filter lists the relations).
+     * The target must be another unit with hit points above {@code 0}, both units must have an owner, the unit's owner must detect the target
+     * ({@link VisibilitySystem#isDetected}), and a mount of the unit must have filters that select the target and its owner's relation (an enemy
+     * unless a filter lists the relations).
      *
      * @param unit       the attacking unit
      * @param targetUnit the target unit, or {@code null} for none
@@ -134,7 +134,7 @@ final class CombatTargeting implements Targeting {
     /**
      * Returns the weapon mount a unit attacks a target with.
      * <p>
-     * The standard mount is the first mount of the unit's type whose weapon filter and mount filter select the target's type.
+     * The mount is the first mount of the unit's type whose weapon filter and mount filter select the target's type.
      *
      * @param unit       the attacking unit
      * @param targetUnit the target unit
@@ -156,7 +156,7 @@ final class CombatTargeting implements Targeting {
     /**
      * Finds the target a unit acquires on its own, for example a guarding unit or a unit that moves attacking.
      * <p>
-     * The standard target is the nearest unit the unit can attack ({@link #canAttack}) within its target acquisition range after the
+     * The target is the nearest unit the unit can attack ({@link #canAttack}) within its target acquisition range after the
      * {@link Stat#TARGET_ACQUISITION_RANGE} modifiers, in world units, measured to the unit bounds of the game's spatial index; equally near units
      * go in index order ({@link SpatialIndex#findNearest}).
      *

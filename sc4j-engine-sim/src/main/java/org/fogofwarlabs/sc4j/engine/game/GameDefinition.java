@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.collision.CollisionSystem;
 import org.fogofwarlabs.sc4j.engine.collision.NoCollision;
 import org.fogofwarlabs.sc4j.engine.column.ColumnKey;
+import org.fogofwarlabs.sc4j.engine.content.definition.PlayerProperties;
 import org.fogofwarlabs.sc4j.engine.content.registry.ContentDefinition;
 import org.fogofwarlabs.sc4j.engine.content.registry.ContentRegistry;
 import org.fogofwarlabs.sc4j.engine.economy.EconomySystem;
@@ -13,6 +14,7 @@ import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.entity.pool.SlotPolicy;
 import org.fogofwarlabs.sc4j.engine.entity.pool.StandardSlotPolicy;
 import org.fogofwarlabs.sc4j.engine.game.system.*;
+import org.fogofwarlabs.sc4j.engine.game.tick.GameClock;
 import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
 import org.fogofwarlabs.sc4j.engine.game.tick.TickPhaseList;
 import org.fogofwarlabs.sc4j.engine.game.tick.TickPhaseSelector;
@@ -20,10 +22,7 @@ import org.fogofwarlabs.sc4j.engine.hook.HookFactory;
 import org.fogofwarlabs.sc4j.engine.hook.HookPoint;
 import org.fogofwarlabs.sc4j.engine.hook.HookRegistry;
 import org.fogofwarlabs.sc4j.engine.hook.HookTable;
-import org.fogofwarlabs.sc4j.engine.map.MapModel;
-import org.fogofwarlabs.sc4j.engine.map.MapPopulator;
-import org.fogofwarlabs.sc4j.engine.map.MapSource;
-import org.fogofwarlabs.sc4j.engine.map.StandardMapPopulator;
+import org.fogofwarlabs.sc4j.engine.map.*;
 import org.fogofwarlabs.sc4j.engine.order.NoOrders;
 import org.fogofwarlabs.sc4j.engine.order.OrderSystem;
 import org.fogofwarlabs.sc4j.engine.path.PathfindingSystem;
@@ -42,6 +41,10 @@ import org.fogofwarlabs.sc4j.engine.spatial.ScanningSpatialIndex;
 import org.fogofwarlabs.sc4j.engine.spatial.SpatialIndex;
 import org.fogofwarlabs.sc4j.engine.spatial.TableUnitBounds;
 import org.fogofwarlabs.sc4j.engine.spatial.UnitBoundsFactory;
+import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.LocalStateRebuilder;
+import org.fogofwarlabs.sc4j.engine.terrain.GameTerrain;
 import org.fogofwarlabs.sc4j.engine.terrain.TerrainLayerKey;
 import org.fogofwarlabs.sc4j.engine.terrain.TerrainStorage;
 import org.fogofwarlabs.sc4j.engine.visibility.OmniscientVisibility;
@@ -53,25 +56,24 @@ import java.util.*;
 
 /**
  * Holds what a mod registered for its games: the tick rate, the random generator, the pool capacities, the entity kinds with their factories,
- * slot policies, columns and whether their pools are local or have a scratch slot, the maps and how a map is put into a game, the unit bounds,
- * the systems, the hooks, the tick phases, the initializers and the content. Every game of a session is created from the same definition; the
+ * slot policies, columns, pool scopes and whether their pools have a scratch slot, the maps and how a map is put into a game, the unit bounds,
+ * the systems, the hooks, the tick phases, the initializers and the content. Every game of the mod is created from the same definition; the
  * definition is immutable.
  */
 public final class GameDefinition {
     /**
-     * Builds the {@link GameDefinition} of a mod during its registration. Without registrations, a definition has {@link TickRate#DEFAULT},
-     * the engine default generator ({@link PcgRandom}), the engine entity kinds {@link Unit#KIND} and {@link Projectile#KIND} with their own
-     * factories, {@link StandardSlotPolicy#REUSE_RECENT}, no column, shared pools without scratch slot, every pool capacity {@code 0}, no maps
-     * (a game has no map), the engine default map populator ({@link StandardMapPopulator}) and unit bounds ({@link TableUnitBounds}), unit counts
-     * kept by the unit lifecycle, no system, hook, phase or initializer and an empty content.
+     * Builds {@link GameDefinition} instances during the registration of a mod. Without registrations, a definition has
+     * {@link TickRate#DEFAULT}, the {@link PcgRandom} generator, the entity kinds {@link Unit#KIND} and {@link Projectile#KIND} with their own
+     * factories, {@link StandardSlotPolicy#REUSE_RECENT}, no column, shared pools without scratch slot, every pool capacity {@code 0}, no maps,
+     * the {@link StandardMapPopulator}, the {@link TableUnitBounds}, unit counts kept by the unit lifecycle, no system, hook, phase or initializer
+     * and an empty content.
      * <p>
-     * {@link #build()} closes the builder and builds the content ({@link ContentRegistry#build()}): later registrations fail, and later calls
-     * of {@link #build()} return the same definition. It also registers, after the mod's systems, the default of every engine system the mod
-     * left out, so that every other system finds it: in this order, the {@link DeclarativeRequirementSystem} without declared requirements
-     * (only the actions' own conditions), {@link UnlimitedEconomy}, {@link ScanningSpatialIndex}, {@link OmniscientVisibility},
-     * {@link StraightLinePathfinding}, {@link NoCollision}, {@link NoOrders}, {@link InstantHitProjectiles}, {@link NoProduction},
-     * {@link NoResearch}, {@link NoConstruction} and {@link NoRallyPoints}. A tick phase may name these keys whether the mod registers them or
-     * not.
+     * {@link #build()} closes the builder and builds the content ({@link ContentRegistry#build()}); later registrations fail and later builds
+     * return the same definition. It registers, after the mod's systems, the default of every engine system the mod left out, in this order:
+     * {@link DeclarativeRequirementSystem} without declared requirements, {@link UnlimitedEconomy}, {@link ScanningSpatialIndex},
+     * {@link OmniscientVisibility}, {@link StraightLinePathfinding}, {@link NoCollision}, {@link NoOrders}, {@link InstantHitProjectiles},
+     * {@link NoProduction}, {@link NoResearch}, {@link NoConstruction} and {@link NoRallyPoints}. A tick phase may name these keys whether the
+     * mod registers them or not.
      */
     public static final class Builder {
         private @NotNull TickRate tickRate;
@@ -83,7 +85,7 @@ public final class GameDefinition {
         private final @NotNull List<@NotNull SlotPolicy> slotPolicies;
         private final @NotNull List<@Nullable PoolLayout<?>> layouts;
         private final @NotNull List<@NotNull List<@NotNull ColumnKey<?>>> columns;
-        private final @NotNull List<@NotNull Boolean> localPools;
+        private final @NotNull List<@NotNull StateScope> poolScopes;
         private final @NotNull List<@NotNull Boolean> scratchSlots;
 
         private @Nullable MapSource maps;
@@ -96,6 +98,7 @@ public final class GameDefinition {
         private final @NotNull Map<@NotNull TerrainLayerKey, TerrainStorage.@NotNull Factory> terrainStorages;
 
         private final @NotNull SystemRegistry systems;
+        private final @NotNull List<@NotNull SystemKey<?>> machineSystems;
         private final @NotNull HookRegistry hooks;
         private final TickPhaseList.@NotNull Builder phases;
         private final @NotNull List<@NotNull GameInitializer> initializers;
@@ -117,7 +120,7 @@ public final class GameDefinition {
             this.slotPolicies = new ArrayList<>();
             this.layouts      = new ArrayList<>();
             this.columns      = new ArrayList<>();
-            this.localPools   = new ArrayList<>();
+            this.poolScopes   = new ArrayList<>();
             this.scratchSlots = new ArrayList<>();
 
             this.maps         = null;
@@ -129,10 +132,11 @@ public final class GameDefinition {
             this.terrainLayers   = new ArrayList<>();
             this.terrainStorages = new LinkedHashMap<>();
 
-            this.systems      = new SystemRegistry();
-            this.hooks        = new HookRegistry();
-            this.phases       = new TickPhaseList.Builder();
-            this.initializers = new ArrayList<>();
+            this.systems        = new SystemRegistry();
+            this.machineSystems = new ArrayList<>();
+            this.hooks          = new HookRegistry();
+            this.phases         = new TickPhaseList.Builder();
+            this.initializers   = new ArrayList<>();
 
             this.content = new ContentRegistry();
 
@@ -143,7 +147,7 @@ public final class GameDefinition {
         }
 
         /**
-         * Sets the nominal duration of one tick of every game.
+         * Sets the nominal duration of one tick of every game, the tick rate a game starts at ({@link GameClock#getTickRate()}).
          *
          * @param tickRate the tick rate
          * @return this instance for chaining
@@ -171,11 +175,10 @@ public final class GameDefinition {
         }
 
         /**
-         * Sets the maps the games are played on: every game resolves the map of its setup once, before its systems ({@link MapSource#require}),
-         * and reads it through {@link Game#getMap()}. A game whose map is built from its own systems sets no maps and attaches its map while it is
-         * created ({@link Game#attachMap}).
+         * Sets the maps the games are played on. Every game resolves the map of its setup once, before its systems ({@link MapSource#require}).
+         * A game that builds its own map sets no maps and attaches it while it is created ({@link Game#attachMap}).
          *
-         * @param maps the source of the maps, such as a {@link org.fogofwarlabs.sc4j.engine.map.MapCatalog}
+         * @param maps the source of the maps, such as a {@link MapCatalog}
          * @return this instance for chaining
          * @throws IllegalStateException if the builder is closed
          */
@@ -216,10 +219,9 @@ public final class GameDefinition {
 
         /**
          * Sets whether the unit lifecycle of every game keeps the unit counts of the players in the player table of the unit types
-         * ({@link org.fogofwarlabs.sc4j.engine.content.definition.PlayerProperties#UNIT_COUNT},
-         * {@link org.fogofwarlabs.sc4j.engine.content.definition.PlayerProperties#COMPLETED_UNIT_COUNT}). A game that keeps the counts under its
-         * own rules turns it off and writes the two columns itself; every reader of the counts (requirements, player actions, triggers) then reads
-         * the game's counts.
+         * ({@link PlayerProperties#UNIT_COUNT},
+         * {@link PlayerProperties#COMPLETED_UNIT_COUNT}). A game that turns it off writes the two
+         * columns itself.
          *
          * @param countingUnits {@code true} to let the unit lifecycle keep the counts, the default; {@code false} to keep them in the game
          * @return this instance for chaining
@@ -262,9 +264,8 @@ public final class GameDefinition {
         }
 
         /**
-         * Registers an entity kind: every game creates a pool of it, with the kind's own factory, {@link StandardSlotPolicy#REUSE_RECENT}, the
-         * kind's pool capacity and no column until they are set, shared with every machine unless it is set local, and without scratch slot
-         * unless one is set.
+         * Registers an entity kind: every game creates a pool of it with the kind's own factory, {@link StandardSlotPolicy#REUSE_RECENT}, the
+         * kind's pool capacity, no column, the {@link StateScope#SHARED} scope and no scratch slot until those are set.
          *
          * @param kind the entity kind
          * @return this instance for chaining
@@ -285,7 +286,7 @@ public final class GameDefinition {
             this.slotPolicies.add(StandardSlotPolicy.REUSE_RECENT);
             this.layouts.add(null);
             this.columns.add(new ArrayList<>());
-            this.localPools.add(false);
+            this.poolScopes.add(StateScope.SHARED);
             this.scratchSlots.add(false);
 
             return this;
@@ -343,34 +344,70 @@ public final class GameDefinition {
         }
 
         /**
-         * Sets whether the pool of an entity kind is local: its entities are this machine's own, such as the effects of the local person's
-         * presentation, so the game's state hash and its state snapshot leave the pool out ({@link GameDefinition#isLocalPool}), a restore
-         * leaves it as it is, and machines whose local pools differ stay in sync. The state the machines share must not depend on a local
-         * pool: no shared column of a shared pool may refer to its entities, and {@link Game#create} rejects a definition in which one does;
-         * a local column of a shared pool may ({@link ColumnKey#toLocal()}).
+         * Sets the scope of the pool of an entity kind ({@link StateScope}): which state hashes and which part of the state snapshot hold it
+         * ({@link GameDefinition#getPoolScope}).
          * <p>
-         * A local entity may refer to a shared one, but a restore brings the shared pools back with their generations: once the ticks run
-         * again, such a reference may name another entity that the new run put in the same slot. The system that owns the local entities
-         * clears or rebuilds them after every restore of a snapshot ({@link org.fogofwarlabs.sc4j.engine.state.snapshot.LocalStateRebuilder}).
+         * A {@link StateScope#MACHINE} pool is left out of the shared state hash ({@link Game#computeSharedStateHash()}) and kept in the full
+         * state hash and the snapshot. A {@link StateScope#LOCAL} pool is left out of both state hashes and the snapshot; a restore leaves it as
+         * it is. A column must not refer to a pool of a later scope than its own; {@link Game#create} rejects such a definition
+         * ({@link ColumnKey#withScope}).
+         * <p>
+         * After a restore, a local reference to a shared entity may name another entity in the same slot. The system that owns the local
+         * entities clears or rebuilds them ({@link LocalStateRebuilder}).
          *
          * @param kind  the registered entity kind
-         * @param local {@code true} if the pool is local, {@code false} if it is shared with every machine
+         * @param scope the scope of the pool
          * @return this instance for chaining
          * @throws IllegalArgumentException if the kind is not registered
          * @throws IllegalStateException    if the builder is closed
          */
-        public @NotNull Builder setLocalPool(@NotNull EntityKind<?> kind, boolean local) {
+        public @NotNull Builder setPoolScope(@NotNull EntityKind<?> kind, @NotNull StateScope scope) {
             this.requireOpen();
-            this.localPools.set(this.requireKindIndex(kind), local);
+            this.poolScopes.set(this.requireKindIndex(kind), scope);
 
             return this;
         }
 
         /**
-         * Sets whether the pool of an entity kind has a scratch slot ({@link EntityPool#acquireScratch()}): a stand-in entity whose columns a
-         * game fills to ask a type or placement question about an entity that does not exist yet, which the pool never allocates, lists,
-         * references or counts and the state hash and the state snapshot leave out. A pool with a scratch slot is one-based; {@link Game#create}
-         * rejects a definition whose pool layout makes such a pool zero-based ({@link PoolLayout#getIndexBase()}).
+         * Sets the scope of the state hash part of a registered system ({@link StateScope},
+         * {@link StateHashContributor}). A {@link StateScope#MACHINE} part is left out of the shared state
+         * hash ({@link Game#computeSharedStateHash()}): the game asks the system for the full pass only. It is kept in the full state hash
+         * ({@link Game#computeStateHash()}) and the state snapshot. A shared system that holds part of its state as machine state keeps the
+         * shared scope and leaves that part out of its shared pass
+         * ({@link StateHashContributor#hasMachineState()}). The scope stays when the system's factory is
+         * replaced. {@link Game#create} rejects a machine scope of a system that contributes no state hash part.
+         *
+         * @param key   the key of the registered system
+         * @param scope the scope of the system's state hash part, {@link StateScope#SHARED} or {@link StateScope#MACHINE}
+         * @return this instance for chaining
+         * @throws IllegalArgumentException if the system is not registered or the scope is {@link StateScope#LOCAL}
+         * @throws IllegalStateException    if the builder is closed
+         */
+        public @NotNull Builder setSystemScope(@NotNull SystemKey<?> key, @NotNull StateScope scope) {
+            this.requireOpen();
+
+            if (!this.systems.contains(key)) {
+                throw Exceptions.newIllegalArgumentException("The system {0} is not registered.", key);
+            }
+
+            if (scope == StateScope.LOCAL) {
+                throw Exceptions.newIllegalArgumentException("The state hash part of the system {0} cannot be local.", key);
+            }
+
+            this.machineSystems.remove(key);
+
+            if (scope == StateScope.MACHINE) {
+                this.machineSystems.add(key);
+            }
+
+            return this;
+        }
+
+        /**
+         * Sets whether the pool of an entity kind has a scratch slot ({@link EntityPool#acquireScratch()}): a stand-in entity for type or
+         * placement questions about an entity that does not exist yet, which the pool never allocates, lists, references or counts and which the
+         * state hash and the state snapshot leave out. A pool with a scratch slot is one-based; {@link Game#create} rejects a pool layout that
+         * makes it zero-based ({@link PoolLayout#getIndexBase()}).
          *
          * @param kind        the registered entity kind
          * @param scratchSlot {@code true} if the pool has a scratch slot, {@code false} otherwise
@@ -386,8 +423,8 @@ public final class GameDefinition {
         }
 
         /**
-         * Adds a column of the mod to the pool of an entity kind, for state no system declares (such as the points of a damage layer); the
-         * pool creates these columns in the order they are added, before the columns the systems declare.
+         * Adds a column of the mod to the pool of an entity kind, for state no system declares. The pool creates these columns in the order they
+         * are added, before the columns the systems declare.
          *
          * @param kind the registered entity kind
          * @param key  the column key
@@ -413,6 +450,9 @@ public final class GameDefinition {
 
         /**
          * Registers the factory of a system: appends the key, or replaces the factory of a registered key at its position.
+         * <p>
+         * A system that holds resources outside the game implements {@link AutoCloseable}; {@link Game#create} closes it only if the creation
+         * fails after the attach began. A created game closes none of its systems.
          *
          * @param <S>     the system type
          * @param key     the key
@@ -428,8 +468,8 @@ public final class GameDefinition {
         }
 
         /**
-         * Registers the factory of one hook: appends it after the hooks already registered. The game creates the hooks
-         * after its systems and attaches the hooks that are systems after the systems, in registration order.
+         * Registers the factory of one hook after the hooks already registered. The game creates the hooks after its systems and attaches the
+         * hooks that are systems after the systems, in registration order.
          *
          * @param <H>     the hook interface
          * @param point   the hook point
@@ -476,8 +516,7 @@ public final class GameDefinition {
         }
 
         /**
-         * Appends a registered system that is also a tick phase to the tick phases. The system interfaces do not force a phase, so the game checks
-         * when it is created that the system of the key is a {@link TickPhase}; a game that runs a system inside its own sequence does not list it.
+         * Appends a registered system that is also a {@link TickPhase} to the tick phases; the game checks the type when it is created.
          *
          * @param <S> the system type
          * @param key the key of the system
@@ -509,9 +548,9 @@ public final class GameDefinition {
         }
 
         /**
-         * Adds a terrain layer of the mod's own, such as creep or the amount left in a resource field: every game with a map has the layer in its
-         * terrain ({@link org.fogofwarlabs.sc4j.engine.terrain.GameTerrain}), with the map's values when the map's terrain has the layer and
-         * {@code 0} in every cell otherwise. Adding a layer again has no effect.
+         * Adds a terrain layer of the mod's own, such as a ground cover layer: every game with a map has the layer in its terrain
+         * ({@link GameTerrain}), with the map's values if the map's terrain has the layer and {@code 0}
+         * otherwise. Adding a layer again has no effect.
          *
          * @param key the layer key
          * @return this instance for chaining
@@ -528,11 +567,10 @@ public final class GameDefinition {
         }
 
         /**
-         * Puts a terrain layer of every game into storage the game supplies, such as game memory its own code writes as well
-         * ({@link TerrainStorage}): the game's layer reads and writes its cells through the storage the factory creates for the game, so it never
-         * goes stale. The layer is one of the map's terrain, such as the elevations ({@link TerrainLayerKey#ELEVATION}) or the passability of a
-         * movement layer ({@link TerrainLayerKey#ofPassability}), or one of the mod's own, which this adds ({@link #addTerrainLayer}). Setting
-         * the storage of a layer again replaces its factory.
+         * Puts a terrain layer of every game into storage the game supplies ({@link TerrainStorage}): the game's layer reads and writes its cells
+         * through the storage the factory creates for the game. The layer is one of the map's terrain, such as {@link TerrainLayerKey#ELEVATION}
+         * or a passability layer ({@link TerrainLayerKey#ofPassability}), or one of the mod's own, which this adds ({@link #addTerrainLayer}).
+         * Setting the storage of a layer again replaces its factory.
          *
          * @param key     the layer key
          * @param factory creates the storage of the layer for each game
@@ -598,11 +636,12 @@ public final class GameDefinition {
                                        List.copyOf(this.kinds), List.copyOf(this.factories),
                                        List.copyOf(this.slotPolicies), Collections.unmodifiableList(new ArrayList<>(this.layouts)),
                                        List.copyOf(frozenColumns),
-                                       List.copyOf(this.localPools), List.copyOf(this.scratchSlots),
+                                       List.copyOf(this.poolScopes), List.copyOf(this.scratchSlots),
                                        this.maps, this.mapPopulator, this.unitBounds, this.countingUnits,
                                        List.copyOf(this.terrainLayers),
                                        Map.copyOf(this.terrainStorages),
-                                       new SystemRegistry(this.systems), new HookRegistry(this.hooks), new TickPhaseList.Builder(this.phases),
+                                       new SystemRegistry(this.systems), List.copyOf(this.machineSystems), new HookRegistry(this.hooks),
+                                       new TickPhaseList.Builder(this.phases),
                                        List.copyOf(this.initializers), this.content.build());
 
             this.definition = built;
@@ -654,7 +693,7 @@ public final class GameDefinition {
     private final @NotNull List<@NotNull SlotPolicy> slotPolicies;
     private final @NotNull List<@Nullable PoolLayout<?>> layouts;
     private final @NotNull List<@NotNull List<@NotNull ColumnKey<?>>> columns;
-    private final @NotNull List<@NotNull Boolean> localPools;
+    private final @NotNull List<@NotNull StateScope> poolScopes;
     private final @NotNull List<@NotNull Boolean> scratchSlots;
 
     private final @Nullable MapSource maps;
@@ -667,6 +706,7 @@ public final class GameDefinition {
     private final @NotNull Map<@NotNull TerrainLayerKey, TerrainStorage.@NotNull Factory> terrainStorages;
 
     private final @NotNull SystemRegistry systems;
+    private final @NotNull List<@NotNull SystemKey<?>> machineSystems;
     private final @NotNull HookRegistry hooks;
     private final TickPhaseList.@NotNull Builder phases;
     private final @NotNull List<@NotNull GameInitializer> initializers;
@@ -677,11 +717,12 @@ public final class GameDefinition {
                            @NotNull List<@NotNull EntityKind<?>> kinds, @NotNull List<@NotNull EntityFactory<?>> factories,
                            @NotNull List<@NotNull SlotPolicy> slotPolicies, @NotNull List<@Nullable PoolLayout<?>> layouts,
                            @NotNull List<@NotNull List<@NotNull ColumnKey<?>>> columns,
-                           @NotNull List<@NotNull Boolean> localPools, @NotNull List<@NotNull Boolean> scratchSlots,
+                           @NotNull List<@NotNull StateScope> poolScopes, @NotNull List<@NotNull Boolean> scratchSlots,
                            @Nullable MapSource maps, @NotNull MapPopulator mapPopulator, @NotNull UnitBoundsFactory unitBounds, boolean countingUnits,
                            @NotNull List<@NotNull TerrainLayerKey> terrainLayers,
                            @NotNull Map<@NotNull TerrainLayerKey, TerrainStorage.@NotNull Factory> terrainStorages,
-                           @NotNull SystemRegistry systems, @NotNull HookRegistry hooks, TickPhaseList.@NotNull Builder phases,
+                           @NotNull SystemRegistry systems, @NotNull List<@NotNull SystemKey<?>> machineSystems, @NotNull HookRegistry hooks,
+                           TickPhaseList.@NotNull Builder phases,
                            @NotNull List<@NotNull GameInitializer> initializers, @NotNull ContentDefinition content) {
         this.tickRate       = tickRate;
         this.randomFactory  = randomFactory;
@@ -692,7 +733,7 @@ public final class GameDefinition {
         this.slotPolicies = slotPolicies;
         this.layouts      = layouts;
         this.columns      = columns;
-        this.localPools   = localPools;
+        this.poolScopes   = poolScopes;
         this.scratchSlots = scratchSlots;
 
         this.maps         = maps;
@@ -704,16 +745,17 @@ public final class GameDefinition {
         this.terrainLayers   = terrainLayers;
         this.terrainStorages = terrainStorages;
 
-        this.systems      = systems;
-        this.hooks        = hooks;
-        this.phases       = phases;
-        this.initializers = initializers;
+        this.systems        = systems;
+        this.machineSystems = machineSystems;
+        this.hooks          = hooks;
+        this.phases         = phases;
+        this.initializers   = initializers;
 
         this.content = content;
     }
 
     /**
-     * @return the nominal duration of one tick
+     * @return the nominal duration of one tick, the tick rate a game starts at ({@link GameClock#getTickRate()})
      */
     public @NotNull TickRate getTickRate() {
         return this.tickRate;
@@ -801,8 +843,7 @@ public final class GameDefinition {
     }
 
     /**
-     * Returns the columns the mod added to the pool of an entity kind ({@link Builder#addColumn}); the systems declare theirs when a game is
-     * created.
+     * Returns the columns the mod added to the pool of an entity kind ({@link Builder#addColumn}), without the columns the systems declare.
      *
      * @param kind the registered entity kind
      * @return the column keys in the order they were added
@@ -813,14 +854,29 @@ public final class GameDefinition {
     }
 
     /**
-     * Tells whether the pool of an entity kind is local ({@link Builder#setLocalPool}): left out of the state hash and the state snapshot.
+     * Returns the scope of the pool of an entity kind ({@link Builder#setPoolScope}).
      *
      * @param kind the registered entity kind
-     * @return {@code true} if the pool is local, {@code false} if it is shared with every machine
+     * @return the scope of the pool, {@link StateScope#SHARED} unless another is set
      * @throws IllegalArgumentException if the kind is not registered
      */
-    public boolean isLocalPool(@NotNull EntityKind<?> kind) {
-        return this.localPools.get(this.requireKindIndex(kind));
+    public @NotNull StateScope getPoolScope(@NotNull EntityKind<?> kind) {
+        return this.poolScopes.get(this.requireKindIndex(kind));
+    }
+
+    /**
+     * Returns the scope of the state hash part of a registered system ({@link Builder#setSystemScope}).
+     *
+     * @param key the key of the registered system
+     * @return the scope of the system's state hash part, {@link StateScope#SHARED} unless another is set
+     * @throws IllegalArgumentException if the system is not registered
+     */
+    public @NotNull StateScope getSystemScope(@NotNull SystemKey<?> key) {
+        if (!this.systems.contains(key)) {
+            throw Exceptions.newIllegalArgumentException("The system {0} is not registered.", key);
+        }
+
+        return this.machineSystems.contains(key) ? StateScope.MACHINE : StateScope.SHARED;
     }
 
     /**
@@ -901,7 +957,7 @@ public final class GameDefinition {
     }
 
     /**
-     * @return the terrain layers of the mod's own, in the order they were added
+     * @return the terrain layers added with {@link Builder#addTerrainLayer} or {@link Builder#setTerrainStorage}, in the order they were added
      */
     public @NotNull List<@NotNull TerrainLayerKey> getTerrainLayers() {
         return this.terrainLayers;

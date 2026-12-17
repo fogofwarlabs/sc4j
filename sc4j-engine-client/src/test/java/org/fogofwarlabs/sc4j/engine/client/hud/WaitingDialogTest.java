@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.client.hud;
 
+import org.fogofwarlabs.sc4j.base.work.DirectWorkService;
 import org.fogofwarlabs.sc4j.engine.client.SkirmishSessionScenario;
 import org.fogofwarlabs.sc4j.engine.client.camera.Camera;
 import org.fogofwarlabs.sc4j.engine.client.display.DisplayScale;
@@ -29,10 +30,7 @@ import java.io.IOException;
 import java.util.List;
 
 /**
- * Tests the network waiting dialog of the engine game screen: a local session has none; a network session shows it at the world's centre
- * only while its barrier has overdue participants, with their names and the countdown, and a press on its drop button requests their drop at
- * the transport and counts as a button press. A minimap drag released over the dialog ends, and opening the dialog cancels the press the HUD
- * holds.
+ * Tests the network waiting dialog of the engine game screen: when it shows, its countdowns, its drop button and the presses it ends.
  */
 final class WaitingDialogTest {
     private static final int WIDTH = 800;
@@ -40,9 +38,12 @@ final class WaitingDialogTest {
     private static final int LINE_HEIGHT = 6;
     private static final float CHARACTER_WIDTH = 5;
     private static final long OVERDUE_MILLISECONDS = 2000;
+    private static final long DROP_REQUEST_MILLISECONDS = 5000;
     private static final long DROP_MILLISECONDS = 10000;
     private static final long LATER_MILLISECONDS = 3500;
-    private static final int COUNTDOWN_SECONDS = 7;
+    private static final long DROPPABLE_MILLISECONDS = 6000;
+    private static final int DROP_REQUEST_SECONDS = 2;
+    private static final int DROP_SECONDS = 4;
     private static final int REMOTE_SLOT = 0;
     private static final float HALF_DIVISOR = 2;
     private static final @NotNull String REMOTE_NAME = "Morgan#a1b2c3";
@@ -54,7 +55,7 @@ final class WaitingDialogTest {
         private final @NotNull WaitingPeers waiting;
 
         private StalledTransport() {
-            this.waiting = new WaitingPeers(OVERDUE_MILLISECONDS, DROP_MILLISECONDS);
+            this.waiting = new WaitingPeers(new WaitingTimes(OVERDUE_MILLISECONDS, DROP_REQUEST_MILLISECONDS, DROP_MILLISECONDS));
         }
 
         @Override
@@ -73,7 +74,7 @@ final class WaitingDialogTest {
         }
 
         @Override
-        public @NotNull WaitingPeers getWaitingPeers() {
+        public @NotNull WaitingPeers getWaitingState() {
             return this.waiting;
         }
     }
@@ -105,8 +106,8 @@ final class WaitingDialogTest {
         }
 
         /**
-         * Called when the layer drops the press of the area without a release: a new press of the HUD, the area hidden or leaving the HUD, the HUD
-         * closing, a modal layer opening over the game screen. The area no longer holds the press, and nothing activates.
+         * Called when the layer drops the press of the area without a release, for example when the area is hidden or the HUD closes. Nothing
+         * activates.
          *
          * @param area the area whose press ended
          */
@@ -153,7 +154,7 @@ final class WaitingDialogTest {
         SessionRoster roster = SessionRoster.of(List.of(local, remote), List.of(localPlayer, game.getPlayer(REMOTE_SLOT)), local);
         LockstepSession lockstep = new LockstepSession(game, transport, commands, roster, new TurnSchedule(1, 1), null, null);
 
-        return SessionFactory.createNetwork(lockstep, commands, localPlayer);
+        return SessionFactory.createNetwork(new DirectWorkService().getRoot(), lockstep, commands, localPlayer);
     }
 
     private static void press(@NotNull UiLayerStack layers, @NotNull GameScreen screen, float x, float y) {
@@ -170,7 +171,7 @@ final class WaitingDialogTest {
     }
 
     @Test
-    void waiting_dialog_shows_the_overdue_players_and_drops_them_on_a_press() throws IOException {
+    void waiting_dialog_shows_the_overdue_players_and_drops_them_on_a_press_once_allowed() throws IOException {
         SkirmishSessionScenario skirmish = new SkirmishSessionScenario();
         LockstepPeer remote = new LockstepPeer(1);
         StalledTransport transport = new StalledTransport();
@@ -189,20 +190,22 @@ final class WaitingDialogTest {
 
             screen.setListener(listener);
             dialog.setPeerNames(peer -> peer == remote ? REMOTE_NAME : "");
-            transport.getWaitingPeers().update(List.of(remote), 0);
+            transport.getWaitingState().update(List.of(remote), 0);
             screen.draw(UiSurface.of(WIDTH, HEIGHT, DisplayScale.ONE));
 
             Assertions.assertFalse(dialog.isWaiting(), "an awaited player is not overdue at once");
             Assertions.assertFalse(layers.contains(dialog));
             Assertions.assertEquals(0, dialog.getWidth());
 
-            transport.getWaitingPeers().update(List.of(remote), LATER_MILLISECONDS);
+            transport.getWaitingState().update(List.of(remote), LATER_MILLISECONDS);
             screen.draw(UiSurface.of(WIDTH, HEIGHT, DisplayScale.ONE));
 
             Assertions.assertTrue(dialog.isWaiting());
-            Assertions.assertEquals(COUNTDOWN_SECONDS, dialog.getCountdownSeconds());
+            Assertions.assertEquals(DROP_REQUEST_SECONDS, dialog.getCountdownSeconds());
+            Assertions.assertEquals(DROP_REQUEST_SECONDS, dialog.getCountdownSeconds(remote), "the row counts down to the drop request");
+            Assertions.assertFalse(dialog.getDropButton().isEnabled(), "nobody may be dropped yet");
             Assertions.assertEquals(WIDTH / HALF_DIVISOR, dialog.getX() + dialog.getWidth() / HALF_DIVISOR,
-                                    "the dialog stands at the world's centre");
+                                    "the dialog stands at the world's center");
             Assertions.assertEquals((StandardHudLayout.RESOURCE_BAR_HEIGHT + HEIGHT - StandardHudLayout.PANEL_HEIGHT) / HALF_DIVISOR,
                                     dialog.getY() + dialog.getHeight() / HALF_DIVISOR);
             Assertions.assertTrue(dialog.getWidth() >=
@@ -223,10 +226,21 @@ final class WaitingDialogTest {
 
             press(layers, screen, buttonX, buttonY);
 
-            Assertions.assertEquals(1, listener.pressCount, "the drop button counts as a button press");
-            Assertions.assertEquals(List.of(remote), transport.getWaitingPeers().takeDueDrops(), "the press requests the overdue player's drop");
+            Assertions.assertEquals(0, listener.pressCount, "the disabled drop button presses nothing");
+            Assertions.assertEquals(List.of(), transport.getWaitingState().takeDueDrops());
 
-            transport.getWaitingPeers().clear();
+            transport.getWaitingState().update(List.of(remote), DROPPABLE_MILLISECONDS);
+            screen.draw(UiSurface.of(WIDTH, HEIGHT, DisplayScale.ONE));
+
+            Assertions.assertTrue(dialog.getDropButton().isEnabled());
+            Assertions.assertEquals(DROP_SECONDS, dialog.getCountdownSeconds(remote), "the row counts down to the drop");
+
+            press(layers, screen, buttonX, buttonY);
+
+            Assertions.assertEquals(1, listener.pressCount, "the drop button counts as a button press");
+            Assertions.assertEquals(List.of(remote), transport.getWaitingState().takeDueDrops(), "the press requests the overdue player's drop");
+
+            transport.getWaitingState().clear();
             screen.draw(UiSurface.of(WIDTH, HEIGHT, DisplayScale.ONE));
 
             Assertions.assertFalse(dialog.isWaiting(), "the dialog goes once nobody is awaited");
@@ -249,8 +263,8 @@ final class WaitingDialogTest {
 
             Assertions.assertNotNull(dialog);
 
-            transport.getWaitingPeers().update(List.of(remote), 0);
-            transport.getWaitingPeers().update(List.of(remote), LATER_MILLISECONDS);
+            transport.getWaitingState().update(List.of(remote), 0);
+            transport.getWaitingState().update(List.of(remote), LATER_MILLISECONDS);
             screen.draw(UiSurface.of(WIDTH, HEIGHT, DisplayScale.ONE));
 
             Assertions.assertTrue(dialog.isWaiting());
@@ -263,11 +277,11 @@ final class WaitingDialogTest {
 
             Assertions.assertTrue(minimap.isDragging());
 
-            float centreX = camera.getX();
+            float centerX = camera.getX();
 
             screen.handleInput(InputEvent.createPointerMoved(minimap.getX(), minimap.getY()));
 
-            Assertions.assertNotEquals(centreX, camera.getX(), "the drag follows the pointer");
+            Assertions.assertNotEquals(centerX, camera.getX(), "the drag follows the pointer");
 
             float cameraX = camera.getX();
             float cameraY = camera.getY();
@@ -314,8 +328,8 @@ final class WaitingDialogTest {
 
             Assertions.assertTrue(area.isPressed());
 
-            transport.getWaitingPeers().update(List.of(remote), 0);
-            transport.getWaitingPeers().update(List.of(remote), LATER_MILLISECONDS);
+            transport.getWaitingState().update(List.of(remote), 0);
+            transport.getWaitingState().update(List.of(remote), LATER_MILLISECONDS);
             screen.layOut(WIDTH, HEIGHT);
 
             Assertions.assertTrue(layers.contains(dialog));

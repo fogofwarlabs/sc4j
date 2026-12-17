@@ -4,8 +4,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
- * Tests the square grid over the world plane: cell lookups of world positions, cell centres and corners, the clockwise neighbours, the rings,
- * the overlap with rectangles and the subdivision into walk cells.
+ * Tests the cell lookups, neighbours, rings, overlaps and subdivision of {@link SquareGridTopology}.
  */
 final class SquareGridTopologyTest {
     private static final int CELL_SIZE = 32;
@@ -13,7 +12,7 @@ final class SquareGridTopologyTest {
     private static final int ROWS = 3;
 
     @Test
-    void square_grid_finds_the_cell_of_a_world_position_and_its_centre() {
+    void square_grid_finds_the_cell_of_a_world_position_and_its_center() {
         SquareGridTopology grid = new SquareGridTopology(CELL_SIZE, COLUMNS, ROWS);
 
         Assertions.assertEquals(COLUMNS * CELL_SIZE, grid.getWorldWidth());

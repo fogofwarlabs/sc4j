@@ -11,16 +11,15 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * Holds the rules of a content that are not table values: the modifiers of each stat and the damage layers of each unit type. The content
- * registry builds it with the content definition ({@code ContentDefinition.getRules()}); it is immutable and shared by every game of the
- * definition, whose per-game state stays in the game.
+ * Holds the rules of a content that are not table values: the modifiers of each stat and the damage layers of each unit type. It belongs to
+ * the content definition ({@code ContentDefinition.getRules()}), is immutable and is shared by every game of the definition.
  * <p>
  * Determinism contract: {@link #apply} applies the modifiers of a stat in registration order and allocates nothing; the damage layers of a
  * unit type keep the order they were added in.
  */
 public final class ContentRules {
     /**
-     * Builds {@link ContentRules} instances; the content registry fills one while a mod registers.
+     * Builds {@link ContentRules} instances.
      */
     public static final class Builder {
         private final @NotNull List<@NotNull Stat<?>> modifierStats;
@@ -176,7 +175,7 @@ public final class ContentRules {
     }
 
     /**
-     * Returns the damage layers of the unit type at an index, for code that resolved the index once.
+     * Returns the damage layers of the unit type at an index.
      *
      * @param typeIndex the unit type index in the content
      * @return the damage layers, empty for a type without any; the list cannot be changed

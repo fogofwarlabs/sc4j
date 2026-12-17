@@ -1,11 +1,15 @@
 package org.fogofwarlabs.sc4j.engine.client.audio;
 
+import org.fogofwarlabs.sc4j.engine.animation.effect.SoundPlayback;
+import org.fogofwarlabs.sc4j.engine.animation.effect.SoundPlayer;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * One sound started by {@link SoundChannels#play}: it plays until it ends, is stopped or another sound replaces it on its channel.
+ * Represents one sound started by {@link SoundChannels#play}. It plays until it ends, is stopped or is replaced by another sound on its channel.
+ * <p>
+ * A {@link SoundPlayer} returns it as the playback of a sound raised by a tick.
  */
-public final class PlayingSound {
+public final class PlayingSound implements SoundPlayback {
     private final @NotNull SoundChannels channels;
     private final int channel;
 
@@ -35,11 +39,20 @@ public final class PlayingSound {
     }
 
     /**
-     * @return {@code true} if the sound still plays, {@code false} otherwise (it ended, was stopped or was replaced)
+     * @return {@code true} if the sound still plays, {@code false} if it ended, was stopped or was replaced
      * @throws IllegalStateException if the device fails
      */
     public boolean isPlaying() {
         return this.channels.isPlaying(this);
+    }
+
+    /**
+     * @return the time the sound still plays in nanoseconds on the device clock, {@code 0} once it ended, was stopped or was replaced
+     * @throws IllegalStateException if the device fails
+     */
+    @Override
+    public long getRemainingNanos() {
+        return this.channels.getRemainingNanos(this);
     }
 
 
@@ -48,6 +61,7 @@ public final class PlayingSound {
      *
      * @throws IllegalStateException if the device fails
      */
+    @Override
     public void stop() {
         this.channels.stop(this);
     }

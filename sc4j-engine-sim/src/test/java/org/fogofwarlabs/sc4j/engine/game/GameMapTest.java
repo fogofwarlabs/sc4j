@@ -15,9 +15,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Tests how a game gets its map: a map source builds it from the setup's options, or a system or an initializer attaches it while the game is
- * created, and the game then has its terrain with the definition's layers and its terrain listeners and runs its later initializers and its map
- * populator with the map; a game refuses the state snapshot of a game that differs in whether it has a terrain.
+ * Tests how a game gets its map: from a map source or attached by a system or an initializer while the game is created, with its terrain,
+ * terrain listeners, later initializers and map populator.
  */
 final class GameMapTest {
     private static final int MAP_TILES = 8;
@@ -148,8 +147,8 @@ final class GameMapTest {
     }
 
     private static @NotNull GameSetup createSetup(@NotNull GameOptions options) {
-        return new GameSetup.Builder(new MapReference("built", new byte[0])).addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
-                                                                            .setOptions(options)
-                                                                            .build();
+        return new GameSetup.Builder(new MapReference("built", 0L, new byte[0])).addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
+                                                                                .setOptions(options)
+                                                                                .build();
     }
 }

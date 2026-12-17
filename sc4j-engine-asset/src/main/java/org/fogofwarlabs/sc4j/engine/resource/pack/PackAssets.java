@@ -17,7 +17,7 @@ import java.util.Map;
  * Provides the resources of an engine standard data pack, a folder, a zip archive or the resources of a class loader: each resource type
  * the pack offers reads the resources listed in one section of the manifest with its loader. The package description gives the file format.
  * <p>
- * A new pack offers every engine type ({@link ResourceTypes}) but texture sheets, in the sections {@value #SPRITE_SHEETS}, {@value #PALETTES},
+ * An opened pack offers every engine type ({@link ResourceTypes}) but texture sheets, in the sections {@value #SPRITE_SHEETS}, {@value #PALETTES},
  * {@value #TILESETS} (tile graphics and tileset legends), {@value #PICTURES}, {@value #SOUNDS}, {@value #STRING_TABLES}, {@value #FONTS} and
  * {@value #FILES}; a mod adds the types of its own formats with {@link #addType}. The pack reads its manifest when it is opened and every
  * other file when a resource is loaded; it keeps nothing.
@@ -225,6 +225,7 @@ public final class PackAssets implements ResourceProvider, Closeable {
 
         return type.cast(entry.loader.load(this.source, path));
     }
+
 
     /**
      * Closes the pack; a zip archive is closed, and later loads fail.

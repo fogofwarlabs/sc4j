@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.translate.service.model;
 
 /**
- * The devices a translation model may run on.
+ * Lists the devices a translation model may run on.
  */
 public enum TranslationDevice {
     /**

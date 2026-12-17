@@ -18,9 +18,8 @@ import org.jetbrains.annotations.NotNull;
 import java.io.IOException;
 
 /**
- * Creates the world view parts of a demo game: the demo selects the engine {@link IsometricProjection}, whose diamond is the size of the tile
- * pictures of the map's tileset in the pack, and draws the terrain with the engine {@link TilesetLayer} over the tile codes of the game's
- * terrain, so a tile the game changes shows. The pack and the maps stay free of projection data: a tileset only states its tile size and shape.
+ * Creates the world view parts of a demo game: the engine {@link IsometricProjection} with diamonds of the size of the tile pictures of the
+ * map's tileset, and the engine {@link TilesetLayer} over the tile codes of the game's terrain.
  */
 public final class DemoWorldUtils {
     /**

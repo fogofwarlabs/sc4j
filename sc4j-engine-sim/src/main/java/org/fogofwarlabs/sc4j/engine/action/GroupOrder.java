@@ -12,18 +12,14 @@ import org.jetbrains.annotations.Nullable;
 import java.util.List;
 
 /**
- * Holds one group order while its units take their orders ({@link PlayerActions#issueGroupOrder}): the request, the order type the group was asked
- * for before a resolver chose each unit's order, the group's target, whether the orders are queued, the units of the group and the state the game
- * keeps for the group. The resolver ({@link OrderResolver}) and the order system ({@link OrderSystem#issue(GroupOrder, Unit, OrderType)}) get it with
- * each unit, so a game gives each unit its order in the group's form, such as a destination in the group's formation, an order of the unit's attached
- * unit, a producer's rally point or a mark on each commanded unit, from the group order alone.
+ * Holds one group order while its units take their orders ({@link PlayerActions#issueGroupOrder}): the request, the order type the group was
+ * asked for, the group's target, whether the orders are queued, the units of the group and the state the game keeps for the group. The resolver
+ * ({@link OrderResolver}) and the order system ({@link OrderSystem#issue(GroupOrder, Unit, OrderType)}) get it with each unit.
  * <p>
- * The state is the object the caller passed to the group order, or none: the game reads it as its own type ({@link #findState}) and keeps in it
- * what belongs to one group, such as the formation it computes for the first unit and uses for the others.
+ * The state is the object the caller passed to the group order, or none; the game reads it as its own type ({@link #findState}).
  * <p>
- * The player actions fill the group order when it starts and empty it when it ends: it is handed out only while the group order runs, and
- * reading it between group orders throws. They reuse one instance, so a group order allocates none, and a reference kept past the call reads
- * the next group order: keep none. A group order given while another one runs gets an instance of its own.
+ * The group order is valid only while it runs; reading it between group orders throws. The player actions reuse one instance, so callers must
+ * not keep a reference past the call. A group order given while another one runs gets an instance of its own.
  */
 public final class GroupOrder {
     private static <T> @NotNull T requireRunning(@Nullable T value) {
@@ -45,7 +41,7 @@ public final class GroupOrder {
     private @Nullable Object state;
 
     /**
-     * Creates a {@link GroupOrder} instance that holds no group order. Only the player actions create group orders.
+     * Creates a {@link GroupOrder} instance that holds no group order.
      */
     GroupOrder() {
         this.request = null;
@@ -59,7 +55,7 @@ public final class GroupOrder {
     }
 
     /**
-     * @return the request of the group order: the issuing player, the command that carries it and whether it is a preview
+     * @return the request of the group order
      * @throws IllegalStateException if the group order does not run
      */
     public @NotNull ActionRequest getRequest() {
@@ -67,7 +63,7 @@ public final class GroupOrder {
     }
 
     /**
-     * @return the units of the group, in the order they are ordered, as the caller passed them
+     * @return the units of the group as the caller passed them, in the order they are ordered
      * @throws IllegalStateException if the group order does not run
      */
     public @NotNull List<? extends Unit> getUnits() {
@@ -164,7 +160,7 @@ public final class GroupOrder {
     }
 
     /**
-     * Empties the group order when it ends, so it holds no unit, target or state.
+     * Empties the group order when it ends.
      */
     void finish() {
         this.request = null;

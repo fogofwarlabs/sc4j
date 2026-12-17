@@ -19,7 +19,7 @@ import java.util.Properties;
 
 /**
  * Tests the mod plugin on a throwaway mod: the mod id it reads from {@code sc4j-mod.json}, the versions it writes into it, the source
- * manifests it refuses and the mod API every mod compiles against.
+ * manifests it refuses, the mod API every mod compiles against and the script host natives of its tests and runs.
  */
 final class ModPluginTest {
     private static final @NotNull String MOD_VERSION = "1.2.0-SNAPSHOT";
@@ -50,6 +50,21 @@ final class ModPluginTest {
                                                                 println('Compile modules: ' + modules.get().join(' '))
                                                             }
                                                         }
+                                                        
+                                                        tasks.register('printScriptNatives') {
+                                                            def property = 'org.fogofwarlabs.sc4j.wasmtime.librarypath'
+                                                            def folders = provider {
+                                                                [tasks.named('test', Test).get(), tasks.named('run', JavaExec).get()].collect { task ->
+                                                                    task.systemProperties[property] + ' ' +
+                                                                    task.dependsOn.any { dependency ->
+                                                                        dependency instanceof TaskProvider && dependency.name == 'prepareScriptNatives'
+                                                                    }
+                                                                }
+                                                            }
+                                                            doLast {
+                                                                println('Script natives: ' + folders.get().join(', '))
+                                                            }
+                                                        }
                                                         """;
     private static final @NotNull String MOD_ID_BLOCK = """
                                                         
@@ -59,7 +74,46 @@ final class ModPluginTest {
                                                         """;
     private static final @NotNull String PRINT_JAR_NAME_TASK = "printJarName";
     private static final @NotNull String PRINT_COMPILE_MODULES_TASK = "printCompileModules";
+    private static final @NotNull String PRINT_SCRIPT_NATIVES_TASK = "printScriptNatives";
     private static final @NotNull String PROCESS_RESOURCES_TASK = "processResources";
+
+    private static @NotNull Properties readEngineProperties() throws IOException {
+        Properties properties = new Properties();
+
+        try (InputStream input = ModExtension.class.getResourceAsStream("engine.properties")) {
+            Assertions.assertNotNull(input);
+            properties.load(input);
+        }
+
+        return properties;
+    }
+
+    private static void writeProject(@NotNull Path project, @NotNull String version, @NotNull String manifest) throws IOException {
+        writeProject(project, version, null, manifest);
+    }
+
+    private static void writeProject(@NotNull Path project, @NotNull String version, @Nullable String modId, @Nullable String manifest) throws IOException {
+        Path manifestFile = project.resolve(SOURCE_MANIFEST);
+        String modIdBlock = modId == null ? "" : MOD_ID_BLOCK.formatted(modId);
+
+        Files.createDirectories(manifestFile.getParent());
+        Files.writeString(project.resolve("settings.gradle"), SETTINGS_SCRIPT, StandardCharsets.UTF_8);
+        Files.writeString(project.resolve("build.gradle"), BUILD_SCRIPT.formatted(version, modIdBlock), StandardCharsets.UTF_8);
+
+        if (manifest == null) {
+            Files.deleteIfExists(manifestFile);
+        } else {
+            Files.writeString(manifestFile, manifest, StandardCharsets.UTF_8);
+        }
+    }
+
+    private static @NotNull GradleRunner createRunner(@NotNull Path project) {
+        return createRunner(project, PROCESS_RESOURCES_TASK);
+    }
+
+    private static @NotNull GradleRunner createRunner(@NotNull Path project, @NotNull String @NotNull ... tasks) {
+        return GradleRunner.create().withProjectDir(project.toFile()).withPluginClasspath().withArguments(tasks);
+    }
 
     @Test
     void engine_api_version_should_be_the_major_and_minor_version_of_the_engine_version() throws IOException {
@@ -76,8 +130,8 @@ final class ModPluginTest {
         writeProject(project, MOD_VERSION, "{\n  \"format\": 1,\n  \"id\": \"test-mod\"\n}\n");
         createRunner(project).build();
 
-        Assertions.assertEquals("{\n  \"version\": \"" + MOD_VERSION + "\",\n  \"engine\": \"" + engineApi + "\",\n  \"format\": 1,\n"
-                                + "  \"id\": \"test-mod\"\n}\n", Files.readString(project.resolve(BUILT_MANIFEST), StandardCharsets.UTF_8));
+        Assertions.assertEquals("{\n  \"version\": \"" + MOD_VERSION + "\",\n  \"engine\": \"" + engineApi + "\",\n  \"format\": 1,\n" +
+                                "  \"id\": \"test-mod\"\n}\n", Files.readString(project.resolve(BUILT_MANIFEST), StandardCharsets.UTF_8));
     }
 
     @Test
@@ -116,8 +170,8 @@ final class ModPluginTest {
 
         Assertions.assertTrue(missing.getOutput().contains("The manifest sc4j-mod.json has no \"format\": set it to " + format + "."),
                               missing.getOutput());
-        Assertions.assertTrue(other.getOutput().contains("The manifest sc4j-mod.json has the format " + (format + 1) + "; SC4J "
-                                                         + engine.getProperty("version") + " reads format " + format + "."), other.getOutput());
+        Assertions.assertTrue(other.getOutput().contains("The manifest sc4j-mod.json has the format " + (format + 1) + "; SC4J " +
+                                                         engine.getProperty("version") + " reads format " + format + "."), other.getOutput());
     }
 
     @Test
@@ -182,41 +236,15 @@ final class ModPluginTest {
         Assertions.assertTrue(result.getOutput().contains("Compile modules: " + String.join(" ", modApi)), result.getOutput());
     }
 
-    private static @NotNull Properties readEngineProperties() throws IOException {
-        Properties properties = new Properties();
+    @Test
+    void run_and_test_should_load_the_script_host_natives_that_prepare_script_natives_stages(@TempDir @NotNull Path project) throws IOException {
+        BuildResult result;
 
-        try (InputStream input = ModExtension.class.getResourceAsStream("engine.properties")) {
-            Assertions.assertNotNull(input);
-            properties.load(input);
-        }
+        writeProject(project, MOD_VERSION, "{\n  \"format\": 1,\n  \"id\": \"test-mod\"\n}\n");
+        result = createRunner(project, PRINT_SCRIPT_NATIVES_TASK).build();
 
-        return properties;
-    }
+        String folder = project.toRealPath().resolve("build/sc4j-run/script-natives").toString();
 
-    private static void writeProject(@NotNull Path project, @NotNull String version, @NotNull String manifest) throws IOException {
-        writeProject(project, version, null, manifest);
-    }
-
-    private static void writeProject(@NotNull Path project, @NotNull String version, @Nullable String modId, @Nullable String manifest) throws IOException {
-        Path manifestFile = project.resolve(SOURCE_MANIFEST);
-        String modIdBlock = modId == null ? "" : MOD_ID_BLOCK.formatted(modId);
-
-        Files.createDirectories(manifestFile.getParent());
-        Files.writeString(project.resolve("settings.gradle"), SETTINGS_SCRIPT, StandardCharsets.UTF_8);
-        Files.writeString(project.resolve("build.gradle"), BUILD_SCRIPT.formatted(version, modIdBlock), StandardCharsets.UTF_8);
-
-        if (manifest == null) {
-            Files.deleteIfExists(manifestFile);
-        } else {
-            Files.writeString(manifestFile, manifest, StandardCharsets.UTF_8);
-        }
-    }
-
-    private static @NotNull GradleRunner createRunner(@NotNull Path project) {
-        return createRunner(project, PROCESS_RESOURCES_TASK);
-    }
-
-    private static @NotNull GradleRunner createRunner(@NotNull Path project, @NotNull String @NotNull ... tasks) {
-        return GradleRunner.create().withProjectDir(project.toFile()).withPluginClasspath().withArguments(tasks);
+        Assertions.assertTrue(result.getOutput().contains("Script natives: " + folder + " true, " + folder + " true"), result.getOutput());
     }
 }

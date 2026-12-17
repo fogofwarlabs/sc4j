@@ -1,10 +1,14 @@
 package org.fogofwarlabs.sc4j.translate.service;
 
+import org.fogofwarlabs.sc4j.base.work.WorkService;
+import org.fogofwarlabs.sc4j.base.work.WorkSettings;
 import org.fogofwarlabs.sc4j.translate.*;
 import org.fogofwarlabs.sc4j.translate.service.model.TranslationDevice;
 import org.fogofwarlabs.sc4j.translate.service.model.TranslationModelOptions;
 import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -25,8 +29,32 @@ final class TranslationServiceTest {
     private static final @NotNull Duration LONG_IDLE_TIME = Duration.ofMinutes(10);
     private static final long WAIT_SECONDS = 10;
 
+    private static @NotNull Translation translate(@NotNull TranslationService service, @NotNull TranslationRequest request) throws ExecutionException,
+                                                                                                                                   InterruptedException,
+                                                                                                                                   TimeoutException {
+        return service.translate(request).get(WAIT_SECONDS, TimeUnit.SECONDS);
+    }
+
+
+    private @NotNull WorkService work;
+
     @TempDir
     Path folder;
+
+    @BeforeEach
+    void createWork() {
+        this.work = WorkService.create(WorkSettings.createDefault());
+    }
+
+    @AfterEach
+    void closeWork() {
+        this.work.close();
+    }
+
+    private @NotNull TranslationService createService(@NotNull FakeTranslationPreset preset, @NotNull Duration idleTime) {
+        return new TranslationService(preset, TranslationModelOptions.DEFAULT,
+                                      this.folder.resolve("presets"), this.folder.resolve("cache"), idleTime, this.work.getRoot());
+    }
 
     @Test
     void translate_should_translate_from_the_identified_language() throws Exception {
@@ -96,7 +124,8 @@ final class TranslationServiceTest {
         TranslationContext context = new TranslationContext.Builder().setTextKind("chat message").build();
         TranslationModelOptions options = new TranslationModelOptions(TranslationDevice.CPU);
 
-        try (TranslationService service = new TranslationService(preset, options, this.folder.resolve("presets"), null, LONG_IDLE_TIME)) {
+        try (TranslationService service = new TranslationService(preset, options, this.folder.resolve("presets"), null, LONG_IDLE_TIME,
+                                                                 this.work.getRoot())) {
             Translation translation = translate(service, new TranslationRequest.Builder("Good game. Want a rematch?  Sure!", Locale.KOREAN)
                     .setContext(context)
                     .build());
@@ -308,7 +337,7 @@ final class TranslationServiceTest {
     }
 
     @Test
-    void the_models_should_be_closed_after_the_idle_time_and_loaded_again() throws Exception {
+    void models_close_after_the_idle_time_and_load_again() throws Exception {
         FakeTranslationPreset preset = new FakeTranslationPreset(LARGE_INPUT_LIMIT);
 
         try (TranslationService service = this.createService(preset, Duration.ofMillis(50))) {
@@ -381,15 +410,5 @@ final class TranslationServiceTest {
         Assertions.assertEquals(TranslationStatus.UNAVAILABLE,
                                 translate(service, new TranslationRequest.Builder("late text", Locale.KOREAN).build()).getStatus());
         Assertions.assertEquals(1, preset.getModelCloses());
-    }
-
-    private static @NotNull Translation translate(@NotNull TranslationService service, @NotNull TranslationRequest request) throws ExecutionException,
-                                                                                                                                   InterruptedException,
-                                                                                                                                   TimeoutException {
-        return service.translate(request).get(WAIT_SECONDS, TimeUnit.SECONDS);
-    }
-
-    private @NotNull TranslationService createService(@NotNull FakeTranslationPreset preset, @NotNull Duration idleTime) {
-        return new TranslationService(preset, TranslationModelOptions.DEFAULT, this.folder.resolve("presets"), this.folder.resolve("cache"), idleTime);
     }
 }

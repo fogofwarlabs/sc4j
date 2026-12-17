@@ -13,8 +13,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
- * Tests the built-in checks and the declared conditions of the {@link DeclarativeRequirementSystem}, for the engine actions and an action and a
- * condition a mod declares.
+ * Tests the built-in checks and the declared conditions of the {@link DeclarativeRequirementSystem}.
  */
 final class DeclarativeRequirementSystemTest {
     private static final int PLAYER = 0;
@@ -202,7 +201,7 @@ final class DeclarativeRequirementSystemTest {
 
     private @NotNull Game createGame(@NotNull DeclarativeRequirements requirements) {
         GameDefinition built = this.definition.useSystem(RequirementSystem.KEY, context -> new DeclarativeRequirementSystem(requirements)).build();
-        GameSetup setup = new GameSetup.Builder(new MapReference("empty", new byte[0]))
+        GameSetup setup = new GameSetup.Builder(new MapReference("empty", 0L, new byte[0]))
                 .addPlayer(new PlayerSlot(PLAYER, ControllerKind.HUMAN, 0, 0, null))
                 .build();
 

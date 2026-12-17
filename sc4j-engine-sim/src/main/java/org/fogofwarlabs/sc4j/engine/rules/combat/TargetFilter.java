@@ -16,15 +16,18 @@ import java.io.IOException;
 import java.util.*;
 
 /**
- * Selects the units a weapon may hit: by their type, the movement layers a target may move on (any layer when none is listed), the tags a target
- * must have, the tags of which it must have at least one (a tag-or-tag condition, such as organic or mechanical; no condition when none is
- * listed) and the tags it must not have; by their owner, the relations a target's owner may have to the attacker's owner ({@link TargetRelation};
- * when none is listed, the attacking system decides, the standard combat attacks enemies only); and whether the weapon may target a ground position
- * instead of a unit ({@link #isPositionTarget()}).
- * <p>
- * A filter is immutable; a system resolves it against a content ({@link #resolve}) and tests targets through the resolved form without
- * allocation. A data file writes {@code {"layers": ["ground"], "tags": [...], "anyTags": [...], "excludedTags": [...], "relations": ["enemy"],
- * "positions": true}}; every field is optional. A per-game value of a filter is hashed and snapshotted through {@link #CODEC}.
+ * Selects the units a weapon may hit by:
+ * <ul>
+ *     <li>the movement layers a target may move on, any layer when none is listed;</li>
+ *     <li>the tags a target must have, the tags of which it must have at least one (no condition when none is listed) and the tags it must not
+ *     have;</li>
+ *     <li>the relations a target's owner may have to the attacker's owner ({@link TargetRelation}); when none is listed, the attacking system
+ *     decides;</li>
+ *     <li>whether the weapon may target a ground position instead of a unit ({@link #isPositionTarget()}).</li>
+ * </ul>
+ * A filter is immutable; its resolved form ({@link #resolve}) tests targets without allocation. A data file writes
+ * {@code {"layers": ["ground"], "tags": [...], "anyTags": [...], "excludedTags": [...], "relations": ["enemy"], "positions": true}}; every field
+ * is optional.
  */
 public final class TargetFilter {
     /**
@@ -50,6 +53,11 @@ public final class TargetFilter {
             }
 
             hash.mixBoolean(value.positionTarget);
+        }
+
+        @Override
+        public boolean canCaptureConcurrently() {
+            return true;
         }
 
         @Override
@@ -100,7 +108,7 @@ public final class TargetFilter {
                                                                        POSITIONS_FIELD);
 
     /**
-     * Builds {@link TargetFilter} instances; a new builder selects every unit.
+     * Builds {@link TargetFilter} instances.
      */
     public static final class Builder {
         private final @NotNull Set<@NotNull MovementLayer> layers;
@@ -153,7 +161,7 @@ public final class TargetFilter {
         }
 
         /**
-         * Adds a tag of the tag-or-tag condition: once a tag is added, a target must have at least one of the added tags.
+         * Adds a tag to the any-tag condition: once a tag is added, a target must have at least one of the added tags.
          *
          * @param tag the tag
          * @return this instance for chaining
@@ -217,7 +225,7 @@ public final class TargetFilter {
     }
 
     /**
-     * Holds a filter resolved against one content: the selected layers by layer index and the tag bits by word, tested without allocation.
+     * Holds a filter resolved against one content: the selected layers by layer index and the tag bits by word.
      */
     public static final class Resolved {
         private final boolean @NotNull [] layers;

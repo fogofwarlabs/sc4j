@@ -4,7 +4,6 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.jetbrains.annotations.NotNull;
 
-import java.io.Closeable;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
@@ -15,7 +14,7 @@ import java.nio.file.StandardOpenOption;
  * Gives the bytes of a file as a payload ({@link TransferSource}): the file is open for reading until the source is closed, and its size is
  * the size when it was opened.
  */
-public final class FileTransferSource implements TransferSource, Closeable {
+public final class FileTransferSource implements TransferSource {
     /**
      * Opens a file as a source.
      *

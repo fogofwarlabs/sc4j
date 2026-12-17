@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.demo.net;
 
+import org.fogofwarlabs.sc4j.base.work.DirectWorkService;
 import org.fogofwarlabs.sc4j.beaconlink.api.LinkParticipant;
 import org.fogofwarlabs.sc4j.beaconlink.api.LinkRoomSearch;
 import org.fogofwarlabs.sc4j.beaconlink.api.ParticipantIdentity;
@@ -57,13 +58,12 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 
 /**
- * Tests the demo's two-player lockstep games: two machines over the engine's in-memory network, two machines over the UDP transport on
- * 127.0.0.1, and machines over Beacon.Link on 127.0.0.1 behind emulated NATs (two players with a direct channel; two players and an observer
- * where the symmetric pair goes through the host), started from the demo's lobby with the joiner's faction choice, play the same game to its end
- * (the same state hash after every tick, the same outcome, no desync); the person at each machine sends a worker to scout through the
- * turns, each order runs on every machine at the same tick and changes the game (the state hashes leave those of the same game without
- * the orders at that tick), and every machine records the same replay bytes, which play back with every checkpoint. Two people who train a
- * worker and cancel it run both on both machines alike: the same state hashes and replay, the gold back and no worker made.
+ * Tests the demo's two-player lockstep games over the engine's in-memory network, over the UDP transport on 127.0.0.1 and over Beacon.Link on
+ * 127.0.0.1 behind emulated NATs (two players with a direct channel; two players and an observer, with the symmetric pair relayed by the
+ * host), started from the demo's lobby with the guest's faction choice: the machines play the same game to its end with the same state hash
+ * after every tick, the same outcome and no desync, each person's scout order runs on every machine at the same tick and changes the game from
+ * that tick on, and every machine records the same replay, which plays back with every checkpoint. Two people who train a worker and cancel it
+ * get the same state hashes and replay on both machines, the gold back and no worker made.
  */
 final class DemoLockstepTest {
     private static final long SEED = 20261108L;
@@ -94,6 +94,22 @@ final class DemoLockstepTest {
      * each slot, the scout order and the tick at which this machine ran it.
      */
     private static final class Machine {
+        /**
+         * Creates the machine of a room's started network game.
+         */
+        private static @NotNull Machine of(@NotNull DemoLobby<?> room) {
+            Game game = room.getNetworkGame().getGame();
+            GameSession session = room.getNetworkGame().getSession();
+            GameRecording recording = room.getRecording();
+
+            Assertions.assertNotNull(game, "the room's game started");
+            Assertions.assertNotNull(session, "the room's game started");
+            Assertions.assertNotNull(recording, "the room's game started");
+
+            return new Machine(game, session, recording);
+        }
+
+
         private final @NotNull Game game;
         private final @NotNull GameSession session;
         private final @NotNull GameRecording recording;
@@ -122,21 +138,6 @@ final class DemoLockstepTest {
             this.cancelled = false;
 
             Arrays.fill(this.scoutTicks, NOT_RUN);
-        }
-
-        /**
-         * Creates the machine of a room's started network game.
-         */
-        private static @NotNull Machine of(@NotNull DemoLobby<?> room) {
-            Game game = room.getNetworkGame().getGame();
-            GameSession session = room.getNetworkGame().getSession();
-            GameRecording recording = room.getRecording();
-
-            Assertions.assertNotNull(game, "the room's game started");
-            Assertions.assertNotNull(session, "the room's game started");
-            Assertions.assertNotNull(recording, "the room's game started");
-
-            return new Machine(game, session, recording);
         }
 
         /**
@@ -186,6 +187,7 @@ final class DemoLockstepTest {
             IssueOrderCommand command = this.scoutOrders[person.getIndex()];
 
             Assertions.assertNotNull(command, "the person has a worker and the map another start location");
+
             sink.submit(person, orders.getOrderCommand(), command);
             this.ordered = true;
         }
@@ -306,176 +308,6 @@ final class DemoLockstepTest {
         Assertions.assertEquals(firstOrderTick, firstDifference + 1L, "the game without the orders differs from the tick of the first order on");
     }
 
-    @Test
-    void two_machines_over_the_in_memory_network_play_the_same_game_and_record_the_same_replay() throws IOException, ManifestException {
-        try (DemoGameScenario scenario = new DemoGameScenario()) {
-            DemoGames games = scenario.getGames();
-            MapReference map = scenario.getMaps().requireReference(DemoMaps.ASHEN_FORD);
-            EngineReplayFormat format = new EngineReplayFormat(DemoGameScenario.createIdentity(), scenario.getContent().getOrders().getCommands(),
-                                                               scenario.getContent().createSetupCodec());
-            DemoOrders orders = scenario.getContent().getOrders();
-            List<LockstepPeer> peers = List.of(new LockstepPeer(0), new LockstepPeer(1));
-            RoomState room = DemoLobby.createRoom(map, PERSON_COUNT, DemoNetworkSettings.DEFAULT_TURN_RATE)
-                                      .withJoined(new RoomMember(peers.get(0), "first"))
-                                      .withJoined(new RoomMember(peers.get(1), "second"));
-            GameSetup setup = games.createNetworkSetup(room, ControllerKind.COMPUTER, SEED);
-            InMemoryLockstepNetwork network = new InMemoryLockstepNetwork(peers);
-            List<Machine> machines = new ArrayList<>();
-
-            for (LockstepPeer peer : peers) {
-                Game game = games.createGame(setup);
-                List<Player> peerPlayers = List.of(game.getPlayer(DemoGames.FIRST_SLOT), game.getPlayer(DemoGames.SECOND_SLOT));
-                LockstepSession lockstep = new LockstepSession(game, network.getTransport(peer), scenario.getContent().getOrders().getCommands(),
-                                                               SessionRoster.of(peers, peerPlayers, peer), DemoNetworkSettings.ANY_PORTS.getSchedule(),
-                                                               null, null);
-                GameSession session = SessionFactory.createNetwork(lockstep, scenario.getContent().getOrders().getCommands(),
-                                                                   peerPlayers.get(peer.getNumber()));
-                GameRecording recording = format.createRecording(RecordingStart.of(game), CHECKPOINT_INTERVAL);
-
-                session.getSimulation().setRecorder(recording);
-                machines.add(new Machine(game, session, recording));
-            }
-
-            waitUntil(() -> machines.get(0).isDone() && machines.get(1).isDone(), () -> {
-                machines.get(0).step(games, orders);
-                machines.get(1).step(games, orders);
-            });
-
-            assertSameGame(scenario, format, setup, machines.get(0), machines.get(1));
-        }
-    }
-
-    @Test
-    void two_people_over_the_in_memory_network_train_and_cancel_a_worker_alike_on_both_machines() throws IOException, ManifestException {
-        try (DemoGameScenario scenario = new DemoGameScenario()) {
-            DemoGames games = scenario.getGames();
-            DemoContent content = scenario.getContent();
-            MapReference map = scenario.getMaps().requireReference(DemoMaps.ASHEN_FORD);
-            EngineReplayFormat format = new EngineReplayFormat(DemoGameScenario.createIdentity(), content.getOrders().getCommands(),
-                                                               content.createSetupCodec());
-            List<LockstepPeer> peers = List.of(new LockstepPeer(0), new LockstepPeer(1));
-            RoomState room = DemoLobby.createRoom(map, PERSON_COUNT, DemoNetworkSettings.DEFAULT_TURN_RATE)
-                                      .withJoined(new RoomMember(peers.get(0), "first"))
-                                      .withJoined(new RoomMember(peers.get(1), "second"));
-            GameSetup setup = games.createNetworkSetup(room, ControllerKind.HUMAN, SEED);
-            InMemoryLockstepNetwork network = new InMemoryLockstepNetwork(peers);
-            List<Machine> machines = new ArrayList<>();
-
-            for (LockstepPeer peer : peers) {
-                Game game = games.createGame(setup);
-                List<Player> peerPlayers = List.of(game.getPlayer(DemoGames.FIRST_SLOT), game.getPlayer(DemoGames.SECOND_SLOT));
-                LockstepSession lockstep = new LockstepSession(game, network.getTransport(peer), content.getOrders().getCommands(),
-                                                               SessionRoster.of(peers, peerPlayers, peer), DemoNetworkSettings.ANY_PORTS.getSchedule(),
-                                                               null, null);
-                GameSession session = SessionFactory.createNetwork(lockstep, content.getOrders().getCommands(), peerPlayers.get(peer.getNumber()));
-                GameRecording recording = format.createRecording(RecordingStart.of(game), CHECKPOINT_INTERVAL);
-
-                session.getSimulation().setRecorder(recording);
-                machines.add(new Machine(game, session, recording));
-            }
-
-            waitUntil(() -> machines.stream().allMatch(machine -> machine.game.getClock().getGameTime() >= QUEUE_GAME_TICKS), () -> {
-                machines.get(0).stepQueue(content);
-                machines.get(1).stepQueue(content);
-            });
-
-            Machine first = machines.get(0);
-            Machine second = machines.get(1);
-            byte[] firstReplay = first.recording.write();
-            EngineReplay replay = format.read(firstReplay);
-
-            Assertions.assertEquals(first.tickHashes, second.tickHashes, "the same state hash after every tick");
-            Assertions.assertArrayEquals(firstReplay, second.recording.write(), "both machines record the same replay");
-            Assertions.assertEquals(QUEUE_COMMANDS_PER_PERSON * PERSON_COUNT, replay.getCommandCount(),
-                                    "the training and cancel commands of both people");
-            Assertions.assertEquals(first.tickHashes, scenario.playBack(format.readPlayback(firstReplay)).getTickHashes(),
-                                    "the replay plays the game back");
-
-            for (Machine machine : machines) {
-                for (int slot = 0; slot < PERSON_COUNT; slot++) {
-                    Player player = machine.game.getPlayer(slot);
-                    Unit hall = DemoGameScenario.findUnit(machine.game, player, TOWN_HALLS[slot]);
-                    int workers = machine.game.getContent().getPlayerTable(UnitType.KIND).get(PlayerProperties.UNIT_COUNT, player,
-                                                                                              content.requireUnitType(WORKERS[slot]));
-
-                    Assertions.assertNotNull(hall);
-                    Assertions.assertEquals(0, machine.game.getSystem(ProductionSystem.KEY).getQueueLength(hall), "the queue is empty");
-                    Assertions.assertEquals(DemoRules.START_GOLD, machine.game.getSystem(EconomySystem.KEY).getAmount(player, content.getGold()),
-                                            "the gold is back");
-                    Assertions.assertEquals(START_WORKERS, workers, "no worker is made");
-                }
-            }
-        }
-    }
-
-    @Test
-    void two_machines_over_udp_loopback_start_from_the_lobby_and_play_the_same_game_to_its_end() throws IOException, ManifestException {
-        try (DemoGameScenario scenario = new DemoGameScenario()) {
-            DemoGames games = scenario.getGames();
-            DemoNetworkSettings settings = DemoNetworkSettings.ANY_PORTS;
-            DemoOrders orders = scenario.getContent().getOrders();
-            ModIdentity identity = DemoGameScenario.createIdentity();
-            MapReference map = scenario.getMaps().requireReference(DemoMaps.ASHEN_FORD);
-            EngineReplayFormat format = new EngineReplayFormat(identity, scenario.getContent().getOrders().getCommands(),
-                                                               scenario.getContent().createSetupCodec());
-
-            try (DemoLobby<InetSocketAddress> host = DemoLobby.host(settings, identity, games, "host", DemoLobby.createRoomName("host"), map,
-                                                                    format, NetworkClock.SYSTEM);
-                 DemoLobby<InetSocketAddress> joiner = DemoLobby.join(settings, identity, games, "joiner",
-                                                                      host.getNetwork().getLocalAddress(), format, NetworkClock.SYSTEM)) {
-                Runnable poll = () -> {
-                    try {
-                        host.poll();
-                        joiner.poll();
-                    } catch (IOException exception) {
-                        Assertions.fail(exception);
-                    }
-                };
-
-                waitUntil(() -> {
-                    RoomMember local = joiner.getLobby().getLocalMember();
-
-                    return local != null && local.getMapState() == LobbyMapState.PRESENT;
-                }, poll);
-
-                joiner.getLobby().request(RoomChange.faction(requireSlot(joiner, DemoGames.SECOND_SLOT), scenario.getContent().getCindermaw()));
-                joiner.getLobby().request(RoomChange.ready(true));
-                host.getLobby().request(RoomChange.faction(requireSlot(host, DemoGames.FIRST_SLOT), scenario.getContent().getDawnhold()));
-                host.getLobby().request(RoomChange.ready(true));
-                waitUntil(host::isReadyToStart, poll);
-
-                NetworkGameStart<InetSocketAddress> hostStart = host.start(ControllerKind.COMPUTER, SEED);
-
-                waitUntil(() -> joiner.getLobby().getLobbyState() == LobbyState.STARTED, poll);
-
-                NetworkGameStart<InetSocketAddress> joinerStart = joiner.getLobby().getStart();
-
-                Assertions.assertNotNull(joinerStart);
-                Assertions.assertSame(scenario.getContent().getCindermaw(),
-                                      joinerStart.getSetup().getPlayers().get(DemoGames.SECOND_SLOT).getFaction(), "the joiner's faction choice");
-
-                Machine first = Machine.of(host);
-                Machine second = Machine.of(joiner);
-
-                waitUntil(() -> first.isDone() && second.isDone(), () -> {
-                    first.step(games, orders, host);
-                    second.step(games, orders, joiner);
-                });
-
-                host.getNetworkGame().leave();
-                joiner.getNetworkGame().leave();
-                waitUntil(() -> host.getNetworkGame().isDepartureComplete() && joiner.getNetworkGame().isDepartureComplete(), () -> {
-                    pollRoom(host);
-                    pollRoom(joiner);
-                });
-
-                Assertions.assertEquals(0, getMismatchCount(host));
-                Assertions.assertEquals(0, getMismatchCount(joiner));
-                assertSameGame(scenario, format, hostStart.getSetup(), first, second);
-            }
-        }
-    }
-
     /**
      * Opens a Beacon.Link client behind an emulated NAT of the scenario and waits until it registers at the node.
      */
@@ -510,8 +342,8 @@ final class DemoLockstepTest {
     }
 
     /**
-     * Plays a demo network game over Beacon.Link through emulated NATs: the host publishes the room, every joiner finds it and joins it (the
-     * first joiner plays the second slot, a later one observes), all of them reach the map, readiness and the channels to each other, the host
+     * Plays a demo network game over Beacon.Link through emulated NATs: the host publishes the room, every guest finds it and joins it (the
+     * first guest plays the second slot, a later one observes), all of them reach the map, readiness and the channels to each other, the host
      * starts, and every machine plays the game to its end and leaves it.
      */
     private static void playOverBeaconLink(@NotNull NatType hostType, @NotNull NatType @NotNull [] joinerTypes, boolean relayExpected) throws IOException,
@@ -530,7 +362,8 @@ final class DemoLockstepTest {
 
             try {
                 rooms.add(DemoLobby.host(hostClient, identity, games, "host", DemoLobby.createRoomName("host"), map,
-                                         joinerTypes.length + 1, DemoNetworkSettings.DEFAULT_TURN_RATE, "", format, lobbyClock));
+                                         joinerTypes.length + 1, DemoNetworkSettings.DEFAULT_TURN_RATE, "", format, lobbyClock,
+                                         new DirectWorkService().getRoot()));
 
                 ClientScenario.PollAction pollRooms = () -> {
                     for (DemoLobby<LinkParticipant> room : rooms) {
@@ -543,7 +376,8 @@ final class DemoLockstepTest {
                 for (NatType joinerType : joinerTypes) {
                     BeaconLinkClient joinerClient = openLinkClient(link, node, joinerType, identity);
                     DemoLobby<LinkParticipant> joiner = DemoLobby.join(joinerClient, findLinkRoom(link, joinerClient), identity, games,
-                                                                       "joiner " + rooms.size(), "", format, lobbyClock);
+                                                                       "joiner " + rooms.size(), "", format, lobbyClock,
+                                                                       new DirectWorkService().getRoot());
 
                     rooms.add(joiner);
 
@@ -578,6 +412,7 @@ final class DemoLockstepTest {
 
                     Assertions.assertNotNull(start);
                     Assertions.assertEquals(rooms.size(), start.getRoutes().size());
+
                     starts.add(start);
                 }
 
@@ -595,7 +430,7 @@ final class DemoLockstepTest {
                         machines.get(index).step(games, orders, rooms.get(index));
                     }
 
-                    // The protocol clock follows real time while the game runs, so that the relay's budget refills as it would.
+                    // Advances the protocol clock with real time while the game runs.
                     long elapsed = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - gameStart);
 
                     link.getClock().advance(protocolStart + elapsed - link.getClock().getEpochMillis());
@@ -673,6 +508,179 @@ final class DemoLockstepTest {
             link.pollAll();
         } catch (IOException exception) {
             Assertions.fail(exception);
+        }
+    }
+
+
+    @Test
+    void two_machines_over_the_in_memory_network_play_the_same_game_and_record_the_same_replay() throws IOException, ManifestException {
+        try (DemoGameScenario scenario = new DemoGameScenario()) {
+            DemoGames games = scenario.getGames();
+            MapReference map = scenario.getMaps().requireReference(DemoMaps.ASHEN_FORD);
+            EngineReplayFormat format = new EngineReplayFormat(DemoGameScenario.createIdentity(), scenario.getContent().getOrders().getCommands(),
+                                                               scenario.getContent().createSetupCodec());
+            DemoOrders orders = scenario.getContent().getOrders();
+            List<LockstepPeer> peers = List.of(new LockstepPeer(0), new LockstepPeer(1));
+            RoomState room = DemoLobby.createRoom(map, PERSON_COUNT, DemoNetworkSettings.DEFAULT_TURN_RATE)
+                                      .withJoined(new RoomMember(peers.get(0), "first"))
+                                      .withJoined(new RoomMember(peers.get(1), "second"));
+            GameSetup setup = games.createNetworkSetup(room, ControllerKind.COMPUTER, SEED);
+            InMemoryLockstepNetwork network = new InMemoryLockstepNetwork(peers);
+            List<Machine> machines = new ArrayList<>();
+
+            for (LockstepPeer peer : peers) {
+                Game game = games.createGame(setup);
+                List<Player> peerPlayers = List.of(game.getPlayer(DemoGames.FIRST_SLOT), game.getPlayer(DemoGames.SECOND_SLOT));
+                LockstepSession lockstep = new LockstepSession(game, network.getTransport(peer), scenario.getContent().getOrders().getCommands(),
+                                                               SessionRoster.of(peers, peerPlayers, peer), DemoNetworkSettings.ANY_PORTS.getSchedule(),
+                                                               null, null);
+                GameSession session = SessionFactory.createNetwork(new DirectWorkService().getRoot(), lockstep,
+                                                                   scenario.getContent().getOrders().getCommands(), peerPlayers.get(peer.getNumber()));
+                GameRecording recording = format.createRecording(RecordingStart.of(game), CHECKPOINT_INTERVAL);
+
+                session.getSimulation().setRecorder(recording);
+                machines.add(new Machine(game, session, recording));
+            }
+
+            waitUntil(() -> machines.get(0).isDone() && machines.get(1).isDone(), () -> {
+                machines.get(0).step(games, orders);
+                machines.get(1).step(games, orders);
+            });
+
+            assertSameGame(scenario, format, setup, machines.get(0), machines.get(1));
+        }
+    }
+
+    @Test
+    void two_people_over_the_in_memory_network_train_and_cancel_a_worker_alike_on_both_machines() throws IOException, ManifestException {
+        try (DemoGameScenario scenario = new DemoGameScenario()) {
+            DemoGames games = scenario.getGames();
+            DemoContent content = scenario.getContent();
+            MapReference map = scenario.getMaps().requireReference(DemoMaps.ASHEN_FORD);
+            EngineReplayFormat format = new EngineReplayFormat(DemoGameScenario.createIdentity(), content.getOrders().getCommands(),
+                                                               content.createSetupCodec());
+            List<LockstepPeer> peers = List.of(new LockstepPeer(0), new LockstepPeer(1));
+            RoomState room = DemoLobby.createRoom(map, PERSON_COUNT, DemoNetworkSettings.DEFAULT_TURN_RATE)
+                                      .withJoined(new RoomMember(peers.get(0), "first"))
+                                      .withJoined(new RoomMember(peers.get(1), "second"));
+            GameSetup setup = games.createNetworkSetup(room, ControllerKind.HUMAN, SEED);
+            InMemoryLockstepNetwork network = new InMemoryLockstepNetwork(peers);
+            List<Machine> machines = new ArrayList<>();
+
+            for (LockstepPeer peer : peers) {
+                Game game = games.createGame(setup);
+                List<Player> peerPlayers = List.of(game.getPlayer(DemoGames.FIRST_SLOT), game.getPlayer(DemoGames.SECOND_SLOT));
+                LockstepSession lockstep = new LockstepSession(game, network.getTransport(peer), content.getOrders().getCommands(),
+                                                               SessionRoster.of(peers, peerPlayers, peer), DemoNetworkSettings.ANY_PORTS.getSchedule(),
+                                                               null, null);
+                GameSession session = SessionFactory.createNetwork(new DirectWorkService().getRoot(), lockstep,
+                                                                   content.getOrders().getCommands(), peerPlayers.get(peer.getNumber()));
+                GameRecording recording = format.createRecording(RecordingStart.of(game), CHECKPOINT_INTERVAL);
+
+                session.getSimulation().setRecorder(recording);
+                machines.add(new Machine(game, session, recording));
+            }
+
+            waitUntil(() -> machines.stream().allMatch(machine -> machine.game.getClock().getGameTime() >= QUEUE_GAME_TICKS), () -> {
+                machines.get(0).stepQueue(content);
+                machines.get(1).stepQueue(content);
+            });
+
+            Machine first = machines.get(0);
+            Machine second = machines.get(1);
+            byte[] firstReplay = first.recording.write();
+            EngineReplay replay = format.read(firstReplay);
+
+            Assertions.assertEquals(first.tickHashes, second.tickHashes, "the same state hash after every tick");
+            Assertions.assertArrayEquals(firstReplay, second.recording.write(), "both machines record the same replay");
+            Assertions.assertEquals(QUEUE_COMMANDS_PER_PERSON * PERSON_COUNT, replay.getCommandCount(),
+                                    "the training and cancel commands of both people");
+            Assertions.assertEquals(first.tickHashes, scenario.playBack(format.readPlayback(firstReplay)).getTickHashes(),
+                                    "the replay plays the game back");
+
+            for (Machine machine : machines) {
+                for (int slot = 0; slot < PERSON_COUNT; slot++) {
+                    Player player = machine.game.getPlayer(slot);
+                    Unit hall = DemoGameScenario.findUnit(machine.game, player, TOWN_HALLS[slot]);
+                    int workers = machine.game.getContent().getPlayerTable(UnitType.KIND).get(PlayerProperties.UNIT_COUNT, player,
+                                                                                              content.requireUnitType(WORKERS[slot]));
+
+                    Assertions.assertNotNull(hall);
+                    Assertions.assertEquals(0, machine.game.getSystem(ProductionSystem.KEY).getQueueLength(hall), "the queue is empty");
+                    Assertions.assertEquals(DemoRules.START_GOLD, machine.game.getSystem(EconomySystem.KEY).getAmount(player, content.getGold()),
+                                            "the gold is back");
+                    Assertions.assertEquals(START_WORKERS, workers, "no worker is made");
+                }
+            }
+        }
+    }
+
+    @Test
+    void two_machines_over_udp_loopback_start_from_the_lobby_and_play_the_same_game_to_its_end() throws IOException, ManifestException {
+        try (DemoGameScenario scenario = new DemoGameScenario()) {
+            DemoGames games = scenario.getGames();
+            DemoNetworkSettings settings = DemoNetworkSettings.ANY_PORTS;
+            DemoOrders orders = scenario.getContent().getOrders();
+            ModIdentity identity = DemoGameScenario.createIdentity();
+            MapReference map = scenario.getMaps().requireReference(DemoMaps.ASHEN_FORD);
+            EngineReplayFormat format = new EngineReplayFormat(identity, scenario.getContent().getOrders().getCommands(),
+                                                               scenario.getContent().createSetupCodec());
+
+            try (DemoLobby<InetSocketAddress> host = DemoLobby.host(settings, identity, games, "host", DemoLobby.createRoomName("host"), map,
+                                                                    format, NetworkClock.SYSTEM, new DirectWorkService().getRoot());
+                 DemoLobby<InetSocketAddress> joiner = DemoLobby.join(settings, identity, games, "joiner",
+                                                                      host.getNetwork().getLocalAddress(), format, NetworkClock.SYSTEM,
+                                                                      new DirectWorkService().getRoot())) {
+                Runnable poll = () -> {
+                    try {
+                        host.poll();
+                        joiner.poll();
+                    } catch (IOException exception) {
+                        Assertions.fail(exception);
+                    }
+                };
+
+                waitUntil(() -> {
+                    RoomMember local = joiner.getLobby().getLocalMember();
+
+                    return local != null && local.getMapState() == LobbyMapState.PRESENT;
+                }, poll);
+
+                joiner.getLobby().request(RoomChange.faction(requireSlot(joiner, DemoGames.SECOND_SLOT), scenario.getContent().getCindermaw()));
+                joiner.getLobby().request(RoomChange.ready(true));
+                host.getLobby().request(RoomChange.faction(requireSlot(host, DemoGames.FIRST_SLOT), scenario.getContent().getDawnhold()));
+                host.getLobby().request(RoomChange.ready(true));
+                waitUntil(host::isReadyToStart, poll);
+
+                NetworkGameStart<InetSocketAddress> hostStart = host.start(ControllerKind.COMPUTER, SEED);
+
+                waitUntil(() -> joiner.getLobby().getLobbyState() == LobbyState.STARTED, poll);
+
+                NetworkGameStart<InetSocketAddress> joinerStart = joiner.getLobby().getStart();
+
+                Assertions.assertNotNull(joinerStart);
+                Assertions.assertSame(scenario.getContent().getCindermaw(),
+                                      joinerStart.getSetup().getPlayers().get(DemoGames.SECOND_SLOT).getFaction(), "the joiner's faction choice");
+
+                Machine first = Machine.of(host);
+                Machine second = Machine.of(joiner);
+
+                waitUntil(() -> first.isDone() && second.isDone(), () -> {
+                    first.step(games, orders, host);
+                    second.step(games, orders, joiner);
+                });
+
+                host.getNetworkGame().leave();
+                joiner.getNetworkGame().leave();
+                waitUntil(() -> host.getNetworkGame().isDepartureComplete() && joiner.getNetworkGame().isDepartureComplete(), () -> {
+                    pollRoom(host);
+                    pollRoom(joiner);
+                });
+
+                Assertions.assertEquals(0, getMismatchCount(host));
+                Assertions.assertEquals(0, getMismatchCount(joiner));
+                assertSameGame(scenario, format, hostStart.getSetup(), first, second);
+            }
         }
     }
 

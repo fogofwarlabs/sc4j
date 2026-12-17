@@ -4,15 +4,12 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Names one entity of a pool as it was when the reference was made: its slot and the slot's generation. A reference kept after the entity
- * was freed, or after its slot was reused, resolves to nothing ({@link org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool#resolve}).
- * References compare by value; the entity type is a compile-time tag.
+ * Names one entity of a pool by its slot and the slot's generation. A reference to a freed entity or a reused slot resolves to nothing
+ * ({@link org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool#resolve}). References compare by value; the entity type is a compile-time tag.
  * <p>
- * Commands, events and other APIs that outlive a tick name entities by reference. The {@code long} form ({@link #encode()},
- * {@link #decode(long)}) is the one wire and storage encoding of references, in command codecs, reference columns, state hashes, snapshots,
- * replays and saved games: the low {@code 32} bits hold the slot index and the high {@code 32} bits the generation; {@link #NONE} encodes no
- * reference. The slot index is the slot's position in its pool, {@code 1} up to the capacity: the entity index in a one-based pool, the entity
- * index plus one in a zero-based pool.
+ * The {@code long} form ({@link #encode()}, {@link #decode(long)}) is the wire and storage encoding: the low {@code 32} bits hold the slot index,
+ * the high {@code 32} bits the generation, and {@link #NONE} encodes no reference. The slot index is the slot's position in its pool,
+ * {@code 1} up to the capacity: the entity index in a one-based pool, the entity index plus one in a zero-based pool.
  *
  * @param <E> the entity type
  */
@@ -23,7 +20,7 @@ public final class EntityRef<E extends Entity> {
     public static final long NONE = 0L;
 
     /**
-     * The largest slot index: an index fits the {@code 32} index bits of an encoded reference as a positive {@code int}.
+     * The largest slot index, a positive {@code int} in the {@code 32} index bits of an encoded reference.
      */
     public static final int MAXIMUM_SLOT_INDEX = Integer.MAX_VALUE;
 

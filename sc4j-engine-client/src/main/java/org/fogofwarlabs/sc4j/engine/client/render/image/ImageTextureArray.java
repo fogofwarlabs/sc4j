@@ -78,7 +78,7 @@ final class ImageTextureArray implements TextureArray {
     }
 
     /**
-     * Sets how the layers are sampled from now on.
+     * Sets how the layers are sampled.
      *
      * @param sampling the sampling
      */

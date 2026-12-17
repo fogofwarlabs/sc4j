@@ -4,9 +4,7 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Holds how a {@link HostWindow} is created: its title, client area size, the smallest size the user may resize it to, whether it has a frame
- * and whether its size follows its monitor's scale. A window is always created hidden; {@link HostWindow#show} shows it, so an offscreen
- * client never calls it.
+ * Holds how a {@link HostWindow} is created: its title, client area size, minimum size, frame and whether its size follows its monitor's scale.
  */
 public final class WindowSettings {
     /**
@@ -55,8 +53,7 @@ public final class WindowSettings {
         }
 
         /**
-         * Sets whether the window has a frame (title bar and border). An offscreen window has none, so that a screen-sized
-         * client area is not cut by the frame.
+         * Sets whether the window has a frame (title bar and border).
          *
          * @param decorated whether the window has a frame
          * @return this instance for chaining
@@ -68,9 +65,8 @@ public final class WindowSettings {
         }
 
         /**
-         * Sets whether the window's size is in logical units of its monitor: the platform multiplies the requested size by the monitor's
-         * content scale ({@link HostWindow#getContentScale}) and resizes the window when it moves to a monitor of another scale. Off, the
-         * size is in the platform's screen coordinates (pixels on Windows).
+         * Sets whether the window's size is in logical units of its monitor, multiplied by the monitor's content scale
+         * ({@link HostWindow#getContentScale}); otherwise the size is in the platform's screen coordinates.
          *
          * @param scaledToMonitor whether the window's size follows its monitor's scale
          * @return this instance for chaining

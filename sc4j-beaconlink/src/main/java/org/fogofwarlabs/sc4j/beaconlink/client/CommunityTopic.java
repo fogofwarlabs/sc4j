@@ -222,7 +222,7 @@ final class CommunityTopic {
         }
 
         /**
-         * Holds a line the node refused because it no longer registered the client, until the node registers the client again; the oldest
+         * Holds a line the node refused because it had lost the client's registration, until the node registers the client again; the oldest
          * held line gives way at {@value #MAXIMUM_HELD_LINES}.
          *
          * @param line              the refused line

@@ -5,8 +5,7 @@ import org.jetbrains.annotations.NotNull;
 import java.io.IOException;
 
 /**
- * Reads the value of a property from a data file: the reader of a value object, such as a splash profile, that a {@link ConstantProperty}
- * or a {@link ValueProperty} declares.
+ * Reads the value object of a {@link ConstantProperty} or a {@link ValueProperty} from a data file.
  *
  * @param <V> the value type
  */

@@ -11,8 +11,8 @@ import org.jetbrains.annotations.Nullable;
 /**
  * Says what a peer tells about itself in its {@link HelloMessage}, {@link FindPeersMessage} and {@link DialBackMessage}: its proof nonce (with
  * the envelope's sender key it gives the peer's {@link PeerId}), whether its reachability self-test proved that strangers reach it, and its
- * network coordinate with its error ({@link CoordinateReport}), with which the receiver of an answer updates its own coordinate. Only such
- * full peers enter routing tables and node lists; a leaf says it is not reachable.
+ * network coordinate with its error ({@link CoordinateReport}), with which the receiver of an answer updates its own coordinate. Only peers
+ * that strangers reach (full peers) enter routing tables and node lists; a leaf says it is not reachable.
  * <p>
  * On the wire: the proof nonce (8), the flags (1: bit 0 reachable) and the coordinate report ({@value CoordinateReport#LENGTH}).
  */

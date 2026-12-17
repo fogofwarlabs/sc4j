@@ -20,6 +20,7 @@ import java.util.stream.Stream;
  */
 public final class GameFileListUtils {
     private static final @NotNull Logger LOGGER = Logger.of(GameFileListUtils.class);
+
     /**
      * Orders entries newest first, entries of the same time by file name.
      */

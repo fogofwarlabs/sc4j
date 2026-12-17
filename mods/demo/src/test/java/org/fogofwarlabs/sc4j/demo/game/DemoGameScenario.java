@@ -328,7 +328,7 @@ public final class DemoGameScenario implements Closeable {
 
     /**
      * Plays a replay back with the player of its playback ({@link GamePlayback#createPlayer}) in a game of the demo, until the replay's end, and
-     * fails if the playback misses a state hash checkpoint of the recording.
+     * fails if the playback misses a state hash checkpoint of the replay.
      *
      * @param playback the playback of the replay, read through its format
      * @return what the replayed game ended with

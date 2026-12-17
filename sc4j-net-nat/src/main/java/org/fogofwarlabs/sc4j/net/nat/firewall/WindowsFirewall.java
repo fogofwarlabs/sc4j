@@ -16,8 +16,7 @@ import java.util.concurrent.TimeUnit;
  * The check reads the firewall policy without elevation: the active network profiles with their firewall switch and default inbound action,
  * and the enabled inbound rules of the program (paths compared without case, environment variables expanded) that cover UDP. A profile with
  * the firewall on blocks the program when a block rule covers it, allows it when an allow rule covers it or its default inbound action
- * allows, and has no rule otherwise; so the rules a cancelled first-run Windows prompt adds block the program. A check is kept for
- * {@value #CHECK_KEEP_MILLIS} ms.
+ * allows, and has no rule otherwise. A check is kept for {@value #CHECK_KEEP_MILLIS} ms.
  * <p>
  * The allow request starts one elevated Windows PowerShell through the user's approval. For each program it deletes the program's inbound
  * rules named {@code SC4J (<program>)} and its inbound block rules, then adds inbound UDP and TCP allow rules named {@code SC4J (<program>)}
@@ -164,13 +163,19 @@ final class WindowsFirewall implements InboundFirewall {
 
     /**
      * Writes a text as a Windows PowerShell string literal.
+     *
+     * @param text the text
+     * @return the single-quoted literal
      */
     private static @NotNull String quote(@NotNull String text) {
         return "'" + text.replace("'", "''") + "'";
     }
 
     /**
-     * Encodes a script for the {@code -EncodedCommand} argument of Windows PowerShell: Base64 of its UTF-16LE text.
+     * Encodes a script for the {@code -EncodedCommand} argument of Windows PowerShell.
+     *
+     * @param script the script
+     * @return the Base64 text of the script's UTF-16LE bytes
      */
     private static @NotNull String encode(@NotNull String script) {
         return Base64.getEncoder().encodeToString(script.getBytes(StandardCharsets.UTF_16LE));

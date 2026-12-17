@@ -12,7 +12,7 @@ import java.io.InputStream;
 public final class MapTestResources {
     /**
      * The skirmish map: 48 x 48 tiles, two rock blocks in the middle, a start location and two gold mines in two opposite corners, a scout of
-     * slot 3, a center location, annihilation victory and two triggers of its own.
+     * player slot 3, a center location, annihilation victory and two triggers of its own.
      */
     public static final @NotNull String TWIN_ROCKS = "/maps/twin-rocks.json";
 

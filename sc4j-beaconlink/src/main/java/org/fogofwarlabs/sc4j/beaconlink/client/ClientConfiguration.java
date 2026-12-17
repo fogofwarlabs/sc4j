@@ -148,7 +148,8 @@ public final class ClientConfiguration {
         }
 
         /**
-         * Sets the number of leading zero bits of the install's player stamp: the network's difficulty, which the peers check.
+         * Sets the player stamp difficulty, the number of leading zero bits a stamp needs: the network's difficulty, which the peers check. The
+         * client checks the stamps of other players' records with it and makes a guest's stamp with it.
          *
          * @param stampDifficulty the difficulty, {@code 0} to {@code 256}
          * @return this instance for chaining
@@ -287,11 +288,6 @@ public final class ClientConfiguration {
                                                          builder.roomRefreshMillis, builder.roomLifetimeMillis);
         }
 
-        this.resendMillis        = builder.resendMillis;
-        this.requestAttempts     = builder.requestAttempts;
-        this.retryMillis         = builder.retryMillis;
-        this.registrationSeconds = builder.registrationSeconds;
-
         if (builder.stampDifficulty < 0 || builder.stampDifficulty > MAXIMUM_STAMP_DIFFICULTY || builder.chatBurst <= 0 || builder.chatRate <= 0 ||
             builder.presenceRefreshMillis <= 0L || builder.presenceRefreshMillis >= builder.presenceLifetimeMillis) {
             throw Exceptions.newIllegalArgumentException("The stamp difficulty {0}, the chat burst {1}, the chat rate {2}, or the presence refresh " +
@@ -299,6 +295,11 @@ public final class ClientConfiguration {
                                                          builder.stampDifficulty, builder.chatBurst, builder.chatRate,
                                                          builder.presenceRefreshMillis, builder.presenceLifetimeMillis);
         }
+
+        this.resendMillis        = builder.resendMillis;
+        this.requestAttempts     = builder.requestAttempts;
+        this.retryMillis         = builder.retryMillis;
+        this.registrationSeconds = builder.registrationSeconds;
 
         this.roomLifetimeMillis = builder.roomLifetimeMillis;
         this.roomRefreshMillis  = builder.roomRefreshMillis;
@@ -358,7 +359,7 @@ public final class ClientConfiguration {
     }
 
     /**
-     * @return the number of leading zero bits of the install's player stamp
+     * @return the player stamp difficulty, the number of leading zero bits a stamp needs
      */
     public int getStampDifficulty() {
         return this.stampDifficulty;

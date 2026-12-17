@@ -26,7 +26,7 @@
     {"id": 13, "kind": "label", "x": 20, "y": 624, "width": 700, "height": 32, "text": ""},
     {"id": 50, "kind": "label", "x": 740, "y": 72, "width": 280, "height": 32, "text": ""},
     {"id": 44, "kind": "combo-box", "x": 1030, "y": 72, "width": 150, "height": 32},
-    {"id": 51, "kind": "button", "x": 740, "y": 112, "width": 142, "height": 40, "text": "Users", "align": "center",
+    {"id": 51, "kind": "button", "x": 740, "y": 112, "width": 142, "height": 40, "text": "Players", "align": "center",
      "properties": {"hotkey": "u"}},
     {"id": 52, "kind": "button", "x": 889, "y": 112, "width": 142, "height": 40, "text": "Channels", "align": "center",
      "properties": {"hotkey": "n"}},

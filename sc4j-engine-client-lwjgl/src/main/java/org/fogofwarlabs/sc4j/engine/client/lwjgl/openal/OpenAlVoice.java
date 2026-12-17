@@ -10,15 +10,15 @@ import static org.lwjgl.openal.AL10.*;
 
 /**
  * Plays buffers on an OpenAL source. A pan places the source on a unit circle in front of the listener, relative to it; the source keeps
- * OpenAL's default position until the first pan other than the centre.
+ * OpenAL's default position until the first pan other than the center.
  */
 final class OpenAlVoice implements AudioVoice {
-    private static final float CENTRE = 0.0f;
+    private static final float CENTER = 0.0f;
     private static final float UNIT_DISTANCE = 1.0f;
     private static final float LISTENER_HEIGHT = 0.0f;
 
     /**
-     * Creates an {@link OpenAlVoice} instance on a new source.
+     * Creates an {@link OpenAlVoice} instance on a generated OpenAL source.
      *
      * @param device the device, whose context is current
      * @return the created {@link OpenAlVoice} instance
@@ -48,7 +48,7 @@ final class OpenAlVoice implements AudioVoice {
         this.device = device;
         this.name   = name;
 
-        this.pan = CENTRE;
+        this.pan = CENTER;
     }
 
     /**
@@ -100,7 +100,7 @@ final class OpenAlVoice implements AudioVoice {
     /**
      * Sets the stereo position of a mono buffer; stereo buffers keep their own channels.
      *
-     * @param pan the position from {@code -1} (left) through {@code 0} (centre) to {@code 1} (right)
+     * @param pan the position from {@code -1} (left) through {@code 0} (center) to {@code 1} (right)
      */
     @Override
     public void setPan(float pan) {

@@ -12,8 +12,8 @@ import org.fogofwarlabs.sc4j.engine.trigger.TriggerContext;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Holds when a player has opponents and every one of them lost: every player it treats as an enemy ({@link PlayerRelations#getEnemies}) has the
- * outcome {@link PlayerOutcome#DEFEAT} ({@link GameOutcome}). It does not hold when the player selector names no player of the game.
+ * Holds when a player has enemies ({@link PlayerRelations#getEnemies}) and each has the outcome {@link PlayerOutcome#DEFEAT} in the
+ * {@link GameOutcome}. It does not hold when the player selector names no player of the game.
  */
 public final class OpponentsDefeatedCondition implements TriggerCondition {
     private final @NotNull PlayerSelector player;

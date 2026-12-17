@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.entity.pool;
 
+import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.jetbrains.annotations.NotNull;
@@ -8,13 +9,12 @@ import java.io.IOException;
 import java.util.Arrays;
 
 /**
- * Links slot indices {@code 1} up to the capacity into one doubly linked list; {@link #NONE} ends the list. A slot index of a list is the slot's
- * position in its pool: the entity index in a one-based pool, the entity index plus one in a zero-based pool ({@link EntityPool#getIndexBase()}).
+ * Links slot indices {@code 1} up to the capacity into one doubly linked list; {@link #NONE} ends the list. A slot index is the slot's position
+ * in its pool: the entity index in a one-based pool, the entity index plus one in a zero-based pool ({@link EntityPool#getIndexBase()}).
  * <p>
- * A pool keeps its free, used and retired slots in three lists and hands the free list only to its {@link SlotPolicy}; no other caller sees a list.
- * Which links of the free list the pool reads and writes, and that the links of allocated slots belong to the policy, is the link contract of
- * {@link SlotPolicy}. The list keeps no membership flag: the owner of the list adds an index only when it is not linked and removes it only
- * when it is. The raw setters write one link or end as they are, for mods that reproduce another engine's list writes; they do not update the size.
+ * A pool keeps its free, used and retired slots in three lists and hands only the free list to its {@link SlotPolicy} (link contract). The list
+ * keeps no membership flag: the caller adds only unlinked indices and removes only linked ones. The raw setters write one link or end without
+ * relinking and do not update the size.
  */
 public final class SlotList {
     /**
@@ -233,14 +233,27 @@ public final class SlotList {
     }
 
     /**
-     * Changes the highest slot index the list can link when its pool changes its capacity: the links of the indices both capacities have keep
-     * their values, the added indices are not linked. The pool reads or clears the list after it shrinks it.
+     * Changes the highest slot index the list can link. The links of the indices within both capacities keep their values; added indices are not
+     * linked. After a shrink the pool reads or clears the list.
      *
      * @param capacity the highest slot index
      */
     void resize(int capacity) {
         this.nextIndices     = Arrays.copyOf(this.nextIndices, capacity + 1);
         this.previousIndices = Arrays.copyOf(this.previousIndices, capacity + 1);
+    }
+
+    /**
+     * Mixes the list into a state hash: its first and last index, its size, then the next link of every index from {@code 1} up to the
+     * capacity as a whole ({@link StateHash#mixInts}).
+     *
+     * @param hash the hash being computed
+     */
+    void contributeStateHash(@NotNull StateHash hash) {
+        hash.mix(this.firstIndex);
+        hash.mix(this.lastIndex);
+        hash.mix(this.size);
+        hash.mixInts(this.nextIndices, 1, this.nextIndices.length);
     }
 
     /**

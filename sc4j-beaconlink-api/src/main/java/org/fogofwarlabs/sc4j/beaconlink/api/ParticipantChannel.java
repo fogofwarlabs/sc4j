@@ -14,8 +14,7 @@ import java.nio.ByteBuffer;
  * the channel goes through a third participant connected to both, which passes the datagrams on without being able to read them; the owner
  * sees no difference. The session's {@link BeaconLinkSession#poll()} carries out the channel's work and receives its datagrams.
  * <p>
- * Datagrams are not reliable: they may be lost or arrive in another order, but never arrive twice; the protocols above handle it (the
- * lockstep transport has its own resends).
+ * Datagrams are not reliable: they may be lost or arrive in another order, but never arrive twice; the protocols above handle it.
  */
 public interface ParticipantChannel extends Closeable {
     /**

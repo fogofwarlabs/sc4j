@@ -13,7 +13,7 @@ import java.nio.file.Path;
  * Runs the runtime as a separate process with a {@link RuntimeCommandLine}, its environment variables added to the launcher's, and streams
  * its standard output and standard error, merged in output order, to a {@link RuntimeListener}.
  * <p>
- * The runtime's output is decoded with the platform's native encoding, which a JVM uses for redirected output.
+ * The runtime's output is decoded with the platform's native encoding.
  */
 public final class RuntimeProcess {
     private static final @NotNull String OUTPUT_THREAD_NAME = "sc4j-runtime-output";
@@ -24,7 +24,7 @@ public final class RuntimeProcess {
      * Starts the runtime.
      *
      * @param commandLine the command line
-     * @param listener    receives the output lines and the exit status, on the process's output thread
+     * @param listener    the listener that receives the output lines and the exit status on the process's output thread
      * @return the created {@link RuntimeProcess} instance
      * @throws IOException if the JVM's temporary folder cannot be created or the process cannot be started
      */
@@ -77,8 +77,8 @@ public final class RuntimeProcess {
     }
 
     /**
-     * Asks the runtime to end: the processes it started, then the runtime itself. The listener still receives the remaining output and the
-     * exit status.
+     * Asks the runtime to end: the processes it started, then the runtime itself. The listener receives the remaining output and the exit
+     * status.
      */
     public void stop() {
         this.process.descendants().forEach(ProcessHandle::destroy);

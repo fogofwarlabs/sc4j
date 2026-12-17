@@ -1,8 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.client.ui.model;
 
 /**
- * Holds the checked state of a check box or an option button: activating a check box toggles it, activating an option button checks
- * it. Clearing the other option buttons of a group is the widget's part ({@link org.fogofwarlabs.sc4j.engine.client.ui.CheckBox}).
+ * Holds the checked state of a check box or an option button. Activating a check box toggles it; activating an option button checks it.
  */
 public final class CheckModel {
     private final boolean option;
@@ -45,7 +44,7 @@ public final class CheckModel {
 
 
     /**
-     * Activates the box (a released press, Enter or its hotkey): a check box toggles, an option button becomes checked.
+     * Activates the box: a check box toggles, an option button becomes checked.
      */
     public void activate() {
         this.checked = this.option || !this.checked;

@@ -16,7 +16,7 @@ import java.util.List;
 
 /**
  * Gives the engine the demo's games ({@link ModGames}): its maps, a game of two computer players ({@link DemoGames#createComputerSetup}) and a
- * game of a setup in its start state, so that the engine's default headless tasks run the demo.
+ * game of a setup in its start state, for the engine's default headless tasks.
  */
 public final class DemoModGames implements ModGames {
     private final @NotNull DemoGames games;

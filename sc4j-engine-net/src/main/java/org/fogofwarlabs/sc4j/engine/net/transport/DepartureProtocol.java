@@ -1,27 +1,27 @@
 package org.fogofwarlabs.sc4j.engine.net.transport;
 
-import org.fogofwarlabs.sc4j.engine.lockstep.PeerDeparture;
+import org.fogofwarlabs.sc4j.engine.lockstep.DepartureReason;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.Arrays;
 
 /**
- * Holds the local participant's departure from a {@link DatagramLockstepTransport}: once it left, its departure notice goes to every remaining
- * participant again every resend interval until each acknowledged it.
+ * Holds the local participant's departure from a {@link DatagramLockstepTransport}: once it left, its departure notice goes to every
+ * participant that may still await it again every resend interval until each acknowledged it.
  */
 final class DepartureProtocol {
     private final boolean @NotNull [] acknowledged;
     private final long @NotNull [] sentTimes;
 
     private boolean left;
-    private int reason;
+    private @NotNull DepartureReason reason;
 
     DepartureProtocol(int participantCount) {
         this.acknowledged = new boolean[participantCount];
         this.sentTimes    = new long[participantCount];
 
         this.left   = false;
-        this.reason = PeerDeparture.NO_REASON;
+        this.reason = DepartureReason.NONE;
 
         Arrays.fill(this.sentTimes, OutgoingTurns.NEVER);
     }
@@ -36,7 +36,7 @@ final class DepartureProtocol {
     /**
      * @return the departure reason of the local participant's leave
      */
-    int getReason() {
+    @NotNull DepartureReason getReason() {
         return this.reason;
     }
 
@@ -63,7 +63,7 @@ final class DepartureProtocol {
     }
 
 
-    void leave(int reason) {
+    void leave(@NotNull DepartureReason reason) {
         this.left   = true;
         this.reason = reason;
     }

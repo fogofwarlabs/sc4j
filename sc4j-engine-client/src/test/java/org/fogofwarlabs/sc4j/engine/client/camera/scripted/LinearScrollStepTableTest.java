@@ -4,8 +4,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
- * Tests the default scroll step table: it reports the speed and step counts it is created with, and steps grow linearly with the speed row and
- * the step index.
+ * Tests that the linear scroll step table reports its counts and grows its steps linearly with the speed row and the step index.
  */
 final class LinearScrollStepTableTest {
     private static final int SPEED_COUNT = 3;

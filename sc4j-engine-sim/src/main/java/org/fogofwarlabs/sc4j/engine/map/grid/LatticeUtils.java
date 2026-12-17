@@ -4,13 +4,12 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Computes the neighbours and rings of a lattice of cells addressed by column and row in which every cell has eight neighbours, the shared
- * index arithmetic of {@link SquareGridTopology} and {@link IsometricGridTopology}: the neighbours differ from the cell by at most one column
- * and one row, and ring {@code d} holds the cells whose column and row differ by at most {@code d}, one of them by exactly {@code d}.
+ * Computes the neighbour and ring offsets of a column and row lattice with eight neighbours per cell, for {@link SquareGridTopology} and
+ * {@link IsometricGridTopology}. Ring {@code d} holds the cells whose column and row differ by at most {@code d}, one of them by exactly
+ * {@code d}.
  * <p>
- * The neighbours go clockwise in the index plane from the one with the same column and the row before. A ring lists its first row from the
- * lowest column to the highest, then its last row the same way, then for every row between them the cell of the lowest and the cell of the
- * highest column.
+ * Neighbours go clockwise in the index plane from the one in the same column and the row before. A ring lists its first row from the lowest
+ * column to the highest, then its last row the same way, then for every row between them the lowest and the highest column.
  */
 final class LatticeUtils {
     /**
@@ -54,8 +53,8 @@ final class LatticeUtils {
     /**
      * Counts the cells of a ring.
      *
-     * @param distance the ring, {@code 0} for the centre cell
-     * @return {@code 1} for the centre cell, {@code 8 * distance} otherwise
+     * @param distance the ring, {@code 0} for the center cell
+     * @return {@code 1} for the center cell, {@code 8 * distance} otherwise
      * @throws IllegalArgumentException if the ring is negative
      */
     static int getRingCellCount(int distance) {
@@ -71,7 +70,7 @@ final class LatticeUtils {
      *
      * @param distance the ring
      * @param index    the cell of the ring
-     * @return the offset of the cell's column from the centre column
+     * @return the offset of the cell's column from the center column
      * @throws IndexOutOfBoundsException if the ring or the index is outside its range
      */
     static int getRingColumnOffset(int distance, int index) {
@@ -89,7 +88,7 @@ final class LatticeUtils {
      *
      * @param distance the ring
      * @param index    the cell of the ring
-     * @return the offset of the cell's row from the centre row
+     * @return the offset of the cell's row from the center row
      * @throws IndexOutOfBoundsException if the ring or the index is outside its range
      */
     static int getRingRowOffset(int distance, int index) {

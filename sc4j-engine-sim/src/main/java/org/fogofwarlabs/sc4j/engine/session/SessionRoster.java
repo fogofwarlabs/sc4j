@@ -11,8 +11,8 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * Holds the participants of a network game on this machine in execution order, the order in which every machine runs their inputs, and which
- * of them is the local one. A session keeps its per-participant state by a participant's index in this order ({@link #indexOf}).
+ * Holds the participants of a network game in execution order, the order in which every machine runs their inputs, and which of them is the
+ * local one. A participant's index in this order ({@link #indexOf}) keys per-participant state.
  * <p>
  * A roster is immutable.
  */

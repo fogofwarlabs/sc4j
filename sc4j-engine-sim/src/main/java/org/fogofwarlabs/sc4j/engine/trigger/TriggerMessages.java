@@ -4,8 +4,8 @@ import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Displays the messages of triggers: an optional service of a {@link TriggerContext} ({@link TriggerContext#findMessages}), which the message
- * actions use. A message is an event of the simulation, not state; a client shows it as text.
+ * Displays the messages of triggers: an optional service of a {@link TriggerContext} ({@link TriggerContext#findMessages}). A message is an
+ * event, not state.
  */
 @FunctionalInterface
 public interface TriggerMessages {

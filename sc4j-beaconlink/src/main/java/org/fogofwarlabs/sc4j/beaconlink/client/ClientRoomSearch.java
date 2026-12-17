@@ -21,9 +21,9 @@ import java.util.*;
 /**
  * Searches the rooms of a client's mod topic at every registered node, page by page. Every advertisement must carry the host's valid
  * signature, the client's topic and an expiry in the future; of the advertisements of one room the highest sequence wins, so a withdrawal
- * hides older publications that another node still holds. The rooms whose fingerprint is the client's are the joinable ones; the others run
- * another version or content of the mod and are listed apart with the refusal their hosts give the client. Every found room carries the
- * estimated round trip time to its host, from the host's coordinate in the advertisement and the client's coordinate at the call. The client
+ * hides older publications that another node still holds. The rooms whose fingerprint is the client's are the joinable ones; the others
+ * carry another session identity and are listed apart with the refusal their hosts give the client. Every found room carries the estimated
+ * round trip time to its host, from the host's coordinate in the advertisement and the client's coordinate at the call. The client
  * remembers the home nodes of every room's host, which a join registers at. The number of pages per node and of rooms is bounded.
  */
 final class ClientRoomSearch implements LinkRoomSearch, RequestOwner {
@@ -96,8 +96,8 @@ final class ClientRoomSearch implements LinkRoomSearch, RequestOwner {
     }
 
     /**
-     * Returns the rooms of another version or content of the run's mod found so far, each with the refusal its host gives this run
-     * ({@link FoundRoom#getJoinRefusal()}). The list is complete when {@link #isComplete()} is {@code true}.
+     * Returns the rooms of the run's mod topic found so far whose session identity differs from the run's, each with the refusal its host
+     * gives this run ({@link FoundRoom#getJoinRefusal()}). The list is complete when {@link #isComplete()} is {@code true}.
      *
      * @return the rooms, ordered by host and room number
      */

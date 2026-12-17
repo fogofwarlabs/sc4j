@@ -164,7 +164,7 @@ public final class LaunchRequest {
     }
 
     /**
-     * @return the values of the client's launch options, read by typed key; values of the empty schema when the mod declares none or the run is no client run
+     * @return the values of the client's launch options, read by typed key; empty when the mod declares none or the run is no client run
      */
     public @NotNull SettingValues getOptions() {
         return this.options;

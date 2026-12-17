@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.engine.mod.identity;
 import org.fogofwarlabs.sc4j.base.identity.SessionIdentity;
 import org.fogofwarlabs.sc4j.base.io.DigestUtils;
 import org.fogofwarlabs.sc4j.base.version.SemanticVersion;
+import org.fogofwarlabs.sc4j.engine.mod.ModRegistration;
 import org.fogofwarlabs.sc4j.manifest.ModManifest;
 import org.fogofwarlabs.sc4j.manifest.version.EngineVersion;
 import org.jetbrains.annotations.NotNull;
@@ -13,9 +14,9 @@ import java.security.MessageDigest;
 import java.util.List;
 
 /**
- * Identifies exactly what a mod run runs ({@link SessionIdentity}): the engine API version of the runtime, the mod id and version of its
- * manifest, the content digest of the mod jar ({@link ModContentDigestUtils}) and the digest of the identity data the mod added
- * ({@link org.fogofwarlabs.sc4j.engine.mod.ModRegistration#addIdentityData}). Two runs are compatible only when their identities are equal.
+ * Identifies what a run runs, the mod form of the {@link SessionIdentity}: the engine API version of the runtime, the mod id and version of
+ * its manifest, the content digest of the mod jar ({@link ModContentDigestUtils}) and the digest of the identity data the mod added
+ * ({@link ModRegistration#addIdentityData}). Two runs are compatible only when their identities are equal.
  * <p>
  * The engine is responsible for the jar only; a mod that uses external data decides itself whether to add that data's version or digest.
  */

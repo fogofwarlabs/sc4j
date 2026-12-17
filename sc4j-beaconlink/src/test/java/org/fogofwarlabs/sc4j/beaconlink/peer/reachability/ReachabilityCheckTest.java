@@ -25,6 +25,7 @@ final class ReachabilityCheckTest {
     private static final long PROBE_TIMEOUT_MILLIS = 3_000L;
     private static final long DIAL_BACK_RETRY_MILLIS = 2_000L;
     private static final long DIAL_BACK_INTERVAL_MILLIS = 600_000L;
+
     private static final int MAXIMUM_ROUNDS = 30;
     private static final int IDLE_ROUNDS = 5;
 

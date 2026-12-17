@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.session;
 
+import org.fogofwarlabs.sc4j.base.work.WorkScope;
 import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
@@ -12,17 +13,22 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Holds one game that this machine runs, as the {@link SessionFactory} creates it, without any presentation: the game's {@link Simulation},
- * the {@link SimulationDriver} that decides when its ticks run (local play, a network session, a replay player), the game's command types (the
- * registry its {@link GameSource} names, so a client reaches the command types of the game it shows), the local player and the
- * {@link CommandSink} the local player's commands go to (a local queue, the mod's own sink or the network session's outgoing turns), or no
- * sink for a replay. A client shows the session on top (view, effects playback, screen); a headless run uses it alone.
+ * Holds one game that this machine runs, without presentation: the game's {@link Simulation}, the {@link SimulationDriver} that decides when
+ * its ticks run, the game's command types ({@link GameSource#getCommands()}), the local player and the {@link CommandSink} of the local
+ * player's commands. The {@link SessionFactory} creates sessions.
  * <p>
- * The caller runs the game with {@link #runTick} at the pace it chooses (a {@link SimulationPacer}, or as fast as it can); a network game runs
- * a tick only once its session lets it. The simulation's {@link org.fogofwarlabs.sc4j.engine.simulation.TickListener}s hear every tick it runs,
- * its effect journal plays each effect once, and its recorder hears each tick once its commands are final.
+ * The caller runs the game with {@link #runTick} at the pace it chooses, for example through a {@link SimulationPacer}.
+ * <p>
+ * The session owns the work scope of the game ({@link #getWork()}): the work started for the game runs in it and ends when the session
+ * closes ({@link #close()}), at the end of the game. The driver runs its data-parallel work, such as the captures of its timeline, on the
+ * scope's compute lane while the session is open ({@link SimulationDriver#setCompute}).
  */
-public final class GameSession {
+public final class GameSession implements AutoCloseable {
+    /**
+     * The name of the game's work scope under its parent scope.
+     */
+    public static final @NotNull String WORK_SCOPE_NAME = "game";
+
     /**
      * Says where a session's commands come from.
      */
@@ -42,6 +48,7 @@ public final class GameSession {
     }
 
     private final @NotNull Kind kind;
+    private final @NotNull WorkScope work;
 
     private final @NotNull SimulationDriver driver;
     private final @NotNull CommandRegistry<? extends CommandType<?>> commands;
@@ -49,25 +56,28 @@ public final class GameSession {
     private final @Nullable Player localPlayer;
     private final @Nullable CommandSink commandSink;
 
-    private final @Nullable NetworkSession networkSession;
+    private final @Nullable SessionStatus networkStatus;
 
     /**
-     * Creates a {@link GameSession} instance. The {@link SessionFactory} creates sessions.
+     * Creates a {@link GameSession} instance.
      *
-     * @param kind           where the session's commands come from
-     * @param driver         the driver of the game's simulation
-     * @param commands       the command types of the game by id
-     * @param localPlayer    the player of the person at this machine, or {@code null} for a session without local player
-     * @param commandSink    the sink of the local player's commands, or {@code null} for a session without local player
-     * @param networkSession the network session of a network game, or {@code null} for a session without one
+     * @param kind          where the session's commands come from
+     * @param work          the work scope of the game, which the session closes
+     * @param driver        the driver of the game's simulation
+     * @param commands      the command types of the game by id
+     * @param localPlayer   the player of the person at this machine, or {@code null} for a session without local player
+     * @param commandSink   the sink of the local player's commands, or {@code null} for a session without local player
+     * @param networkStatus the status of the network session of a network game, or {@code null} for a session without one
      */
     GameSession(@NotNull Kind kind,
+                @NotNull WorkScope work,
                 @NotNull SimulationDriver driver,
                 @NotNull CommandRegistry<? extends CommandType<?>> commands,
                 @Nullable Player localPlayer,
                 @Nullable CommandSink commandSink,
-                @Nullable NetworkSession networkSession) {
+                @Nullable SessionStatus networkStatus) {
         this.kind = kind;
+        this.work = work;
 
         this.driver   = driver;
         this.commands = commands;
@@ -75,7 +85,9 @@ public final class GameSession {
         this.localPlayer = localPlayer;
         this.commandSink = commandSink;
 
-        this.networkSession = networkSession;
+        this.networkStatus = networkStatus;
+
+        driver.setCompute(work.getCompute());
     }
 
     /**
@@ -86,14 +98,21 @@ public final class GameSession {
     }
 
     /**
-     * @return the game; a client reads it through its view and changes it only through commands
+     * @return the work scope of the game: the tasks and threads that belong to the game, which end when the session closes
+     */
+    public @NotNull WorkScope getWork() {
+        return this.work;
+    }
+
+    /**
+     * @return the game
      */
     public @NotNull Game getGame() {
         return this.driver.getSimulation().getGame();
     }
 
     /**
-     * @return the simulation of the game: its listeners, effect journal and recorder
+     * @return the simulation of the game
      */
     public @NotNull Simulation getSimulation() {
         return this.driver.getSimulation();
@@ -107,7 +126,7 @@ public final class GameSession {
     }
 
     /**
-     * @return the command types of the game by id, the registry its {@link GameSource} names ({@link GameSource#getCommands()})
+     * @return the command types of the game by id
      */
     public @NotNull CommandRegistry<? extends CommandType<?>> getCommands() {
         return this.commands;
@@ -128,19 +147,30 @@ public final class GameSession {
     }
 
     /**
-     * @return the network session of a network game (its waiting state and departures), or {@code null} for a session without one
+     * @return the status of the network session, or {@code null} for a session without one
      */
-    public @Nullable NetworkSession getNetworkSession() {
-        return this.networkSession;
+    public @Nullable SessionStatus getNetworkStatus() {
+        return this.networkStatus;
     }
 
 
     /**
-     * Runs the next tick of the game if its driver lets it run now.
+     * Runs the next tick of the game if its driver lets it run.
      *
-     * @return {@code true} if a new tick ran, {@code false} otherwise (for example while the network session waits)
+     * @return {@code true} if a new tick ran, {@code false} otherwise
      */
     public boolean runTick() {
         return this.driver.runTick();
+    }
+
+
+    /**
+     * Ends the session's work: clears the driver's compute lane and closes the game's work scope, which stops the tasks and threads started for
+     * the game. Closing again does nothing.
+     */
+    @Override
+    public void close() {
+        this.driver.setCompute(null);
+        this.work.close();
     }
 }

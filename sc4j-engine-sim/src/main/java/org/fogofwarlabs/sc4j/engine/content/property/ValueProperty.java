@@ -2,20 +2,17 @@ package org.fogofwarlabs.sc4j.engine.content.property;
 
 import org.fogofwarlabs.sc4j.engine.column.*;
 import org.fogofwarlabs.sc4j.engine.content.type.TypeResolver;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 
 /**
- * Declares a per-game property of an immutable value object, such as the weapon mounts of a unit type or the splash profile of a weapon type:
- * the values of the definitions are copied into a {@link ValueColumn} of the per-game table, so a game may replace the value of a type during
- * the game (a trigger, a mod rule or a game that mirrors its own memory) without touching the definitions or another game. The column is
- * mixed into the state hash and written to the state snapshot with the table, through the codec of the value type ({@link ValueCodec}).
- * <p>
- * A system that resolves the values into its own form reads the column once, keeps its write count ({@link Column#getWriteCount()}) and
- * resolves again only when the count changed, so the unchanged path allocates nothing. A data file writes the value in the form its reader
- * reads. A property whose value never changes during a game may stay a {@link ConstantProperty}, which has no column.
+ * Declares a per-game property of an immutable value object, such as the weapon mounts of a unit type. The values of the definitions are
+ * copied into a {@link ValueColumn} of the per-game table, where a game may replace the value of a type. The column is hashed and
+ * snapshotted through the codec of the value type ({@link ValueCodec}); {@link Column#getWriteCount()} tells a reader that a value changed. A
+ * data file writes the value in the form its reader reads.
  *
  * @param <V> the value type, immutable
  */
@@ -34,7 +31,22 @@ public final class ValueProperty<V> extends TypeProperty<V> {
      * @throws IllegalArgumentException if the name is not a valid property name
      */
     public ValueProperty(@NotNull String name, @NotNull V defaultValue, @NotNull PropertyValueReader<V> reader, @NotNull ValueCodec<V> codec) {
-        super(name);
+        this(name, defaultValue, reader, codec, StateScope.SHARED);
+    }
+
+    /**
+     * Creates a {@link ValueProperty} instance whose column has a scope ({@link TypeProperty}).
+     *
+     * @param name         the field name in data files
+     * @param defaultValue the value of a type whose definition does not set the property
+     * @param reader       reads a value from a data file
+     * @param codec        mixes a value into the state hash and writes it to the state snapshot and back
+     * @param scope        the scope of the column, {@link StateScope#SHARED} or {@link StateScope#MACHINE}
+     * @throws IllegalArgumentException if the name is not a valid property name or the scope is {@link StateScope#LOCAL}
+     */
+    public ValueProperty(@NotNull String name, @NotNull V defaultValue, @NotNull PropertyValueReader<V> reader, @NotNull ValueCodec<V> codec,
+                         @NotNull StateScope scope) {
+        super(name, scope);
 
         this.defaultValue = defaultValue;
         this.reader       = reader;

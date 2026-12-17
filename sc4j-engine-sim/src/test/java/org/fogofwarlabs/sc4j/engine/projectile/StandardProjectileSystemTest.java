@@ -33,10 +33,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Tests the engine default projectile system in an engine-only game: an attack with a projectile weapon launches a projectile that flies by the
- * motion algorithm and hits on arrival, a projectile whose target died vanishes without a hit, a projectile vanishes after its flight time, the
- * end hooks hear both ends with the projectile's weapon, and a projectile launched on its target from a source of a movement system with its own
- * motion model faces up.
+ * Tests that the {@link StandardProjectileSystem} flies projectiles, hits on arrival, ends projectiles without a hit and calls the end hooks.
  */
 final class StandardProjectileSystemTest {
     private static final int UNIT_LIMIT = 4;
@@ -102,6 +99,15 @@ final class StandardProjectileSystemTest {
         public void run(@NotNull Game game) {
         }
     }
+
+    private static void updateOrders(@NotNull Game game) {
+        EntityPool<Unit> units = game.getPool(Unit.KIND);
+
+        for (Unit unit = units.getFirstUsed(); unit != null; unit = units.getNextUsed(unit)) {
+            game.getSystem(OrderSystem.KEY).update(unit);
+        }
+    }
+
 
     private final @NotNull OrderType attack;
     private final @NotNull OrderType guard;
@@ -296,22 +302,15 @@ final class StandardProjectileSystemTest {
                                                                                  .set(UnitProperties.IDLE_ORDER, this.guard)
                                                                                  .build());
 
-        GameSetup setup = new GameSetup.Builder(new MapReference("empty", new byte[0])).addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
-                                                                                       .addPlayer(new PlayerSlot(1, ControllerKind.HUMAN, 1, 1, null))
-                                                                                       .build();
+        GameSetup setup = new GameSetup.Builder(new MapReference("empty", 0L, new byte[0]))
+                .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
+                .addPlayer(new PlayerSlot(1, ControllerKind.HUMAN, 1, 1, null))
+                .build();
 
         return Game.create(builder.build(), setup);
     }
 
     private void registerBehaviors(@NotNull Game game, @NotNull OrderRegistry<OrderBehavior<OrderContext>> behaviors) {
         behaviors.register(this.attack, new AttackBehavior((StandardCombatSystem) game.getSystem(CombatSystem.KEY)));
-    }
-
-    private static void updateOrders(@NotNull Game game) {
-        EntityPool<Unit> units = game.getPool(Unit.KIND);
-
-        for (Unit unit = units.getFirstUsed(); unit != null; unit = units.getNextUsed(unit)) {
-            game.getSystem(OrderSystem.KEY).update(unit);
-        }
     }
 }

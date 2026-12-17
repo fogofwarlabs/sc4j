@@ -25,11 +25,12 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Creates the engine default command card of a game of the standard ruleset ({@link StandardOrders}, {@link StandardCommands}): the order
- * buttons move ({@code M}), stop ({@code S}), attack ({@code A}, an attack-move on a point), patrol ({@code P}), hold position ({@code H}) for
- * units that are not buildings and gather ({@code G}) for workers; what the requirements let the selection train, build or research; rally
- * ({@code R}) for producers and cancel; the right press of {@link StandardSmartAction}; and the texts of the standard orders in the selection
- * panel. A game whose content lacks a standard order type or whose command stream lacks the order or cancel command has no default command card.
+ * Creates the engine default command card of a game with the standard orders and commands ({@link StandardOrders}, {@link StandardCommands}):
+ * the order buttons move ({@code M}), stop ({@code S}), attack ({@code A}, an attack-move on a point), patrol ({@code P}), hold position
+ * ({@code H}) for units that are not buildings and gather ({@code G}) for workers; what the requirements let the selection train, build or
+ * research; rally ({@code R}) for producers and cancel; the right press of {@link StandardSmartAction}; and the texts of the standard orders in
+ * the selection panel. A game whose content lacks a standard order type or whose command stream lacks the order or cancel command has no default
+ * command card.
  */
 public final class CommandCardUtils {
     /**
@@ -60,7 +61,7 @@ public final class CommandCardUtils {
     }
 
     /**
-     * Creates the hotkeys of the default command card: the rally key {@code R}, no hotkeys of content yet.
+     * Creates the hotkeys of the default command card: the rally key {@code R} and no content hotkeys.
      *
      * @return the created {@link CommandHotkeys} instance
      */

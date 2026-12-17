@@ -3,9 +3,7 @@ package org.fogofwarlabs.sc4j.engine.content.type;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Identifies one kind of resource that players gather and spend, such as gold or wood. The mod registers its kinds
- * in the content; costs in the type tables have one value per kind, in registration order, and the amounts each player
- * holds belong to the economy system.
+ * Identifies one kind of resource that players gather and spend, such as gold or wood. A cost has one value per kind, in registration order.
  */
 public final class ResourceKind extends ContentType {
     /**

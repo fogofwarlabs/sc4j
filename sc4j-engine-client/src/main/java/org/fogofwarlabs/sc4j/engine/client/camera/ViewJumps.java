@@ -6,14 +6,11 @@ import org.jetbrains.annotations.NotNull;
 import java.util.Objects;
 
 /**
- * Jumps a camera to stored positions: the engine's view jumps. It keeps camera slots (save the current camera, jump back to it later) and the
- * alert position (the last place that asked for attention, for example a unit under attack, that a jump key returns to), and centres the
- * camera on a position with the top-left corner aligned down to the snap. It moves the same {@link CameraControl} as the camera scrolls and
- * reads the camera's position and shown area when a jump is made. Slot and alert jumps keep their stored positions exactly; the camera keeps
- * itself inside the map.
+ * Jumps a {@link CameraControl} to stored positions: camera slots, the alert position of the last alert, and centered positions with the
+ * top-left corner aligned down to the snap. Slot and alert jumps keep their stored positions exactly; the camera keeps itself inside the map.
  * <p>
- * Positions are whole pixels: a camera position is its top-left corner. The alert position is kept by an {@link AlertPosition}, by default
- * in this object; a game whose alert position is game state (scripts read or write it) supplies its own.
+ * Positions are whole pixels of the camera's top-left corner. An {@link AlertPosition} keeps the alert position, by default inside this
+ * object.
  */
 public final class ViewJumps {
     /**
@@ -40,7 +37,7 @@ public final class ViewJumps {
     }
 
     /**
-     * Keeps the alert position in two fields: the default {@link AlertPosition}.
+     * Keeps the alert position in fields.
      */
     private static final class StoredAlertPosition implements AlertPosition {
         private int alertX;
@@ -89,11 +86,11 @@ public final class ViewJumps {
     private final int @NotNull [] slotY;
 
     /**
-     * Creates a {@link ViewJumps} instance that keeps the alert position itself, at the map origin like every slot.
+     * Creates a {@link ViewJumps} instance that keeps the alert position itself, with the alert position and every slot at the map origin.
      *
      * @param camera    the camera
      * @param slotCount the number of camera slots
-     * @param snap      the alignment of a centred position in pixels, a power of two
+     * @param snap      the alignment of a centered position in pixels, a power of two
      * @throws IllegalArgumentException if the slot count is negative or the snap is not a positive power of two
      */
     public ViewJumps(@NotNull CameraControl camera, int slotCount, int snap) {
@@ -106,7 +103,7 @@ public final class ViewJumps {
      * @param camera    the camera
      * @param alert     the keeper of the alert position
      * @param slotCount the number of camera slots
-     * @param snap      the alignment of a centred position in pixels, a power of two
+     * @param snap      the alignment of a centered position in pixels, a power of two
      * @throws IllegalArgumentException if the slot count is negative or the snap is not a positive power of two
      */
     public ViewJumps(@NotNull CameraControl camera, @NotNull AlertPosition alert, int slotCount, int snap) {
@@ -135,7 +132,7 @@ public final class ViewJumps {
 
 
     /**
-     * Centres the camera on a position, the top-left corner aligned down to the snap.
+     * Centers the camera on a position, the top-left corner aligned down to the snap.
      *
      * @param x the x in pixels
      * @param y the y in pixels
@@ -148,7 +145,7 @@ public final class ViewJumps {
     }
 
     /**
-     * Stores the alert position of a place: the camera's top-left position that centres it, not below {@code 0}.
+     * Stores the alert position of a place: the camera's top-left position that centers it, not below {@code 0}.
      *
      * @param x the x of the place in pixels
      * @param y the y of the place in pixels

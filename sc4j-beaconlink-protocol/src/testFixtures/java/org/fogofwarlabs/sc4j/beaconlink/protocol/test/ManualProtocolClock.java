@@ -3,7 +3,7 @@ package org.fogofwarlabs.sc4j.beaconlink.protocol.test;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.ProtocolClock;
 
 /**
- * Supplies a protocol time that only the test advances, so that expiry, replay windows and gossip rounds need no real sleep.
+ * Supplies a protocol time that only the test advances.
  */
 public final class ManualProtocolClock implements ProtocolClock {
     /**
@@ -32,7 +32,7 @@ public final class ManualProtocolClock implements ProtocolClock {
     /**
      * Advances the time.
      *
-     * @param millis the milliseconds to add
+     * @param millis the time to add in milliseconds
      */
     public void advance(long millis) {
         this.epochMillis += millis;

@@ -10,7 +10,7 @@ import org.jetbrains.annotations.NotNull;
  */
 public final class RepeatTriggerAction implements TriggerAction {
     /**
-     * The action; it has no fields.
+     * The shared instance.
      */
     public static final @NotNull RepeatTriggerAction INSTANCE = new RepeatTriggerAction();
 

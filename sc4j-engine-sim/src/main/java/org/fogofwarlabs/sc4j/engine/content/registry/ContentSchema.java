@@ -9,9 +9,8 @@ import org.jetbrains.annotations.Nullable;
 import java.util.List;
 
 /**
- * Describes the content kinds of a content and the properties of each kind: the schema data file readers and the per-game tables are driven
- * by. The open {@link ContentRegistry} is one while a mod registers; the frozen {@link ContentDefinition} is one afterwards. As a
- * {@link TypeResolver} it also gives the types registered so far.
+ * Describes the content kinds of a content and the properties of each kind, as a {@link TypeResolver} of the types registered so far. The
+ * open {@link ContentRegistry} and the frozen {@link ContentDefinition} implement it.
  */
 public interface ContentSchema extends TypeResolver {
     /**

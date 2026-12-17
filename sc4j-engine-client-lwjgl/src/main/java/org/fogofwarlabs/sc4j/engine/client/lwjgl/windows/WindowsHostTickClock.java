@@ -11,8 +11,7 @@ import java.lang.invoke.MethodHandle;
 import java.util.Locale;
 
 /**
- * Reads the Windows uptime clock {@code GetTickCount}: the tick clock extra of the LWJGL platform on Windows
- * ({@link org.fogofwarlabs.sc4j.engine.client.platform.PlatformExtras#findTickClock}).
+ * Reads the Windows uptime clock through {@code GetTickCount} of {@code kernel32.dll}.
  */
 @ApiStatus.Internal
 public final class WindowsHostTickClock implements HostTickClock {
@@ -22,10 +21,9 @@ public final class WindowsHostTickClock implements HostTickClock {
     private static final @NotNull String GET_TICK_COUNT_FUNCTION = "GetTickCount";
 
     /**
-     * Creates a {@link WindowsHostTickClock} instance on Windows. The client starts with native access enabled for the platform library lookup
-     * and downcall binding.
+     * Creates a {@link WindowsHostTickClock} instance on Windows.
      *
-     * @return the created {@link WindowsHostTickClock} instance, or {@code null} on another platform or without {@code GetTickCount}
+     * @return the created {@link WindowsHostTickClock} instance, or {@code null} on another platform, without {@code GetTickCount} or without native access
      */
     @SuppressWarnings("restricted")
     public static @Nullable WindowsHostTickClock create() {
@@ -61,8 +59,8 @@ public final class WindowsHostTickClock implements HostTickClock {
     /**
      * Reads the tick counter.
      *
-     * @return the current {@code GetTickCount} value, wrapping every {@code 49.7} days
-     * @throws IllegalStateException if the {@code GetTickCount} call fails
+     * @return the milliseconds counter, wrapping at {@code 2^32}
+     * @throws IllegalStateException if the platform call fails
      */
     @Override
     public int readTicks() {

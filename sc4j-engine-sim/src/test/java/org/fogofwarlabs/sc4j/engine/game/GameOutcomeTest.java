@@ -59,11 +59,11 @@ final class GameOutcomeTest {
         Assertions.assertTrue(outcome.isGameOver());
         Assertions.assertEquals(List.of("Player 0 DRAW", "Player 1 DRAW"), this.decisions);
 
-        snapshot.capture(game);
+        snapshot.capture(game, true);
 
         Game restored = this.createGame();
 
-        snapshot.restore(restored);
+        snapshot.restore(restored, false);
 
         Assertions.assertSame(PlayerOutcome.DRAW, restored.getOutcome().getOutcome(first));
         Assertions.assertTrue(restored.getOutcome().isGameOver());
@@ -90,7 +90,7 @@ final class GameOutcomeTest {
     private @NotNull Game createGame() {
         GameDefinition.Builder builder = new GameDefinition.Builder()
                 .addHook(GameOutcome.PLAYER_DECIDED, context -> (player, outcome) -> this.decisions.add(player + " " + outcome));
-        GameSetup setup = new GameSetup.Builder(new MapReference("empty", new byte[0]))
+        GameSetup setup = new GameSetup.Builder(new MapReference("empty", 0L, new byte[0]))
                 .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
                 .addPlayer(new PlayerSlot(1, ControllerKind.COMPUTER, 1, 1, null))
                 .addPlayer(new PlayerSlot(2, ControllerKind.NEUTRAL, 2, 2, null))

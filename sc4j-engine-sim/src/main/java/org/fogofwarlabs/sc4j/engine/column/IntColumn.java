@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.column;
 
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.jetbrains.annotations.NotNull;
@@ -9,9 +10,10 @@ import java.io.IOException;
 import java.util.Arrays;
 
 /**
- * Holds one {@code int} per entity, or a fixed number of them ({@link #getWidth()}, {@link ColumnKey#ofInts}).
+ * Holds one {@code int} per entity, or a fixed number of them ({@link #getWidth()}, {@link ColumnKey#ofInts}). A column family whose
+ * {@code int} values carry a further declaration, such as the pool they name entities of, extends this class.
  */
-public final class IntColumn extends Column {
+public class IntColumn extends Column {
     private final int defaultValue;
     private final int width;
 
@@ -23,9 +25,9 @@ public final class IntColumn extends Column {
      * @param key          the key the column is created for
      * @param defaultValue the default value
      * @param width        the number of values per entry
-     * @param length       the number of entries, the pool capacity plus one, or the value count of a content table column
+     * @param length       the number of entries, the highest entity index of the pool plus one, or the value count of a content table column
      */
-    IntColumn(@NotNull ColumnKey<IntColumn> key, int defaultValue, int width, int length) {
+    protected IntColumn(@NotNull ColumnKey<? extends IntColumn> key, int defaultValue, int width, int length) {
         super(key);
 
         this.defaultValue = defaultValue;
@@ -37,7 +39,7 @@ public final class IntColumn extends Column {
     }
 
     /**
-     * @return the number of values, the pool capacity plus one times the width, or the value count of a content table column
+     * @return the number of values: the width times the number of entries of a pool column, or the value count of a content table column
      */
     @Override
     public int getLength() {
@@ -113,8 +115,8 @@ public final class IntColumn extends Column {
     }
 
     /**
-     * Changes the number of entries of a pool column when its pool changes its capacity (a growable pool grows, or reads a snapshot of another
-     * capacity): the entries both lengths have keep their values, the added entries get the column default; counts one write.
+     * Changes the number of entries of a pool column to a new pool capacity. Entries within both lengths keep their values; added entries get
+     * the column default. Counts one write.
      *
      * @param length the number of entries, the highest entity index of the pool plus one
      */
@@ -145,6 +147,34 @@ public final class IntColumn extends Column {
         for (int position = start; position < start + this.width; position++) {
             hash.mix(this.values[position]);
         }
+    }
+
+    /**
+     * Mixes the values of consecutive entities into the hash, in index order.
+     * <p>
+     * Mixes the values of the range as a whole ({@link StateHash#mixInts}).
+     *
+     * @param hash  the hash being computed
+     * @param start the index of the first entity
+     * @param end   the index after the last entity
+     */
+    @Override
+    public void contributeStateHash(@NotNull StateHash hash, int start, int end) {
+        hash.mixInts(this.values, start * this.width, end * this.width);
+    }
+
+    /**
+     * Tests whether this column can be written concurrently with other parts of its game ({@link StateSnapshotWriter}): its
+     * {@link #writeSnapshot} reads only the column's own values. A pool or a table whose columns all answer {@code true} can be written
+     * concurrently ({@link SnapshotContributor#canCaptureConcurrently()}).
+     * <p>
+     * This class answers for its own values. A subclass whose {@link #writeSnapshot} reads other state answers for that state too.
+     *
+     * @return {@code true}
+     */
+    @Override
+    public boolean canCaptureConcurrently() {
+        return true;
     }
 
     /**

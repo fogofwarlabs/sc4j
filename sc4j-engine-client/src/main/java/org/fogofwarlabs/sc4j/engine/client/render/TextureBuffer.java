@@ -5,8 +5,8 @@ import org.jetbrains.annotations.NotNull;
 import java.nio.ByteBuffer;
 
 /**
- * Holds a one-dimensional list of texels that a shader reads by index, for example the lights of a frame ({@link GraphicsDevice#createTextureBuffer}).
- * Its contents are replaced as a whole, typically once per frame.
+ * Holds a one-dimensional list of texels that a shader reads by index ({@link GraphicsDevice#createTextureBuffer}). Its contents are replaced
+ * as a whole.
  */
 public interface TextureBuffer extends SampledTexture {
     /**

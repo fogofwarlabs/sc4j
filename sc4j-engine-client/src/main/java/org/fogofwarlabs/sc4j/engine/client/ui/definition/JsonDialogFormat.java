@@ -11,12 +11,13 @@ import java.io.IOException;
 import java.util.*;
 
 /**
- * Reads the engine's JSON dialog files ({@value #FILE_SUFFIX}): the dialog's bounds ({@code x} and {@code y}, by default {@code 0}, {@code width},
- * {@code height}) and its {@code controls}. A control has a {@code kind} (the name of a kind of the registry, for example {@code "list-box"}), its
- * bounds relative to its parent, and optionally an {@code id} and a {@code name} (each unique in the dialog), a {@code text}, its {@code align}ment
- * ({@code "left"}, {@code "center"} or {@code "right"}, by default left), its {@code properties} (an object of the properties its kind declares, by
- * name, each value as its property's codec reads it, for example {@code {"default": true, "hotkey": "o"}}) and its {@code children}. An unknown
- * field, kind, property or alignment, or an id or name used twice, is an error naming its place in the file.
+ * Reads the engine's JSON dialog files ({@value #FILE_SUFFIX}).
+ * <p>
+ * A dialog has {@code x} and {@code y} (default {@code 0}), {@code width}, {@code height} and {@code controls}. A control has a {@code kind}
+ * name, its bounds relative to its parent and optionally an {@code id} and a {@code name} (each unique in the dialog), a {@code text}, an
+ * {@code align} ({@code "left"}, {@code "center"} or {@code "right"}, default left), {@code properties} (an object of the properties its kind
+ * declares, by name) and {@code children}. An unknown field, kind, property or alignment, or a repeated id or name, fails with its location in
+ * the file.
  */
 public final class JsonDialogFormat implements DialogFormat {
     /**
@@ -47,7 +48,7 @@ public final class JsonDialogFormat implements DialogFormat {
                                                                                CHILDREN_FIELD);
 
     /**
-     * Reads the controls of one file: resolves their kinds and properties and checks that ids and names are unique.
+     * Reads the controls of one file and checks that ids and names are unique.
      */
     private static final class ControlReader {
         private final @NotNull ControlKindRegistry kinds;
@@ -198,12 +199,12 @@ public final class JsonDialogFormat implements DialogFormat {
 
 
     /**
-     * Reads a dialog file; control kinds named in the file resolve through a registry.
+     * Reads a dialog file.
      * <p>
      * Parses the read-only view of the contents ({@link RawFile#getContentBuffer()}) without a copy.
      *
      * @param file  the dialog file
-     * @param name  the dialog's id, its name for diagnostics
+     * @param name  the dialog id, used as its name in diagnostics
      * @param kinds the control kinds the file may name
      * @return the dialog definition
      * @throws IOException if the contents are not JSON, a field, kind, property or alignment is unknown, a property value is invalid, or an id or name is used twice

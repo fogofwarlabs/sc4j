@@ -1,11 +1,8 @@
 package org.fogofwarlabs.sc4j.engine.client.host;
 
 /**
- * Reads and sets the speed of the system pointer for the running session, for a client whose options scale the mouse sensitivity. A speed set
- * this way is not saved to the user's settings; a client gives the original speed back when it loses the focus or ends.
- * <p>
- * An operating system extra of the client platform ({@link org.fogofwarlabs.sc4j.engine.client.platform.PlatformExtras#findPointerSpeed}):
- * not every platform lets a program set the pointer speed.
+ * Reads and sets the speed of the system pointer for the running session; a speed set this way is not saved to the user's settings.
+ * {@link org.fogofwarlabs.sc4j.engine.client.platform.PlatformExtras#findPointerSpeed} finds it where the platform supports it.
  */
 public interface SystemPointerSpeed {
     /**
@@ -17,7 +14,7 @@ public interface SystemPointerSpeed {
      */
     int MAXIMUM_SPEED = 20;
     /**
-     * The speed a system starts with, the middle of the range.
+     * The default system pointer speed.
      */
     int DEFAULT_SPEED = 10;
 

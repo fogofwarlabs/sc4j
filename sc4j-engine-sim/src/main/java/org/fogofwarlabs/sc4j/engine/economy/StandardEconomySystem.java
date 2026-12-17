@@ -15,6 +15,7 @@ import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycleListener;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
@@ -24,26 +25,24 @@ import org.jetbrains.annotations.Nullable;
 import java.io.IOException;
 
 /**
- * Holds the resources and capacities of every player in flat arrays: the engine default {@link EconomySystem}. A mod registers it under
- * {@link EconomySystem#KEY}; the arrays are sized when it is attached, from the game's player count, the content's resource kinds and capacity
- * kinds, and the factions for the capacity kinds that count per faction (read from the definitions of the capacity kinds), and start at
- * {@code 0}.
+ * Holds the resources and capacities of every player in flat arrays: the default {@link EconomySystem}. The arrays are sized on attach from
+ * the player count, the resource kinds, the capacity kinds and the factions, and start at {@code 0}.
  * {@snippet :
  * builder.useSystem(EconomySystem.KEY, context -> new StandardEconomySystem());
  *}
  * <p>
- * The capacity a unit type provides and uses ({@link UnitProperties#CAPACITY_PROVIDED}, {@link UnitProperties#CAPACITY_USED}) and its faction
- * ({@link UnitProperties#FACTION}) are read from the game's unit type table at every call, so a change a map or a trigger makes counts at once.
+ * The capacities of a unit type ({@link UnitProperties#CAPACITY_PROVIDED}, {@link UnitProperties#CAPACITY_USED}) and its faction
+ * ({@link UnitProperties#FACTION}) are read from the game's unit type table at every call.
  * <p>
- * The system hears the unit lifecycle ({@link UnitLifecycleListener}): a unit uses its type's capacity from its spawn and provides it once it is
- * complete, until it leaves the game; an owner or type change moves both to the new owner or type.
+ * A unit uses its type's capacity from its spawn and provides it once complete, until it leaves the game; an owner or type change moves both
+ * ({@link UnitLifecycleListener}).
  * <p>
  * Determinism contract: the system mixes the amounts, then the provided and the used capacities into the state hash, each in player order, then
  * capacity kind order, then faction order for a kind that counts per faction.
  */
 public final class StandardEconomySystem implements EconomySystem, UnitLifecycleListener, StateHashContributor, SnapshotContributor {
     /**
-     * The capacity slot of a kind that counts per faction for a unit without faction: none.
+     * The capacity slot of a kind that counts per faction for a unit without faction.
      */
     private static final int NO_SLOT = -1;
 
@@ -77,7 +76,7 @@ public final class StandardEconomySystem implements EconomySystem, UnitLifecycle
     private int @NotNull [] used;
 
     /**
-     * Creates a {@link StandardEconomySystem} instance; it holds no value until it is attached.
+     * Creates a {@link StandardEconomySystem} instance that holds no value until it is attached.
      */
     public StandardEconomySystem() {
         this.resourceKinds = null;
@@ -121,7 +120,8 @@ public final class StandardEconomySystem implements EconomySystem, UnitLifecycle
 
             factionKinds[kind] = scoped != null && scoped;
             offsets[kind]      = slotCount;
-                                 slotCount += factionKinds[kind] ? factionCount : 1;
+
+            slotCount += factionKinds[kind] ? factionCount : 1;
         }
 
         this.resourceKinds = content.getTypes(ResourceKind.KIND);
@@ -315,7 +315,7 @@ public final class StandardEconomySystem implements EconomySystem, UnitLifecycle
      *
      * @param player the player
      * @param type   the unit type
-     * @return {@code true} if the used capacity of every kind the type uses stays within the provided capacity with one more unit, {@code false} otherwise
+     * @return {@code true} if one more unit stays within the provided capacity of every kind, {@code false} otherwise
      */
     @Override
     public boolean hasCapacityFor(@NotNull Player player, @NotNull UnitType type) {
@@ -511,13 +511,31 @@ public final class StandardEconomySystem implements EconomySystem, UnitLifecycle
     /**
      * Mixes this part of the simulation state into the hash: the amounts, the provided and the used capacities.
      *
-     * @param hash the hash being computed
+     * @param hash  the hash being computed
+     * @param scope the scope of the pass, {@link StateScope#SHARED} for the shared state hash or {@link StateScope#MACHINE} for the full one
      */
     @Override
-    public void contributeStateHash(@NotNull StateHash hash) {
+    public void contributeStateHash(@NotNull StateHash hash, @NotNull StateScope scope) {
         hash.mixArray(this.amounts);
         hash.mixArray(this.provided);
         hash.mixArray(this.used);
+    }
+
+    /**
+     * Tests whether this part can write its state concurrently with the other parts of its game that answer {@code true}
+     * ({@link org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotBuffer#capture}). Such a part's {@link #writeSnapshot} only reads, or changes
+     * only state that no other part's {@link #writeSnapshot}, {@link StateHashContributor#contributeStateHash} or getter reads, and writes the same
+     * values on any thread. It never runs while the game runs a tick or while the same part writes its state for another capture. A part made of
+     * other contributors answers for them too ({@link SnapshotContributor#isConcurrentCaptureReady}). A part that answers {@code false} is written
+     * alone, after every part before it and before every part after it, as a single writer writes it.
+     * <p>
+     * Writing reads only this part's own state.
+     *
+     * @return {@code true}
+     */
+    @Override
+    public boolean canCaptureConcurrently() {
+        return true;
     }
 
     /**
@@ -536,7 +554,7 @@ public final class StandardEconomySystem implements EconomySystem, UnitLifecycle
      * Reads this part of the simulation state back, replacing the current values.
      *
      * @param reader the reader of the snapshot
-     * @throws IOException if the snapshot ends early or holds another number of values
+     * @throws IOException if the snapshot ends early or its values do not fit this part
      */
     @Override
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
@@ -546,8 +564,8 @@ public final class StandardEconomySystem implements EconomySystem, UnitLifecycle
     }
 
     /**
-     * Adds the capacity one unit of a type uses to an owner, and the capacity it provides if it is complete, or takes them away with a negative
-     * count; a unit without owner or type has none.
+     * Adds the capacity one unit of a type uses, and the capacity it provides if it is complete, to an owner; a negative count takes them away.
+     * Does nothing without owner or type.
      */
     private void addCapacities(@Nullable Player owner, @Nullable UnitType type, boolean completed, int count) {
         if (owner == null || type == null) {

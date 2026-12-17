@@ -6,7 +6,7 @@ import org.jetbrains.annotations.NotNull;
 import java.io.IOException;
 
 /**
- * Builds the action object of one action type of the engine map format from its fields; registered by type name in {@link JsonTriggerTypes}.
+ * Builds the action of one action type of the engine map format from its fields; registered by type name in {@link JsonTriggerTypes}.
  */
 @FunctionalInterface
 public interface JsonActionReader {

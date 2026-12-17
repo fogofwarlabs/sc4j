@@ -10,8 +10,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 /**
- * Reads the files of a standard pack, from a folder, a zip archive or the resources of a class loader. A pack path uses {@code /} separators,
- * is relative to the pack root and never leaves it.
+ * Reads the files of an engine standard data pack, from a folder, a zip archive or the resources of a class loader. A pack path uses
+ * {@code /} separators, is relative to the pack root and never leaves it.
  */
 public sealed interface PackSource extends ResourceFiles, Closeable permits FolderPackSource, ZipPackSource, ResourcePackSource {
     /**

@@ -5,6 +5,8 @@ import com.sun.net.httpserver.HttpServer;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.io.DigestUtils;
 import org.fogofwarlabs.sc4j.base.json.JsonWriterUtils;
+import org.fogofwarlabs.sc4j.base.work.WorkService;
+import org.fogofwarlabs.sc4j.base.work.WorkSettings;
 import org.fogofwarlabs.sc4j.catalog.github.ReleaseClient;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -27,9 +29,9 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * Stands in for GitHub on 127.0.0.1: the REST API's latest release of a repository ({@code /api/repos/<owner>/<name>/releases/latest}) and
- * its list of releases, newest first ({@code /api/repos/<owner>/<name>/releases}), the release files, which are served through a redirect as
- * GitHub serves them, and other files such as a mod catalog. A release file can be paused halfway, so that its download stays in progress
- * until the test resumes it.
+ * its list of releases, newest first ({@code /api/repos/<owner>/<name>/releases}), the release files, served through a redirect, and other
+ * files such as a mod catalog. A release file answer can be paused halfway until the test resumes it. Its clients ({@link #createClient()})
+ * run their HTTP tasks on a work service of the scenario, which closes with it.
  */
 public final class ReleaseServerScenario implements AutoCloseable {
     /**
@@ -64,7 +66,7 @@ public final class ReleaseServerScenario implements AutoCloseable {
     }
 
     /**
-     * Gives the SHA-256 checksum of contents the way {@code sha256sum} prints it.
+     * Creates the SHA-256 checksum line of contents as {@code sha256sum} prints it.
      *
      * @param contents the contents
      * @param fileName the file name printed after the checksum
@@ -75,7 +77,7 @@ public final class ReleaseServerScenario implements AutoCloseable {
     }
 
     /**
-     * Gives the entity tag of an API answer: its quoted SHA-256 checksum, so it changes exactly when the answer does.
+     * Creates the entity tag of an API answer: its quoted SHA-256 checksum.
      */
     private static @NotNull String createEntityTag(byte @NotNull [] contents) {
         return '"' + DigestUtils.sha256Hex(contents) + '"';
@@ -95,6 +97,7 @@ public final class ReleaseServerScenario implements AutoCloseable {
 
 
     private final @NotNull HttpServer server;
+    private final @NotNull WorkService workService;
 
     private final @NotNull Map<@NotNull String, byte @NotNull []> files;
     private final @NotNull Map<@NotNull String, @NotNull String> redirects;
@@ -109,7 +112,8 @@ public final class ReleaseServerScenario implements AutoCloseable {
      * @param server the bound server
      */
     private ReleaseServerScenario(@NotNull HttpServer server) {
-        this.server = server;
+        this.server      = server;
+        this.workService = WorkService.create(WorkSettings.createDefault());
 
         this.files     = new ConcurrentHashMap<>();
         this.redirects = new ConcurrentHashMap<>();
@@ -123,7 +127,7 @@ public final class ReleaseServerScenario implements AutoCloseable {
     }
 
     /**
-     * @return the address of the REST API, to create a {@link ReleaseClient} with
+     * @return the address of the REST API for a {@link ReleaseClient}
      */
     public @NotNull URI getApi() {
         return this.resolve(API_PATH);
@@ -134,6 +138,16 @@ public final class ReleaseServerScenario implements AutoCloseable {
      */
     public int getNotModifiedAnswerCount() {
         return this.notModifiedAnswers.get();
+    }
+
+
+    /**
+     * Creates a {@link ReleaseClient} instance for the REST API whose HTTP client runs its tasks on the scenario's blocking lane.
+     *
+     * @return the created {@link ReleaseClient} instance
+     */
+    public @NotNull ReleaseClient createClient() {
+        return new ReleaseClient(this.getApi(), this.workService.getRoot().getBlocking());
     }
 
     /**
@@ -197,6 +211,7 @@ public final class ReleaseServerScenario implements AutoCloseable {
         }
 
         release.put("assets", listed);
+
         this.setLatestRelease(repository, JsonWriterUtils.write(release).getBytes(StandardCharsets.UTF_8));
 
         List<Object> releases = this.releases.computeIfAbsent(repository, name -> new ArrayList<>());
@@ -328,10 +343,11 @@ public final class ReleaseServerScenario implements AutoCloseable {
     }
 
     /**
-     * Closes this resource, relinquishing any underlying resources: stops the server.
+     * Closes this resource, relinquishing any underlying resources: stops the server and the work service of its clients.
      */
     @Override
     public void close() {
         this.server.stop(0);
+        this.workService.close();
     }
 }

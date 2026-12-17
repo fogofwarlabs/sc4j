@@ -3,10 +3,8 @@ package org.fogofwarlabs.sc4j.engine.client.ui;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 
 /**
- * Holds the space of a target of a fixed size that a renderer shows scaled on the surface, for example a game's compose target of its native
- * resolution drawn letterboxed into the window: its origin lies at a point of the surface and one unit of the space covers a scale of surface
- * units on each axis. The renderer sets the placement whenever it places the target anew ({@link #setPlacement}); the space starts at the
- * surface's origin at the scale {@code 1}.
+ * Holds the space of a fixed-size target that a renderer shows scaled on the surface: its origin lies at a point of the surface and one unit of
+ * the space covers a scale of surface units on each axis ({@link #setPlacement}).
  */
 public final class ScaledUiSpace implements UiSpace {
     private final float width;

@@ -9,7 +9,7 @@ import java.util.List;
 
 /**
  * Declares the engine properties of the resource kinds ({@link ResourceKind#KIND}), which every content registers in the order of
- * {@link #getProperties()}: the harvest rates of the kind, which a worker type may change ({@link UnitProperties#GATHER_AMOUNTS}).
+ * {@link #getProperties()}. A worker type may override the gather amount ({@link UnitProperties#GATHER_AMOUNTS}).
  */
 public final class ResourceKindProperties {
     /**

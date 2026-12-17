@@ -17,8 +17,8 @@ import java.nio.charset.StandardCharsets;
  */
 public final class RawFile {
     /**
-     * Creates a {@link RawFile} instance that takes the contents over without a copy: the caller hands the array over and no longer changes
-     * it.
+     * Creates a {@link RawFile} instance that takes the contents over without a copy: the caller hands the array over and does not change it
+     * afterwards.
      *
      * @param location the location of the file, for diagnostics
      * @param contents the file contents, which the file keeps

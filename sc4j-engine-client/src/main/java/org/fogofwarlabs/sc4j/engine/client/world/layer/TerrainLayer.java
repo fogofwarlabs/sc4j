@@ -9,13 +9,10 @@ import org.fogofwarlabs.sc4j.engine.terrain.GameTerrain;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Draws the terrain of the game in plain colours: the engine default terrain {@link WorldLayer} for mods without tile pictures. Every tile the
- * viewport may show is filled with its {@link TerrainColors} colour as the screen outline of the tile through the projection, a rectangle
- * from above and a diamond in the isometric projection; the area outside the map stays as it is.
+ * Engine default terrain {@link WorldLayer} without tile pictures: fills every tile the viewport may show with its {@link TerrainColors} colour.
  * <p>
- * The colours come from the game's terrain ({@link GameView#getTerrain()}) through a {@link TerrainTileCache}: a tile's colour is computed when
- * it first shows and again after the terrain changed the layers it is computed from ({@link TerrainColors#getColorLayers}), so a change of the
- * terrain in game shows at the next frame. The layer hears the terrain from its first draw until it is closed ({@link #close}).
+ * A tile's colour is cached ({@link TerrainTileCache}) and computed again after the terrain changed a layer it comes from
+ * ({@link TerrainColors#getColorLayers}). The layer listens to the terrain from its first draw until it is closed.
  */
 public final class TerrainLayer implements WorldLayer, AutoCloseable {
     private final @NotNull Canvas canvas;
@@ -25,7 +22,7 @@ public final class TerrainLayer implements WorldLayer, AutoCloseable {
     private final float @NotNull [] corners;
 
     /**
-     * Creates a {@link TerrainLayer} instance of the terrain of the view's game; it hears the terrain from its first draw.
+     * Creates a {@link TerrainLayer} instance for the terrain of the view's game.
      *
      * @param canvas the canvas the layer draws on
      * @param view   the game view
@@ -42,7 +39,7 @@ public final class TerrainLayer implements WorldLayer, AutoCloseable {
     }
 
     /**
-     * Returns the colour the layer draws a tile in, computed from the terrain at the first call and after a change of the tile.
+     * Returns the colour the layer draws a tile in.
      *
      * @param column the column of the tile
      * @param row    the row of the tile
@@ -73,7 +70,7 @@ public final class TerrainLayer implements WorldLayer, AutoCloseable {
     }
 
     /**
-     * Disposes resources: stops hearing the terrain.
+     * Disposes resources: stops listening to the terrain.
      */
     @Override
     public void close() {

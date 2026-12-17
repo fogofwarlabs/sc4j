@@ -10,8 +10,8 @@ import java.util.List;
 
 /**
  * Keeps the room list of a room screen over any {@link RoomDirectory}: the rooms of the last complete search, the joinable ones first and the
- * rooms of another version or content of the mod after them, while the next search runs. On a LAN it is a {@link LanRoomDirectory}, over an
- * overlay the network's own directory; a screen shows the list the same way on every network.
+ * rooms of another version or content of the mod after them, while the next search runs. On a local network the directory is a
+ * {@link LanRoomDirectory}, over an overlay the network's own directory; a screen shows the list the same way on every network.
  * <p>
  * The directory's owner polls the directory, which carries the searches out; {@link #update()} takes the rooms of a search as soon as it is
  * complete and starts the next one once the search interval passed since the last search started ({@link #getSearchIntervalMillis()}, none by
@@ -130,7 +130,7 @@ public final class RoomList<A> {
     }
 
     /**
-     * Drops the running search and starts a new one at once, whatever the search interval, for example after the player asked for a refresh;
+     * Drops the running search and starts a new one at once, whatever the search interval, for example after the user asked for a refresh;
      * the list keeps its rooms until the new search is complete.
      *
      * @throws IllegalStateException if the directory is closed

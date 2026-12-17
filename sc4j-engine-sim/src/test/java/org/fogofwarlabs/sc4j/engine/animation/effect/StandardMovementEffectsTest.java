@@ -12,7 +12,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
- * Tests the standard movement effects: a projectile of a projectile system that keeps its own motion model does not move.
+ * Tests the engine default movement effects: a projectile of a projectile system that keeps its own motion model does not move.
  */
 final class StandardMovementEffectsTest {
     private static final int PROJECTILE_X = 10;

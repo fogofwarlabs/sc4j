@@ -9,10 +9,12 @@ import org.fogofwarlabs.sc4j.engine.client.ui.theme.WidgetSkin;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Holds a value between a minimum and a maximum, as a scroll bar or a slider, on a {@link ScrollModel}: horizontal when the widget is wider
- * than high, with a square thumb as thick as the bar. A press on the track before or after the thumb moves the value by a page, a press on the
- * thumb drags it; the arrow keys and the wheel step the value by one, Page Up and Page Down move it by a page, Home and End go to the ends.
- * A value the user moves is reported ({@link #reportChanged}). Its look is the theme's {@link #SKIN}.
+ * Holds a value of a {@link ScrollModel} between a minimum and a maximum, as a scroll bar or a slider: horizontal when the widget is wider than
+ * high, with a square thumb as thick as the bar. A press on the track before or after the thumb moves the value by a page, a press on the thumb
+ * drags it; the arrow keys and the wheel step the value by one, Page Up and Page Down move it by a page, Home and End go to the ends. User
+ * changes of the value are reported ({@link #reportChanged}).
+ * <p>
+ * Its look is the theme's {@link #SKIN}.
  */
 public class ScrollBar extends Widget {
     /**
@@ -232,7 +234,7 @@ public class ScrollBar extends Widget {
     }
 
     /**
-     * Activates the widget: a scroll bar reports no activation, so Enter reaches the layer's default widget.
+     * Activates the widget: a scroll bar reports no activation.
      *
      * @return {@code false} always
      */

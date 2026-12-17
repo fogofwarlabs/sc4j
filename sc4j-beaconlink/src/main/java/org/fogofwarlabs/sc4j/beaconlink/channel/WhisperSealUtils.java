@@ -21,9 +21,10 @@ import java.util.Arrays;
 /**
  * Seals and opens whispers end to end: the sender agrees a secret between a fresh X25519 key pair and the target's whisper key (from the
  * target's signed presence), derives a one-time key with HKDF-SHA256 (the salt is the hash of a domain text, both player keys and both X25519
- * public keys) and seals the text with ChaCha20-Poly1305, the two player keys as associated data. The home peers that relay a whisper see
- * only the two player keys and the size; only the holder of the target's whisper private key opens it, and a whisper cannot be passed off as
- * another sender's or another target's.
+ * public keys) and seals the text with ChaCha20-Poly1305, the two player keys as associated data.
+ * <p>
+ * The home nodes that relay a whisper see only the two player keys and the size. Only the holder of the target's whisper private key opens
+ * it, and a whisper cannot be passed off as another sender's or another target's.
  */
 public final class WhisperSealUtils {
     /**
@@ -45,10 +46,10 @@ public final class WhisperSealUtils {
      * @param random           the source of the fresh X25519 key pair
      * @param sender           the sender's player key
      * @param target           the target's player key
-     * @param targetConnection the number of the target's connection, whose home peers relay the whisper to it alone
+     * @param targetConnection the number of the target's connection, whose home nodes relay the whisper to it alone
      * @param whisperKey       the X25519 whisper key of the target's connection
      * @param plaintext        the whisper's plain bytes
-     * @return the message to the connection's home peer, or {@code null} if the whisper key is invalid
+     * @return the message to the connection's home node, or {@code null} if the whisper key is invalid
      * @throws IllegalArgumentException if the sealed whisper is longer than {@value SealedMessage#MAXIMUM_SEALED_LENGTH} bytes
      */
     public static @Nullable SealedMessage seal(@NotNull SecureRandom random, @NotNull IdentityKey sender, @NotNull IdentityKey target,
@@ -122,10 +123,11 @@ public final class WhisperSealUtils {
         byte[] key = hmac(pseudorandomKey, info);
         Cipher cipher = Cipher.getInstance(ALGORITHM);
 
-        // The key is new for every whisper (a fresh X25519 key pair), so the zero nonce is never used twice with one key.
+        // Every whisper has its own key, so the zero nonce is used once per key.
         cipher.init(mode, new SecretKeySpec(key, KEY_ALGORITHM), new IvParameterSpec(new byte[NONCE_LENGTH]));
         cipher.updateAAD(sender.getBytes());
         cipher.updateAAD(target.getBytes());
+
         Arrays.fill(pseudorandomKey, (byte) 0);
         Arrays.fill(key, (byte) 0);
 

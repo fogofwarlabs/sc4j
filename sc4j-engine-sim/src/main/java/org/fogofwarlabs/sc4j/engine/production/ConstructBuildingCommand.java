@@ -6,9 +6,7 @@ import org.jetbrains.annotations.NotNull;
 
 /**
  * Holds the decoded payload of one command of a {@link ConstructBuildingCommandType}: a reference to the worker, the index of the building type
- * in the game content and the site's center. A command carries the reference and the index, because it is read without a game;
- * {@link ConstructBuildingCommandType#create} makes them from the objects and {@link ConstructBuildingCommandType#execute} resolves them
- * against the game.
+ * in the game content and the site's center. {@link ConstructBuildingCommandType#execute} resolves the reference and the index against the game.
  */
 public final class ConstructBuildingCommand {
     private final @NotNull EntityRef<Unit> worker;

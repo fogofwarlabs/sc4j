@@ -9,8 +9,8 @@ import org.junit.jupiter.api.Test;
 import java.util.concurrent.CompletableFuture;
 
 /**
- * Tests the launcher's release service: it fails a request before the launcher looked, holds a request while a look runs and answers it with
- * the look's latest version, and answers no bytes after a look that could not read the release.
+ * Tests {@link LauncherReleaseService}: it fails a request before the first look, holds a request while a look runs and answers it with the
+ * look's latest version, and answers no bytes after a look that could not read the release.
  */
 final class LauncherReleaseServiceTest {
     private static final @NotNull SemanticVersion LATEST = SemanticVersion.parse("1.2.0");

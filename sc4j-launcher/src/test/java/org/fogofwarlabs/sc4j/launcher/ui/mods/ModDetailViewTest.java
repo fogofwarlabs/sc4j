@@ -45,9 +45,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
 /**
- * Tests the layout of the selected mod's banner: the icon area and the banner have the same size for a mod with an icon (of any aspect
- * ratio) and a mod without one, and an icon is scaled to fit inside the icon area. Run is disabled while a run is in progress and enabled
- * after it. The update notice centers its text on its Update button. The folders of the manifest have one button each, in declared order.
+ * Tests the detail view of a mod: the banner and icon area sizes, Run while a run is in progress, the update notice and the folder buttons.
  */
 final class ModDetailViewTest {
     private static final @NotNull String MANIFEST = """
@@ -68,52 +66,92 @@ final class ModDetailViewTest {
     private static final @NotNull String ICON_ENTRY = "meta/icon.png";
     private static final @NotNull String WITH_ICON_ID = "with-icon";
     private static final @NotNull String WITHOUT_ICON_ID = "without-icon";
+    private static final @NotNull String UPDATE_RELEASE = "v1.1.0";
+
     private static final @NotNull String PNG_FORMAT = "png";
-    private static final @NotNull String BANNER_SELECTOR = ".banner";
-    private static final @NotNull String THUMBNAIL_SELECTOR = ".thumbnail";
-    private static final @NotNull String IMAGE_SELECTOR = "ImageView";
-    private static final @NotNull Bounds NO_IMAGE = new BoundingBox(0, 0, -1, -1);
     private static final int ICON_WIDTH = 200;
     private static final int ICON_HEIGHT = 120;
     private static final int ICON_COLOR = 0xFF38D6FF;
+
+    private static final @NotNull String BANNER_SELECTOR = ".banner";
+    private static final @NotNull String THUMBNAIL_SELECTOR = ".thumbnail";
+    private static final @NotNull String IMAGE_SELECTOR = "ImageView";
+    private static final @NotNull String NOTICE_SELECTOR = ".notice";
+    private static final @NotNull Bounds NO_IMAGE = new BoundingBox(0, 0, -1, -1);
+
     private static final double SCENE_WIDTH = 1100;
     private static final double SCENE_HEIGHT = 700;
     private static final long FX_TIMEOUT_SECONDS = 30;
     private static final double ASPECT_RATIO_TOLERANCE = 0.05;
-    private static final @NotNull String NOTICE_SELECTOR = ".notice";
-    private static final @NotNull String UPDATE_RELEASE = "v1.1.0";
     private static final double CENTER_TOLERANCE = 1;
     private static final @NotNull Runnable NO_CHANGE = () -> {
     };
 
     /**
-     * Receives no action; the test only lays the view out.
+     * Ignores every action of the detail view.
      */
     private static class NoActions implements ModDetailView.Actions {
+        /**
+         * Called when the user presses Run with a valid form.
+         *
+         * @param entry the mod
+         * @param form  the mod's settings form, to be saved before the start
+         */
         @Override
         public void onRun(@NotNull ModEntry entry, @NotNull SettingsForm form) {
         }
 
+        /**
+         * Called when the user copies text, such as the problems of a mod.
+         *
+         * @param text the text for the clipboard
+         */
         @Override
         public void onCopy(@NotNull String text) {
         }
 
+        /**
+         * Called when the user opens the mod's website.
+         *
+         * @param address the website address of the manifest
+         */
         @Override
         public void onOpenWebsite(@NotNull String address) {
         }
 
+        /**
+         * Called when the user opens a folder of the mod's storage that its manifest declares.
+         *
+         * @param entry  the mod
+         * @param folder the folder, an entry of the manifest's folders
+         */
         @Override
         public void onOpenFolder(@NotNull ModEntry entry, @NotNull ModFolder folder) {
         }
 
+        /**
+         * Called when the user updates the mod to its newer release.
+         *
+         * @param entry the mod
+         */
         @Override
         public void onUpdate(@NotNull ModEntry entry) {
         }
 
+        /**
+         * Called when the user installs another release of the mod, or the installed one again.
+         *
+         * @param entry the mod
+         */
         @Override
         public void onChangeVersion(@NotNull ModEntry entry) {
         }
 
+        /**
+         * Called when the user removes the mod.
+         *
+         * @param entry the mod
+         */
         @Override
         public void onRemove(@NotNull ModEntry entry) {
         }
@@ -221,6 +259,12 @@ final class ModDetailViewTest {
         LauncherFxScenario.run(() -> {
             ModDetailView view = new ModDetailView(entry, null, SettingsForm.create(manifest.getSettings(), Map.of()), texts, new ModArt(1),
                                                    new SimpleBooleanProperty(false), NO_CHANGE, new NoActions() {
+                /**
+                 * Called when the user opens a folder of the mod's storage that its manifest declares.
+                 *
+                 * @param folderEntry the mod
+                 * @param folder      the folder, an entry of the manifest's folders
+                 */
                 @Override
                 public void onOpenFolder(@NotNull ModEntry folderEntry, @NotNull ModFolder folder) {
                     opened.add(folder.getId());

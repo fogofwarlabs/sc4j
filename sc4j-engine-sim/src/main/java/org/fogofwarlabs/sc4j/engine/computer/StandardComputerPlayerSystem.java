@@ -9,7 +9,9 @@ import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotBuffer;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.jetbrains.annotations.NotNull;
@@ -20,17 +22,14 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Runs one controller per computer slot of the setup in slot order: the engine default {@link ComputerPlayerSystem}. When it is attached
- * it creates, with the mod's {@link ComputerControllerFactory}, the controller of every player slot whose controller kind is
- * {@link ControllerKind#COMPUTER}, in ascending slot index order; each tick of its schedule it runs every controller once, in that order. The
- * schedule runs in the ticks that advance the game, every decision interval of the settings ({@link #getSchedule()}), so the controllers decide
- * at that interval without counting ticks themselves.
+ * Runs one controller per computer player slot of the game setup. On attach it creates, with a {@link ComputerControllerFactory}, the
+ * controller of every player slot whose controller kind is {@link ControllerKind#COMPUTER}. In the ticks that advance the game, at the decision
+ * interval ({@link #getSchedule()}), it runs every controller once in ascending slot index order.
  * <p>
- * The state hash mixes every controller that is a {@link StateHashContributor}, and the state snapshot holds every controller that is a
- * {@link SnapshotContributor} (a controller with state between ticks is both), in the order the controllers run.
+ * The state hash and the snapshot hold the controllers that are {@link StateHashContributor}s and {@link SnapshotContributor}s, in the order
+ * they run. The system can snapshot only if every controller can ({@link SnapshotContributor#isSnapshotReady}).
  * <p>
- * Determinism contract: the controllers run in ascending slot index order; the system draws no random value itself and allocates nothing
- * per tick.
+ * The system draws no random value itself and allocates nothing per tick.
  */
 public final class StandardComputerPlayerSystem implements ComputerPlayerSystem, StateHashContributor, SnapshotContributor, TickPhase {
     private final @NotNull ComputerControllerFactory factory;
@@ -40,20 +39,19 @@ public final class StandardComputerPlayerSystem implements ComputerPlayerSystem,
     private @Nullable ComputerController @NotNull [] controllersByPlayer;
 
     /**
-     * Creates a {@link StandardComputerPlayerSystem} instance whose controllers decide in every tick that advances the game; it holds no
-     * controller until it is attached.
+     * Creates a {@link StandardComputerPlayerSystem} instance whose controllers decide in every tick that advances the game.
      *
-     * @param factory creates the controller of each computer slot when the system is attached
+     * @param factory creates the controller of each computer player slot when the system is attached
      */
     public StandardComputerPlayerSystem(@NotNull ComputerControllerFactory factory) {
         this(factory, 1);
     }
 
     /**
-     * Creates a {@link StandardComputerPlayerSystem} instance whose controllers decide at an interval: in the ticks that advance the game whose game
-     * time is a multiple of the interval. It holds no controller until it is attached.
+     * Creates a {@link StandardComputerPlayerSystem} instance whose controllers decide in the ticks that advance the game whose game time is a
+     * multiple of an interval.
      *
-     * @param factory          creates the controller of each computer slot when the system is attached
+     * @param factory          creates the controller of each computer player slot when the system is attached
      * @param decisionInterval the number of ticks from one decision to the next, at least {@code 1}
      * @throws IllegalArgumentException if the interval is below {@code 1}
      */
@@ -74,7 +72,7 @@ public final class StandardComputerPlayerSystem implements ComputerPlayerSystem,
     }
 
     /**
-     * @return the controllers of the computer slots, in the order they run (ascending slot index); a copy
+     * @return a copy of the controllers of the computer player slots, in ascending slot index order
      */
     public @NotNull List<@NotNull ComputerController> getControllers() {
         return List.of(this.controllers);
@@ -96,7 +94,7 @@ public final class StandardComputerPlayerSystem implements ComputerPlayerSystem,
     /**
      * Resolves what this system uses from the game. Called once, after every system exists.
      * <p>
-     * Creates the controller of every computer slot of the setup, in ascending slot index order.
+     * Creates the controller of every computer player slot of the game setup, in ascending slot index order.
      *
      * @param game the game
      * @throws IllegalStateException if the factory returns a controller of another player
@@ -128,7 +126,9 @@ public final class StandardComputerPlayerSystem implements ComputerPlayerSystem,
     }
 
     /**
-     * Runs the computer players of the current tick: every controller once, in ascending slot index order.
+     * Runs this phase of the current tick.
+     * <p>
+     * Runs every controller once, in ascending slot index order.
      *
      * @param game the game
      */
@@ -144,20 +144,81 @@ public final class StandardComputerPlayerSystem implements ComputerPlayerSystem,
     /**
      * Mixes this part of the simulation state into the hash: every controller that is a {@link StateHashContributor}, in the order they run.
      *
-     * @param hash the hash being computed
+     * @param hash  the hash being computed
+     * @param scope the scope of the pass, {@link StateScope#SHARED} for the shared state hash or {@link StateScope#MACHINE} for the full one
      */
     @Override
-    public void contributeStateHash(@NotNull StateHash hash) {
+    public void contributeStateHash(@NotNull StateHash hash, @NotNull StateScope scope) {
         for (ComputerController controller : this.controllers) {
             if (controller instanceof StateHashContributor contributor) {
-                contributor.contributeStateHash(hash);
+                contributor.contributeStateHash(hash, scope);
             }
         }
     }
 
     /**
-     * Writes this part of the simulation state: the number of controllers, then every controller that is a {@link SnapshotContributor}, in
-     * the order they run.
+     * Checks whether this part holds state its shared pass leaves out. The game asks its content, pools and systems once, after its systems are
+     * attached ({@link Game#hasMachineState()}). A part made of other contributors answers for them too.
+     * <p>
+     * Checks every controller that is a {@link StateHashContributor}.
+     *
+     * @return {@code true} if this part holds state its shared pass leaves out, {@code false} otherwise
+     */
+    @Override
+    public boolean hasMachineState() {
+        for (ComputerController controller : this.controllers) {
+            if (controller instanceof StateHashContributor contributor && contributor.hasMachineState()) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Tests whether this part can write and read its state in its game.
+     * <p>
+     * Every controller must be ready for a snapshot ({@link SnapshotContributor#isSnapshotReady}).
+     *
+     * @return {@code true} if this part can write and read its state, {@code false} otherwise
+     */
+    @Override
+    public boolean canSnapshot() {
+        for (ComputerController controller : this.controllers) {
+            if (!SnapshotContributor.isSnapshotReady(controller)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * Tests whether this part can write its state concurrently with the other parts of its game that answer {@code true}
+     * ({@link StateSnapshotBuffer#capture}). Such a part's {@link #writeSnapshot} only reads, or
+     * changes only state that no other part's {@link #writeSnapshot}, {@link StateHashContributor#contributeStateHash} or getter reads, and
+     * writes the same values on any thread. It never runs while the game runs a tick or while the same part writes its state for another
+     * capture. A part made of other contributors answers for them too ({@link SnapshotContributor#isConcurrentCaptureReady}). A part that
+     * answers {@code false} is written alone, after every part before it and before every part after it, as a single writer writes it.
+     * <p>
+     * Every controller must be ready ({@link SnapshotContributor#isConcurrentCaptureReady}).
+     *
+     * @return {@code true} if this part can write its state concurrently with other parts, {@code false} otherwise
+     */
+    @Override
+    public boolean canCaptureConcurrently() {
+        for (ComputerController controller : this.controllers) {
+            if (!SnapshotContributor.isConcurrentCaptureReady(controller)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * Writes this part of the simulation state: the number of controllers, then every controller that is a {@link SnapshotContributor}, in the
+     * order they run.
      *
      * @param writer the writer of the snapshot
      */

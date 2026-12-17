@@ -23,9 +23,7 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * Tests the mod list of an install: the status and reasons of valid, broken, unsupported, incomplete and conflicting jars, of jars whose
- * required mods are missing, installed more than once or installed in a version that does not fit, and of saved settings, of which only those
- * the launcher's form shows are checked, for the launcher's display language.
+ * Tests {@link ModCatalog#scan}: the status and issues of each mod jar of an install, of its required mods and of its saved settings.
  */
 final class ModCatalogTest {
     private static final @NotNull String MANIFEST = """
@@ -99,7 +97,8 @@ final class ModCatalogTest {
     @Test
     void scan_should_check_only_the_settings_the_launcher_form_shows(@TempDir @NotNull Path directory) throws IOException {
         InstallLayout install = InstallLayout.of(directory);
-        String showing = MANIFEST.formatted("showing", EngineVersion.CURRENT).replace("\"settings\": [", "\"engineSettings\": [\"uiScale\"], \"settings\": [");
+        String showing = MANIFEST.formatted("showing", EngineVersion.CURRENT)
+                                 .replace("\"settings\": [", "\"engineSettings\": [\"uiScale\"], \"settings\": [");
         Map<String, Object> savedValues = Map.of("folder", directory.toString(), "uiScale", 5000L, "musicVolume", 5000L);
 
         writeMod(install, "hiding.jar", MANIFEST.formatted("hiding", EngineVersion.CURRENT), true);
@@ -203,10 +202,14 @@ final class ModCatalogTest {
         writeMod(install, "base.jar", REQUIRING_MANIFEST.formatted("base", "1.2.0", EngineVersion.CURRENT, ""), false);
         writeMod(install, "twin-a.jar", REQUIRING_MANIFEST.formatted("twin", "1.0.0", EngineVersion.CURRENT, ""), false);
         writeMod(install, "twin-b.jar", REQUIRING_MANIFEST.formatted("twin", "1.0.0", EngineVersion.CURRENT, ""), false);
-        writeMod(install, "fitting.jar", REQUIRING_MANIFEST.formatted("fitting", "1.0.0", EngineVersion.CURRENT, "{\"id\": \"base\", \"version\": \"1.1.0\"}"), false);
-        writeMod(install, "missing.jar", REQUIRING_MANIFEST.formatted("missing", "1.0.0", EngineVersion.CURRENT, "{\"id\": \"absent\", \"version\": \"1.0.0\"}"), false);
-        writeMod(install, "duplicate.jar", REQUIRING_MANIFEST.formatted("duplicate", "1.0.0", EngineVersion.CURRENT, "{\"id\": \"twin\", \"version\": \"1.0.0\"}"), false);
-        writeMod(install, "newer.jar", REQUIRING_MANIFEST.formatted("newer", "1.0.0", EngineVersion.CURRENT, "{\"id\": \"base\", \"version\": \"2.0.0\"}"), false);
+        writeMod(install, "fitting.jar",
+                 REQUIRING_MANIFEST.formatted("fitting", "1.0.0", EngineVersion.CURRENT, "{\"id\": \"base\", \"version\": \"1.1.0\"}"), false);
+        writeMod(install, "missing.jar",
+                 REQUIRING_MANIFEST.formatted("missing", "1.0.0", EngineVersion.CURRENT, "{\"id\": \"absent\", \"version\": \"1.0.0\"}"), false);
+        writeMod(install, "duplicate.jar",
+                 REQUIRING_MANIFEST.formatted("duplicate", "1.0.0", EngineVersion.CURRENT, "{\"id\": \"twin\", \"version\": \"1.0.0\"}"), false);
+        writeMod(install, "newer.jar",
+                 REQUIRING_MANIFEST.formatted("newer", "1.0.0", EngineVersion.CURRENT, "{\"id\": \"base\", \"version\": \"2.0.0\"}"), false);
 
         ModCatalog catalog = ModCatalog.scan(install, InstallationRecords.NONE, Locale.ENGLISH);
         ModEntry fitting = catalog.findByJarName("fitting.jar");
@@ -243,8 +246,7 @@ final class ModCatalogTest {
         return Assertions.assertInstanceOf(RequirementIssue.class, entry.getIssues().getFirst(), jarName);
     }
 
-    private static void writeMod(@NotNull InstallLayout install, @NotNull String jarName,
-                                 @NotNull String manifest, boolean withIcon) throws IOException {
+    private static void writeMod(@NotNull InstallLayout install, @NotNull String jarName, @NotNull String manifest, boolean withIcon) throws IOException {
         Map<String, byte[]> entries = new LinkedHashMap<>();
 
         entries.put(TestJarUtils.MANIFEST_ENTRY, manifest.getBytes(StandardCharsets.UTF_8));

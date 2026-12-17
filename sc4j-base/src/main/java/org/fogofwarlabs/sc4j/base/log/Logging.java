@@ -61,7 +61,7 @@ public final class Logging {
 
 
     /**
-     * Attaches a sink: it receives every line written from now on. A sink that is already attached stays attached once.
+     * Attaches a sink: it receives every line written after the call. A sink that is already attached stays attached once.
      *
      * @param sink the sink
      */

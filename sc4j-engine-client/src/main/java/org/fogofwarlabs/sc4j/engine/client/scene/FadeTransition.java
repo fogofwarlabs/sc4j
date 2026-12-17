@@ -5,8 +5,7 @@ import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Fades the outgoing scene to a colour over a duration, then lets the switcher switch: the engine default
- * {@link SceneTransition} of scenes that draw on a {@link Canvas}.
+ * Fades the outgoing scene to a colour over a duration: the engine default {@link SceneTransition} for scenes that draw on a {@link Canvas}.
  */
 public final class FadeTransition implements SceneTransition<Canvas> {
     /**
@@ -68,7 +67,7 @@ public final class FadeTransition implements SceneTransition<Canvas> {
     }
 
     /**
-     * Draws the transition over the scenes: the colour over the whole canvas with an alpha that grows with the elapsed time.
+     * Draws the transition over the scenes: the colour over the whole canvas, with an alpha that grows with the elapsed time.
      *
      * @param surface the surface
      */

@@ -16,7 +16,7 @@ import java.util.HexFormat;
  * ({@value #KEY_FILE}), the account file with the name and the stamp ({@value #ACCOUNT_FILE}), the friends ({@value #FRIENDS_FILE}), the
  * ignored players ({@value #IGNORED_FILE}) and the lock file the processes that use the account hold ({@value #LOCK_FILE}).
  * <p>
- * The object does not change; {@link AccountStore} returns a new one after a change.
+ * {@link Account} is immutable; {@link AccountStore} returns a new instance after a change.
  */
 public final class Account {
     /**
@@ -72,7 +72,7 @@ public final class Account {
     private final long lastUsedMillis;
 
     /**
-     * Creates a {@link Account} instance; nothing is read or written.
+     * Creates an {@link Account} instance; nothing is read or written.
      *
      * @param directory       the account folder
      * @param stamp           the player stamp: the player key and the name it binds to the key

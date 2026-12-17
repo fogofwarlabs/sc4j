@@ -11,7 +11,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Tests line breaking at spaces, line feeds and inside long words, and the alignment of drawn lines.
+ * Tests how {@link TextLayout} breaks lines and aligns the drawn lines.
  */
 final class TextLayoutTest {
     private static final int LINE_HEIGHT = 10;

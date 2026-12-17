@@ -22,22 +22,26 @@ import java.io.IOException;
 import java.util.List;
 
 /**
- * Issues or queues one order of a player's unit: the engine default command that carries a player's orders into the simulation. A mod
- * registers it in its {@link org.fogofwarlabs.sc4j.engine.command.CommandRegistry} under the id of its command stream.
+ * Issues or queues one order of a player's unit: the engine default order command.
  * {@snippet :
  * IssueOrderCommandType orders = new IssueOrderCommandType(0);
  * sink.submit(player, orders, orders.create(game, unit, move, OrderTarget.ofPoint(x, y), false));
  *}
  * <p>
- * The payload is {@value #PAYLOAD_LENGTH} little-endian bytes: a reference to the unit (eight bytes, {@link EntityRef#encode()}), the order type
- * index (two bytes), the flags (one byte: {@value #QUEUED_FLAG} for a queued order, {@value #POINT_FLAG} for a target with a point), the target
- * point (four bytes each, {@code 0} without one), a reference to the target unit (eight bytes, {@link EntityRef#NONE} for none) and the content
- * operand of the target ({@link OrderTarget#getOperand()}): the index of its kind among the content's kinds plus one ({@value #NO_OPERAND} for
- * none) and its index in the kind (two bytes each, {@code 0} without one). Executing a command resolves the references against the game's unit
- * pool: a unit whose slot was freed or reused since or an order type or operand index outside the content does nothing; a stale target unit
- * reference becomes no target unit. The game's player actions validate and give the order with a request that names this command type
- * ({@link PlayerActions#issueOrder}, {@link ActionRequest#ofCommand}): a unit the issuing player does not own or an order the order system's
- * validator refuses is refused; a queued order is appended, any other replaces the unit's orders.
+ * The payload is {@value #PAYLOAD_LENGTH} little-endian bytes:
+ * <ul>
+ *     <li>the unit reference (eight bytes, {@link EntityRef#encode()});</li>
+ *     <li>the order type index (two bytes);</li>
+ *     <li>the flags (one byte: {@value #QUEUED_FLAG} for a queued order, {@value #POINT_FLAG} for a target with a point);</li>
+ *     <li>the target point (four bytes each, {@code 0} without one);</li>
+ *     <li>the target unit reference (eight bytes, {@link EntityRef#NONE} for none);</li>
+ *     <li>the operand ({@link OrderTarget#getOperand()}): the index of its kind among the content's kinds plus one ({@value #NO_OPERAND} for
+ *     none) and its index in the kind (two bytes each, {@code 0} without one).</li>
+ * </ul>
+ * Executing a command does nothing for a stale unit reference or an order type or operand index outside the content; a stale target unit
+ * reference becomes no target unit. The order is given through the player actions with a request that names this command type
+ * ({@link PlayerActions#issueOrder}, {@link ActionRequest#ofCommand}); they refuse a unit the issuing player does not own and an order the
+ * validator refuses.
  * <p>
  * Determinism contract: executing a command changes only the ordered unit's orders, through the game's player actions.
  */
@@ -46,6 +50,7 @@ public final class IssueOrderCommandType implements CommandType<IssueOrderComman
      * The length of the encoded payload in bytes.
      */
     public static final int PAYLOAD_LENGTH = 31;
+
     /**
      * The flag bit of a queued order.
      */
@@ -54,6 +59,7 @@ public final class IssueOrderCommandType implements CommandType<IssueOrderComman
      * The flag bit of a target with a point.
      */
     public static final int POINT_FLAG = 2;
+
     /**
      * The encoded operand kind of a target without operand; any other value is the index of the operand's kind plus one.
      */
@@ -90,8 +96,7 @@ public final class IssueOrderCommandType implements CommandType<IssueOrderComman
 
 
     /**
-     * Creates an {@link IssueOrderCommand} instance that orders a unit, encoding the unit, the order type and the target with its operand for the
-     * game.
+     * Creates an {@link IssueOrderCommand} instance that orders a unit.
      *
      * @param game      the game the unit belongs to
      * @param unit      the ordered unit

@@ -19,9 +19,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
- * Tests the engine default visibility system in engine-only games: units reveal the cells within their sight to their owner, explored cells stay
- * explored, higher ground hides what lies behind it, elevation changes during a game give the sight of a map that had them from the start, an
- * isometric map reveals its diamond cells, any number of players is held, and a cloaked unit is hidden from the other players.
+ * Tests the sight, exploration, elevation, topology and cloaking rules of {@link StandardVisibilitySystem} in engine-only games.
  */
 final class StandardVisibilitySystemTest {
     private static final int MAP_SIZE = 32;
@@ -234,7 +232,7 @@ final class StandardVisibilitySystemTest {
 
         builder.getContent().register(SCOUT, new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.SIGHT_RANGE, SCOUT_SIGHT_RANGE).build());
 
-        GameSetup.Builder setup = new GameSetup.Builder(new MapReference(map.getName(), new byte[0]));
+        GameSetup.Builder setup = new GameSetup.Builder(new MapReference(map.getName(), 0L, new byte[0]));
 
         for (int slot = 0; slot < playerCount; slot++) {
             setup.addPlayer(new PlayerSlot(slot, ControllerKind.HUMAN, slot, slot, null));

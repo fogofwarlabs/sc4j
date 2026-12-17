@@ -1,6 +1,9 @@
 package org.fogofwarlabs.sc4j.launcher.session;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
+import org.fogofwarlabs.sc4j.base.work.WorkService;
+import org.fogofwarlabs.sc4j.base.work.WorkSettings;
 import org.fogofwarlabs.sc4j.beaconlink.api.ParticipantIdentity;
 import org.fogofwarlabs.sc4j.beaconlink.client.BeaconLinkClient;
 import org.fogofwarlabs.sc4j.beaconlink.client.ClientBeaconLink;
@@ -36,9 +39,10 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 
 /**
- * Runs a Beacon.Link node on 127.0.0.1 with the system clock and the accounts, launcher sessions and games that use it: each account lives
- * in the Beacon.Link folder of its own install, a launcher session runs without an embedded peer and publishes its views through the
- * publisher the test gives, and a game of an account is a connection of its own that the test thread polls while it waits.
+ * Runs a Beacon.Link node on 127.0.0.1 with the system clock, and creates the accounts, launcher sessions and games that use it.
+ * <p>
+ * Each account lives in the Beacon.Link folder of its own install. A launcher session runs without an embedded peer and publishes its views
+ * through the given publisher. A game is a connection of its own that the test thread polls while it waits.
  */
 public final class LauncherSessionScenario implements AutoCloseable {
     private static final @NotNull InetAddress LOOPBACK = InetAddress.ofLiteral("127.0.0.1");
@@ -106,11 +110,12 @@ public final class LauncherSessionScenario implements AutoCloseable {
     }
 
 
+    private final @NotNull WorkService work;
     private final @NotNull LauncherNode node;
     private final @NotNull List<@NotNull ConfiguredNode> seeds;
 
     /**
-     * Creates a {@link LauncherSessionScenario} instance and starts its node in the install of a folder.
+     * Creates a {@link LauncherSessionScenario} instance with a work service of its own and starts its node in the install of a folder.
      *
      * @param directory the folder of the node's install
      * @throws IOException if the node cannot start
@@ -123,17 +128,29 @@ public final class LauncherSessionScenario implements AutoCloseable {
             port = ((InetSocketAddress) channel.getLocalAddress()).getPort();
         }
 
-        LauncherNode started = LauncherNode.start(InstallLayout.of(directory), new NodeSettings(NodeRole.AUTOMATIC, port), LOOPBACK,
-                                                  ClientScenario.createNodeBuilder(), ProtocolClock.SYSTEM, null);
+        WorkService service = WorkService.create(WorkSettings.createDefault());
+        LauncherNode started;
 
-        Assertions.assertNotNull(started, "the node's install has no other launcher");
+        try {
+            started = LauncherNode.start(InstallLayout.of(directory), new NodeSettings(NodeRole.AUTOMATIC, port), LOOPBACK,
+                                         ClientScenario.createNodeBuilder(), ProtocolClock.SYSTEM, null, service.getRoot());
 
+            Assertions.assertNotNull(started, "the node's install has no other launcher");
+        } catch (IOException | RuntimeException | AssertionError exception) {
+            IgnoreException.execute(
+                    service::close
+            );
+
+            throw exception;
+        }
+
+        this.work  = service;
         this.node  = started;
         this.seeds = List.of(ConfiguredNode.of(new NodeEndpoint(started.getKey(), started.getLocalAddress())));
     }
 
     /**
-     * Saves the scenario's node as the user's node list of an install, so that the install's programs use it.
+     * Writes the scenario's node as the user's node list of an install.
      *
      * @param install the install
      * @throws IOException if the node list cannot be written
@@ -143,7 +160,7 @@ public final class LauncherSessionScenario implements AutoCloseable {
     }
 
     /**
-     * Logs a launcher in to an account: its session uses the scenario's node and the peers file of the account's install.
+     * Starts a launcher session of an account on the scenario's node and the peers file of the account's install.
      *
      * @param account   the account
      * @param publisher runs the session's publication of its views
@@ -151,13 +168,14 @@ public final class LauncherSessionScenario implements AutoCloseable {
      */
     public @NotNull LauncherSession startSession(@NotNull Account account, @NotNull Executor publisher) {
         ClientBeaconLink link = new ClientBeaconLink(this.createSetup(account), LauncherSession.createIdentity(LAUNCHER_VERSION),
-                                                     createClientConfiguration(), null, new InetSocketAddress(LOOPBACK, 0), ProtocolClock.SYSTEM);
+                                                     createClientConfiguration(), null, new InetSocketAddress(LOOPBACK, 0), ProtocolClock.SYSTEM,
+                                                     this.work.getRoot());
 
         return LauncherSession.start(account, link, RuntimeFirewall.UNCHECKED, publisher);
     }
 
     /**
-     * Creates the Beacon.Link of a game of an account: its sessions are connections of the account of their own, with a leaf embedded peer.
+     * Creates a {@link ClientBeaconLink} instance for a game of an account, with connections of its own and a leaf embedded peer.
      *
      * @param account  the account
      * @param identity the game's participant identity
@@ -166,7 +184,7 @@ public final class LauncherSessionScenario implements AutoCloseable {
     public @NotNull ClientBeaconLink createGame(@NotNull Account account, @NotNull ParticipantIdentity identity) {
         return new ClientBeaconLink(this.createSetup(account), identity, createClientConfiguration(),
                                     ClientScenario.createNodeBuilder().setLeafOnly(true).build(), new InetSocketAddress(LOOPBACK, 0),
-                                    ProtocolClock.SYSTEM);
+                                    ProtocolClock.SYSTEM, this.work.getRoot());
     }
 
     private @NotNull ClientSetup createSetup(@NotNull Account account) {
@@ -177,10 +195,11 @@ public final class LauncherSessionScenario implements AutoCloseable {
     }
 
     /**
-     * Stops the node.
+     * Stops the node, then closes the work service.
      */
     @Override
     public void close() {
         this.node.close();
+        this.work.close();
     }
 }

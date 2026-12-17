@@ -12,16 +12,17 @@ import org.fogofwarlabs.sc4j.engine.game.ControllerKind;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
 import org.fogofwarlabs.sc4j.engine.game.MapReference;
 import org.fogofwarlabs.sc4j.engine.game.PlayerSlot;
+import org.fogofwarlabs.sc4j.engine.mod.ModGames;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Shows the engine default game setup, built in code: the map among the mod's maps ({@link org.fogofwarlabs.sc4j.engine.mod.ModGames#getMaps()}).
- * Start plays the mod's setup of the map ({@link org.fogofwarlabs.sc4j.engine.mod.ModGames#createSetup}) with the person in its first computer slot
- * ({@link #createPersonSetup}) in a {@link StandardGameScene}, and does nothing for a mod without maps; back returns to the main menu. The game's
- * seed is the client time of the start.
+ * Shows the engine default game setup, built in code: the map among the mod's maps ({@link ModGames#getMaps()}).
+ * Start plays the mod's setup of the map ({@link ModGames#createSetup}) with the local player in its first
+ * computer slot ({@link #createPersonSetup}) in a {@link StandardGameScene}, and does nothing for a mod without maps; back returns to the main
+ * menu. The game's seed is the client time of the start.
  */
 public final class SkirmishSetupScene implements ClientScene {
     /**
@@ -36,7 +37,7 @@ public final class SkirmishSetupScene implements ClientScene {
     private static final int MAP_LIST = 0;
 
     /**
-     * Creates the setup of a game of the person at this machine from a setup of computer players: the first computer slot becomes the person's.
+     * Creates the setup of a game of the local player from a setup of computer players: the first computer slot becomes a human slot.
      *
      * @param setup the setup of computer players
      * @return the created {@link GameSetup} instance, with the setup's map, seed, options and capacities
@@ -89,8 +90,8 @@ public final class SkirmishSetupScene implements ClientScene {
 
 
     /**
-     * Opens the scene: loads what it shows. Called each time a switcher switches to the scene or covers a scene with it, before its next
-     * {@link #update}, also while the scene is open: the retained scene that comes back or the current scene switched to again.
+     * Opens the scene and loads what it shows. A switcher calls it before the next {@link #update} each time it switches to the scene or covers a
+     * scene with it, also when the scene is already open.
      * <p>
      * Lists the maps and binds start and back.
      *
@@ -106,6 +107,7 @@ public final class SkirmishSetupScene implements ClientScene {
         }
 
         MenuLayerUtils.fill(this.layer, MAP_LIST, maps, 0);
+
         controller.bind(START_ID).onActivated(button -> this.start(context));
         controller.bind(BACK_ID).onActivated(button -> this.standard.showMenu());
     }
@@ -133,7 +135,7 @@ public final class SkirmishSetupScene implements ClientScene {
     }
 
     /**
-     * Draws the scene: the setup, centred.
+     * Draws the scene: the setup, centered.
      *
      * @param surface the surface
      */
@@ -165,10 +167,8 @@ public final class SkirmishSetupScene implements ClientScene {
     }
 
     /**
-     * Closes the scene: releases what it holds. A switcher closes a scene it opened when the scene is left or the switcher closes, and the
-     * retained scene ({@link org.fogofwarlabs.sc4j.engine.client.scene.SceneSwitcher#setRetainedScene}) only when the switcher closes,
-     * also if it never opened it. It closes no other scene it never opened, such as a requested scene it never switched to or a scene that
-     * failed to open.
+     * Closes the scene and releases what it holds. A switcher closes a scene it opened when the scene is left or the switcher closes, and the
+     * retained scene only when the switcher closes, also if it never opened it. It closes no other scene it never opened.
      * <p>
      * The dialog holds nothing to release.
      */

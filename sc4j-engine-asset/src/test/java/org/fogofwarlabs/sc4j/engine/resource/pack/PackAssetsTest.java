@@ -66,6 +66,103 @@ final class PackAssetsTest {
     private static final int GLYPH_ALPHA = 0xC0;
     private static final int SPACE_ADVANCE = 3;
 
+    private static void writePack(@NotNull Path folder) throws IOException {
+        Files.createDirectories(folder.resolve("units"));
+        Files.createDirectories(folder.resolve("fx"));
+        Files.createDirectories(folder.resolve("sound"));
+        Files.createDirectories(folder.resolve("text"));
+        Files.createDirectories(folder.resolve("dialogs"));
+        Files.createDirectories(folder.resolve("notes"));
+
+        Files.writeString(folder.resolve(PackManifest.FILE_NAME), MANIFEST, StandardCharsets.UTF_8);
+        Files.writeString(folder.resolve("units/knight.json"), KNIGHT_DEFINITION, StandardCharsets.UTF_8);
+        Files.writeString(folder.resolve("fx/smoke.json"), SMOKE_DEFINITION, StandardCharsets.UTF_8);
+        Files.writeString(folder.resolve("palette.json"), "[\"#102030\", \"#80FFFFFF\"]", StandardCharsets.UTF_8);
+        Files.writeString(folder.resolve("text/en.json"), "[\"Start\", \"Quit\"]", StandardCharsets.UTF_8);
+        Files.writeString(folder.resolve("dialogs/menu.json"), "{\"width\": 10}", StandardCharsets.UTF_8);
+        Files.writeString(folder.resolve("notes/first.txt"), "a note\n", StandardCharsets.UTF_8);
+
+        writePicture(folder.resolve("units/knight.png"), FRAME_SIZE * COLUMNS, 0);
+        writePicture(folder.resolve("fx/smoke.png"), FRAME_SIZE * COLUMNS, 0);
+        writePicture(folder.resolve("units/knight_shadow.png"), FRAME_SIZE * COLUMNS, SHADOW_ALPHA);
+        writeMask(folder.resolve("units/knight_team.png"));
+        writeSound(folder.resolve("sound/click.wav"));
+    }
+
+    private static void writeTilesetPack(@NotNull Path folder, @NotNull String shape, @NotNull String grassTiles) throws IOException {
+        Files.createDirectories(folder.resolve("tiles"));
+        Files.createDirectories(folder.resolve("fonts"));
+
+        Files.writeString(folder.resolve(PackManifest.FILE_NAME), """
+                                                                  {"format": 1, "tilesets": {"meadow": "tiles/meadow.json"}, "fonts": {"body": "fonts/body.json"}}
+                                                                  """, StandardCharsets.UTF_8);
+        Files.writeString(folder.resolve("tiles/meadow.json"), """
+                                                               {"image": "meadow.png", "tileWidth": %d, "tileHeight": %d, "shape": "%s", "tiles": {".": %s, "#": [3]}}
+                                                               """.formatted(TILE_SIZE, TILE_SIZE, shape, grassTiles), StandardCharsets.UTF_8);
+        Files.writeString(folder.resolve("fonts/body.json"), """
+                                                             {"image": "body.png", "cellWidth": %d, "cellHeight": %d, "characters": " A", "lineHeight": %d, "spaceAdvance": %d}
+                                                             """.formatted(GLYPH_CELL, GLYPH_CELL, GLYPH_CELL + 1, SPACE_ADVANCE), StandardCharsets.UTF_8);
+
+        BufferedImage tiles = new BufferedImage(TILE_SIZE * TILE_COLUMNS, TILE_SIZE * TILE_ROWS, BufferedImage.TYPE_INT_ARGB);
+
+        for (int y = 0; y < tiles.getHeight(); y++) {
+            for (int x = 0; x < tiles.getWidth(); x++) {
+                tiles.setRGB(x, y, OPAQUE | y / TILE_SIZE * TILE_COLUMNS + x / TILE_SIZE);
+            }
+        }
+
+        ImageIO.write(tiles, "png", folder.resolve("tiles/meadow.png").toFile());
+
+        BufferedImage glyphs = new BufferedImage(GLYPH_CELL * 2, GLYPH_CELL, BufferedImage.TYPE_INT_ARGB);
+
+        for (int y = 1; y <= 3; y++) {
+            glyphs.setRGB(GLYPH_CELL + 1, y, GLYPH_ALPHA << Integer.SIZE - Byte.SIZE);
+            glyphs.setRGB(GLYPH_CELL + 2, y, GLYPH_ALPHA << Integer.SIZE - Byte.SIZE);
+        }
+
+        ImageIO.write(glyphs, "png", folder.resolve("fonts/body.png").toFile());
+    }
+
+    private static void writePicture(@NotNull Path file, int width, int shadowAlpha) throws IOException {
+        BufferedImage picture = new BufferedImage(width, FRAME_SIZE, BufferedImage.TYPE_INT_ARGB);
+
+        for (int x = 0; x < width; x++) {
+            for (int y = 0; y < FRAME_SIZE; y++) {
+                picture.setRGB(x, y, shadowAlpha != 0 ? shadowAlpha << Integer.SIZE - Byte.SIZE : OPAQUE | x / FRAME_SIZE);
+            }
+        }
+
+        ImageIO.write(picture, "png", file.toFile());
+    }
+
+    private static void writeMask(@NotNull Path file) throws IOException {
+        BufferedImage mask = new BufferedImage(FRAME_SIZE * COLUMNS, FRAME_SIZE, BufferedImage.TYPE_BYTE_GRAY);
+
+        for (int x = FRAME_SIZE; x < mask.getWidth(); x++) {
+            for (int y = 0; y < FRAME_SIZE; y++) {
+                mask.getRaster().setSample(x, y, 0, MASK_VALUE);
+            }
+        }
+
+        ImageIO.write(mask, "png", file.toFile());
+    }
+
+    private static void writeSound(@NotNull Path file) throws IOException {
+        byte[] bytes = new byte[SAMPLES.length * 2];
+
+        for (int index = 0; index < SAMPLES.length; index++) {
+            bytes[index * 2]     = (byte) SAMPLES[index];
+            bytes[index * 2 + 1] = (byte) (SAMPLES[index] >> Byte.SIZE);
+        }
+
+        AudioFormat format = new AudioFormat(SAMPLE_RATE, Short.SIZE, 1, true, false);
+
+        try (AudioInputStream input = new AudioInputStream(new ByteArrayInputStream(bytes), format, SAMPLES.length);
+             OutputStream output = Files.newOutputStream(file)) {
+            AudioSystem.write(input, AudioFileFormat.Type.WAVE, output);
+        }
+    }
+
     @Test
     void load_should_read_sprite_sheet_colour_mask_and_shadow_frames(@TempDir @NotNull Path folder) throws IOException {
         writePack(folder);
@@ -337,103 +434,6 @@ final class PackAssetsTest {
 
         try (PackAssets pack = PackAssets.open(folder)) {
             Assertions.assertThrows(IOException.class, () -> pack.load(ResourceTypes.SPRITE_SHEET, ResourceKey.of("smoke")));
-        }
-    }
-
-    private static void writePack(@NotNull Path folder) throws IOException {
-        Files.createDirectories(folder.resolve("units"));
-        Files.createDirectories(folder.resolve("fx"));
-        Files.createDirectories(folder.resolve("sound"));
-        Files.createDirectories(folder.resolve("text"));
-        Files.createDirectories(folder.resolve("dialogs"));
-        Files.createDirectories(folder.resolve("notes"));
-
-        Files.writeString(folder.resolve(PackManifest.FILE_NAME), MANIFEST, StandardCharsets.UTF_8);
-        Files.writeString(folder.resolve("units/knight.json"), KNIGHT_DEFINITION, StandardCharsets.UTF_8);
-        Files.writeString(folder.resolve("fx/smoke.json"), SMOKE_DEFINITION, StandardCharsets.UTF_8);
-        Files.writeString(folder.resolve("palette.json"), "[\"#102030\", \"#80FFFFFF\"]", StandardCharsets.UTF_8);
-        Files.writeString(folder.resolve("text/en.json"), "[\"Start\", \"Quit\"]", StandardCharsets.UTF_8);
-        Files.writeString(folder.resolve("dialogs/menu.json"), "{\"width\": 10}", StandardCharsets.UTF_8);
-        Files.writeString(folder.resolve("notes/first.txt"), "a note\n", StandardCharsets.UTF_8);
-
-        writePicture(folder.resolve("units/knight.png"), FRAME_SIZE * COLUMNS, 0);
-        writePicture(folder.resolve("fx/smoke.png"), FRAME_SIZE * COLUMNS, 0);
-        writePicture(folder.resolve("units/knight_shadow.png"), FRAME_SIZE * COLUMNS, SHADOW_ALPHA);
-        writeMask(folder.resolve("units/knight_team.png"));
-        writeSound(folder.resolve("sound/click.wav"));
-    }
-
-    private static void writeTilesetPack(@NotNull Path folder, @NotNull String shape, @NotNull String grassTiles) throws IOException {
-        Files.createDirectories(folder.resolve("tiles"));
-        Files.createDirectories(folder.resolve("fonts"));
-
-        Files.writeString(folder.resolve(PackManifest.FILE_NAME), """
-                                                                  {"format": 1, "tilesets": {"meadow": "tiles/meadow.json"}, "fonts": {"body": "fonts/body.json"}}
-                                                                  """, StandardCharsets.UTF_8);
-        Files.writeString(folder.resolve("tiles/meadow.json"), """
-                                                               {"image": "meadow.png", "tileWidth": %d, "tileHeight": %d, "shape": "%s", "tiles": {".": %s, "#": [3]}}
-                                                               """.formatted(TILE_SIZE, TILE_SIZE, shape, grassTiles), StandardCharsets.UTF_8);
-        Files.writeString(folder.resolve("fonts/body.json"), """
-                                                             {"image": "body.png", "cellWidth": %d, "cellHeight": %d, "characters": " A", "lineHeight": %d, "spaceAdvance": %d}
-                                                             """.formatted(GLYPH_CELL, GLYPH_CELL, GLYPH_CELL + 1, SPACE_ADVANCE), StandardCharsets.UTF_8);
-
-        BufferedImage tiles = new BufferedImage(TILE_SIZE * TILE_COLUMNS, TILE_SIZE * TILE_ROWS, BufferedImage.TYPE_INT_ARGB);
-
-        for (int y = 0; y < tiles.getHeight(); y++) {
-            for (int x = 0; x < tiles.getWidth(); x++) {
-                tiles.setRGB(x, y, OPAQUE | y / TILE_SIZE * TILE_COLUMNS + x / TILE_SIZE);
-            }
-        }
-
-        ImageIO.write(tiles, "png", folder.resolve("tiles/meadow.png").toFile());
-
-        BufferedImage glyphs = new BufferedImage(GLYPH_CELL * 2, GLYPH_CELL, BufferedImage.TYPE_INT_ARGB);
-
-        for (int y = 1; y <= 3; y++) {
-            glyphs.setRGB(GLYPH_CELL + 1, y, GLYPH_ALPHA << Integer.SIZE - Byte.SIZE);
-            glyphs.setRGB(GLYPH_CELL + 2, y, GLYPH_ALPHA << Integer.SIZE - Byte.SIZE);
-        }
-
-        ImageIO.write(glyphs, "png", folder.resolve("fonts/body.png").toFile());
-    }
-
-    private static void writePicture(@NotNull Path file, int width, int shadowAlpha) throws IOException {
-        BufferedImage picture = new BufferedImage(width, FRAME_SIZE, BufferedImage.TYPE_INT_ARGB);
-
-        for (int x = 0; x < width; x++) {
-            for (int y = 0; y < FRAME_SIZE; y++) {
-                picture.setRGB(x, y, shadowAlpha != 0 ? shadowAlpha << Integer.SIZE - Byte.SIZE : OPAQUE | x / FRAME_SIZE);
-            }
-        }
-
-        ImageIO.write(picture, "png", file.toFile());
-    }
-
-    private static void writeMask(@NotNull Path file) throws IOException {
-        BufferedImage mask = new BufferedImage(FRAME_SIZE * COLUMNS, FRAME_SIZE, BufferedImage.TYPE_BYTE_GRAY);
-
-        for (int x = FRAME_SIZE; x < mask.getWidth(); x++) {
-            for (int y = 0; y < FRAME_SIZE; y++) {
-                mask.getRaster().setSample(x, y, 0, MASK_VALUE);
-            }
-        }
-
-        ImageIO.write(mask, "png", file.toFile());
-    }
-
-    private static void writeSound(@NotNull Path file) throws IOException {
-        byte[] bytes = new byte[SAMPLES.length * 2];
-
-        for (int index = 0; index < SAMPLES.length; index++) {
-            bytes[index * 2]     = (byte) SAMPLES[index];
-            bytes[index * 2 + 1] = (byte) (SAMPLES[index] >> Byte.SIZE);
-        }
-
-        AudioFormat format = new AudioFormat(SAMPLE_RATE, Short.SIZE, 1, true, false);
-
-        try (AudioInputStream input = new AudioInputStream(new ByteArrayInputStream(bytes), format, SAMPLES.length);
-             OutputStream output = Files.newOutputStream(file)) {
-            AudioSystem.write(input, AudioFileFormat.Type.WAVE, output);
         }
     }
 }

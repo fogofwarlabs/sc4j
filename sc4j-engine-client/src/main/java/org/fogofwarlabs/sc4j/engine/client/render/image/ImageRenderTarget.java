@@ -12,7 +12,7 @@ import java.awt.image.BufferedImage;
 import java.nio.ByteBuffer;
 
 /**
- * Holds the color targets of a {@link RenderTarget} of an {@link ImageGraphicsDevice}: the device's window picture, or textures of the device.
+ * Holds the colour targets of a {@link RenderTarget} of an {@link ImageGraphicsDevice}: the device's window picture, or textures of the device.
  */
 final class ImageRenderTarget implements RenderTarget {
     private static final int RGBA_BYTES = 4;
@@ -26,9 +26,9 @@ final class ImageRenderTarget implements RenderTarget {
     private static final int CHANNEL_MASK = 0xFF;
 
     /**
-     * Checks a color target index.
+     * Checks a colour target index.
      *
-     * @param index the color target
+     * @param index the colour target
      * @return the index
      * @throws IndexOutOfBoundsException if the index is outside {@link GraphicsDevice#MAXIMUM_COLOR_TARGETS}
      */
@@ -47,7 +47,7 @@ final class ImageRenderTarget implements RenderTarget {
     private final @Nullable ImageTexture @NotNull [] colorTargets;
 
     /**
-     * Creates an {@link ImageRenderTarget} instance without color targets.
+     * Creates an {@link ImageRenderTarget} instance without colour targets.
      *
      * @param device the device that created it
      * @param window whether it is the device's window target
@@ -75,7 +75,7 @@ final class ImageRenderTarget implements RenderTarget {
     }
 
     /**
-     * @return the width in pixels: the window's framebuffer width, or the width of color target {@code 0} ({@code 0} without one)
+     * @return the width in pixels: the window's framebuffer width, or the width of colour target {@code 0} ({@code 0} without one)
      */
     @Override
     public int getWidth() {
@@ -85,7 +85,7 @@ final class ImageRenderTarget implements RenderTarget {
     }
 
     /**
-     * @return the height in pixels: the window's framebuffer height, or the height of color target {@code 0} ({@code 0} without one)
+     * @return the height in pixels: the window's framebuffer height, or the height of colour target {@code 0} ({@code 0} without one)
      */
     @Override
     public int getHeight() {
@@ -95,11 +95,11 @@ final class ImageRenderTarget implements RenderTarget {
     }
 
     /**
-     * Returns a color target.
+     * Returns a colour target.
      *
-     * @param index the color target, from {@code 0} below {@link GraphicsDevice#MAXIMUM_COLOR_TARGETS}
+     * @param index the colour target, from {@code 0} below {@link GraphicsDevice#MAXIMUM_COLOR_TARGETS}
      * @return the texture, or {@code null} if none is set (always for the window)
-     * @throws IndexOutOfBoundsException if the index is outside the color targets
+     * @throws IndexOutOfBoundsException if the index is outside the colour targets
      */
     @Override
     public @Nullable Texture getColorTarget(int index) {
@@ -107,12 +107,12 @@ final class ImageRenderTarget implements RenderTarget {
     }
 
     /**
-     * Sets a color target. The color targets of one target have one size; a color target is an uncompressed texture of the same device. A pass
-     * that draws into the target draws into the new color targets from its next draw or clear, with its viewport and other state unchanged.
+     * Sets a colour target. The colour targets of one target have one size; a colour target is an uncompressed texture of the same device. A pass
+     * that draws into the target draws into the new colour targets from its next draw or clear, with its viewport and other state unchanged.
      *
-     * @param index   the color target, from {@code 0} below {@link GraphicsDevice#MAXIMUM_COLOR_TARGETS}
+     * @param index   the colour target, from {@code 0} below {@link GraphicsDevice#MAXIMUM_COLOR_TARGETS}
      * @param texture the texture, or {@code null} to write nothing there
-     * @throws IndexOutOfBoundsException     if the index is outside the color targets
+     * @throws IndexOutOfBoundsException     if the index is outside the colour targets
      * @throws IllegalArgumentException      if the texture is compressed or of another device
      * @throws UnsupportedOperationException if this is the window's target
      */
@@ -138,11 +138,11 @@ final class ImageRenderTarget implements RenderTarget {
     }
 
     /**
-     * Returns the picture of a color target.
+     * Returns the picture of a colour target.
      *
-     * @param index the color target, {@code 0} for the window
+     * @param index the colour target, {@code 0} for the window
      * @return the window picture or the texture's picture
-     * @throws IndexOutOfBoundsException if the index is outside the color targets or the color target is not set
+     * @throws IndexOutOfBoundsException if the index is outside the colour targets or the colour target is not set
      */
     @NotNull BufferedImage getImage(int index) {
         if (this.window) {
@@ -163,9 +163,9 @@ final class ImageRenderTarget implements RenderTarget {
     }
 
     /**
-     * Drops the kept copies of a color target's texture after its picture changed.
+     * Drops the kept copies of a colour target's texture after its picture changed.
      *
-     * @param index the color target
+     * @param index the colour target
      */
     void invalidate(int index) {
         ImageTexture texture = this.window ? null : this.colorTargets[index];
@@ -177,16 +177,16 @@ final class ImageRenderTarget implements RenderTarget {
 
 
     /**
-     * Reads a rectangle of a color target as {@link TextureFormat#RGBA8} pixels, for example for a screenshot.
+     * Reads a rectangle of a colour target as {@link TextureFormat#RGBA8} pixels.
      *
-     * @param index  the color target, {@code 0} for the window
+     * @param index  the colour target, {@code 0} for the window
      * @param x      the left pixel
      * @param y      the top pixel
      * @param width  the width in pixels
      * @param height the height in pixels
      * @param pixels the receiver of {@code width * height * 4} bytes, rows top first, from its position
      * @throws IllegalArgumentException  if the receiver has too little room
-     * @throws IndexOutOfBoundsException if the rectangle is outside the target or the color target is not set
+     * @throws IndexOutOfBoundsException if the rectangle is outside the target or the colour target is not set
      */
     @Override
     public void readPixels(int index, int x, int y, int width, int height, @NotNull ByteBuffer pixels) {

@@ -17,12 +17,12 @@ import java.security.SecureRandom;
 import java.util.List;
 
 /**
- * Tests the signed room advertisement: it reads back unchanged with a valid host signature, a private and started room keeps its flags and
- * its join key, any changed byte breaks the signature or the decoding, the largest advertisement has the documented length, and invalid
- * descriptions are refused.
+ * Tests that a signed {@link RoomAdvertisement} reads back unchanged, detects changed bytes, has the documented largest length and refuses
+ * invalid descriptions.
  */
 final class RoomAdvertisementTest {
-    private static final int HOME_PEER_PORT = 7455;
+    private static final int HOME_NODE_PORT = 7455;
+
     private static final long ROOM_NUMBER = 7L;
     private static final long SEQUENCE = 3L;
     private static final long EXPIRY_MILLIS = 1_800_000_600_000L;
@@ -48,6 +48,7 @@ final class RoomAdvertisementTest {
 
         return writer.toByteArray();
     }
+
 
     @Test
     void advertisement_reads_back_unchanged_with_a_valid_host_signature() {
@@ -147,10 +148,10 @@ final class RoomAdvertisementTest {
                                                                 AdvertisedRoomBody.MAXIMUM_CAPACITY, AdvertisedRoomBody.MAXIMUM_CAPACITY,
                                                                 true, new byte[AdvertisedRoomBody.JOIN_KEY_LENGTH],
                                                                 new byte[AdvertisedRoomBody.MAXIMUM_MOD_DATA_LENGTH]);
-        NodeEndpoint homePeer = new NodeEndpoint(host.getPublicKey(), new InetSocketAddress(InetAddress.ofLiteral("2001:db8::1"), HOME_PEER_PORT));
+        NodeEndpoint homeNode = new NodeEndpoint(host.getPublicKey(), new InetSocketAddress(InetAddress.ofLiteral("2001:db8::1"), HOME_NODE_PORT));
         RoomAdvertisement advertisement = RoomAdvertisement.signPublication(host, CONNECTION, TOPIC, RoomKey.MAXIMUM_NUMBER,
                                                                             RoomAdvertisement.MAXIMUM_SEQUENCE, Long.MAX_VALUE, description,
-                                                                            List.of(homePeer, homePeer, homePeer), NetworkCoordinate.ORIGIN);
+                                                                            List.of(homeNode, homeNode, homeNode), NetworkCoordinate.ORIGIN);
 
         Assertions.assertEquals(RoomAdvertisement.MAXIMUM_ENCODED_LENGTH, advertisement.getEncodedLength());
         Assertions.assertEquals(advertisement, read(write(advertisement)));

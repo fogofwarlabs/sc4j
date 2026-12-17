@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.engine.client.audio.*;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceKey;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceTypes;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 import java.util.LinkedHashMap;
@@ -12,9 +13,9 @@ import java.util.Map;
 
 /**
  * Plays the demo's notification and interface sounds from the pack: construction done, unit ready, under attack, a pressed button, a refused
- * action, the acknowledgement of a selected unit or building, a menu button under the pointer (played quietly) and an opened popup. The demo's
- * channel rule: a few channels, the oldest sound gives way, every sound of equal priority. The buffers stay uploaded until the sounds are
- * closed.
+ * action, the acknowledgement of a selected unit or building, a menu button under the pointer (played quietly) and an opened popup.
+ * <p>
+ * The sounds share a few channels of equal priority where the oldest sound gives way. The buffers stay uploaded until the sounds are closed.
  */
 public final class DemoSounds implements AutoCloseable {
     /**
@@ -56,12 +57,13 @@ public final class DemoSounds implements AutoCloseable {
 
     private static final int CHANNELS = 4;
     private static final int PRIORITY = 1;
+
     private static final float GAIN = 1;
     private static final float HOVER_GAIN = 0.4f;
     private static final float CENTER = 0;
 
     /**
-     * Uploads the notification sounds of the pack.
+     * Uploads the notification and interface sounds of the pack.
      *
      * @param content the demo content with its pack
      * @param mixer   the client's audio mixer
@@ -92,12 +94,16 @@ public final class DemoSounds implements AutoCloseable {
      * Plays a notification sound.
      *
      * @param id the sound's pack id, one of the constants of this class
-     * @return {@code true} if the sound started, {@code false} if no channel took it or the id names no notification
+     * @return the playing sound, or {@code null} if no channel took it or the id names no notification
      */
-    public boolean play(@NotNull String id) {
+    public @Nullable PlayingSound play(@NotNull String id) {
         AudioBuffer buffer = this.buffers.get(id);
 
-        return buffer != null && this.channels.play(this.cue, buffer, false, id.equals(HOVER) ? HOVER_GAIN : GAIN, CENTER) != null;
+        if (buffer == null) {
+            return null;
+        }
+
+        return this.channels.play(this.cue, buffer, false, id.equals(HOVER) ? HOVER_GAIN : GAIN, CENTER);
     }
 
     /**

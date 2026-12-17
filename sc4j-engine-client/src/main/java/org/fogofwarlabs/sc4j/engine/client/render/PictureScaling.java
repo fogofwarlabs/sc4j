@@ -9,11 +9,11 @@ public enum PictureScaling {
      */
     STRETCH,
     /**
-     * Keeps the aspect ratio and shows the whole picture, as large as the rectangle allows, centred; the rest of the rectangle stays as it was.
+     * Keeps the aspect ratio and shows the whole picture, as large as the rectangle allows, centered; the rest of the rectangle stays as it was.
      */
     FIT,
     /**
-     * Keeps the aspect ratio and covers the whole rectangle, centred; what does not fit is cut off.
+     * Keeps the aspect ratio and covers the whole rectangle, centered; what does not fit is cut off.
      */
     FILL
 }

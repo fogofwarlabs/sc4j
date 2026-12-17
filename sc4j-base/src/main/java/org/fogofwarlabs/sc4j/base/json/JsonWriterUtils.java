@@ -9,12 +9,13 @@ import java.util.Map;
 
 /**
  * Writes the values {@link JsonReader} produces back as JSON text in one stable layout: objects keep their key order,
- * two spaces indent every level, an object or array that holds only scalars is written on one line, strings escape
- * the quote, the backslash and the control characters, and the text ends with a line feed.
+ * two spaces indent every level, an object or array that holds no non-empty object or array is written on one line,
+ * strings escape the quote, the backslash and the control characters, and the text ends with a line feed.
  */
 public final class JsonWriterUtils {
     private static final @NotNull String INDENT = "  ";
     private static final char LINE_FEED = '\n';
+
     private static final char LAST_CONTROL_CHARACTER = 0x1f;
     private static final int HEX_DIGITS = 4;
     private static final int HEX_RADIX = 16;
@@ -22,9 +23,9 @@ public final class JsonWriterUtils {
     /**
      * Writes a value.
      *
-     * @param value a {@link Map} with string keys, a {@link List}, a {@link String}, a {@link Number}, a {@link Boolean} or {@code null}
+     * @param value a {@link Map} with string keys, a {@link List}, a {@link String}, a {@link Long}, an {@link Integer}, a finite {@link Double}, a {@link Boolean} or {@code null}
      * @return the JSON text, ending with a line feed
-     * @throws IllegalArgumentException if a value has another type
+     * @throws IllegalArgumentException if a value has another type, an object key is not a string or a number is not finite
      */
     public static @NotNull String write(@Nullable Object value) {
         StringBuilder text = new StringBuilder();

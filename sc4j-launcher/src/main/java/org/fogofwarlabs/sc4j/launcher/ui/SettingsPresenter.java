@@ -21,7 +21,7 @@ import java.util.function.Consumer;
 
 /**
  * Shows the Settings screen of a {@link LauncherWindow} and runs its actions: the UI language, the chat sound, the high-performance GPU, the
- * node list, the chat translation and the looks for a newer launcher version, whose status the screen shows; and opens the Update dialog
+ * node list, the chat translation and the checks for a newer launcher version, whose status the screen shows. Opens the Update dialog
  * ({@link LauncherUpdateDialog}) of a newer launcher version.
  */
 final class SettingsPresenter {
@@ -46,7 +46,7 @@ final class SettingsPresenter {
     }
 
     /**
-     * Creates the Settings screen, in the window's current shell and texts, with the status of the looks for a newer launcher version.
+     * Creates the Settings screen, in the window's current shell and texts, with the status of the checks for a newer launcher version.
      *
      * @return the created Settings screen
      */
@@ -183,7 +183,7 @@ final class SettingsPresenter {
     }
 
     /**
-     * Shows the status of the looks for a newer launcher version on the Settings screen, when it is shown.
+     * Shows the status of the checks for a newer launcher version on the Settings screen, if it is shown.
      */
     void showUpdateStatus() {
         UpdateView shown = this.updateView;

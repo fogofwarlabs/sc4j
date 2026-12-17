@@ -8,17 +8,18 @@ import org.fogofwarlabs.sc4j.engine.content.registry.ContentDefinition;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentKind;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentType;
 import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.Objects;
+
 /**
  * Holds what each player has of the types of one content kind: one column per stored per-player property of the kind, one row per player and
- * type, player-major ({@code playerIndex * typeCount + typeIndex}). The engine registers the unit availability and counts, the upgrade levels and
- * the tech research of {@code PlayerProperties}; a mod registers its own per-player properties the same way. The write, hash and snapshot rules
- * of {@link PropertyTable} apply.
+ * type, player-major ({@code playerIndex * typeCount + typeIndex}). The write, hash and snapshot rules of {@link PropertyTable} apply.
  * <p>
- * A new table has every value at the property default, or at the definition value of the type for a per-player property registered with initial
- * values (the maximum upgrade level of every player starts at the maximum level of the upgrade type).
+ * A new table has every value at the property default, or at the definition value of the type for a per-player property registered with
+ * initial values.
  *
  * @param <T> the identity type
  */
@@ -26,7 +27,8 @@ public final class PlayerTable<T extends ContentType> extends PropertyTable<T> {
     private final int playerCount;
 
     /**
-     * Creates a {@link PlayerTable} instance with the initial values of the class description.
+     * Creates a {@link PlayerTable} instance; every player starts at the property default, or at the definition value of the type for a
+     * per-player property registered with initial values.
      *
      * @param content     the content definition
      * @param kind        the kind
@@ -38,7 +40,7 @@ public final class PlayerTable<T extends ContentType> extends PropertyTable<T> {
 
         this.playerCount = playerCount;
 
-        for (TypeProperty<?> property : this.getStoredProperties()) {
+        for (TypeProperty<?> property : this.getColumnProperties()) {
             this.copyInitialValues(content, kind, property);
         }
     }
@@ -64,8 +66,7 @@ public final class PlayerTable<T extends ContentType> extends PropertyTable<T> {
     }
 
     /**
-     * Sets the value of a player for a type of a stored per-player property of any family, written through the property itself, such as a value
-     * a schema-driven reader read (map settings). Code that names an engine property uses the typed setters.
+     * Sets the value of a player for a type of a stored per-player property of any family, written through the property itself.
      *
      * @param <V>      the value type
      * @param property the per-player property
@@ -151,6 +152,24 @@ public final class PlayerTable<T extends ContentType> extends PropertyTable<T> {
      */
     public <R extends ContentType> void set(@NotNull ReferenceProperty<R> property, @NotNull Player player, @NotNull T type, @Nullable R value) {
         this.getColumn(property).set(this.getRow(player, type), this.getContent().getTypes(property.getReferencedKind()).requireIndex(value));
+    }
+
+
+    /**
+     * Mixes the values of one player in the column of a stored property into the hash, in index order, as the digest of the table does. The
+     * digest stays unchanged. Allocates nothing.
+     *
+     * @param hash     the hash being computed
+     * @param property the stored property ({@link #getColumnProperties()})
+     * @param player   the player
+     * @throws IllegalArgumentException  if the property is not a stored property of the table
+     * @throws IndexOutOfBoundsException if the player's index is outside the players
+     */
+    public void contributePlayerColumnStateHash(@NotNull StateHash hash, @NotNull TypeProperty<?> property, @NotNull Player player) {
+        int typeCount = this.getTypeCount();
+        int playerIndex = Objects.checkIndex(player.getIndex(), this.playerCount);
+
+        this.contributeColumnStateHash(hash, property, playerIndex * typeCount, typeCount);
     }
 
     private int getRow(@NotNull Player player, @NotNull T type) {

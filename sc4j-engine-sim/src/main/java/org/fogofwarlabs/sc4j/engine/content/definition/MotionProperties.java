@@ -12,27 +12,27 @@ import java.util.List;
 
 /**
  * Declares the engine properties of the motion profiles ({@link MotionProfile#KIND}), which every content registers in the order of
- * {@link #getProperties()}. A data file names each property by its name; a mod adds its own properties to the kind through the content registry.
+ * {@link #getProperties()}.
  */
 public final class MotionProperties {
     /**
-     * The top speed.
+     * The top speed, fixed-point world units per tick.
      */
     public static final @NotNull IntProperty TOP_SPEED = new IntProperty("topSpeed");
     /**
-     * The acceleration.
+     * The speed change per tick, fixed-point.
      */
     public static final @NotNull IntProperty ACCELERATION = new IntProperty("acceleration");
     /**
-     * The distance in which the entity stops.
+     * The distance in which the entity stops from the top speed at the acceleration, fixed-point.
      */
     public static final @NotNull IntProperty STOPPING_DISTANCE = new IntProperty("stoppingDistance");
     /**
-     * The turn rate.
+     * The direction steps the entity turns per tick.
      */
     public static final @NotNull IntProperty TURN_RATE = new IntProperty("turnRate");
     /**
-     * Whether the entity accelerates while it turns.
+     * Whether the turn rate of the entity grows by one each tick it turns; {@code false} by default.
      */
     public static final @NotNull BooleanProperty ACCELERATING_TURN = new BooleanProperty("acceleratingTurn", false);
     /**

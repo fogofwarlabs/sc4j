@@ -16,7 +16,9 @@ import org.fogofwarlabs.sc4j.engine.math.MutablePoint;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotBuffer;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.engine.visibility.VisibilitySystem;
@@ -29,19 +31,18 @@ import java.io.IOException;
  * Trains and sends the army of a computer player by simple rules: the engine default {@link ArmyStrategy}. In every decision:
  * <ul>
  *     <li>every completed structure of the player with an empty queue trains the fighting unit type the player has fewest of (content order
- *     among equal counts) that it may train now without waiting for capacity;</li>
- *     <li>when the idle fighting units reach the wave size, they all get the attack-move order of the settings to the target, and the next wave
- *     is larger by the growth, up to the largest wave size ({@link ComputerSettings#getFirstWaveSize()},
- *     {@link ComputerSettings#getWaveGrowth()}, {@link ComputerSettings#getMaximumWaveSize()}). Without a base of its own, or when the target is
- *     an enemy unit and no enemy building is known, every idle fighting unit goes at once.</li>
+ *     among equal counts) that it may train without waiting for capacity;</li>
+ *     <li>once the idle fighting units reach the wave size, they all get the attack-move order of the settings to the target, and the wave
+ *     size grows up to its maximum ({@link ComputerSettings#getFirstWaveSize()}, {@link ComputerSettings#getWaveGrowth()},
+ *     {@link ComputerSettings#getMaximumWaveSize()}). Without a base, or if the target is an enemy unit, every idle fighting unit goes at
+ *     once.</li>
  * </ul>
- * The target is what the player knows ({@link ComputerContext#isKnown}), nearest first: an enemy building nearest to the base (or to the first
- * idle fighting unit without base), else an enemy unit; without either, the start location of an enemy that the player does not see now
- * ({@link VisibilitySystem#isVisible}), then the centre of the cell of the map's topology nearest to the first idle fighting unit that the player
- * has not explored ({@link VisibilitySystem#isExplored}). Once the whole map is explored and no enemy is in sight, the target is the enemy unit
- * nearest to the base wherever it is, so that a game still ends.
+ * The target, nearest first among what the player knows ({@link ComputerContext#isKnown}), is an enemy building, else an enemy unit, else the
+ * start location of an enemy that the player does not see ({@link VisibilitySystem#isVisible}), else the nearest unexplored cell of the map
+ * ({@link VisibilitySystem#isExplored}), else the nearest enemy unit wherever it is. Distances count from the base, or from the first idle
+ * fighting unit in pool order without base; the unexplored cell is the one nearest to that first idle fighting unit.
  * <p>
- * The size of the next wave is the strategy's state, mixed into the state hash and written to the snapshot.
+ * The size of the next wave is part of the state hash and the snapshot.
  */
 public final class StandardArmyStrategy implements ArmyStrategy, StateHashContributor, SnapshotContributor {
     /**
@@ -95,9 +96,9 @@ public final class StandardArmyStrategy implements ArmyStrategy, StateHashContri
 
 
     /**
-     * Makes this strategy's decisions of one decision of the computer player.
+     * Makes this strategy's part of one decision of the computer player.
      * <p>
-     * Trains fighting units and sends a wave, as the class description says.
+     * Trains fighting units and sends a wave.
      *
      * @param context what the computer player knows and acts through, refreshed for this decision
      */
@@ -110,11 +111,29 @@ public final class StandardArmyStrategy implements ArmyStrategy, StateHashContri
     /**
      * Mixes this part of the simulation state into the hash: the size of the next attack wave.
      *
-     * @param hash the hash being computed
+     * @param hash  the hash being computed
+     * @param scope the scope of the pass, {@link StateScope#SHARED} for the shared state hash or {@link StateScope#MACHINE} for the full one
      */
     @Override
-    public void contributeStateHash(@NotNull StateHash hash) {
+    public void contributeStateHash(@NotNull StateHash hash, @NotNull StateScope scope) {
         hash.mix(this.waveSize);
+    }
+
+    /**
+     * Tests whether this part can write its state concurrently with the other parts of its game that answer {@code true}
+     * ({@link StateSnapshotBuffer#capture}). Such a part's {@link #writeSnapshot} only reads, or changes
+     * only state that no other part's {@link #writeSnapshot}, {@link StateHashContributor#contributeStateHash} or getter reads, and writes the same
+     * values on any thread. It never runs while the game runs a tick or while the same part writes its state for another capture. A part made of
+     * other contributors answers for them too ({@link SnapshotContributor#isConcurrentCaptureReady}). A part that answers {@code false} is written
+     * alone, after every part before it and before every part after it, as a single writer writes it.
+     * <p>
+     * Writing reads only this part's own state.
+     *
+     * @return {@code true}
+     */
+    @Override
+    public boolean canCaptureConcurrently() {
+        return true;
     }
 
     /**
@@ -131,7 +150,7 @@ public final class StandardArmyStrategy implements ArmyStrategy, StateHashContri
      * Reads this part of the simulation state back, replacing the current values.
      *
      * @param reader the reader of the snapshot
-     * @throws IOException if the snapshot ends early
+     * @throws IOException if the snapshot ends early or its values do not fit this part
      */
     @Override
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
@@ -203,7 +222,7 @@ public final class StandardArmyStrategy implements ArmyStrategy, StateHashContri
     }
 
     /**
-     * Finds the target of the wave as the class description says and writes its point.
+     * Finds the target of the wave and writes its point.
      *
      * @param reference the base, or the first idle fighting unit without base
      * @param army      the first idle fighting unit, from which unexplored cells are searched
@@ -312,7 +331,7 @@ public final class StandardArmyStrategy implements ArmyStrategy, StateHashContri
     }
 
     /**
-     * Writes the centre of the cell of the map's topology nearest to a unit that the player has not explored, in row order among equal distances.
+     * Writes the center of the cell of the map's topology nearest to a unit that the player has not explored, in row order among equal distances.
      *
      * @return {@code true} if one was found, {@code false} if the player explored the whole map or the game has no map
      */

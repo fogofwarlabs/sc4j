@@ -17,13 +17,13 @@ import java.util.Arrays;
 /**
  * Derives the two ChaCha20-Poly1305 keys of a channel, one per direction, from the X25519 secret of the two ephemeral keys.
  * <p>
- * The ephemeral public keys and the receive numbers travel in the offer and the answer, inside node signals signed by each side's identity key and
- * naming the other side as target; the receiver accepts them only with a valid signature of the expected participant. The derivation also binds both
- * participants: the transcript hash is SHA-256 over a domain text, the initiator's and the responder's identity keys and connection numbers, their
- * ephemeral public keys and their receive numbers, and it is the HKDF-SHA256 salt of the secret. The key of each direction is the first HKDF
- * expansion block of a direction label ({@code initiator to responder}, {@code responder to initiator}). A channel therefore has keys only between
- * the two participants whose signed signals carried its ephemeral keys, and a secret from another pair, another connection of the same account or
- * another channel gives other keys.
+ * The ephemeral public keys and the receive numbers travel in the offer and the answer, inside node signals signed by each side's identity
+ * key and naming the other side as target; the receiver accepts them only with a valid signature of the expected participant.
+ * <p>
+ * The transcript hash is SHA-256 over a domain text, the initiator's identity key and connection number, the responder's identity key and
+ * connection number, both ephemeral public keys and both receive numbers (initiator first); it is the HKDF-SHA256 salt of the secret. The key
+ * of each direction is the first HKDF expansion block of a direction label ({@code initiator to responder}, {@code responder to initiator}).
+ * Another pair of participants, another connection of the same account or another channel gives other keys.
  */
 public final class ChannelKeys {
     /**

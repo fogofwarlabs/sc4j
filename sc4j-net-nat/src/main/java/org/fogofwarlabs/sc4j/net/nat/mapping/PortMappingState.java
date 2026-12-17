@@ -22,7 +22,7 @@ public enum PortMappingState {
      */
     SKIPPED,
     /**
-     * The mapper was closed.
+     * The mapper is closed.
      */
     CLOSED
 }

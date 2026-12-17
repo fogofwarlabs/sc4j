@@ -16,7 +16,7 @@ public final class ModFolder {
      * Creates a {@link ModFolder} instance.
      *
      * @param id    the folder id: a letter followed by letters, digits, {@code _} or {@code -}
-     * @param path  the relative path below the mod's storage folder, its segments separated by {@code /}, such as {@code maps} or {@code replays/auto}
+     * @param path  the relative path below the mod's storage folder with {@code /} separators, such as {@code maps} or {@code replays/auto}
      * @param label the label of the launcher's button that opens the folder
      */
     public ModFolder(@NotNull String id, @NotNull String path, @NotNull LocalizedText label) {

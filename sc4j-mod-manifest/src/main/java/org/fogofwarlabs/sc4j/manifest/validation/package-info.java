@@ -1,4 +1,4 @@
 /**
- * Reports validation problems with stable codes and human messages: the launcher shows them, the runtime logs them.
+ * Reports validation problems with stable codes and messages.
  */
 package org.fogofwarlabs.sc4j.manifest.validation;

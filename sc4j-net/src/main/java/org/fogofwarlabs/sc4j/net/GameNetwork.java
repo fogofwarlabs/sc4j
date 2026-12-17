@@ -7,13 +7,16 @@ import java.io.IOException;
 
 /**
  * Connects this machine with the other machines of a game: one datagram link shared by port ({@link DatagramPorts}), the wire form of the
- * network's addresses ({@link AddressCodec}) and whether a peer can be reached ({@link PeerReachability}). Every protocol of a network game
- * runs on its own port: the lobby ({@value #LOBBY_PORT}), the lockstep transport ({@value #GAME_PORT}), the transfer of payloads
- * ({@value #TRANSFER_PORT}) and a room discovery of its own ({@value #DISCOVERY_PORT}); the ports below {@value #FIRST_MOD_PORT} are the
- * engine's, a mod's own protocols use the ports from {@value #FIRST_MOD_PORT} to {@value DatagramPorts#MAXIMUM_PORT}. The engine runs the same
- * protocols on every network: a local network ({@link org.fogofwarlabs.sc4j.net.udp.LanNetwork}, one UDP socket) and Beacon.Link
- * ({@code beaconlink.api.LinkNetwork} of the module {@code sc4j-beaconlink-api}, the participants of an overlay). A network that does not
- * authenticate its datagrams itself ({@link #isAuthenticated()}) carries a game's datagrams with a tag of the room key
+ * network's addresses ({@link AddressCodec}) and whether a peer can be reached ({@link PeerReachability}).
+ * <p>
+ * Every protocol of a network game runs on its own port: the lobby ({@value #LOBBY_PORT}), the lockstep transport ({@value #GAME_PORT}), the
+ * transfer of payloads ({@value #TRANSFER_PORT}), a room discovery of its own ({@value #DISCOVERY_PORT}) and the reliable messages of a running
+ * game ({@value #MESSAGE_PORT}). The ports below {@value #FIRST_MOD_PORT} are the engine's; a mod's own protocols use the ports
+ * {@value #FIRST_MOD_PORT} to {@value DatagramPorts#MAXIMUM_PORT}.
+ * <p>
+ * The engine runs the same protocols on every network: a local network ({@link org.fogofwarlabs.sc4j.net.udp.LanNetwork}, one UDP socket) and
+ * Beacon.Link ({@code beaconlink.api.LinkNetwork} of the module {@code sc4j-beaconlink-api}, the participants of an overlay). A network that
+ * does not authenticate its datagrams itself ({@link #isAuthenticated()}) carries a game's datagrams with a tag of the room key
  * ({@link AuthenticatedDatagramLink}).
  * <p>
  * A network is not thread-safe: its owner polls it ({@link #poll()}) on the thread that runs its protocols, and closes it.
@@ -37,6 +40,10 @@ public interface GameNetwork<A> extends Closeable {
      * The port of the room discovery of a network that finds rooms itself.
      */
     int DISCOVERY_PORT = 4;
+    /**
+     * The port of the reliable messages between the participants of a running game.
+     */
+    int MESSAGE_PORT = 5;
     /**
      * The first port for a mod's own protocols; the ports below it are the engine's.
      */
@@ -89,6 +96,7 @@ public interface GameNetwork<A> extends Closeable {
      * @throws IOException if the network fails
      */
     void poll() throws IOException;
+
 
     /**
      * Closes the network: its ports and its link. Calling it again does nothing.

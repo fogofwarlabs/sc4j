@@ -5,7 +5,7 @@ package org.fogofwarlabs.sc4j.engine.net.lobby;
  */
 public enum LobbyState {
     /**
-     * The joiner connects to the host or waits for its answer.
+     * This machine connects to the host or waits for its answer.
      */
     JOINING,
     /**
@@ -17,7 +17,7 @@ public enum LobbyState {
      */
     STARTED,
     /**
-     * The host refused the joiner ({@link GameLobby#getFailure()}).
+     * The host or the network refused the join ({@link GameLobby#getFailure()}).
      */
     REFUSED,
     /**

@@ -17,10 +17,10 @@ import java.io.IOException;
 import java.util.List;
 
 /**
- * Holds the content of the demo: its engine standard data pack, read from the demo's own class loader, the types and the animation library of the
- * pack's content definitions, the order types among them, and the schema the pack was read with. The two factions are Dawnhold, the valley folk, and
- * Cindermaw, the hill clans; each has a worker, a town hall, a supply building, a production building, a melee and a ranged unit, and both mine gold
- * from neutral gold mines.
+ * Holds the content of the demo: its pack in the engine standard data pack format, read from the demo's own class loader, the types and the
+ * animation library of the pack's content definitions, the order types among them, and the schema the pack was read with. The two factions are
+ * Dawnhold, the valley folk, and Cindermaw, the hill clans; each has a worker, a town hall, a supply building, a production building, a melee
+ * and a ranged unit, and both mine gold from neutral gold mines.
  */
 public final class DemoContent implements Closeable {
     /**
@@ -50,7 +50,7 @@ public final class DemoContent implements Closeable {
      * Opens the demo's pack in the resources of a class loader and reads its content.
      *
      * @param loader the class loader of the demo's classes and resources
-     * @return the content; the caller closes it
+     * @return the created {@link DemoContent} instance, closed by the caller
      * @throws IOException if the pack or its content cannot be read
      */
     public static @NotNull DemoContent open(@NotNull ClassLoader loader) throws IOException {
@@ -178,8 +178,8 @@ public final class DemoContent implements Closeable {
 
 
     /**
-     * Creates the codec of the demo's game setups: the factions in content order, no options. Every machine builds the same one, so setups
-     * cross the network and replays by it.
+     * Creates the codec of the demo's game setups, which network games and replays use: the factions in content order, no options. Every
+     * machine builds the same codec.
      *
      * @return the created {@link GameSetupCodec} instance
      */

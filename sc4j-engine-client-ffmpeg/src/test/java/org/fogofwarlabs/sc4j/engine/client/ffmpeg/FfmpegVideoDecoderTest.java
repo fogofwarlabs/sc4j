@@ -16,9 +16,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Tests the FFmpeg video decoder on small clips: size, frame period, frames in order with their alpha, every column of a frame whose width
- * is not a multiple of eight, looping, timed playback, the audio track and its conversion from {@code 32}-bit samples, streams opened and
- * closed repeatedly or open at once, and whole-clip decoding.
+ * Checks that the FFmpeg video decoder reads the size, frames, alpha, timing and audio of small clips and opens many streams.
  */
 final class FfmpegVideoDecoderTest {
     private static final @NotNull FfmpegVideoDecoder DECODER = new FfmpegVideoDecoder();

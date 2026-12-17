@@ -38,6 +38,8 @@ dependencies {
     testImplementation testFixtures(project(':sc4j-beaconlink'))
     // The Beacon.Link tab on a session and community part played by hand (RecordingBeaconLink, RecordingCommunitySession).
     testImplementation testFixtures(project(':sc4j-beaconlink-api'))
+    // The direct work service of the tests (org.fogofwarlabs.sc4j.base.work.DirectWorkService).
+    testImplementation testFixtures(project(':sc4j-base'))
 
     // The asset tools read the pack definitions with the engine's JSON reader. Apache Batik 1.19 (Apache License 2.0) is a
     // build-only dependency for the SVG export.
@@ -100,7 +102,8 @@ def modJar = tasks.named('jar') {
     from('THIRD-PARTY.md')
 }
 
-// The tests of the demo boot the built jar (org.fogofwarlabs.sc4j.demo.DemoModTest).
+// The tests of the demo boot the built jar (org.fogofwarlabs.sc4j.demo.DemoModTest). The script test (DemoScriptTest) loads the script host
+// natives of the engine that the mod plugin stages, which this build has when it has the wasmtime folder (sc4j.wasmtime.dir).
 tasks.withType(Test).configureEach {
     dependsOn modJar
     systemProperty 'sc4j.demo.jar', modJar.get().archiveFile.get().asFile.absolutePath

@@ -8,16 +8,16 @@ import java.io.IOException;
 import java.net.InetSocketAddress;
 
 /**
- * Connects the machines of a local network over one UDP socket: the engine's {@link GameNetwork} of a LAN game. The room discovery, the lobby,
- * the lockstep transport and the transfer of payloads share the socket by port ({@link DatagramPorts}); a machine's network address is the
- * address of its socket. A host binds the network's well-known port {@value #DEFAULT_PORT}, so that the joiners' room queries find it; a
- * joiner binds any free port. Every peer is reachable directly ({@link PeerReachability#direct()}).
+ * Connects the machines of a local network over one UDP socket: the engine's {@link GameNetwork} of a local network. The room discovery, the
+ * lobby, the lockstep transport and the transfer of payloads share the socket by port ({@link DatagramPorts}); a machine's network address is
+ * the address of its socket. A host binds the network's well-known port {@value #DEFAULT_PORT}, so that the guests' room queries find it; a
+ * guest binds any free port. Every peer is reachable directly ({@link PeerReachability#direct()}).
  * <p>
  * The network is not thread-safe and owns its socket.
  */
 public final class LanNetwork implements GameNetwork<InetSocketAddress> {
     /**
-     * The engine's default UDP port of a local network: a host's port, where the room queries and the joiners go.
+     * The engine's default UDP port of a local network: a host's port, where the room queries and the guests go.
      */
     public static final int DEFAULT_PORT = 6120;
 
@@ -131,6 +131,7 @@ public final class LanNetwork implements GameNetwork<InetSocketAddress> {
     @Override
     public void poll() {
     }
+
 
     /**
      * Closes the network: its ports and its socket. A socket that cannot be closed is logged and ignored; calling it again does nothing.

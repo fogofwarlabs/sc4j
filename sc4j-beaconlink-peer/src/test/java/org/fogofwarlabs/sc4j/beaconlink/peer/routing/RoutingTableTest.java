@@ -16,17 +16,18 @@ import java.util.List;
 import java.util.SplittableRandom;
 
 /**
- * Tests the k-bucket routing table: a full bucket keeps its peers and caches newcomers, a leaving peer gives its place to the newest cached
- * one, the network limits per bucket and per table hold (loopback aside), and the closest peers come back closest first.
+ * Tests the bucket replacement, network limits and closest-peer lookup of a {@link RoutingTable}.
  */
 final class RoutingTableTest {
     private static final long RANDOM_SEED = 20261109L;
     private static final int PORT = 7455;
+
     private static final int BUCKET_SIZE = 8;
     private static final int REPLACEMENTS = 4;
     private static final int PER_NETWORK_IN_BUCKET = 2;
     private static final int PER_NETWORK_IN_TABLE = 8;
     private static final int PER_WIDE_NETWORK_IN_TABLE = 16;
+
     private static final int MANY = 2000;
     private static final int FIRST_OCTET = 11;
     private static final int OCTET_COUNT = 250;
@@ -37,11 +38,13 @@ final class RoutingTableTest {
 
     private final @NotNull SplittableRandom random;
     private final @NotNull PeerId ownId;
+
     private int nextHost;
 
     RoutingTableTest() {
-        this.random   = new SplittableRandom(RANDOM_SEED);
-        this.ownId    = PeerId.createRandom(this.random);
+        this.random = new SplittableRandom(RANDOM_SEED);
+        this.ownId  = PeerId.createRandom(this.random);
+
         this.nextHost = 0;
     }
 
@@ -82,6 +85,7 @@ final class RoutingTableTest {
 
         return new RoutingTable(this.ownId, configuration);
     }
+
 
     @Test
     void full_bucket_keeps_its_peers_and_a_leaving_peer_gives_way_to_the_newest_cached_one() {

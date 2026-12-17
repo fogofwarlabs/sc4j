@@ -15,17 +15,16 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Binds the projectiles to the animation system, the engine default: a projectile shows the visual of the motion profile it flies with
- * ({@link MotionProperties#VISUAL}) and plays {@link AnimationKind#IDLE} for its whole flight. A game without projectile system has no
- * projectile with a visual, and neither has a game whose projectile system keeps its own motion model and gives no engine motion state
- * ({@link ProjectileSystem#getMotionState()}).
+ * Binds the projectiles to the animation system, the engine default: a projectile shows the visual of its motion profile
+ * ({@link MotionProperties#VISUAL}) and plays {@link AnimationKind#IDLE}. A projectile has no visual if its projectile system has no motion
+ * state ({@link ProjectileSystem#getMotionState()}).
  */
 public final class ProjectileVisualBinding implements VisualBinding<Projectile> {
     private @Nullable TypeTable<MotionProfile> motionProfiles;
     private @Nullable ProjectileSystem projectiles;
 
     /**
-     * Creates a {@link ProjectileVisualBinding} instance; it binds nothing until it is attached.
+     * Creates a {@link ProjectileVisualBinding} instance. It binds nothing until it is attached.
      */
     public ProjectileVisualBinding() {
         this.motionProfiles = null;
@@ -42,7 +41,7 @@ public final class ProjectileVisualBinding implements VisualBinding<Projectile> 
 
 
     /**
-     * Resolves what the binding uses from the game. The animation system calls it once, when it is attached.
+     * Resolves what the binding uses from the game. Called once when the animation system is attached.
      * <p>
      * Takes the motion profile table and the projectile system.
      *
@@ -60,7 +59,7 @@ public final class ProjectileVisualBinding implements VisualBinding<Projectile> 
      * Returns the visual of the projectile's motion profile.
      *
      * @param projectile the allocated projectile
-     * @return the visual type, or {@code null} for a projectile without motion profile or without visual, or of a projectile system without engine motion state
+     * @return the visual type, or {@code null} for a projectile without motion profile, visual or motion state
      * @throws IllegalStateException if the binding is not attached
      */
     @Override
@@ -84,10 +83,10 @@ public final class ProjectileVisualBinding implements VisualBinding<Projectile> 
     }
 
     /**
-     * Selects the animation an entity plays from what it does. The system starts it when it differs from the running one, and plays
-     * {@link AnimationKind#IDLE} instead of an animation its set does not have.
+     * Selects the animation an entity plays. The system starts it when it differs from the running one, and plays {@link AnimationKind#IDLE}
+     * when the entity's set lacks it.
      * <p>
-     * Selects {@link AnimationKind#IDLE}, the flight.
+     * Selects {@link AnimationKind#IDLE}.
      *
      * @param projectile the allocated projectile with a visual
      * @return the kind

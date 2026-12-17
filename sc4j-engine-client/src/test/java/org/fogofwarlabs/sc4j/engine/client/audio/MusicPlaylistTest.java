@@ -13,13 +13,12 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Tests the engine music playlist on the silent device: a list plays from its first track with a fade-in, asking for the playing list keeps it,
- * an ended track gives way to the next and the list repeats, a track that cannot be read is skipped, and the volume sets the music bus.
+ * Checks that the music playlist starts, keeps, advances, repeats and skips tracks and sets the music bus volume.
  */
 final class MusicPlaylistTest {
     private static final int SAMPLE_RATE = 1000;
     /**
-     * The length of every test track in samples at {@value #SAMPLE_RATE} per second, and the time a track takes in nanoseconds.
+     * The length of every test track in sample frames.
      */
     private static final int TRACK_FRAMES = 100;
     private static final long TRACK_NANOSECONDS = 100_000_000L;

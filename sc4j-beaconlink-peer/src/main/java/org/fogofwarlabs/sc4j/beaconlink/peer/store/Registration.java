@@ -8,7 +8,7 @@ import java.net.InetSocketAddress;
 
 /**
  * Holds one client registration of a node: the client's key, the source address it proved with its address token, the connection number of
- * its client session and when that connection started, its display name and mod fingerprint, and the expiry.
+ * its Beacon.Link session and when that connection started, its display name and mod fingerprint, and the expiry.
  */
 public final class Registration {
     private final @NotNull IdentityKey key;
@@ -33,7 +33,8 @@ public final class Registration {
      * @param fingerprint           the fingerprint of the mod the client runs
      * @param expiryMillis          the epoch millisecond at which the registration expires
      */
-    public Registration(@NotNull IdentityKey key, @NotNull InetSocketAddress address, long connection, long connectionStartMillis,
+    public Registration(@NotNull IdentityKey key, @NotNull InetSocketAddress address,
+                        long connection, long connectionStartMillis,
                         @NotNull String displayName, @NotNull ModFingerprint fingerprint,
                         long expiryMillis) {
         this.key     = key;

@@ -2,9 +2,13 @@ package org.fogofwarlabs.sc4j.engine.mod.host;
 
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.base.log.Logger;
+import org.fogofwarlabs.sc4j.base.work.WorkScope;
+import org.fogofwarlabs.sc4j.base.work.WorkService;
+import org.fogofwarlabs.sc4j.base.work.WorkSettings;
 import org.fogofwarlabs.sc4j.beaconlink.api.BeaconLink;
 import org.fogofwarlabs.sc4j.engine.app.ClientFactory;
 import org.fogofwarlabs.sc4j.engine.app.ClientShell;
+import org.fogofwarlabs.sc4j.engine.app.SceneClient;
 import org.fogofwarlabs.sc4j.engine.app.scene.StandardClientFactory;
 import org.fogofwarlabs.sc4j.engine.client.platform.ClientPlatform;
 import org.fogofwarlabs.sc4j.engine.file.GameFileContext;
@@ -44,6 +48,8 @@ import java.util.*;
  * declares {@code detect} filled from the installation records and saved;</li>
  * <li>create the mod's storage folder;</li>
  * <li>create the mod from its source with the class loaders it needs ({@link ModSource}), which becomes the thread's context class loader;</li>
+ * <li>open the run's work scope under the given scope ({@link ModHostOptions#getWork()}), or under a work service of the host's own, which
+ * closes after {@link Mod#close()};</li>
  * <li>{@link Mod#load} with the {@link ModContext} of the run; a tool of the manifest's {@code tools} the mod registered no code for is logged as a
  * warning;</li>
  * <li>close the registration, build the game definition, create the mod's games, read the mod's in-game options, resolved for the run's
@@ -59,6 +65,7 @@ import java.util.*;
  */
 public final class ModHost implements AutoCloseable {
     private static final @NotNull Logger LOGGER = Logger.of(ModHost.class);
+    private static final @NotNull String WORK_SCOPE_NAME = "mod";
 
     /**
      * Boots a mod.
@@ -66,7 +73,7 @@ public final class ModHost implements AutoCloseable {
      * @param source  the mod
      * @param options what the mod runs with
      * @return the created {@link ModHost} instance with the mod's run
-     * @throws ModException           if the mod needs another engine, a required mod is missing, the mod cannot be created or loaded, refuses the run or registers an invalid simulation
+     * @throws ModException           if the mod needs another engine, a required mod is missing, or the mod cannot be loaded, refuses the run or is invalid
      * @throws IOException            if the settings files cannot be read or written, or the storage folder cannot be created
      * @throws SettingValuesException if the saved settings are missing or invalid; every problem is logged
      */
@@ -116,8 +123,9 @@ public final class ModHost implements AutoCloseable {
         thread.setContextClassLoader(loaded.getClassLoader());
         shutdownSteps.push(() -> thread.setContextClassLoader(previous));
 
+        WorkScope work = openWork(options, shutdownSteps);
         ModContext context = new ModContext(manifest, settings, files, options.getLocale(), options.getArguments(),
-                                            Logger.of(mod.getClass()), options.getTranslator());
+                                            Logger.of(mod.getClass()), options.getTranslator(), work);
         HostModRegistration registration = loadMod(mod, context, manifest);
 
         shutdownSteps.push(mod::close);
@@ -159,6 +167,30 @@ public final class ModHost implements AutoCloseable {
         shutdownSteps.push(run::saveChangedSettings);
 
         return new ModHost(shutdownSteps, run, registration, options.getClientPlatform());
+    }
+
+    /**
+     * Opens the run's work scope, closed after the mod.
+     *
+     * @param options       what the mod runs with
+     * @param shutdownSteps the shutdown steps, which receive the close of the scope and of a work service of the host's own
+     * @return the run's work scope
+     */
+    private static @NotNull WorkScope openWork(@NotNull ModHostOptions options, @NotNull Deque<IgnoreException.@NotNull Callback> shutdownSteps) {
+        WorkScope parent = options.getWork();
+
+        if (parent == null) {
+            WorkService service = WorkService.create(WorkSettings.createDefault());
+
+            shutdownSteps.push(service::close);
+            parent = service.getRoot();
+        }
+
+        WorkScope work = parent.openChild(WORK_SCOPE_NAME);
+
+        shutdownSteps.push(work::close);
+
+        return work;
     }
 
     private static @NotNull ModFiles resolveFiles(@NotNull ModHostOptions options, @NotNull ModManifest manifest) throws ModException {
@@ -248,6 +280,13 @@ public final class ModHost implements AutoCloseable {
     /**
      * Reads the mod's in-game options from its options file; a missing file, and a file whose values do not pass the options' checks, give the
      * defaults (the problems are logged).
+     *
+     * @param schema   the schema of the options, resolved for the run's locale
+     * @param manifest the manifest of the mod
+     * @param file     the options file
+     * @return the values of the options
+     * @throws ModException if an option has the key of a setting, or an option has no default
+     * @throws IOException  if the file cannot be read
      */
     private static @NotNull SettingValues readOptions(@NotNull SettingsSchema schema, @NotNull ModManifest manifest,
                                                       @NotNull SettingValuesFile file) throws ModException, IOException {
@@ -274,6 +313,10 @@ public final class ModHost implements AutoCloseable {
 
     /**
      * Finds the client of a run: the mod's own, else the engine's default client for a mod with games.
+     *
+     * @param registration the closed registration of the mod
+     * @param run          the mod's run
+     * @return the client, or {@code null} if the mod registered neither a client nor its games
      */
     private static @Nullable ClientFactory resolveClient(@NotNull HostModRegistration registration, @NotNull ModRun run) {
         ClientFactory registered = registration.getClient();
@@ -288,6 +331,10 @@ public final class ModHost implements AutoCloseable {
     /**
      * Collects the headless tasks of a run: the mod's own in registration order, then the engine's defaults whose names the mod does not use:
      * every default for a mod with games, the replay playback for a mod with playback games only.
+     *
+     * @param registration the closed registration of the mod
+     * @param run          the mod's run
+     * @return the tasks by name
      */
     private static @NotNull Map<@NotNull String, @NotNull HeadlessTask> collectTasks(@NotNull HostModRegistration registration, @NotNull ModRun run) {
         Map<String, HeadlessTask> tasks = new LinkedHashMap<>(registration.getTasks());
@@ -372,7 +419,7 @@ public final class ModHost implements AutoCloseable {
 
     /**
      * Finds the factory of the run's client, for a client the caller runs itself, such as an offscreen client of a test
-     * ({@link org.fogofwarlabs.sc4j.engine.app.SceneClient#start}): the client the mod registered, else, for a mod that registered its games,
+     * ({@link SceneClient#start}): the client the mod registered, else, for a mod that registered its games,
      * the engine's default client ({@link StandardClientFactory}).
      *
      * @return the factory, or {@code null} if the mod registered neither a client nor its games
@@ -430,7 +477,7 @@ public final class ModHost implements AutoCloseable {
      * window of the engine's {@link ClientShell} on the options' client platform.
      *
      * @param request what to start
-     * @throws ModException if the run has no task of the requested name, the run has no client or no client platform for a request without a task, or the task or the client refuses the request or fails
+     * @throws ModException if the run has no task of the name, or no client or client platform for a request without a task, or the task or client fails
      * @throws IOException  if the client cannot read a resource it opens or draws
      */
     public void launch(@NotNull LaunchRequest request) throws ModException, IOException {
@@ -491,8 +538,8 @@ public final class ModHost implements AutoCloseable {
 
     /**
      * Shuts the mod down in the reverse order of the boot: saves the run's settings and options that changed ({@link ModRun#saveChangedSettings};
-     * a failure is logged), closes the mod, restores the thread's context class loader and releases the mod's class loaders. The translator,
-     * the Beacon.Link and the log stay the caller's.
+     * a failure is logged), closes the mod, closes the run's work scope and the host's own work service if it created one, restores the thread's
+     * context class loader and releases the mod's class loaders. The translator, the Beacon.Link and the log stay the caller's.
      */
     @Override
     public void close() {

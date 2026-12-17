@@ -3,8 +3,8 @@ package org.fogofwarlabs.sc4j.engine.client.camera;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 
 /**
- * Scrolls by speed and time: the key speed or the edge speed in screen pixels per second for the time of an update, divided by the zoom so
- * that the speed on the screen does not depend on it. The rate does not accelerate: it has one acceleration step.
+ * Scrolls by speed and time: the key or edge speed in screen pixels per second for the time of an update, divided by the zoom. The rate has
+ * one acceleration step.
  */
 public final class ContinuousScrollRate implements ScrollRate {
     /**
@@ -18,7 +18,7 @@ public final class ContinuousScrollRate implements ScrollRate {
 
     private static final float MILLISECONDS_PER_SECOND = 1000;
     /**
-     * The one acceleration step of a rate that does not accelerate.
+     * The number of acceleration steps.
      */
     private static final int STEP_COUNT = 1;
 
@@ -76,7 +76,7 @@ public final class ContinuousScrollRate implements ScrollRate {
     }
 
     /**
-     * @return the number of acceleration steps: {@code 1}, the rate does not accelerate
+     * @return the number of acceleration steps: {@code 1}
      */
     @Override
     public int getStepCount() {
@@ -84,7 +84,7 @@ public final class ContinuousScrollRate implements ScrollRate {
     }
 
     /**
-     * @return {@code false}: the rate moves by the time of the update, which runs every frame
+     * @return {@code false}: the rate moves by the time of the update, run every frame
      */
     @Override
     public boolean isStepped() {
@@ -96,7 +96,7 @@ public final class ContinuousScrollRate implements ScrollRate {
      * Reads the distance of an update of key scrolling: the key speed for the time of the update, divided by the zoom.
      *
      * @param step         the acceleration step from {@code 0} through {@link #getStepCount()} {@code - 1}
-     * @param milliseconds the time of the update
+     * @param milliseconds the time of the update in milliseconds
      * @param zoom         the camera's screen pixels per projected pixel
      * @return the distance on each moving axis in projected pixels
      */
@@ -109,7 +109,7 @@ public final class ContinuousScrollRate implements ScrollRate {
      * Reads the distance of an update of edge scrolling: the edge speed for the time of the update, divided by the zoom.
      *
      * @param step         the acceleration step from {@code 0} through {@link #getStepCount()} {@code - 1}
-     * @param milliseconds the time of the update
+     * @param milliseconds the time of the update in milliseconds
      * @param zoom         the camera's screen pixels per projected pixel
      * @return the distance on each moving axis in projected pixels
      */

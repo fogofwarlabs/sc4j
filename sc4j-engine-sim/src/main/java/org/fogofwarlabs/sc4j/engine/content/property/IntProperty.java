@@ -6,6 +6,7 @@ import org.fogofwarlabs.sc4j.engine.column.ColumnKey;
 import org.fogofwarlabs.sc4j.engine.column.ColumnReset;
 import org.fogofwarlabs.sc4j.engine.column.IntColumn;
 import org.fogofwarlabs.sc4j.engine.content.type.TypeResolver;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
@@ -35,7 +36,19 @@ public final class IntProperty extends TypeProperty<Integer> {
      * @throws IllegalArgumentException if the name is not a valid property name
      */
     public IntProperty(@NotNull String name, int defaultValue) {
-        super(name);
+        this(name, defaultValue, StateScope.SHARED);
+    }
+
+    /**
+     * Creates an {@link IntProperty} instance whose column has a scope ({@link TypeProperty}).
+     *
+     * @param name         the field name in data files
+     * @param defaultValue the value of a type whose definition does not set the property
+     * @param scope        the scope of the column, {@link StateScope#SHARED} or {@link StateScope#MACHINE}
+     * @throws IllegalArgumentException if the name is not a valid property name or the scope is {@link StateScope#LOCAL}
+     */
+    public IntProperty(@NotNull String name, int defaultValue, @NotNull StateScope scope) {
+        super(name, scope);
 
         this.defaultValue = defaultValue;
         this.columnKey    = ColumnKey.ofInt(name, defaultValue, ColumnReset.KEEP);

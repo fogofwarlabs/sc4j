@@ -81,8 +81,8 @@ final class PackFontUtils {
         int spaceAdvance = definition.getInt(SPACE_ADVANCE_FIELD, cellWidth / 2);
 
         if (cellWidth < 1 || cellHeight < 1 || lineHeight < 1) {
-            throw Exceptions.newIOException("{0}: the cells and the line must not be empty: {1}x{2}, line {3}", definitionPath, cellWidth, cellHeight,
-                                            lineHeight);
+            throw Exceptions.newIOException("{0}: the cells and the line must not be empty: {1}x{2}, line {3}",
+                                            definitionPath, cellWidth, cellHeight, lineHeight);
         }
 
         String path = PackSource.resolveSibling(definitionPath, definition.getText(IMAGE_FIELD));
@@ -96,8 +96,8 @@ final class PackFontUtils {
 
         if (image.getWidth() % cellWidth != 0 || image.getHeight() % cellHeight != 0 ||
             characters.length > columns * (image.getHeight() / cellHeight)) {
-            throw Exceptions.newIOException("{0}: the picture {1} is {2}x{3}, not whole {4}x{5} cells for {6} characters.", definitionPath, path,
-                                            image.getWidth(), image.getHeight(), cellWidth, cellHeight, characters.length);
+            throw Exceptions.newIOException("{0}: the picture {1} is {2}x{3}, not whole {4}x{5} cells for {6} characters.",
+                                            definitionPath, path, image.getWidth(), image.getHeight(), cellWidth, cellHeight, characters.length);
         }
 
         int[] colors = PackSpriteSheetUtils.readArgbPixels(image);
@@ -118,8 +118,8 @@ final class PackFontUtils {
 
         for (int index = 1; index < glyphs.size(); index++) {
             if (glyphs.get(index).getCodePoint() == glyphs.get(index - 1).getCodePoint()) {
-                throw Exceptions.newIOException("{0}: the character {1} is listed twice.", definition.getLocation(CHARACTERS_FIELD),
-                                                Character.toString(glyphs.get(index).getCodePoint()));
+                throw Exceptions.newIOException("{0}: the character {1} is listed twice.",
+                                                definition.getLocation(CHARACTERS_FIELD), Character.toString(glyphs.get(index).getCodePoint()));
             }
         }
 
@@ -153,6 +153,7 @@ final class PackFontUtils {
 
         return new FontGlyph(codePoint, width + spacing, 0, top, width, bottom - top + 1, cellX + left, cellY + top);
     }
+
 
     private PackFontUtils() {
     }

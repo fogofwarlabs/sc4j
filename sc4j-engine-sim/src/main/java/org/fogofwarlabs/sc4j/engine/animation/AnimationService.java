@@ -4,17 +4,15 @@ import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Represents a service that the instructions of a game call by its type ({@link AnimationContext#require}), such as the sounds, the movement
- * or the weapons an animation asks for. The engine declares its effect services in {@code animation.effect}; a game declares its own service
- * interfaces the same way and registers an implementation of each in its {@link AnimationServices}, so its instructions reach its own game
- * state without a wider engine interface.
+ * Represents an effect service that instructions look up by its interface ({@link AnimationContext#require}), such as sounds, movement or
+ * weapons. A game registers an implementation of each service interface in its {@link AnimationServices}.
  * <p>
- * A service belongs to one game. Determinism contract: a service is called inside the simulation tick, in program order; whatever it changes
- * and whatever random values it draws is part of the simulation, so it follows the contracts of the systems it calls.
+ * A service belongs to one game. It is called inside the simulation tick in program order; what it changes and the random values it draws
+ * are part of the simulation.
  */
 public interface AnimationService {
     /**
-     * Resolves what the service uses from the game. The animation system calls it once, when it is attached.
+     * Resolves what the service uses from the game. Called once when the animation system is attached.
      *
      * @param game the game
      * @implSpec Does nothing.

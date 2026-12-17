@@ -6,10 +6,11 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Answers a room, signal, announce or graft request with a status and a value.
+ * Answers a room, signal, announce, graft, record, subscription or whisper request with a status and a value. A node also answers a room
+ * listing with it when it refuses the listing.
  * <p>
  * Body: the status (one byte, {@link ResultStatus}) and the value (eight bytes): the lifetime in seconds of an accepted
- * {@link AnnounceMessage}, otherwise {@code 0}.
+ * {@link AnnounceMessage} or {@link RecentMessage}, otherwise {@code 0}.
  */
 public final class ResultMessage extends Message {
     /**
@@ -37,7 +38,7 @@ public final class ResultMessage extends Message {
      * Creates a {@link ResultMessage} instance.
      *
      * @param status the status
-     * @param value  the value: the lifetime in seconds of an accepted announcement, otherwise {@code 0}
+     * @param value  the value: the lifetime in seconds of an accepted announcement or subscription, otherwise {@code 0}
      */
     public ResultMessage(@NotNull ResultStatus status, long value) {
         this.status = status;
@@ -60,7 +61,7 @@ public final class ResultMessage extends Message {
     }
 
     /**
-     * @return the value: the lifetime in seconds of an accepted announcement, otherwise {@code 0}
+     * @return the value: the lifetime in seconds of an accepted announcement or subscription, otherwise {@code 0}
      */
     public long getValue() {
         return this.value;

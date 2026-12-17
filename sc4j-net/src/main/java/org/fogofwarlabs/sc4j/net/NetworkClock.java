@@ -5,8 +5,8 @@ import org.jetbrains.annotations.NotNull;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Supplies the time of the network's timeouts and resends in milliseconds. The time only moves forward; its origin is arbitrary. Tests inject
- * a clock they advance by hand, so that waiting and resending need no real sleep.
+ * Supplies the time of the network's timeouts and resends in milliseconds. The time only moves forward; its origin is arbitrary. Tests may
+ * inject a clock they advance by hand.
  */
 @FunctionalInterface
 public interface NetworkClock {

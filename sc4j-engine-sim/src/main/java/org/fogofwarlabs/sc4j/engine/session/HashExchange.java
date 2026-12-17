@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.engine.session;
 
 import org.fogofwarlabs.sc4j.engine.lockstep.*;
 import org.fogofwarlabs.sc4j.engine.simulation.HashSchedule;
+import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.engine.simulation.TickHashListener;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -9,14 +10,12 @@ import org.jetbrains.annotations.Nullable;
 import java.util.Arrays;
 
 /**
- * Exchanges the state hashes of a network session: the session records the local hash of each final tick of its {@link HashSchedule}
- * ({@link #record}), the hash exchange puts it on the outgoing turns and compares the hash every received turn carries with the local hash of
- * the same tick ({@link #check}), once per participant and hash tick. A received hash of a tick whose local hash is not recorded yet waits for
- * it. The hashes are those of the one hash point of the engine, the state between ticks before the tick's commands
- * ({@link org.fogofwarlabs.sc4j.engine.simulation.Simulation#computeTickHash()}).
+ * Exchanges the state hashes of a network session. The session records this machine's hash of each final tick of its {@link HashSchedule}
+ * ({@link #record}); the exchange puts it on the outgoing turns and compares each received hash with this machine's hash of the same tick
+ * ({@link #check}), once per participant and hash tick. A received hash waits until this machine's hash of its tick is recorded. The hashes are
+ * shared state hashes ({@link Simulation#computeSharedTickHash()}).
  * <p>
- * Mismatches are counted and reported by the exchange's {@link DesyncMonitor}; a listener ({@link #setHashListener}) hears every recorded
- * local hash.
+ * The {@link DesyncMonitor} counts and reports desyncs; a listener ({@link #setHashListener}) hears every recorded hash of this machine.
  */
 public final class HashExchange {
     private static final int INITIAL_PENDING_CAPACITY = 4;
@@ -44,8 +43,8 @@ public final class HashExchange {
      *
      * @param roster         the participants of the session
      * @param schedule       the ticks whose state hashes the participants exchange
-     * @param capacity       the local state hashes kept for the received ones that come back late, at least {@code 1}
-     * @param outgoing       the writer of the local participant's outgoing turns, which carry the latest local hash
+     * @param capacity       the number of this machine's state hashes kept for received hashes that arrive late, at least {@code 1}
+     * @param outgoing       the writer of this machine's outgoing turns
      * @param desyncListener the receiver of detected desyncs, or {@code null} to only count them
      * @throws IllegalArgumentException if the capacity is below {@code 1}
      */
@@ -85,14 +84,14 @@ public final class HashExchange {
     }
 
     /**
-     * @return the tick of the latest recorded local hash, {@code 0} before the first
+     * @return the tick of this machine's latest recorded hash, {@code 0} before the first
      */
     public int getLatestTick() {
         return this.latestTick;
     }
 
     /**
-     * Sets the listener of the recorded local hashes: it hears each hash of a final tick of the schedule once, in tick order.
+     * Sets the listener of this machine's recorded hashes, which hears each hash once, in tick order.
      *
      * @param listener the listener, or {@code null} for none
      */
@@ -112,11 +111,11 @@ public final class HashExchange {
     }
 
     /**
-     * Records the local state hash of a final hash tick: the outgoing turns carry it from now on, the listener hears it, and the received hashes
-     * that waited for it are checked.
+     * Records this machine's state hash of a final hash tick: sets it on the outgoing turns, hands it to the listener and checks the received
+     * hashes that waited for it.
      *
      * @param tick        the hash tick, in increasing order
-     * @param hash        the local state hash of the tick
+     * @param hash        this machine's state hash of the tick
      * @param currentTick the tick about to run, which the desync listener hears
      */
     public void record(int tick, long hash, int currentTick) {
@@ -147,7 +146,7 @@ public final class HashExchange {
     }
 
     /**
-     * Checks the state hash a decoded received turn carries, once per participant and hash tick: at once if the local hash of its tick is
+     * Checks the state hash of a decoded received turn, once per participant and hash tick: at once if this machine's hash of its tick is
      * recorded, otherwise when it is.
      *
      * @param input       the decoded received turn

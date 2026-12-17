@@ -7,8 +7,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Splits a long command reply into pages for the client's message area: a page is at most {@link #getPageLines} reply lines and, when more follow,
- * a footer naming {@code /more}.
+ * Splits a long command reply into pages for the client's message area: a page is at most {@link #getPageLines} reply lines and, when more
+ * follow, a footer naming {@code /more}.
  */
 final class ConsoleReplyPager {
     /**

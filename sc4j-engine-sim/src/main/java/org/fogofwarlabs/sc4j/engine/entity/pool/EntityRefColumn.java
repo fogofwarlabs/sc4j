@@ -8,6 +8,7 @@ import org.fogofwarlabs.sc4j.engine.entity.Entity;
 import org.fogofwarlabs.sc4j.engine.entity.EntityKind;
 import org.fogofwarlabs.sc4j.engine.entity.EntityRef;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.jetbrains.annotations.ApiStatus;
@@ -18,16 +19,15 @@ import java.io.IOException;
 import java.util.Arrays;
 
 /**
- * Holds one reference per entity to an entity of the pool of a target kind: the one storage of entity references in the state. A value is the
- * encoded reference in its {@code long} form ({@link EntityRef#encode()}), so the hash and the snapshot of the column hold slot and generation,
- * and a reference whose entity was freed since, or whose slot was reused, reads as {@code null}.
+ * Holds one reference per entity to an entity of the pool of a target kind. A value is the encoded reference ({@link EntityRef#encode()}); a
+ * reference to a freed entity or a reused slot reads as {@code null}.
  * <p>
- * The game binds the column to the pool of its target kind once every pool exists, before the systems are attached; a pool a system keeps
- * itself binds the columns it creates the same way ({@link #bind}). Reads and writes allocate nothing.
+ * The column is bound to the pool of its target kind before use ({@link #bind}). Reads and writes allocate nothing. The target pool's scope
+ * comes no later than the column's ({@link EntityLinkColumn}).
  *
  * @param <E> the entity type of the target kind
  */
-public final class EntityRefColumn<E extends Entity> extends Column {
+public final class EntityRefColumn<E extends Entity> extends Column implements EntityLinkColumn {
     /**
      * Creates a {@link ColumnKey} instance of a reference column.
      *
@@ -65,6 +65,7 @@ public final class EntityRefColumn<E extends Entity> extends Column {
     /**
      * @return the kind of the referenced entities
      */
+    @Override
     public @NotNull EntityKind<E> getTarget() {
         return this.target;
     }
@@ -81,7 +82,7 @@ public final class EntityRefColumn<E extends Entity> extends Column {
      * Returns the referenced entity of one entity.
      *
      * @param index the entity index
-     * @return the referenced entity, or {@code null} if there is none or it was freed since
+     * @return the referenced entity, or {@code null} if there is none or it is freed
      * @throws IllegalStateException if the column is not bound
      */
     public @Nullable E get(int index) {
@@ -102,7 +103,7 @@ public final class EntityRefColumn<E extends Entity> extends Column {
     }
 
     /**
-     * Returns the encoded reference of one entity as it is stored, for a codec or a view of the column in another layout.
+     * Returns the stored encoded reference of one entity.
      *
      * @param index the entity index
      * @return the encoded reference, {@link EntityRef#NONE} for none
@@ -113,8 +114,8 @@ public final class EntityRefColumn<E extends Entity> extends Column {
 
 
     /**
-     * Binds the column to the pool of its target kind. The game binds the reference columns of its pools when it is created; a system binds the
-     * reference columns of a private pool it creates.
+     * Binds the column to the pool of its target kind. The game binds the reference columns of its pools; a system binds those of its private
+     * pools.
      *
      * @param targetPool the pool of the referenced entities
      * @throws IllegalStateException if the column is bound to another pool
@@ -129,7 +130,9 @@ public final class EntityRefColumn<E extends Entity> extends Column {
     }
 
     /**
-     * Sets the value of one entity to no reference.
+     * Sets the value of one entity to the column default.
+     * <p>
+     * The default is no reference.
      *
      * @param index the entity index
      */
@@ -141,8 +144,8 @@ public final class EntityRefColumn<E extends Entity> extends Column {
     }
 
     /**
-     * Changes the number of entries of a pool column when its pool changes its capacity (a growable pool grows, or reads a snapshot of another
-     * capacity): the entries both lengths have keep their values, the added entries get the column default; counts one write.
+     * Changes the number of entries of a pool column to a new pool capacity. Entries within both lengths keep their values; added entries get
+     * the column default. Counts one write.
      *
      * @param length the number of entries, the highest entity index of the pool plus one
      */
@@ -160,7 +163,7 @@ public final class EntityRefColumn<E extends Entity> extends Column {
     }
 
     /**
-     * Mixes the encoded reference of one entity into the hash.
+     * Mixes the value of one entity into the hash.
      *
      * @param hash  the hash being computed
      * @param index the entity index
@@ -171,7 +174,33 @@ public final class EntityRefColumn<E extends Entity> extends Column {
     }
 
     /**
-     * Writes every encoded reference of the column, in index order.
+     * Mixes the values of consecutive entities into the hash, in index order.
+     * <p>
+     * Mixes the values of the range as a whole ({@link StateHash#mixLongs}).
+     *
+     * @param hash  the hash being computed
+     * @param start the index of the first entity
+     * @param end   the index after the last entity
+     */
+    @Override
+    public void contributeStateHash(@NotNull StateHash hash, int start, int end) {
+        hash.mixLongs(this.values, start, end);
+    }
+
+    /**
+     * Tests whether this column can be written concurrently with other parts of its game ({@link StateSnapshotWriter}): its
+     * {@link #writeSnapshot} reads only the column's own values. A pool or a table whose columns all answer {@code true} can be written
+     * concurrently ({@link SnapshotContributor#canCaptureConcurrently()}).
+     *
+     * @return {@code true}
+     */
+    @Override
+    public boolean canCaptureConcurrently() {
+        return true;
+    }
+
+    /**
+     * Writes every value of the column, in index order.
      *
      * @param writer the writer of the snapshot
      */
@@ -181,7 +210,7 @@ public final class EntityRefColumn<E extends Entity> extends Column {
     }
 
     /**
-     * Reads every encoded reference of the column back, replacing the current values; counts one write.
+     * Reads every value of the column back, replacing the current values; counts one write.
      *
      * @param reader the reader of the snapshot
      * @throws IOException if the snapshot ends early or holds another number of values

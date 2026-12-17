@@ -16,7 +16,7 @@ public final class AccountException extends IOException {
     private final @NotNull AccountProblem problem;
 
     /**
-     * Creates a {@link AccountException} instance.
+     * Creates an {@link AccountException} instance.
      *
      * @param problem the reason
      * @param message the message for logs

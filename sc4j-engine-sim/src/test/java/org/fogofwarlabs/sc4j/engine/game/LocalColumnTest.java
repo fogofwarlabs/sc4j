@@ -7,6 +7,7 @@ import org.fogofwarlabs.sc4j.engine.entity.ColumnMarker;
 import org.fogofwarlabs.sc4j.engine.entity.EntityKind;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityRefColumn;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshot;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
@@ -21,9 +22,9 @@ import java.io.IOException;
 final class LocalColumnTest {
     private static final @NotNull EntityKind<ColumnMarker> MARKER_KIND = new EntityKind<>("markers", ColumnMarker::new);
     private static final @NotNull ColumnKey<IntColumn> LEVEL = ColumnKey.ofInt("level", 1, ColumnReset.ON_ALLOCATE);
-    private static final @NotNull ColumnKey<IntColumn> MARK = ColumnKey.ofInt("mark", 0, ColumnReset.ON_ALLOCATE).toLocal();
+    private static final @NotNull ColumnKey<IntColumn> MARK = ColumnKey.ofInt("mark", 0, ColumnReset.ON_ALLOCATE).withScope(StateScope.LOCAL);
     private static final @NotNull ColumnKey<EntityRefColumn<ColumnMarker>> LOCAL_MARKED = EntityRefColumn.key("marked", MARKER_KIND, ColumnReset.ON_ALLOCATE)
-                                                                                                         .toLocal();
+                                                                                                         .withScope(StateScope.LOCAL);
 
     private static final int MARKER_CAPACITY = 4;
     private static final int RAISED_LEVEL = 7;
@@ -39,8 +40,9 @@ final class LocalColumnTest {
     }
 
     private static @NotNull Game createGame(@NotNull GameDefinition definition) {
-        GameSetup setup = new GameSetup.Builder(new MapReference("empty", new byte[0])).addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
-                                                                                       .build();
+        GameSetup setup = new GameSetup.Builder(new MapReference("empty", 0L, new byte[0]))
+                .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
+                .build();
 
         return Game.create(definition, setup);
     }
@@ -65,7 +67,7 @@ final class LocalColumnTest {
         allocateMarker(other);
         marks.set(marker.getIndex(), FIRST_MARK);
 
-        Assertions.assertFalse(game.isLocalPool(MARKER_KIND));
+        Assertions.assertSame(StateScope.SHARED, game.getPoolScope(MARKER_KIND));
         Assertions.assertEquals(other.computeStateHash(), game.computeStateHash(), "games whose local columns differ have the same hash");
 
         StateSnapshot snapshot = StateSnapshot.capture(game);
@@ -88,12 +90,12 @@ final class LocalColumnTest {
     @Test
     void create_should_accept_a_local_column_of_a_shared_pool_that_refers_to_a_local_pool() {
         GameDefinition definition = new GameDefinition.Builder().addEntityKind(MARKER_KIND)
-                                                                .setLocalPool(MARKER_KIND, true)
+                                                                .setPoolScope(MARKER_KIND, StateScope.LOCAL)
                                                                 .addColumn(Unit.KIND, LOCAL_MARKED)
                                                                 .build();
         Game game = createGame(definition);
 
-        Assertions.assertFalse(game.isLocalPool(Unit.KIND));
+        Assertions.assertSame(StateScope.SHARED, game.getPoolScope(Unit.KIND));
         Assertions.assertSame(MARKER_KIND, game.getPool(Unit.KIND).getColumn(LOCAL_MARKED).getTarget(), "the local column refers to the local pool");
     }
 }

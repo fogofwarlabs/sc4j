@@ -9,14 +9,12 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Holds the engine default glyph atlas of distance field text on a {@link GraphicsDevice}: one-byte signed distance field pages
- * ({@link TextureFormat#R8}, sampled linearly) of {@value #PAGE_SIZE} by {@value #PAGE_SIZE} texels, filled by shelves, drawn with
- * {@link Canvas#drawDistanceField}.
+ * Holds the engine default glyph atlas of distance field text on a {@link GraphicsDevice}, drawn with {@link Canvas#drawDistanceField}.
  * <p>
- * A glyph of {@code width} by {@code height} texels goes into the first page that takes it; a new page is made only when none does. Within a page
- * the first shelf whose height is at least {@code height + 2} and whose free width is at least {@code width + 2} takes the glyph at the shelf's
- * cursor, which then moves by {@code width} (the {@code 2}-texel margin is only tested, not kept horizontally). Without such a shelf a new one of
- * height {@code height + 2} opens below the last when it still fits the page. The page keeps a dirty rectangle that is uploaded before drawing.
+ * Pages are {@value #PAGE_SIZE} by {@value #PAGE_SIZE} one-byte {@link TextureFormat#R8} textures, sampled linearly and filled by shelves. A
+ * glyph goes into the first page and the first shelf that is at least {@code height + 2} high with at least {@code width + 2} free texels, at
+ * the shelf's cursor, which then moves by {@code width}. Without such a shelf a new one of height {@code height + 2} opens below the last if
+ * it fits the page; without such a page a new page is created.
  */
 public final class GlyphAtlas implements AutoCloseable {
     /**
@@ -49,8 +47,6 @@ public final class GlyphAtlas implements AutoCloseable {
         }
 
         /**
-         * Returns the page texture, for drawing through {@link Canvas#drawDistanceField}.
-         *
          * @return the page texture
          */
         public @NotNull Texture getPage() {
@@ -188,7 +184,7 @@ public final class GlyphAtlas implements AutoCloseable {
      * @param texels the row-major texels, {@code width * height} bytes
      * @param width  the width in texels
      * @param height the height in texels
-     * @return the slot, or {@code null} without a new page when the glyph and its margin are larger than a page
+     * @return the slot, or {@code null} if the glyph with its margin is larger than a page
      */
     public @Nullable Slot add(byte @NotNull [] texels, int width, int height) {
         if (width + MARGIN > PAGE_SIZE || height + MARGIN > PAGE_SIZE) {
@@ -247,7 +243,9 @@ public final class GlyphAtlas implements AutoCloseable {
 
 
     /**
-     * Uploads the changed texels of every page; a new page is uploaded whole, so that its free texels are empty.
+     * Uploads the changed texels of every page.
+     * <p>
+     * A new page is uploaded whole.
      */
     public void upload() {
         for (Page page : this.pages) {
@@ -282,7 +280,9 @@ public final class GlyphAtlas implements AutoCloseable {
 
 
     /**
-     * Disposes resources: releases the page textures.
+     * Disposes resources.
+     * <p>
+     * Releases the page textures.
      */
     @Override
     public void close() {

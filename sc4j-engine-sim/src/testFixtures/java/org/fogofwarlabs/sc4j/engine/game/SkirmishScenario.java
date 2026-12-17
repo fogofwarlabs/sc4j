@@ -20,6 +20,7 @@ import org.fogofwarlabs.sc4j.engine.content.value.Footprint;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycle;
 import org.fogofwarlabs.sc4j.engine.map.MapModel;
+import org.fogofwarlabs.sc4j.engine.map.format.json.StandardMapData;
 import org.fogofwarlabs.sc4j.engine.map.grid.GridTopology;
 import org.fogofwarlabs.sc4j.engine.map.grid.SquareGridTopology;
 import org.fogofwarlabs.sc4j.engine.math.FixedPointUtils;
@@ -47,13 +48,13 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Builds engine-only skirmish games with the engine's standard ruleset ({@link StandardRuleset}) and the small content of two factions, the wardens
- * and the raiders, with the standard order types ({@link StandardOrders}): each has a worker, a town hall that is the drop-off and provides supply, a
- * supply building, a production building, a melee and a ranged fighting unit; both gather gold from neutral gold mines. The requirement graph: the
- * production building needs a completed town hall, a building needs a worker as its builder, a worker needs the town hall and a fighting unit the
- * production building of its faction as its producer. A scout without faction or weapon serves the commands of a person. The workers, buildings and
- * fighting units show the figure visual, whose animation set has an animation of each engine animation kind that shows its own frame; the scout and
- * the gold mine have no visual.
+ * Builds engine-only skirmish games with the engine default ruleset ({@link StandardRuleset}) and the small content of two factions, the
+ * wardens and the raiders, with the engine default order types ({@link StandardOrders}): each has a worker, a town hall that is the drop-off
+ * and provides supply, a supply building, a production building, a melee and a ranged fighting unit; both gather gold from neutral gold mines.
+ * The requirement graph: the production building needs a completed town hall, a building needs a worker as its builder, a worker needs the
+ * town hall and a fighting unit the production building of its faction as its producer. A scout has no faction and no weapon; it is the unit a
+ * human player orders. The workers, buildings and fighting units show the figure visual, whose animation set has an animation of each engine
+ * animation kind that shows its own frame; the scout and the gold mine have no visual.
  */
 public final class SkirmishScenario {
     /**
@@ -323,20 +324,6 @@ public final class SkirmishScenario {
     }
 
     /**
-     * Creates a {@link ContentRegistry} instance with the content of the scenario registered: the schema and the types a map names, for reading a
-     * map before the game definition is built.
-     *
-     * @return the created {@link ContentRegistry} instance, open
-     */
-    public @NotNull ContentRegistry createSchema() {
-        ContentRegistry registry = new ContentRegistry();
-
-        this.registerContent(registry);
-
-        return registry;
-    }
-
-    /**
      * @return the resource kinds of the content in registration order
      */
     public @NotNull List<@NotNull ResourceKind> getResourceKinds() {
@@ -471,6 +458,20 @@ public final class SkirmishScenario {
 
 
     /**
+     * Creates a {@link ContentRegistry} instance with the content of the scenario registered: the schema and the types a map names, for reading a
+     * map before the game definition is built.
+     *
+     * @return the created {@link ContentRegistry} instance, open
+     */
+    public @NotNull ContentRegistry createSchema() {
+        ContentRegistry registry = new ContentRegistry();
+
+        this.registerContent(registry);
+
+        return registry;
+    }
+
+    /**
      * Creates a {@link StandardRulesetSettings.Builder} instance with the scenario's numbers: its order types, pools, motion model, requirements and
      * computer decision interval, and the start gold. A test changes them before it builds its definition
      * ({@link #createDefinition(MapModel, StandardRulesetSettings)}).
@@ -486,9 +487,9 @@ public final class SkirmishScenario {
     }
 
     /**
-     * Creates a {@link GameDefinition.Builder} instance of a skirmish on a map: the content and the standard ruleset with the scenario's numbers,
-     * every player starting with {@value #START_GOLD} gold; every game of it is played on the map, which the engine default populator puts into the
-     * game. The standard trigger system runs the triggers of the map's engine map format data, none for a map without it.
+     * Creates a {@link GameDefinition.Builder} instance of a skirmish on a map: the content and the engine default ruleset with the scenario's
+     * numbers, every player starting with {@value #START_GOLD} gold. The engine default trigger system runs the map's triggers of the engine
+     * map format ({@link StandardMapData#getTriggers()}).
      *
      * @param map the map of the games
      * @return the created {@link GameDefinition.Builder} instance, ready to build
@@ -502,7 +503,7 @@ public final class SkirmishScenario {
      * {@link #createDefinition(MapModel)} does.
      *
      * @param map      the map of the games
-     * @param triggers the triggers of the standard trigger system
+     * @param triggers the triggers the engine default trigger system runs
      * @return the created {@link GameDefinition.Builder} instance, ready to build
      */
     public @NotNull GameDefinition.Builder createDefinition(@NotNull MapModel map, @NotNull List<@NotNull Trigger> triggers) {
@@ -510,12 +511,12 @@ public final class SkirmishScenario {
     }
 
     /**
-     * Creates a {@link GameDefinition.Builder} instance of a skirmish on a map with the standard ruleset of given settings, the scenario's numbers of
-     * the combat, projectile, production and construction systems (minimum damage, flight time, queue capacity, refunds and construction start) and
-     * the scenario's content.
+     * Creates a {@link GameDefinition.Builder} instance of a skirmish on a map with the engine default ruleset of given settings, the scenario's
+     * numbers of the combat, projectile, production and construction systems (minimum damage, flight time, queue capacity, refunds and
+     * construction start) and the scenario's content.
      *
      * @param map      the map of the games
-     * @param settings the settings of the standard ruleset
+     * @param settings the settings of the ruleset
      * @return the created {@link GameDefinition.Builder} instance, ready to build
      */
     public @NotNull GameDefinition.Builder createDefinition(@NotNull MapModel map, @NotNull StandardRulesetSettings settings) {

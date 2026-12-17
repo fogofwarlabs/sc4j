@@ -21,16 +21,17 @@ import java.nio.file.Path;
 import java.util.function.Consumer;
 
 /**
- * Runs the launcher window as a JavaFX application. {@link LauncherMain} starts it with the install folder as the named
- * parameter {@code --install=<dir>}. The application builds the launcher's services once ({@link LauncherServices#open}) and closes them
- * when it stops: the launcher's link to the runtimes it starts ({@link LauncherLinkHost}), on which the translation
- * ({@link LauncherTranslation}, with its model loaded on the first request) answers the runtimes' requests ({@link TranslationLinkService}),
- * and the launcher's Beacon.Link node ({@link LauncherNodeRunner}), which runs with the install's node settings unless another launcher of
- * the install runs it; a node that cannot start is logged and shown on the Settings screen, and the launcher runs without it. A logged-in
- * account's Beacon.Link session is a {@link LauncherSession} with the install's seeds and shared peers file, publishing its views on the
- * JavaFX thread; the chat sound is the synthesized {@link ChatTone}. Folders open in the system file manager ({@link FolderOpener}), web
- * addresses through the JavaFX host services. The window ({@link LauncherWindow}) shows the launcher's state ({@link LauncherController});
- * once it is shown, the launcher runs its start checks ({@link LauncherController#startChecks}).
+ * Runs the launcher window as a JavaFX application. {@link LauncherMain} starts it with the install folder as the named parameter
+ * {@code --install=<dir>}.
+ * <p>
+ * The application opens the launcher's services once ({@link LauncherServices#open}) and closes them when it stops: the launcher's link to
+ * the started runtimes ({@link LauncherLinkHost}), on which the translation ({@link LauncherTranslation}) answers the runtimes' requests
+ * ({@link TranslationLinkService}), and the launcher's Beacon.Link node ({@link LauncherNodeRunner}). A logged-in account's Beacon.Link
+ * session is a {@link LauncherSession} that publishes its changes on the JavaFX thread. The chat sound is the synthesized {@link ChatTone}.
+ * Folders open in the system file manager ({@link FolderOpener}), web addresses through the JavaFX host services.
+ * <p>
+ * The window ({@link LauncherWindow}) shows the launcher's state ({@link LauncherController}). Once it is shown, the launcher runs its start
+ * checks ({@link LauncherController#startChecks}).
  */
 public final class LauncherApplication extends Application {
     private static final @NotNull String DEVELOPMENT_VERSION = "development";
@@ -38,7 +39,7 @@ public final class LauncherApplication extends Application {
     private @Nullable LauncherServices services;
 
     /**
-     * Creates a {@link LauncherApplication} instance; JavaFX calls it.
+     * Creates a {@link LauncherApplication} instance. Called by JavaFX.
      */
     public LauncherApplication() {
         this.services = null;

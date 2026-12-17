@@ -7,8 +7,7 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 
 /**
- * Tests the combo box model: selection, opening only while it takes input and has items, the upward rule, the item under the
- * pointer and the open list's press.
+ * Checks that {@link ComboBoxModel} selects items, opens only while it takes input and has items, and finds the item under the pointer.
  */
 final class ComboBoxModelTest {
     private static final float WIDTH = 80;

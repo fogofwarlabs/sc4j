@@ -12,27 +12,19 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * Holds the open {@link UiLayer}s of a client in front-to-back order, with the {@link PointerCapture} of the running pointer drag: the one place
- * of layering and modality for dialogs, popups, overlays and HUD parts.
+ * Holds the open {@link UiLayer}s of a client in front-to-back order and the {@link PointerCapture} of the running pointer drag.
  * <p>
- * Input goes first to the running drag of the pointer capture (a pointer move and a button release). A pointer move goes to the first layer, top
- * first, that holds a press, is modal or hovers a widget under the pointer ({@link UiLayer#findHoverAt}); every other layer hovers nothing. A layer
- * whose press lets the hover go on ({@link UiLayer.MoveRouting#HOVER_UNDER_POINTER}) keeps only the press: it drags its pressed widget
- * ({@link UiLayer#handleHeldMove}), and the move hovers in the first layer, top first, that is modal or hovers a widget under the pointer. A
- * press goes to the first layer, top first, that takes it ({@link UiLayer#takesPointerAt}), a release to the layer holding a press, else like a
- * press; dropped files go like a press. A left press first cancels the press any layer still holds ({@link UiLayer#cancelPress}), whose
- * release was lost, so a press elsewhere on the stack or under the layers ends it as a cancel. Keys and characters go to the top modal layer,
- * which takes them all, else to the layers top first until one uses them; the events of the input method's composition go the same way, but a
- * modal layer takes only those it uses. What no layer takes belongs to what lies under the layers (the current scene). Opening a modal layer
- * cancels the running drag. Whether a layer takes typed text ({@link #isTakingText}) and whether a modal layer keeps the keys no layer uses
- * from the scene ({@link #hasModal}) tell the client when the input method composes text.
+ * Input goes to the running drag first. A pointer move goes to the first layer, top first, that holds a press, is modal or hovers a widget under
+ * the pointer ({@link UiLayer#findHoverAt}); every other layer hovers nothing. A press holder with {@link UiLayer.MoveRouting#HOVER_UNDER_POINTER}
+ * only drags its pressed widget ({@link UiLayer#handleHeldMove}), and the move hovers in the first layer that is modal or hovers a widget under
+ * the pointer. A press or dropped files go to the first layer that takes them ({@link UiLayer#takesPointerAt}), a release to the press holder,
+ * else like a press; a left press first cancels every held press ({@link UiLayer#cancelPress}). Keys, characters and composition events go to
+ * the top modal layer, else to the layers top first until one uses them; a modal layer takes every key and character but only the composition
+ * events it uses. Opening a modal layer cancels the running drag.
  * <p>
- * The stack draws its layers from bottom to top, a modal layer over its theme's {@link UiLayer#MODAL_BACKDROP_COLOR} across the surface.
- * <p>
- * A layer in a coordinate space of its own ({@link UiLayer#setSpace}, {@link UiSpace}) keeps its place in the order, modality and routing,
- * but is placed in the space's size, receives the pointer positions mapped from the surface into the space, adds nothing to the surface's
- * smallest size, and is drawn by the renderer of the space ({@link #draw(Canvas, UiSpace)}) instead of with the surface's layers
- * ({@link #draw(Canvas)}).
+ * The stack draws its layers from bottom to top, a modal layer over its theme's {@link UiLayer#MODAL_BACKDROP_COLOR}. A layer in its own
+ * {@link UiSpace} ({@link UiLayer#setSpace}) keeps its place in the order, is placed in the space's size, adds nothing to the surface's smallest
+ * size and is drawn by {@link #draw(Canvas, UiSpace)}.
  */
 public final class UiLayerStack {
     private static final int ALPHA_MASK = 0xFF;
@@ -314,8 +306,7 @@ public final class UiLayerStack {
     }
 
     /**
-     * Finds the layer that holds a press: the first layer, top first, whose widget holds one; its pressed widget a pointer move drags and a
-     * button release goes to.
+     * Finds the first layer, top first, whose widget holds a press.
      */
     private @Nullable UiLayer findPressHolder() {
         for (UiLayer layer : this.layers) {
@@ -390,8 +381,8 @@ public final class UiLayerStack {
     }
 
     /**
-     * Draws the layers of the surface from bottom to top, a modal layer over its backdrop colour across the surface; the layers in a space of
-     * their own are left to the renderer of their space.
+     * Draws the layers of the surface from bottom to top, a modal layer over its backdrop colour across the surface. Layers in a space of their
+     * own are not drawn.
      *
      * @param canvas the canvas that draws, between its {@link Canvas#begin} and {@link Canvas#end}
      * @throws WidgetDrawException if a resource a widget draws cannot be read
@@ -402,7 +393,7 @@ public final class UiLayerStack {
 
     /**
      * Draws the layers of a space from bottom to top on the canvas of the space's target, in the space's units, a modal layer over its backdrop
-     * colour across the canvas: what the renderer of the space calls when it draws its target.
+     * colour across the canvas.
      *
      * @param canvas the canvas that draws into the space's target, between its {@link Canvas#begin} and {@link Canvas#end}
      * @param space  the space

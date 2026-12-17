@@ -16,6 +16,9 @@ import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
 import org.fogofwarlabs.sc4j.engine.production.StandardProductionSystem;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
+import org.fogofwarlabs.sc4j.engine.state.StateHash;
+import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotBuffer;
 import org.fogofwarlabs.sc4j.engine.trigger.action.*;
 import org.fogofwarlabs.sc4j.engine.trigger.condition.ConstantCondition;
@@ -31,14 +34,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Tests the engine default trigger system in an engine-only game: annihilation defeats a player without units and makes the last player win,
- * elimination counts buildings only, timers, waits and messages run in order, repeating triggers run again, units are created, given away and removed
- * in an area, a region the game moves selects and creates units at its new place in that game only, is hashed and snapshotted and a restore tells its
- * listeners, the mod's own conditions and actions run with their own fields, a game supplies its own timers, also timers in game seconds that the
- * elapsed-time condition reads, records the game changes take effect on the next run, the engine actions run on the execution state a game keeps in
- * its own memory, waits count in the wait unit of the game, a wait of a player blocks the wait actions of the player's other triggers while the
- * standard running triggers wait each on their own, and a trigger whose wait is blocked at its first action resumes there without testing its
- * conditions again.
+ * Tests the {@link StandardTriggerSystem} with the engine conditions and actions in an engine-only game.
  */
 final class StandardTriggerSystemTest {
     private static final int UNIT_LIMIT = 16;
@@ -48,10 +44,12 @@ final class StandardTriggerSystemTest {
     private static final int FLAGS_FIELD = 0;
     private static final int CURSOR_FIELD = 1;
     private static final int FIELD_COUNT = 2;
+
     private static final int WAITING_FLAG = 1;
     private static final int REPEATING_FLAG = 2;
     private static final int DONE_FLAG = 4;
     private static final int RUNNING_FLAG = 8;
+
     private static final int MEMORY_PLAYERS = 2;
     private static final int MEMORY_TRIGGERS = 2;
     private static final int WAITS_OFFSET = MEMORY_TRIGGERS * MEMORY_PLAYERS * FIELD_COUNT;
@@ -151,6 +149,47 @@ final class StandardTriggerSystemTest {
     }
 
     /**
+     * Timers of the trigger system whose times are mixed into the state hash but not written in the snapshot.
+     */
+    private static final class HashedTimers implements TriggerTimers, StateHashContributor {
+        private final int @NotNull [] times;
+
+        private HashedTimers(int count) {
+            this.times = new int[count];
+        }
+
+        @Override
+        public int getCount() {
+            return this.times.length;
+        }
+
+        @Override
+        public int get(int timer) {
+            return this.times[timer];
+        }
+
+        @Override
+        public void set(int timer, int time) {
+            this.times[timer] = Math.max(0, time);
+        }
+
+
+        @Override
+        public void countDown(int ticks) {
+            for (int timer = 0; timer < this.times.length; timer++) {
+                this.times[timer] = Math.max(0, this.times[timer] - ticks);
+            }
+        }
+
+        @Override
+        public void contributeStateHash(@NotNull StateHash hash, @NotNull StateScope scope) {
+            for (int time : this.times) {
+                hash.mix(time);
+            }
+        }
+    }
+
+    /**
      * Timers in game seconds of {@value #TICKS_PER_SECOND} ticks, keeping the ticks of the running second.
      */
     private static final class SecondTimers implements TriggerTimers {
@@ -198,8 +237,7 @@ final class StandardTriggerSystemTest {
     }
 
     /**
-     * The wait of one player in the game's own memory, which every running trigger of the player shares: the remaining time, {@code 0} while the
-     * player does not wait. It counts its countdowns.
+     * The wait of one player in the game's own memory, shared by every running trigger of the player. It counts its countdowns.
      */
     private static final class PlayerWait implements TriggerWait {
         private final int @NotNull [] memory;
@@ -553,15 +591,15 @@ final class StandardTriggerSystemTest {
         StateSnapshotBuffer snapshot = new StateSnapshotBuffer();
 
         this.createUnit(game, 0, this.tower, MOVED_CENTER, MOVED_CENTER);
-        snapshot.capture(game);
+        snapshot.capture(game, true);
         this.runTicks(game, 1);
 
         Assertions.assertEquals(MOVED_CENTER, regions.resolve(area).getCenterX());
         Assertions.assertNotEquals(snapshot.getStateHash(), game.computeStateHash(), "the moved bounds are part of the state hash");
 
         regions.addChangeListener((region, current) -> this.events.add("moved " + region + " " + current.getCenterX() + " " + current.getCenterY()));
-        snapshot.restore(game);
-        snapshot.restore(game);
+        snapshot.restore(game, false);
+        snapshot.restore(game, false);
 
         Assertions.assertEquals(List.of("moved camp " + REGION_CENTER + " " + REGION_CENTER), this.events, "told once, when the bounds changed");
         Assertions.assertEquals(REGION_CENTER, regions.resolve(area).getCenterX());
@@ -601,6 +639,17 @@ final class StandardTriggerSystemTest {
         this.runTicks(game, 2);
 
         Assertions.assertEquals(3, timers.get(1));
+    }
+
+    @Test
+    void timers_that_hash_state_they_do_not_write_keep_the_game_from_snapshots() {
+        Game saved = this.createGame(new StandardTriggerSystem.Builder().setTimers(new MemoryTimers(1)));
+        Game unsaved = this.createGame(new StandardTriggerSystem.Builder().setTimers(new HashedTimers(1)));
+
+        Assertions.assertTrue(((StandardTriggerSystem) saved.getSystem(TriggerSystem.KEY)).canSnapshot());
+        Assertions.assertTrue(saved.canSnapshot());
+        Assertions.assertFalse(((StandardTriggerSystem) unsaved.getSystem(TriggerSystem.KEY)).canSnapshot());
+        Assertions.assertFalse(unsaved.canSnapshot());
     }
 
     @Test
@@ -872,7 +921,7 @@ final class StandardTriggerSystemTest {
                                                                                              .build());
         builder.getContent().register(this.soldier, new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.HIT_POINTS, 10).build());
 
-        GameSetup setup = new GameSetup.Builder(new MapReference("empty", new byte[0]))
+        GameSetup setup = new GameSetup.Builder(new MapReference("empty", 0L, new byte[0]))
                 .addPlayer(new PlayerSlot(0, ControllerKind.COMPUTER, 0, 0, null))
                 .addPlayer(new PlayerSlot(1, ControllerKind.COMPUTER, 1, 1, null))
                 .addPlayer(new PlayerSlot(2, ControllerKind.NEUTRAL, 2, 2, null))

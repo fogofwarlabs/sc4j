@@ -37,14 +37,16 @@ public final class SentencePieceTokenizer implements TextTokenizer {
     private static final byte NORMAL_PIECE = 1;
     private static final byte UNKNOWN_PIECE = 2;
     private static final byte CONTROL_PIECE = 3;
-    private static final int MISSING = -1;
+
     private static final int FNV_OFFSET_BASIS = 0x811C9DC5;
     private static final int FNV_PRIME = 0x01000193;
     private static final int SLOTS_PER_PIECE = 2;
+    private static final int MISSING = -1;
+
     private static final byte SPACE = ' ';
 
     /**
-     * Reads a SentencePiece BPE model file.
+     * Creates a {@link SentencePieceTokenizer} instance from a SentencePiece BPE model file.
      *
      * @param file the model file
      * @return the created {@link SentencePieceTokenizer} instance
@@ -55,7 +57,7 @@ public final class SentencePieceTokenizer implements TextTokenizer {
     }
 
     /**
-     * Parses the bytes of a SentencePiece BPE model file.
+     * Creates a {@link SentencePieceTokenizer} instance from the bytes of a SentencePiece BPE model file.
      *
      * @param model the bytes of the model file
      * @return the created {@link SentencePieceTokenizer} instance
@@ -65,7 +67,7 @@ public final class SentencePieceTokenizer implements TextTokenizer {
         ProtobufReader reader = new ProtobufReader(model, 0, model.length);
         int pieceCount = 0;
 
-        // The pieces come first in the file; count them so that their arrays are allocated once.
+        // The pieces come first in the file; count them to allocate their arrays once.
         while (reader.hasField()) {
             int field = reader.readField();
 
@@ -82,6 +84,7 @@ public final class SentencePieceTokenizer implements TextTokenizer {
         byte[] pieces = new byte[model.length];
         int pieceIndex = 0;
         int pieceLength = 0;
+
         byte[] characterMap = new byte[0];
         boolean addDummyPrefix = true;
         boolean removeExtraWhitespaces = true;
@@ -262,6 +265,7 @@ public final class SentencePieceTokenizer implements TextTokenizer {
     public int getUnknownId() {
         return this.unknownId;
     }
+
 
     /**
      * Converts text to pieces.
@@ -462,7 +466,8 @@ public final class SentencePieceTokenizer implements TextTokenizer {
     private boolean matches(int id, byte @NotNull [] text, int start, int length) {
         int pieceStart = this.offsets[id];
 
-        return this.offsets[id + 1] - pieceStart == length && Arrays.equals(this.pieces, pieceStart, pieceStart + length, text, start, start + length);
+        return this.offsets[id + 1] - pieceStart == length &&
+               Arrays.equals(this.pieces, pieceStart, pieceStart + length, text, start, start + length);
     }
 
     private boolean startsWithSpaceSymbol(int start, int end) {

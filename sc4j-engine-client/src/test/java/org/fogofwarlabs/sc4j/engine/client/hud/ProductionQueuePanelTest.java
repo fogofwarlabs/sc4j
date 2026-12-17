@@ -39,11 +39,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Tests the queue panel hosted in the engine game screen's console: it shows the queue of the one selected producer of the local player, a press on a
- * filled slot cancels that entry through the game's command queue (the entries behind it move up and the cost comes back), a press beside the filled
- * slots cancels nothing, and with no producer selected it takes no press and the console draws no queue region. A panel that replay controls put out
- * of the queue region cancels through its slots again once it is hosted again. In a narrow region the slots wrap into rows of readable slots, and a
- * building under construction shows one slot of the queue slots' size. When a front entry waits for supply, the screen tells its listener once.
+ * Tests the queue panel hosted in the engine game screen's console: its slots, the cancels they press, its layout and the waits it tells.
  */
 final class ProductionQueuePanelTest {
     private static final int WIDTH = 800;
@@ -75,8 +71,8 @@ final class ProductionQueuePanelTest {
         }
 
         /**
-         * Called when the front entry of a producer of the local player starts waiting ({@link ProductionView#getWaitingVerdict}); the screen
-         * calls it once per producer and wait, for at most one producer per update.
+         * Called when the front entry of a producer of the local player starts waiting ({@link ProductionView#getWaitingVerdict}), once per
+         * producer and wait and for at most one producer per update.
          *
          * @param producer the producer
          * @param refusal  the refused verdict of the wait, for example a missing capacity
@@ -146,8 +142,7 @@ final class ProductionQueuePanelTest {
     }
 
     /**
-     * Finds the box of a filled slot by searching the queue region of the HUD for the positions the panel finds the slot at; fails if the panel
-     * shows no such slot.
+     * Finds the box of a filled slot in the queue region of the HUD; fails if the panel shows no such slot.
      *
      * @param screen the screen whose HUD hosts the panel
      * @param panel  the panel that shows the slot
@@ -229,7 +224,6 @@ final class ProductionQueuePanelTest {
         try (GameScreen screen = SkirmishSessionScenario.createScreen(session, skirmish.getView(), canvas, new UiLayerStack(), new EmptyFont())) {
             ProductionQueuePanel panel = new ProductionQueuePanel(skirmish.getView(), screen.getSelection(), screen.getIssuer(), new EmptyFont(),
                                                                   type -> type.getId().getName(), screen.getTexts());
-
             HudLayer hud = screen.getHud();
             CancelAction cancel = new CancelAction(game, new CancelProductionCommandType(CANCEL_ID), null);
 

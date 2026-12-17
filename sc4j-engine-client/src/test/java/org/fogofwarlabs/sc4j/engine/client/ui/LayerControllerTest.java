@@ -9,8 +9,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Tests the behaviour a layer's controller attaches to widgets built in code: handlers by widget, id and name in binding order, value changes
- * of the value widgets, hovers and cancels, typed access, and bindings across replacement and removal.
+ * Tests that a layer's controller runs the handlers bound by widget, id and name for activations, value changes, hovers and cancels.
  */
 final class LayerControllerTest {
     private static final float ROW_HEIGHT = 10;

@@ -9,8 +9,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Tests the attach hooks of widgets: a widget hears when its tree joins and leaves a layer, binds its own handlers again each time it is hosted
- * again, and a replace is the replaced tree leaving and the replacement's tree joining.
+ * Tests that widgets hear when their tree joins and leaves a layer, also through a widget replacement.
  */
 final class WidgetTest {
     private static final float LAYER_SIZE = 100;

@@ -23,8 +23,8 @@ public final class ModImages {
     /**
      * Creates a {@link ModImages} instance.
      *
-     * @param icon        the jar entry of the icon, or {@code null}
-     * @param banner      the jar entry of the banner, or {@code null}
+     * @param icon        the jar entry of the icon, or {@code null} for none
+     * @param banner      the jar entry of the banner, or {@code null} for none
      * @param screenshots the jar entries of the screenshots, in display order
      */
     public ModImages(@Nullable String icon, @Nullable String banner, @NotNull List<@NotNull String> screenshots) {

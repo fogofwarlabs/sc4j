@@ -19,11 +19,10 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Binds the units to the animation system, the engine default: a unit shows the visual of its unit type ({@link UnitProperties#VISUAL}) and
- * plays, in this order of precedence, {@link AnimationKind#DEATH} while it is dying ({@link UnitLifecycleState#DYING}),
- * {@link AnimationKind#CONSTRUCT} while it is under construction, {@link AnimationKind#ATTACK} while the target unit of its order is one it can
- * attack in its range, {@link AnimationKind#WALK} while it moves (its current speed is above {@code 0}) and {@link AnimationKind#IDLE} otherwise.
- * A game without combat system has no attacking units, one without movement system no walking units. A removed unit
- * ({@link UnitLifecycleState#REMOVED}) shows nothing.
+ * plays, by precedence, {@link AnimationKind#DEATH} while dying ({@link UnitLifecycleState#DYING}), {@link AnimationKind#CONSTRUCT} while
+ * under construction, {@link AnimationKind#ATTACK} while its order target is attackable and in range, {@link AnimationKind#WALK} while its
+ * current speed is above {@code 0}, and {@link AnimationKind#IDLE} otherwise. Attack needs a combat system and walk a movement system. A
+ * removed unit ({@link UnitLifecycleState#REMOVED}) shows nothing.
  */
 public final class UnitVisualBinding implements VisualBinding<Unit> {
     private @Nullable TypeTable<UnitType> unitTypes;
@@ -32,7 +31,7 @@ public final class UnitVisualBinding implements VisualBinding<Unit> {
     private @Nullable OrderSystem orders;
 
     /**
-     * Creates a {@link UnitVisualBinding} instance; it binds nothing until it is attached.
+     * Creates a {@link UnitVisualBinding} instance. It binds nothing until it is attached.
      */
     public UnitVisualBinding() {
         this.unitTypes = null;
@@ -51,7 +50,7 @@ public final class UnitVisualBinding implements VisualBinding<Unit> {
 
 
     /**
-     * Resolves what the binding uses from the game. The animation system calls it once, when it is attached.
+     * Resolves what the binding uses from the game. Called once when the animation system is attached.
      * <p>
      * Takes the unit type table, the order system, and the movement and combat systems if the game has them.
      *
@@ -91,10 +90,10 @@ public final class UnitVisualBinding implements VisualBinding<Unit> {
     }
 
     /**
-     * Selects the animation an entity plays from what it does. The system starts it when it differs from the running one, and plays
-     * {@link AnimationKind#IDLE} instead of an animation its set does not have.
+     * Selects the animation an entity plays. The system starts it when it differs from the running one, and plays {@link AnimationKind#IDLE}
+     * when the entity's set lacks it.
      * <p>
-     * Selects as the class description says.
+     * Selects by the precedence of the class description.
      *
      * @param unit the allocated unit with a visual
      * @return the kind

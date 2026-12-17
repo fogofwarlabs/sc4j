@@ -9,7 +9,7 @@ import org.jetbrains.annotations.NotNull;
 
 /**
  * Fires the weapon of one mount of the animated unit ({@link WeaponEffects#fireWeapon}) and goes on. The mount is an index among the unit's
- * weapon mounts ({@code UnitProperties.WEAPONS}), so one program serves every unit type whose mounts list the weapon at that index.
+ * weapon mounts ({@code UnitProperties.WEAPONS}).
  */
 public final class FireWeapon extends AnimationInstruction {
     private final int mountIndex;
@@ -37,12 +37,12 @@ public final class FireWeapon extends AnimationInstruction {
 
 
     /**
-     * Runs this instruction for the animated object of the context.
+     * Runs this instruction for the animated entity of the context.
      * <p>
      * Fires the weapon through the game's {@link WeaponEffects} and continues at the next position; a game without them fails with an
      * {@link IllegalStateException}.
      *
-     * @param context the running animation of one object
+     * @param context the running animation of one entity
      * @return how the program continues
      */
     @Override

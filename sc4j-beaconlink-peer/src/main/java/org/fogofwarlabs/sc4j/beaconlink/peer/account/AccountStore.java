@@ -28,8 +28,8 @@ import java.util.stream.Stream;
  * <p>
  * The account file ({@value Account#ACCOUNT_FILE}) is {@code {"format": 1, "name": "<name>", "difficulty": <bits>, "stamp": <nonce>,
  * "lastUsed": <epoch ms>}}: the name, the player stamp that binds it to the key ({@link PlayerStamp}) with its difficulty, and the last use. A
- * folder whose stamp does not bind its name to its key holds no account. The key file and the friends keep the Beacon.Link formats
- * ({@link IdentityKeyFileUtils}). An account's name never changes.
+ * folder whose stamp does not bind its name to its key holds no account. The key file has the format of {@link IdentityKeyFileUtils}, the
+ * friend and ignore lists that of {@link PlayerListStore}. An account's name never changes.
  */
 public final class AccountStore {
     /**
@@ -38,14 +38,17 @@ public final class AccountStore {
     public static final @NotNull String FOLDER = "accounts";
 
     private static final @NotNull Logger LOGGER = Logger.of(AccountStore.class);
+
     private static final long FORMAT = 1L;
     private static final @NotNull String FORMAT_FIELD = "format";
     private static final @NotNull String NAME_FIELD = "name";
     private static final @NotNull String DIFFICULTY_FIELD = "difficulty";
     private static final @NotNull String STAMP_FIELD = "stamp";
     private static final @NotNull String LAST_USED_FIELD = "lastUsed";
+
     private static final long MAXIMUM_ACCOUNT_FILE_LENGTH = 4096L;
     private static final long MAXIMUM_DIFFICULTY = 256L;
+
     /**
      * Orders a listing: the most recently used account first, then by name.
      */
@@ -54,7 +57,7 @@ public final class AccountStore {
                                                                                          .thenComparing(Account::getId);
 
     /**
-     * Creates a {@link AccountStore} instance for an install's Beacon.Link folder; nothing is read or created.
+     * Creates an {@link AccountStore} instance for an install's Beacon.Link folder; nothing is read or created.
      *
      * @param beaconLinkDirectory the install's Beacon.Link folder, {@code <install>/userdata/beaconlink}
      * @return the created {@link AccountStore} instance
@@ -64,9 +67,8 @@ public final class AccountStore {
     }
 
     /**
-     * Reads the account of an account folder, wherever the folder lies: a game started with an account folder reads it so. A folder holds no
-     * readable account if its key or account file is missing or broken, it is not named by the id of its key, or its stamp does not bind the
-     * name to the key.
+     * Reads the account of an account folder, wherever the folder lies. A folder holds no readable account if its key or account file is
+     * missing or broken, it is not named by the id of its key, or its stamp does not bind the name to the key.
      *
      * @param folder the account folder, named by the account's id
      * @return the account
@@ -166,8 +168,9 @@ public final class AccountStore {
     }
 
     /**
-     * Creates an account: its folder with the key file and the account file. The account's name is the stamp's, fixed from now on. A name that
-     * is not a valid player name gives {@link AccountProblem#NAME_INVALID}, a key that has an account {@link AccountProblem#ALREADY_ADDED}.
+     * Creates an account: its folder with the key file and the account file. The stamp's name becomes the account's name and never changes.
+     * A name that is not a valid player name gives {@link AccountProblem#NAME_INVALID}, a key that has an account
+     * {@link AccountProblem#ALREADY_ADDED}.
      *
      * @param keyPair    the player key pair
      * @param stamp      the player stamp of the key and the name ({@link PlayerStamp#solve})
@@ -221,7 +224,7 @@ public final class AccountStore {
      * @param backup    the read backup
      * @param nowMillis the current time, the account's last use
      * @return the created account
-     * @throws AccountException if an account of the key exists ({@link AccountProblem#ALREADY_ADDED})
+     * @throws AccountException if the backup's name is not a valid player name or an account of the key exists
      * @throws IOException      if a file cannot be written
      */
     public @NotNull Account restore(@NotNull AccountBackup backup, long nowMillis) throws IOException {
@@ -229,7 +232,7 @@ public final class AccountStore {
     }
 
     /**
-     * Records the use of an account, so that a listing shows it first.
+     * Records the use of an account; a listing shows the most recently used account first.
      *
      * @param account   the account
      * @param nowMillis the current time
@@ -271,7 +274,7 @@ public final class AccountStore {
 
     /**
      * Deletes an account with all its files. Its tag and friends are gone unless a backup of it is kept. The account's lock file stays locked
-     * exclusively until its other files are deleted, so that no process starts using the account meanwhile.
+     * exclusively until its other files are deleted.
      *
      * @param account the account
      * @throws AccountException if a process uses the account ({@link AccountProblem#IN_USE})

@@ -23,9 +23,7 @@ import java.nio.file.Path;
 import java.util.*;
 
 /**
- * Tests the settings form generated from a settings schema: its fields, their validation and problems, saving without the fields at their
- * defaults and with the saved values of the settings it does not hold, the field of a shared setting that the forms of two mods share, and a
- * form over typed values with every setting type that sets the changed values back.
+ * Tests the settings form generated from a settings schema: its fields, validation, saving, shared fields and forms over typed values.
  */
 final class SettingsFormTest {
     private static final @NotNull String MANIFEST = """

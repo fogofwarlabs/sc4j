@@ -13,31 +13,33 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Shows the demo's game setup: the map, the person's faction, the second slot (a computer player) and its faction, with the chosen factions' emblems
- * beside it. Start begins the game behind the loading screen of the person's faction, back returns to the main menu. The game's seed is the
- * client time of the start.
+ * Shows the demo's game setup: the map, the local player's faction, the second player slot (a computer player) and its faction, with the
+ * chosen factions' emblems beside it. Start begins the game behind the loading screen of the local player's faction, back returns to the main
+ * menu. The game's seed is the client time of the start.
  */
 public final class GameSetupScene extends DemoMenuScene {
     /**
      * The pack id of the setup's dialog.
      */
     public static final @NotNull String DIALOG = "game-setup";
+
     /**
      * The id of the map list.
      */
     public static final int MAP_ID = 10;
     /**
-     * The id of the person's faction list.
+     * The id of the local player's faction list.
      */
     public static final int FACTION_ID = 11;
     /**
-     * The id of the second slot's player list.
+     * The id of the second player slot's controller list.
      */
     public static final int SLOT_ID = 12;
     /**
-     * The id of the second slot's faction list.
+     * The id of the second player slot's faction list.
      */
     public static final int OPPONENT_FACTION_ID = 13;
+
     /**
      * The id of the start button.
      */
@@ -81,8 +83,8 @@ public final class GameSetupScene extends DemoMenuScene {
      * Called when the scene opened and its dialog is built: fills the dialog's controls and binds their handlers in its controller
      * ({@link #getController}). The default does nothing.
      * <p>
-     * Lists the maps, the factions and the computer slot; the person plays the first faction, the computer the second. Start shows the loading
-     * screen of the person's faction, then the game of the shown setup; back returns to the main menu.
+     * Lists the maps, the factions and the computer player slot; the local player plays the first faction, the computer player the second.
+     * Start shows the loading screen of the local player's faction, then the game of the shown setup; back returns to the main menu.
      */
     @Override
     protected void onOpened() {
@@ -110,7 +112,7 @@ public final class GameSetupScene extends DemoMenuScene {
     /**
      * Draws over the screen after the dialog.
      * <p>
-     * Draws the person's faction's emblem left of the setup and the second slot's faction's right of it.
+     * Draws the local player's faction's emblem left of the setup and the second player slot's faction's right of it.
      *
      * @param surface the surface
      * @param left    the left coordinate of the dialog

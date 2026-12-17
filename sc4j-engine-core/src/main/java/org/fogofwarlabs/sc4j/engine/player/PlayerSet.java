@@ -7,7 +7,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.Arrays;
 
 /**
- * Holds a set of the players of one game: one bit per player slot index, sized to the player count of the game. A set is an immutable value;
+ * Holds a set of the players of one game: one bit per slot index, sized to the player count of the game. A set is an immutable value;
  * the operations that change it return a new set and leave this one as it is. Two sets are equal when they have the same player count and the
  * same players.
  * <p>
@@ -20,11 +20,11 @@ public final class PlayerSet {
      */
     public static final int WORD_SIZE = Long.SIZE;
     /**
-     * The shift that gives the word of a player index.
+     * The shift that gives the word of a slot index.
      */
     private static final int WORD_SHIFT = 6;
     /**
-     * The mask that gives the bit of a player index in its word.
+     * The mask that gives the bit of a slot index in its word.
      */
     private static final int BIT_MASK = WORD_SIZE - 1;
 
@@ -104,6 +104,7 @@ public final class PlayerSet {
 
         return index;
     }
+
 
     private final int playerCount;
     private final long @NotNull [] words;

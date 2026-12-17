@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.launcher.session;
 import org.fogofwarlabs.sc4j.base.log.LogLevel;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.base.version.SemanticVersion;
+import org.fogofwarlabs.sc4j.base.work.WorkScope;
 import org.fogofwarlabs.sc4j.beaconlink.api.*;
 import org.fogofwarlabs.sc4j.beaconlink.api.community.ChatChannel;
 import org.fogofwarlabs.sc4j.beaconlink.api.community.CommunitySession;
@@ -32,22 +33,20 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 
 /**
- * Runs the Beacon.Link session of the logged-in account in the launcher: one connection of the account, beside the account's games and
+ * Runs the Beacon.Link session of the logged-in account in the launcher: one connection of the account, beside the account's runs and
  * other devices, that shows the account "in the launcher" ({@link ParticipantIdentity#ofLauncher}) to its friends.
  * <p>
  * Its chat is the engine's channel chat ({@link ChannelChat}), which runs from {@link #openChat} on: it joins the shared channel
  * {@value ChannelChat#SHARED_CHANNEL} once the session is connected, keeps up to {@value CommunitySession#MAXIMUM_CHANNELS} channels and lists
- * the channels of the launcher users. A connection that fails is opened again after ten seconds, and the chat joins again the channels it was
- * in.
+ * the channels of the launcher users. A failed connection is opened again after ten seconds, and the chat joins again the channels it was in.
  * <p>
- * The whispers are recorded once, from the community's whisper events: those the account menu and the Chat screen send, with their outcome,
- * and those the account receives, whichever screen is open. The chat's own whisper entries are not kept; its notices after a whisper are.
+ * Whispers are recorded from the community's whisper events: those the launcher sends, with their outcome, and those the account receives.
+ * The chat's own whisper entries are not kept; its notices after a whisper are.
  * <p>
- * The session is the client the games use ({@link ClientBeaconLink}), without an embedded peer, since the launcher's node is the computer's
- * peer. It runs on a thread of its own, single-threaded as the client requires: the thread uses the account (a shared use of
- * {@link AccountLock}, so that the account cannot be deleted meanwhile), opens the session, then polls it, carries out the commands the
- * launcher queues and, after a poll that changed what the launcher shows, hands new immutable views to the publisher (the JavaFX thread in
- * the launcher), which installs them and calls the change listener. Closing the session ends the thread ({@link #close()}).
+ * The session is a {@link ClientBeaconLink} without an embedded peer. It runs single-threaded on its own thread: the thread holds a shared
+ * {@link AccountLock} on the account, opens the session, then polls it, runs the commands the launcher queues and, when the shown state
+ * changed, hands new immutable views to the publisher (the JavaFX thread in the launcher), which installs them and calls the change listener.
+ * {@link #close()} ends the thread.
  */
 public final class LauncherSession implements LauncherSessionView {
     /**
@@ -62,46 +61,49 @@ public final class LauncherSession implements LauncherSessionView {
     private static final @NotNull SemanticVersion DEVELOPMENT_VERSION = SemanticVersion.parse("0.0.0-development");
 
     /**
-     * Logs a launcher in: starts the session of an account of an install, with the install's seeds (the user's node list once saved, else the
-     * shipped seed list) and its shared peers file, without an embedded peer. The firewall is also checked for the Java program the launcher
-     * starts games with ({@link RuntimeFirewall}).
+     * Creates and starts a {@link LauncherSession} instance for an account of an install, with the user's node list once saved, else the
+     * shipped seed list, and the install's shared peers file, without an embedded peer. It also checks the firewall for the Java program the
+     * launcher starts runs with ({@link RuntimeFirewall}).
      *
      * @param install         the install
      * @param account         the account
      * @param launcherVersion the launcher's version, shown in the session's presence
      * @param publisher       runs the publication of new views: the JavaFX thread
-     * @return the started session
+     * @param work            the work scope of the session's Beacon.Link and firewall check
+     * @return the started {@link LauncherSession} instance
      */
     public static @NotNull LauncherSession open(@NotNull InstallLayout install, @NotNull Account account, @NotNull String launcherVersion,
-                                                @NotNull Executor publisher) {
+                                                @NotNull Executor publisher, @NotNull WorkScope work) {
         BeaconLinkFiles beaconLinkFiles = install.getBeaconLinkFiles();
-        List<ConfiguredNode> seeds;
+        List<ConfiguredNode> configuredNodes;
 
         try {
-            seeds = KnownNodes.readSeeds(beaconLinkFiles.getNodesFile(), beaconLinkFiles.getSeedsFile());
+            configuredNodes = KnownNodes.readConfiguredNodes(beaconLinkFiles.getNodesFile(), beaconLinkFiles.getSeedsFile());
         } catch (IOException exception) {
-            LOGGER.warning("BEACON.LINK: the launcher session of {0} starts without seeds: {1}", account.getTaggedName(), exception.getMessage());
+            LOGGER.warning("BEACON.LINK: the launcher session of {0} starts without configured nodes: {1}", account.getTaggedName(),
+                           exception.getMessage());
 
-            seeds = List.of();
+            configuredNodes = List.of();
         }
 
-        ClientSetup setup = ClientSetup.of(account, seeds, beaconLinkFiles.getPeersFile());
+        ClientSetup setup = ClientSetup.of(account, configuredNodes, beaconLinkFiles.getPeersFile());
         RuntimeFirewall firewall = RuntimeFirewall.create(
-                RuntimeCommandLine.getJavaProgram(RuntimeCommandLine.getLauncherJavaHome(), RuntimeCommandLine.isWindows())
+                RuntimeCommandLine.getJavaProgram(RuntimeCommandLine.getLauncherJavaHome(), RuntimeCommandLine.isWindows()),
+                work.getBlocking()
         );
 
-        return start(account, ClientBeaconLink.createWithoutPeer(setup, createIdentity(launcherVersion)), firewall, publisher);
+        return start(account, ClientBeaconLink.createWithoutPeer(setup, createIdentity(launcherVersion), work), firewall, publisher);
     }
 
     /**
-     * Starts the session of an account on its own thread; the session shows {@link SessionState#CONNECTING} until the thread published its
-     * first views.
+     * Creates a {@link LauncherSession} instance for an account and starts it on its own thread; the session shows
+     * {@link SessionState#CONNECTING} until the thread published its first views.
      *
      * @param account   the account
      * @param link      the account's Beacon.Link, whose sessions run no embedded peer; the session closes it
-     * @param firewall  the firewall check of the Java program the launcher starts games with, which the session starts
+     * @param firewall  the firewall check of the Java program the launcher starts runs with, which the session starts
      * @param publisher runs the publication of new views: the JavaFX thread in the launcher
-     * @return the started session
+     * @return the started {@link LauncherSession} instance
      */
     public static @NotNull LauncherSession start(@NotNull Account account, @NotNull ClientBeaconLink link, @NotNull RuntimeFirewall firewall,
                                                  @NotNull Executor publisher) {
@@ -307,7 +309,7 @@ public final class LauncherSession implements LauncherSessionView {
 
 
     /**
-     * Sets the status other players see of the account in this launcher; games of the account keep their own.
+     * Sets the status other players see of the account in this launcher; the account's other connections keep their own.
      *
      * @param status   the status
      * @param awayText the away text, empty for none; ignored unless {@code status} is {@link SelfStatus#AWAY}
@@ -440,7 +442,7 @@ public final class LauncherSession implements LauncherSessionView {
     }
 
     /**
-     * Asks the user to allow connections that other computers start to the launcher and to the Java program it starts games with, through
+     * Asks the user to allow connections that other computers start to the launcher and to the Java program it starts runs with, through
      * the operating system's approval: one request for each of them that the firewall has no rule for or blocks
      * ({@link SelfView#getFirewall()}).
      */
@@ -468,7 +470,7 @@ public final class LauncherSession implements LauncherSessionView {
             try {
                 command.accept(opened);
             } catch (IllegalArgumentException | IllegalStateException exception) {
-                // The account menu checks what it sends; what the session refuses still (its own player, a full list) changes nothing.
+                // A refused command (the account's own player, a full list) changes nothing.
                 LOGGER.warning("BEACON.LINK: the launcher session refused a command: {0}", exception.getMessage());
             }
         });
@@ -742,7 +744,7 @@ public final class LauncherSession implements LauncherSessionView {
 
     /**
      * Ends the session: other players stop seeing the account in this launcher. The views do not change after it and the listener is no longer
-     * called. Games of the account keep running.
+     * called. The account's other connections stay open, and a running game goes on.
      * <p>
      * It waits for the session's thread, which publishes a presence that expires within seconds, unregisters, merges the learned nodes into the
      * shared peers file and releases the account. Closing a closed session does nothing.
@@ -755,6 +757,7 @@ public final class LauncherSession implements LauncherSessionView {
 
         this.closed   = true;
         this.listener = null;
+
         // Wakes the thread from its wait for a command.
         this.commands.add(() -> {
         });

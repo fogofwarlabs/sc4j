@@ -8,7 +8,6 @@ import javafx.scene.control.Label;
 import javafx.scene.control.ProgressBar;
 import javafx.scene.control.TextArea;
 import org.fogofwarlabs.sc4j.base.version.SemanticVersion;
-import org.fogofwarlabs.sc4j.catalog.github.ReleaseClient;
 import org.fogofwarlabs.sc4j.catalog.github.ReleaseProblem;
 import org.fogofwarlabs.sc4j.catalog.github.ReleaseRepository;
 import org.fogofwarlabs.sc4j.catalog.test.ReleaseServerScenario;
@@ -16,10 +15,7 @@ import org.fogofwarlabs.sc4j.install.InstallLayout;
 import org.fogofwarlabs.sc4j.launcher.i18n.LauncherTexts;
 import org.fogofwarlabs.sc4j.launcher.i18n.UiLanguage;
 import org.fogofwarlabs.sc4j.launcher.release.ReleaseNotesUtils;
-import org.fogofwarlabs.sc4j.launcher.update.LauncherRelease;
-import org.fogofwarlabs.sc4j.launcher.update.LauncherUpdater;
-import org.fogofwarlabs.sc4j.launcher.update.PackagePlatform;
-import org.fogofwarlabs.sc4j.launcher.update.PackageSwap;
+import org.fogofwarlabs.sc4j.launcher.update.*;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
@@ -30,6 +26,7 @@ import org.junit.jupiter.api.io.TempDir;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.time.ZoneId;
@@ -43,9 +40,8 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
 /**
- * Tests the Update dialog offscreen, against a local stand-in for GitHub: the offer shows the versions, the release date, the download size
- * and the release notes, and Skip this version closes it; Update shows the download's progress and Cancel returns to the offer; a ready
- * package offers Restart, which waits while a game runs; a failed download shows its reason with Retry.
+ * Tests the Update dialog offscreen against a local release server: the offer, the download with Cancel, Restart, and a failed download
+ * with Retry.
  */
 final class LauncherUpdateDialogTest {
     private static final @NotNull String REPOSITORY = "owner/sc4j";
@@ -54,6 +50,7 @@ final class LauncherUpdateDialogTest {
     private static final @NotNull String PACKAGE = "SC4J-1.2.0";
     private static final @NotNull PackagePlatform PLATFORM = PackagePlatform.LINUX_X64;
     private static final @NotNull String PACKAGE_FILE = PACKAGE + "-" + PLATFORM.getId() + ".zip";
+    private static final @NotNull String PARTIAL_PACKAGE_FILE = PACKAGE_FILE + ".part";
     private static final @NotNull String RUNNING_VERSION = "1.1.0";
     private static final @NotNull Instant PUBLISHED_AT = Instant.parse("2026-11-16T12:00:00Z");
     private static final @NotNull String NOTES = """
@@ -64,9 +61,11 @@ final class LauncherUpdateDialogTest {
                                                  
                                                  **Full Changelog**: https://github.com/owner/sc4j/compare/v1.1.0...v1.2.0
                                                  """;
+
     private static final int FILLER_SIZE = 3 * 1024 * 1024;
     private static final long FILLER_SEED = 42;
     private static final @NotNull String FILLER_FILE = "/filler.bin";
+
     private static final double SHOWN_SHARE = 0.45;
     private static final double SCENE_WIDTH = 1280;
     private static final double SCENE_HEIGHT = 800;
@@ -83,7 +82,7 @@ final class LauncherUpdateDialogTest {
         AtomicInteger skipped = new AtomicInteger();
 
         try (ReleaseServerScenario server = ReleaseServerScenario.start()) {
-            LauncherUpdater updater = new LauncherUpdater(install, new ReleaseClient(server.getApi()), PLATFORM);
+            LauncherUpdater updater = new LauncherUpdater(install, server.createClient(), PLATFORM);
             byte[] packageContents = createPackage(FILLER_SIZE);
             LauncherRelease release;
 
@@ -126,9 +125,10 @@ final class LauncherUpdateDialogTest {
         InstallLayout install = InstallLayout.of(directory);
 
         try (ReleaseServerScenario server = ReleaseServerScenario.start()) {
-            LauncherUpdater updater = new LauncherUpdater(install, new ReleaseClient(server.getApi()), PLATFORM);
+            LauncherUpdater updater = new LauncherUpdater(install, server.createClient(), PLATFORM);
             byte[] packageContents = createPackage(FILLER_SIZE);
             String total = " / " + texts.formatSize(packageContents.length);
+            Path partialPackage = UpdateFolder.of(install).getDownloadFile(PARTIAL_PACKAGE_FILE);
             CountDownLatch resume;
             LauncherRelease release;
             LauncherShell shell;
@@ -152,6 +152,7 @@ final class LauncherUpdateDialogTest {
                 LauncherFxScenario.run(() -> {
                     Assertions.assertTrue(hasButton(shell.getRoot(), texts.get("update.cancel")));
                     Assertions.assertFalse(hasButton(shell.getRoot(), texts.get("update.start")));
+
                     layOut(shell);
 
                     LauncherFxScenario.findButton(shell.getRoot(), texts.get("update.cancel")).fire();
@@ -165,6 +166,8 @@ final class LauncherUpdateDialogTest {
             } finally {
                 resume.countDown();
             }
+
+            LauncherFxScenario.await(() -> Files.notExists(partialPackage), "the cancelled download removes its part file");
         }
     }
 
@@ -175,7 +178,7 @@ final class LauncherUpdateDialogTest {
         AtomicInteger closed = new AtomicInteger();
 
         try (ReleaseServerScenario server = ReleaseServerScenario.start()) {
-            LauncherUpdater updater = new LauncherUpdater(install, new ReleaseClient(server.getApi()), PLATFORM);
+            LauncherUpdater updater = new LauncherUpdater(install, server.createClient(), PLATFORM);
             LauncherRelease release;
             LauncherShell shell;
 
@@ -187,7 +190,9 @@ final class LauncherUpdateDialogTest {
 
                 new LauncherUpdateDialog(created, texts, 1, updater, release, RUNNING_VERSION, new SimpleBooleanProperty(true), () -> {
                 }, closed::incrementAndGet).open();
+
                 Assertions.assertNull(created.getRoot().lookup(".text-area"), "a release without notes shows no notes");
+
                 LauncherFxScenario.findButton(created.getRoot(), texts.get("update.start")).fire();
 
                 return created;
@@ -195,8 +200,11 @@ final class LauncherUpdateDialogTest {
             LauncherFxScenario.await(() -> hasButton(shell.getRoot(), texts.get("update.restart")), "the package is ready");
             LauncherFxScenario.run(() -> {
                 Assertions.assertTrue(hasLabel(shell.getRoot(), texts.format("update.ready", release.getVersion())));
+
                 LauncherFxScenario.findButton(shell.getRoot(), texts.get("update.restart")).fire();
+
                 Assertions.assertTrue(hasLabel(shell.getRoot(), texts.get("update.running")), "Restart waits for the game");
+
                 layOut(shell);
 
                 return null;
@@ -213,7 +221,7 @@ final class LauncherUpdateDialogTest {
         String mismatch = texts.describeReleaseProblem(ReleaseProblem.CHECKSUM_MISMATCH);
 
         try (ReleaseServerScenario server = ReleaseServerScenario.start()) {
-            LauncherUpdater updater = new LauncherUpdater(install, new ReleaseClient(server.getApi()), PLATFORM);
+            LauncherUpdater updater = new LauncherUpdater(install, server.createClient(), PLATFORM);
             byte[] packageContents = createPackage(0);
             byte[] otherChecksum = ReleaseServerScenario.createChecksum(new byte[]{1}, PACKAGE_FILE);
             LauncherRelease release;
@@ -236,6 +244,7 @@ final class LauncherUpdateDialogTest {
             LauncherFxScenario.run(() -> {
                 Assertions.assertTrue(hasLabel(shell.getRoot(), mismatch));
                 Assertions.assertTrue(hasButton(shell.getRoot(), texts.get("update.later")));
+
                 layOut(shell);
 
                 return null;

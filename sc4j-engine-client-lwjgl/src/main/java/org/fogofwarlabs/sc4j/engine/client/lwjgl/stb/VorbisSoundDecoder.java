@@ -16,8 +16,7 @@ import java.nio.ShortBuffer;
 import java.util.Arrays;
 
 /**
- * Decodes Ogg Vorbis files to 16-bit PCM with {@code stb_vorbis}, and every other file as RIFF WAVE ({@link SoundDecoder#WAVE}): the sound
- * decoder of the LWJGL platform.
+ * Decodes Ogg Vorbis files to 16-bit PCM with {@code stb_vorbis} and every other file as RIFF WAVE ({@link SoundDecoder#WAVE}).
  */
 public final class VorbisSoundDecoder implements SoundDecoder {
     /**
@@ -33,8 +32,8 @@ public final class VorbisSoundDecoder implements SoundDecoder {
     private static final int LONG_BLOCK_FRAME_SIZES = 2;
 
     /**
-     * Creates a {@link WaveData} instance by decoding an Ogg Vorbis stream frame by frame up to its end. Frames without samples are skipped;
-     * decoding ends when the decoder reports an error or a frame without samples reads no more input.
+     * Creates a {@link WaveData} instance from an Ogg Vorbis stream. Decoding ends at a decoder error or when a frame without samples reads no
+     * more input.
      *
      * @param input the complete file in native memory
      * @return the created {@link WaveData} instance

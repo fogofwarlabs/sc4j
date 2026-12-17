@@ -19,8 +19,8 @@ import java.util.List;
 import java.util.function.Consumer;
 
 /**
- * Tests running animation programs on the visual state of units: wait timing, calls and returns, the call stack through the context, the end,
- * the failure limits, random draws, instructions and effect services a game adds, successor tables, bounded updates and nested updates.
+ * Tests the animation runner: waits, calls, the call stack, the end, failure limits, random draws, game instructions and services, successor
+ * tables, budgets and nested updates.
  */
 final class AnimationRunnerTest {
     private static final int INSTRUCTION_LIMIT = 100;

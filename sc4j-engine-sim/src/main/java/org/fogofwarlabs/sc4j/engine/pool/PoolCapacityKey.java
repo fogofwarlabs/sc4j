@@ -6,8 +6,8 @@ import org.jetbrains.annotations.NotNull;
 import java.util.regex.Pattern;
 
 /**
- * Names one pool capacity of a game: the size of a pool or of storage a system keeps, such as the slots of an entity kind or the queued orders of
- * the order system. An open key the owner declares once, as a constant; the game definition and the game setup give it a value
+ * Names one pool capacity of a game: the size of a pool or of storage a system keeps, such as the pool slots of an entity kind or the queued
+ * orders of the order system. An open key the owner declares once, as a constant; the game definition and the game setup give it a value
  * ({@link PoolCapacities}). Keys compare by identity.
  */
 public final class PoolCapacityKey {

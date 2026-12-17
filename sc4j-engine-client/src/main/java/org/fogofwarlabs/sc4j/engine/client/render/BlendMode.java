@@ -4,38 +4,38 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Holds how drawn colors combine with the colors already in a target: {@code source * sourceFactor + destination * destinationFactor}, with
- * separate factors for the color channels and for alpha, or no blending ({@link #REPLACE}).
+ * Holds how drawn colours combine with the colours already in a target: {@code source * sourceFactor + destination * destinationFactor}, with
+ * separate factors for the colour channels and for alpha, or no blending ({@link #REPLACE}).
  */
 public final class BlendMode {
     /**
-     * No blending: the drawn color replaces the present one.
+     * No blending: the drawn colour replaces the present one.
      */
     public static final @NotNull BlendMode REPLACE = new BlendMode(false, BlendFactor.ONE, BlendFactor.ZERO, BlendFactor.ONE, BlendFactor.ZERO);
     /**
-     * Straight alpha over the present color, alpha included.
+     * Straight alpha over the present colour, alpha included.
      */
     public static final @NotNull BlendMode ALPHA = of(BlendFactor.SOURCE_ALPHA, BlendFactor.ONE_MINUS_SOURCE_ALPHA);
     /**
-     * Straight alpha over the present color, with the alpha accumulating as coverage, so that a transparent target ends up holding
-     * premultiplied color: the blending of the canvases.
+     * Straight alpha over the present colour, with the alpha accumulating as coverage; a transparent target ends up holding premultiplied
+     * colour. The default blending of a {@link Canvas}.
      */
     public static final @NotNull BlendMode ALPHA_COVERAGE = separate(BlendFactor.SOURCE_ALPHA, BlendFactor.ONE_MINUS_SOURCE_ALPHA,
                                                                      BlendFactor.ONE, BlendFactor.ONE_MINUS_SOURCE_ALPHA);
     /**
-     * Premultiplied alpha over the present color, for example to compose a layer drawn with {@link #ALPHA_COVERAGE}.
+     * Premultiplied alpha over the present colour.
      */
     public static final @NotNull BlendMode PREMULTIPLIED = of(BlendFactor.ONE, BlendFactor.ONE_MINUS_SOURCE_ALPHA);
     /**
-     * The present color multiplied by the drawn color, for example a darkening layer.
+     * The present colour multiplied by the drawn colour.
      */
     public static final @NotNull BlendMode MULTIPLY = of(BlendFactor.ZERO, BlendFactor.SOURCE_COLOR);
 
     /**
-     * Creates a {@link BlendMode} instance with the same factors for color and alpha.
+     * Creates a {@link BlendMode} instance with the same factors for colour and alpha.
      *
-     * @param source      the factor of the drawn color
-     * @param destination the factor of the present color
+     * @param source      the factor of the drawn colour
+     * @param destination the factor of the present colour
      * @return the created {@link BlendMode} instance
      */
     public static @NotNull BlendMode of(@NotNull BlendFactor source, @NotNull BlendFactor destination) {
@@ -43,10 +43,10 @@ public final class BlendMode {
     }
 
     /**
-     * Creates a {@link BlendMode} instance with separate factors for color and alpha.
+     * Creates a {@link BlendMode} instance with separate factors for colour and alpha.
      *
-     * @param sourceColor      the factor of the drawn color channels
-     * @param destinationColor the factor of the present color channels
+     * @param sourceColor      the factor of the drawn colour channels
+     * @param destinationColor the factor of the present colour channels
      * @param sourceAlpha      the factor of the drawn alpha
      * @param destinationAlpha the factor of the present alpha
      * @return the created {@link BlendMode} instance
@@ -77,21 +77,21 @@ public final class BlendMode {
     }
 
     /**
-     * @return {@code true} if drawn colors blend with the present ones, {@code false} if they replace them
+     * @return {@code true} if drawn colours blend with the present ones, {@code false} if they replace them
      */
     public boolean isEnabled() {
         return this.enabled;
     }
 
     /**
-     * @return the factor of the drawn color channels
+     * @return the factor of the drawn colour channels
      */
     public @NotNull BlendFactor getSourceColor() {
         return this.sourceColor;
     }
 
     /**
-     * @return the factor of the present color channels
+     * @return the factor of the present colour channels
      */
     public @NotNull BlendFactor getDestinationColor() {
         return this.destinationColor;

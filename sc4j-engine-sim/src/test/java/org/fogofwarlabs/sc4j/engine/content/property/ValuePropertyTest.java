@@ -24,9 +24,8 @@ import java.io.IOException;
 import java.util.List;
 
 /**
- * Tests the per-game value properties: a game changes the weapon mounts and target filters of its own tables, the combat sees the change, the
- * state hash covers it and a state snapshot restores it, and another game of the definition keeps the definition's values; the any-tag terms of a
- * target filter select a unit with one of their tags and its relation terms select the attacker's own units.
+ * Tests that a game changes the per-game value properties of its own tables only, with the change hashed and snapshotted, and the value
+ * objects these properties hold.
  */
 final class ValuePropertyTest {
     private static final int MAP_SIZE = 16;
@@ -104,7 +103,7 @@ final class ValuePropertyTest {
     private @NotNull Game @NotNull [] createGames(int count) {
         MapModel map = SkirmishScenario.createOpenMap(MAP_SIZE, MAP_SIZE);
         GameDefinition definition = this.scenario.createDefinition(map).build();
-        GameSetup setup = new GameSetup.Builder(new MapReference(map.getName(), new byte[0]))
+        GameSetup setup = new GameSetup.Builder(new MapReference(map.getName(), 0L, new byte[0]))
                 .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, this.scenario.getWardens()))
                 .addPlayer(new PlayerSlot(1, ControllerKind.HUMAN, 1, 1, this.scenario.getRaiders()))
                 .build();

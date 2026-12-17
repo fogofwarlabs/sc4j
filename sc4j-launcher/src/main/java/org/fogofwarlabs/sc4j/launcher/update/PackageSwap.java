@@ -21,25 +21,23 @@ import java.util.List;
  * <p>
  * The mod jars the package ships, listed in its file {@link #PACKAGE_MODS_FILE}, are updated too, compared with the same list of the install:
  * a listed jar the install has is replaced when the install's list names it too, a listed jar the install's list does not name is added when
- * the install has no such jar, and a jar only the install's list names is removed. So a shipped jar the player deleted stays deleted, and the
- * jars the player installed are not touched. An install without the list has every listed jar replaced or added. {@code userdata/} and
+ * the install has no such jar, and a jar only the install's list names is removed. So a shipped jar the user deleted stays deleted, and the
+ * jars the user installed are not touched. An install without the list has every listed jar replaced or added. {@code userdata/} and
  * every other file of the install stay as they are.
  * <p>
  * Each package item is copied into {@link #STAGED_FOLDER} of the backup folder, the install's item is moved into the backup folder, and the
  * copy is moved into its place; the package is not changed. On a failure every replaced item is moved aside and its backup moved back; an
- * item that cannot be restored keeps the new one. A failed move is tried again a few times.
+ * item that cannot be restored keeps the new one. A move is tried up to the given number of move attempts, with the retry delay between them.
  */
 public final class PackageSwap {
     /**
      * The start program of the launcher on Windows.
      */
     public static final @NotNull String WINDOWS_PROGRAM = "SC4J.exe";
-
     /**
      * The console program of the launcher on Windows, which runs the launcher's console commands in the console it is started from.
      */
     public static final @NotNull String WINDOWS_CONSOLE_PROGRAM = "SC4J-cli.exe";
-
     /**
      * The folder of the configurations of {@link #WINDOWS_PROGRAM} and {@link #WINDOWS_CONSOLE_PROGRAM}.
      */
@@ -49,12 +47,10 @@ public final class PackageSwap {
      * The start file of the launcher on Windows.
      */
     public static final @NotNull String WINDOWS_START_FILE = "SC4J.bat";
-
     /**
      * The start file of the launcher on other systems.
      */
     public static final @NotNull String UNIX_START_FILE = "SC4J";
-
     /**
      * The start file of the launcher that Finder opens with a double click on macOS.
      */
@@ -69,7 +65,6 @@ public final class PackageSwap {
             WINDOWS_START_FILE, UNIX_START_FILE, MACOS_START_FILE,
             "LICENSE", "NOTICE", "licenses"
     );
-
     /**
      * The items of {@link #ITEMS} that only the packages of some platforms have: the Windows programs and the macOS start file.
      */
@@ -80,14 +75,13 @@ public final class PackageSwap {
      * The file of a package that names the platform it is built for ({@link PackagePlatform#getId()}), one line.
      */
     public static final @NotNull String PACKAGE_PLATFORM_FILE = InstallLayout.LAUNCHER_FOLDER + "/package-platform.txt";
-
     /**
      * The file of a package, kept in the install, that lists the jars of {@code mods/} the package ships, one file name per line.
      */
     public static final @NotNull String PACKAGE_MODS_FILE = InstallLayout.LAUNCHER_FOLDER + "/package-mods.txt";
 
     /**
-     * The folder of the backup folder that holds the staged package items and the items moved aside when an update is undone.
+     * The folder inside the backup folder that holds the staged package items and the items moved aside when an update is undone.
      */
     public static final @NotNull String STAGED_FOLDER = ".staged";
 
@@ -241,7 +235,7 @@ public final class PackageSwap {
                 boolean shipped = installedMods != null && installedMods.contains(jar);
                 boolean present = Files.exists(this.installRoot.resolve(InstallLayout.MODS_FOLDER).resolve(jar), LinkOption.NOFOLLOW_LINKS);
 
-                // A present jar the install's list does not name is the player's; an absent jar it names was deleted by the player.
+                // A present jar the install's list does not name is the user's; an absent jar it names was deleted by the user.
                 if (installedMods == null || present == shipped) {
                     items.add(InstallLayout.MODS_FOLDER + "/" + jar);
                 }

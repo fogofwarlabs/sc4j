@@ -21,7 +21,7 @@ import java.util.List;
 import java.util.stream.Stream;
 
 /**
- * Tests what the sessions of a run use as its command line names it: the seeds and the peers file it was given, the account's key, player
+ * Tests what the sessions of a run use as its command line names it: the configured nodes and the peers file it was given, the account's key, player
  * stamp, shared friends and shared ignored players, and a guest's kept in memory only.
  */
 final class ClientSetupTest {
@@ -29,16 +29,18 @@ final class ClientSetupTest {
     private static final long NOW_MILLIS = 1_800_000_000_000L;
 
     @Test
-    void open_known_nodes_should_give_the_seeds_and_the_peers_file_it_was_given(@TempDir @NotNull Path directory) {
-        List<ConfiguredNode> seeds = List.of(ConfiguredNode.parse("seed.example.org:7455", null), ConfiguredNode.parse("127.0.0.1:7456", null));
+    void open_known_nodes_should_give_the_configured_nodes_and_the_peers_file_it_was_given(@TempDir @NotNull Path directory) {
+        List<ConfiguredNode> configuredNodes = List.of(ConfiguredNode.parse("seed.example.org:7455", null),
+                                                       ConfiguredNode.parse("127.0.0.1:7456", null));
         Path peersFile = directory.resolve("shared").resolve("peers.json");
-        ClientSetup setup = ClientSetup.of(null, seeds, peersFile);
+        ClientSetup setup = ClientSetup.of(null, configuredNodes, peersFile);
         KnownNodes knownNodes = setup.openKnownNodes();
 
         Assertions.assertEquals(peersFile, setup.getPeersFile());
-        Assertions.assertEquals(seeds, knownNodes.getSeeds());
+        Assertions.assertEquals(configuredNodes, knownNodes.getConfiguredNodes());
         Assertions.assertEquals(peersFile, knownNodes.getPeersFile());
-        Assertions.assertNull(ClientSetup.of(null, seeds, null).openKnownNodes().getPeersFile(), "without a peers file no learned peer is kept");
+        Assertions.assertNull(ClientSetup.of(null, configuredNodes, null).openKnownNodes().getPeersFile(),
+                              "without a peers file no learned peer is kept");
         Assertions.assertFalse(Files.exists(peersFile.getParent()), "opening the known nodes writes nothing");
     }
 

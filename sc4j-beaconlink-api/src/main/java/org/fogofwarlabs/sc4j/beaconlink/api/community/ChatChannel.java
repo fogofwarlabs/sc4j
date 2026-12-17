@@ -7,7 +7,7 @@ import java.util.List;
 /**
  * Holds a chat channel the session joined: its members (the players whose presence names the channel's topic, this session's player
  * included) and its recent lines. Channels are shared by every mod; each member shows the mod it runs. Lines go out at most at the network's
- * chat rate per author (one per second after a burst of five); a line over it waits in a short queue.
+ * chat rate per author (by default one per second after a burst of five); a line over it waits in a short queue.
  */
 public interface ChatChannel {
     /**
@@ -57,7 +57,7 @@ public interface ChatChannel {
     boolean emote(@NotNull String text);
 
     /**
-     * Leaves the channel: the session's presence there lapses and its home peers stop pushing the channel's lines. Calling it again does
+     * Leaves the channel: the session's presence there lapses and its home nodes stop pushing the channel's lines. Calling it again does
      * nothing.
      */
     void leave();

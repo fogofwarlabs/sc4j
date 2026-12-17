@@ -6,14 +6,14 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * A whole decoded clip: its RGBA frames and the display time of each frame.
+ * Holds a whole decoded clip: its RGBA frames and the display time of each frame.
  */
 public final class VideoClip {
     /**
-     * Reads every remaining frame of a stream ({@link VideoStream#readNextFrame()}). Positive gaps between frame presentation times give the
-     * durations; the stream frame period covers missing times and the last frame.
+     * Creates a {@link VideoClip} instance from every remaining frame of a stream ({@link VideoStream#readNextFrame()}). A frame lasts until
+     * the next frame's presentation time if that is later, otherwise for the stream frame period.
      *
-     * @param stream the open stream; it is not closed
+     * @param stream the open stream, which is not closed
      * @return the created {@link VideoClip} instance
      */
     public static @NotNull VideoClip read(@NotNull VideoStream stream) {

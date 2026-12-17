@@ -1,7 +1,9 @@
 package org.fogofwarlabs.sc4j.engine.net.lobby;
 
+import org.fogofwarlabs.sc4j.net.PeerReachability;
 import org.fogofwarlabs.sc4j.net.reliable.MessageFraming;
 import org.fogofwarlabs.sc4j.net.reliable.ReliableStream;
+import org.fogofwarlabs.sc4j.net.reliable.RoundTripEstimator;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
@@ -16,7 +18,7 @@ import java.util.List;
  */
 final class LobbyConnection<A> {
     /**
-     * The longest message a lobby connection takes; the start message carries the game setup with its map digest.
+     * The longest message a lobby connection takes, in bytes.
      */
     static final int MAXIMUM_MESSAGE_LENGTH = 1 << 24;
 
@@ -36,10 +38,36 @@ final class LobbyConnection<A> {
     }
 
     /**
+     * Returns the round trip time to the other end: the one the network last measured ({@link PeerReachability#getRoundTripMillis}), or the one
+     * the connection measured on a network that measures none.
+     *
+     * @param reachability the reachability of the connection's network
+     * @return the round trip time in milliseconds, or {@link PeerReachability#UNKNOWN_ROUND_TRIP} before a measurement
+     */
+    long getRoundTripMillis(@NotNull PeerReachability<A> reachability) {
+        long measured = reachability.getRoundTripMillis(this.stream.getRemote());
+
+        if (measured != PeerReachability.UNKNOWN_ROUND_TRIP) {
+            return measured;
+        }
+
+        RoundTripEstimator roundTrip = this.stream.getRoundTrip();
+
+        return roundTrip.isMeasured() ? roundTrip.getRoundTripMillis() : PeerReachability.UNKNOWN_ROUND_TRIP;
+    }
+
+    /**
      * @return {@code true} if the connection was closed by either end or failed, {@code false} otherwise
      */
     boolean isClosed() {
         return this.stream.isClosed();
+    }
+
+    /**
+     * @return {@code true} if the other end closed the connection, {@code false} otherwise
+     */
+    boolean isClosedByPeer() {
+        return this.stream.isClosedByPeer();
     }
 
     /**
@@ -51,7 +79,7 @@ final class LobbyConnection<A> {
 
 
     /**
-     * Sends a message: it goes out at once, and its resends with the polls of the lobby port.
+     * Sends a message at once; resends go out with the polls of the lobby port.
      *
      * @param message the message bytes
      * @throws IOException if the link cannot send
@@ -62,7 +90,7 @@ final class LobbyConnection<A> {
     }
 
     /**
-     * Reads every complete message the connection holds now.
+     * Reads every complete message the connection holds.
      *
      * @return the messages in their order
      * @throws IOException if a message is longer than {@link #MAXIMUM_MESSAGE_LENGTH}

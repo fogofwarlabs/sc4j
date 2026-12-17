@@ -13,15 +13,14 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Shows the dot of a dot badge ({@link #attach}) as the graphic of a labeled control. The graphic has no size and lies over the control's
- * text, so the text keeps its place whether the dot shows or not; the dot sits over the top right corner of the text.
+ * text; the dot sits over the top right corner of the text.
  */
 final class DotBadge extends Region {
     private static final @NotNull String DOT_STYLE_CLASS = "dot-badge";
 
     /**
-     * Puts a dot badge on a navigation entry or a button: a small dot in the danger colour over the top right corner of its text, which marks
-     * something new there. The dot stays hidden until {@link #setShown} shows it; shown or hidden, it takes no room, so the text keeps its
-     * place.
+     * Puts a dot badge on a navigation entry or a button: a small dot in the danger colour over the top right corner of its text. The dot is
+     * hidden until {@link #setShown} shows it and takes no room.
      *
      * @param labeled the navigation entry or button, which has no graphic of its own
      */
@@ -75,31 +74,67 @@ final class DotBadge extends Region {
         this.dot.setVisible(shown);
     }
 
+    /**
+     * Computes the minimum width of this region. Returns {@code 0}: the badge takes no room.
+     *
+     * @param height the height that should be used if the minimum width depends on it
+     * @return the computed minimum width of this region
+     */
     @Override
     protected double computeMinWidth(double height) {
         return 0;
     }
 
+    /**
+     * Computes the minimum height of this region. Returns {@code 0}: the badge takes no room.
+     *
+     * @param width the width that should be used if the minimum height depends on it
+     * @return the computed minimum height of this region
+     */
     @Override
     protected double computeMinHeight(double width) {
         return 0;
     }
 
+    /**
+     * Computes the preferred width of this region. Returns {@code 0}: the badge takes no room.
+     *
+     * @param height the height that should be used if the preferred width depends on it
+     * @return the computed preferred width of this region
+     */
     @Override
     protected double computePrefWidth(double height) {
         return 0;
     }
 
+    /**
+     * Computes the preferred height of this region. Returns {@code 0}: the badge takes no room.
+     *
+     * @param width the width that should be used if the preferred height depends on it
+     * @return the computed preferred height of this region
+     */
     @Override
     protected double computePrefHeight(double width) {
         return 0;
     }
 
+    /**
+     * Computes the maximum width of this region. Returns {@code 0}: the badge takes no room.
+     *
+     * @param height the height that should be used if the maximum width depends on it
+     * @return the computed maximum width of this region
+     */
     @Override
     protected double computeMaxWidth(double height) {
         return 0;
     }
 
+    /**
+     * Computes the maximum height of this region. Returns {@code 0}: the badge takes no room.
+     *
+     * @param width the width that should be used if the maximum height depends on it
+     * @return the computed maximum height of this region
+     */
     @Override
     protected double computeMaxHeight(double width) {
         return 0;

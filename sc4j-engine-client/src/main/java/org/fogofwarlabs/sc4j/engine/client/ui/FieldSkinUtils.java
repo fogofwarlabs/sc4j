@@ -7,11 +7,8 @@ import org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Draws the shared look of fields, the widgets that show entries or a text over a ground (text inputs, drop-down lists, lists and tables), from
- * the field style keys of {@link Widget}: the ground ({@link Widget#FIELD} or the fill colour), the mark of a selected entry
- * ({@link Widget#SELECTION} or the selection colour), the outline (the focus outline, or the frame without field box), the row height
- * ({@link Widget#ROW_HEIGHT}) and the text inset ({@link Widget#FIELD_PADDING}). A field widget's skin draws through it, so every field of a
- * theme looks alike.
+ * Draws the shared look of fields (text inputs, drop-down lists, lists and tables) from the field style keys of {@link Widget}: the ground, the
+ * mark of a selected entry and the outline, and gives the row height and the text inset.
  */
 public final class FieldSkinUtils {
     private static final float DEFAULT_ROW_HEIGHT = 16;

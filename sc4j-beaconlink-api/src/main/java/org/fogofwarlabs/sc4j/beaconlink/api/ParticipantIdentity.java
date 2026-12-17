@@ -9,10 +9,10 @@ import java.io.DataOutput;
 import java.io.IOException;
 
 /**
- * Identifies what a Beacon.Link participant runs, as its registrations, rooms and presence show it: a mod run with its
+ * Identifies what a Beacon.Link participant runs, as its registrations, rooms and presence show it: the run of a mod with its
  * {@link SessionIdentity}, whose rooms others can join, or the launcher, which shows its account in the community and hosts no rooms.
  * <p>
- * The wire form ({@link #write}), the fingerprint of the participant's registrations and rooms: a mod run's session identity in its wire
+ * The wire form ({@link #write}), the fingerprint of the participant's registrations and rooms: the session identity of a mod's run in its wire
  * form; the launcher's id and version as modified UTF-8 strings ({@link DataOutput#writeUTF}).
  */
 public final class ParticipantIdentity {
@@ -22,7 +22,7 @@ public final class ParticipantIdentity {
     private static final @NotNull String LAUNCHER_ID = "sc4j-launcher";
 
     /**
-     * Creates a {@link ParticipantIdentity} instance of a mod run.
+     * Creates a {@link ParticipantIdentity} instance of a mod's run.
      *
      * @param session the run's session identity
      * @return the created {@link ParticipantIdentity} instance
@@ -61,7 +61,7 @@ public final class ParticipantIdentity {
      *
      * @param id      the id the participant shows, the mod id or the launcher's
      * @param version the version of the mod or of the launcher
-     * @param session the mod run's session identity, or {@code null} for the launcher
+     * @param session the session identity of the mod's run, or {@code null} for the launcher
      */
     private ParticipantIdentity(@NotNull String id, @NotNull SemanticVersion version, @Nullable SessionIdentity session) {
         this.id      = id;
@@ -70,7 +70,7 @@ public final class ParticipantIdentity {
     }
 
     /**
-     * @return the id the participant shows: the mod id of a mod run, the launcher's id otherwise; a mod run's rooms are in its topic
+     * @return the id the participant shows: the mod id of a mod's run, the launcher's id otherwise; the rooms of a mod's run are in its topic
      */
     public @NotNull String getId() {
         return this.id;
@@ -84,14 +84,14 @@ public final class ParticipantIdentity {
     }
 
     /**
-     * @return the mod run's session identity, which joiners of its rooms must share, or {@code null} for the launcher
+     * @return the session identity of the mod's run, which guests of its rooms must share, or {@code null} for the launcher
      */
     public @Nullable SessionIdentity getSession() {
         return this.session;
     }
 
     /**
-     * @return {@code true} if the participant is the launcher, {@code false} if it is a mod run
+     * @return {@code true} if the participant is the launcher, {@code false} if it is a mod's run
      */
     public boolean isLauncher() {
         return this.session == null;
@@ -116,7 +116,7 @@ public final class ParticipantIdentity {
     /**
      * Describes the identity on one line for logs and messages.
      *
-     * @return the session identity's description for a mod run, the launcher's id and version otherwise
+     * @return the session identity's description for a mod's run, the launcher's id and version otherwise
      */
     public @NotNull String describe() {
         return this.session != null ? this.session.describe() : this.id + " " + this.version;

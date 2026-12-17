@@ -8,8 +8,9 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Lists the rooms of one mod topic at a node, one page at a time: the rooms of every version of the mod, which the client tells apart by their
- * fingerprints. The sender must be registered at the node; the node takes part in the topic for its clients.
+ * Asks a node for one page of the rooms of one mod topic (answered by {@link RoomListMessage}): the rooms of every version of the mod, which
+ * the client tells apart by their mod fingerprints. The sender must be registered at the node; the node takes part in the topic for its
+ * clients.
  * <p>
  * Body: the topic key and the offset of the first room of the page (two bytes) in the node's stable room order.
  */

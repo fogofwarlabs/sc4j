@@ -9,16 +9,16 @@ import java.util.TreeMap;
 
 /**
  * Gives the pictures of each tile code of the engine map format in a tileset's {@link TileGraphics}: one or more tile indices per code, the
- * variants of that terrain. {@link #selectTile} picks the variant of a map tile from its position only, so every view of a map shows the
+ * variants of that terrain. {@link #selectTile} picks the variant of a map tile from its position only; every view of a map shows the
  * same pictures.
  */
 public final class TilesetLegend {
     /**
-     * The multiplier of the horizontal tile in the variant hash.
+     * The multiplier of the tile column in the variant hash.
      */
     private static final int HORIZONTAL_HASH_FACTOR = 0x9E3779B1;
     /**
-     * The multiplier of the vertical tile in the variant hash.
+     * The multiplier of the tile row in the variant hash.
      */
     private static final int VERTICAL_HASH_FACTOR = 0x85EBCA77;
     /**
@@ -44,8 +44,8 @@ public final class TilesetLegend {
             int[] indices = entry.getValue();
 
             if (indices.length == 0 || Arrays.stream(indices).anyMatch(index -> index < 0)) {
-                throw Exceptions.newIllegalArgumentException("The tile code {0} needs tile indices of at least 0: {1}", entry.getKey(),
-                                                             Arrays.toString(indices));
+                throw Exceptions.newIllegalArgumentException("The tile code {0} needs tile indices of at least 0: {1}",
+                                                             entry.getKey(), Arrays.toString(indices));
             }
 
             variants[codes.length()] = indices.clone();
@@ -105,8 +105,8 @@ public final class TilesetLegend {
      * Selects the picture of a map tile: the variant of its code that a hash of the tile position picks.
      *
      * @param code  the tile code
-     * @param tileX the horizontal tile
-     * @param tileY the vertical tile
+     * @param tileX the column of the map tile
+     * @param tileY the row of the map tile
      * @return the tile index
      * @throws IllegalArgumentException if the legend has no pictures for the code
      */

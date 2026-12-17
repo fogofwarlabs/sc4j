@@ -1,13 +1,14 @@
 package org.fogofwarlabs.sc4j.engine.client.audio;
 
 /**
- * Places a sound of the map relative to the visible part of the map, without 3D audio: a sound on screen plays at full position volume, and a
- * sound off screen fades with its distance from the screen (the horizontal plus the vertical distance outside the screen edges), down to the
- * sound's own minimum volume. Its stereo position follows its horizontal place on screen.
+ * Computes the volume and stereo position of a map sound from its place relative to the visible part of the map.
+ * <p>
+ * A sound on screen plays at the edge volume. A sound off screen fades with its horizontal plus vertical distance outside the screen edges,
+ * down to its own minimum volume. The stereo position follows the horizontal place on screen.
  */
 public final class SoundPositioning {
     /**
-     * The full volume of the integer volume scale the positioning works in, the scale of the sound cues' volumes.
+     * The full volume of the integer volume scale.
      */
     public static final int FULL_VOLUME = 100;
 

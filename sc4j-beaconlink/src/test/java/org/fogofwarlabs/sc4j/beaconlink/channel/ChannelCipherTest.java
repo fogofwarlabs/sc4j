@@ -85,6 +85,7 @@ final class ChannelCipherTest {
             byte[] tampered = datagram.clone();
 
             tampered[index] ^= 1;
+
             Assertions.assertNull(pair[1].open(tampered, 0, tampered.length), "a changed byte " + index + " opens");
         }
 

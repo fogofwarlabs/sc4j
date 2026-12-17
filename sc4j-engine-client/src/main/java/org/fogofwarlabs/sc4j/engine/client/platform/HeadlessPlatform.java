@@ -9,10 +9,9 @@ import org.jetbrains.annotations.NotNull;
 import java.util.function.LongSupplier;
 
 /**
- * Runs a client without a screen, a sound output or native libraries: the {@link ClientPlatform} of tests and tools. Its host makes
- * {@link HeadlessHostWindow}s that draw into pictures in memory
- * ({@link org.fogofwarlabs.sc4j.engine.client.render.image.ImageGraphicsDevice}); its audio is a {@link SilentAudioDevice} on a supplied
- * clock; it decodes RIFF WAVE sounds and no video and has no extras.
+ * Runs a client without a screen, a sound output or native libraries. Its windows draw into pictures in memory
+ * ({@link org.fogofwarlabs.sc4j.engine.client.render.image.ImageGraphicsDevice}) and its audio is a {@link SilentAudioDevice} on a supplied
+ * clock; it decodes RIFF WAVE sounds, no video, and has no extras.
  */
 public final class HeadlessPlatform implements ClientPlatform {
     private static final @NotNull String NAME = "headless";
@@ -29,7 +28,7 @@ public final class HeadlessPlatform implements ClientPlatform {
     /**
      * Creates a {@link HeadlessPlatform} instance.
      *
-     * @param audioClock the time base of the silent audio in nanoseconds, monotonic, for example a simulated clock
+     * @param audioClock the monotonic time base of the silent audio in nanoseconds
      */
     public HeadlessPlatform(@NotNull LongSupplier audioClock) {
         this.audioClock = audioClock;

@@ -9,8 +9,7 @@ import java.util.Deque;
 import java.util.List;
 
 /**
- * Keeps the last lines of a runtime's output, up to a capacity; older lines are dropped. The launcher keeps the output
- * of a run in one tail and reports its last lines when the run fails.
+ * Keeps the last lines of a runtime's output, up to a capacity. Older lines are dropped.
  */
 public final class LogTail {
     private final int capacity;
@@ -62,7 +61,7 @@ public final class LogTail {
     }
 
     /**
-     * Adds a line, dropping the oldest line when the capacity is reached.
+     * Adds a line, dropping the oldest line if the capacity is reached.
      *
      * @param line the output line without its line terminator
      */

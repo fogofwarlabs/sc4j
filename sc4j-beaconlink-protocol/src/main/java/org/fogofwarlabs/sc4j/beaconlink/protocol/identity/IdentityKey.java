@@ -16,7 +16,7 @@ import java.util.Arrays;
 import java.util.HexFormat;
 
 /**
- * Identifies a Beacon.Link participant or node: its Ed25519 public key, {@value #LENGTH} bytes on the wire. Two keys are equal when their
+ * Identifies a Beacon.Link player or peer: its Ed25519 public key, {@value #LENGTH} bytes on the wire. Two keys are equal when their
  * bytes are equal. The key checks the signatures of its owner; bytes that are not a valid Ed25519 point verify nothing.
  * <p>
  * A key is used by one thread at a time (the node loop or a client's network thread).

@@ -116,8 +116,7 @@ public abstract class TopicRecord {
 
 
     /**
-     * Checks the author's signature over the record's fields. The result is kept, so that a record checked before its author's rate is not
-     * verified again when it is stored; a record has one author and one domain, so the result never changes.
+     * Checks the author's signature over the record's fields. The result is kept: a record has one author and one domain.
      *
      * @param author the author's key
      * @param domain the domain text of the record kind

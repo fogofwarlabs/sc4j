@@ -28,11 +28,12 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Exports the demo's SVG font drawings to the PNG pictures of its standard data pack at build time: every font the pack manifest lists. The
- * drawing of font {@code id} is {@code <svg>/fonts/<id>.svg}; it is painted whole as the font's one picture, named by the hand-written font
- * definition. A detail face {@code <id>-<n>x} of a font (the font at {@code n} times its size) is the drawing of font {@code id} painted
- * {@code n} times as large. The sprite sheets, the tileset and the other pictures of the pack are PNG files of the pack itself. The output is
- * the same bytes on every run.
+ * Exports the demo's SVG font drawings to PNG pictures of its data pack at build time, one for every font the pack manifest lists.
+ * <p>
+ * The drawing of font {@code id} is {@code <drawing folder>/fonts/<id>.svg}; it is painted whole as the font's one picture, which the
+ * {@code image} field of the font definition names. A detail face {@code <id>-<n>x} of a font (the font at {@code n} times its size) is the
+ * drawing of font {@code id} painted {@code n} times as large. The sprite sheets, the tileset and the other pictures of the pack are PNG files
+ * of the pack itself. The output is the same bytes on every run.
  */
 public final class DemoArtExport {
     /**
@@ -45,6 +46,7 @@ public final class DemoArtExport {
     private static final int PACK_FOLDER_INDEX = 0;
     private static final int DRAWING_FOLDER_INDEX = 1;
     private static final int OUTPUT_FOLDER_INDEX = 2;
+
     /**
      * The font id of a detail face: the font id and the multiple, for example {@code body-2x}.
      */
@@ -59,7 +61,8 @@ public final class DemoArtExport {
      * Exports every font of the pack.
      *
      * @param arguments the pack folder with {@code pack.json} and the definitions, the drawing folder and the output pack folder
-     * @throws IOException if a file cannot be read or written
+     * @throws IllegalArgumentException if the argument count is not {@code 3}
+     * @throws IOException              if a file cannot be read or written
      */
     public static void main(@NotNull String @NotNull [] arguments) throws IOException {
         if (arguments.length != ARGUMENT_COUNT) {

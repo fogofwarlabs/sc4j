@@ -12,9 +12,8 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Cancels what a selected unit makes: an action without a target that cancels, for the first selected unit of the local player whose cancel the
- * game's rules allow now ({@link #canCancel}), its construction, else the last entry of its production queue, else its research. The game refunds
- * by its rules. The queue panel cancels a chosen slot through the same action ({@link #cancelSlot}).
+ * Cancels, for the first selected unit of the local player whose cancel the game's rules allow ({@link #canCancel}), its construction, else the
+ * last entry of its production queue, else its research. The action has no target.
  */
 public final class CancelAction implements CommandAction {
     private final @NotNull Game game;
@@ -49,7 +48,7 @@ public final class CancelAction implements CommandAction {
     }
 
     /**
-     * @return {@code true} if the action needs a target the player points at, {@code false} if it runs at once: cancelling runs at once
+     * @return {@code true} if the action needs a target the player points at, {@code false} if it runs at once
      */
     @Override
     public boolean isTargeted() {
@@ -57,13 +56,12 @@ public final class CancelAction implements CommandAction {
     }
 
     /**
-     * Checks whether the game's rules let a player cancel what a unit makes now, with the preview of the request of the command the action
-     * submits: the cancel of the player actions ({@link PlayerActions#cancel}) for the construction of a building under construction or the last
-     * entry of a queue, else the research cancel ({@link PlayerActions#cancelResearch}) while the action has a research cancel command.
+     * Checks whether the game's rules let a player cancel the construction or the last queue entry of a unit ({@link PlayerActions#cancel}), else
+     * its research ({@link PlayerActions#cancelResearch}). Research counts only when the action has a research cancel command.
      *
      * @param player the player
      * @param unit   the unit
-     * @return {@code true} if the unit belongs to the player and its construction, its queue's last entry or its research may be cancelled now, {@code false} otherwise
+     * @return {@code true} if the unit belongs to the player and its construction, its queue's last entry or its research may be cancelled, {@code false} otherwise
      */
     public boolean canCancel(@NotNull Player player, @NotNull Unit unit) {
         if (unit.getOwner() != player) {
@@ -82,11 +80,10 @@ public final class CancelAction implements CommandAction {
     }
 
     /**
-     * Returns the slot the action cancels at a unit: slot {@code 0} of a building under construction, its construction, else the last entry of
-     * its queue.
+     * Returns the slot the action cancels at a unit: {@code 0} for a building under construction, else the last queue entry.
      *
      * @param unit the unit
-     * @return the slot, or {@code -1} for a unit that is not under construction and whose queue is empty
+     * @return the slot, or {@code -1} if the unit is not under construction and its queue is empty
      */
     private int findCancelledSlot(@NotNull Unit unit) {
         return unit.getLifecycleState() == UnitLifecycleState.UNDER_CONSTRUCTION ? 0 : this.production.getQueueLength(unit) - 1;
@@ -94,16 +91,16 @@ public final class CancelAction implements CommandAction {
 
 
     /**
-     * Submits the action's commands. A targeted action is still the waiting action of the issuer's {@link TargetingMode} while it is
-     * issued; it may refuse the target (for example a place a building cannot stand on), and then it keeps waiting for another.
+     * Submits the action's commands. A targeted action stays the pending action of the issuer's {@link TargetingMode} while it is issued; if it
+     * refuses the target, it keeps waiting for another.
      * <p>
-     * Cancels, for the first selected unit of the local player whose cancel the game's rules allow now ({@link #canCancel}), its construction,
-     * else its queue's last entry, else its research.
+     * Cancels, for the first selected unit of the local player whose cancel the game's rules allow ({@link #canCancel}), its construction, else
+     * its queue's last entry, else its research.
      *
-     * @param issuer the issuer: the local player, the selection and the command sink
+     * @param issuer the issuer with the local player, the selection and the command sink
      * @param target the target the player pointed at, or {@code null} for an action without a target
-     * @param queued whether the commands queue after the units' current orders (Shift held)
-     * @return {@code true} if a cancel was submitted, {@code false} if no selected unit has something the game's rules let the player cancel now
+     * @param queued whether the commands queue after the units' current orders
+     * @return {@code true} if a cancel was submitted, {@code false} if no selected unit has something the player may cancel
      */
     @Override
     public boolean issue(@NotNull CommandIssuer issuer, @Nullable CommandTarget target, boolean queued) {
@@ -129,9 +126,9 @@ public final class CancelAction implements CommandAction {
     }
 
     /**
-     * Cancels one slot of a producer: a queue entry, or slot {@code 0} of a building under construction, its construction.
+     * Cancels one slot of a producer: a queue entry, or slot {@code 0} of a building under construction for its construction.
      *
-     * @param issuer   the issuer: the local player and the command sink
+     * @param issuer   the issuer with the local player and the command sink
      * @param producer the producer
      * @param slot     the queue slot
      */
@@ -140,9 +137,9 @@ public final class CancelAction implements CommandAction {
     }
 
     /**
-     * Cancels the research of a producer, when the action has a research cancel command.
+     * Cancels the research of a producer. Does nothing if the action has no research cancel command.
      *
-     * @param issuer   the issuer: the local player and the command sink
+     * @param issuer   the issuer with the local player and the command sink
      * @param producer the producer
      */
     public void cancelResearch(@NotNull CommandIssuer issuer, @NotNull Unit producer) {
