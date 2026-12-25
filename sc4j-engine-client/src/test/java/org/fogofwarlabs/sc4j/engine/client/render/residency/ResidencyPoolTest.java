@@ -266,6 +266,42 @@ final class ResidencyPoolTest {
     }
 
     @Test
+    void progress_should_count_each_commit_of_a_batch_before_the_batch_is_published() throws Exception {
+        DirectWorkService threadWork = new DirectWorkService();
+        UploadService threadUploads = UploadService.open(new RecordingGraphicsDevice(true, MAXIMUM_ARRAY_LAYERS), threadWork.getRoot(),
+                                                         UploadSettings.createDefault());
+        Residency threadResidency = new Residency(threadUploads);
+        BlockingPreparation blocker = new BlockingPreparation();
+
+        try {
+            ResidencyPool pool = threadResidency.createPool("sprites", ResidencyPolicies.budgeted(LARGE_BUDGET, true));
+            ResidentSheet first = pool.trackSheet(createPicture().getSheet(), OPTIONS);
+            ResidentSheet second = pool.trackSheet(createPicture().getSheet(), OPTIONS);
+
+            // The commit thread takes the three uploads as one batch and stops at the second.
+            first.request(COLOR, UploadPriority.NEEDED);
+            threadUploads.submit(blocker, UploadPriority.NEEDED);
+            second.request(COLOR, UploadPriority.NEEDED);
+
+            Assertions.assertEquals(0, pool.getProgress());
+
+            threadUploads.commitOnRenderThread(SECOND_NANOSECONDS);
+
+            Assertions.assertTrue(blocker.entered.await(WAIT_SECONDS, TimeUnit.SECONDS), "the commit thread holds the second upload");
+
+            threadResidency.beginFrame();
+
+            Assertions.assertEquals(2, pool.getPendingCount(), "no upload of the batch is published");
+            Assertions.assertEquals(0.5F, pool.getProgress());
+        } finally {
+            blocker.released.countDown();
+            threadResidency.close();
+            threadUploads.close();
+            threadWork.close();
+        }
+    }
+
+    @Test
     void progress_should_restart_when_the_last_pending_entry_is_closed() {
         ResidencyPool pool = this.residency.createPool("sprites", ResidencyPolicies.budgeted(LARGE_BUDGET, true));
         ResidentSheet first = pool.trackSheet(createPicture().getSheet(), OPTIONS);

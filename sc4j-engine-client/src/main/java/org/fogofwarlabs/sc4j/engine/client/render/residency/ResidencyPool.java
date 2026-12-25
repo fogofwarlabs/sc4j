@@ -257,15 +257,30 @@ public final class ResidencyPool implements AutoCloseable {
     }
 
     /**
-     * Returns the progress of the pool's pending uploads: the share of the uploads requested since the pool last had none pending that are
-     * finished.
+     * Returns the progress of the pool's pending uploads: the share of the uploads requested since the pool last had none pending whose commit
+     * ended ({@link PendingUpload#isCommitEnded}). It reaches {@code 1} while the last results still wait to be taken in;
+     * {@link #getPendingCount} tells when they are.
      *
      * @return the progress from {@code 0} to {@code 1}, {@code 1} when no upload is pending
      */
     public float getProgress() {
         int pendingCount = this.pending.size();
 
-        return pendingCount == 0 ? 1 : (float) this.settledCount / (this.settledCount + pendingCount);
+        if (pendingCount == 0) {
+            return 1;
+        }
+
+        int endedCount = this.settledCount;
+
+        for (ResidentEntry entry : this.pending) {
+            PendingUpload<?> upload = entry.upload;
+
+            if (upload != null && upload.isCommitEnded()) {
+                endedCount++;
+            }
+        }
+
+        return (float) endedCount / (this.settledCount + pendingCount);
     }
 
     /**

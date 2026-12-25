@@ -74,6 +74,18 @@ public final class PendingUpload<T extends GpuResource> {
     }
 
     /**
+     * Returns whether nothing of the upload is left to commit: its commit ran, although its result may still wait for the fence, or the upload
+     * is finished.
+     *
+     * @return {@code true} if the commit ran or the upload is finished, {@code false} otherwise
+     */
+    public boolean isCommitEnded() {
+        synchronized (this.service.lock) {
+            return this.state.isFinished() || this.committed != null || this.commitFailure != null;
+        }
+    }
+
+    /**
      * @return the priority of the upload
      */
     public @NotNull UploadPriority getPriority() {

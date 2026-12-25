@@ -168,10 +168,13 @@ final class UploadServiceTest {
         UploadService uploads = UploadService.open(device, work.getRoot(), UploadSettings.createDefault());
         PendingUpload<FakeResource> upload = uploads.submit(FakePreparation.of(SMALL_BYTES), UploadPriority.NEEDED);
 
+        Assertions.assertFalse(upload.isCommitEnded());
+
         uploads.commitOnRenderThread(0);
         awaitTrue(() -> !device.getFences().isEmpty());
 
         Assertions.assertTrue(uploads.hasCommitThread());
+        Assertions.assertTrue(upload.isCommitEnded());
         Assertions.assertNotEquals(UploadState.COMMITTED, upload.getState());
 
         uploads.commitOnRenderThread(0);

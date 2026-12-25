@@ -3139,6 +3139,7 @@ public interface org.fogofwarlabs.sc4j.engine.client.render.upload.GpuResource e
 public final class org.fogofwarlabs.sc4j.engine.client.render.upload.PendingUpload<T extends org.fogofwarlabs.sc4j.engine.client.render.upload.GpuResource> {
   public T await() throws java.io.IOException;
   public T findResult();
+  public boolean isCommitEnded();
   public java.io.IOException findFailure();
   public long getDeviceBytes();
   public org.fogofwarlabs.sc4j.engine.client.render.upload.UploadPriority getPriority();

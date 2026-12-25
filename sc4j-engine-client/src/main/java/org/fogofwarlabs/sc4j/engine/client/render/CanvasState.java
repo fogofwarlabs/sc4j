@@ -9,7 +9,7 @@ package org.fogofwarlabs.sc4j.engine.client.render;
  *     canvas.rotate(angle);
  *     canvas.drawTexture(texture, -width / 2, -height / 2, width, height, color);
  * }
- * }
+ *}
  */
 public interface CanvasState extends AutoCloseable {
     /**
