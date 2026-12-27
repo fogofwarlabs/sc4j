@@ -214,7 +214,7 @@ public class StandardTriggerVariables implements TriggerVariables, StateHashCont
     private int findOffset(@NotNull TriggerVariable variable, @NotNull TriggerVariableScope scope) {
         if (variable.getScope() != scope) {
             throw Exceptions.newIllegalArgumentException("The trigger variable {0} has the scope {1}, not {2}.", variable, variable.getScope(),
-                                                          scope);
+                                                         scope);
         }
 
         for (int index = 0; index < this.offsets.length; index++) {
