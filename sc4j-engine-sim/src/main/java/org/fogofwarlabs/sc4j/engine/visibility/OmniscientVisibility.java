@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
 import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.engine.spatial.UnitBounds;
 import org.jetbrains.annotations.NotNull;
 
 /**
@@ -55,7 +56,9 @@ public final class OmniscientVisibility implements VisibilitySystem, TickPhase {
     }
 
     /**
-     * Checks whether a player sees a unit: the unit is in the player's sight and, if it is cloaked, detected by the player.
+     * Checks whether a player sees a unit: any part of the ground it covers is in the player's sight and, if it is cloaked, the player detects it.
+     * <p>
+     * A unit covers the cell of its position and, while its bounds are placed ({@link UnitBounds#isPlaced}), every cell they overlap.
      *
      * @param player the player
      * @param unit   the unit

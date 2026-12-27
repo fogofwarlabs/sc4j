@@ -286,7 +286,8 @@ public class CellFieldTexture implements AutoCloseable {
     }
 
     /**
-     * Gives the value of a cell as it is drawn now.
+     * Gives the value of a cell now, on the way to its target ({@link #update}). The drawing smooths ({@link #setSmoothingPasses}) and samples
+     * ({@link #sample}) the values, so the drawn value may differ.
      *
      * @param column the cell column
      * @param row    the cell row

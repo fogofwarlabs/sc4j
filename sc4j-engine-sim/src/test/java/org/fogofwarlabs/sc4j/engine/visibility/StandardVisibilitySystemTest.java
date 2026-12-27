@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.engine.content.definition.TypeDefinition;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
+import org.fogofwarlabs.sc4j.engine.content.value.CollisionShape;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycle;
@@ -12,6 +13,9 @@ import org.fogofwarlabs.sc4j.engine.map.grid.GridTopology;
 import org.fogofwarlabs.sc4j.engine.map.grid.IsometricGridTopology;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
+import org.fogofwarlabs.sc4j.engine.spatial.TableUnitBounds;
+import org.fogofwarlabs.sc4j.engine.spatial.UnitBounds;
+import org.fogofwarlabs.sc4j.engine.spatial.UnitBoundsFactory;
 import org.fogofwarlabs.sc4j.engine.terrain.GameTerrain;
 import org.fogofwarlabs.sc4j.engine.terrain.TerrainGrid;
 import org.jetbrains.annotations.NotNull;
@@ -19,12 +23,13 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
- * Tests the sight, exploration, elevation, topology and cloaking rules of {@link StandardVisibilitySystem} in engine-only games.
+ * Tests the sight, exploration, elevation, topology, ground and cloaking rules of {@link StandardVisibilitySystem} in engine-only games.
  */
 final class StandardVisibilitySystemTest {
     private static final int MAP_SIZE = 32;
     private static final int TILE_SIZE = SkirmishScenario.TILE_SIZE;
     private static final int SCOUT_SIGHT_RANGE = 4 * TILE_SIZE;
+    private static final int TOWER_EXTENT = 48;
     private static final int UNIT_LIMIT = 4;
     private static final int MANY_PLAYERS = 70;
 
@@ -42,6 +47,57 @@ final class StandardVisibilitySystemTest {
     private static final int @NotNull [] SCOUT_Y = {160, 512, 300};
 
     private static final @NotNull UnitType SCOUT = new UnitType(ContentId.of("test", "scout"));
+    private static final @NotNull UnitType TOWER = new UnitType(ContentId.of("test", "tower"));
+
+    /**
+     * Reads the bounds of a tower around the unit position; no unit is placed.
+     */
+    private static final @NotNull UnitBounds UNPLACED_BOUNDS = new UnitBounds() {
+        @Override
+        public int getLeft(@NotNull Unit unit) {
+            return unit.getPositionX() - TOWER_EXTENT;
+        }
+
+        @Override
+        public int getTop(@NotNull Unit unit) {
+            return unit.getPositionY() - TOWER_EXTENT;
+        }
+
+        @Override
+        public int getRight(@NotNull Unit unit) {
+            return unit.getPositionX() + TOWER_EXTENT;
+        }
+
+        @Override
+        public int getBottom(@NotNull Unit unit) {
+            return unit.getPositionY() + TOWER_EXTENT;
+        }
+
+        @Override
+        public int getWidth(@NotNull Unit unit) {
+            return 2 * TOWER_EXTENT + 1;
+        }
+
+        @Override
+        public int getHeight(@NotNull Unit unit) {
+            return 2 * TOWER_EXTENT + 1;
+        }
+
+        @Override
+        public int getCenterX(@NotNull Unit unit) {
+            return unit.getPositionX();
+        }
+
+        @Override
+        public int getCenterY(@NotNull Unit unit) {
+            return unit.getPositionY();
+        }
+
+        @Override
+        public boolean isPlaced(@NotNull Unit unit) {
+            return false;
+        }
+    };
 
     @Test
     void units_reveal_their_sight_to_their_owner() {
@@ -170,6 +226,82 @@ final class StandardVisibilitySystemTest {
     }
 
     @Test
+    void units_are_seen_when_any_cell_under_their_bounds_is_in_sight() {
+        Game game = createGame(SkirmishScenario.createOpenMap(MAP_SIZE, MAP_SIZE), 2);
+        Simulation simulation = new Simulation(game);
+        VisibilitySystem visibility = game.getSystem(VisibilitySystem.KEY);
+        Player owner = game.getPlayer(0);
+        int sightEnd = 160 + SCOUT_SIGHT_RANGE;
+
+        createUnit(game, 0, 160, 160);
+
+        Unit tower = createUnit(game, 1, TOWER, sightEnd + TOWER_EXTENT - 1, 160);
+
+        simulation.tick();
+
+        Assertions.assertTrue(visibility.isVisible(owner, sightEnd - 1, 160));
+        Assertions.assertFalse(visibility.isVisible(owner, sightEnd, 160));
+        Assertions.assertFalse(visibility.isVisible(owner, tower.getPositionX(), tower.getPositionY()));
+        Assertions.assertTrue(visibility.isUnitVisible(owner, tower), "the edge of the tower stands in sight");
+
+        visibility.setCloaked(tower, true);
+
+        Assertions.assertFalse(visibility.isUnitVisible(owner, tower), "an undetected tower stays hidden");
+
+        visibility.setCloaked(tower, false);
+        tower.setPosition(sightEnd + TOWER_EXTENT, 160);
+
+        Assertions.assertFalse(visibility.isUnitVisible(owner, tower), "the tower stands next to the cells in sight");
+    }
+
+    @Test
+    void units_without_placed_bounds_are_seen_at_their_position_only() {
+        Game game = createGame(SkirmishScenario.createOpenMap(MAP_SIZE, MAP_SIZE), 2, created -> UNPLACED_BOUNDS);
+        Simulation simulation = new Simulation(game);
+        VisibilitySystem visibility = game.getSystem(VisibilitySystem.KEY);
+        Player owner = game.getPlayer(0);
+        int sightEnd = 160 + SCOUT_SIGHT_RANGE;
+
+        createUnit(game, 0, 160, 160);
+
+        Unit tower = createUnit(game, 1, TOWER, sightEnd, 160);
+
+        simulation.tick();
+
+        Assertions.assertFalse(visibility.isUnitVisible(owner, tower), "the bounds in sight do not count");
+
+        tower.setPosition(sightEnd - 1, 160);
+
+        Assertions.assertTrue(visibility.isUnitVisible(owner, tower));
+    }
+
+    @Test
+    void units_on_isometric_maps_are_seen_when_any_diamond_cell_under_their_bounds_is_in_sight() {
+        IsometricGridTopology tiles = new IsometricGridTopology(DIAMOND_WIDTH, DIAMOND_HEIGHT, MAP_SIZE, MAP_SIZE);
+        MapModel map = new MapModel.Builder("diamonds", new TerrainGrid(tiles, tiles.subdivide(WALK_DIVISIONS))).build();
+        Game game = createGame(map, 2);
+        Simulation simulation = new Simulation(game);
+        VisibilitySystem visibility = game.getSystem(VisibilitySystem.KEY);
+        Player owner = game.getPlayer(0);
+        int centerX = tiles.getCenterX(MAP_SIZE / 2, MAP_SIZE / 2);
+        int centerY = tiles.getCenterY(MAP_SIZE / 2, MAP_SIZE / 2);
+        int sightEnd = centerX + SCOUT_SIGHT_RANGE + DIAMOND_WIDTH / 2;
+
+        createUnit(game, 0, centerX, centerY);
+
+        Unit tower = createUnit(game, 1, TOWER, sightEnd + TOWER_EXTENT - 1, centerY);
+
+        simulation.tick();
+
+        Assertions.assertFalse(visibility.isVisible(owner, tower.getPositionX(), tower.getPositionY()));
+        Assertions.assertTrue(visibility.isUnitVisible(owner, tower), "the edge of the tower stands in sight");
+
+        tower.setPosition(sightEnd + TOWER_EXTENT + 1, centerY);
+
+        Assertions.assertFalse(visibility.isUnitVisible(owner, tower), "the tower stands next to the cells in sight");
+    }
+
+    @Test
     void sight_reaches_players_beyond_one_word_of_player_bits() {
         Game game = createGame(SkirmishScenario.createOpenMap(MAP_SIZE, MAP_SIZE), MANY_PLAYERS);
         Simulation simulation = new Simulation(game);
@@ -213,8 +345,12 @@ final class StandardVisibilitySystemTest {
     }
 
     private static @NotNull Unit createUnit(@NotNull Game game, int playerIndex, int x, int y) {
+        return createUnit(game, playerIndex, SCOUT, x, y);
+    }
+
+    private static @NotNull Unit createUnit(@NotNull Game game, int playerIndex, @NotNull UnitType type, int x, int y) {
         UnitLifecycle lifecycle = game.getUnitLifecycle();
-        Unit unit = lifecycle.spawn(game.getPlayer(playerIndex), SCOUT, x, y);
+        Unit unit = lifecycle.spawn(game.getPlayer(playerIndex), type, x, y);
 
         Assertions.assertNotNull(unit);
 
@@ -224,13 +360,20 @@ final class StandardVisibilitySystemTest {
     }
 
     private static @NotNull Game createGame(@NotNull MapModel map, int playerCount) {
+        return createGame(map, playerCount, game -> new TableUnitBounds(game.getContent()));
+    }
+
+    private static @NotNull Game createGame(@NotNull MapModel map, int playerCount, @NotNull UnitBoundsFactory boundsFactory) {
         GameDefinition.Builder builder = new GameDefinition.Builder()
                 .setPoolCapacity(Unit.KIND, UNIT_LIMIT)
                 .setMaps(setup -> map)
+                .setUnitBounds(boundsFactory)
                 .useSystem(VisibilitySystem.KEY, context -> new StandardVisibilitySystem())
                 .addTickPhase(VisibilitySystem.KEY);
 
         builder.getContent().register(SCOUT, new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.SIGHT_RANGE, SCOUT_SIGHT_RANGE).build());
+        builder.getContent().register(TOWER, new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.COLLISION, CollisionShape.box(TOWER_EXTENT))
+                                                                                        .build());
 
         GameSetup.Builder setup = new GameSetup.Builder(new MapReference(map.getName(), 0L, new byte[0]));
 

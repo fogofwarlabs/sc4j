@@ -36,16 +36,17 @@ import java.util.List;
  * them. A sighting keeps the unit's look from the game's animation and movement systems; without them it shows no visual and faces up.
  * <p>
  * {@link #update} adds the units the player sees that the memory remembers, or refreshes their sightings. It drops each other sighting whose
- * position the player sees again, since the unit is no longer seen there, and each other sighting older than the duration. The {@link Builder}
+ * ground the player sees again, since the unit is no longer seen there, and each other sighting older than the duration. The ground of a sighting
+ * is the cell of its position and every cell its bounds overlap, as for a unit ({@link VisibilitySystem#isUnitVisible}). The {@link Builder}
  * sets which units are remembered, by default the units of a type with {@link UnitTag#STRUCTURE}, and for how long, by default until the player
- * sees the position again.
+ * sees the ground again.
  * <p>
  * The memory only reads the game, and the simulation never reads it: its holder keeps it, updates it after each tick and carries it in a state
  * of its own. Its values form a local section of a state snapshot ({@link LocalSnapshotContributor}).
  */
 public class SightingMemory implements LocalSnapshotContributor {
     /**
-     * The duration of a sighting that only a sight of its position ends.
+     * The duration of a sighting that only a sight of its ground ends.
      */
     public static final int UNLIMITED_DURATION = Integer.MAX_VALUE;
 
@@ -68,7 +69,7 @@ public class SightingMemory implements LocalSnapshotContributor {
 
         /**
          * Creates a {@link Builder} instance that remembers the units of a type with {@link UnitTag#STRUCTURE} until the player sees their
-         * position again.
+         * ground again.
          */
         public Builder() {
             this.unitFilter = null;
@@ -137,6 +138,7 @@ public class SightingMemory implements LocalSnapshotContributor {
     private final @Nullable VisualState visuals;
     private final @Nullable MotionState motion;
     private final @NotNull DirectionResolution directions;
+    private final @NotNull GroundSight ground;
 
     private final @NotNull List<@NotNull Sighting> sightings;
     private final @NotNull List<@NotNull Sighting> sightingList;
@@ -170,6 +172,7 @@ public class SightingMemory implements LocalSnapshotContributor {
         this.visuals    = animation != null ? animation.findVisuals(Unit.KIND) : null;
         this.motion     = motionState;
         this.directions = motionState != null ? motionState.getDirectionResolution() : UNMOVED_DIRECTIONS;
+        this.ground     = new GroundSight(game);
 
         this.sightings    = new ArrayList<>();
         this.sightingList = Collections.unmodifiableList(this.sightings);
@@ -235,8 +238,8 @@ public class SightingMemory implements LocalSnapshotContributor {
 
     /**
      * Updates the memory from the player's current sight: adds or refreshes the sighting of each remembered unit of another player that the
-     * player sees, in pool allocation order, then drops each other sighting whose position the player sees or whose last sight is the duration
-     * or longer ago.
+     * player sees, in pool allocation order, then drops each other sighting of which the player sees any part of the ground or whose last sight
+     * is the duration or longer ago.
      *
      * @param visibility the visibility of the game
      */
@@ -259,7 +262,7 @@ public class SightingMemory implements LocalSnapshotContributor {
             Sighting sighting = this.sightings.get(index);
             boolean expired = time - sighting.getSeenTime() >= this.duration;
 
-            if (!sighting.isSeen() && (expired || visibility.isVisible(this.player, sighting.getX(), sighting.getY()))) {
+            if (!sighting.isSeen() && (expired || this.isGroundVisible(visibility, sighting))) {
                 this.forget(sighting);
             } else {
                 this.sightings.set(kept++, sighting);
@@ -403,6 +406,14 @@ public class SightingMemory implements LocalSnapshotContributor {
         sighting.place(unit.getPositionX(), unit.getPositionY(),
                        this.bounds.getLeft(unit), this.bounds.getTop(unit), this.bounds.getRight(unit), this.bounds.getBottom(unit));
         sighting.setSeen(true);
+    }
+
+    /**
+     * Checks whether the player sees any part of the ground the unit covered when seen.
+     */
+    private boolean isGroundVisible(@NotNull VisibilitySystem visibility, @NotNull Sighting sighting) {
+        return visibility.isVisible(this.player, sighting.getX(), sighting.getY()) ||
+               this.ground.isVisible(visibility, this.player, sighting.getLeft(), sighting.getTop(), sighting.getRight(), sighting.getBottom());
     }
 
     private void forget(@NotNull Sighting sighting) {

@@ -9,6 +9,7 @@ import org.fogofwarlabs.sc4j.engine.content.type.AnimationKind;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitTag;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
+import org.fogofwarlabs.sc4j.engine.content.value.CollisionShape;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
@@ -42,11 +43,14 @@ final class SightingMemoryTest {
     private static final int TILE_SIZE = SkirmishScenario.TILE_SIZE;
     private static final int SCOUT_SIGHT_RANGE = 4 * TILE_SIZE;
     private static final int TOWER_SIGHT_RANGE = TILE_SIZE;
+    private static final int TOWER_EXTENT = 48;
     private static final int UNIT_LIMIT = 8;
 
     private static final int TOWER_X = 496;
     private static final int TOWER_Y = 496;
     private static final int NEAR_X = 432;
+    private static final int EDGE_X = 352;
+    private static final int OUTSIDE_X = 320;
     private static final int FAR_X = 112;
     private static final int FAR_Y = 112;
     private static final int OTHER_FAR_X = 880;
@@ -160,6 +164,7 @@ final class SightingMemoryTest {
 
         builder.getContent().register(SCOUT, new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.SIGHT_RANGE, SCOUT_SIGHT_RANGE).build());
         builder.getContent().register(TOWER, new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.SIGHT_RANGE, TOWER_SIGHT_RANGE)
+                                                                                        .set(UnitProperties.COLLISION, CollisionShape.box(TOWER_EXTENT))
                                                                                         .add(UnitProperties.TAGS, UnitTag.STRUCTURE)
                                                                                         .build());
 
@@ -182,7 +187,7 @@ final class SightingMemoryTest {
     }
 
     @Test
-    void update_should_keep_a_seen_structure_until_its_position_is_seen_again_without_it() {
+    void update_should_keep_a_seen_structure_until_its_ground_is_seen_again_without_it() {
         Game game = createGame(null);
         Simulation simulation = new Simulation(game);
         VisibilitySystem visibility = game.getSystem(VisibilitySystem.KEY);
@@ -227,7 +232,38 @@ final class SightingMemoryTest {
         simulation.tick();
         memory.update(visibility);
 
-        Assertions.assertTrue(memory.getSightings().isEmpty(), "a sight of the position without the structure drops it");
+        Assertions.assertTrue(memory.getSightings().isEmpty(), "a sight of the ground without the structure drops it");
+    }
+
+    @Test
+    void update_should_drop_a_structure_that_left_the_game_when_any_cell_under_its_seen_bounds_is_seen_again() {
+        Game game = createGame(null);
+        Simulation simulation = new Simulation(game);
+        VisibilitySystem visibility = game.getSystem(VisibilitySystem.KEY);
+        Player viewer = game.getPlayer(0);
+        SightingMemory memory = new SightingMemory.Builder().build(game, viewer);
+        Unit scout = createUnit(game, 0, SCOUT, EDGE_X, TOWER_Y);
+        Unit tower = createUnit(game, 1, TOWER, TOWER_X, TOWER_Y);
+
+        simulation.tick();
+        memory.update(visibility);
+
+        Assertions.assertFalse(visibility.isVisible(viewer, TOWER_X, TOWER_Y));
+        Assertions.assertNotNull(memory.findSighting(tower), "a structure whose edge is in sight is remembered");
+
+        scout.setPosition(OUTSIDE_X, TOWER_Y);
+        game.getUnitLifecycle().remove(tower, RemovalCause.REMOVED, 0);
+        simulation.tick();
+        memory.update(visibility);
+
+        Assertions.assertEquals(1, memory.getSightings().size(), "a sight of the ground next to the structure keeps it");
+
+        scout.setPosition(EDGE_X, TOWER_Y);
+        simulation.tick();
+        memory.update(visibility);
+
+        Assertions.assertFalse(visibility.isVisible(viewer, TOWER_X, TOWER_Y));
+        Assertions.assertTrue(memory.getSightings().isEmpty(), "a sight of the edge without the structure drops it");
     }
 
     @Test

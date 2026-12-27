@@ -456,6 +456,7 @@ registration.getGameDefinition()
   - `dealDamage(target, amount, credit)`는 `DamageCredit`(또는 `null`)을 받습니다. 제거 이벤트가 싣는 공적과 같습니다.
 - 투사체: `launch`는 `Projectile` 또는 `null`을 돌려줍니다. `launch(weapon, source, x, y)`는 지점으로 날립니다(선택, `UnsupportedOperationException`). `remove(projectile)`는 명중 없이 끝냅니다. `findWeapon`, `findSourceUnit`, `findSourcePlayer`, `findTargetUnit`는 날고 있는 투사체를 읽습니다.
 - 게임 안에 있지만 맵 밖에 있는 유닛(`Unit.isInWorld()`가 false)은 공격하지도, 투사체를 쏘지도, 표적이 되지도 않습니다.
+- 플레이어는 유닛이 선 땅의 어느 부분이든 시야에 들면 그 유닛을 봅니다: 위치의 맵 칸이나 경계와 겹치는 맵 칸(`isUnitVisible`).
 - 경제는 플레이어마다 자원 양(`setAmount`, `spend`, `refund`)과 용량을 가집니다. `setCapacityLimit(player, kind, faction, limit)`는 용량의 상한을 정하고, 제공 용량은 상한까지만 셉니다(`getCapacityProvided`, `hasCapacityFor`). 양이 바뀔 때마다 `ResourceAmountChangedEvent`(플레이어, 종류, 이전 양과 지금 양)를 냅니다. `spend`와 `refund`는 비용의 양을 모두 바꾼 뒤 첫 이벤트를 냅니다.
 - 채집은 자원 컨테이너가 가진 것과 일꾼이 나르는 것을 가집니다: 자원 종류와 양, `UnitFilter`를 받는 `findResourceContainer(kind, x, y, range, filter)`, `findDropOff`, `isInReach`, `getGatherTarget`. 구현마다 탐색이 유닛을 방문하는 순서를 정하고, 맵 밖의 유닛은 채집에서 빠집니다.
   - 변경은 맵 채우기 `setResources`와 일꾼 행동의 단계 `setCarried`, `setGatherTarget`, `gather`, `deliver(worker, dropOff)`이며, `gather`와 `deliver`는 `ResourcesGatheredEvent`와 `ResourcesDeliveredEvent`를 냅니다.
@@ -1277,7 +1278,7 @@ HUD 위젯:
 - 목격 기억이 정해지면 화면은 시점 플레이어의 `SightingMemory` 하나를 두고(`screen.findSightingMemory()`) 게임 틱마다 그 뒤에 갱신합니다. 시점 플레이어가 바뀌면 새 기억을 시작하고, 모든 유닛을 보는 시점은 기억을 두지 않습니다. 시야 밖의 기억된 유닛에 내린 커맨드는 그 유닛을 본 위치를 표적으로 삼습니다.
 - 화면은 기억을 월드 뷰에 줍니다(`WorldLayer.setSightingMemory(memory)`, 아무것도 하지 않는 기본 메서드). 엔진 유닛 레이어(`UnitLayer`, `UnitSpriteLayer`)는 유닛이 게임을 떠났거나 시야 밖인 기억을 유닛 아래에 그립니다: 타입의 모양, 또는 본 때 재생하던 클립의 스프라이트를 그때의 프레임과 방향으로, 본 위치에 주인의 색으로. 그 위의 안개 레이어가 이를 어둡게 합니다.
 - 기억은 게임의 로컬 스냅샷 부분입니다(`game.getLocalParts()`): 복원은 그 틱의 기억을 되돌리고, 스냅샷에 시점 플레이어의 기억이 없으면 복원된 시야부터 다시 시작합니다.
-- `SightingMemory`(패키지 `visibility`)는 한 플레이어의 시뮬레이션 평범한 객체이며 `new SightingMemory.Builder().build(game, player)`로 만듭니다. `update(visibility)`는 플레이어가 보는 유닛을 더하거나 새로 고치고, 본 위치가 다시 시야에 든 기억이나 시간이 다한 기억을 지웁니다. `setUnitFilter(filter)`는 기억할 유닛을(기본은 `UnitTag.STRUCTURE` 타입의 유닛), `setDuration(ticks)`는 얼마나 기억할지를(기본은 끝없이) 정합니다. `Sighting`은 본 때의 타입, 주인, 위치, 경계와 모습(비주얼 타입, 애니메이션 종류, 비주얼 프레임, 방향)을 가집니다(`hasTag(tag)`와 `findMovementLayer()`는 타입을 읽습니다). 기억은 `LocalSnapshotContributor`라서 부착 때 등록한 시스템이나 `game.getLocalParts()`에 더한 클라이언트 부분은 이를 스냅샷의 로컬 구역에 둡니다. 시뮬레이션은 이를 읽지 않습니다.
+- `SightingMemory`(패키지 `visibility`)는 한 플레이어의 시뮬레이션 평범한 객체이며 `new SightingMemory.Builder().build(game, player)`로 만듭니다. `update(visibility)`는 플레이어가 보는 유닛을 더하거나 새로 고치고, 본 자리의 어느 부분이든 다시 시야에 든 기억이나 시간이 다한 기억을 지웁니다. `setUnitFilter(filter)`는 기억할 유닛을(기본은 `UnitTag.STRUCTURE` 타입의 유닛), `setDuration(ticks)`는 얼마나 기억할지를(기본은 끝없이) 정합니다. `Sighting`은 본 때의 타입, 주인, 위치, 경계와 모습(비주얼 타입, 애니메이션 종류, 비주얼 프레임, 방향)을 가집니다(`hasTag(tag)`와 `findMovementLayer()`는 타입을 읽습니다). 기억은 `LocalSnapshotContributor`라서 부착 때 등록한 시스템이나 `game.getLocalParts()`에 더한 클라이언트 부분은 이를 스냅샷의 로컬 구역에 둡니다. 시뮬레이션은 이를 읽지 않습니다.
 
 부분:
 

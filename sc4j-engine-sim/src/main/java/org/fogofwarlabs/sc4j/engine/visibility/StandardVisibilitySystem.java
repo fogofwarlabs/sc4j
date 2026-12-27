@@ -23,6 +23,7 @@ import org.fogofwarlabs.sc4j.engine.math.IntegerMathUtils;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.player.PlayerSet;
 import org.fogofwarlabs.sc4j.engine.rules.modifier.StatQuery;
+import org.fogofwarlabs.sc4j.engine.spatial.UnitBounds;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
 import org.fogofwarlabs.sc4j.engine.state.StateScope;
@@ -56,6 +57,8 @@ import java.util.List;
  * inner ring was revealed by the same sight. The elevation of a cell is the highest elevation of the walk cells whose centers lie in it; terrain
  * changes update it ({@link TerrainChangeListener}). A unit in the game off the map ({@link Unit#isInWorld()}) gives no sight, detects nothing
  * and is seen by no player.
+ * <p>
+ * A unit is in sight when the cell of its position is visible or, while its bounds are placed ({@link UnitBounds#isPlaced}), any cell they overlap.
  * <p>
  * A concealed unit is detected by its owner and the players its owner shares its vision with. A unit is concealed while it is cloaked; after
  * each phase a cloaked unit is also detected by the vision recipients of the owner of every complete detector (a unit whose type has the tag
@@ -107,6 +110,8 @@ public class StandardVisibilitySystem implements VisibilitySystem, StateHashCont
 
     private @Nullable GridTopology cells;
     private @Nullable GameTerrain terrain;
+    private @Nullable UnitBounds bounds;
+    private @Nullable GroundSight ground;
 
     private int wordCount;
     private long @NotNull [] visible;
@@ -142,6 +147,8 @@ public class StandardVisibilitySystem implements VisibilitySystem, StateHashCont
 
         this.cells   = null;
         this.terrain = null;
+        this.bounds  = null;
+        this.ground  = null;
 
         this.wordCount  = 0;
         this.visible    = new long[0];
@@ -177,8 +184,8 @@ public class StandardVisibilitySystem implements VisibilitySystem, StateHashCont
     /**
      * Resolves what this system uses from the game. Called once, after every system exists.
      * <p>
-     * Binds the unit pool, the content, the player relations, the channel of {@link UnitConcealingEvent} and the map, creates the words for the
-     * player count, reads the elevation of every cell and follows the capacity of the unit pool.
+     * Binds the unit pool, the content, the player relations, the channel of {@link UnitConcealingEvent}, the map and the unit bounds, creates
+     * the words for the player count, reads the elevation of every cell and follows the capacity of the unit pool.
      * <p>
      * Registers this system as a part of the game's state under the name of its key.
      *
@@ -206,6 +213,8 @@ public class StandardVisibilitySystem implements VisibilitySystem, StateHashCont
 
         this.cells   = topology;
         this.terrain = gameTerrain;
+        this.bounds  = game.getUnitBounds();
+        this.ground  = new GroundSight(game);
 
         this.wordCount  = PlayerSet.getWordCount(game.getPlayerCount());
         this.visible    = new long[cellCount * this.wordCount];
@@ -305,9 +314,11 @@ public class StandardVisibilitySystem implements VisibilitySystem, StateHashCont
     }
 
     /**
-     * Checks whether a player sees a unit: the unit is in the player's sight and, if it is concealed, detected by the player.
+     * Checks whether a player sees a unit: any part of the ground it covers is in the player's sight and, if it is concealed, the player detects
+     * it.
      * <p>
-     * A unit in the game off the map is seen by no player.
+     * A unit covers the cell of its position and, while its bounds are placed ({@link UnitBounds#isPlaced}), every cell they overlap. A unit in the
+     * game off the map is seen by no player.
      *
      * @param player the player
      * @param unit   the unit
@@ -320,7 +331,8 @@ public class StandardVisibilitySystem implements VisibilitySystem, StateHashCont
             return false;
         }
 
-        return this.isVisible(player, unit.getPositionX(), unit.getPositionY()) && this.isDetected(player, unit);
+        return (this.isVisible(player, unit.getPositionX(), unit.getPositionY()) || this.isGroundVisible(player, unit)) &&
+               this.isDetected(player, unit);
     }
 
     /**
@@ -809,6 +821,17 @@ public class StandardVisibilitySystem implements VisibilitySystem, StateHashCont
         }
 
         return true;
+    }
+
+    /**
+     * Checks whether a player sees any cell under the placed bounds of a unit.
+     */
+    private boolean isGroundVisible(@NotNull Player player, @NotNull Unit unit) {
+        UnitBounds attachedBounds = requireAttached(this.bounds);
+
+        return attachedBounds.isPlaced(unit) &&
+               requireAttached(this.ground).isVisible(this, player, attachedBounds.getLeft(unit), attachedBounds.getTop(unit),
+                                                      attachedBounds.getRight(unit), attachedBounds.getBottom(unit));
     }
 
     private boolean hasBit(long @NotNull [] words, int index, @NotNull Player player) {
